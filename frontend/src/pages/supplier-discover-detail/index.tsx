@@ -6,6 +6,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useDiscoverSupplier } from "../../features/suppliers/discover";
 import { useSupplierChannels } from "../../features/suppliers/queries";
 import { ChannelBrowser } from "../../features/suppliers/ChannelBrowser";
@@ -66,6 +67,9 @@ export function DiscoverSupplierDetailPage() {
 
   const error =
     id === 0n ? t("supplierChannel.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE SUPPLIER (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: supplier && !error ? supplier.name : undefined });
 
   const back = (
     <Button

@@ -13,6 +13,7 @@ import {
   LAST_MONTH,
   QUIET_TEAM,
 } from "../../../.storybook/expenseFixtures";
+import { escapeFrom, pickOption } from "../../components/chrome/layerStory";
 import { openRowSheet } from "../../components/chrome/rowMenuStory";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -295,15 +296,15 @@ export const RecordAnExpense: Story = {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("open-record-cost"));
-    await userEvent.click(await screen.findByTestId("expense-type-select"));
-    const operational = await screen.findByTestId("expense-type-select-electricity");
-    await waitFor(() => expect(operational).toBeVisible());
-    await userEvent.click(operational);
+    const type = await screen.findByTestId("expense-type-select");
+    await userEvent.click(type);
+    // A select's list takes a click only once its layer armed — before, it inherits the dialog's `pointer-events: none` —
+    // and the next field is typed into once the picked list has handed the focus back to its trigger (pickOption).
+    await pickOption(type, await screen.findByTestId("expense-type-select-electricity"));
     await userEvent.type(screen.getByTestId("expense-amount"), "300000", { delay: 40 });
-    await userEvent.click(screen.getByTestId("expense-paid-from"));
-    const bca = await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`);
-    await waitFor(() => expect(bca).toBeVisible());
-    await userEvent.click(bca);
+    const paidFrom = screen.getByTestId("expense-paid-from");
+    await userEvent.click(paidFrom);
+    await pickOption(paidFrom, await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`));
     await userEvent.type(screen.getByTestId("expense-note"), "Water bill", { delay: 20 });
     await userEvent.click(screen.getByTestId("submit-cost"));
 
@@ -607,7 +608,7 @@ export const CancelSaysWhereTheMoneyGoes: Story = {
     await userEvent.click(screen.getByTestId("expense-cancel-502"));
     const old = await screen.findByRole("alertdialog");
     await expect(old).toHaveTextContent("This expense names no account, so no balance moves.");
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(old);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await menuClosed("502");
 

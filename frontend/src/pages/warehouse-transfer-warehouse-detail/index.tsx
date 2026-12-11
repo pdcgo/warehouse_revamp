@@ -13,6 +13,7 @@ import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimel
 import { ParcelCard, RouteCard, TransferLinesCard } from "../../features/warehouseTransfer/TransferDetailCards";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 
 // WarehouseTransferWarehouseDetailPage — one transfer as a WAREHOUSE reads it. Which warehouse decides what it shows:
 //
@@ -36,6 +37,9 @@ export function WarehouseTransferWarehouseDetailPage() {
   const transfer = query.data ?? null;
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("warehouseTransfer.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE TRANSFER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: transfer && !query.isError ? `#${transfer.id.toString()}` : undefined });
 
   // Back to the line it belongs to — Transfer Masuk for one coming here, Transfer Keluar otherwise
   // (a-warehouses-incoming-transfers-are-their-own-line).

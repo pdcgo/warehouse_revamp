@@ -10,11 +10,14 @@ import { EXTENSION_TEAM_KEY } from "../../team";
 import { Popup } from "./index";
 
 // THE TOOLBAR POPUP — who is signed in, the current team, the API address, and ONE action: Open, which opens the side
-// panel in this window and closes the popup (it-works-in-chromes-side-panel-opened-from-the-popup). Signed out, it says
-// to sign in in the panel, and still offers Open.
+// panel on the tab the popup was opened on — that tab only (the-side-panel-belongs-to-the-tab-it-was-opened-on) — and
+// closes the popup (it-works-in-chromes-side-panel-opened-from-the-popup). Signed out, it says to sign in in the panel,
+// and still offers Open.
 //
-// Open is pinned through `extensionPlatform` (a story has no `chrome`): the click calls openSidePanel, and the popup
-// closes once Chrome took the call.
+// Open is pinned through `extensionPlatform` (a story has no `chrome`): the popup reads its tab (`currentTabId`, here
+// tab 42), the click calls openSidePanel WITH that tab, and the popup closes once Chrome took the call.
+
+const POPUP_TAB = 42;
 
 const meta = {
   title: "Extension/Popup",
@@ -22,10 +25,12 @@ const meta = {
   decorators: [withAuth],
   beforeEach: () => {
     extensionSession(true);
+    const tab = spyOn(extensionPlatform, "currentTabId").mockResolvedValue(POPUP_TAB);
     const open = spyOn(extensionPlatform, "openSidePanel");
     const close = spyOn(extensionPlatform, "closeWindow");
 
     return () => {
+      tab.mockRestore();
       open.mockRestore();
       close.mockRestore();
     };
@@ -38,8 +43,13 @@ type Story = StoryObj<typeof meta>;
 async function clickOpen(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
 
+  // The tab is read when the popup opens (resolved at once here; one macrotask lets React keep it) — the click passes
+  // it on, no `await` before Chrome's open.
+  await waitFor(() => expect(callsOf(extensionPlatform.currentTabId)).toHaveLength(1));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   await userEvent.click(canvas.getByTestId("swx-popup-open"));
   await waitFor(() => expect(callsOf(extensionPlatform.openSidePanel)).toHaveLength(1));
+  await expect(callsOf(extensionPlatform.openSidePanel)[0]).toEqual([POPUP_TAB]);
   await waitFor(() => expect(callsOf(extensionPlatform.closeWindow)).toHaveLength(1));
 }
 

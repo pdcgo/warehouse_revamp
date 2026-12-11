@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../../../.storybook/pageStory";
 import { AtReturn101, WAREHOUSE_ORDER_DETAIL_META, aWaitingReturn, loaded, navSections } from "../kit";
 
 // A RETURN'S OWN PAGE — `/inbound/returns/:orderId`, what every Retur row opens (owner: *"buat routenya sendiri di
@@ -26,9 +27,11 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * RETURN 101, WAITING — titled as a return, not an order; Retur first, above Barang, and first in the nav; its five cards
- * "—" until Terima Retur counts them, and since when it has waited; Terima Retur the header's.
+ * "—" until Terima Retur counts them, and since when it has waited; Terima Retur the header's. The browser tab names it by
+ * its number alone — the menu's Retur leads it in the app (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const retur = await canvas.findByTestId("warehouse-order-return-panel");
@@ -37,6 +40,7 @@ export const Default: Story = {
     await expect(title).toHaveTextContent("Return");
     await expect(title).toHaveTextContent("#101");
     await expect(title).not.toHaveTextContent("Order");
+    await tabTitleIs("#101 · PDC Warehouse");
 
     await expect(navSections(canvasElement)).toEqual(["return", "items", "info", "notes", "tags", "shipping", "timeline"]);
     await expect(

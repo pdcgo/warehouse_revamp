@@ -10,6 +10,14 @@ type App struct {
 	Name        string
 	Description string
 
+	// What it is (the-mcp-is-a-built-in-app): AppKindDownload — Root's uploaded app, every app AppCreate makes — or
+	// AppKindConnector, a built-in one a migration made: no versions, shown to its ticked types without one, never
+	// deleted (CHECK apps_kind_valid, apps_connector_bare). Set on insert only; never changed.
+	Kind string
+	// A connector's fixed key the screens find it by (`mcp`); "" for an uploaded app (CHECK apps_key_kind; unique where
+	// set, apps_key_key). Never changed.
+	Key string
+
 	// The ticks — at least one (CHECK apps_shown_somewhere).
 	ShowRoot      bool
 	ShowSelling   bool
@@ -37,4 +45,18 @@ type App struct {
 
 func (App) TableName() string {
 	return "apps"
+}
+
+// The two kinds of app (`apps.kind`).
+const (
+	AppKindDownload  = "download"
+	AppKindConnector = "connector"
+)
+
+// AppKeyMCP is the built-in MCP app's key — the one connector app_service 00003 makes (the-mcp-is-a-built-in-app).
+const AppKeyMCP = "mcp"
+
+// IsConnector answers whether the app is a built-in connector.
+func (a *App) IsConnector() bool {
+	return a.Kind == AppKindConnector
 }

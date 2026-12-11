@@ -190,6 +190,17 @@ func listCall(w *perfWorld, ctx context.Context, page uint32) func() error {
 	}
 }
 
+// unreadListCall is the Notifikasi page's *Belum dibaca* — `unread_only` (notifications-open-from-a-menu-item-and-their-page).
+func unreadListCall(w *perfWorld, ctx context.Context, page uint32) func() error {
+	return func() error {
+		_, err := w.svc.NotificationList(ctx, connect.NewRequest(&notificationv1.NotificationListRequest{
+			TeamId: warehouseA, Page: &commonv1.CommonPagination{Page: page, Limit: 20}, UnreadOnly: true,
+		}))
+
+		return err
+	}
+}
+
 func countCall(w *perfWorld, ctx context.Context) func() error {
 	return func() error {
 		_, err := w.svc.NotificationUnreadCount(ctx, connect.NewRequest(&notificationv1.NotificationUnreadCountRequest{TeamId: warehouseA}))
@@ -221,6 +232,9 @@ func TestPerf_Notification(t *testing.T) {
 			{"NotificationList page 1 (the bell's latest 20), a member with read rows", listCall(w, member(ani), 1)},
 			{"NotificationList page 50 (deep), a member with read rows", listCall(w, member(ani), 50)},
 			{"NotificationList page 1, a non-member (Root)", listCall(w, rootIn(warehouseA), 1)},
+			{"NotificationList unread_only page 1 (Belum dibaca), a member who never marked all (worst case)", unreadListCall(w, member(ani), 1)},
+			{"NotificationList unread_only page 20 (deep), a member who never marked all", unreadListCall(w, member(ani), 20)},
+			{"NotificationList unread_only page 1, a member whose mark covers 9,000", unreadListCall(w, member(perfMarked), 1)},
 			{"NotificationUnreadCount, a member who never marked all (worst case)", countCall(w, member(ani))},
 			{"NotificationUnreadCount, a member whose mark covers 9,000", countCall(w, member(perfMarked))},
 		}

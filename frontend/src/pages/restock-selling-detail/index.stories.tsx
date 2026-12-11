@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { SELLING_DETAIL_META, loaded } from "./stories/kit";
 
 // RESTOCK SELLING DETAIL — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight
@@ -24,7 +25,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+/** The browser tab names the restock by the order id its title leads with (the-browser-tab-names-the-page-and-its-record). */
+export const Default: Story = {
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs("INV/2026/10/1001 · PDC Warehouse");
+  },
+};
 
 // A PHONE (the-restock-detail-follows-the-screen-rules) — the header ONE row that stays: back, the number, the status,
 // the actions (three, so one ⋯); the tabs across the top; the product lines as blocks; the title at 20px.

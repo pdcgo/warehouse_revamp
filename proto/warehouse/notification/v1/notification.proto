@@ -133,6 +133,10 @@ message NotificationListRequest {
     (warehouse.role_base.v1.use_scope) = true
   ];
   warehouse.common.v1.CommonPagination page = 2 [(buf.validate.field).required = true];
+  // Only the items the CALLER has not read — the Notifikasi page's *Belum dibaca* chip
+  // (notifications-open-from-a-menu-item-and-their-page). The page and its total count those alone; a caller who is not
+  // a member of the team reads every item as read, so gets none.
+  bool unread_only = 3;
 }
 
 message NotificationListResponse {

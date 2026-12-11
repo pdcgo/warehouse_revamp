@@ -68,9 +68,9 @@ export const SHOP_USERNAME_KEY = ["swx", "shopUsername"] as const;
 
 /**
  * THE SHOP SIGNED IN TO SELLER CENTRE, for the panel's header — ONE query, read when the panel opens and kept while
- * it stays open, and read again when the active tab (`activeUrl`, the address the panel follows — the live entry's
- * `watchActiveTabUrl`) becomes a Seller Centre page (`rereadsShop`). A read already running answers for that move
- * (`cancelRefetch: false`): it was asked a moment ago, of the same session.
+ * it stays open, and read again when its tab (`activeUrl`, the address the panel follows — the live entry's
+ * `watchPanelTabUrl`, its own tab's) becomes a Seller Centre page (`rereadsShop`). A read already running answers for
+ * that move (`cancelRefetch: false`): it was asked a moment ago, of the same session.
  *
  * `referenceQuery`: a name lookup, read to LABEL the header (rule 10's buy-out, by name) — nothing else re-reads it.
  * `retry: false`, as the panel's other reads through the worker: with no Seller Centre tab open each try opens one,

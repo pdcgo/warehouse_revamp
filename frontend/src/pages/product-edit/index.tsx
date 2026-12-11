@@ -24,6 +24,7 @@ import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { SAVE_PRODUCT, categoryDeletedOf, useSaveProduct } from "../../features/products/queries";
 import { useSeedOnce } from "../../lib/useSeedOnce";
 import { useProductRecord } from "./queries";
@@ -143,6 +144,13 @@ export function ProductEditPage() {
     setImages(p.images.map((im) => ({ url: im.url, thumbnailUrl: im.thumbnailUrl })));
   });
   const loading = editing && !seeded;
+  // THE TAB NAMES THE PAGE AND ITS PRODUCT (the-browser-tab-names-the-page-and-its-record) — on an edit, the page's own
+  // heading from the first render and the product's name once its record has loaded (the name as stored, never the one
+  // being typed); the section alone while it loads, fails or is not found. A new product's form claims nothing.
+  usePageTitle({
+    heading: editing ? t("products.form.editTitle") : undefined,
+    record: editing && seeded && record.data && !record.isError ? record.data.name : undefined,
+  });
 
   async function save(event: FormEvent) {
     event.preventDefault();

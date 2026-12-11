@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { ACCEPT_META, KAOS, lineOf, loaded, submitButton } from "./stories/kit";
 
 // THE RETURN ACCEPT WITH ITS STOCK HALF (inventory/return_decision.md the-return-accept-page-is-accepted, and
@@ -31,12 +32,15 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * A WHOLE PARCEL, nothing typed — the common case. Every line reads sound at its ordered quantity and asks for a rack;
- * Accept waits until each has one.
+ * Accept waits until each has one. The browser tab reads the title's words and the order's number, never the buyer
+ * (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(canvas.getByTestId("return-accept-title")).toHaveTextContent("Accept Return #101");
+    await tabTitleIs("Accept Return #101 · PDC Warehouse");
 
     const kaos = await lineOf(canvasElement, KAOS);
     await expect(kaos.getByText("Kaos Polos Hitam — M")).toBeInTheDocument();

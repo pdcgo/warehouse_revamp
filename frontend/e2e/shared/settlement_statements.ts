@@ -72,12 +72,19 @@ export type TiktokRow = {
   /** The two Affiliate columns, as written (negative = a charge). */
   affiliate?: number;
   shopAds?: number;
+  /** The row's Jakarta day, YYYY-MM-DD — its "Order created time" and "Order settled time". Absent = today. */
+  day?: string;
 };
 
-/** A TikTok settlement export: Order details (with its Affiliate columns), Reports (today, UTC+7, IDR), Withdrawal
- *  records (its header only). Every row settled today. */
+/** A TikTok settlement export: Order details (with its Affiliate columns), Reports (the rows' earliest–latest day,
+ *  UTC+7, IDR), Withdrawal records (its header only). A row is settled on its own day — today unless it says. */
 export function tiktokStatement(rows: TiktokRow[]): Buffer {
-  const day = today().replace(/-/g, "/");
+  const now = today();
+  const dayOf = (r: TiktokRow) => (r.day ?? now).replace(/-/g, "/");
+  // The report's period spans the rows' days (YYYY/MM/DD sorts as text) — today when every row is today's.
+  const days = rows.map(dayOf).sort();
+  const from = days[0] ?? now.replace(/-/g, "/");
+  const to = days[days.length - 1] ?? from;
   const orders: string[][] = [
     [
       "Order/adjustment ID",
@@ -96,8 +103,8 @@ export function tiktokStatement(rows: TiktokRow[]): Buffer {
     ...rows.map((r) => [
       r.id,
       r.kind,
-      day,
-      day,
+      dayOf(r),
+      dayOf(r),
       "IDR",
       String(r.amount),
       String(r.amount),
@@ -114,7 +121,7 @@ export function tiktokStatement(rows: TiktokRow[]): Buffer {
     {
       name: "Reports",
       rows: [
-        ["Time period:", `${day}-${day}`],
+        ["Time period:", `${from}-${to}`],
         ["Timezone", "UTC+7"],
         ["Currency", "IDR"],
       ],

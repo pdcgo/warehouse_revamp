@@ -19,6 +19,7 @@ import { useFinalizeOpnameSession, useOpnameFinalizePreview, useOpnameSession } 
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatRupiahNumber } from "../../lib/money";
 import { canManageOpname } from "../../lib/roles";
 
@@ -75,6 +76,14 @@ export function OpnameFinalizePage() {
   const preview = useOpnameFinalizePreview({ teamId, sessionId });
   const finalize = useFinalizeOpnameSession();
   const teams = useTeamsByIds({ ids: (preview.data?.products ?? []).map((p) => p.teamId) });
+  // THE TAB NAMES THE COUNT (the-browser-tab-names-the-page-and-its-record) — this sub-page's own heading, its words
+  // without the number (Finalisasi Opname), from the first render; the count's number, as the heading reads it, once the
+  // page is drawn — nothing while it loads, fails, is not found or is not this person's to read (the branches below).
+  const drawn = canManageOpname(current?.role) && detail.data?.session && preview.data;
+  usePageTitle({
+    heading: t("opnameSession.finalize.heading"),
+    record: current && drawn ? `#${sessionId.toString()}` : undefined,
+  });
 
   if (!current || teamId === undefined) return <Text color="fg.muted">{t("opnameSession.selectTeam")}</Text>;
   if (!canManageOpname(current.role)) {

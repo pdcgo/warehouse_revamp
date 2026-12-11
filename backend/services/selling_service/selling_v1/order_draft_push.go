@@ -9,7 +9,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	marketplacev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_marketplace"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
@@ -149,6 +151,8 @@ func createDraft(
 		PlatformShipmentDeadline: timeOrNil(msg.GetPlatformShipmentDeadlineUnix()),
 		// The resi as the app read it, trimmed (the order's rule); unset = none yet.
 		ReceiptCode: strings.TrimSpace(msg.GetReceiptCode()),
+		// The marketplace the app read it on (an-extension-draft-carries-its-marketplace); UNSPECIFIED = '' = none.
+		Marketplace: san_marketplace.ToText(msg.GetMarketplace()),
 		Items:       draftItemModels(msg.GetItems()),
 	}
 
@@ -269,6 +273,14 @@ func mergeDraft(
 	// replaced or removed it (touched).
 	if msg.Receipt != nil && !touched[draftFieldReceipt] {
 		setDraftReceipt(draft, msg.GetReceipt(), updates)
+	}
+
+	// The marketplace the app read the order on (an-extension-draft-carries-its-marketplace) goes by the resi's presence
+	// rule, its UNSPECIFIED being the unset: not sent keeps the draft's, sent writes it. ⚠ No touched check, and none
+	// to make: it is the tab's fact, never a person's edit — OrderDraftUpdate does not take it.
+	if msg.GetMarketplace() != marketplacev1.Marketplace_MARKETPLACE_UNSPECIFIED {
+		draft.Marketplace = san_marketplace.ToText(msg.GetMarketplace())
+		updates["marketplace"] = draft.Marketplace
 	}
 
 	err = tx.

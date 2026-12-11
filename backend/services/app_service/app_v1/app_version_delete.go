@@ -11,12 +11,15 @@ import (
 )
 
 // AppVersionDelete deletes one version and its file — Root alone, any version, the newest included: the one before it
-// becomes the newest (the decision's *deleting a version* row). NOT_FOUND for an unknown version.
+// becomes the newest (the decision's *deleting a version* row). NOT_FOUND for an unknown version. A version row of a
+// BUILT-IN CONNECTOR — which the service never makes (AppVersionCreate refuses it) — is refused FAILED_PRECONDITION
+// before its file or row is touched (the-mcp-is-a-built-in-app): a connector has no versions to manage. Its kind never
+// changes, so the check needs no lock.
 //
 // THE ORDER (files first, then rows; no row lock held across a store call):
 //
-//  1. read the version, delete its file (AppFileDelete — idempotent, so a retry after a failure finds the row still
-//     there and deletes again);
+//  1. read the version and its app's kind, delete its file (AppFileDelete — idempotent, so a retry after a failure finds
+//     the row still there and deletes again);
 //  2. one transaction: take the app row (FOR UPDATE — the lock every version write holds), delete the version, recompute
 //     the app's newest version and count from what is left.
 func (s *Service) AppVersionDelete(
@@ -46,6 +49,15 @@ func (s *Service) AppVersionDelete(
 	}
 
 	version := versions[0]
+
+	owner, err := findApp(db, version.AppID)
+	if err != nil {
+		return nil, err
+	}
+
+	if owner != nil && owner.IsConnector() {
+		return nil, connectorNoVersions()
+	}
 
 	err = s.files.AppFileDelete(ctx, version.DocumentID)
 	if err != nil {

@@ -781,6 +781,12 @@ keeps topics in memory, so they are re-made on every start.
 
 One OpenTelemetry trace runs from the browser's call through every RPC and every event to the listener
 ([a-trace-runs-from-the-click-to-the-listener](docs/technical/architecture/context_decision.md#a-trace-runs-from-the-click-to-the-listener)).
+The browser records spans of its own — ONE TRACE PER PAGE VISIT, its calls, clicks (by `data-testid`) and browser
+errors in it — and sends them to `POST /v1/traces` on `app_development`
+([the-browser-records-and-exports-its-own-spans](docs/technical/architecture/context_decision.md#the-browser-records-and-exports-its-own-spans)):
+`frontend/src/telemetry/` (the record loads with the page; the OpenTelemetry SDK after it, its own `telemetry` chunk),
+the call span in `frontend/src/api/trace.ts` (`traceInterceptor`). A polled read passes `timerCall(context)` as its
+call options so its refreshes are short traces of their own — a new `refetchInterval` read does the same.
 `san_tracing.Setup` runs once at start (a Wire provider, before the mux): the W3C propagator always, the exporter only
 when the config's `tracing.otlp_endpoint` (env `OTLP_ENDPOINT`) is set — empty = off, nothing fails.
 
@@ -792,8 +798,23 @@ when the config's `tracing.otlp_endpoint` (env `OTLP_ENDPOINT`) is set — empty
   not add a request message, a header value or a URL query to a span.
 - Services call each other through the internal client, whose `san_tracing.Transport` carries `traceparent` — a new
   service-to-service client built on another `http.Client` drops the trace at that hop.
+- **The browser's own spans come in at `POST /v1/traces`** (`san_tracing.Receiver`, mounted by `mountBrowserSpans` in
+  `cmd/app_development/browser_spans.go` —
+  [the-browser-records-and-exports-its-own-spans](docs/technical/architecture/context_decision.md#the-browser-records-and-exports-its-own-spans)):
+  a valid session token or 401, the token's identity written over any the browser sent, only the `browserKeys`
+  allow-list kept (never a URL query), 1 MiB per request, forwarded with the exporter's own options. A key the browser
+  needs is added to `browserKeys` with a test — never one carrying a query, a body or screen text.
 - Locally: Jaeger in `docker-compose.yaml` (viewer `http://localhost:16686`); `san dev run` points the API at it, and
   every other server (e2e, speed audit, a bare `go run`) exports nothing — [san.md](docs/tools/san.md#traces--jaeger).
+- **Every call carries its page visit's trace**: `traceInterceptor` ([frontend/src/api/trace.ts](frontend/src/api/trace.ts)),
+  first in `src/transport.ts`'s interceptor list (the web app and San Warehouse Extension alike), opens the call's span
+  as a child of the visit and sends its `traceparent`. ⚠ `traceparent` + `tracestate` are on every server's CORS
+  allow-list (`withCORS` in `cmd/app_development` and `cmd/shipment_service`): a new server the browser calls adds them,
+  or every call dies at the pre-check.
+- **An UNEXPECTED error shows its code** — Internal, Unknown, DataLoss, Unavailable, DeadlineExceeded (no answer is
+  Unknown): a toast saying `rpcError(err)` draws *Kode: <first 8 of the trace id>* under its message, a copy button
+  giving the full id. The toast host's wrapped `toaster.create` (`components/feedback/Toaster.tsx`) does it ONCE —
+  never add a code at a call site; a refusal in words shows none, and an error drawn inline (not in a toast) shows none.
 
 ### Caching — [backend/pkgs/san_caches/](backend/pkgs/san_caches/)
 
@@ -836,6 +857,7 @@ frontend/
       Layout.tsx      the picker: a breakpoint chooses desktop or mobile
       shell.ts        the breakpoint — both shells read it
       nav.ts          the menu, the "where am I" match, the bottom bar — SHARED
+      pageTitle.ts    the browser tab's title — the rule; PageTitleProvider.tsx writes it (ShellPageTitle, usePageTitle)
       TeamSwitcher.tsx  shared: the sidebar's card, and the phone tab bar's centre bubble
       desktop/        DesktopLayout (sidebar beside the page, no top bar), Sidebar
       mobile/         MobileLayout (the page and a bottom tab bar, no top bar), BottomNav, MenuSheet
@@ -846,6 +868,8 @@ frontend/
     components/<group>/ the design system (see below) — shared app-wide, grouped
                       by KIND, each with its <Component>.stories.tsx beside it
     api/ lib/ i18n/ gen/ theme.ts router.tsx
+    telemetry/        the browser's own spans — one trace per page visit (recorder.ts, first paint) and the
+                      OpenTelemetry SDK + exporter loaded after the page (sdk.ts, exporter.ts) → POST /v1/traces
     extension/        San Warehouse Extension's code — entries/ (popup, sidepanel, background: main.ts the CS build's
                       service worker, dev.ts the dev copy's = main.ts + San Remote; content/: the wallet page's
                       filter scripts — both builds — and the DEV copy's page-client scripts), pages/<screen>/,
@@ -945,12 +969,12 @@ descriptor — `await shopeeOrderServiceClient.OrderInfo()` on an order page, `a
 on the order list page, `await shopeeOrderServiceClient.ShopUsername()` on any of them (no argument = this page's URL
 for an RPC whose request has a `url`, else `{}`; each RPC by its proto name,
 each call one `console.groupCollapsed`); there is no `window.serviceclient`. Two content scripts only the dev manifest
-lists (`buildManifest.ts` `DEV_CONTENT_SCRIPTS`, on `seller.shopee.co.id`, `localhost`, `127.0.0.1`):
+lists (`buildManifest.ts` `DEV_CONTENT_SCRIPTS`, on `seller.shopee.co.id`, `seller-id.tokopedia.com`, `localhost`, `127.0.0.1`):
 `entries/content/serviceClientsMain.ts` in the page's MAIN world defines the globals, `serviceClientsBridge.ts` in the
 isolated world forwards ONLY served RPCs from the page's own window to the worker (`createServiceWorkerTransport()` +
 `createClient`, `fromJson`/`toJson`). A new service goes into `services/served.ts` `SERVED_SERVICES` — the ONE list the
 worker serves (`servedRoutes()`, which San Remote's hub link announces) and the page clients read, so it gets its own
-`<name>Client` by itself (today `ShopeeOrderService` and `ShopeeSettlementService` → `window.shopeeSettlementServiceClient`, then TikTok Shop's skeleton `TiktokOrderService` / `TiktokSettlementService` → `window.tiktokOrderServiceClient` / `window.tiktokSettlementServiceClient`, every call `unimplemented` until #307 — the panel picks its view by `src/extension/marketplace.ts` `marketplaceOfUrl`, [the-panel-also-reads-tiktok-shop](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-also-reads-tiktok-shop)); two served
+`<name>Client` by itself (today `ShopeeOrderService` and `ShopeeSettlementService` → `window.shopeeSettlementServiceClient`, then TikTok Shop's `TiktokOrderService` / `TiktokSettlementService` → `window.tiktokOrderServiceClient` / `window.tiktokSettlementServiceClient` — `ShopIdentity` reads the open TikTok shop (#307, the panel's header), `OrderInfo` / `ExtractOrderList` its orders (#308, Pesanan on a TikTok tab: the same `OrderCard` / `OrderList` with a `marketplace` prop, `pages/sidepanel/components/TiktokOrders.tsx`), `ExtractSettlementList` / `ExtractSettlementDetail` its settlements (#311, Seller Center's Transaksi page) — the panel picks its view by `src/extension/marketplace.ts` `marketplaceOfUrl`, [the-panel-also-reads-tiktok-shop](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-also-reads-tiktok-shop)); two served
 services must never map to one global name (a unit test). Each content script is its own IIFE build
 (`contentScriptsPlugin` in `vite.extension.config.ts` — Chrome cannot load a content script's `import`s), in every mode,
 for the list `buildManifest.ts` `contentScriptsOf(dev)` names: the CS build gets ONLY the wallet page's pair (minified, no
@@ -970,6 +994,10 @@ tab bar** the thumb reaches, carrying this team's destinations, the workspace bu
 shell names the screen over the page: the page's own title does, and the lit menu item or tab says where you are
 ([the-desktop-shell-has-no-top-bar](docs/technical/frontend/context_decision.md#the-desktop-shell-has-no-top-bar),
 [the-phone-shell-has-no-top-bar](docs/technical/frontend/context_decision.md#the-phone-shell-has-no-top-bar)).
+The BROWSER TAB names it as well — `<the lit item's name> · PDC Warehouse`, a detail page adding its record
+([the-browser-tab-names-the-page-and-its-record](docs/technical/frontend/context_decision.md#the-browser-tab-names-the-page-and-its-record)):
+`ShellPageTitle` (Layout, above both shells) writes it from nav.ts `activeTitle`, a page adds its part with
+`usePageTitle({ record, heading })`, and only a frame writes — the extension's pages keep their own title.
 
 - ⚠ **Exactly ONE shell mounts** — a JS breakpoint, never `hideFrom`/`hideBelow`. Hiding one with CSS
   renders both: two `<Outlet/>`s (every page mounted twice), two `navigation` landmarks, and two of

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { productHistoryForStory, productPlacesForStory } from "../../../.storybook/batchStub";
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { inventoryClient, productClient, rackClient, teamClient } from "../../api/clients";
@@ -43,12 +43,15 @@ async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** The product, and the two things a person at the shelf can do to it. */
+/** The product, and the two things a person at the shelf can do to it. The browser tab names the product by its name
+ * (the-browser-tab-names-the-page-and-its-record). */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("warehouse-product-page")).toHaveTextContent("Beras Pandan Wangi 5kg");
+    await tabTitleIs("Beras Pandan Wangi 5kg · PDC Warehouse");
     await expect(canvas.getByTestId("warehouse-product-page")).toHaveTextContent("SKU-BERAS-5K");
     await expect(canvas.getByTestId("wp-action-move")).toBeVisible();
     await expect(canvas.getByTestId("wp-action-adjust")).toBeVisible();

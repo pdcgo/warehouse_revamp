@@ -5,12 +5,20 @@
 // source: san_warehouse_extension/tiktok/v1/tiktok_settlement.proto
 
 // The settlement half of san_warehouse_extension.tiktok.v1 — the same contract the San Warehouse Extension's SERVICE
-// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/ and why it is a skeleton): never
-// mounted on the application server, its Go stubs generated with every other proto and used by nothing.
+// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/): never mounted on the application
+// server, its Go stubs generated with every other proto and used by nothing.
+//
+// What it reads is step 5's probe (the-panel-also-reads-tiktok-shop, its 🔄 *Step 5's probe*,
+// docs/technical/frontend/san_warehouse_extension_decision.md): Seller Center's *Transaksi* page
+// (`/finance/transactions`, *Keuangan ▸ Transaksi*) — its two tabs *Selesai* and *Untuk Dibayar* — through the page's own
+// `GET /api/v1/pay/statement/order/list`, and a row's *Lihat detailnya* through
+// `GET /api/v1/pay/statement/transaction/detail`, read in the owner's signed-in Seller Center (keys, types, enums and
+// the page's fixed labels only).
 
 package tiktokv1
 
 import (
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -25,69 +33,71 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Which way the money went.
-type SettlementFlow int32
+// Which tab of the Transaksi page — OUR enum, each value naming Seller Center's `settlement_status`.
+type SettlementStatus int32
 
 const (
-	// A request: both ways. A transaction: TikTok said neither.
-	SettlementFlow_SETTLEMENT_FLOW_UNSPECIFIED SettlementFlow = 0
-	// Money in — an order's income, a refund to the shop.
-	SettlementFlow_SETTLEMENT_FLOW_IN SettlementFlow = 1
-	// Money out — a withdrawal, a fee.
-	SettlementFlow_SETTLEMENT_FLOW_OUT SettlementFlow = 2
+	// A request: SETTLED. A row: Seller Center gave neither 1 nor 2.
+	SettlementStatus_SETTLEMENT_STATUS_UNSPECIFIED SettlementStatus = 0
+	// *Selesai* — Seller Center's `settlement_status` 2: paid to the shop's balance.
+	SettlementStatus_SETTLEMENT_STATUS_SETTLED SettlementStatus = 1
+	// *Untuk Dibayar* — Seller Center's `settlement_status` 1: not paid yet; its amounts and its date are TikTok's
+	// estimate.
+	SettlementStatus_SETTLEMENT_STATUS_TO_SETTLE SettlementStatus = 2
 )
 
-// Enum value maps for SettlementFlow.
+// Enum value maps for SettlementStatus.
 var (
-	SettlementFlow_name = map[int32]string{
-		0: "SETTLEMENT_FLOW_UNSPECIFIED",
-		1: "SETTLEMENT_FLOW_IN",
-		2: "SETTLEMENT_FLOW_OUT",
+	SettlementStatus_name = map[int32]string{
+		0: "SETTLEMENT_STATUS_UNSPECIFIED",
+		1: "SETTLEMENT_STATUS_SETTLED",
+		2: "SETTLEMENT_STATUS_TO_SETTLE",
 	}
-	SettlementFlow_value = map[string]int32{
-		"SETTLEMENT_FLOW_UNSPECIFIED": 0,
-		"SETTLEMENT_FLOW_IN":          1,
-		"SETTLEMENT_FLOW_OUT":         2,
+	SettlementStatus_value = map[string]int32{
+		"SETTLEMENT_STATUS_UNSPECIFIED": 0,
+		"SETTLEMENT_STATUS_SETTLED":     1,
+		"SETTLEMENT_STATUS_TO_SETTLE":   2,
 	}
 )
 
-func (x SettlementFlow) Enum() *SettlementFlow {
-	p := new(SettlementFlow)
+func (x SettlementStatus) Enum() *SettlementStatus {
+	p := new(SettlementStatus)
 	*p = x
 	return p
 }
 
-func (x SettlementFlow) String() string {
+func (x SettlementStatus) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (SettlementFlow) Descriptor() protoreflect.EnumDescriptor {
+func (SettlementStatus) Descriptor() protoreflect.EnumDescriptor {
 	return file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_enumTypes[0].Descriptor()
 }
 
-func (SettlementFlow) Type() protoreflect.EnumType {
+func (SettlementStatus) Type() protoreflect.EnumType {
 	return &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_enumTypes[0]
 }
 
-func (x SettlementFlow) Number() protoreflect.EnumNumber {
+func (x SettlementStatus) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use SettlementFlow.Descriptor instead.
-func (SettlementFlow) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use SettlementStatus.Descriptor instead.
+func (SettlementStatus) EnumDescriptor() ([]byte, []int) {
 	return file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescGZIP(), []int{0}
 }
 
-// The request takes what Shopee's ExtractSettlementListRequest takes for the panel's own ask — the days, the
-// direction, the page — and not Shopee's wallet-page filter, which is Shopee's page.
 type ExtractSettlementListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today.
-	StartDate *string `protobuf:"bytes,1,opt,name=start_date,json=startDate,proto3,oneof" json:"start_date,omitempty"`
-	EndDate   *string `protobuf:"bytes,2,opt,name=end_date,json=endDate,proto3,oneof" json:"end_date,omitempty"`
-	// Only money in, or only money out; unset or SETTLEMENT_FLOW_UNSPECIFIED: both.
-	Flow *SettlementFlow `protobuf:"varint,3,opt,name=flow,proto3,enum=san_warehouse_extension.tiktok.v1.SettlementFlow,oneof" json:"flow,omitempty"`
-	// The page to read — a `next_cursor` an earlier page answered for the same days and flow. Unset: the first page.
+	// The tab. Unset or SETTLEMENT_STATUS_UNSPECIFIED: SETTLED, the page's own first tab.
+	Status *SettlementStatus `protobuf:"varint,1,opt,name=status,proto3,enum=san_warehouse_extension.tiktok.v1.SettlementStatus,oneof" json:"status,omitempty"`
+	// The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today (as
+	// ShopeeSettlementService's). SETTLED filters by the settlement's time, TO_SETTLE by the order's time — Seller
+	// Center's `settlement_time_lower/upper` and `place_time_lower/upper`, in MILLISECONDS.
+	StartDate *string `protobuf:"bytes,2,opt,name=start_date,json=startDate,proto3,oneof" json:"start_date,omitempty"`
+	EndDate   *string `protobuf:"bytes,3,opt,name=end_date,json=endDate,proto3,oneof" json:"end_date,omitempty"`
+	// The page to read — a `next_cursor` an earlier page answered for the same tab and days (the next row's offset,
+	// digits). Unset or blank: the first page.
 	Cursor        *string `protobuf:"bytes,4,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -123,6 +133,13 @@ func (*ExtractSettlementListRequest) Descriptor() ([]byte, []int) {
 	return file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescGZIP(), []int{0}
 }
 
+func (x *ExtractSettlementListRequest) GetStatus() SettlementStatus {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return SettlementStatus_SETTLEMENT_STATUS_UNSPECIFIED
+}
+
 func (x *ExtractSettlementListRequest) GetStartDate() string {
 	if x != nil && x.StartDate != nil {
 		return *x.StartDate
@@ -137,13 +154,6 @@ func (x *ExtractSettlementListRequest) GetEndDate() string {
 	return ""
 }
 
-func (x *ExtractSettlementListRequest) GetFlow() SettlementFlow {
-	if x != nil && x.Flow != nil {
-		return *x.Flow
-	}
-	return SettlementFlow_SETTLEMENT_FLOW_UNSPECIFIED
-}
-
 func (x *ExtractSettlementListRequest) GetCursor() string {
 	if x != nil && x.Cursor != nil {
 		return *x.Cursor
@@ -153,10 +163,13 @@ func (x *ExtractSettlementListRequest) GetCursor() string {
 
 type ExtractSettlementListResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The page's transactions, newest first.
+	// The page's rows, in Seller Center's order — at most 20.
 	Settlements []*TiktokSettlement `protobuf:"bytes,1,rep,name=settlements,proto3" json:"settlements,omitempty"`
-	// The next page's cursor. Unset: this is the last page.
-	NextCursor    *string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	// The next page's cursor — set only while Seller Center has more (`search_next_has_more`, or fewer rows read than
+	// its `total_record`). Unset: this is the last page.
+	NextCursor *string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	// How many rows the tab holds over the days — Seller Center's `total_record`. Unset when it gave none.
+	Total         *uint32 `protobuf:"varint,3,opt,name=total,proto3,oneof" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -205,14 +218,56 @@ func (x *ExtractSettlementListResponse) GetNextCursor() string {
 	return ""
 }
 
-// One transaction of the shop's finance list. ⚠ Shaped by the probe — the fields Shopee's `ShopeeSettlement` carries
-// (the type, the label, the flow, the amount, the time, the order) are added once TikTok's finance calls have been read.
+func (x *ExtractSettlementListResponse) GetTotal() uint32 {
+	if x != nil && x.Total != nil {
+		return *x.Total
+	}
+	return 0
+}
+
+// One row of the Transaksi page — an order's settlement, or an adjustment (`order_records[]`).
 type TiktokSettlement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// TikTok's id of the transaction, exact.
+	// Seller Center's id of the row — `statement_detail_id` (19 digits), exact text. What the detail is asked by.
 	TransactionId string `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The row's *ID pesanan/penyesuaian* — `reference_id`: an order's 18-digit order number on an order row. Unset when
+	// blank.
+	ReferenceId *string `protobuf:"bytes,2,opt,name=reference_id,json=referenceId,proto3,oneof" json:"reference_id,omitempty"`
+	// The related order — `trade_order_id`, exact digits. Unset when TikTok gives none (empty, or "0").
+	OrderId *string `protobuf:"bytes,3,opt,name=order_id,json=orderId,proto3,oneof" json:"order_id,omitempty"`
+	// Seller Center's own row type (`trade_type`): 1 order, 2 adjustment, 3 rebate, 5 / 6 reserve hold / release, 8 / 9 /
+	// 11 / 12 / 16 / 18 other adjustments (the probe's table). 0 when it gave none.
+	TradeType int32 `protobuf:"varint,4,opt,name=trade_type,json=tradeType,proto3" json:"trade_type,omitempty"`
+	// An adjustment's own kind — `other_fee.type` (1 shipping fee adjustment … 22 campaign package). Unset when the row
+	// carries no `other_fee`.
+	OtherFeeType *int32 `protobuf:"varint,5,opt,name=other_fee_type,json=otherFeeType,proto3,oneof" json:"other_fee_type,omitempty"`
+	// The row's badge in the page's own words (Indonesian, in both panel languages): 1 *Pesanan*, an adjustment-like type
+	// *Penyesuaian*, 3 *Diskon*, 5 / 6 *Cadangan*; "" for a type the table does not name.
+	Label string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
+	// An adjustment's words as Seller Center writes them — `other_fee.starling.starling_text`, trimmed. Unset when blank.
+	OtherFeeText *string `protobuf:"bytes,7,opt,name=other_fee_text,json=otherFeeText,proto3,oneof" json:"other_fee_text,omitempty"`
+	// Which tab the row is in — `settlement_status`.
+	Status SettlementStatus `protobuf:"varint,8,opt,name=status,proto3,enum=san_warehouse_extension.tiktok.v1.SettlementStatus" json:"status,omitempty"`
+	// *Jumlah penyelesaian pembayaran* (TO_SETTLE: *Perkiraan jumlah …*) — `settlement_amount`, whole rupiah, SIGNED (a
+	// negative settlement stays negative). A double (the-backend-never-rounds-money). Unset when TikTok gives no number
+	// — never a 0.
+	Amount *float64 `protobuf:"fixed64,9,opt,name=amount,proto3,oneof" json:"amount,omitempty"`
+	// *Pendapatan* — `earning_amount`, signed rupiah. Unset as `amount`.
+	Earning *float64 `protobuf:"fixed64,10,opt,name=earning,proto3,oneof" json:"earning,omitempty"`
+	// *Biaya* — `fees`, signed rupiah (negative). Unset as `amount`.
+	Fees *float64 `protobuf:"fixed64,11,opt,name=fees,proto3,oneof" json:"fees,omitempty"`
+	// *Tanggal pemesanan* — `placed_time`, unix SECONDS (Seller Center gives milliseconds). Unset when it gave none.
+	PlacedAt *int64 `protobuf:"varint,12,opt,name=placed_at,json=placedAt,proto3,oneof" json:"placed_at,omitempty"`
+	// *Tanggal penyelesaian pembayaran* — `settlement_time`, unix seconds. SETTLED rows only.
+	SettledAt *int64 `protobuf:"varint,13,opt,name=settled_at,json=settledAt,proto3,oneof" json:"settled_at,omitempty"`
+	// *Perkiraan waktu penyelesaian pembayaran* — `estimate_settle_time`, unix seconds. TO_SETTLE rows only.
+	EstimatedSettleAt *int64 `protobuf:"varint,14,opt,name=estimated_settle_at,json=estimatedSettleAt,proto3,oneof" json:"estimated_settle_at,omitempty"`
+	// Why a TO_SETTLE row waits — `to_settle_reason`: 1 *Menunggu tiba*, 2 *Menunggu penyelesaian pengembalian
+	// dana/barang*, 3 *Pesanan diterima dan menunggu penyelesaian pembayaran*, 4 *Jumlah penyelesaian pembayaran
+	// negatif*, 6 / 7 label generation. TO_SETTLE rows only; unset when it gave none.
+	ToSettleReason *int32 `protobuf:"varint,15,opt,name=to_settle_reason,json=toSettleReason,proto3,oneof" json:"to_settle_reason,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *TiktokSettlement) Reset() {
@@ -252,34 +307,321 @@ func (x *TiktokSettlement) GetTransactionId() string {
 	return ""
 }
 
+func (x *TiktokSettlement) GetReferenceId() string {
+	if x != nil && x.ReferenceId != nil {
+		return *x.ReferenceId
+	}
+	return ""
+}
+
+func (x *TiktokSettlement) GetOrderId() string {
+	if x != nil && x.OrderId != nil {
+		return *x.OrderId
+	}
+	return ""
+}
+
+func (x *TiktokSettlement) GetTradeType() int32 {
+	if x != nil {
+		return x.TradeType
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetOtherFeeType() int32 {
+	if x != nil && x.OtherFeeType != nil {
+		return *x.OtherFeeType
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *TiktokSettlement) GetOtherFeeText() string {
+	if x != nil && x.OtherFeeText != nil {
+		return *x.OtherFeeText
+	}
+	return ""
+}
+
+func (x *TiktokSettlement) GetStatus() SettlementStatus {
+	if x != nil {
+		return x.Status
+	}
+	return SettlementStatus_SETTLEMENT_STATUS_UNSPECIFIED
+}
+
+func (x *TiktokSettlement) GetAmount() float64 {
+	if x != nil && x.Amount != nil {
+		return *x.Amount
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetEarning() float64 {
+	if x != nil && x.Earning != nil {
+		return *x.Earning
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetFees() float64 {
+	if x != nil && x.Fees != nil {
+		return *x.Fees
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetPlacedAt() int64 {
+	if x != nil && x.PlacedAt != nil {
+		return *x.PlacedAt
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetSettledAt() int64 {
+	if x != nil && x.SettledAt != nil {
+		return *x.SettledAt
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetEstimatedSettleAt() int64 {
+	if x != nil && x.EstimatedSettleAt != nil {
+		return *x.EstimatedSettleAt
+	}
+	return 0
+}
+
+func (x *TiktokSettlement) GetToSettleReason() int32 {
+	if x != nil && x.ToSettleReason != nil {
+		return *x.ToSettleReason
+	}
+	return 0
+}
+
+type ExtractSettlementDetailRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rows asked — `TiktokSettlement.transaction_id`s (Seller Center's `statement_detail_id`), 1 to 20, each digits.
+	Ids           []string `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExtractSettlementDetailRequest) Reset() {
+	*x = ExtractSettlementDetailRequest{}
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtractSettlementDetailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtractSettlementDetailRequest) ProtoMessage() {}
+
+func (x *ExtractSettlementDetailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtractSettlementDetailRequest.ProtoReflect.Descriptor instead.
+func (*ExtractSettlementDetailRequest) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ExtractSettlementDetailRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type ExtractSettlementDetailResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per id asked, in the request's order.
+	Details       []*TiktokSettlementDetail `protobuf:"bytes,1,rep,name=details,proto3" json:"details,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExtractSettlementDetailResponse) Reset() {
+	*x = ExtractSettlementDetailResponse{}
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtractSettlementDetailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtractSettlementDetailResponse) ProtoMessage() {}
+
+func (x *ExtractSettlementDetailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtractSettlementDetailResponse.ProtoReflect.Descriptor instead.
+func (*ExtractSettlementDetailResponse) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ExtractSettlementDetailResponse) GetDetails() []*TiktokSettlementDetail {
+	if x != nil {
+		return x.Details
+	}
+	return nil
+}
+
+// What a row's detail adds.
+type TiktokSettlementDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The row — as asked.
+	TransactionId string `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	// The row's affiliate commission, rupiah, 0 or less: the sum of the detail's `out_come.fee_list[]` lines whose `type`
+	// starts `affiliate` (`affiliate_commission`, `affiliate_shop_ads_commission`, …) — what the TikTok file reads from
+	// its *Affiliate …* columns. 0 when the detail has none.
+	AffiliateCommission float64 `protobuf:"fixed64,2,opt,name=affiliate_commission,json=affiliateCommission,proto3" json:"affiliate_commission,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *TiktokSettlementDetail) Reset() {
+	*x = TiktokSettlementDetail{}
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokSettlementDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokSettlementDetail) ProtoMessage() {}
+
+func (x *TiktokSettlementDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokSettlementDetail.ProtoReflect.Descriptor instead.
+func (*TiktokSettlementDetail) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TiktokSettlementDetail) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *TiktokSettlementDetail) GetAffiliateCommission() float64 {
+	if x != nil {
+		return x.AffiliateCommission
+	}
+	return 0
+}
+
 var File_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto protoreflect.FileDescriptor
 
 const file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDesc = "" +
 	"\n" +
-	"9san_warehouse_extension/tiktok/v1/tiktok_settlement.proto\x12!san_warehouse_extension.tiktok.v1\"\xfb\x01\n" +
-	"\x1cExtractSettlementListRequest\x12\"\n" +
+	"9san_warehouse_extension/tiktok/v1/tiktok_settlement.proto\x12!san_warehouse_extension.tiktok.v1\x1a\x1bbuf/validate/validate.proto\"\x83\x02\n" +
+	"\x1cExtractSettlementListRequest\x12P\n" +
+	"\x06status\x18\x01 \x01(\x0e23.san_warehouse_extension.tiktok.v1.SettlementStatusH\x00R\x06status\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"start_date\x18\x01 \x01(\tH\x00R\tstartDate\x88\x01\x01\x12\x1e\n" +
-	"\bend_date\x18\x02 \x01(\tH\x01R\aendDate\x88\x01\x01\x12J\n" +
-	"\x04flow\x18\x03 \x01(\x0e21.san_warehouse_extension.tiktok.v1.SettlementFlowH\x02R\x04flow\x88\x01\x01\x12\x1b\n" +
-	"\x06cursor\x18\x04 \x01(\tH\x03R\x06cursor\x88\x01\x01B\r\n" +
+	"start_date\x18\x02 \x01(\tH\x01R\tstartDate\x88\x01\x01\x12\x1e\n" +
+	"\bend_date\x18\x03 \x01(\tH\x02R\aendDate\x88\x01\x01\x12\x1b\n" +
+	"\x06cursor\x18\x04 \x01(\tH\x03R\x06cursor\x88\x01\x01B\t\n" +
+	"\a_statusB\r\n" +
 	"\v_start_dateB\v\n" +
-	"\t_end_dateB\a\n" +
-	"\x05_flowB\t\n" +
-	"\a_cursor\"\xac\x01\n" +
+	"\t_end_dateB\t\n" +
+	"\a_cursor\"\xd1\x01\n" +
 	"\x1dExtractSettlementListResponse\x12U\n" +
 	"\vsettlements\x18\x01 \x03(\v23.san_warehouse_extension.tiktok.v1.TiktokSettlementR\vsettlements\x12$\n" +
 	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
-	"nextCursor\x88\x01\x01B\x0e\n" +
-	"\f_next_cursor\"9\n" +
+	"nextCursor\x88\x01\x01\x12\x19\n" +
+	"\x05total\x18\x03 \x01(\rH\x01R\x05total\x88\x01\x01B\x0e\n" +
+	"\f_next_cursorB\b\n" +
+	"\x06_total\"\x86\x06\n" +
 	"\x10TiktokSettlement\x12%\n" +
-	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId*b\n" +
-	"\x0eSettlementFlow\x12\x1f\n" +
-	"\x1bSETTLEMENT_FLOW_UNSPECIFIED\x10\x00\x12\x16\n" +
-	"\x12SETTLEMENT_FLOW_IN\x10\x01\x12\x17\n" +
-	"\x13SETTLEMENT_FLOW_OUT\x10\x022\xb6\x01\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12&\n" +
+	"\freference_id\x18\x02 \x01(\tH\x00R\vreferenceId\x88\x01\x01\x12\x1e\n" +
+	"\border_id\x18\x03 \x01(\tH\x01R\aorderId\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"trade_type\x18\x04 \x01(\x05R\ttradeType\x12)\n" +
+	"\x0eother_fee_type\x18\x05 \x01(\x05H\x02R\fotherFeeType\x88\x01\x01\x12\x14\n" +
+	"\x05label\x18\x06 \x01(\tR\x05label\x12)\n" +
+	"\x0eother_fee_text\x18\a \x01(\tH\x03R\fotherFeeText\x88\x01\x01\x12K\n" +
+	"\x06status\x18\b \x01(\x0e23.san_warehouse_extension.tiktok.v1.SettlementStatusR\x06status\x12\x1b\n" +
+	"\x06amount\x18\t \x01(\x01H\x04R\x06amount\x88\x01\x01\x12\x1d\n" +
+	"\aearning\x18\n" +
+	" \x01(\x01H\x05R\aearning\x88\x01\x01\x12\x17\n" +
+	"\x04fees\x18\v \x01(\x01H\x06R\x04fees\x88\x01\x01\x12 \n" +
+	"\tplaced_at\x18\f \x01(\x03H\aR\bplacedAt\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"settled_at\x18\r \x01(\x03H\bR\tsettledAt\x88\x01\x01\x123\n" +
+	"\x13estimated_settle_at\x18\x0e \x01(\x03H\tR\x11estimatedSettleAt\x88\x01\x01\x12-\n" +
+	"\x10to_settle_reason\x18\x0f \x01(\x05H\n" +
+	"R\x0etoSettleReason\x88\x01\x01B\x0f\n" +
+	"\r_reference_idB\v\n" +
+	"\t_order_idB\x11\n" +
+	"\x0f_other_fee_typeB\x11\n" +
+	"\x0f_other_fee_textB\t\n" +
+	"\a_amountB\n" +
+	"\n" +
+	"\b_earningB\a\n" +
+	"\x05_feesB\f\n" +
+	"\n" +
+	"_placed_atB\r\n" +
+	"\v_settled_atB\x16\n" +
+	"\x14_estimated_settle_atB\x13\n" +
+	"\x11_to_settle_reason\"L\n" +
+	"\x1eExtractSettlementDetailRequest\x12*\n" +
+	"\x03ids\x18\x01 \x03(\tB\x18\xbaH\x15\x92\x01\x12\b\x01\x10\x14\"\fr\n" +
+	"2\b^[0-9]+$R\x03ids\"v\n" +
+	"\x1fExtractSettlementDetailResponse\x12S\n" +
+	"\adetails\x18\x01 \x03(\v29.san_warehouse_extension.tiktok.v1.TiktokSettlementDetailR\adetails\"r\n" +
+	"\x16TiktokSettlementDetail\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x121\n" +
+	"\x14affiliate_commission\x18\x02 \x01(\x01R\x13affiliateCommission*u\n" +
+	"\x10SettlementStatus\x12!\n" +
+	"\x1dSETTLEMENT_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19SETTLEMENT_STATUS_SETTLED\x10\x01\x12\x1f\n" +
+	"\x1bSETTLEMENT_STATUS_TO_SETTLE\x10\x022\xd9\x02\n" +
 	"\x17TiktokSettlementService\x12\x9a\x01\n" +
-	"\x15ExtractSettlementList\x12?.san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest\x1a@.san_warehouse_extension.tiktok.v1.ExtractSettlementListResponseBZZXgithub.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/tiktok/v1;tiktokv1b\x06proto3"
+	"\x15ExtractSettlementList\x12?.san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest\x1a@.san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse\x12\xa0\x01\n" +
+	"\x17ExtractSettlementDetail\x12A.san_warehouse_extension.tiktok.v1.ExtractSettlementDetailRequest\x1aB.san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponseBZZXgithub.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/tiktok/v1;tiktokv1b\x06proto3"
 
 var (
 	file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescOnce sync.Once
@@ -294,23 +636,30 @@ func file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDescGZIP(
 }
 
 var file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_goTypes = []any{
-	(SettlementFlow)(0),                   // 0: san_warehouse_extension.tiktok.v1.SettlementFlow
-	(*ExtractSettlementListRequest)(nil),  // 1: san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest
-	(*ExtractSettlementListResponse)(nil), // 2: san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse
-	(*TiktokSettlement)(nil),              // 3: san_warehouse_extension.tiktok.v1.TiktokSettlement
+	(SettlementStatus)(0),                   // 0: san_warehouse_extension.tiktok.v1.SettlementStatus
+	(*ExtractSettlementListRequest)(nil),    // 1: san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest
+	(*ExtractSettlementListResponse)(nil),   // 2: san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse
+	(*TiktokSettlement)(nil),                // 3: san_warehouse_extension.tiktok.v1.TiktokSettlement
+	(*ExtractSettlementDetailRequest)(nil),  // 4: san_warehouse_extension.tiktok.v1.ExtractSettlementDetailRequest
+	(*ExtractSettlementDetailResponse)(nil), // 5: san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponse
+	(*TiktokSettlementDetail)(nil),          // 6: san_warehouse_extension.tiktok.v1.TiktokSettlementDetail
 }
 var file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_depIdxs = []int32{
-	0, // 0: san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest.flow:type_name -> san_warehouse_extension.tiktok.v1.SettlementFlow
+	0, // 0: san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest.status:type_name -> san_warehouse_extension.tiktok.v1.SettlementStatus
 	3, // 1: san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse.settlements:type_name -> san_warehouse_extension.tiktok.v1.TiktokSettlement
-	1, // 2: san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementList:input_type -> san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest
-	2, // 3: san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementList:output_type -> san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0, // 2: san_warehouse_extension.tiktok.v1.TiktokSettlement.status:type_name -> san_warehouse_extension.tiktok.v1.SettlementStatus
+	6, // 3: san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponse.details:type_name -> san_warehouse_extension.tiktok.v1.TiktokSettlementDetail
+	1, // 4: san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementList:input_type -> san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest
+	4, // 5: san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementDetail:input_type -> san_warehouse_extension.tiktok.v1.ExtractSettlementDetailRequest
+	2, // 6: san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementList:output_type -> san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse
+	5, // 7: san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementDetail:output_type -> san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_init() }
@@ -320,13 +669,14 @@ func file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_init() {
 	}
 	file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[0].OneofWrappers = []any{}
 	file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[1].OneofWrappers = []any{}
+	file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDesc), len(file_san_warehouse_extension_tiktok_v1_tiktok_settlement_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -7,6 +7,7 @@ import { parsePush, pushOpenStep } from "../../features/notifications/push/pushO
 import { useNotificationMarkRead } from "../../features/notifications/queries";
 import { recordPathOf } from "../../features/notifications/recordPath";
 import { CURRENT_TEAM_KEY, useTeam } from "../../features/team/TeamContext";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 
 // A PUSH'S TAP LANDS HERE — /notifications/open?push=<the push's protojson> (public/sw.js), backlog #335,
 // `the-notifications-are-pushed-through-fcm` (*on the device*: a tap opens the app on the record, switching to its
@@ -15,7 +16,7 @@ import { CURRENT_TEAM_KEY, useTeam } from "../../features/team/TeamContext";
 //   | the push                             | here                                                                  |
 //   | ------------------------------------ | --------------------------------------------------------------------- |
 //   | this tab's team                      | the item marked read for this person, its record opened in place of   |
-//   |                                      | this page (as the bell's tap opens it — a parcel read first)          |
+//   |                                      | this page (as a row's tap opens it — a parcel read first)             |
 //   | another team the person is in        | this tab moves to that team (its session key, as the switcher does)    |
 //   |                                      | and loads this same page again — a team switch reloads the whole app  |
 //   | unreadable / a team no longer theirs | the home page                                                         |
@@ -23,6 +24,8 @@ import { CURRENT_TEAM_KEY, useTeam } from "../../features/team/TeamContext";
 // Signed out, the shell sends the person to sign in first and back here after (ProtectedRoute keeps the address).
 export function NotificationOpenPage() {
   const { t } = useTranslation();
+  // The tab reads what the page says, not the menu's Notifikasi (the-browser-tab-names-the-page-and-its-record).
+  usePageTitle({ heading: t("notification.push.opening") });
   const [params] = useSearchParams();
   const raw = params.get("push");
   const push = useMemo(() => parsePush(raw), [raw]);

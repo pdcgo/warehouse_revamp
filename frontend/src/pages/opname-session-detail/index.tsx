@@ -51,6 +51,7 @@ import { toaster } from "../../components/feedback/Toaster";
 import { RackSelect } from "../../components/pickers/RackSelect";
 import { useRacks } from "../../features/racks/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { canManageOpname } from "../../lib/roles";
 import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
@@ -90,6 +91,10 @@ export function OpnameSessionDetailPage() {
   const status = ROW_TABS.find((x) => x.value === tab)!.status;
 
   const detail = useOpnameSession({ teamId, sessionId });
+  // THE TAB NAMES THE COUNT (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once it
+  // is drawn; the section alone while it loads, fails, is not found or is not this person's to read (the branches below).
+  const named = detail.data?.session;
+  usePageTitle({ record: named && canManageOpname(current?.role) ? `#${named.id.toString()}` : undefined });
   const rows = useOpnameRows({ teamId, sessionId, placementId, status, onlyDifferences, q, page, pageSize });
   const sendBack = useSendBackOpnameRow();
   const cancel = useCancelOpnameSession();

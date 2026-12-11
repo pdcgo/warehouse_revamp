@@ -5,6 +5,7 @@ import { useAppDownload, useAppGet, useAppVersionList } from "../../../features/
 import { useTeam } from "../../../features/team/TeamContext";
 import type { CurrentTeam } from "../../../features/team/TeamContext";
 import { useIsMobile } from "../../../layouts/shell";
+import { usePageTitle } from "../../../layouts/PageTitleProvider";
 import { useAppsActions } from "../actions";
 import { canManageApps } from "../appsAccess";
 import { AppFormDialog } from "../components/AppFormDialog";
@@ -58,6 +59,10 @@ function AppScreen({ current, appId }: { current: CurrentTeam | null | undefined
   // `undefined` while it is read; `null` not found — an id that cannot be an app's is not found without asking.
   const app = appId === null ? null : got.data;
   const close = () => setOpen(null);
+  // THE TAB NAMES THE APP (the-browser-tab-names-the-page-and-its-record) — its name, as AppDetailPage's heading draws
+  // it, once loaded. `app` is undefined while it is read and when the read fails (the page's error state comes only with
+  // no answer), null when not found — the section alone, exactly when the page draws no app.
+  usePageTitle({ record: app ? app.name : undefined });
 
   return (
     <>

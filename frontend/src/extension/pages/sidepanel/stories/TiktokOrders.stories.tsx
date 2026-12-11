@@ -18,7 +18,8 @@ import { HOST, id, orderUrl, scene, serviceWorker, withServiceWorker } from "./t
 // (./tiktokKit.tsx): the orders reader's answer is the story's fake Seller Center page (tiktok/sampleOrders.ts — the
 // probes' shapes, the buyer masked as on every real order), read through the real mapping; the marks' two reads are the
 // story-side fake of our system (./systemMarks.ts). Kirim is step 3's (#309 — its own stories, TiktokKirim.stories.tsx;
-// here only that its send area shows); Sinkronkan status (step 4) does not show. MADE-UP orders, numbers and shops
+// here only that its send area shows); Sinkronkan status (step 4 — #310) has its own stories (TiktokSync.stories.tsx):
+// here only that the list offers it on the one row the rule picks. MADE-UP orders, numbers and shops
 // only. 400px (one at 360), English and Indonesian.
 
 const LIST_URL = `${HOST}/order?selected_sort=6&tab=all`;
@@ -31,8 +32,8 @@ const ORDERS: TiktokMainOrder[] = [
   tiktokMainOrder(id(4), 100),
 ];
 
-/** Our system: order 1 placed (Diproses), order 2 a draft, order 3 our order Dikirim — which Shopee's Sinkronkan status
- *  rule would offer to move (TikTok says Selesai), and which step 2 must NOT offer. Order 4: nothing. */
+/** Our system: order 1 placed (Diproses), order 2 a draft, order 3 our order Dikirim — which Sinkronkan status offers
+ *  to move to Selesai (TikTok says Selesai; step 4). Order 4: nothing. */
 const ourSystem = holding(
   [
     { ref: id(1), id: 7101n, status: OrderStatus.PROCESSED, at: AT },
@@ -76,8 +77,8 @@ const orderReads = () => scene.runs.filter((ask) => "order" in ask).length;
 
 // ── The list ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The four rows: TikTok's words and numbers, the masked buyer said missing, each with its mark — and nothing of
- *  Sinkronkan status. */
+/** The four rows: TikTok's words and numbers, the masked buyer said missing, each with its mark — and Sinkronkan status
+ *  on row 3 only. */
 async function listed(canvasElement: HTMLElement, lng: Lng) {
   const canvas = within(canvasElement);
   const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, { lng, ...options });
@@ -115,12 +116,16 @@ async function listed(canvasElement: HTMLElement, lng: Lng) {
   await expect(system.orderAsks).toEqual([{ teamId: 12n, refs: numbers }]);
   await expect(system.draftAsks).toEqual([{ teamId: 12n, shopId: 0n, refs: numbers }]);
 
-  // No Sinkronkan status on a TikTok list (step 4) — even on row 3, where TikTok's Selesai is ahead of our Dikirim.
-  await expect(canvas.queryByTestId("swx-ship-bar")).toBeNull();
-  for (const n of [1, 2, 3, 4]) {
+  // Sinkronkan status on a TikTok list (step 4 — TiktokSync.stories.tsx): row 3 only, where TikTok's Selesai is ahead of
+  // our Dikirim → Selesai; row 1 (TikTok Perlu dikirim, ours Diproses), the draft and the row with no mark get nothing.
+  await waitFor(() => expect(canvas.getByTestId(`swx-sync-target-${id(3)}`)).toHaveAttribute("data-target", "completed"), { timeout: 5000 });
+  await expect(canvas.getByTestId(`swx-ship-pick-${id(3)}`)).toBeVisible();
+  await expect(canvas.getByTestId("swx-ship-all")).toHaveTextContent(tr("swx:panel.ship.all", { n: 1 }));
+  for (const n of [1, 2, 4]) {
     await expect(canvas.queryByTestId(`swx-ship-pick-${id(n)}`)).toBeNull();
     await expect(canvas.queryByTestId(`swx-sync-target-${id(n)}`)).toBeNull();
   }
+  await expect(system.moves).toEqual([]);
 
   // The list read once, as the page asks it: all, no condition, its sort, its 20.
   await expect(scene.runs).toEqual([{ list: { conditions: {}, sort: "6", count: 20 } }]);

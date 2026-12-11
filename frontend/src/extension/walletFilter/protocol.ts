@@ -3,13 +3,13 @@ import { WALLET_TRANSACTIONS_PATH } from "../shopee/settlementReader";
 
 // THE WALLET PAGE'S FILTER — what Seller Centre's wallet page (*Saldo Saya*, `/portal/finance/wallet/shopeepay`) asks its
 // own transaction list for, read where the page sends it, so the side panel's Penyelesaian tab lists the same while that
-// page is the active tab (penyelesaian-lists-shopees-income — its 🔄 *On the wallet page, Penyelesaian follows the page's
+// page is the panel's tab (penyelesaian-lists-shopees-income — its 🔄 *On the wallet page, Penyelesaian follows the page's
 // filter*; owner: "when i click "terapkan" in filter, settlement not refresh", A). Shopee's filter never shows in the
 // address: Terapkan, Atur Ulang and a date pick each re-send `get_wallet_transactions` with the new filter in its body.
 // What the three parts share:
 //
 //   wallet page, MAIN world               extension, ISOLATED world             the side panel
-//   pageHook.ts reads the page's   ──post──▶ bridge.ts keeps the last,  ──runtime──▶ follow.tsx: from the active tab?
+//   pageHook.ts reads the page's   ──post──▶ bridge.ts keeps the last,  ──runtime──▶ follow.tsx: from the panel's tab?
 //   own list request (fetch / XHR)           numbers each new one        .sendMessage   → ExtractSettlementList with it
 //   — read, never changed                    ◀───── tabs.sendMessage: "what is your last filter?" (an ask) ─────
 //

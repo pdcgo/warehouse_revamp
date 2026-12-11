@@ -9,6 +9,7 @@ The owner's decisions about **Notifications** — the bell that tells a team wha
 | [the-notifications-are-pushed-through-fcm](#the-notifications-are-pushed-through-fcm) | every stored notification is also pushed through FCM to the receiving team's members' devices, built with the feed; permission asked from the bell; a per-person switch on the profile page; the Firebase libraries approved |
 | [notifications-and-device-tokens-are-cleaned-up-after-three-months](#notifications-and-device-tokens-are-cleaned-up-after-three-months) | a device token unused for 3 months is removed and a notification is deleted 3 months after it happened; a token is its own record with a last-used time; read/unread stays per person |
 | [the-notification-prototype-is-accepted](#the-notification-prototype-is-accepted) | the notification prototype (backlog #332 — the bell, its panel, the phone's ☰ dot and More-sheet line, the push row, the profile's push switch) is accepted as drawn: #333 and #335 build on its files |
+| [notifications-open-from-a-menu-item-and-their-page](#notifications-open-from-a-menu-item-and-their-page) | Notifications are a sidebar menu item under Beranda with its unread count, opening a full Notifikasi page; the bell icon and its panel are removed |
 
 ---
 
@@ -130,6 +131,8 @@ flowchart LR
 | a read item's tap | opens it; nothing is written |
 | the list's read failing | the server's words in the panel / the sheet — never the empty state |
 | switching team | the count and the list are the new team's; the previous team's items are never kept on screen while the new ones load |
+
+🔄 **2026-12-10** — the bell is gone: notifications open from a sidebar menu item and their own page ([notifications-open-from-a-menu-item-and-their-page](#notifications-open-from-a-menu-item-and-their-page), owner *"A"*). The *the bell — desktop*, *the bell — phone* (its bottom sheet) and *opening it* rows no longer hold; the feed, its rules and the count stay.
 
 ---
 
@@ -293,3 +296,64 @@ redo them.
 ✅ **Built live 2026-12-09** (backlog #333) — the bell, its panel, the ☰ dot and the More sheet's line read the live feed ([the-bell-is-a-teams-notification-feed](#the-bell-is-a-teams-notification-feed), its ✅ #333 line); the push row and the profile's switch stay prototype-only until #335 (the live feed carries no push state).
 
 ✅ **Built live 2026-12-10** (backlog #335) — the push row at the top of the panel / the sheet and Profil Saya's *Notifikasi push* switch read this browser and the person's switch ([the-notifications-are-pushed-through-fcm](#the-notifications-are-pushed-through-fcm), its ✅ #335 line and ⚠ table); nothing drawn changes. Added to the drawing, as build defaults: *Aktifkan* shows it is busy while the browser's prompt is open; the switch is off and unusable while the person's answer loads.
+
+🔄 **2026-12-10** — pictures 01–07, 10 and 11 (the bell, its panel, the phone's list sheet, the push row on them) are replaced by [notifications-open-from-a-menu-item-and-their-page](#notifications-open-from-a-menu-item-and-their-page) (owner *"A"*): a *Notifikasi* menu item under Beranda and a full page; the push row moves to the page's top. The rest stays as drawn.
+
+---
+
+## notifications-open-from-a-menu-item-and-their-page
+
+> Owner, in revamp_dev's desktop chat (2026-12-10): *"im change my mind, notification its just icon in sidebar right ?,
+> make it have menu and remove the icon"* — answered: yes, on a desktop only the bell in the sidebar's logo row (its
+> count, a panel of the latest 20); on a phone already a *Notifikasi (N)* line in the ☰ sheet and a dot on ☰. Asked what
+> the menu item does — **A** (recommended): a **Notifikasi** item right under Beranda, no section heading, its unread
+> count as Kewajiban's (`9+`, nothing at zero), opening a full Notifikasi page — all of the team's notifications newest
+> first, paged, chips *Semua · Belum dibaca*, *Tandai semua dibaca*, a tap opens the record; the bell and its panel
+> removed; on a phone the ☰ sheet's *Notifikasi (N)* opens the same page; **B**: the same item, opening the small panel
+> beside the sidebar; **C**: the item in the TIM section, opening the page: **"A"**.
+
+**Verdict.** Notifications are a **menu item and a page**, no longer a bell. The sidebar carries **Notifikasi** right
+under Beranda with the team's unread count; it opens **Notifikasi** (`/notifications`), the team's whole feed. The bell,
+its count and its 400 px panel leave the sidebar's logo row. What notifies, who receives it, read/unread per person,
+push and the 3-month clean-up stay as recorded ([the-bell-is-a-teams-notification-feed](#the-bell-is-a-teams-notification-feed),
+[the-notifications-are-pushed-through-fcm](#the-notifications-are-pushed-through-fcm),
+[notifications-and-device-tokens-are-cleaned-up-after-three-months](#notifications-and-device-tokens-are-cleaned-up-after-three-months)).
+
+```
+▌Beranda
+ Notifikasi (3)        ← new: no heading, every team, every role
+OPERASIONAL
+ …
+
+Notifikasi                                   [Tandai semua dibaca]
+(Semua) (Belum dibaca)
+● Toko Melati mengirim restok R-102            Restok R-102 · 5 mnt
+  Gudang Utama menerima transfer T-88           Transfer T-88 · 2 jam
+  …                                             ‹ 1 2 3 ›
+```
+
+| point | ruling |
+| --- | --- |
+| the menu item | **Notifikasi**, right under Beranda, before the first section, no heading; every team and role that has the feed; the menu's own bell glyph as its icon, like every item's |
+| the count | the current team's unread at the item's right, as Kewajiban's (`9+` past nine, nothing at zero); collapsed to icons, a dot on the item's icon — ⚠ my spec |
+| the page | `/notifications`, titled *Notifikasi*: the team's notifications newest first, paged as the other lists; chips **Semua · Belum dibaca** (default Semua — ⚠ my spec); **Tandai semua dibaca** in the header; each row as the panel's item (the record's screen icon, the team + what it did on one line, *record · time ago*), unread tinted with a dot; a tap opens the record and marks it read; an empty state per chip |
+| the bell | removed from the desktop sidebar's logo row, its count and its panel with it |
+| the phone | the ☰ sheet's first line *Notifikasi (N)* opens the same page (no longer its own bottom sheet); the dot on ☰ while something is unread stays — ⚠ my spec (it is the menu's mark, not an icon) |
+| the push row | *Aktifkan notifikasi* (never asked / blocked / iPhone) moves from the panel's top to the page's top — ⚠ my spec; Profil Saya's *Notifikasi push* section stays, its helper's *Lonceng tetap mencatat semuanya* becomes *Halaman Notifikasi tetap mencatat semuanya* (en *The Notifications page still keeps everything*) — ⚠ my spec |
+| freshness | as recorded: the count read again every 60 s and on focus, plus the live feed #333 built |
+| a push's tap | unchanged: `/notifications/open` (the push's team, the item read, its record) |
+
+⛔ **Not built** — a prototype first for the owner's accept (Storybook pictures: the sidebar at 1662 / 1181 / collapsed, the
+page with unread and read rows, each chip's empty state, the phone's sheet line and page, id + en, with BEFORE shots),
+then live in the same card, after #335's green — backlog #353.
+
+🔄 *(2026-12-11)* **The prototype is accepted as drawn — owner A** (#353; pictures `D:/hermes/profiles/revamp_dev/accepts/353/` 01–18 proposed, B1–B6 BEFORE, README). Owner (Heri), `revamp_dev`'s desktop chat: *"A"* — to *"#353 Notifikasi prototype … Sidebar: Notifikasi right under Beranda with a red count (`9+` past nine, gone at zero); the bell beside the logo is gone; the item has its own small bell glyph; collapsed, the count becomes a red dot with the hover *Notifikasi · 3 belum dibaca*. Page: Semua · Belum dibaca chips, Tandai Semua Dibaca at the top right, unread rows pink with a dot, each row the team, the action, the record and the time, paged. Phone: the ☰ sheet's Notifikasi line opens the same page; Tandai semua dibaca is a ✓✓ button there. Also drawn: each chip's empty page, the Aktifkan notifikasi row at the page's top, English, the profile line reworded. **A** (recommended): accept as drawn … **B**: change something. **C**: more pictures first."* **Accepted:** the pictures are THE spec of #353's live build — the server's *Belum dibaca* (unread-only) filter, the page and menu item live, the old bell, its panel and the phone's list sheet removed.
+
+✅ **Built live 2026-12-11** (backlog #353) — as pictures 01–18: *Notifikasi* under Beranda with the team's unread
+(`nav-count-/notifications`, `9+`, a dot `nav-dot-/notifications` collapsed), `/notifications` (chips *Semua · Belum
+dibaca* in the address as `?show=unread`, *Tandai Semua Dibaca* in the header, unread rows tinted with a dot, paged by
+the growing pager, each chip's empty state, the push row at its top), the phone's ☰ line opening the page and lit there;
+the bell, its panel and the phone's list sheet deleted (`NotificationBell`, `NotificationSheet`'s sheet, the feed's
+latest-20 read); Profil Saya's helper reworded (id + en). *Belum dibaca* is the bell's own list RPC with a new
+`unread_only` field (`NotificationList`, no new RPC) — the unread count's own conditions, so its total IS the menu's
+figure; none for a non-member. The count stays ONE read on every screen; the page's rows are read only on the page.

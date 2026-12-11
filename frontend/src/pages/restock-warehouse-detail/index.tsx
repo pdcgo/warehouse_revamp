@@ -14,6 +14,7 @@ import { CourierChargeFacts, DeliveryFacts } from "../../features/restock/Restoc
 import { RestockNotes } from "../../features/restock/RestockNotes";
 import { RestockTimeline } from "../../features/restock/RestockTimeline";
 import { RestockTitleRow } from "../../features/restock/RestockTitleRow";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { RestockTagsBox } from "../../features/restock/RestockTagsBox";
 import { tagsOfRequest } from "../../features/restock/restockTags";
 import { useRestockTags } from "../../features/restock/tagQueries";
@@ -26,6 +27,7 @@ import { Section } from "../../components/chrome/DetailSection";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { LinesCard } from "./components/LinesCard";
@@ -93,6 +95,10 @@ export function RestockWarehouseDetailPage() {
   const loading = query.isPending && id !== 0n;
 
   const error = id === 0n ? t("restock.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE RESTOCK (the-browser-tab-names-the-page-and-its-record) — by what its title leads with here, the
+  // tracking number (restockLabel, no order id on the warehouse's page), once loaded; the section alone while it loads,
+  // fails or is not found.
+  usePageTitle({ record: request && !query.isError ? restockLabel(request, false) : undefined });
 
   const requestingTeamId = request?.requestingTeamId ?? 0n;
 

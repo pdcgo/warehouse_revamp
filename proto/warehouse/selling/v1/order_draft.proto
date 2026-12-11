@@ -5,6 +5,7 @@ package warehouse.selling.v1;
 import "buf/validate/validate.proto";
 import "warehouse/common/v1/page.proto";
 import "warehouse/common/v1/list.proto";
+import "warehouse/marketplace/v1/marketplace.proto";
 import "warehouse/role_base/v1/role.proto";
 import "warehouse/selling/v1/order.proto";
 
@@ -188,6 +189,13 @@ message OrderDraft {
   // message, an empty `document_id` = none. The order form opened from the draft starts its File resi with it, and
   // placing sends it as OrderCreateRequest.receipt. NOT VERIFIED, as OrderCreateRequest.receipt is not.
   OrderReceipt receipt = 27;
+
+  // THE MARKETPLACE the app read the order on — the side panel's tab, Shopee or TikTok Shop
+  // (`order_drafts.marketplace`, selling 00063; an-extension-draft-carries-its-marketplace, owner, 2026-12-11).
+  // UNSPECIFIED = not known: a draft pushed before it (00063 filled those from their shop) or by an app that sends none.
+  // The order form opened from the draft starts its Marketplace filter with it — the draft's shop's marketplace wins
+  // when the two disagree, so a seeded shop is never cleared. Not the order's: an order's marketplace is its shop's.
+  warehouse.marketplace.v1.Marketplace marketplace = 28;
 }
 
 message OrderDraftListRequest {
@@ -223,6 +231,16 @@ message OrderDraftListRequest {
 message OrderDraftListFilter {
   // Only drafts pushed by THIS app. Empty means all of them. Server-side (the list is paginated).
   string source = 1 [(buf.validate.field).string.max_len = 64];
+
+  // Free text (the-drafts-list-searches-and-filters-by-shop, owner B 2026-12-11): the marketplace's order number
+  // (`external_id`), the buyer's name, phone and marketplace username, the resi (`receipt_code`) — AND the product titles
+  // on the draft's lines (`external_name`). Case-insensitive, a substring, trimmed by the handler; "" = no filter. A
+  // draft matching on several lines is listed once. The order list's search (OrderListFilter.search) without the order id,
+  // plus the username and the lines' titles the owner picked.
+  string search = 2 [(buf.validate.field).string.max_len = 100];
+
+  // Only drafts of THIS shop. 0 = every shop. The list's team scope still holds: a shop of another team lists nothing.
+  uint64 shop_id = 3;
 }
 
 enum OrderDraftListDataType {
@@ -546,6 +564,13 @@ message OrderDraftPushRequest {
   // an empty `document_id` removing the file and its two labels — unless a person attached or removed one through
   // OrderDraftUpdate, which the push leaves alone.
   OrderReceipt receipt = 18;
+
+  // THE MARKETPLACE the app read the order on (an-extension-draft-carries-its-marketplace, owner, 2026-12-11) — the side
+  // panel sends SHOPEE on a Shopee tab and TIKTOK on a TikTok Shop tab. UNSPECIFIED = not sent: a new draft then has
+  // none, and a re-push leaves the draft's as it is (the resi's presence rule). Sent → written, on a new draft and on a
+  // re-push alike. ⚠ It is the tab's fact, not a person's edit: never marked touched, and OrderDraftUpdate does not take
+  // it — so no person's value exists for the push to yield to.
+  warehouse.marketplace.v1.Marketplace marketplace = 19 [(buf.validate.field).enum.defined_only = true];
 }
 
 message OrderDraftPushResponse {

@@ -24,7 +24,8 @@ import { TIKTOK_SHOP, id, orderUrl, scene, serviceWorker, withServiceWorker } fr
 // the street, the kecamatan and the desa — on every order) goes WITHOUT: TikTok refused to unmask it on the owner's
 // order (its 🔄 *Step 3's probe* — the owner's A: "if TikTok limits it, Kirim falls back to B"), so no part of the panel
 // asks for it, and the send area says so in one line. The shop picker lists the team's TikTok shops, remembered per
-// TikTok shop. Sinkronkan status stays off (step 4). The live entry's panel over the served routes (./tiktokKit.tsx);
+// TikTok shop. Sinkronkan status is step 4's (#310 — TiktokSync.stories.tsx; here only that our order's card offers it).
+// The live entry's panel over the served routes (./tiktokKit.tsx);
 // our system is the Marks stories' fake (./systemMarks.ts); the push a story-side fake answering as
 // order_draft_push.go does (create-or-update on the team, source and order number). MADE-UP orders, shops and numbers
 // only. 400px (one at 360), English and Indonesian.
@@ -61,8 +62,8 @@ const meta = {
     const set = spyOn(extensionLocalStore, "set").mockImplementation((key, value) => store.set(key, value));
     const remove = spyOn(extensionLocalStore, "remove").mockImplementation((key) => store.remove(key));
 
-    // Our system: order 3 placed and Dikirim (TikTok says Selesai — Shopee's Sinkronkan status rule would offer
-    // Jadikan Selesai, which step 3 must NOT); order 2 a draft of Melati's TikTok shop. The push creates or updates.
+    // Our system: order 3 placed and Dikirim (TikTok says Selesai — Sinkronkan status offers Jadikan Selesai, step 4);
+    // order 2 a draft of Melati's TikTok shop. The push creates or updates.
     const restoreReads = holding([{ ref: id(3), id: 7103n, status: OrderStatus.SHIPPED, at: AT }], [{ ref: id(2), id: 8102n, at: AT, shopId: 25n }])();
     const push = spyOn(orderDraftClient, "orderDraftPush").mockImplementation((async (req: DraftPush) => {
       const existing = system.drafts.find((d) => d.ref === req.externalId && (d.teamId ?? 12n) === req.teamId);
@@ -161,6 +162,8 @@ async function sendsTheOrder(canvasElement: HTMLElement, lng: Lng) {
     buyerUsername: "",
     platformTotal: 134000,
     shipmentChannelId: 92n,
+    // The tab it was read on (an-extension-draft-carries-its-marketplace): the order form opens with TikTok Shop picked.
+    marketplace: Marketplace.TIKTOK,
     receiptCode: "JX0000000001",
   });
 
@@ -215,6 +218,8 @@ async function updatesTheDraft(canvasElement: HTMLElement, lng: Lng) {
 
   await expect(push.externalId).toBe(id(2));
   await expect(push.receiptCode).toBe("JX0000000001");
+  // Perbarui Draf is the same push: it carries the tab's marketplace too.
+  await expect(push.marketplace).toBe(Marketplace.TIKTOK);
   await expect(push.customerName).toBe("");
   await expect(canvas.getByTestId("swx-send-open-draft")).toHaveAttribute("href", "http://localhost:5174/orders/new?draft=8102");
 
@@ -242,8 +247,8 @@ export const DraftUpdatedId: Story = {
 
 // ── Already our order ────────────────────────────────────────────────────────────────────────────────────────────
 
-export const OurOrderNoPushNoSync: Story = {
-  name: "Already our order — no push, and no Sinkronkan status yet (step 4)",
+export const OurOrderNoPushJadikanSelesai: Story = {
+  name: "Already our order — no push; TikTok's Selesai offers Jadikan Selesai (step 4)",
   args: { url: orderUrl(3) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -253,9 +258,9 @@ export const OurOrderNoPushNoSync: Story = {
     await expect(canvas.queryByTestId("swx-send")).toBeNull();
     await expect(canvas.queryByTestId("swx-send-shop")).toBeNull();
     await expect(canvas.queryByTestId("swx-send-buyer-hidden")).toBeNull();
-    // TikTok says Selesai and ours is Dikirim — Shopee's rule would offer Jadikan Selesai; a TikTok order gets none yet.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await expect(canvas.queryByTestId("swx-card-ship")).toBeNull();
+    // TikTok says Selesai and ours is Dikirim: the card offers Jadikan Selesai (TiktokSync.stories.tsx presses it).
+    await expect(canvas.getByTestId("swx-card-ship")).toHaveAttribute("data-target", "completed");
+    await expect(canvas.getByTestId("swx-card-ship")).toHaveTextContent(tr("en")("swx:panel.ship.complete"));
     await expect(pushes()).toHaveLength(0);
   },
 };

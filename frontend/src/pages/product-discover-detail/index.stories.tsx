@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { DISCOVER_PRODUCT_DETAIL_META } from "./stories/kit";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { DISCOVER_PRODUCT_DETAIL_META, loaded } from "./stories/kit";
 
 // DISCOVER PRODUCT DETAIL — the page as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight
 // under DiscoverProductDetail. The same title also holds the folders below, so Storybook draws DiscoverProductDetail as a
@@ -23,7 +24,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The browser tab names the product by its name (the-browser-tab-names-the-page-and-its-record).
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs("Gula Pasir 1kg · PDC Warehouse");
+  },
+};
 
 // ⚠ NO `play()`: the `viewport` global resizes the workbench canvas only, and the story runner has one
 // fixed viewport (MobileLayout.stories). For looking — the section chips stick, each warehouse is a block.

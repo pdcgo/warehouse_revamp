@@ -773,6 +773,135 @@ func (ShopeeWalletSyncState) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{12}
 }
 
+// What became of one TikTok row — an order with a commission is two lines, and answers as one row.
+type TiktokStatementSyncOutcome int32
+
+const (
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_UNSPECIFIED TiktokStatementSyncOutcome = 0
+	// Posted under its key now (an order's commission beside it).
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_POSTED TiktokStatementSyncOutcome = 1
+	// Its key was in the ledger already — synced before.
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_ALREADY_THERE TiktokStatementSyncOutcome = 2
+	// Its Jakarta day is on or before the day of the shop's file line — only a file brings it in. Nothing posted.
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_BEFORE_FILE_LINE TiktokStatementSyncOutcome = 3
+	// Its trade_type / other_fee_type has no mapping — HELD, as a file row of an unknown Type. Nothing posted.
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_NOT_MAPPED TiktokStatementSyncOutcome = 4
+	// Its order is in another shop of the team — refused, nothing posted for it. `message` names the shop.
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_REFUSED_OTHER_SHOP TiktokStatementSyncOutcome = 5
+	// Could not post — settlement refused it, or a fraction of a rupiah. `message` says why; syncing it again retries.
+	TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_FAILED TiktokStatementSyncOutcome = 6
+)
+
+// Enum value maps for TiktokStatementSyncOutcome.
+var (
+	TiktokStatementSyncOutcome_name = map[int32]string{
+		0: "TIKTOK_STATEMENT_SYNC_OUTCOME_UNSPECIFIED",
+		1: "TIKTOK_STATEMENT_SYNC_OUTCOME_POSTED",
+		2: "TIKTOK_STATEMENT_SYNC_OUTCOME_ALREADY_THERE",
+		3: "TIKTOK_STATEMENT_SYNC_OUTCOME_BEFORE_FILE_LINE",
+		4: "TIKTOK_STATEMENT_SYNC_OUTCOME_NOT_MAPPED",
+		5: "TIKTOK_STATEMENT_SYNC_OUTCOME_REFUSED_OTHER_SHOP",
+		6: "TIKTOK_STATEMENT_SYNC_OUTCOME_FAILED",
+	}
+	TiktokStatementSyncOutcome_value = map[string]int32{
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_UNSPECIFIED":        0,
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_POSTED":             1,
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_ALREADY_THERE":      2,
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_BEFORE_FILE_LINE":   3,
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_NOT_MAPPED":         4,
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_REFUSED_OTHER_SHOP": 5,
+		"TIKTOK_STATEMENT_SYNC_OUTCOME_FAILED":             6,
+	}
+)
+
+func (x TiktokStatementSyncOutcome) Enum() *TiktokStatementSyncOutcome {
+	p := new(TiktokStatementSyncOutcome)
+	*p = x
+	return p
+}
+
+func (x TiktokStatementSyncOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TiktokStatementSyncOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[13].Descriptor()
+}
+
+func (TiktokStatementSyncOutcome) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[13]
+}
+
+func (x TiktokStatementSyncOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TiktokStatementSyncOutcome.Descriptor instead.
+func (TiktokStatementSyncOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{13}
+}
+
+// What the panel draws for a TikTok row, first match wins in this order.
+type TiktokStatementSyncState int32
+
+const (
+	TiktokStatementSyncState_TIKTOK_STATEMENT_SYNC_STATE_UNSPECIFIED TiktokStatementSyncState = 0
+	// Every line its sync writes posted, or was already there, through a sync of this shop — its key, and its affiliate
+	// commission's when a sync wrote one: a fund whose commission could not post reads SYNCABLE (a re-sync posts it).
+	TiktokStatementSyncState_TIKTOK_STATEMENT_SYNC_STATE_SYNCED TiktokStatementSyncState = 1
+	// Its Jakarta day is on or before the day of the shop's file line — *Sudah lewat impor file*, not selectable.
+	TiktokStatementSyncState_TIKTOK_STATEMENT_SYNC_STATE_BEFORE_FILE_LINE TiktokStatementSyncState = 2
+	// Its type has no mapping — a sync would hold it.
+	TiktokStatementSyncState_TIKTOK_STATEMENT_SYNC_STATE_NOT_MAPPED TiktokStatementSyncState = 3
+	// None of the above — a sync posts it (its order's shop is checked only by the sync).
+	TiktokStatementSyncState_TIKTOK_STATEMENT_SYNC_STATE_SYNCABLE TiktokStatementSyncState = 4
+)
+
+// Enum value maps for TiktokStatementSyncState.
+var (
+	TiktokStatementSyncState_name = map[int32]string{
+		0: "TIKTOK_STATEMENT_SYNC_STATE_UNSPECIFIED",
+		1: "TIKTOK_STATEMENT_SYNC_STATE_SYNCED",
+		2: "TIKTOK_STATEMENT_SYNC_STATE_BEFORE_FILE_LINE",
+		3: "TIKTOK_STATEMENT_SYNC_STATE_NOT_MAPPED",
+		4: "TIKTOK_STATEMENT_SYNC_STATE_SYNCABLE",
+	}
+	TiktokStatementSyncState_value = map[string]int32{
+		"TIKTOK_STATEMENT_SYNC_STATE_UNSPECIFIED":      0,
+		"TIKTOK_STATEMENT_SYNC_STATE_SYNCED":           1,
+		"TIKTOK_STATEMENT_SYNC_STATE_BEFORE_FILE_LINE": 2,
+		"TIKTOK_STATEMENT_SYNC_STATE_NOT_MAPPED":       3,
+		"TIKTOK_STATEMENT_SYNC_STATE_SYNCABLE":         4,
+	}
+)
+
+func (x TiktokStatementSyncState) Enum() *TiktokStatementSyncState {
+	p := new(TiktokStatementSyncState)
+	*p = x
+	return p
+}
+
+func (x TiktokStatementSyncState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TiktokStatementSyncState) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[14].Descriptor()
+}
+
+func (TiktokStatementSyncState) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[14]
+}
+
+func (x TiktokStatementSyncState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TiktokStatementSyncState.Descriptor instead.
+func (TiktokStatementSyncState) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{14}
+}
+
 // The file's rows by outcome. A commissioned TikTok order yields TWO rows — its fund and its
 // affiliate_fee (tiktok-affiliate-commission-posts-as-affiliate-fee) — so the four outcomes sum to
 // `total`, which can be more than the file's line count.
@@ -3161,6 +3290,588 @@ func (x *ShopeeWalletSyncStateResponse) GetFileLineAt() int64 {
 	return 0
 }
 
+// One settled row, as the extension read it from Seller Center's `statement/order/list` (and, for an order's
+// commission, its `statement/transaction/detail`).
+type TiktokStatementTransaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// TikTok's own id for the row (19 digits as read) — the ledger key is `tiktok:statement:<statement_detail_id>`.
+	StatementDetailId string `protobuf:"bytes,1,opt,name=statement_detail_id,json=statementDetailId,proto3" json:"statement_detail_id,omitempty"`
+	// TikTok's `trade_type` — 1 an order (*Pesanan*), 2 an adjustment (*Penyesuaian*, its kind in `other_fee_type`), 9
+	// GMV payment for ads. Mapped to the TikTok file's *Type*, then to the reader's table; a type with no mapping is HELD
+	// (NOT_MAPPED), as a file row of an unknown Type.
+	TradeType int32 `protobuf:"varint,2,opt,name=trade_type,json=tradeType,proto3" json:"trade_type,omitempty"`
+	// An adjustment's `other_fee.type` (11 logistic compensation, 20 platform commission adjustment, 5 other adjustment,
+	// …). 0 = not given — every row that is not an adjustment.
+	OtherFeeType int32 `protobuf:"varint,3,opt,name=other_fee_type,json=otherFeeType,proto3" json:"other_fee_type,omitempty"`
+	// TikTok's `settlement_status` — 2 = settled (*Selesai*). Only a settled row is synced: an *Untuk Dibayar* row (1) is
+	// TikTok's estimate — no money has moved — and refuses the call (InvalidArgument).
+	SettlementStatus int32 `protobuf:"varint,4,opt,name=settlement_status,json=settlementStatus,proto3" json:"settlement_status,omitempty"`
+	// TikTok's `settlement_amount` in rupiah, SIGNED as TikTok gives it (a charge is negative). Whole rupiah — a fraction
+	// is never rounded: the row reads FAILED, as a file's would.
+	Amount float64 `protobuf:"fixed64,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	// `settlement_time`, unix SECONDS (the extension divides TikTok's milliseconds) — the ledger row's day is its Jakarta
+	// day, and the date line compares that DAY.
+	SettledAt int64 `protobuf:"varint,6,opt,name=settled_at,json=settledAt,proto3" json:"settled_at,omitempty"`
+	// TikTok's `trade_order_id` — the related order, as the file's *Related order ID*: it finds the order across the team.
+	// Empty = the shop.
+	OrderId string `protobuf:"bytes,7,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// The page's *ID pesanan/penyesuaian* (`reference_id`) — an order's number, an adjustment's own id. Names the row in
+	// the stored text when there is no title.
+	ReferenceId string `protobuf:"bytes,8,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
+	// An ORDER's affiliate commission, ≤ 0 — the sum of its detail's `out_come` lines whose `type` starts `affiliate`.
+	// REQUIRED on a trade_type 1 row (absent refuses the call, as a file with no Affiliate column is refused); 0 = no
+	// commission; ignored on any other row (the file carries one on Order rows only). A non-zero commission posts as its
+	// own affiliate_fee row, and the order's fund = amount − commission,
+	// so the two still sum to TikTok's settlement (tiktok-affiliate-commission-posts-as-affiliate-fee).
+	AffiliateCommission *float64 `protobuf:"fixed64,9,opt,name=affiliate_commission,json=affiliateCommission,proto3,oneof" json:"affiliate_commission,omitempty"`
+	// The row's label as the panel shows it (a-synced-row-reads-as-the-panel-shows-it) — *Pesanan*, or *Penyesuaian ·
+	// <Seller Center's own words for the adjustment>*. The stored text — the ledger row's note (cut to 500) and the
+	// statement line's description — trimmed; empty = the file import's own words (`<Type> — <reference_id>`).
+	Title         string `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokStatementTransaction) Reset() {
+	*x = TiktokStatementTransaction{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementTransaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementTransaction) ProtoMessage() {}
+
+func (x *TiktokStatementTransaction) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementTransaction.ProtoReflect.Descriptor instead.
+func (*TiktokStatementTransaction) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *TiktokStatementTransaction) GetStatementDetailId() string {
+	if x != nil {
+		return x.StatementDetailId
+	}
+	return ""
+}
+
+func (x *TiktokStatementTransaction) GetTradeType() int32 {
+	if x != nil {
+		return x.TradeType
+	}
+	return 0
+}
+
+func (x *TiktokStatementTransaction) GetOtherFeeType() int32 {
+	if x != nil {
+		return x.OtherFeeType
+	}
+	return 0
+}
+
+func (x *TiktokStatementTransaction) GetSettlementStatus() int32 {
+	if x != nil {
+		return x.SettlementStatus
+	}
+	return 0
+}
+
+func (x *TiktokStatementTransaction) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *TiktokStatementTransaction) GetSettledAt() int64 {
+	if x != nil {
+		return x.SettledAt
+	}
+	return 0
+}
+
+func (x *TiktokStatementTransaction) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *TiktokStatementTransaction) GetReferenceId() string {
+	if x != nil {
+		return x.ReferenceId
+	}
+	return ""
+}
+
+func (x *TiktokStatementTransaction) GetAffiliateCommission() float64 {
+	if x != nil && x.AffiliateCommission != nil {
+		return *x.AffiliateCommission
+	}
+	return 0
+}
+
+func (x *TiktokStatementTransaction) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type TiktokStatementSyncRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ShopId uint64                 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// The rows picked — at most 200 a call.
+	Transactions  []*TiktokStatementTransaction `protobuf:"bytes,3,rep,name=transactions,proto3" json:"transactions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncRequest) Reset() {
+	*x = TiktokStatementSyncRequest{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncRequest) ProtoMessage() {}
+
+func (x *TiktokStatementSyncRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncRequest.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *TiktokStatementSyncRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncRequest) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncRequest) GetTransactions() []*TiktokStatementTransaction {
+	if x != nil {
+		return x.Transactions
+	}
+	return nil
+}
+
+type TiktokStatementSyncResult struct {
+	state             protoimpl.MessageState     `protogen:"open.v1"`
+	StatementDetailId string                     `protobuf:"bytes,1,opt,name=statement_detail_id,json=statementDetailId,proto3" json:"statement_detail_id,omitempty"`
+	Outcome           TiktokStatementSyncOutcome `protobuf:"varint,2,opt,name=outcome,proto3,enum=warehouse.settlement_importer.v1.TiktokStatementSyncOutcome" json:"outcome,omitempty"`
+	// The order it posted to — 0 for the shop, or when nothing posted (REFUSED_OTHER_SHOP: still 0).
+	OrderId uint64 `protobuf:"varint,3,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// In words, as the import's stream says a line — an order with a commission says both of its lines.
+	Message       string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncResult) Reset() {
+	*x = TiktokStatementSyncResult{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncResult) ProtoMessage() {}
+
+func (x *TiktokStatementSyncResult) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncResult.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncResult) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *TiktokStatementSyncResult) GetStatementDetailId() string {
+	if x != nil {
+		return x.StatementDetailId
+	}
+	return ""
+}
+
+func (x *TiktokStatementSyncResult) GetOutcome() TiktokStatementSyncOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return TiktokStatementSyncOutcome_TIKTOK_STATEMENT_SYNC_OUTCOME_UNSPECIFIED
+}
+
+func (x *TiktokStatementSyncResult) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncResult) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type TiktokStatementSyncResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per transaction, in the request's order.
+	Results []*TiktokStatementSyncResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// The call's own record — an UploadedFile of kind EXTENSION, platform TikTok, its lines on sheet *Transaksi*.
+	UploadedFileId uint64 `protobuf:"varint,2,opt,name=uploaded_file_id,json=uploadedFileId,proto3" json:"uploaded_file_id,omitempty"`
+	// The shop's file line as this call saw it — its Jakarta day, `YYYY-MM-DD`; "" = none.
+	FileLineDay   string `protobuf:"bytes,3,opt,name=file_line_day,json=fileLineDay,proto3" json:"file_line_day,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncResponse) Reset() {
+	*x = TiktokStatementSyncResponse{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncResponse) ProtoMessage() {}
+
+func (x *TiktokStatementSyncResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncResponse.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *TiktokStatementSyncResponse) GetResults() []*TiktokStatementSyncResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *TiktokStatementSyncResponse) GetUploadedFileId() uint64 {
+	if x != nil {
+		return x.UploadedFileId
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncResponse) GetFileLineDay() string {
+	if x != nil {
+		return x.FileLineDay
+	}
+	return ""
+}
+
+// One TikTok row on the panel's screen.
+type TiktokStatementSyncStateRow struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	StatementDetailId string                 `protobuf:"bytes,1,opt,name=statement_detail_id,json=statementDetailId,proto3" json:"statement_detail_id,omitempty"`
+	TradeType         int32                  `protobuf:"varint,2,opt,name=trade_type,json=tradeType,proto3" json:"trade_type,omitempty"`
+	OtherFeeType      int32                  `protobuf:"varint,3,opt,name=other_fee_type,json=otherFeeType,proto3" json:"other_fee_type,omitempty"`
+	// 2 = settled — only a settled row has a state; any other refuses the call (InvalidArgument), as the sync does.
+	SettlementStatus int32 `protobuf:"varint,4,opt,name=settlement_status,json=settlementStatus,proto3" json:"settlement_status,omitempty"`
+	SettledAt        int64 `protobuf:"varint,5,opt,name=settled_at,json=settledAt,proto3" json:"settled_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncStateRow) Reset() {
+	*x = TiktokStatementSyncStateRow{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncStateRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncStateRow) ProtoMessage() {}
+
+func (x *TiktokStatementSyncStateRow) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncStateRow.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncStateRow) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *TiktokStatementSyncStateRow) GetStatementDetailId() string {
+	if x != nil {
+		return x.StatementDetailId
+	}
+	return ""
+}
+
+func (x *TiktokStatementSyncStateRow) GetTradeType() int32 {
+	if x != nil {
+		return x.TradeType
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncStateRow) GetOtherFeeType() int32 {
+	if x != nil {
+		return x.OtherFeeType
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncStateRow) GetSettlementStatus() int32 {
+	if x != nil {
+		return x.SettlementStatus
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncStateRow) GetSettledAt() int64 {
+	if x != nil {
+		return x.SettledAt
+	}
+	return 0
+}
+
+type TiktokStatementSyncStateRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ShopId uint64                 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// The rows on screen — at most 200.
+	Rows          []*TiktokStatementSyncStateRow `protobuf:"bytes,3,rep,name=rows,proto3" json:"rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncStateRequest) Reset() {
+	*x = TiktokStatementSyncStateRequest{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncStateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncStateRequest) ProtoMessage() {}
+
+func (x *TiktokStatementSyncStateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncStateRequest.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncStateRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *TiktokStatementSyncStateRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncStateRequest) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *TiktokStatementSyncStateRequest) GetRows() []*TiktokStatementSyncStateRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+type TiktokStatementSyncStateItem struct {
+	state             protoimpl.MessageState   `protogen:"open.v1"`
+	StatementDetailId string                   `protobuf:"bytes,1,opt,name=statement_detail_id,json=statementDetailId,proto3" json:"statement_detail_id,omitempty"`
+	State             TiktokStatementSyncState `protobuf:"varint,2,opt,name=state,proto3,enum=warehouse.settlement_importer.v1.TiktokStatementSyncState" json:"state,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncStateItem) Reset() {
+	*x = TiktokStatementSyncStateItem{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncStateItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncStateItem) ProtoMessage() {}
+
+func (x *TiktokStatementSyncStateItem) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncStateItem.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncStateItem) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *TiktokStatementSyncStateItem) GetStatementDetailId() string {
+	if x != nil {
+		return x.StatementDetailId
+	}
+	return ""
+}
+
+func (x *TiktokStatementSyncStateItem) GetState() TiktokStatementSyncState {
+	if x != nil {
+		return x.State
+	}
+	return TiktokStatementSyncState_TIKTOK_STATEMENT_SYNC_STATE_UNSPECIFIED
+}
+
+type TiktokStatementSyncStateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per row, in the request's order.
+	Items []*TiktokStatementSyncStateItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The shop's file line — the Jakarta day of the newest `at` among its TikTok FILE lines on *Order details* that posted
+	// or were already there, `YYYY-MM-DD`; "" = none.
+	FileLineDay   string `protobuf:"bytes,2,opt,name=file_line_day,json=fileLineDay,proto3" json:"file_line_day,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokStatementSyncStateResponse) Reset() {
+	*x = TiktokStatementSyncStateResponse{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokStatementSyncStateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokStatementSyncStateResponse) ProtoMessage() {}
+
+func (x *TiktokStatementSyncStateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokStatementSyncStateResponse.ProtoReflect.Descriptor instead.
+func (*TiktokStatementSyncStateResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *TiktokStatementSyncStateResponse) GetItems() []*TiktokStatementSyncStateItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *TiktokStatementSyncStateResponse) GetFileLineDay() string {
+	if x != nil {
+		return x.FileLineDay
+	}
+	return ""
+}
+
 var File_warehouse_settlement_importer_v1_settlement_importer_proto protoreflect.FileDescriptor
 
 const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = "" +
@@ -3361,7 +4072,55 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\x1dShopeeWalletSyncStateResponse\x12Q\n" +
 	"\x05items\x18\x01 \x03(\v2;.warehouse.settlement_importer.v1.ShopeeWalletSyncStateItemR\x05items\x12 \n" +
 	"\ffile_line_at\x18\x02 \x01(\x03R\n" +
-	"fileLineAt*b\n" +
+	"fileLineAt\"\xef\x03\n" +
+	"\x1aTiktokStatementTransaction\x12C\n" +
+	"\x13statement_detail_id\x18\x01 \x01(\tB\x13\xbaH\x10r\x0e\x10\x01\x18@2\b^[0-9]+$R\x11statementDetailId\x12\x1d\n" +
+	"\n" +
+	"trade_type\x18\x02 \x01(\x05R\ttradeType\x12$\n" +
+	"\x0eother_fee_type\x18\x03 \x01(\x05R\fotherFeeType\x12+\n" +
+	"\x11settlement_status\x18\x04 \x01(\x05R\x10settlementStatus\x12\x1f\n" +
+	"\x06amount\x18\x05 \x01(\x01B\a\xbaH\x04\x12\x02@\x01R\x06amount\x12&\n" +
+	"\n" +
+	"settled_at\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\tsettledAt\x12\"\n" +
+	"\border_id\x18\a \x01(\tB\a\xbaH\x04r\x02\x18@R\aorderId\x12*\n" +
+	"\freference_id\x18\b \x01(\tB\a\xbaH\x04r\x02\x18@R\vreferenceId\x12H\n" +
+	"\x14affiliate_commission\x18\t \x01(\x01B\x10\xbaH\r\x12\v@\x01\x19\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x13affiliateCommission\x88\x01\x01\x12\x1e\n" +
+	"\x05title\x18\n" +
+	" \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x05titleB\x17\n" +
+	"\x15_affiliate_commission\"\xe0\x01\n" +
+	"\x1aTiktokStatementSyncRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
+	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12m\n" +
+	"\ftransactions\x18\x03 \x03(\v2<.warehouse.settlement_importer.v1.TiktokStatementTransactionB\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\ftransactions:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xd8\x01\n" +
+	"\x19TiktokStatementSyncResult\x12.\n" +
+	"\x13statement_detail_id\x18\x01 \x01(\tR\x11statementDetailId\x12V\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2<.warehouse.settlement_importer.v1.TiktokStatementSyncOutcomeR\aoutcome\x12\x19\n" +
+	"\border_id\x18\x03 \x01(\x04R\aorderId\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\xc2\x01\n" +
+	"\x1bTiktokStatementSyncResponse\x12U\n" +
+	"\aresults\x18\x01 \x03(\v2;.warehouse.settlement_importer.v1.TiktokStatementSyncResultR\aresults\x12(\n" +
+	"\x10uploaded_file_id\x18\x02 \x01(\x04R\x0euploadedFileId\x12\"\n" +
+	"\rfile_line_day\x18\x03 \x01(\tR\vfileLineDay\"\xfc\x01\n" +
+	"\x1bTiktokStatementSyncStateRow\x12C\n" +
+	"\x13statement_detail_id\x18\x01 \x01(\tB\x13\xbaH\x10r\x0e\x10\x01\x18@2\b^[0-9]+$R\x11statementDetailId\x12\x1d\n" +
+	"\n" +
+	"trade_type\x18\x02 \x01(\x05R\ttradeType\x12$\n" +
+	"\x0eother_fee_type\x18\x03 \x01(\x05R\fotherFeeType\x12+\n" +
+	"\x11settlement_status\x18\x04 \x01(\x05R\x10settlementStatus\x12&\n" +
+	"\n" +
+	"settled_at\x18\x05 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\tsettledAt\"\xd6\x01\n" +
+	"\x1fTiktokStatementSyncStateRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
+	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12^\n" +
+	"\x04rows\x18\x03 \x03(\v2=.warehouse.settlement_importer.v1.TiktokStatementSyncStateRowB\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\x04rows:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xa0\x01\n" +
+	"\x1cTiktokStatementSyncStateItem\x12.\n" +
+	"\x13statement_detail_id\x18\x01 \x01(\tR\x11statementDetailId\x12P\n" +
+	"\x05state\x18\x02 \x01(\x0e2:.warehouse.settlement_importer.v1.TiktokStatementSyncStateR\x05state\"\x9c\x01\n" +
+	" TiktokStatementSyncStateResponse\x12T\n" +
+	"\x05items\x18\x01 \x03(\v2>.warehouse.settlement_importer.v1.TiktokStatementSyncStateItemR\x05items\x12\"\n" +
+	"\rfile_line_day\x18\x02 \x01(\tR\vfileLineDay*b\n" +
 	"\bLogLevel\x12\x19\n" +
 	"\x15LOG_LEVEL_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLOG_LEVEL_INFO\x10\x01\x12\x12\n" +
@@ -3435,7 +4194,21 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	")SHOPEE_WALLET_SYNC_STATE_BEFORE_FILE_LINE\x10\x02\x12'\n" +
 	"#SHOPEE_WALLET_SYNC_STATE_NOT_MAPPED\x10\x03\x12$\n" +
 	" SHOPEE_WALLET_SYNC_STATE_SKIPPED\x10\x04\x12%\n" +
-	"!SHOPEE_WALLET_SYNC_STATE_SYNCABLE\x10\x052\xc9\b\n" +
+	"!SHOPEE_WALLET_SYNC_STATE_SYNCABLE\x10\x05*\xe8\x02\n" +
+	"\x1aTiktokStatementSyncOutcome\x12-\n" +
+	")TIKTOK_STATEMENT_SYNC_OUTCOME_UNSPECIFIED\x10\x00\x12(\n" +
+	"$TIKTOK_STATEMENT_SYNC_OUTCOME_POSTED\x10\x01\x12/\n" +
+	"+TIKTOK_STATEMENT_SYNC_OUTCOME_ALREADY_THERE\x10\x02\x122\n" +
+	".TIKTOK_STATEMENT_SYNC_OUTCOME_BEFORE_FILE_LINE\x10\x03\x12,\n" +
+	"(TIKTOK_STATEMENT_SYNC_OUTCOME_NOT_MAPPED\x10\x04\x124\n" +
+	"0TIKTOK_STATEMENT_SYNC_OUTCOME_REFUSED_OTHER_SHOP\x10\x05\x12(\n" +
+	"$TIKTOK_STATEMENT_SYNC_OUTCOME_FAILED\x10\x06*\xf7\x01\n" +
+	"\x18TiktokStatementSyncState\x12+\n" +
+	"'TIKTOK_STATEMENT_SYNC_STATE_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"TIKTOK_STATEMENT_SYNC_STATE_SYNCED\x10\x01\x120\n" +
+	",TIKTOK_STATEMENT_SYNC_STATE_BEFORE_FILE_LINE\x10\x02\x12*\n" +
+	"&TIKTOK_STATEMENT_SYNC_STATE_NOT_MAPPED\x10\x03\x12(\n" +
+	"$TIKTOK_STATEMENT_SYNC_STATE_SYNCABLE\x10\x042\x87\v\n" +
 	"\x19SettlementImporterService\x12\x9d\x01\n" +
 	"\x16TiktokSettlementImport\x12?.warehouse.settlement_importer.v1.TiktokSettlementImportRequest\x1a@.warehouse.settlement_importer.v1.TiktokSettlementImportResponse0\x01\x12\x9d\x01\n" +
 	"\x16ShopeeSettlementImport\x12?.warehouse.settlement_importer.v1.ShopeeSettlementImportRequest\x1a@.warehouse.settlement_importer.v1.ShopeeSettlementImportResponse0\x01\x12\x8e\x01\n" +
@@ -3443,7 +4216,9 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\x11UploadedFileByIds\x12:.warehouse.settlement_importer.v1.UploadedFileByIdsRequest\x1a;.warehouse.settlement_importer.v1.UploadedFileByIdsResponse\"\x03\x90\x02\x01\x12\x9a\x01\n" +
 	"\x14UploadedFileLineList\x12=.warehouse.settlement_importer.v1.UploadedFileLineListRequest\x1a>.warehouse.settlement_importer.v1.UploadedFileLineListResponse\"\x03\x90\x02\x01\x12\x89\x01\n" +
 	"\x10ShopeeWalletSync\x129.warehouse.settlement_importer.v1.ShopeeWalletSyncRequest\x1a:.warehouse.settlement_importer.v1.ShopeeWalletSyncResponse\x12\x9d\x01\n" +
-	"\x15ShopeeWalletSyncState\x12>.warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest\x1a?.warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse\"\x03\x90\x02\x01BfZdgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement_importer/v1;settlement_importerv1b\x06proto3"
+	"\x15ShopeeWalletSyncState\x12>.warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest\x1a?.warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse\"\x03\x90\x02\x01\x12\x92\x01\n" +
+	"\x13TiktokStatementSync\x12<.warehouse.settlement_importer.v1.TiktokStatementSyncRequest\x1a=.warehouse.settlement_importer.v1.TiktokStatementSyncResponse\x12\xa6\x01\n" +
+	"\x18TiktokStatementSyncState\x12A.warehouse.settlement_importer.v1.TiktokStatementSyncStateRequest\x1aB.warehouse.settlement_importer.v1.TiktokStatementSyncStateResponse\"\x03\x90\x02\x01BfZdgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement_importer/v1;settlement_importerv1b\x06proto3"
 
 var (
 	file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescOnce sync.Once
@@ -3457,8 +4232,8 @@ func file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP
 	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescData
 }
 
-var file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
-var file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
+var file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_warehouse_settlement_importer_v1_settlement_importer_proto_goTypes = []any{
 	(LogLevel)(0),                            // 0: warehouse.settlement_importer.v1.LogLevel
 	(UploadedFileStatus)(0),                  // 1: warehouse.settlement_importer.v1.UploadedFileStatus
@@ -3473,129 +4248,149 @@ var file_warehouse_settlement_importer_v1_settlement_importer_proto_goTypes = []
 	(ShopeeWalletFlow)(0),                    // 10: warehouse.settlement_importer.v1.ShopeeWalletFlow
 	(ShopeeWalletSyncOutcome)(0),             // 11: warehouse.settlement_importer.v1.ShopeeWalletSyncOutcome
 	(ShopeeWalletSyncState)(0),               // 12: warehouse.settlement_importer.v1.ShopeeWalletSyncState
-	(*UploadedFileTally)(nil),                // 13: warehouse.settlement_importer.v1.UploadedFileTally
-	(*UploadedFile)(nil),                     // 14: warehouse.settlement_importer.v1.UploadedFile
-	(*TiktokSettlementImportRequest)(nil),    // 15: warehouse.settlement_importer.v1.TiktokSettlementImportRequest
-	(*TiktokSettlementImportResponse)(nil),   // 16: warehouse.settlement_importer.v1.TiktokSettlementImportResponse
-	(*ShopeeSettlementImportRequest)(nil),    // 17: warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
-	(*ShopeeSettlementImportResponse)(nil),   // 18: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
-	(*UploadedFileListRequest)(nil),          // 19: warehouse.settlement_importer.v1.UploadedFileListRequest
-	(*UploadedFileListFilter)(nil),           // 20: warehouse.settlement_importer.v1.UploadedFileListFilter
-	(*UploadedFileListFilterSort)(nil),       // 21: warehouse.settlement_importer.v1.UploadedFileListFilterSort
-	(*UploadedFileRowMapItem)(nil),           // 22: warehouse.settlement_importer.v1.UploadedFileRowMapItem
-	(*UploadedFileListResponseItem)(nil),     // 23: warehouse.settlement_importer.v1.UploadedFileListResponseItem
-	(*UploadedFileListResponse)(nil),         // 24: warehouse.settlement_importer.v1.UploadedFileListResponse
-	(*UploadedFileByIdsRequest)(nil),         // 25: warehouse.settlement_importer.v1.UploadedFileByIdsRequest
-	(*UploadedFileByIdsFilter)(nil),          // 26: warehouse.settlement_importer.v1.UploadedFileByIdsFilter
-	(*UploadedFileByIdsResponseItem)(nil),    // 27: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
-	(*UploadedFileByIdsResponseList)(nil),    // 28: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
-	(*UploadedFileByIdsResponse)(nil),        // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponse
-	(*UploadedFileLine)(nil),                 // 30: warehouse.settlement_importer.v1.UploadedFileLine
-	(*UploadedFileLineListRequest)(nil),      // 31: warehouse.settlement_importer.v1.UploadedFileLineListRequest
-	(*UploadedFileLineListFilter)(nil),       // 32: warehouse.settlement_importer.v1.UploadedFileLineListFilter
-	(*UploadedFileLineListFilterSort)(nil),   // 33: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
-	(*UploadedFileLineRowMapItem)(nil),       // 34: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
-	(*UploadedFileLineListResponseItem)(nil), // 35: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
-	(*UploadedFileLineListResponse)(nil),     // 36: warehouse.settlement_importer.v1.UploadedFileLineListResponse
-	(*ShopeeWalletTransaction)(nil),          // 37: warehouse.settlement_importer.v1.ShopeeWalletTransaction
-	(*ShopeeWalletSyncRequest)(nil),          // 38: warehouse.settlement_importer.v1.ShopeeWalletSyncRequest
-	(*ShopeeWalletSyncResult)(nil),           // 39: warehouse.settlement_importer.v1.ShopeeWalletSyncResult
-	(*ShopeeWalletSyncResponse)(nil),         // 40: warehouse.settlement_importer.v1.ShopeeWalletSyncResponse
-	(*ShopeeWalletSyncStateRow)(nil),         // 41: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow
-	(*ShopeeWalletSyncStateRequest)(nil),     // 42: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest
-	(*ShopeeWalletSyncStateItem)(nil),        // 43: warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem
-	(*ShopeeWalletSyncStateResponse)(nil),    // 44: warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse
-	nil,                                      // 45: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
-	nil,                                      // 46: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
-	nil,                                      // 47: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
-	(v1.Marketplace)(0),                      // 48: warehouse.marketplace.v1.Marketplace
-	(*timestamppb.Timestamp)(nil),            // 49: google.protobuf.Timestamp
-	(*v11.CommonPagination)(nil),             // 50: warehouse.common.v1.CommonPagination
-	(v11.CommonSortType)(0),                  // 51: warehouse.common.v1.CommonSortType
-	(v11.GeneralSort)(0),                     // 52: warehouse.common.v1.GeneralSort
-	(*v11.GeneralMapItem)(nil),               // 53: warehouse.common.v1.GeneralMapItem
-	(*v11.PageInfo)(nil),                     // 54: warehouse.common.v1.PageInfo
-	(v12.SettlementType)(0),                  // 55: warehouse.settlement.v1.SettlementType
+	(TiktokStatementSyncOutcome)(0),          // 13: warehouse.settlement_importer.v1.TiktokStatementSyncOutcome
+	(TiktokStatementSyncState)(0),            // 14: warehouse.settlement_importer.v1.TiktokStatementSyncState
+	(*UploadedFileTally)(nil),                // 15: warehouse.settlement_importer.v1.UploadedFileTally
+	(*UploadedFile)(nil),                     // 16: warehouse.settlement_importer.v1.UploadedFile
+	(*TiktokSettlementImportRequest)(nil),    // 17: warehouse.settlement_importer.v1.TiktokSettlementImportRequest
+	(*TiktokSettlementImportResponse)(nil),   // 18: warehouse.settlement_importer.v1.TiktokSettlementImportResponse
+	(*ShopeeSettlementImportRequest)(nil),    // 19: warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
+	(*ShopeeSettlementImportResponse)(nil),   // 20: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
+	(*UploadedFileListRequest)(nil),          // 21: warehouse.settlement_importer.v1.UploadedFileListRequest
+	(*UploadedFileListFilter)(nil),           // 22: warehouse.settlement_importer.v1.UploadedFileListFilter
+	(*UploadedFileListFilterSort)(nil),       // 23: warehouse.settlement_importer.v1.UploadedFileListFilterSort
+	(*UploadedFileRowMapItem)(nil),           // 24: warehouse.settlement_importer.v1.UploadedFileRowMapItem
+	(*UploadedFileListResponseItem)(nil),     // 25: warehouse.settlement_importer.v1.UploadedFileListResponseItem
+	(*UploadedFileListResponse)(nil),         // 26: warehouse.settlement_importer.v1.UploadedFileListResponse
+	(*UploadedFileByIdsRequest)(nil),         // 27: warehouse.settlement_importer.v1.UploadedFileByIdsRequest
+	(*UploadedFileByIdsFilter)(nil),          // 28: warehouse.settlement_importer.v1.UploadedFileByIdsFilter
+	(*UploadedFileByIdsResponseItem)(nil),    // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
+	(*UploadedFileByIdsResponseList)(nil),    // 30: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
+	(*UploadedFileByIdsResponse)(nil),        // 31: warehouse.settlement_importer.v1.UploadedFileByIdsResponse
+	(*UploadedFileLine)(nil),                 // 32: warehouse.settlement_importer.v1.UploadedFileLine
+	(*UploadedFileLineListRequest)(nil),      // 33: warehouse.settlement_importer.v1.UploadedFileLineListRequest
+	(*UploadedFileLineListFilter)(nil),       // 34: warehouse.settlement_importer.v1.UploadedFileLineListFilter
+	(*UploadedFileLineListFilterSort)(nil),   // 35: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
+	(*UploadedFileLineRowMapItem)(nil),       // 36: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
+	(*UploadedFileLineListResponseItem)(nil), // 37: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
+	(*UploadedFileLineListResponse)(nil),     // 38: warehouse.settlement_importer.v1.UploadedFileLineListResponse
+	(*ShopeeWalletTransaction)(nil),          // 39: warehouse.settlement_importer.v1.ShopeeWalletTransaction
+	(*ShopeeWalletSyncRequest)(nil),          // 40: warehouse.settlement_importer.v1.ShopeeWalletSyncRequest
+	(*ShopeeWalletSyncResult)(nil),           // 41: warehouse.settlement_importer.v1.ShopeeWalletSyncResult
+	(*ShopeeWalletSyncResponse)(nil),         // 42: warehouse.settlement_importer.v1.ShopeeWalletSyncResponse
+	(*ShopeeWalletSyncStateRow)(nil),         // 43: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow
+	(*ShopeeWalletSyncStateRequest)(nil),     // 44: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest
+	(*ShopeeWalletSyncStateItem)(nil),        // 45: warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem
+	(*ShopeeWalletSyncStateResponse)(nil),    // 46: warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse
+	(*TiktokStatementTransaction)(nil),       // 47: warehouse.settlement_importer.v1.TiktokStatementTransaction
+	(*TiktokStatementSyncRequest)(nil),       // 48: warehouse.settlement_importer.v1.TiktokStatementSyncRequest
+	(*TiktokStatementSyncResult)(nil),        // 49: warehouse.settlement_importer.v1.TiktokStatementSyncResult
+	(*TiktokStatementSyncResponse)(nil),      // 50: warehouse.settlement_importer.v1.TiktokStatementSyncResponse
+	(*TiktokStatementSyncStateRow)(nil),      // 51: warehouse.settlement_importer.v1.TiktokStatementSyncStateRow
+	(*TiktokStatementSyncStateRequest)(nil),  // 52: warehouse.settlement_importer.v1.TiktokStatementSyncStateRequest
+	(*TiktokStatementSyncStateItem)(nil),     // 53: warehouse.settlement_importer.v1.TiktokStatementSyncStateItem
+	(*TiktokStatementSyncStateResponse)(nil), // 54: warehouse.settlement_importer.v1.TiktokStatementSyncStateResponse
+	nil,                                      // 55: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
+	nil,                                      // 56: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
+	nil,                                      // 57: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
+	(v1.Marketplace)(0),                      // 58: warehouse.marketplace.v1.Marketplace
+	(*timestamppb.Timestamp)(nil),            // 59: google.protobuf.Timestamp
+	(*v11.CommonPagination)(nil),             // 60: warehouse.common.v1.CommonPagination
+	(v11.CommonSortType)(0),                  // 61: warehouse.common.v1.CommonSortType
+	(v11.GeneralSort)(0),                     // 62: warehouse.common.v1.GeneralSort
+	(*v11.GeneralMapItem)(nil),               // 63: warehouse.common.v1.GeneralMapItem
+	(*v11.PageInfo)(nil),                     // 64: warehouse.common.v1.PageInfo
+	(v12.SettlementType)(0),                  // 65: warehouse.settlement.v1.SettlementType
 }
 var file_warehouse_settlement_importer_v1_settlement_importer_proto_depIdxs = []int32{
-	48, // 0: warehouse.settlement_importer.v1.UploadedFile.platform:type_name -> warehouse.marketplace.v1.Marketplace
+	58, // 0: warehouse.settlement_importer.v1.UploadedFile.platform:type_name -> warehouse.marketplace.v1.Marketplace
 	1,  // 1: warehouse.settlement_importer.v1.UploadedFile.status:type_name -> warehouse.settlement_importer.v1.UploadedFileStatus
-	13, // 2: warehouse.settlement_importer.v1.UploadedFile.tally:type_name -> warehouse.settlement_importer.v1.UploadedFileTally
-	49, // 3: warehouse.settlement_importer.v1.UploadedFile.created_at:type_name -> google.protobuf.Timestamp
-	49, // 4: warehouse.settlement_importer.v1.UploadedFile.updated_at:type_name -> google.protobuf.Timestamp
-	49, // 5: warehouse.settlement_importer.v1.UploadedFile.finished_at:type_name -> google.protobuf.Timestamp
+	15, // 2: warehouse.settlement_importer.v1.UploadedFile.tally:type_name -> warehouse.settlement_importer.v1.UploadedFileTally
+	59, // 3: warehouse.settlement_importer.v1.UploadedFile.created_at:type_name -> google.protobuf.Timestamp
+	59, // 4: warehouse.settlement_importer.v1.UploadedFile.updated_at:type_name -> google.protobuf.Timestamp
+	59, // 5: warehouse.settlement_importer.v1.UploadedFile.finished_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: warehouse.settlement_importer.v1.UploadedFile.kind:type_name -> warehouse.settlement_importer.v1.UploadedFileKind
 	0,  // 7: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.level:type_name -> warehouse.settlement_importer.v1.LogLevel
-	14, // 8: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
+	16, // 8: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
 	0,  // 9: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.level:type_name -> warehouse.settlement_importer.v1.LogLevel
-	14, // 10: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
-	20, // 11: warehouse.settlement_importer.v1.UploadedFileListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilter
-	21, // 12: warehouse.settlement_importer.v1.UploadedFileListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilterSort
+	16, // 10: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
+	22, // 11: warehouse.settlement_importer.v1.UploadedFileListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilter
+	23, // 12: warehouse.settlement_importer.v1.UploadedFileListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilterSort
 	3,  // 13: warehouse.settlement_importer.v1.UploadedFileListRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileListDataType
-	50, // 14: warehouse.settlement_importer.v1.UploadedFileListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	48, // 15: warehouse.settlement_importer.v1.UploadedFileListFilter.platform:type_name -> warehouse.marketplace.v1.Marketplace
+	60, // 14: warehouse.settlement_importer.v1.UploadedFileListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	58, // 15: warehouse.settlement_importer.v1.UploadedFileListFilter.platform:type_name -> warehouse.marketplace.v1.Marketplace
 	1,  // 16: warehouse.settlement_importer.v1.UploadedFileListFilter.statuses:type_name -> warehouse.settlement_importer.v1.UploadedFileStatus
-	51, // 17: warehouse.settlement_importer.v1.UploadedFileListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	52, // 18: warehouse.settlement_importer.v1.UploadedFileListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	61, // 17: warehouse.settlement_importer.v1.UploadedFileListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	62, // 18: warehouse.settlement_importer.v1.UploadedFileListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	4,  // 19: warehouse.settlement_importer.v1.UploadedFileListFilterSort.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowSort
-	45, // 20: warehouse.settlement_importer.v1.UploadedFileRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
-	53, // 21: warehouse.settlement_importer.v1.UploadedFileListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	22, // 22: warehouse.settlement_importer.v1.UploadedFileListResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
-	23, // 23: warehouse.settlement_importer.v1.UploadedFileListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileListResponseItem
-	54, // 24: warehouse.settlement_importer.v1.UploadedFileListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	26, // 25: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsFilter
+	55, // 20: warehouse.settlement_importer.v1.UploadedFileRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
+	63, // 21: warehouse.settlement_importer.v1.UploadedFileListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	24, // 22: warehouse.settlement_importer.v1.UploadedFileListResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
+	25, // 23: warehouse.settlement_importer.v1.UploadedFileListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileListResponseItem
+	64, // 24: warehouse.settlement_importer.v1.UploadedFileListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	28, // 25: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsFilter
 	5,  // 26: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsDataType
-	53, // 27: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	22, // 28: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
-	27, // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
-	46, // 30: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
-	55, // 31: warehouse.settlement_importer.v1.UploadedFileLine.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
+	63, // 27: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	24, // 28: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
+	29, // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
+	56, // 30: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
+	65, // 31: warehouse.settlement_importer.v1.UploadedFileLine.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
 	6,  // 32: warehouse.settlement_importer.v1.UploadedFileLine.outcome:type_name -> warehouse.settlement_importer.v1.UploadedFileLineOutcome
 	7,  // 33: warehouse.settlement_importer.v1.UploadedFileLine.reason:type_name -> warehouse.settlement_importer.v1.UploadedFileLineReason
-	32, // 34: warehouse.settlement_importer.v1.UploadedFileLineListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilter
-	33, // 35: warehouse.settlement_importer.v1.UploadedFileLineListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
+	34, // 34: warehouse.settlement_importer.v1.UploadedFileLineListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilter
+	35, // 35: warehouse.settlement_importer.v1.UploadedFileLineListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
 	8,  // 36: warehouse.settlement_importer.v1.UploadedFileLineListRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListDataType
-	50, // 37: warehouse.settlement_importer.v1.UploadedFileLineListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	60, // 37: warehouse.settlement_importer.v1.UploadedFileLineListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	6,  // 38: warehouse.settlement_importer.v1.UploadedFileLineListFilter.outcomes:type_name -> warehouse.settlement_importer.v1.UploadedFileLineOutcome
 	7,  // 39: warehouse.settlement_importer.v1.UploadedFileLineListFilter.reasons:type_name -> warehouse.settlement_importer.v1.UploadedFileLineReason
-	51, // 40: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	52, // 41: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	61, // 40: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	62, // 41: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	9,  // 42: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowSort
-	47, // 43: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
-	53, // 44: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	34, // 45: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
-	35, // 46: warehouse.settlement_importer.v1.UploadedFileLineListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
-	54, // 47: warehouse.settlement_importer.v1.UploadedFileLineListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	57, // 43: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
+	63, // 44: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	36, // 45: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
+	37, // 46: warehouse.settlement_importer.v1.UploadedFileLineListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
+	64, // 47: warehouse.settlement_importer.v1.UploadedFileLineListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	10, // 48: warehouse.settlement_importer.v1.ShopeeWalletTransaction.flow:type_name -> warehouse.settlement_importer.v1.ShopeeWalletFlow
-	37, // 49: warehouse.settlement_importer.v1.ShopeeWalletSyncRequest.transactions:type_name -> warehouse.settlement_importer.v1.ShopeeWalletTransaction
+	39, // 49: warehouse.settlement_importer.v1.ShopeeWalletSyncRequest.transactions:type_name -> warehouse.settlement_importer.v1.ShopeeWalletTransaction
 	11, // 50: warehouse.settlement_importer.v1.ShopeeWalletSyncResult.outcome:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncOutcome
-	39, // 51: warehouse.settlement_importer.v1.ShopeeWalletSyncResponse.results:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncResult
+	41, // 51: warehouse.settlement_importer.v1.ShopeeWalletSyncResponse.results:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncResult
 	10, // 52: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow.flow:type_name -> warehouse.settlement_importer.v1.ShopeeWalletFlow
-	41, // 53: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest.rows:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow
+	43, // 53: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest.rows:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow
 	12, // 54: warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem.state:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncState
-	43, // 55: warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse.items:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem
-	14, // 56: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFile
-	28, // 57: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
-	30, // 58: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileLine
-	15, // 59: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:input_type -> warehouse.settlement_importer.v1.TiktokSettlementImportRequest
-	17, // 60: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:input_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
-	19, // 61: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:input_type -> warehouse.settlement_importer.v1.UploadedFileListRequest
-	25, // 62: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:input_type -> warehouse.settlement_importer.v1.UploadedFileByIdsRequest
-	31, // 63: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:input_type -> warehouse.settlement_importer.v1.UploadedFileLineListRequest
-	38, // 64: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync:input_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncRequest
-	42, // 65: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState:input_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest
-	16, // 66: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:output_type -> warehouse.settlement_importer.v1.TiktokSettlementImportResponse
-	18, // 67: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:output_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
-	24, // 68: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:output_type -> warehouse.settlement_importer.v1.UploadedFileListResponse
-	29, // 69: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:output_type -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse
-	36, // 70: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:output_type -> warehouse.settlement_importer.v1.UploadedFileLineListResponse
-	40, // 71: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync:output_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncResponse
-	44, // 72: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState:output_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse
-	66, // [66:73] is the sub-list for method output_type
-	59, // [59:66] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	45, // 55: warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse.items:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem
+	47, // 56: warehouse.settlement_importer.v1.TiktokStatementSyncRequest.transactions:type_name -> warehouse.settlement_importer.v1.TiktokStatementTransaction
+	13, // 57: warehouse.settlement_importer.v1.TiktokStatementSyncResult.outcome:type_name -> warehouse.settlement_importer.v1.TiktokStatementSyncOutcome
+	49, // 58: warehouse.settlement_importer.v1.TiktokStatementSyncResponse.results:type_name -> warehouse.settlement_importer.v1.TiktokStatementSyncResult
+	51, // 59: warehouse.settlement_importer.v1.TiktokStatementSyncStateRequest.rows:type_name -> warehouse.settlement_importer.v1.TiktokStatementSyncStateRow
+	14, // 60: warehouse.settlement_importer.v1.TiktokStatementSyncStateItem.state:type_name -> warehouse.settlement_importer.v1.TiktokStatementSyncState
+	53, // 61: warehouse.settlement_importer.v1.TiktokStatementSyncStateResponse.items:type_name -> warehouse.settlement_importer.v1.TiktokStatementSyncStateItem
+	16, // 62: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFile
+	30, // 63: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
+	32, // 64: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileLine
+	17, // 65: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:input_type -> warehouse.settlement_importer.v1.TiktokSettlementImportRequest
+	19, // 66: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:input_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
+	21, // 67: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:input_type -> warehouse.settlement_importer.v1.UploadedFileListRequest
+	27, // 68: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:input_type -> warehouse.settlement_importer.v1.UploadedFileByIdsRequest
+	33, // 69: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:input_type -> warehouse.settlement_importer.v1.UploadedFileLineListRequest
+	40, // 70: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync:input_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncRequest
+	44, // 71: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState:input_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest
+	48, // 72: warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSync:input_type -> warehouse.settlement_importer.v1.TiktokStatementSyncRequest
+	52, // 73: warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSyncState:input_type -> warehouse.settlement_importer.v1.TiktokStatementSyncStateRequest
+	18, // 74: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:output_type -> warehouse.settlement_importer.v1.TiktokSettlementImportResponse
+	20, // 75: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:output_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
+	26, // 76: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:output_type -> warehouse.settlement_importer.v1.UploadedFileListResponse
+	31, // 77: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:output_type -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse
+	38, // 78: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:output_type -> warehouse.settlement_importer.v1.UploadedFileLineListResponse
+	42, // 79: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync:output_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncResponse
+	46, // 80: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState:output_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse
+	50, // 81: warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSync:output_type -> warehouse.settlement_importer.v1.TiktokStatementSyncResponse
+	54, // 82: warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSyncState:output_type -> warehouse.settlement_importer.v1.TiktokStatementSyncStateResponse
+	74, // [74:83] is the sub-list for method output_type
+	65, // [65:74] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_settlement_importer_v1_settlement_importer_proto_init() }
@@ -3623,13 +4418,14 @@ func file_warehouse_settlement_importer_v1_settlement_importer_proto_init() {
 		(*UploadedFileLineListResponseItem_General)(nil),
 		(*UploadedFileLineListResponseItem_Line)(nil),
 	}
+	file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc), len(file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc)),
-			NumEnums:      13,
-			NumMessages:   35,
+			NumEnums:      15,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

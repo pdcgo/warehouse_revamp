@@ -107,14 +107,20 @@ backend/services/category_service/category_v1/lock_live.go -> product/product_se
 backend/cmd/app_development/product_categories.go -> product/product_selling_wants_to_save_on_a_deleted_category.spec.ts, product/category_root_team_wants_to_delete_a_category.spec.ts   # the seam ProductCreate / ProductUpdate ask a category through
 
 # The team's notification feed (#331): notification_service's push handlers write the feed from the domain events — no
-# RPC reaches them — and the spec names its four RPCs through a constant, so the finder sees neither. The bell (#333)
-# reads the same feed through those RPCs, and the push (#334) sends from Notify to the fake's /dev route.
-backend/services/notification_service/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_bell_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the RPCs, Notify, the push handler, the push sender and its fake
-backend/cmd/app_development/notification_*.go -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_bell_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # member since, team names, a restock's / transfer's warehouses, the push's members
-proto/warehouse/notification/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_bell_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the contract
-proto/warehouse/events/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_bell_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # restock-created / restock-accepted / warehouse-transfer-created write its items
-backend/pkgs/event_source/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_bell_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the push route
-tools/san/pubsub.go -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_bell_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the notification push subscriptions the e2e setup makes
+# RPC reaches them — and the spec names its four RPCs through a constant, so the finder sees neither. The Notifications
+# menu item + page (#353, was the bell #333) read the same feed through those RPCs, and the push (#334) sends from Notify to the fake's /dev route.
+backend/services/notification_service/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_page_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the RPCs, Notify, the push handler, the push sender and its fake
+backend/cmd/app_development/notification_*.go -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_page_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # member since, team names, a restock's / transfer's warehouses, the push's members
+proto/warehouse/notification/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_page_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the contract
+proto/warehouse/events/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_page_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # restock-created / restock-accepted / warehouse-transfer-created write its items
+backend/pkgs/event_source/** -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_page_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the push route
+tools/san/pubsub.go -> app/notification_wants_to_read_the_team_feed.spec.ts, app/notification_page_wants_to_open_the_record.spec.ts, app/notification_wants_to_push_to_the_teams_devices.spec.ts   # the notification push subscriptions the e2e setup makes
 tools/san/pubsub_backlog.go -> app/notification_wants_to_read_the_team_feed.spec.ts   # #338: each batch's events backlog dropped (its last test reads the feeds unfiltered)
 backend/cmd/app_development/config.go -> app/notification_wants_to_push_to_the_teams_devices.spec.ts   # FIREBASE_PROJECT_ID empty = the fake push transport and its /dev route
-frontend/src/features/notifications/** -> app/notification_bell_wants_to_open_the_record.spec.ts   # the live bell, the ☰ dot, the More sheet's line and its sheet
+frontend/src/features/notifications/** -> app/notification_page_wants_to_open_the_record.spec.ts, app/notification_push_wants_to_reach_this_browser.spec.ts   # the menu item's count, the ☰ dot, the More sheet's line, the rows, the push row (#353)
+frontend/src/pages/notifications/** -> app/notification_page_wants_to_open_the_record.spec.ts, app/notification_push_wants_to_reach_this_browser.spec.ts   # the Notifikasi page (#353): chips, Mark All, the push row at its top
+
+# The browser's own spans (#357) reach the server's door POST /v1/traces (#356) - no RPC and no page leads there,
+# so the finder cannot see that the spec sending to it reads the door's answer (CORS, the token check, OTLP JSON).
+backend/pkgs/san_tracing/receive*.go -> app/trace_wants_to_record_each_page_visit.spec.ts   # the door: token, JSON, 200
+backend/cmd/app_development/browser_spans.go -> app/trace_wants_to_record_each_page_visit.spec.ts   # its mount and CORS

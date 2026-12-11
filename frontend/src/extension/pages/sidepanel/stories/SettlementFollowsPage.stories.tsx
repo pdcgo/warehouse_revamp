@@ -3,7 +3,7 @@ import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import i18n from "../../../../i18n/config";
 import { formatUnixDateShort } from "../../../../lib/datetime";
-import type { ActiveTab } from "../../../platform";
+import type { PanelTab } from "../../../platform";
 import type { WalletTransaction } from "../../../shopee/settlement";
 import { WALLET_TRANSACTION_TYPES } from "../../../shopee/settlementReader";
 import type { ShopeeWalletPageAnswer, ShopeeWalletPageRun } from "../../../shopee/settlementReader";
@@ -18,13 +18,14 @@ import type { Lng } from "./settlementKit";
 
 // PENYELESAIAN FOLLOWS THE WALLET PAGE'S FILTER (penyelesaian-lists-shopees-income — its 🔄 *On the wallet page,
 // Penyelesaian follows the page's filter*; owner: "when i click "terapkan" in filter, settlement not refresh", A): while
-// Seller Centre's wallet page is the ACTIVE tab, the tab lists what the page's own filter asks — its time and its types,
-// sent verbatim — and reads again at each new list request the page makes (Terapkan, Atur Ulang, a date pick); its own
-// direction and period hide and a line names the page's dates; any other active tab → its own filters, as before.
+// the panel's OWN tab (the tab it was opened on — the-side-panel-belongs-to-the-tab-it-was-opened-on) shows Seller
+// Centre's wallet page, the tab lists what the page's own filter asks — its time and its types, sent verbatim — and
+// reads again at each new list request the page makes (Terapkan, Atur Ulang, a date pick); its own direction and period
+// hide and a line names the page's dates; its tab on any other page → its own filters, as before.
 //
 // The live panel (`SidePanelForTab`) over the SAME routes the service worker serves — settlementKit.tsx's fake Seller
 // Centre tab, its wallet reader here answering MADE-UP transactions of the asked types only; the page's side is a fake
-// `WalletFilterSource` — the active tab, the bridge's answer to the panel's ask (`wallet.last`) and the bridge's message
+// `WalletFilterSource` — the panel's tab, the bridge's answer to the panel's ask (`wallet.last`) and the bridge's message
 // at each new request (`pageAsks`, from its tab). `scene.runs` records every read the tab was asked. Every story at
 // 400px, English and Indonesian. Made-up values only — this repo is public.
 
@@ -63,20 +64,20 @@ function sellerCentre(run: ShopeeWalletPageRun): ShopeeWalletPageAnswer {
     : { signedIn: true, given: false, code: 90003, message: "unknown cursor" };
 }
 
-/** The wallet page's side: the active tab, its bridge's last filter, the panel's asks, the panel's listeners. */
+/** The wallet page's side: the panel's tab, its bridge's last filter, the panel's asks, the panel's listeners. */
 const wallet = {
-  active: { id: WALLET_TAB, url: WALLET_URL } as ActiveTab | undefined,
+  tab: { id: WALLET_TAB, url: WALLET_URL } as PanelTab | undefined,
   /** What the wallet tab's bridge answers the panel's ask — its last filter; null: the page has asked nothing. */
   last: null as FilterMessage | null,
   asks: [] as number[],
-  onTab: undefined as ((tab: ActiveTab | undefined) => void) | undefined,
+  onTab: undefined as ((tab: PanelTab | undefined) => void) | undefined,
   listeners: new Set<(message: unknown, senderTabId: number | undefined) => void>(),
 };
 
 const source: WalletFilterSource = {
-  watchActiveTab: (onTab) => {
+  watchPanelTab: (onTab) => {
     wallet.onTab = onTab;
-    onTab(wallet.active);
+    onTab(wallet.tab);
 
     return () => {
       wallet.onTab = undefined;
@@ -100,21 +101,21 @@ function pageAsks(filter: WalletFilter): void {
   for (const listener of [...wallet.listeners]) listener(wallet.last, WALLET_TAB);
 }
 
-/** Another wallet tab (7, in the background) asking ITS list — its own bridge's message. */
+/** Another tab (7) showing a wallet page asking ITS list — its own bridge's message. */
 function otherTabAsks(filter: WalletFilter): void {
   for (const listener of [...wallet.listeners]) listener({ kind: FILTER_KIND, filter, seq: 1 }, OTHER_WALLET_TAB);
 }
 
-/** The person switching the window's active tab. */
-function activate(tab: ActiveTab): void {
-  wallet.active = tab;
-  wallet.onTab?.(tab);
+/** The panel's tab loading another page — the same tab, a new address. */
+function moveTo(url: string): void {
+  wallet.tab = { id: wallet.tab?.id, url };
+  wallet.onTab?.(wallet.tab);
 }
 
-/** A story's start: the active tab and what the wallet page has asked (`parameters.activeTab`, `.pageFilter`). */
+/** A story's start: the panel's tab and what the wallet page has asked (`parameters.panelTab`, `.pageFilter`). */
 function setUp(parameters: Record<string, unknown>): void {
   serviceWorker(sellerCentre);
-  wallet.active = (parameters.activeTab as ActiveTab | undefined) ?? { id: WALLET_TAB, url: WALLET_URL };
+  wallet.tab = (parameters.panelTab as PanelTab | undefined) ?? { id: WALLET_TAB, url: WALLET_URL };
   wallet.last = parameters.pageFilter ? { kind: FILTER_KIND, filter: parameters.pageFilter as WalletFilter, seq: 1 } : null;
   wallet.asks = [];
   wallet.onTab = undefined;
@@ -260,7 +261,7 @@ export const AnotherTabsFilterIgnored: Story = {
     const canvas = await openPenyelesaian(canvasElement);
     await waitFor(() => expect(rowIds(canvas)).toEqual(["7800000000000004000"]), { timeout: 5000 });
 
-    // A second wallet tab in the background asks its own list: the active tab's filter stays.
+    // Another tab showing a wallet page asks its own list: the filter of the panel's tab stays.
     otherTabAsks(SEMUA_NOV);
     await new Promise((resolve) => setTimeout(resolve, 300));
     await expect(scene.runs).toHaveLength(1);
@@ -269,27 +270,27 @@ export const AnotherTabsFilterIgnored: Story = {
   },
 };
 
-// ── Another active tab → its own filters; back on the wallet page → follows again ────────────────────────────────────
+// ── Its tab on another page → its own filters; the tab back on the wallet page → follows again ─────────────────────
 
 async function anotherTab(canvasElement: HTMLElement, lng: Lng) {
   const canvas = await openPenyelesaian(canvasElement);
 
-  // The income page is active: Semua over Bulan Ini, every one of the page's 50 types — as before; no tab asked.
+  // Its tab shows the income page: Semua over Bulan Ini, every one of the page's 50 types — as before; no tab asked.
   await expectOwnFilters(canvas);
   await waitFor(() => expect(scene.runs).toHaveLength(1), { timeout: 5000 });
   await expect(scene.runs[0]!.types).toEqual([...WALLET_TRANSACTION_TYPES]);
   await expect(wallet.asks).toEqual([]);
   await waitFor(() => expect(rowIds(canvas)).toEqual(["7800000000000000101", "7800000000000004000"]), { timeout: 5000 });
 
-  // The wallet tab comes to the front: the panel asks it and follows its filter.
-  activate({ id: WALLET_TAB, url: WALLET_URL });
+  // Its tab moves to the wallet page: the panel asks it and follows its filter.
+  moveTo(WALLET_URL);
   await expectFollowing(canvas, KELUAR_DEC, lng);
   await waitFor(() => expect(rowIds(canvas)).toEqual(["7800000000000004000"]), { timeout: 5000 });
   await expect(wallet.asks).toEqual([WALLET_TAB]);
   askedWith(scene.runs.at(-1), KELUAR_DEC);
 
   // And back: its own filters again.
-  activate({ id: 3, url: INCOME_URL });
+  moveTo(INCOME_URL);
   await expectOwnFilters(canvas);
   await waitFor(() => expect(rowIds(canvas)).toEqual(["7800000000000000101", "7800000000000004000"]), { timeout: 5000 });
 
@@ -297,9 +298,9 @@ async function anotherTab(canvasElement: HTMLElement, lng: Lng) {
 }
 
 export const AnotherTabOwnFilters: Story = {
-  name: "Another active tab keeps its own filters",
+  name: "Its tab on another page keeps its own filters",
   args: { url: INCOME_URL },
-  parameters: { activeTab: { id: 3, url: INCOME_URL } },
+  parameters: { panelTab: { id: WALLET_TAB, url: INCOME_URL } },
   play: async ({ canvasElement }) => {
     const canvas = await anotherTab(canvasElement, "en");
 
@@ -308,9 +309,9 @@ export const AnotherTabOwnFilters: Story = {
 };
 
 export const AnotherTabOwnFiltersId: Story = {
-  name: "Tab lain, filter sendiri (id)",
+  name: "Tabnya di halaman lain, filter sendiri (id)",
   args: { url: INCOME_URL },
-  parameters: { activeTab: { id: 3, url: INCOME_URL } },
+  parameters: { panelTab: { id: WALLET_TAB, url: INCOME_URL } },
   globals: { locale: "id" },
   play: async ({ canvasElement }) => {
     const canvas = await anotherTab(canvasElement, "id");

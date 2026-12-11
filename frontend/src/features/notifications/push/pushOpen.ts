@@ -12,7 +12,7 @@ import type { NotificationItem } from "../notificationKinds";
 //   | the push                                   | the step                                                   |
 //   | ------------------------------------------ | ---------------------------------------------------------- |
 //   | for the team this tab is on                | open: the item marked read for this person, its record     |
-//   |                                            | opened as the bell's tap opens it (recordPath.ts)           |
+//   |                                            | opened as a row's tap opens it (recordPath.ts)              |
 //   | for another team the person is a member of | switch: this tab moves to that team and loads the page     |
 //   |                                            | again — then it is the first row                           |
 //   | unreadable, or a team the person is no     | home                                                       |

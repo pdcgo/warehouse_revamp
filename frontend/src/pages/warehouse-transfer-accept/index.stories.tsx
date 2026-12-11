@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -59,12 +59,15 @@ async function pickRack(canvas: ReturnType<typeof within>, line: string, rackId:
   await userEvent.click(option);
 }
 
-// Nothing is counted yet, so nothing can be accepted on defaults.
+// Nothing is counted yet, so nothing can be accepted on defaults. The browser tab reads the page's heading, then the
+// transfer's number (the-browser-tab-names-the-page-and-its-record).
 export const Uncounted: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByTestId("accept-line-6081")).toBeInTheDocument();
+    await tabTitleIs("Accept Transfer #608 · PDC Warehouse");
     await expect(canvas.getByTestId("accept-summary-uncounted")).toHaveTextContent("2");
     await expect(canvas.getByTestId("accept-submit")).toBeDisabled();
   },

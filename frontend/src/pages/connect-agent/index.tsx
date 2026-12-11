@@ -26,6 +26,7 @@ import { denyUrl, leaveApp } from "../../features/agents/connect";
 import { CONNECTION_NAME_MAX } from "../../features/agents/limits";
 import { useAgentClientDetail, useAgentConnect, useMyMemberships, useTeamAgentPolicy } from "../../features/agents/queries";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import type { TeamAccessItem } from "../../gen/warehouse/user/v1/user_pb";
 import { connectNeedsOwnersConsent } from "../../lib/roles";
@@ -72,6 +73,8 @@ function readsEveryTeam(teams: TeamAccessItem[]): boolean {
 // there is no Allow and no Deny — a Deny to an unchecked redirect would make this page an open redirect.
 export function ConnectAgentPage() {
   const { t } = useTranslation();
+  // The tab: the page's general heading — one name whatever the link holds (the-browser-tab-names-the-page-and-its-record).
+  usePageTitle({ heading: t("agents.connect.titleGeneric") });
   const { identity } = useAuth();
   const [params] = useSearchParams();
 

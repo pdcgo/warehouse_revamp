@@ -45,7 +45,7 @@ import { OrderSideBadge } from "../../features/orders/OrderSideBadge";
 import { ReprintLabelPickLine } from "../../features/orders/ReprintLabel";
 import { orderDeadline } from "../../features/orders/deadline";
 import { DeadlineCell } from "../../features/orders/OrderRowCells";
-import { useOpenReturnAccept } from "../../features/orders/returnAccept";
+import { acceptsReturnHere, useOpenReturnAccept } from "../../features/orders/returnAccept";
 import { canForceReturn, useForceReturn } from "../../features/orders/useForceReturn";
 import { useOrderTags } from "../../features/orders/tags/tagQueries";
 import { tagsOfOrder } from "../../features/orders/tags/orderTags";
@@ -62,6 +62,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { useProductsByIds } from "../../features/products/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { canReportFound } from "../../lib/roles";
 import { cameFrom, fromHere } from "../../lib/cameFrom";
 import { enterStep } from "../../lib/motion";
@@ -203,6 +204,15 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
     [t, sectionKeys],
   );
 
+  // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails, is not found, or is no return at a return's address. At /detail
+  // a sub-page, so its title's own word leads (*Pesanan #101*); at a return's own address (/inbound/returns/:orderId)
+  // the menu's Retur does. Never the buyer: a tab title lands in the history.
+  usePageTitle({
+    heading: asReturn ? undefined : t("orders.orderTitleLabel"),
+    record: isWarehouse && !query.isError && order && !(asReturn && !isReturn) ? `#${order.id.toString()}` : undefined,
+  });
+
   const back = () => navigate(backTo);
 
   if (!current) {
@@ -262,7 +272,9 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   const inTheBuilding = IN_THE_BUILDING.has(order.status);
   const hasLabel = Boolean(order.receipt?.documentId);
   const deadline = orderDeadline(order);
-  const acceptable = order.status === OrderStatus.RETURN && writer;
+  // Terima Retur only where the accept page would take it — the order's return warehouse, as Retur's row offers Terima
+  // (only-the-return-warehouse-accepts-a-return): the warehouse that shipped a return bound elsewhere gets none.
+  const acceptable = acceptsReturnHere(order, warehouseId, writer);
   const returnAccepted = order.status === OrderStatus.RETURN_COMPLETED;
   const forceable = canForceReturn(order.status) && writer;
   const lostHere = order.status === OrderStatus.LOST && order.warehouseId === current.teamId;

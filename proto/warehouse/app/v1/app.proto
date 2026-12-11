@@ -26,11 +26,16 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app
 // deleted AFTER the app row commits (a failed delete is logged, never fails the write); AppDelete deletes it with the
 // versions' files.
 //
+// TWO KINDS OF APP (the-mcp-is-a-built-in-app): Root's uploaded DOWNLOAD apps — a file in versions — and the BUILT-IN
+// CONNECTORS a migration makes under a fixed `key` (the first: `mcp`, *Agen AI (MCP)*) — no file, no versions, never
+// deleted. A screen finds a connector by its key, never by its name or id.
+//
 // WHO SEES WHAT — by the SCOPED TEAM'S TYPE, never by the role, so Root acting inside a selling team sees what that team
 // sees:
 //   - Root in the root team: every app, an app with no version included.
 //   - Anyone else (the root team's Administrator included): the apps ticked for the scoped team's type that have at
-//     least one version. An app or version the caller may not see answers NOT_FOUND, never PERMISSION_DENIED.
+//     least one version, and the connectors ticked for it (which have none). An app or version the caller may not see
+//     answers NOT_FOUND, never PERMISSION_DENIED.
 //   - The admin team: refused — in its own team by the policy, monitoring a selling or warehouse team by the handler.
 //
 // WHO MANAGES — the root team's ROOT alone (the decision's *who manages* row). The writes are unscoped `roles:
@@ -78,6 +83,16 @@ message AppVersion {
   int64 uploaded_at_unix = 9;
 }
 
+// AppKind is what an app is (the-mcp-is-a-built-in-app).
+enum AppKind {
+  APP_KIND_UNSPECIFIED = 0;
+  // Root's uploaded app: its versions are files, downloaded with Unduh. Every app AppCreate makes.
+  APP_KIND_DOWNLOAD = 1;
+  // A built-in connector, made by a migration under a fixed key: no file and no versions; shown to its team types
+  // although it has no version; never deleted, and no version is ever uploaded to it.
+  APP_KIND_CONNECTOR = 2;
+}
+
 message App {
   uint64 id = 1;
   string name = 2;
@@ -86,7 +101,7 @@ message App {
   // The team types it is shown to — TEAM_TYPE_ROOT, TEAM_TYPE_SELLING, TEAM_TYPE_WAREHOUSE, in that order; at least one.
   repeated warehouse.team.v1.TeamType show_to = 4;
   // The NEWEST version (the first row of its history). Unset = none yet — only Root in the root team ever sees such an
-  // app.
+  // app, unless it is a connector, which never has one.
   AppVersion latest_version = 5;
   uint32 version_count = 6;
   int64 created_at_unix = 7;
@@ -95,12 +110,16 @@ message App {
   // Cara pakai — how to use it, in Markdown (≤ 5000), stored as typed; "" = none (no guide block). FILLED ONLY BY AppGet:
   // AppList — and the writes' answers — always leave it "", so a page of apps never carries the guides.
   string usage = 9;
+  // DOWNLOAD (Root's uploaded app) or CONNECTOR (built in).
+  AppKind kind = 10;
+  // A built-in connector's fixed key — `mcp` for Agen AI (MCP) — which the screens find it by; "" for an uploaded app.
+  string key = 11;
 }
 
 // ---- reads: scoped, the 8 team roles; the handler filters by the scoped team's type and refuses a monitor ----
 
-// AppList pages the apps the scoped team sees, newest version first — an app with no version (Root's view only) first
-// of all — then the newest created.
+// AppList pages the apps the scoped team sees: the built-in connectors first, then newest version first — an app with
+// no version (Root's view only) first of those — then the newest created.
 message AppListRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
@@ -130,9 +149,10 @@ message AppListResponse {
 }
 
 // AppGet reads ONE app for its detail page — the list's row (icon, newest version, count) plus its Cara pakai (`usage`).
-// Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an app with no
-// version Root-in-the-root-team's alone); a monitor is refused as AppList refuses it. NOT_FOUND when the app is not shown
-// to the caller — never PERMISSION_DENIED, so a hidden app's existence does not leak.
+// Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an uploaded
+// app with no version Root-in-the-root-team's alone, a connector its ticked types'); a monitor is refused as AppList
+// refuses it. NOT_FOUND when the app is not shown to the caller — never PERMISSION_DENIED, so a hidden app's existence
+// does not leak.
 message AppGetRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
@@ -217,8 +237,9 @@ message AppVersionDownloadUrlResponse {
 // ---- writes: unscoped Root (the interceptor's bypass also admits the root team's Administrator — the handler refuses
 // it) ----
 
-// AppCreate publishes an app with no version yet. ALREADY_EXISTS when the name is taken, whatever the case, or when the
-// icon is already another app's. INVALID_ARGUMENT when icon_document_id is not a confirmed APP_ICON — nothing is written.
+// AppCreate publishes an app with no version yet — always a DOWNLOAD app (a connector is made only by a migration).
+// ALREADY_EXISTS when the name is taken, whatever the case, or when the icon is already another app's. INVALID_ARGUMENT
+// when icon_document_id is not a confirmed APP_ICON — nothing is written.
 message AppCreateRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [ROLE_ROOT]
@@ -256,8 +277,9 @@ message AppCreateResponse {
   App app = 1;
 }
 
-// AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate. NOT_FOUND for
-// an unknown app; ALREADY_EXISTS when another app holds the name or the icon. A tick taken off holds from the next read.
+// AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate, a connector
+// included (its kind and key never change). NOT_FOUND for an unknown app; ALREADY_EXISTS when another app holds the name
+// or the icon. A tick taken off holds from the next read.
 //
 // THE ICON, three ways: neither icon_document_id nor remove_icon = KEEP it; icon_document_id = REPLACE it (a confirmed
 // APP_ICON, else INVALID_ARGUMENT and nothing written; the app's own icon again = keep); remove_icon = TAKE IT OFF. Both
@@ -297,7 +319,8 @@ message AppUpdateResponse {
   App app = 1;
 }
 
-// AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app.
+// AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app;
+// FAILED_PRECONDITION for a built-in connector, which every database keeps — nothing is deleted.
 message AppDeleteRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [ROLE_ROOT]
@@ -309,9 +332,10 @@ message AppDeleteRequest {
 message AppDeleteResponse {}
 
 // AppVersionCreate records a version of an app from a file Root has uploaded and confirmed. INVALID_ARGUMENT when the
-// document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; ALREADY_EXISTS when the app
-// already has the version text (whatever the case) or another version holds the file. A refused create deletes its
-// uploaded file unless a version holds it, so a refusal leaves no orphan in storage.
+// document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; FAILED_PRECONDITION for a built-in
+// connector, which takes no version; ALREADY_EXISTS when the app already has the version text (whatever the case) or
+// another version holds the file. A refused create deletes its uploaded file unless a version holds it, so a refusal
+// leaves no orphan in storage.
 message AppVersionCreateRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [ROLE_ROOT]
@@ -336,7 +360,8 @@ message AppVersionCreateResponse {
 }
 
 // AppVersionDelete deletes a version — the newest included, the one before it becomes the newest — and its file.
-// NOT_FOUND for an unknown version.
+// NOT_FOUND for an unknown version; FAILED_PRECONDITION for a version row of a built-in connector (which the service never
+// makes) — nothing is deleted.
 message AppVersionDeleteRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [ROLE_ROOT]

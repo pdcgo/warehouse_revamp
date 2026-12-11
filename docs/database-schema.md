@@ -619,19 +619,20 @@ erDiagram
         bigint      author_user_id "personal — only the author lists it; opaque, no FK"
         boolean     is_override    "the author pushed it as Root or the Administrator, not a member - follows the push (00033)"
         text        source         "which app pushed it"
-        text        external_id    "the marketplace's own id — UNIQUE with team_id and source; indexed (team_id, shop_id, external_id) for the duplicate-ref lookup (00037) and (team_id, external_id) for the side panel's marks (00060)"
+        text        external_id    "the marketplace's own id — UNIQUE with team_id and source; indexed (team_id, shop_id, external_id) for the duplicate-ref lookup (00037) and (team_id, external_id) for the side panel's marks (00060); searched with ILIKE through the GIN trigram index order_drafts_search_trgm_idx (00064)"
         jsonb       touched_fields "field names a human has edited; the push writes only what is absent here"
         bigint      shop_id        "0 until known — no FK, can go stale"
         bigint      warehouse_id   "0 until known — no FK, can go stale"
-        text        buyer_username "the buyer's marketplace username (00021), trimmed — '' = none. Promote copies it. The customer and the address are its order_draft_addresses row since 00046"
+        text        buyer_username "the buyer's marketplace username (00021), trimmed — '' = none. Promote copies it. The customer and the address are its order_draft_addresses row since 00046. Searched with ILIKE through order_drafts_search_trgm_idx (00064)"
         bigint      shipment_channel_id "the courier as the app converted it or a person picked it (00044) - 0 = not known yet, allowed on a draft. Its own touched mark"
         double      platform_total "what the buyer paid on the platform, as pushed or typed (a double since 00041, kept as typed) (00022; marketplace_total until 00026). 0 allowed on a draft — Promote copies it, and refuses a 0"
         timestamptz platform_created_at        "when the buyer ordered on the storefront, as pushed or corrected (00020). NULL allowed on a draft — Promote refuses it"
         timestamptz platform_shipment_deadline "the marketplace's ship-by time (00020). Optional everywhere"
-        text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique, not indexed"
+        text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique - searched with ILIKE through order_drafts_search_trgm_idx (00064)"
         text        receipt_document_id "the LABEL FILE the resi is printed on (00062) - a document_service id, no FK, not verified - '' = none. Push writes it only when sent, the resi's rules; its own touched mark (receipt). The order form's File resi starts with it"
         text        receipt_filename    "its name when uploaded - a snapshot, '' with no file (00062)"
         text        receipt_mime_type   "image or PDF - a snapshot, '' with no file (00062)"
+        text        marketplace         "the marketplace the app read it on (00063) - the shops table's codes, '' = not known, filled from the draft's shop by 00063. Push writes it only when sent - never touched, OrderDraftUpdate does not take it. The order form's Marketplace starts with it"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -639,7 +640,7 @@ erDiagram
     order_draft_addresses {
         bigserial   id             PK
         bigint      order_draft_id FK "-> order_drafts(id), ON DELETE CASCADE, UNIQUE (order_draft_addresses_draft_unique) - exactly one per draft, written in its transaction (00046)"
-        text        customer_name  "best effort - '' allowed, a draft is incomplete by definition; Create requires it"
+        text        customer_name  "best effort - '' allowed, a draft is incomplete by definition; Create requires it. Searched with ILIKE through the GIN trigram index order_draft_addresses_customer_trgm_idx (customer_name, customer_phone) (00064)"
         text        customer_phone
         text        provinsi_name  "NAMES ONLY (an-address-is-plain-names), as the app read them - no region codes kept"
         text        kabupaten_name
@@ -655,7 +656,7 @@ erDiagram
         bigserial   id            PK
         bigint      draft_id      FK "-> order_drafts(id), ON DELETE CASCADE"
         text        external_sku  "what the app scraped, never overwritten"
-        text        external_name "what the app scraped, never overwritten. NO product_id since 00047 - a draft stores no mapping (a-draft-stores-no-mapping)"
+        text        external_name "what the app scraped, never overwritten. NO product_id since 00047 - a draft stores no mapping (a-draft-stores-no-mapping). Searched with ILIKE through the GIN trigram index order_draft_items_name_trgm_idx (00064)"
         int         quantity      "no CHECK, unlike order_items — a scrape may not have read it"
         double      unit_price    "what the marketplace charged per unit, as scraped — the owner's platform_price; kept as read, not rounded (00042); deleted with the draft"
         timestamptz created_at
@@ -773,6 +774,16 @@ erDiagram
   `orders_ref_receipt_trgm_idx (order_external_ref_id gin_trgm_ops, receipt gin_trgm_ops)` — the OrderList audit's
   finding 1, split over the two tables since 00045. The down migration drops the indexes and keeps the extension (the
   database's, not this service's).
+- **The drafts list's search indexes** *(00064, 2026-12-11)* — three GIN trigram indexes for OrderDraftList's
+  `ILIKE '%term%'` search
+  ([the-drafts-list-searches-and-filters-by-shop](technical/frontend/order_draft_decision.md#the-drafts-list-searches-and-filters-by-shop)):
+  `order_drafts_search_trgm_idx (external_id, buyer_username, receipt_code)`,
+  `order_draft_addresses_customer_trgm_idx (customer_name, customer_phone)` and
+  `order_draft_items_name_trgm_idx (external_name)`, each `gin_trgm_ops`. The search reads them ids first for a term
+  with a run of three letters or digits: 600–920 ms → 4–11 ms at 50 000 drafts × 3 lines
+  ([audit](../audits/services/selling_service/performances/OrderDraftList.md)). A pure index: every writer stays within
+  noise. An edit of a searched column (the buyer's name, phone, username, resi) is no longer a HOT update. `CREATE
+  EXTENSION IF NOT EXISTS pg_trgm` again (00048 made it); the down migration drops only the three indexes.
 - **`shops`** — a selling team's marketplace storefronts (#66). Team-scoped (`team_id` carries
   `use_scope`), so a shop is only ever reachable within its owning team. 🔄 *(00043, 2026-11-06)* a shop
   is **closed, never deleted**
@@ -1121,7 +1132,9 @@ erDiagram
     only when the request SETS it (unset keeps it — unlike the draft's other fields), under the untouched-only rule;
     `OrderDraftUpdate` writes it and marks `receipt_code` touched. The order form opened from the draft starts with it in
     its Resi field, and placing sends what that field holds. Not unique and no index: nothing reads drafts by their resi,
-    and placing keeps whatever the order form checks. Rows from before it read `''`.
+    and placing keeps whatever the order form checks. Rows from before it read `''`. 🔄 *(00064, 2026-12-11)* the drafts
+    list's search reads it now — through the GIN trigram index `order_drafts_search_trgm_idx`, an infix `ILIKE`, never an
+    equality; still not unique.
   - **`receipt_document_id`, `receipt_filename`, `receipt_mime_type`** (`00062`, each `TEXT NOT NULL DEFAULT ''`) — the
     draft's LABEL FILE, the document the resi is printed on, as the extension's side panel uploaded it or a person
     replaced it
@@ -1132,6 +1145,16 @@ erDiagram
     only; `OrderDraftUpdate` writes it and marks `receipt` touched; an empty document id clears all three. The order
     form opened from the draft starts its File resi with it, and placing sends it as `OrderCreateRequest.receipt`. No
     index: nothing reads drafts by their file. Rows from before it read `''`.
+  - **`marketplace`** (`00063`, `TEXT NOT NULL DEFAULT ''`) — which marketplace the app read the order on: the
+    extension's side panel sends its tab's, Shopee or TikTok Shop
+    ([an-extension-draft-carries-its-marketplace](technical/frontend/san_warehouse_extension_decision.md#an-extension-draft-carries-its-marketplace)).
+    The shops table's own codes (`shops.marketplace`, `san_marketplace`), `''` = not known — kept in the service and the
+    enum's `defined_only`, no `CHECK` (the #80 drift trap). `OrderDraftPush` writes it on a new draft and on a re-push
+    only when the request sends one (not `UNSPECIFIED`) — the resi's presence rule — and never marks it touched: it is
+    the tab's fact, not a person's edit, and `OrderDraftUpdate` does not take it. `00063` filled it from `shops` for every
+    draft that names a shop; one with no shop, or whose shop is gone, read `''`. The order form opened from the draft
+    starts its Marketplace filter with it (the draft's shop's marketplace winning when they disagree). Not the order's:
+    an order's marketplace is its shop's. No index: nothing reads drafts by it.
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on
@@ -3476,8 +3499,8 @@ erDiagram
     bigserial id PK
     bigint uploaded_file_id FK "uploaded_files"
     int line_no "the order read — the stream's step"
-    text sheet "Rincian Transaksi, Order details, Withdrawal records - or Saldo Saya for a synced wallet transaction"
-    text unique_id "the ledger key — platform, sheet and the reader's hash, or shopee:wallet:<transaction_id>"
+    text sheet "Rincian Transaksi, Order details, Withdrawal records - or Saldo Saya / Transaksi for a synced Shopee / TikTok row"
+    text unique_id "the ledger key — platform, sheet and the reader's hash, or shopee:wallet:<transaction_id> / tiktok:statement:<statement_detail_id>"
     text order_ref "as the file wrote it"
     text platform_type
     text description
@@ -3503,8 +3526,8 @@ erDiagram
 | **no FK across services** | `team_id`, `shop_id`, `order_id`, `document_id`, `settlement_log_id` are other services' ids, kept as given |
 | **`found_order_ids` is a record, not a key** (`00003`) | a ref on two or more live orders posts to the shop and names them ([two-live-orders-on-a-ref-post-to-the-shop](business/settlement/settlement_importer_decision.md#two-live-orders-on-a-ref-post-to-the-shop)). TEXT, comma-joined ascending, `''` otherwise — selling's ids, never joined or filtered on; the file page filters by `reason` |
 | **no override stamp yet** | the import RPCs are server STREAMS, whose ctx carries no scope or role, so [an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service) has nothing to read here. The rows it posts are stamped by `SettlementPost` (`settlement_logs.is_override`) |
-| **an extension sync is kept like an upload** (`00006`) | each `ShopeeWalletSync` call is an `uploaded_files` row of `kind = 'extension'` — no stored document, so `document_id` and `content_sha256` are `''` (the empty value the file page already reads as "no original"); its lines carry `sheet = 'Saldo Saya'` and the key `shopee:wallet:<transaction_id>` ([the-extension-syncs-shopee-wallet-transactions](business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions)). `kind` is CHECKed to `file` / `extension`, default `file` |
-| **the two sources' date line** (`00006`) | `occurred_at` is a line's moment. The shop's FILE line = the newest `occurred_at` of its Shopee `file` lines that posted or were already there — a synced transaction at or before it is refused; the SYNC line = the earliest of its `extension` lines that posted or were already there — a Shopee file row at or after it is skipped (`synced_by_extension`). A line written before `00006` was backfilled to 23:59:59 WIB of its `occurred_on`, the latest it can have been, so a file line is never drawn earlier than the truth |
+| **an extension sync is kept like an upload** (`00006`) | each `ShopeeWalletSync` call is an `uploaded_files` row of `kind = 'extension'` — no stored document, so `document_id` and `content_sha256` are `''` (the empty value the file page already reads as "no original"); its lines carry `sheet = 'Saldo Saya'` and the key `shopee:wallet:<transaction_id>` ([the-extension-syncs-shopee-wallet-transactions](business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions)). `kind` is CHECKed to `file` / `extension`, default `file`. A `TiktokStatementSync` call is the same, `platform = 'tiktok'`, its lines on `sheet = 'Transaksi'` under `tiktok:statement:<statement_detail_id>` — an order's commission beside it under the key plus `:affiliate_fee` ([the-extension-syncs-tiktok-statement-transactions](business/settlement/settlement_importer_decision.md#the-extension-syncs-tiktok-statement-transactions), no column changed) |
+| **the two sources' date line** (`00006`) | `occurred_at` is a line's moment. The shop's FILE line = the newest `occurred_at` of its Shopee `file` lines that posted or were already there — a synced transaction at or before it is refused; the SYNC line = the earliest of its `extension` lines that posted or were already there — a Shopee file row at or after it is skipped (`synced_by_extension`). A line written before `00006` was backfilled to 23:59:59 WIB of its `occurred_on`, the latest it can have been, so a file line is never drawn earlier than the truth. **TikTok's line is drawn the same way BY JAKARTA DAY** (its file gives a date only — `occurred_at` is midnight in the file's stated UTC+7): the file line reads only the `Order details` lines, a synced row on or before its day is refused, and a TikTok file's `Order details` rows on or after the sync line's day are skipped — its `Withdrawal records` never |
 
 | index | answers |
 | --- | --- |
@@ -3515,6 +3538,7 @@ erDiagram
 | `uploaded_file_lines_settlement_log_idx` (settlement_log_id, id) **WHERE settlement_log_id <> 0** | the statement a ledger row came from (`00005`) — `StatementLinesBySettlementLogIds`, asked in-process by settlement's Shop Entries, one page of ids at a time |
 | `uploaded_file_lines_file_at_idx` (uploaded_file_id, occurred_at) **WHERE outcome IN ('posted', 'existing') AND occurred_at IS NOT NULL** (`00006`) | the date line's two reads — one probe per upload of the shop (a LATERAL `ORDER BY occurred_at LIMIT 1`); measured 31–36 → 5.6–9.1 ms (file line) and 11.0 → 6.0 ms (sync line), no cost on a line's insert ([audit](../audits/services/settlement_importer_service/performances/ShopeeWalletSync.md)) |
 | `uploaded_file_lines_wallet_key_idx` (unique_id) **WHERE sheet = 'Saldo Saya'** (`00006`) | `ShopeeWalletSyncState`'s "synced already" — the rows on screen by key, among synced lines only; 61.5 → 1.1–2.4 ms for 200 keys |
+| `uploaded_file_lines_tiktok_statement_key_idx` (unique_id) **WHERE sheet = 'Transaksi'** (`00008`) | `TiktokStatementSyncState`'s "synced already" — the TikTok rows on screen by key, among the TikTok sync's lines only; the key read 45.5 → 0.6 ms for 200 keys (Parallel Seq Scan → index scan), the whole state call 71.9 → 7.2 ms at 2,006 sync calls; every writer of the table (both imports, both syncs) within noise — a TikTok sync line's insert 651 → 679 µs |
 | `uploaded_file_lines_shop_ref_idx` (uploaded_file_id) INCLUDE (order_ref, settlement_log_id) **WHERE outcome = 'posted' AND reason IN ('no_order', 'several_orders')** (`00007`) | Entri Toko's search over a line's order ref ([shop-entries-search-the-reference](technical/frontend/settlement_report_decision.md#shop-entries-search-the-reference)) — `SettlementLogIdsByOrderRef`, only the lines that posted their row to the shop for their ref (~9%); 640–700 → 52–71 ms for a ref at a year of a big team's lines; the import and the sync (lines are written once, never updated) within noise |
 
 ---
@@ -3929,6 +3953,8 @@ erDiagram
         bigserial   id                PK
         text        name              "trimmed, 1 to 80 - UNIQUE lower(name)"
         text        description       "what it does, up to 300 (00002 - was 1000)"
+        text        kind              "download or connector - 00003, set once, never changed"
+        text        key               "a connector's fixed key - mcp - empty for an uploaded app, UNIQUE when set"
         boolean     show_root         "shown to the root team type"
         boolean     show_selling      "shown to selling teams"
         boolean     show_warehouse    "shown to warehouses - CHECK at least one tick"
@@ -3965,11 +3991,25 @@ erDiagram
   - **The newest version is kept on the row** — `latest_version_id` / `latest_version_at` and `version_count`, recomputed
     from `app_versions` in every version write's transaction while it holds the app row (`FOR UPDATE`). The list reads
     a row and its newest version in ONE query, and a team never sees an app whose `latest_version_id` is NULL — only
-    Root in the root team does.
+    Root in the root team does — unless it is a built-in connector (`00003`, below).
   - **Three partial indexes, one per team type's view** — `apps_root_list`, `apps_selling_list`, `apps_warehouse_list`
     on `(latest_version_at DESC, id DESC) WHERE show_<type> AND latest_version_id IS NOT NULL`. Measured at 300 apps ×
     20 versions: a team's page reads its index (0.05 ms) instead of a scan of every version and a sort (0.69 ms); the
-    version write's cost of them stays in the noise (`app_perf_test.go`).
+    version write's cost of them stays in the noise (`app_perf_test.go`). 🔄 `00003` rebuilds all three, same names, with
+    the built-in connector inside and first: `((kind = 'connector') DESC, latest_version_at DESC, id DESC) WHERE
+    show_<type> AND (latest_version_id IS NOT NULL OR kind = 'connector')` — the predicate is the reads' own SQL fragment
+    word for word, so a team's list still reads its index.
+  - **Two kinds of app** (`00003`,
+    [the-mcp-is-a-built-in-app](business/apps/context_decision.md#the-mcp-is-a-built-in-app)): `kind` is `download` —
+    Root's uploaded app, every app before `00003` and every app `AppCreate` makes — or `connector`, a BUILT-IN app a
+    migration makes, with no file and no versions, shown to its ticked team types although it has none and never
+    deleted (the handlers refuse it). `key` is a connector's fixed name the screens find it by — `mcp` — and `''` for an
+    uploaded app: `apps_key_kind` holds `(kind = 'connector') = (key <> '')`, `apps_key_valid` a plain lowercase word,
+    `apps_key_key` one app per key (UNIQUE, partial on `key <> ''`), `apps_connector_bare` a connector with no newest
+    version and a count of 0 (so even a version row inserted by hand can never become its newest — the recompute would
+    fail). **`00003` inserts the MCP app** — key `mcp`, *Agen AI (MCP)*, all three ticks, its Cara pakai in Indonesian,
+    `created_by_id` 0 (made by the migration) — so every database has it from its first start; a database where an
+    uploaded app already holds that name stops the migration with a message to rename it.
   - **The icon and Cara pakai** (`00002`,
     [apps-get-a-detail-page-an-icon-and-a-markdown-guide](business/apps/context_decision.md#apps-get-a-detail-page-an-icon-and-a-markdown-guide)):
     `icon_document_id` names document_service's PUBLIC `app_icon` (opaque, no FK) and `icon_url` keeps its public URL,

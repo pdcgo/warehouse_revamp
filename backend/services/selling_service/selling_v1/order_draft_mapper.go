@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_marketplace"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
@@ -192,6 +193,8 @@ func draftToProto(d *selling_service_models.OrderDraft) *sellingv1.OrderDraft {
 		ReceiptCode: d.ReceiptCode,
 		// The label file; an empty document id = none. The order form's File resi starts with it.
 		Receipt: draftReceiptToProto(d),
+		// The marketplace the app read it on; UNSPECIFIED = not known. The order form's Marketplace starts with it.
+		Marketplace: san_marketplace.FromText(d.Marketplace),
 	}
 }
 

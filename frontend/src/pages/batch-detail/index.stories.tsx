@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { BATCH_DETAIL_META, loaded } from "./stories/kit";
 
 // BATCH DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under BatchDetail. The same title also
@@ -25,13 +26,16 @@ type Story = StoryObj<typeof meta>;
 /**
  * THE SCREEN RULES (the-batches-follow-the-screen-rules) — the title is the batch's OWN number, where it came from and
  * that it expires soon beside it, Koreksi with its icon; the product and whose it is; the lifecycle as the card strip,
- * Tiba = Rusak + Hilang + Terpakai + Siap; the racks it was put on.
+ * Tiba = Rusak + Hilang + Terpakai + Siap; the racks it was put on. The browser tab names the batch by its number
+ * (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("batch-detail-name")).toHaveTextContent("Batch #5031");
+    await tabTitleIs("#5031 · PDC Warehouse");
     await expect(canvas.getByTestId("batch-detail-origin")).toHaveTextContent("Restock");
     await expect(canvas.getByTestId("batch-detail-expiring")).toBeVisible();
     // Where it came from is Info's *From*, as a way there, no resi (a-batch-opens-where-it-came-from).

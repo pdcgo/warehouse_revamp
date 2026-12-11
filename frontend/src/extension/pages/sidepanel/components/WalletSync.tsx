@@ -2,7 +2,6 @@ import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Badge, Box, Button, Checkbox, Field, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { RefreshCw, RotateCw } from "lucide-react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { rpcError } from "../../../../api/clients";
@@ -14,8 +13,9 @@ import type { ShopeeSettlement } from "../../../../gen/san_warehouse_extension/s
 import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { useWalletSync, useWalletSyncStates } from "../queries";
 import { useShopPick } from "../shopMemory";
+import { syncMarkText, syncRefusalText } from "../syncWords";
 import { canSendRow, syncMarksOf, syncOutcomeOf, syncableRowsOf } from "../walletSync";
-import type { SyncMark, SyncOutcome, SyncRefusal } from "../walletSync";
+import type { SyncMark, SyncOutcome } from "../walletSync";
 import { RememberedShopHint } from "./RememberedShopHint";
 import { usePushTeam } from "./TeamField";
 
@@ -350,23 +350,9 @@ export function RowSyncMark({ id }: { id: string }) {
       data-testid={`swx-settlement-row-${id}-sync-state`}
       data-state={mark}
     >
-      {markText(mark, t)}
+      {syncMarkText(mark, t)}
     </Badge>
   );
-}
-
-/** A mark's words — each key written out, so the extension's keys test sees it. */
-function markText(mark: Exclude<SyncMark, "syncable">, t: TFunction): string {
-  switch (mark) {
-    case "synced":
-      return t("swx:panel.sync.state.synced");
-    case "before_file_line":
-      return t("swx:panel.sync.state.beforeFileLine");
-    case "not_mapped":
-      return t("swx:panel.sync.state.notMapped");
-    default:
-      return t("swx:panel.sync.state.skipped");
-  }
 }
 
 /** A syncable row's CHECKBOX — beside the row's own toggle, never inside it, so a tick never opens the detail. None on
@@ -567,7 +553,7 @@ function SyncResult({ answer, titleOf }: { answer: SyncAnswer; titleOf: (row: Sh
                   {titleOf(row)}
                 </Box>
                 {" — "}
-                {refusalText(why, message, t)}
+                {syncRefusalText(why, message, t)}
               </Text>
             ))}
           </Stack>
@@ -580,26 +566,4 @@ function SyncResult({ answer, titleOf }: { answer: SyncAnswer; titleOf: (row: Sh
       </Alert.Content>
     </Alert.Root>
   );
-}
-
-/** Why one transaction was not recorded, in the panel's words — each key written out, so the keys test sees it; for
- *  another shop's order and a failure the server's own words follow (which shop, what went wrong); a reason the panel
- *  does not know says the server gave none it can read. */
-function refusalText(why: SyncRefusal, message: string, t: TFunction): string {
-  const withMessage = (words: string) => (message !== "" ? `${words} (${message})` : words);
-
-  switch (why) {
-    case "before_file_line":
-      return t("swx:panel.sync.why.beforeFileLine");
-    case "not_mapped":
-      return t("swx:panel.sync.why.notMapped");
-    case "skipped":
-      return t("swx:panel.sync.why.skipped");
-    case "other_shop":
-      return withMessage(t("swx:panel.sync.why.otherShop"));
-    case "failed":
-      return withMessage(t("swx:panel.sync.why.failed"));
-    default:
-      return message !== "" ? message : t("swx:panel.sync.why.unknown");
-  }
 }

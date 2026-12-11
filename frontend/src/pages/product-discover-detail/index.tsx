@@ -53,6 +53,7 @@ import { useTeam } from "../../features/team/TeamContext";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatRupiahRange } from "../../lib/money";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
@@ -191,6 +192,9 @@ export function DiscoverProductDetailPage() {
 
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("discoverDetail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE PRODUCT (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: product && !error ? product.name : undefined });
 
   if (!current) {
     return (

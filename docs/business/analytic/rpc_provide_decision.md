@@ -2401,3 +2401,41 @@ the device only says which report a bare link opens.
 | what is given up | head office's costs have no row of their own in a team breakdown; read them from the Daily or by-person table, or the root team's *Biaya* list |
 
 No build — this is what #176 shipped. ⚠ No test names a root-team expense yet: the headline tests (`metric_data_test.go`, by Seller / by Warehouse / ungrouped / by month) use a seller's and a warehouse's expense; the same seller-0 / warehouse-0 path carries the root team's.
+
+---
+
+## the-analytic-report-downloads-as-excel
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"Can we add feature Download Csv"* on the Analytic page — shown the rule every report export follows ([a-report-export-is-the-whole-view-as-a-file](../../technical/frontend/context_decision.md#a-report-export-is-the-whole-view-as-a-file)) and the Indonesian-Excel separator catch, he asked *"can we export as excel ?"*; told that the other reports' Excel is written by their one service, while an Analytic report joins up to five services' metrics in the browser, and asked *"Where to make the Excel: **A** (recommended): in the browser, from the reads the page already makes — it fetches every row, not just the page on screen, and writes one sheet with the screen's columns and headings, money and quantities as real numbers; it works for any mix of metrics without touching the five services; it adds one small Excel-writing library to the frontend, loaded only when you press the button. **B**: on the servers, like the other reports — each of the five services gets an export for its metrics, plus a step that joins them into one file; about five times the work, and every new metric needs its own export. **C**: CSV after all."*, he answered: **"but creating file is not came from backend, its generating from frontend, and frontend iterate over page until all data exported"** — A, as recommended, in his own words.
+
+**The verdict.** The Analytic report downloads as an **Excel file made in the browser**: the frontend reads the report **page after page until every row is in**, then writes the file. No server export, no new RPC; one small Excel-writing library joins the frontend (his pick approves it), loaded only when the button is pressed.
+
+| point | rule |
+| --- | --- |
+| the file | owner: Excel (.xlsx), generated in the frontend |
+| how it is filled | owner: the frontend iterates over the report's pages until all of it is read — the same reads the table makes |
+| what it holds | the whole view ([a-report-export-is-the-whole-view-as-a-file](../../technical/frontend/context_decision.md#a-report-export-is-the-whole-view-as-a-file)): every metric picked, every row the period, group and filters hold — a time group every period of the window, as the table draws it — in the screen's sort, with the screen's columns and headings in the app's language |
+| the figures | as that rule says: exact (the screen rounds, the file does not); ⚠ my spec: money and quantities written as numbers, so Excel can sum them; a warehouse team's hidden fields stay out, as on screen |
+| the button | ⚠ my spec: **Ekspor** in the header, like the other reports ([export-is-a-header-action](../../technical/frontend/warehouse_order_list_decision.md#export-is-a-header-action)); while it reads, the rows read so far and a cancel; a failed read stops with the usual error and no file |
+| the sheet | ⚠ my spec: one sheet; the file named for the report and its period (the build's exact name) |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #377** (card t_36c34e7a).
+
+✅ **Built 2026-12-11 — #377** (card t_36c34e7a; *built, e2e pending* — the tester tests it next). Analytic's header has **Ekspor** — a labelled button on a desktop, its icon on a phone (`HeaderActions`). Pressed, the frontend reads the report as composed — group, metrics, filters, the screen's sort — with the table's own reads (`loadReport`, 200 rows a page, the most a MetricSearch page takes), the headline once with the first page, until a page says none follows (`features/analytic/export.ts` `readWholeReport`); it names each page's rows with the table's own lookups (`pages/analytic/format.ts` `fetchKeyNames`, through the by-ids reads' options objects, so they share the screen's cache), then writes ONE .xlsx in the browser (`lib/xlsxFile.ts`) and downloads it (`pages/analytic/useReportExport.ts`, `exportSheet.ts`). Under the title while it runs: *Membaca laporan — N baris sejauh ini*, then *Menyusun file — N baris*, and **Batal** (`components/ExportProgress.tsx`). The build's defaults, beside the ⚠ rows above (*Not asked — the build's defaults*):
+
+| point | built |
+| --- | --- |
+| the library | **excel-builder-vanilla** 5.4.0 (MIT, maintained; one dependency, fflate) — its own chunk (`vite.config.ts` `manualChunks` → `xlsx`), loaded on the press (a dynamic import, out of every page's first paint); ~51 KB minified / ~17 KB gzipped. Measured against write-excel-file 4.1.12: 76 KB / 21 KB, and ~35 node-only packages installed beside it |
+| the sheet | one sheet, *Analitik* / *Analytic*; the header row is the table's headings in the app's language; the first column names each row as the table does (a shop's name, *1 Okt 2026*, *Minggu …*), headed by the group or *Periode*; every figure the number itself, exact; a ratio the exact ratio under a `0.00%` display; a figure the screen reads "—" an empty cell, never 0 |
+| no total row | the screen's table has none (the headline is its cards above), and the server-made exports add a Total only where the screen's table ends with one |
+| the file's name | `<report>-<group>-<from>-<to>.xlsx` in the app's language — `analitik-toko-2026-11-12-2026-12-11.xlsx` |
+| a warehouse | the columns its headline came back with (`answeredFields`) — no seller money in its file, as on its screen |
+| Batal, or leaving the page | stops it at once: no file, no toast; an answer still on its way is dropped |
+| a failed read, or a failed name lookup | the app's error toast (*Ekspor tidak dapat diselesaikan* + the error), no file — a file of `#<id>` rows is not the report |
+| a team the admin monitors | keeps Ekspor — it only reads ([monitoring-keeps-what-only-reads](../../technical/frontend/context_decision.md#monitoring-keeps-what-only-reads)) |
+| off | while no metric is picked, or the range is refused (over a year) |
+| a row that moves across a page's edge while it reads | written once, where it was first read |
+
+Pinned by unit tests (`features/analytic/export.test.ts`, `pages/analytic/exportSheet.test.ts`, `pages/analytic/format.test.ts`, `lib/xlsxFile.test.ts` — the file opened back from its zip) and *Pages/Every Team/Analytic/Export* (450 shops over three pages, every row in the file; progress and Batal; a failed read; a warehouse; a phone).

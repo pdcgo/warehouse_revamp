@@ -64,6 +64,20 @@ service SettlementImporterService {
     // A READ — no row, no post, no event (the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // TikTok Shop's SETTLED transactions a person picked in the extension (Seller Center's *Transaksi* page), each posted
+  // to settlement under TikTok's own `statement_detail_id` (the-extension-syncs-tiktok-statement-transactions) — by hand,
+  // one row or a selection, booked as the TikTok file's row of the same Type would be, an order's affiliate commission
+  // as its own affiliate_fee. One answer per transaction; the call is kept like an upload, an UploadedFile of kind
+  // EXTENSION and platform TikTok with its lines.
+  rpc TiktokStatementSync(TiktokStatementSyncRequest) returns (TiktokStatementSyncResponse);
+
+  // What the panel draws for the TikTok rows on screen — synced already, on or before the shop's file day, type not
+  // mapped, or syncable — and the shop's file day itself. Reads the importer's own tables only.
+  rpc TiktokStatementSyncState(TiktokStatementSyncStateRequest) returns (TiktokStatementSyncStateResponse) {
+    // A READ — no row, no post, no event (the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // ── The file ─────────────────────────────────────────────────────────────────────────────────────
@@ -665,4 +679,191 @@ message ShopeeWalletSyncStateResponse {
   // The shop's file line, unix seconds — the newest `at` among its Shopee FILE lines that posted or were already there;
   // 0 = none.
   int64 file_line_at = 2;
+}
+
+// ── The extension's TikTok sync (the-extension-syncs-tiktok-statement-transactions) ───────────────
+//
+// A CS picks SETTLED rows on Seller Center's *Transaksi* page in the extension's Penyelesaian panel and syncs them — one
+// row, or a selection — into the TikTok shop they pick. Each posts to settlement under
+// `tiktok:statement:<statement_detail_id>` (source EXTENSION), so a re-sync answers ALREADY_THERE; an order's affiliate
+// commission posts beside it as its own affiliate_fee under the same key plus `:affiliate_fee`, as the TikTok file's
+// does. ONE DATE LINE PER SHOP between the two sources, drawn BY JAKARTA DAY — the TikTok file gives a settled date only:
+// a row whose settlement day is on or before the day of the shop's newest TikTok FILE line (an *Order details* line that
+// posted or was already there) cannot be synced, and once a shop has synced, a TikTok file upload skips its *Order
+// details* rows on or after the day of the shop's first synced row (UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION). Its
+// *Withdrawal records* rows import as before — the panel lists no withdrawal.
+//
+// ⚠ Before anything is read or written, ShopAccessCheck must answer as it does for a file: the caller may work on the
+// shop, it is a TikTok shop, and it has a primary CS — else the call is refused (NotFound / PermissionDenied /
+// FailedPrecondition) and nothing is recorded. A row that is not settled, or an order row sent without its
+// affiliate_commission, refuses the whole call (InvalidArgument, naming the row) — nothing is recorded.
+
+// One settled row, as the extension read it from Seller Center's `statement/order/list` (and, for an order's
+// commission, its `statement/transaction/detail`).
+message TiktokStatementTransaction {
+  // TikTok's own id for the row (19 digits as read) — the ledger key is `tiktok:statement:<statement_detail_id>`.
+  string statement_detail_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+    pattern: "^[0-9]+$"
+  }];
+  // TikTok's `trade_type` — 1 an order (*Pesanan*), 2 an adjustment (*Penyesuaian*, its kind in `other_fee_type`), 9
+  // GMV payment for ads. Mapped to the TikTok file's *Type*, then to the reader's table; a type with no mapping is HELD
+  // (NOT_MAPPED), as a file row of an unknown Type.
+  int32 trade_type = 2;
+  // An adjustment's `other_fee.type` (11 logistic compensation, 20 platform commission adjustment, 5 other adjustment,
+  // …). 0 = not given — every row that is not an adjustment.
+  int32 other_fee_type = 3;
+  // TikTok's `settlement_status` — 2 = settled (*Selesai*). Only a settled row is synced: an *Untuk Dibayar* row (1) is
+  // TikTok's estimate — no money has moved — and refuses the call (InvalidArgument).
+  int32 settlement_status = 4;
+  // TikTok's `settlement_amount` in rupiah, SIGNED as TikTok gives it (a charge is negative). Whole rupiah — a fraction
+  // is never rounded: the row reads FAILED, as a file's would.
+  double amount = 5 [(buf.validate.field).double.finite = true];
+  // `settlement_time`, unix SECONDS (the extension divides TikTok's milliseconds) — the ledger row's day is its Jakarta
+  // day, and the date line compares that DAY.
+  int64 settled_at = 6 [(buf.validate.field).int64.gt = 0];
+  // TikTok's `trade_order_id` — the related order, as the file's *Related order ID*: it finds the order across the team.
+  // Empty = the shop.
+  string order_id = 7 [(buf.validate.field).string.max_len = 64];
+  // The page's *ID pesanan/penyesuaian* (`reference_id`) — an order's number, an adjustment's own id. Names the row in
+  // the stored text when there is no title.
+  string reference_id = 8 [(buf.validate.field).string.max_len = 64];
+  // An ORDER's affiliate commission, ≤ 0 — the sum of its detail's `out_come` lines whose `type` starts `affiliate`.
+  // REQUIRED on a trade_type 1 row (absent refuses the call, as a file with no Affiliate column is refused); 0 = no
+  // commission; ignored on any other row (the file carries one on Order rows only). A non-zero commission posts as its
+  // own affiliate_fee row, and the order's fund = amount − commission,
+  // so the two still sum to TikTok's settlement (tiktok-affiliate-commission-posts-as-affiliate-fee).
+  optional double affiliate_commission = 9 [(buf.validate.field).double = {
+    finite: true
+    lte: 0
+  }];
+  // The row's label as the panel shows it (a-synced-row-reads-as-the-panel-shows-it) — *Pesanan*, or *Penyesuaian ·
+  // <Seller Center's own words for the adjustment>*. The stored text — the ledger row's note (cut to 500) and the
+  // statement line's description — trimmed; empty = the file import's own words (`<Type> — <reference_id>`).
+  string title = 10 [(buf.validate.field).string.max_len = 500];
+}
+
+message TiktokStatementSyncRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 shop_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The rows picked — at most 200 a call.
+  repeated TiktokStatementTransaction transactions = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+// What became of one TikTok row — an order with a commission is two lines, and answers as one row.
+enum TiktokStatementSyncOutcome {
+  TIKTOK_STATEMENT_SYNC_OUTCOME_UNSPECIFIED = 0;
+  // Posted under its key now (an order's commission beside it).
+  TIKTOK_STATEMENT_SYNC_OUTCOME_POSTED = 1;
+  // Its key was in the ledger already — synced before.
+  TIKTOK_STATEMENT_SYNC_OUTCOME_ALREADY_THERE = 2;
+  // Its Jakarta day is on or before the day of the shop's file line — only a file brings it in. Nothing posted.
+  TIKTOK_STATEMENT_SYNC_OUTCOME_BEFORE_FILE_LINE = 3;
+  // Its trade_type / other_fee_type has no mapping — HELD, as a file row of an unknown Type. Nothing posted.
+  TIKTOK_STATEMENT_SYNC_OUTCOME_NOT_MAPPED = 4;
+  // Its order is in another shop of the team — refused, nothing posted for it. `message` names the shop.
+  TIKTOK_STATEMENT_SYNC_OUTCOME_REFUSED_OTHER_SHOP = 5;
+  // Could not post — settlement refused it, or a fraction of a rupiah. `message` says why; syncing it again retries.
+  TIKTOK_STATEMENT_SYNC_OUTCOME_FAILED = 6;
+}
+
+message TiktokStatementSyncResult {
+  string statement_detail_id = 1;
+  TiktokStatementSyncOutcome outcome = 2;
+  // The order it posted to — 0 for the shop, or when nothing posted (REFUSED_OTHER_SHOP: still 0).
+  uint64 order_id = 3;
+  // In words, as the import's stream says a line — an order with a commission says both of its lines.
+  string message = 4;
+}
+
+message TiktokStatementSyncResponse {
+  // One per transaction, in the request's order.
+  repeated TiktokStatementSyncResult results = 1;
+  // The call's own record — an UploadedFile of kind EXTENSION, platform TikTok, its lines on sheet *Transaksi*.
+  uint64 uploaded_file_id = 2;
+  // The shop's file line as this call saw it — its Jakarta day, `YYYY-MM-DD`; "" = none.
+  string file_line_day = 3;
+}
+
+// ── TiktokStatementSyncState ─────────────────────────────────────────────────────────────────────
+
+// One TikTok row on the panel's screen.
+message TiktokStatementSyncStateRow {
+  string statement_detail_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+    pattern: "^[0-9]+$"
+  }];
+  int32 trade_type = 2;
+  int32 other_fee_type = 3;
+  // 2 = settled — only a settled row has a state; any other refuses the call (InvalidArgument), as the sync does.
+  int32 settlement_status = 4;
+  int64 settled_at = 5 [(buf.validate.field).int64.gt = 0];
+}
+
+message TiktokStatementSyncStateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 shop_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The rows on screen — at most 200.
+  repeated TiktokStatementSyncStateRow rows = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+// What the panel draws for a TikTok row, first match wins in this order.
+enum TiktokStatementSyncState {
+  TIKTOK_STATEMENT_SYNC_STATE_UNSPECIFIED = 0;
+  // Every line its sync writes posted, or was already there, through a sync of this shop — its key, and its affiliate
+  // commission's when a sync wrote one: a fund whose commission could not post reads SYNCABLE (a re-sync posts it).
+  TIKTOK_STATEMENT_SYNC_STATE_SYNCED = 1;
+  // Its Jakarta day is on or before the day of the shop's file line — *Sudah lewat impor file*, not selectable.
+  TIKTOK_STATEMENT_SYNC_STATE_BEFORE_FILE_LINE = 2;
+  // Its type has no mapping — a sync would hold it.
+  TIKTOK_STATEMENT_SYNC_STATE_NOT_MAPPED = 3;
+  // None of the above — a sync posts it (its order's shop is checked only by the sync).
+  TIKTOK_STATEMENT_SYNC_STATE_SYNCABLE = 4;
+}
+
+message TiktokStatementSyncStateItem {
+  string statement_detail_id = 1;
+  TiktokStatementSyncState state = 2;
+}
+
+message TiktokStatementSyncStateResponse {
+  // One per row, in the request's order.
+  repeated TiktokStatementSyncStateItem items = 1;
+  // The shop's file line — the Jakarta day of the newest `at` among its TikTok FILE lines on *Order details* that posted
+  // or were already there, `YYYY-MM-DD`; "" = none.
+  string file_line_day = 2;
 }

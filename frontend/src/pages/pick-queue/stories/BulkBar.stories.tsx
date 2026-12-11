@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { orderExportScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
+import { openMenuFrom } from "../../../components/chrome/rowMenuStory";
 import { OrderExportView, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { LIST_META, NEW_HERE, WAREHOUSE, headerAction, rowOf, tick } from "./kit";
 import { cancelMove, confirmMove, moveConfirmDialog } from "./moveConfirmStory";
@@ -254,10 +255,13 @@ export const ExportTakesEveryRowTheFilterHolds: Story = {
   },
 };
 
-/** Opens the header's ⋯ and returns Export's line in it. */
+/**
+ * Opens the header's ⋯ and returns Export's line in it — once the menu holds the focus and hears Esc (`openMenuFrom`):
+ * an Esc pressed before goes to the page and the menu stays open (#382).
+ */
 async function exportInTheMenu(canvasElement: HTMLElement) {
-  await userEvent.click(within(canvasElement).getByTestId("warehouse-orders-actions"));
-  const line = await screen.findByTestId("pick-queue-bulk-export");
+  const menu = await openMenuFrom(within(canvasElement).getByTestId("warehouse-orders-actions"));
+  const line = within(menu).getByTestId("pick-queue-bulk-export");
   await waitFor(() => expect(line).toBeVisible());
   return line;
 }

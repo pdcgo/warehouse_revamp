@@ -13,8 +13,10 @@ import (
 
 // AppList pages the apps the scoped team sees (the decision's *what a team sees* / *what Root sees* rows): Root in the
 // root team every app, an app with no version first; any other caller the apps ticked for the scoped team's type with
-// at least one version. Newest version first, then the newest created. Each row carries its newest version, read in the
-// SAME query (the row's latest_version_id), and one names ask serves the whole page.
+// at least one version, and the built-in connectors ticked for it, which have none (the-mcp-is-a-built-in-app). The
+// connectors first (*its place in the list*), then newest version first, then the newest created (appOrder). Each row
+// carries its newest version, read in the SAME query (the row's latest_version_id), and one names ask serves the whole
+// page.
 //
 // The count and the page read ONE scope (appScope) — a team's view on its own partial index (apps_<type>_list).
 func (s *Service) AppList(
@@ -55,7 +57,7 @@ func (s *Service) AppList(
 	err = appScope().
 		Select(appListColumns).
 		Joins("LEFT JOIN app_versions lv ON lv.id = apps.latest_version_id").
-		Order("apps.latest_version_at DESC, apps.id DESC").
+		Order(appOrder).
 		Offset(pageOffset(page)).
 		Limit(int(page.GetLimit())).
 		Scan(&rows).
@@ -93,9 +95,9 @@ func (s *Service) AppList(
 
 // appColumns is an app row WITHOUT its Cara pakai (`usage`, up to 5000 characters): a page of apps never reads the
 // guides — only AppGet adds the column (appGetColumns).
-const appColumns = `apps.id, apps.name, apps.description, apps.show_root, apps.show_selling, apps.show_warehouse,
-	apps.latest_version_id, apps.latest_version_at, apps.version_count, apps.icon_document_id, apps.icon_url,
-	apps.created_by_id, apps.created_at, apps.updated_at`
+const appColumns = `apps.id, apps.name, apps.description, apps.kind, apps.key, apps.show_root, apps.show_selling,
+	apps.show_warehouse, apps.latest_version_id, apps.latest_version_at, apps.version_count, apps.icon_document_id,
+	apps.icon_url, apps.created_by_id, apps.created_at, apps.updated_at`
 
 // appListColumns is an app row and its newest version's columns, read in one query.
 const appListColumns = appColumns + `,

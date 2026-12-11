@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { WAREHOUSE_ORDER_DETAIL_META, loaded } from "./stories/kit";
 
 // THE WAREHOUSE'S ORDER PAGE — one order as the building reads it (the-warehouse-order-has-its-own-page): Default and
@@ -25,13 +26,16 @@ type Story = StoryObj<typeof meta>;
 /**
  * ORDER 101 AS THE CREW READS IT — the number and its step in the warehouse's words, whose parcel it is, what goes in it
  * and from which racks, what was written and what happened, where it is going; the pick page and the label one click
- * away. No money anywhere.
+ * away. No money anywhere. The browser tab names the order the way its title does, *Order #101* — a sub-page of the
+ * order, never the buyer (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("warehouse-order-title")).toHaveTextContent("Order#101");
+    await tabTitleIs("Order #101 · PDC Warehouse");
     // The step in the warehouse's words — the list's tab, not the order status's *Pending*.
     await expect(canvas.getByTestId("warehouse-order-page")).toHaveTextContent("To confirm");
 

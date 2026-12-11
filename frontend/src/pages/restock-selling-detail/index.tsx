@@ -19,11 +19,13 @@ import { Section } from "../../components/chrome/DetailSection";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { CourierChargeFacts, DeliveryFacts, PaymentFacts } from "../../features/restock/RestockFacts";
 import { RestockNotes } from "../../features/restock/RestockNotes";
 import { RestockTitleRow } from "../../features/restock/RestockTitleRow";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { RestockTagsBox } from "../../features/restock/RestockTagsBox";
 import { tagsOfRequest } from "../../features/restock/restockTags";
 import { useRestockTags } from "../../features/restock/tagQueries";
@@ -95,6 +97,9 @@ export function RestockSellingDetailPage() {
 
   // A malformed id never reaches the server (the query is disabled for it), so its message comes from here.
   const error = id === 0n ? t("restock.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE RESTOCK (the-browser-tab-names-the-page-and-its-record) — by what its title leads with, the order
+  // id (restockLabel), once loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: request && !query.isError ? restockLabel(request) : undefined });
 
   const warehouseId = request?.warehouseId ?? 0n;
 

@@ -602,10 +602,10 @@ The same `docker compose up` starts **Jaeger** (no profile), and `dev run` start
 `OTLP_ENDPOINT=http://localhost:4317`, so every RPC and every event the dev server handles lands in ONE trace
 ([a-trace-runs-from-the-click-to-the-listener](../technical/architecture/context_decision.md#a-trace-runs-from-the-click-to-the-listener)).
 Read them at **http://localhost:16686** — service `app_development`; search a person's calls by the tag
-`identity.id=<user id>`. Every call the web app or San Warehouse Extension makes starts its own trace (a
-`traceparent`), and an unexpected error's toast shows its code — *Kode: 4bf92f35*, the trace id's first 8
-characters; its copy button gives the whole id: paste it into Jaeger's *Lookup by Trace ID* to open that click's
-trace.
+`identity.id=<user id>`. The web app and San Warehouse Extension record a trace per PAGE VISIT (below, *The browser's
+own spans*): every call of the visit carries its `traceparent`, so the server's spans hang under the call that asked,
+and an unexpected error's toast shows its code — *Kode: 4bf92f35*, the trace id's first 8 characters; its copy button
+gives the whole id: paste it into Jaeger's *Lookup by Trace ID* to open that visit's trace, the failed call red in it.
 
 | | |
 | --- | --- |
@@ -635,6 +635,14 @@ Warehouse Extension's under `app_extension`), in the same trace as the server's 
 
 A key the browser starts sending that is not on the list arrives dropped — add it to `browserKeys` with a test, never
 a key carrying a query, a body or screen text.
+
+**What the browser sends** (#357, [`frontend/src/telemetry/`](../../frontend/src/telemetry/)): one trace per page
+VISIT — its root span named by the route pattern (`/outbound/orders/:orderId`), each call of the page a child span
+(`warehouse.<pkg>.v1.<Service>/<Method>`, with the server's spans under it), a click a `click` moment on the visit
+(`click.test_id`), a browser error an `exception` moment. A visit ends when the path changes, the tab is hidden or
+closed (sent then), or 15 minutes after it began; a refresh of a polled read (the bell's count every 60 s, a running
+import's progress) is a short trace of its own. In Jaeger: service `app_web`, search by the tag `page.route`. The SDK
+loads after the page has (its own `telemetry` chunk) and sends every 5 s.
 
 ### What it does NOT do
 
@@ -1744,7 +1752,7 @@ At the repo root, gitignored — nothing in it is committed:
 | `slice_log.md`, `slice_mark.json` | the slice log and its last mark |
 | `state.json` | since when the full run has been due (the overdue rule) |
 | `.full_run.lock` | a live full run |
-| `frontend_audit/` | [`audit frontend`](#audit-frontend): `<stamp>/` per run, `build/<hash>/` the cached production builds, `bin/` its API binary, `template.json` the kept template's fingerprint and seed ids |
+| `frontend_audit/` | [`audit frontend`](#audit-frontend): `<stamp>/` per run, `build/<hash>/` the cached production builds, `bin/` its API binary, `template.json` a log of this checkout's last template build (the state itself lives on the template database) |
 | `.frontend_audit.lock` | a live frontend audit |
 
 ---
@@ -1859,11 +1867,11 @@ over the app's own attributes (the date picker's `[data-today]` cell, the receip
 
 **P4 — the daily screens** (`tools/san/audit_frontend_screens_daily.go`, backlog #126): the main lists and the other
 screens a person works on every day, one role each — the one whose daily work it is (`layouts/nav.ts`'s menu per team
-type and role). **51 screens in all** (`--dry-run` lists them):
+type and role). **52 screens in all** (`--dry-run` lists them):
 
 | role | screens |
 | --- | --- |
-| seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` |
+| seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` · `notifications` (the Notifikasi page, #353 — 30 items, all unread; audited since #362) |
 | the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) · `warehouse-order-detail` (the same order's own page, `/warehouse-orders/{id}/detail`, `pages/warehouse-order-detail`, usable on its root `warehouse-order-page`; save: a note the warehouse writes as itself, OrderNoteCreate — #255) |
 | the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/inventories/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
 | root | `teams` · `inventory` (`?warehouse=` the audit's) |
@@ -1897,7 +1905,7 @@ It shares nothing with the tester (worker w1, `warehouse_test_tpl`, `.full_run.l
 | | |
 | --- | --- |
 | database | `warehouse_test_audit`, cloned per run from `warehouse_test_audit_tpl` (`db reset-test --template`), dropped at the end |
-| template | **kept** between runs; rebuilt only when its fingerprint moves — every service's `db_migrations/**`, the seed's Go files `tools/san/audit_frontend_seed*.go` (P1's ground and P4's daily one — never a `_test.go`), `frontend/scripts/speed-audit/fixtures/**` (CRLF read as LF). State: `e2e_report/frontend_audit/template.json` (the fingerprint and the seed's ids) |
+| template | **kept** between runs; rebuilt only when its fingerprint moves — every service's `db_migrations/**`, the seed's Go files `tools/san/audit_frontend_seed*.go` (P1's ground and P4's daily one — never a `_test.go`), `frontend/scripts/speed-audit/fixtures/**` (CRLF read as LF). State: ON the template database itself (`COMMENT ON DATABASE warehouse_test_audit_tpl`: the fingerprint, the seed's ids, when and from which checkout it was built), written as its build's last step — the template is one database for the machine, so any checkout's audit may rebuild it, and a checkout keeps it only when the database says it holds THAT checkout's fingerprint (else *REBUILT — it holds fingerprint X (… by <other checkout>) — this checkout's is Y*). A build cut short leaves no state, so the next run rebuilds. `e2e_report/frontend_audit/template.json` is only a log of this checkout's last build (#369) |
 | ports | the first free pair from **:8251/:5251** (20 pairs; a port another program holds is skipped, never killed) |
 | events | the emulator project `warehouse-audit`, push subscriptions to the audit's own API (`pubsub ensure`, every run) |
 | API | `e2e_report/frontend_audit/bin/app_development_audit.exe` (`go build`), with the e2e's environment pointed at the audit's database, origin and project |
@@ -1958,7 +1966,8 @@ on), 25 order drafts (OrderDraftPush — pushed as the **seller**, not root: a d
 screen opens as the seller, #314 — each with a courier and a resi), a capital deposit and 24 running costs on the first account, 3 found reports on
 rack C, one open count of rack J (last: an open count locks its rack's stock), and the newest batch's id read back.
 Its events settle before the template's API stops — the ledger's 55 entries (30 courier charges + 25 order fees), a
-settlement account per order, the first account's log — and the order metrics' fold, which no list reads back, gets
+settlement account per order, the first account's log, the selling team's 30 notifications (one per accepted restock —
+the Notifikasi screen's items, #362) — and the order metrics' fold, which no list reads back, gets
 3 s after them. **264 API calls (266 before #248); the template rebuild 22 s (the seed 11 s)**. The only SQL is what
 `db reset-test`, `migrate up-all`, `region load-seed --replace` (its own five-row chain in place of the country region_service's
 `00003` seeds), `seed root` (its own password) and
@@ -1976,7 +1985,7 @@ sequenceDiagram
     alt the template's fingerprint moved
         S->>PG: reset _tpl · migrate up-all · regions · seed root · categories
         S->>API: start on _tpl
-        S->>API: the seed (Connect clients, as root) · wait for its events (the ledger's entries, the settlement accounts, the account log)
+        S->>API: the seed (Connect clients, as root) · wait for its events (the ledger's entries, the settlement accounts, the account log, the notifications)
         S->>API: stop (a template cannot be cloned while connected)
     end
     S->>PG: clone warehouse_test_audit from _tpl
@@ -2166,7 +2175,7 @@ sequenceDiagram
 | `the template step "…": …` | a migration or a seed command failed — `setup.log` in the run folder |
 | `CreateUser …` / `RestockRequestAccept …` (any seed RPC) | the API refused the seed — a handler's rule changed; fix the seed |
 | `the courier-charge events did not settle: n of 55` | the emulator is not pushing to the audit API (30 courier charges + 25 order fees) |
-| `the settlement accounts the orders open did not settle: …` / `the first account's log … did not settle: …` | P4's daily ground: the emulator is not pushing the order-placed or expense-created events to the audit API |
+| `the settlement accounts the orders open did not settle: …` / `the first account's log … did not settle: …` / `the selling team's notifications (one per accepted restock) did not settle: …` | P4's daily ground: the emulator is not pushing the order-placed, expense-created or restock-accepted events to the audit API |
 | `OrderCreate …` / `OrderDraftPush …` / `ExpenseCreate …` / `OpnameSessionCreate …` | the API refused P4's daily seed — a handler's rule changed; fix `audit_frontend_seed_daily.go` |
 | `the production build failed` | `vite-build.log` in the run folder |
 | a screen *never usable* | its ready element or a loading marker stayed past 15 s — `results.json`'s `page_errors` and `<screen>-never-usable.png` |

@@ -106,8 +106,9 @@ function callsOf(method: unknown): number {
 // ── A draft opens in this form (`the-draft-opens-in-the-order-form`) ──────────────────────────────────────
 
 // SEEDED FROM THE DRAFT — the buyer, the shop, the warehouse; NO line (a draft stores no mapping, a-draft-stores-no-mapping
-// — the person picks our products); its scraped lines are a list of TEXT above the products; the header says which
-// draft, with Delete Draft beside it; and there is no Save as Draft — a draft is finished here, not drafted again.
+// — the person picks our products); its scraped lines are a TABLE above the products — Produk · Jml · Harga
+// (the-draft-hint-is-a-table); the header says which draft, with Delete Draft beside it; and there is no Save as Draft —
+// a draft is finished here, not drafted again.
 export const ADraftOpensInTheForm: Story = {
   name: "From a draft",
   render: () => <RoutedFromDraft />,
@@ -124,11 +125,17 @@ export const ADraftOpensInTheForm: Story = {
     await expect(canvas.queryByTestId("order-create-save-draft")).toBeNull();
 
     const hints = canvas.getByTestId("draft-product-hints");
-    await expect(within(hints).getAllByRole("listitem")).toHaveLength(3);
-    await expect(canvas.getByTestId("draft-product-hint-0")).toHaveTextContent("2 × Kopi Arabika Gayo 250gr Biji Sangrai");
-    await expect(canvas.getByTestId("draft-product-hint-2")).toHaveTextContent("Mug Keramik Motif Batik (bonus)");
-    // A hint, not a row: no table, no picker, no input inside it.
+    // One table row per scraped line, under its three headings.
+    const table = within(hints).getByTestId("draft-product-hints-table");
+    await expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "Qty", "Price"]);
+    await expect(hints.querySelectorAll('[data-testid^="draft-product-hint-"]')).toHaveLength(3);
+    await expect(canvas.getByTestId("draft-hint-name-0")).toHaveTextContent("Kopi Arabika Gayo 250gr Biji Sangrai");
+    await expect(canvas.getByTestId("draft-hint-qty-0")).toHaveTextContent(/^2$/);
+    await expect(canvas.getByTestId("draft-hint-price-0").textContent).toMatch(/^Rp\s?55\.000$/);
+    await expect(canvas.getByTestId("draft-hint-name-2")).toHaveTextContent("Mug Keramik Motif Batik (bonus)");
+    // A hint, not a row to map: no picker, no input inside it.
     await expect(within(hints).queryAllByRole("textbox")).toHaveLength(0);
+    await expect(within(hints).queryAllByRole("combobox")).toHaveLength(0);
     // In a card of its own colour — a faded sand (draftHint.bg), never a role's tint — titled, and naming the app that
     // pushed it.
     await expect(getComputedStyle(hints).backgroundColor).toBe("rgb(251, 247, 239)");

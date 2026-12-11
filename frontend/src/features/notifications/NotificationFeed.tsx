@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-import { latestNotifications } from "./notificationKinds";
 import type { NotificationItem } from "./notificationKinds";
 import type { PushState } from "./pushState";
 
-// THE CURRENT TEAM'S NOTIFICATIONS — what the bell, the phone's ☰ dot, the More sheet's *Notifikasi* line and the
-// profile page's *Notifikasi push* switch read.
+// THE CURRENT TEAM'S NOTIFICATIONS — what the menu's *Notifikasi* item, the phone's ☰ dot and More-sheet line, the
+// Notifikasi page's Tandai Semua Dibaca, a tap and push row, and the profile page's *Notifikasi push* switch read
+// (notifications-open-from-a-menu-item-and-their-page). The page's ROWS are its own paged read (queries.ts
+// `useNotificationPage`), not the feed's.
 //
 // Two providers give it, with one shape:
 //
@@ -14,10 +15,9 @@ import type { PushState } from "./pushState";
 //   | -------------------------------- | ----------------------------- | ---------------------------------------------- |
 //   | `LiveNotificationFeedProvider`   | the app's shell (Layout.tsx)  | notification_service (#331): the count asked   |
 //   |                                  |                               | again every 60 s and when the window regains   |
-//   |                                  |                               | focus, the latest 20 while a list is open, a   |
-//   |                                  |                               | tap and Tandai Semua Dibaca written (#333);    |
-//   |                                  |                               | this browser's push and the person's switch    |
-//   |                                  |                               | (#335)                                         |
+//   |                                  |                               | focus, a tap and Tandai Semua Dibaca written   |
+//   |                                  |                               | (#333); this browser's push and the person's   |
+//   |                                  |                               | switch (#335)                                  |
 //   | `NotificationFeedProvider`       | the stories                   | made-up items, read and marked in memory — the |
 //   |                                  |                               | accepted prototype's pictures (#332)           |
 //
@@ -25,9 +25,7 @@ import type { PushState } from "./pushState";
 // part that reads it draws nothing.
 
 export interface NotificationFeed {
-  /** The latest notifications, newest first — at most 20. */
-  items: NotificationItem[];
-  /** The current team's unread — ALL of them, which can be more than the 20 shown. */
+  /** The current team's unread — ALL of them. */
   unread: number;
   markAllRead: () => void;
   markRead: (id: string) => void;
@@ -37,7 +35,7 @@ export interface NotificationFeed {
    * browser and the server (backlog #335, push/useLivePush.ts); the prototype's stories hand it in.
    */
   push: PushState | null;
-  /** *Aktifkan* — asks the browser (its own prompt); never at sign-in, only from the bell and the profile's switch. */
+  /** *Aktifkan* — asks the browser (its own prompt); never at sign-in, only from the Notifikasi page and the profile's switch. */
   askPush: () => void;
   /** The browser's prompt is open, or its answer is being registered — *Aktifkan* shows it is busy. */
   askingPush?: boolean;
@@ -48,13 +46,6 @@ export interface NotificationFeed {
    * function says it left. Absent: `push` is simply there.
    */
   watchPush?: () => () => void;
-  /**
-   * A list is on screen — the panel or the sheet. The live feed reads its items only while one is (the count alone is
-   * what every screen needs); the returned function says it left. Absent: the items are always there.
-   */
-  watchList?: () => () => void;
-  /** The items' read, while it runs or after it failed — absent: the items are simply there. */
-  listState?: { loading: boolean; refreshing: boolean; error: string };
   /**
    * A tap the feed opens itself, for a record whose page it must read first (a parcel that may be coming IN): `true` when
    * it took the tap — the row then does not follow its own link. Absent or `false`: the row's link opens it.
@@ -78,8 +69,8 @@ export function ProvideNotificationFeed({ feed, children }: { feed: Notification
 const PUSH_ON: PushState = { permission: "allowed", enabled: true };
 
 /**
- * The prototype's provider: made-up items, read and marked in memory. *Aktifkan* stands in for the person pressing
- * Allow in the browser's own prompt.
+ * The prototype's provider: made-up items, read and marked in memory — the figure is their unread. *Aktifkan* stands in
+ * for the person pressing Allow in the browser's own prompt.
  */
 export function NotificationFeedProvider({
   initial,
@@ -103,7 +94,6 @@ export function NotificationFeedProvider({
 
   const feed = useMemo<NotificationFeed>(
     () => ({
-      items: latestNotifications(items),
       unread: items.filter((item) => !item.read).length,
       markAllRead,
       markRead,

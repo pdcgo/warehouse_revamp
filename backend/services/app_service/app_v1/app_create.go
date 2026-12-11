@@ -90,6 +90,7 @@ func (s *Service) AppCreate(
 	app := app_service_models.App{
 		Name:           fields.name,
 		Description:    fields.description,
+		Kind:           app_service_models.AppKindDownload,
 		Usage:          fields.usage,
 		ShowRoot:       fields.showRoot,
 		ShowSelling:    fields.showSelling,

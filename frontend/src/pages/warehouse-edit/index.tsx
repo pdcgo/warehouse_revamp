@@ -22,6 +22,7 @@ import { rpcError } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
 import { useTeamDetail } from "../../features/teams/queries";
 import { useWarehouseInfo } from "../../features/warehouse/queries";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useSeedOnce } from "../../lib/useSeedOnce";
 import { SAVE_WAREHOUSE, useSaveWarehouse } from "./queries";
 // The profile's editors are SHARED with the warehouse's own Settings (the-warehouse-sets-its-own-hours-in-settings):
@@ -81,6 +82,14 @@ export function WarehouseEditPage() {
     setReceiving(weekFromDayHours(info.data?.receivingHours));
   });
   const loading = !seeded;
+
+  // THE TAB NAMES THE WAREHOUSE BEING EDITED (the-browser-tab-names-the-page-and-its-record) — a sub-page: its own
+  // heading from the first render, then the warehouse's name as stored (never the field being typed) once the form is
+  // seeded; no name while it loads or when either read failed (the form then shows empty).
+  usePageTitle({
+    heading: t("teams.editWarehouseTitle"),
+    record: seeded && !team.isError && !info.isError ? team.data?.name : undefined,
+  });
 
   async function save(event: FormEvent) {
     event.preventDefault();

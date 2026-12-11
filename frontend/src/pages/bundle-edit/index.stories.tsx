@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { BERAS, TEH, TEPUNG, bundleFixture } from "../../../.storybook/bundleFixtures";
 import { users } from "../../../.storybook/fixtures";
-import { asTeam, besideTheOpenSidebar, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, besideTheOpenSidebar, inTabTitleFrame, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { withProductState } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -77,7 +77,14 @@ async function opened(canvasElement: HTMLElement) {
 
 // ── The states worth looking at ─────────────────────────────────────────────────────────────────
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The browser tab names the form's heading and the bundle (the-browser-tab-names-the-page-and-its-record).
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await opened(canvasElement);
+    await tabTitleIs("Edit Paket Hemat · PDC Warehouse");
+  },
+};
 
 // On a phone a line is a block — the product at full width, its quantity under it.
 export const Mobile: Story = {

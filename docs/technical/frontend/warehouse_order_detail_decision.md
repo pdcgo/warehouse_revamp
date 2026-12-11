@@ -115,6 +115,8 @@ page ([a-rack-is-a-pill-with-the-rack-icon](context_decision.md#a-rack-is-a-pill
 tercatat* (owner: *"Belum Dirakkan = Diproses, Rak tidak tercatat = Tidak ada"*); on a phone a rack pill is its code
 alone ([a-rack-is-a-pill-with-the-rack-icon](context_decision.md#a-rack-is-a-pill-with-the-rack-icon)).
 
+🔄 *(2026-12-11, #361)* **Terima Retur only for the return warehouse** — the *the acts* row's *writers only* reads *writers of the order's return warehouse* now, the same test Retur's row asks ([only-the-return-warehouse-accepts-a-return](../../business/order/context_decision.md#only-the-return-warehouse-accepts-a-return), `acceptsReturnHere`): the warehouse that shipped a return bound elsewhere reads it with no Terima Retur.
+
 ## shipping-sits-above-the-timeline
 
 > Owner, in chat (2026-12-01): *"sekarang ke detail order, pengiriman di atas timeline"*.

@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
-import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
+import { menuHearsOutside, openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { UsersPage } from "./index";
 
 // The Users page — docs/business/user/context_decision.md. A PROTOTYPE: the screen is built to the
@@ -27,10 +27,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Switch to All User and wait for ITS rows — Fajar is in no team, so his row is the all view's own. */
+/**
+ * Switch to All User and wait for ITS rows — Fajar is in no team, so his row is the all view's own — and for the team
+ * tab's list to have gone: it unmounts a frame after the switch, and until then a member of both lists (citra, eko) has
+ * two rows (#378).
+ */
 async function allUsers(canvas: ReturnType<typeof within>) {
   await userEvent.click(await canvas.findByTestId("users-tab-all"));
-  await waitFor(() => expect(canvas.getByTestId("role-fajar")).toHaveTextContent("Root"), { timeout: 4000 });
+  await waitFor(() => expect(canvas.getByTestId("role-fajar")).toHaveTextContent("Root"));
+  await waitFor(() => expect(canvas.getAllByTestId("users-table")).toHaveLength(1));
 }
 
 /** Open the Membership History tab and return its panel. */
@@ -42,7 +47,7 @@ async function history(canvas: ReturnType<typeof within>) {
 
 async function loaded(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByTestId("role-dewi")).toHaveTextContent("Warehouse Owner"), { timeout: 4000 });
+  await waitFor(() => expect(canvas.getByTestId("role-dewi")).toHaveTextContent("Warehouse Owner"));
 
   return canvas;
 }
@@ -54,12 +59,16 @@ async function loaded(canvasElement: HTMLElement) {
 async function rowActions(canvas: ReturnType<typeof within>, username: string): Promise<string[]> {
   const menu = await openRowSheet(within(canvas.getByTestId(`user-row-${username}`)).getByTestId(`row-actions-${username}`), `user-row-menu-${username}`);
   const items = within(menu).getAllByRole("menuitem");
-  await waitFor(() => expect(items[0]).toBeVisible(), { timeout: 5000 });
+  await waitFor(() => expect(items[0]).toBeVisible());
 
   const ids = items.map((i) => i.getAttribute("data-testid") ?? "");
+  // Esc is heard only once the menu holds the focus and zag's dismissable layer has armed, a frame after the menu shows
+  // (menuHearsOutside). Pressed before, it went to the page and the menu stayed open for good — the full runs' red of
+  // 2026-12-07 and 2026-12-11, "expected [ …(4) ] to have a length of +0" (#378; a longer wait for the close never helped).
+  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+  await menuHearsOutside();
   await userEvent.keyboard("{Escape}");
-  // The menu's close animation can outlast waitFor's 1 s default under a full run's Storybook load (the tester, 2026-12-07).
-  await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0), { timeout: 5000 });
+  await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0));
 
   return ids;
 }
@@ -284,7 +293,7 @@ export const FiltersLiveInTheUrl: Story = {
   render: () => <AtFilteredUrl />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("user-row-budi", {}, { timeout: 4000 });
+    await canvas.findByTestId("user-row-budi");
     const search = canvas.getByTestId("user-search");
     const location = canvas.getByTestId("location-search");
 

@@ -20,10 +20,10 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../features/auth/AuthContext";
 import { useNotificationFeed } from "../../features/notifications/NotificationFeed";
-import { NotificationSheet, NotificationsMenuLine } from "../../features/notifications/NotificationSheet";
+import { NotificationsMenuLine } from "../../features/notifications/NotificationsMenuLine";
 import { useCurrentRoleLabel, useTeam } from "../../features/team/TeamContext";
 import { LanguageSwitch, ThemeSwitch } from "../PreferenceSwitches";
-import { PROFILE, activeRoute, isMenuGroup, menuFor, menuSectionsFor } from "../nav";
+import { NOTIFICATIONS, PROFILE, activeRoute, flattenMenu, isMenuGroup, menuFor, menuSectionsFor } from "../nav";
 import type { MenuEntry, MenuItem } from "../nav";
 
 // THE MORE SHEET — the whole menu, behind the bottom bar's last tab.
@@ -68,17 +68,17 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }, [open]);
 
-  // THE NOTIFICATIONS — the menu's first line, opening the list as a sheet of its own
-  // (`the-bell-is-a-teams-notification-feed`), from the shell's live feed (layouts/Layout.tsx, backlog #333); a shell
-  // story that mounts no feed draws no line. The list's sheet is owned HERE because this sheet stays mounted while shut,
-  // and the line closes the menu as it opens the list.
+  // THE NOTIFICATIONS — the menu's first line, *Notifikasi (N)*, opening the Notifikasi page
+  // (notifications-open-from-a-menu-item-and-their-page — it opened a list sheet of its own before), from the shell's live
+  // feed (layouts/Layout.tsx, backlog #333). Drawn where the menu offers Notifikasi (nav.ts) and a feed is mounted; a
+  // shell story that mounts no feed draws no line. The menu's own Notifikasi line is left out below — this is it.
   const notifications = useNotificationFeed();
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const menu = menuFor(current?.teamType, current?.role);
   const activeTo = activeRoute(menu, location.pathname);
-  // Profil is the profile view's Edit Profil now, not a line of the menu.
-  const entries = menu.filter((entry) => isMenuGroup(entry) || entry.to !== PROFILE.to);
+  const offersNotifications = flattenMenu(menu).some((item) => item.to === NOTIFICATIONS.to);
+  // Profil is the profile view's Edit Profil now, not a line of the menu; Notifikasi is the line above the menu.
+  const entries = menu.filter((entry) => isMenuGroup(entry) || (entry.to !== PROFILE.to && entry.to !== NOTIFICATIONS.to));
 
   // One row. EVERY link closes the sheet itself rather than leaving it to a route effect: tapping
   // the screen you are already on changes no route, and a sheet that stays open after a deliberate
@@ -163,14 +163,8 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
     // ⚠ NOT the first `navigation` landmark on this screen — the bottom bar is, and it is earlier in the DOM. That is
     // the right order: the bar is the primary navigation and this is the overflow.
     <>
-      {notifications && (
-        <NotificationsMenuLine
-          feed={notifications}
-          onOpen={() => {
-            onClose();
-            setNotificationsOpen(true);
-          }}
-        />
+      {notifications && offersNotifications && (
+        <NotificationsMenuLine feed={notifications} active={activeTo === NOTIFICATIONS.to} onOpen={onClose} />
       )}
       <Stack as="nav" gap="1">
         {entries.map((entry) => section(entry))}
@@ -310,9 +304,6 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
           </Drawer.Positioner>
         </Portal>
       </Drawer.Root>
-      {notifications && (
-        <NotificationSheet feed={notifications} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
-      )}
     </>
   );
 }

@@ -3,6 +3,7 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
+  Bell,
   Boxes,
   Building2,
   CalendarRange,
@@ -39,7 +40,7 @@ import {
 } from "lucide-react";
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
-import { canImportSettlement, canManageUsers, canReportFound, isTeamManager } from "../lib/roles";
+import { canImportSettlement, canManageUsers, canReadNotifications, canReportFound, isTeamManager } from "../lib/roles";
 import { actsForEveryTeam } from "../features/team/rootTeamReach";
 
 export interface MenuItem {
@@ -51,6 +52,10 @@ export interface MenuItem {
   // Drafts, a tab of Orders — is still that menu item's screen: without this it would light nothing
   // in the sidebar and leave the phone's top bar blank, which reads as having fallen out of the app.
   alsoMatches?: string[];
+  // The item's name standing ALONE, where `label` leans on the group heading drawn over it — Penyelesaian ▸ *Daftar*
+  // reads as a screen only under its heading. The browser tab has no heading over it, so it reads this one
+  // (activeTitle; the-browser-tab-names-the-page-and-its-record). Unset: the label already names the screen.
+  fullLabel?: string;
 }
 
 // A MenuGroup is a labelled section with child links — an expandable sub-menu in the sidebar (#95).
@@ -105,11 +110,25 @@ export function activeRoute(menu: MenuEntry[], pathname: string): string | undef
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
 }
 
-// The active item's label (an i18n key) — what the phone's top bar says you are looking at.
-export function activeLabel(menu: MenuEntry[], pathname: string): string {
+// The active item itself — the one longest-prefix winner every answer below reads.
+function activeItem(menu: MenuEntry[], pathname: string): MenuItem | undefined {
   const to = activeRoute(menu, pathname);
 
-  return flattenMenu(menu).find((item) => item.to === to)?.label ?? "";
+  return flattenMenu(menu).find((item) => item.to === to);
+}
+
+// The active item's label (an i18n key) — what the phone's top bar says you are looking at.
+export function activeLabel(menu: MenuEntry[], pathname: string): string {
+  return activeItem(menu, pathname)?.label ?? "";
+}
+
+// THE BROWSER TAB'S SECTION (owner, the-browser-tab-names-the-page-and-its-record) — the SAME item activeLabel names and
+// the sidebar lights, never a second route table; by its full name where its label leans on a group heading
+// (`fullLabel`). An i18n key, or "" where no menu item matches — the tab then reads the app's name alone.
+export function activeTitle(menu: MenuEntry[], pathname: string): string {
+  const item = activeItem(menu, pathname);
+
+  return item?.fullLabel ?? item?.label ?? "";
 }
 
 // The group the active route lives in, if any — the one the sidebar must open so the highlighted
@@ -123,6 +142,11 @@ export function owningGroupLabel(menu: MenuEntry[], activeTo: string | undefined
 }
 
 const HOME: MenuItem = { to: "/", label: "nav.home", icon: House };
+// NOTIFIKASI — the team's notification feed as a menu item and a page of its own (owner, *"make it have menu and remove
+// the icon"*, notifications-open-from-a-menu-item-and-their-page): right under Beranda, in the lead section with no
+// heading, the menu's own bell glyph as its icon. Its unread count is the sidebar's (Sidebar.tsx), from the shell's live
+// feed. Exported for the sidebar and the phone's More sheet, which draws it as its own first line.
+export const NOTIFICATIONS: MenuItem = { to: "/notifications", label: "nav.notifications", icon: Bell };
 const TEAMS: MenuItem = { to: "/teams", label: "nav.teams", icon: Building2 };
 const CATEGORIES: MenuItem = { to: "/categories", label: "nav.categories", icon: FolderTree };
 const SHIPPING: MenuItem = { to: "/shipping", label: "nav.shipping", icon: Truck };
@@ -210,15 +234,20 @@ const SETTLEMENT_SHOP_ENTRIES: MenuItem = {
 // which screen: Daftar · Laporan · Impor. The routes are unchanged; only the menu moved, as Suppliers' did.
 function settlementFor(role: Role | undefined): MenuEntry | undefined {
   const children: MenuItem[] = [];
+  // Each keeps its full name for the browser tab, which has no group heading over it (`fullLabel`).
   if (isTeamManager(role)) {
-    children.push({ ...SETTLEMENT, label: "nav.settlementList" });
-    children.push({ ...SETTLEMENT_REPORT, label: "nav.settlementReportShort" });
+    children.push({ ...SETTLEMENT, label: "nav.settlementList", fullLabel: SETTLEMENT.label });
+    children.push({ ...SETTLEMENT_REPORT, label: "nav.settlementReportShort", fullLabel: SETTLEMENT_REPORT.label });
   }
   if (canImportSettlement(role)) {
-    children.push({ ...SETTLEMENT_IMPORTS, label: "nav.settlementImportsShort" });
+    children.push({ ...SETTLEMENT_IMPORTS, label: "nav.settlementImportsShort", fullLabel: SETTLEMENT_IMPORTS.label });
   }
   if (isTeamManager(role)) {
-    children.push({ ...SETTLEMENT_SHOP_ENTRIES, label: "nav.settlementShopEntriesShort" });
+    children.push({
+      ...SETTLEMENT_SHOP_ENTRIES,
+      label: "nav.settlementShopEntriesShort",
+      fullLabel: SETTLEMENT_SHOP_ENTRIES.label,
+    });
   }
 
   // A group of one is a heading over a single link — a CS, who only imports, gets that link flat, its full name.
@@ -541,10 +570,16 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     team.push(SETTINGS);
   }
 
-  // THE LEAD SECTION is Home, then Analytic (owner, the-analytic-entry-follows-home) — the figures of the whole team, read across every
-  // section below, so they sit above all of them. Every team type that has metrics gets it: root reads every team's,
-  // a warehouse the orders it ships — counts only (a-warehouse-sees-no-seller-money) — a selling team its own.
+  // THE LEAD SECTION is Home, then Notifikasi, then Analytic. Analytic sat right after Home (owner,
+  // the-analytic-entry-follows-home) — the figures of the whole team, read across every section below, so they sit above
+  // all of them. Every team type that has metrics gets it: root reads every team's, a warehouse the orders it ships —
+  // counts only (a-warehouse-sees-no-seller-money) — a selling team its own.
+  // NOTIFIKASI took the place right under Beranda since (owner, notifications-open-from-a-menu-item-and-their-page, the
+  // later word), for every role that has the team's feed (canReadNotifications) — not the admin team's own roles.
   const lead: MenuEntry[] = [HOME];
+  if (canReadNotifications(role)) {
+    lead.push(NOTIFICATIONS);
+  }
   if (
     teamType === TeamType.ROOT ||
     teamType === TeamType.ADMIN ||

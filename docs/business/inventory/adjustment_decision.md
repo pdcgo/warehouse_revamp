@@ -17,6 +17,7 @@ while adjustment.md itself is still empty.
 | [a-wrong-stock-in-is-a-received-count-correction](#a-wrong-stock-in-is-a-received-count-correction) | the correction is called Koreksi Jumlah Terima / Correct Received Count | owner, as recommended | — |
 | [the-received-count-prototype-is-accepted](#the-received-count-prototype-is-accepted) | Koreksi Jumlah Terima looks and refuses as the prototype shows | owner, as recommended | — |
 | [a-received-count-correction-counts-on-its-own-day](#a-received-count-correction-counts-on-its-own-day) | a received-count correction moves the figures on the day it is made, signed; past days never change | owner, as recommended | — |
+| [broken-is-recorded-by-a-count-or-a-quick-adjust](#broken-is-recorded-by-a-count-or-a-quick-adjust) | a broken unit is recorded at a stock count or by a quick change like Adjust stock, on rack, product and batch detail |
 
 ---
 
@@ -223,3 +224,46 @@ Which day the Analytic and supplier figures move is asked separately. ⚠ Not bu
 ⚠ Not built.
 
 ✅ Built 2026-11-13 (backend) — the correction's change rows land on its own day (`inventory_stock_daily_changes`, the stock transaction's last step): Restock reads accepted −N / +N and value, and missing at the door +N / −N (`inventory_door_daily_reports`, signed) on that day; Transfer reads received ±N and value on that day (a transfer's door missing has no Analytic figure; the detail carries it); Ready stock moves through the same row; the supplier's restock figures move on the correction day through the `RestockReceivedCountCorrected` event (`supplier-count-corrected`, the fold's handler, rebuilt by its day re-fold); the accept's day is never re-folded.
+
+---
+
+## broken-is-recorded-by-a-count-or-a-quick-adjust
+
+> Owner (Heri), in chat (2026-12-11): *"we should have 2 option 1. on opname 2. fast change like "adjust stock" it must
+> available in warehouse page: rack detail, product detail, batch detail"* — after being shown how a broken unit is
+> recorded today.
+
+**The verdict.** A unit that breaks inside the warehouse is recorded in one of **two** ways: at a **stock count**, or by a
+**quick change** like *Adjust stock*, offered on three warehouse pages — **rack detail**, **product detail** and **batch
+detail**. Either way the unit is thrown away ([a-broken-unit-is-thrown-away](./context_decision.md#a-broken-unit-is-thrown-away))
+and the warehouse owes the owning team its cost ([the-warehouse-payable-is-broken-and-lost](../balance/context_decision.md#the-warehouse-payable-is-broken-and-lost)).
+
+```mermaid
+flowchart LR
+  B["a unit breaks in the warehouse"] --> C["a stock count - its broken drafts"]
+  B --> Q["a quick change - rack, product or batch detail"]
+  C --> T["thrown away, the warehouse owes the owning team"]
+  Q --> T
+```
+
+| | |
+| --- | --- |
+| a stock count | the count's `broken` drafts, written by staff ([a-count-is-of-sellable-units](./opname_decision.md#a-count-is-of-sellable-units)) — built |
+| the quick change, product detail | built — *Adjust stock* › Damaged on the warehouse product page (`wp-action-adjust`) |
+| the quick change, batch detail | built — *Adjust stock* › Damaged on the batch page (`batch-detail-adjust`) |
+| the quick change, rack detail | ⛔ **not built** — the rack page offers Report Found, Record Sample and Move only; card #364 |
+| who makes the quick change | the warehouse Owner and Admin: *Adjust stock*'s damaged posts at once and stays with them ([staff-may-report-a-found](./opname_decision.md#staff-may-report-a-found)); staff record broken at a count |
+| the quick change is | the *Adjust stock* dialog itself — one dialog on all three pages, Damaged one of its reasons (owner, below) |
+| ⚠ *my spec* — on rack detail | each product row of the rack's stock gets a row menu (⋯; a phone's card the same) with *Adjust stock*, opening the dialog with this rack and that product already chosen — as batch detail opens it on its batch. Only for those who may adjust (the warehouse Owner and Admin, Root and the System Administrator); nothing new on the server — `StockAdjust` already takes a rack, and refuses while a count holds the product there |
+
+It settles where the Adjust screen is offered, one part of the design
+[the-finished-count-comes-next-not-a-refined-port](#the-finished-count-comes-next-not-a-refined-port) left open.
+
+🔄 *(2026-12-11)* **The quick change is *Adjust stock* itself.** Owner (Heri), in chat: *"A"*, as recommended — to:
+*what should the quick change be? A: the existing Adjust stock dialog — on rack detail each product row on the rack opens
+it with the rack already chosen, the same way batch detail opens it with its batch already chosen; one dialog everywhere,
+Damaged is one of its reasons; the only new work is rack detail. B: a separate Broken action on all three pages that
+asks only the count and a note — quicker to use, but a second dialog doing what Adjust stock › Damaged already does, and
+product detail and batch detail would need changing too.*
+
+✅ **Built 2026-12-11 — the quick change on rack detail** (backlog #364, built under the ⚠ *my spec* row above; no server change). Each product row of the rack's stock — the desktop table and a phone's blocks — has a ⋯ whose menu holds *Adjust Stock*, opening the one *Adjust Stock* dialog with **this rack chosen and the only one offered** and the row's product the one adjusted (`AdjustStockDialog`'s `fixedRack`, as `fixedBatch` on a batch's page): a Recount opens at what the product holds on this rack, *Tersedia* is the product's units in the warehouse (the dialog's own ProductPlaces read), and Damaged takes its units from a picked batch. Only for those `StockAdjust` lets adjust — the warehouse Owner and Admin, Root and the System Administrator (`canAdjustStock`); staff see no ⋯ and no Actions column, and so does the admin team while it monitors. A product the catalogue could not name has no item. A post re-reads the rack's header, shelf and history once each, in place. The rack row of the table above now reads *built*. Files: [rack-detail/index.tsx](../../../frontend/src/pages/rack-detail/index.tsx), [AdjustStockDialog.tsx](../../../frontend/src/features/inventory/AdjustStockDialog.tsx); stories `Pages/Warehouse/Inventories/Racks/Detail/Adjust`. Test ids: the ⋯ `rack-row-actions-<productId>`, its menu (a phone's sheet) `rack-row-menu-<productId>`, the item `rack-action-adjust-<productId>`.

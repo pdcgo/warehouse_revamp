@@ -146,6 +146,15 @@ export const orderImportScenario = {
 export const orderStatScenario = { calls: 0 };
 
 /**
+ * What each OrderDraftList was asked (the-drafts-list-searches-and-filters-by-shop) — the filter's search and shop as they
+ * arrived (`undefined` when the request carried no filter at all), the page asked for, and whether it was the summary's
+ * oldest-first read — so a drafts story pins what the screen SENDS, not only the rows it draws.
+ */
+export const orderDraftListScenario = {
+  requests: [] as { search: string | undefined; shopId: bigint | undefined; page: number; oldest: boolean }[],
+};
+
+/**
  * THE RETURN ACCEPT (the-accept-is-the-status-return-completed). No fixture order is in `return`, and adding one would move
  * every count a list story pins — so a story names the orders the stub reads in `return` (`inReturn`), and an accept moves
  * one to `return_completed` (`accepted`) for the rest of that story. `labels` is what the accept answers for borrowed lines
@@ -285,6 +294,7 @@ export function resetSessionScenario() {
   orderKeyScenario.sent = [];
   orderKeyScenario.used = [];
   orderStatScenario.calls = 0;
+  orderDraftListScenario.requests = [];
   returnAcceptScenario.inReturn = [];
   returnAcceptScenario.accepted = [];
   returnAcceptScenario.labels = [];

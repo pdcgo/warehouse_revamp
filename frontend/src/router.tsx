@@ -6,6 +6,7 @@ import type { LoaderFunctionArgs } from "react-router-dom";
 import { AuthGate, ProtectedRoute } from "./features/auth/AuthGate";
 import { LoginPage } from "./pages/login/index";
 import { Layout } from "./layouts/Layout";
+import { PageTitleFrame } from "./layouts/PageTitleProvider";
 import { TeamProvider, useTeam } from "./features/team/TeamContext";
 import { WriteRoute } from "./features/team/WriteRoute";
 import { ByTeamType } from "./features/team/ByTeamType";
@@ -267,6 +268,10 @@ const ProfilePage = lazy(() =>
 const NotificationOpenPage = lazy(() =>
   import("./pages/notification-open").then((m) => ({ default: m.NotificationOpenPage })),
 );
+// Notifikasi — the team's notifications, from the menu's item (notifications-open-from-a-menu-item-and-their-page).
+const NotificationsPage = lazy(() =>
+  import("./pages/notifications").then((m) => ({ default: m.NotificationsPage })),
+);
 // Aplikasi — the apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them).
 const AppsPage = lazy(() => import("./pages/apps").then((m) => ({ default: m.AppsPage })));
 // An app's page (apps-get-a-detail-page-an-icon-and-a-markdown-guide) — its guide, newest version and history.
@@ -279,19 +284,22 @@ const ConnectAgentPage = lazy(() =>
 
 // THE CONNECT PAGE'S FRAME: signed in, OUTSIDE the shell. It needs an identity — the agent's credential is minted for a
 // person — but no sidebar and no current team: the page loads the person's teams itself, and the team it connects is
-// picked on it. Its own Suspense boundary, since the shell's (around Layout's <Outlet/>) is not above it.
+// picked on it. Its own Suspense boundary, since the shell's (around Layout's <Outlet/>) is not above it — and its own
+// frame for the tab's title, the shell's being not above it either (the-browser-tab-names-the-page-and-its-record).
 function ConnectAgentRoute() {
   return (
     <ProtectedRoute>
-      <Suspense
-        fallback={
-          <Center minH="100dvh">
-            <Spinner size="lg" colorPalette="brand" />
-          </Center>
-        }
-      >
-        <ConnectAgentPage />
-      </Suspense>
+      <PageTitleFrame>
+        <Suspense
+          fallback={
+            <Center minH="100dvh">
+              <Spinner size="lg" colorPalette="brand" />
+            </Center>
+          }
+        >
+          <ConnectAgentPage />
+        </Suspense>
+      </PageTitleFrame>
     </ProtectedRoute>
   );
 }
@@ -493,7 +501,10 @@ export const router = createBrowserRouter([
     path: "/login",
     element: (
       <AuthGate>
-        <LoginPage />
+        {/* Outside the shell, so its own frame for the tab's title (the-browser-tab-names-the-page-and-its-record). */}
+        <PageTitleFrame>
+          <LoginPage />
+        </PageTitleFrame>
       </AuthGate>
     ),
   },
@@ -791,6 +802,7 @@ export const router = createBrowserRouter([
       { path: "users/:userId", element: <UserDetailPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "profile", element: <ProfilePage /> },
+      { path: "notifications", element: <NotificationsPage /> },
       { path: "notifications/open", element: <NotificationOpenPage /> },
       { path: "apps", element: <AppsPage /> },
       { path: "apps/:appId", element: <AppPage /> },

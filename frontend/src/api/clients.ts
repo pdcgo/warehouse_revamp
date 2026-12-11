@@ -127,7 +127,7 @@ export const expenseAnalyticClient = createClient(ExpenseAnalyticService, transp
 // The apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them) — served by
 // backend/services/app_service. Its files go up through documentClient (an APP_FILE of the root team).
 export const appClient = createClient(AppService, transport);
-// The team's notification feed — the bell (the-bell-is-a-teams-notification-feed), served by
+// The team's notification feed — the menu's Notifikasi and its page (the-bell-is-a-teams-notification-feed), served by
 // backend/services/notification_service. A browser only reads it and marks it read: the items are written by the
 // service's own event listeners.
 export const notificationClient = createClient(NotificationService, transport);

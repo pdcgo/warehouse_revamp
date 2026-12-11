@@ -8,10 +8,10 @@ import { PUSH_DEVICE_TEXT, PUSH_PROMPT_TEXT, pushPromptOf } from "./pushState";
 import type { PushPermission, PushPrompt as PushPromptKind } from "./pushState";
 
 export const description =
-  "The row at the top of the bell's panel and the phone's sheet while push is off in this browser — Aktifkan notifikasi with its button when never asked, a one-line how-to when the browser blocked it, an add-to-home-screen hint on an iPhone — gone once the browser allows. Never a prompt at sign-in.";
+  "The row at the top of the Notifikasi page while push is off in this browser — Aktifkan notifikasi with its button when never asked, a one-line how-to when the browser blocked it, an add-to-home-screen hint on an iPhone — gone once the browser allows. Never a prompt at sign-in.";
 
-// THE PUSH ROW — at the top of the panel (the sheet on a phone), above the list (`the-notifications-are-pushed-through-fcm`,
-// *asking permission*):
+// THE PUSH ROW — at the top of the Notifikasi page, above its chips (`the-notifications-are-pushed-through-fcm`,
+// *asking permission*; notifications-open-from-a-menu-item-and-their-page moved it there from the bell's panel):
 //
 //   never asked     ┌──────────────────────────────────────────────┐
 //                   │ (🔔) Aktifkan notifikasi           [Aktifkan] │   ← the button opens the browser's own prompt
@@ -29,8 +29,12 @@ const PROMPT: Record<PushPromptKind, { icon: LucideIcon; palette: string }> = {
   homeScreen: { icon: SquarePlus, palette: "info" },
 };
 
-/** The panel's / the sheet's top row while this browser has no push yet — nothing once it allows. */
-export function PushPrompt({ feed }: { feed: NotificationFeed }) {
+/**
+ * The top row while this browser has no push yet — nothing once it allows. Full-bleed by default (under a header, as
+ * the prototype's stories draw it); `framed` on a page, where it stands as a box of its own (the Notifikasi page's top,
+ * notifications-open-from-a-menu-item-and-their-page).
+ */
+export function PushPrompt({ feed, framed = false }: { feed: NotificationFeed; framed?: boolean }) {
   const { t } = useTranslation();
   // Nothing wired (a story with no push): nothing to offer.
   const prompt = feed.push ? pushPromptOf(feed.push.permission) : null;
@@ -50,8 +54,10 @@ export function PushPrompt({ feed }: { feed: NotificationFeed }) {
       px="4"
       py="2.5"
       bg="colorPalette.subtle"
-      borderBottomWidth="1px"
-      borderColor="border"
+      borderBottomWidth={framed ? undefined : "1px"}
+      borderWidth={framed ? "1px" : undefined}
+      rounded={framed ? "l2" : undefined}
+      borderColor={framed ? "colorPalette.muted" : "border"}
       data-testid="notification-push-prompt"
       data-state={prompt}
     >

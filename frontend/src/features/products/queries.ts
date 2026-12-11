@@ -488,12 +488,21 @@ export function useProductDetail(args: { teamId: bigint | undefined; productId: 
 // A missing id is simply absent from the map — ProductByIds omits what it cannot answer for, and a
 // product from another team's catalogue is exactly that. The caller renders its placeholder.
 export function useProductsByIds(args: { teamId: bigint | undefined; productIds: bigint[] }) {
-  const { teamId } = args;
-  const productIds = [...new Set(args.productIds.filter((id) => id > 0n))].sort();
-
   return useQuery({
+    ...productsByIdsQuery(args.teamId, args.productIds),
+    enabled: args.teamId !== undefined && args.productIds.some((id) => id > 0n),
+  });
+}
+
+/**
+ * The same read as an options object — the Analytic export names its file's rows through
+ * `queryClient.fetchQuery(productsByIdsQuery(teamId, ids))`, sharing this cache entry. ⚠ Not without a team or an id.
+ */
+export function productsByIdsQuery(teamId: bigint | undefined, ids: bigint[]) {
+  const productIds = [...new Set(ids.filter((id) => id > 0n))].sort();
+
+  return {
     queryKey: key.products(teamId, { byIds: productIds.map(String).join(",") }),
-    enabled: teamId !== undefined && productIds.length > 0,
     queryFn: async () => {
       const res = await productClient.productByIds({
         teamId: teamId!,
@@ -503,7 +512,7 @@ export function useProductsByIds(args: { teamId: bigint | undefined; productIds:
 
       return new Map(productsFromByIds(res).map((p) => [p.id.toString(), p]));
     },
-  });
+  };
 }
 
 // The stock and selling facts for ONE product — the detail page's half of what the list gets per

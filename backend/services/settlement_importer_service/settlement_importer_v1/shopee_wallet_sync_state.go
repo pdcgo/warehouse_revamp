@@ -29,7 +29,7 @@ func (s *Service) ShopeeWalletSyncState(
 		return nil, connect.NewError(code, errors.New(refusal))
 	}
 
-	fileLine, err := s.fileLineAt(ctx, msg.GetTeamId(), shop.ID)
+	fileLine, err := s.fileLineAt(ctx, shopeeDateLine, msg.GetTeamId(), shop.ID)
 	if err != nil {
 		return nil, dbError(err)
 	}
@@ -39,7 +39,7 @@ func (s *Service) ShopeeWalletSyncState(
 		keys = append(keys, walletKeyPrefix+row.GetTransactionId())
 	}
 
-	synced, err := s.syncedKeys(ctx, msg.GetTeamId(), shop.ID, keys)
+	synced, err := s.syncedKeys(ctx, walletSheet, msg.GetTeamId(), shop.ID, keys)
 	if err != nil {
 		return nil, dbError(err)
 	}
@@ -89,10 +89,12 @@ func walletState(
 	}
 }
 
-// syncedKeys is which of the keys a sync of this shop posted, or found already there. Index-backed (00006):
-// uploaded_file_lines_wallet_key_idx — (unique_id) over the synced lines only. Its predicate is repeated as a LITERAL
-// (`sheet = 'Saldo Saya'`), never a bound parameter: a generic plan cannot prove a partial index from `sheet = $1`.
-func (s *Service) syncedKeys(ctx context.Context, teamID, shopID uint64, keys []string) (map[string]bool, error) {
+// syncedKeys is which of the keys a sync of this shop posted, or found already there, on the synced sheet — Shopee's
+// *Saldo Saya*, TikTok's *Transaksi*. Index-backed: one partial index per synced sheet — (unique_id) over that sheet's
+// lines only, uploaded_file_lines_wallet_key_idx (00006) and uploaded_file_lines_tiktok_statement_key_idx (00008). The
+// sheet is repeated as a LITERAL (`sheet = 'Saldo Saya'`) from this package's own constants, never a bound parameter: a
+// generic plan cannot prove a partial index from `sheet = $1`.
+func (s *Service) syncedKeys(ctx context.Context, sheet string, teamID, shopID uint64, keys []string) (map[string]bool, error) {
 	var found []string
 
 	err := s.db.
@@ -100,7 +102,7 @@ func (s *Service) syncedKeys(ctx context.Context, teamID, shopID uint64, keys []
 		Raw(`SELECT DISTINCT l.unique_id
 FROM uploaded_file_lines l
 JOIN uploaded_files f ON f.id = l.uploaded_file_id
-WHERE l.sheet = '`+walletSheet+`' AND l.unique_id IN ? AND l.outcome IN ('posted', 'existing')
+WHERE l.sheet = '`+sheet+`' AND l.unique_id IN ? AND l.outcome IN ('posted', 'existing')
   AND f.team_id = ? AND f.shop_id = ? AND f.kind = ?`, keys, teamID, shopID, kindExtension).
 		Scan(&found).
 		Error

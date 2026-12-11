@@ -197,7 +197,10 @@ test("Order drafts: a pushed draft opens in the order form, its scrape as text, 
   // THE EVIDENCE OF WHAT WAS ORDERED — the marketplace's own words, verbatim, above the products, and which app sent
   // them. Nothing in it is copied into a line: a scraped title names no product of ours.
   await expect(page.getByTestId("draft-product-hints-source")).toContainText("e2e-scraper");
-  await expect(page.getByTestId("draft-product-hint-0")).toHaveText(/^2 × Kaos Polos Hitam L · Rp\s?50\.000$/);
+  // A table of Product · Qty · Price (#375, the-draft-hint-is-a-table): the marketplace's title, the count, the unit price.
+  await expect(page.getByTestId("draft-hint-name-0")).toHaveText("Kaos Polos Hitam L");
+  await expect(page.getByTestId("draft-hint-qty-0")).toHaveText("2");
+  await expect(page.getByTestId("draft-hint-price-0")).toHaveText(/^Rp\s?50\.000$/);
 
   // Seeded once from the draft; after that the form is the person's.
   await expect(page.getByTestId("order-create-customer-name")).toHaveValue("Budi");

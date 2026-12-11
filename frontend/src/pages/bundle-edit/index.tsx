@@ -30,6 +30,7 @@ import { useBundle, useBundleProducts, useSaveBundle } from "../../features/bund
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useActors } from "../../features/users/queries";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatUnixRelative } from "../../lib/datetime";
 import { canChangeBundle, canCreateBundle } from "../../lib/roles";
 import { AllProductPicker } from "../../components/products/AllProductPicker";
@@ -100,6 +101,15 @@ export function BundleEditPage() {
 
   const detail = useBundle({ teamId, bundleId: isEdit ? id : 0n });
   const loaded = detail.data ?? null;
+  // THE TAB NAMES THE PAGE AND ITS BUNDLE (the-browser-tab-names-the-page-and-its-record) — on an edit, the word of the
+  // button that opened it (*Ubah* / *Edit*, `bundles.edit`) from the first render, and the bundle's name, as its title
+  // reads it, once loaded. NOT the heading this page draws with no record (`bundles.form.editTitle`, *Bundel*): that is
+  // the menu section's own word, so the edit tab would read exactly as the bundle's page does. A new bundle's form claims
+  // nothing.
+  usePageTitle({
+    heading: isEdit ? t("bundles.edit") : undefined,
+    record: isEdit && isSelling && loaded ? loaded.name : undefined,
+  });
   const save = useSaveBundle();
 
   const [name, setName] = useState("");

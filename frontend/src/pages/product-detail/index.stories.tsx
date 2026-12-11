@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { PRODUCT_DETAIL_META, loaded } from "./stories/kit";
 
 // PRODUCT DETAIL — the page as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight under
@@ -23,7 +24,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The browser tab names the product by its name (the-browser-tab-names-the-page-and-its-record).
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs("Minyak Goreng Sawit 2L — Satuan · PDC Warehouse");
+  },
+};
 
 /** A phone — one row of header with the actions in ⋯ and the section chips under it, the sections in one column. */
 export const Mobile: Story = {

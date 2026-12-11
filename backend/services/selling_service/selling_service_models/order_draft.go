@@ -72,6 +72,12 @@ type OrderDraft struct {
 	ReceiptFilename   string
 	ReceiptMimeType   string
 
+	// THE MARKETPLACE the app read the order on (00063, an-extension-draft-carries-its-marketplace) — the shops table's
+	// own codes (san_marketplace: 'shopee', 'tiktok', …); '' = not known. Written by OrderDraftPush only (a new draft,
+	// or a re-push that sends one) — the tab's fact, never a person's edit, so never touched. Not the order's: an
+	// order's marketplace is its shop's.
+	Marketplace string
+
 	// The lines; loaded on demand (OrderDraftDetail).
 	Items []OrderDraftItem `gorm:"foreignKey:DraftID"`
 

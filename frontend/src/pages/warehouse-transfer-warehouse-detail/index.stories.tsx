@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -55,12 +55,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // A's view of a created transfer: the PICK LIST — which racks to take each product from, chosen at create — and the
-// next act, Process. No values.
+// next act, Process. No values. The browser tab names the transfer by its number
+// (the-browser-tab-names-the-page-and-its-record).
 export const SenderSeesThePickList: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByTestId("transfer-detail-side")).toHaveTextContent(/outgoing/i);
+    await tabTitleIs("#601 · PDC Warehouse");
     await waitFor(() => expect(canvas.getByTestId("transfer-line-6011-picks")).toHaveTextContent("A-01-1 × 4"));
     await expect(canvas.getByTestId("transfer-line-6011-picks")).toHaveTextContent("A-01-2 × 6");
     await expect(canvas.getByTestId("transfer-action-process-601")).toBeInTheDocument();

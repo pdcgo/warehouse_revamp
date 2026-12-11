@@ -16,7 +16,7 @@ import { InfoPanel } from "./components/InfoPanel";
 import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
 import { TimelinePanel } from "./components/TimelinePanel";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { useOpenReturnAccept } from "../../features/orders/returnAccept";
+import { acceptsReturnHere, useOpenReturnAccept } from "../../features/orders/returnAccept";
 import { canForceReturn, useForceReturn } from "../../features/orders/useForceReturn";
 import { useOrderTags } from "../../features/orders/tags/tagQueries";
 import { tagsOfOrder } from "../../features/orders/tags/orderTags";
@@ -24,6 +24,7 @@ import { OrderTagsBox } from "../../features/orders/tags/OrderTagsBox";
 import { ReportFoundFromOrderDialog } from "../../features/inventory/ReportFoundFromOrderDialog";
 import { canReportFound } from "../../lib/roles";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 
 function parseOrderId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -65,6 +66,9 @@ export function WarehouseOrderDetailPage() {
   // does, when it is the warehouse shipping the order (useOrderTags).
   const tagsApi = useOrderTags(order ?? undefined);
   const loading = query.isPending && id !== 0n;
+  // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found. Never the buyer: a tab title lands in the history.
+  usePageTitle({ record: order && !query.isError ? `#${order.id.toString()}` : undefined });
 
   // THE PEOPLE ON THE TIMELINE AND IN THE NOTES. The ids come from the timeline rows — a note is one too
   // (a-note-is-a-timeline-row) — and the order row itself records no actor at all. Deduplicated into one
@@ -143,7 +147,9 @@ export function WarehouseOrderDetailPage() {
 
   const cancellable = order.status === OrderStatus.PENDING && canWrite(current);
   const forceable = canForceReturn(order.status) && canWrite(current);
-  const acceptable = order.status === OrderStatus.RETURN && canWrite(current);
+  // Terima Retur only for the order's return warehouse, as Retur's row and the warehouse order page offer it
+  // (only-the-return-warehouse-accepts-a-return) — this page is a warehouse's only, so the team is the warehouse.
+  const acceptable = acceptsReturnHere(order, current.teamId, canWrite(current));
   const reportable =
     order.status === OrderStatus.LOST && order.warehouseId === current.teamId && canWrite(current) &&
     canReportFound(current.role);

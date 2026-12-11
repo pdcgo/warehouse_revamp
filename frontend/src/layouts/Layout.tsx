@@ -1,6 +1,7 @@
 import { LiveNotificationFeedProvider } from "../features/notifications/LiveNotificationFeed";
 import { DesktopLayout } from "./desktop/DesktopLayout";
 import { MobileLayout } from "./mobile/MobileLayout";
+import { ShellPageTitle } from "./PageTitleProvider";
 import { useIsMobile } from "./shell";
 
 // THE APP SHELL, and the only thing it does is CHOOSE one.
@@ -27,12 +28,19 @@ import { useIsMobile } from "./shell";
 // is reviewed and tested directly, in desktop/ and mobile/.
 //
 // ABOVE whichever shell mounts: the team's NOTIFICATIONS (`the-bell-is-a-teams-notification-feed`, backlog #333) —
-// the desktop's bell and the phone's ☰ dot and More-sheet line read one feed, so a resize that swaps the shell keeps
-// it, and the two never ask the server twice.
+// the desktop's Notifikasi menu item and the phone's ☰ dot and More-sheet line read one feed
+// (notifications-open-from-a-menu-item-and-their-page — the bell is gone), so a resize that swaps the shell keeps it, and
+// the two never ask the server twice.
+//
+// …and the BROWSER TAB'S TITLE (the-browser-tab-names-the-page-and-its-record, backlog #373) — the menu item the sidebar
+// lights, then the app's name, plus the record a detail page adds (ShellPageTitle, PageTitleProvider.tsx). Once, up
+// here, so the desktop and the phone name a screen alike.
 export function Layout() {
   const mobile = useIsMobile();
 
   return (
-    <LiveNotificationFeedProvider>{mobile ? <MobileLayout /> : <DesktopLayout />}</LiveNotificationFeedProvider>
+    <ShellPageTitle>
+      <LiveNotificationFeedProvider>{mobile ? <MobileLayout /> : <DesktopLayout />}</LiveNotificationFeedProvider>
+    </ShellPageTitle>
   );
 }

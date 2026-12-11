@@ -47,6 +47,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { ProductListItem } from "../../components/products/ProductListItem";
 import { TeamItem } from "../../components/entity/TeamItem";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { cameFrom } from "../../lib/cameFrom";
 import { enterStep } from "../../lib/motion";
 import { formatUnixDateShort, formatUnixDateTimeShort } from "../../lib/datetime";
@@ -114,6 +115,9 @@ export function BatchDetailPage() {
   const data = query.data;
   const batch = data?.batch ?? null;
   const product = data?.product ?? null;
+  // THE TAB NAMES THE BATCH (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: batch && !query.isError ? `#${batch.id.toString()}` : undefined });
 
   const [adjusting, setAdjusting] = useState(false);
   // THE PICTURE OPENED BIG — the product's cover or the owner's avatar, whichever was clicked

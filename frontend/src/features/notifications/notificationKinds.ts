@@ -195,16 +195,8 @@ export function recordOf(item: NotificationItem): { key: string; values: { ref: 
   return { key: spec.record, values: { ref } };
 }
 
-/** How many the bell's panel and the phone's sheet show — the latest. */
-export const NOTIFICATION_LIMIT = 20;
-
-/** The latest notifications, newest first — at most {@link NOTIFICATION_LIMIT}. */
-export function latestNotifications(items: NotificationItem[]): NotificationItem[] {
-  return [...items].sort((a, b) => Number(b.createdAt - a.createdAt)).slice(0, NOTIFICATION_LIMIT);
-}
-
 /**
- * The bell's figure: nothing at all at zero — a mark that never clears is what took the old bell away — and `9+` past
+ * The menu's figure: nothing at all at zero — a mark that never clears is what took the old bell away — and `9+` past
  * nine.
  */
 export function unreadBadge(unread: number): string | null {

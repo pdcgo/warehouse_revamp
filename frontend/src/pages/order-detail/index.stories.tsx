@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { FULL, ORDER_DETAIL_META } from "./stories/kit";
 
 // ONE ORDER — the detail as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight under
@@ -27,6 +28,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   name: "Default",
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -34,6 +36,8 @@ export const Default: Story = {
 
     // The header is the ORDER's, and stays put while the sections scroll under it.
     await expect(canvas.getByTestId("order-detail-title")).toHaveTextContent(FULL.id.toString());
+    // The browser tab names the order by its number, never the buyer (the-browser-tab-names-the-page-and-its-record).
+    await tabTitleIs("#101 · PDC Warehouse");
 
     // ONE PAGE OF SECTIONS, not tabs (`the-order-detail-is-one-page-of-sections`): every section is
     // on the page at once, and the nav lists them.

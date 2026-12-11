@@ -45,8 +45,9 @@ import { usePushTeam } from "./TeamField";
 // elements): `swx-ship-pick-<order_sn>`, `swx-ship-bar`, `swx-ship-all`, `swx-ship`; new: `swx-sync-target-<order_sn>`
 // (`data-target="shipped|completed"`, `data-steps`).
 // A TIKTOK SHOP LIST is the same list (the-panel-also-reads-tiktok-shop, step 2 — #308): `marketplace` TikTok names it
-// (its badge, its loading and not-signed-in words), `tabName` is the TikTok tab's own name, and `sync` is off — no
-// checkbox, target or bar — until TikTok's status rule is built (step 4); the marks are the same.
+// (its badge, its loading and not-signed-in words), `tabName` is the TikTok tab's own name; the marks are the same, and
+// so is Sinkronkan status (step 4 — #310): the same rule on TikTok's own words for each row (shipMove.ts — TikTok's
+// "Dikirim" is shipped, its "Selesai" completed), the confirm naming TikTok's order number.
 
 /** What the list draws: the count and the rows — Shopee's tab read, or a TikTok one. */
 type ListRead = { total: number; orders: ShopeeOrderSummaryRead[] };
@@ -55,7 +56,6 @@ export function OrderList({
   tab,
   tabName: tabLabel,
   marketplace = Marketplace.SHOPEE,
-  sync = true,
   state,
   refreshing,
   onOpen,
@@ -65,10 +65,8 @@ export function OrderList({
   tab: string;
   /** The tab's name as the marketplace's list says it — Shopee's tab words when not given. */
   tabName?: string;
-  /** Whose list it is — Shopee's (the default) or TikTok Shop's. */
+  /** Whose list it is — Shopee's (the default) or TikTok Shop's: its words Sinkronkan status reads. */
   marketplace?: Marketplace.SHOPEE | Marketplace.TIKTOK;
-  /** Sinkronkan status offered on the rows (Shopee's rule) — off on a TikTok list until its own rule (step 4). */
-  sync?: boolean;
   state: OrderListState<ListRead>;
   /** A re-read runs under rows already drawn. */
   refreshing: boolean;
@@ -81,14 +79,12 @@ export function OrderList({
   const marks = useSystemMarks(orders.map((order) => order.orderSn));
 
   // The rows Sinkronkan status is offered on, each with OUR order's id and status (the mark's) and its moves, and the
-  // ones ticked — by Shopee's number. Another team is another set of marks: the ticks start over.
-  const offered = sync
-    ? orders.flatMap((order): ShipPick[] => {
-        const pick = shipPickOf(order.orderSn, order.status, order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined);
+  // ones ticked — by the marketplace's number. Another team is another set of marks: the ticks start over.
+  const offered = orders.flatMap((order): ShipPick[] => {
+    const pick = shipPickOf(order.orderSn, order.status, order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined, marketplace);
 
-        return pick !== undefined ? [pick] : [];
-      })
-    : [];
+    return pick !== undefined ? [pick] : [];
+  });
   const teamId = usePushTeam();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pickedFor, setPickedFor] = useState(teamId);
@@ -195,6 +191,7 @@ export function OrderList({
 
       <ShipConfirm
         picks={ship.asking}
+        marketplace={marketplace}
         title={t("swx:panel.ship.sync")}
         confirmLabel={t("swx:panel.ship.syncCount", { n: ship.asking?.length ?? 0 })}
         onClose={ship.close}

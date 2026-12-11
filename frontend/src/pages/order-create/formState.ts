@@ -8,6 +8,7 @@ import { emptyMarketplaceInfo } from "../../components/orders/MarketplaceInfoFor
 import type { ReceiptValue } from "../../components/orders/ReceiptUpload";
 import { emptyReceipt, hasReceipt } from "../../components/orders/ReceiptUpload";
 import type { PickedProduct } from "../../components/products/ProductSelect";
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { OrderDraft } from "../../gen/warehouse/selling/v1/order_draft_pb";
 import { unixToDateTimeInput } from "../../lib/datetime";
 import type { BundleDraft, PickedBundle } from "../../features/orders/form/bundles";
@@ -144,6 +145,12 @@ export interface OrderForm {
   // ── what the form was seeded from, once ──────────────────────────────────────────────────────────────────────────
   /** The draft (`?draft=`) the form took its seed from — "" until it has. */
   seededDraft: string;
+  /**
+   * The draft whose MARKETPLACE the form's Marketplace filter took (an-extension-draft-carries-its-marketplace) — "" until
+   * it has. Apart from `seededDraft` because a draft that names a shop waits for that shop's marketplace (the shop lists
+   * ShopSelect reads): a filter that disagreed with the seeded shop would clear it.
+   */
+  draftMarketplaceFor: string;
   /** The product (`?product=`) the form took its first line from — "" until it has. */
   seededPreset: string;
   /** The team whose default-warehouse answer the form took — "" until it has. */
@@ -216,7 +223,16 @@ export type OrderFormAction =
   | { type: "confirmSwitch" }
   | { type: "cancelSwitch" }
   // seeded once
-  | { type: "seedDraft"; draft: OrderDraft }
+  | {
+      type: "seedDraft";
+      draft: OrderDraft;
+      /**
+       * The draft's SHOP's marketplace, read off the shop lists ShopSelect reads (an-extension-draft-carries-its-marketplace)
+       * — `undefined` = not known yet (a list still loading), `null` = the shop is on neither list (not this person's to
+       * write on, or gone). Not read when the draft names no shop. Omitted = not known yet.
+       */
+      shopMarketplace?: Marketplace | null;
+    }
   | { type: "seedPreset"; productId: bigint; product: PickedProduct; quantity: string }
   | { type: "defaultWarehouse"; teamId: bigint; preferred: bigint }
   // Create
@@ -251,6 +267,7 @@ export function initialOrderForm(opening: { warehouseId: bigint }): OrderForm {
     scan: null,
     filledFromFile: false,
     seededDraft: "",
+    draftMarketplaceFor: "",
     seededPreset: "",
     filledDefaultFor: "",
     seedSignature: null,
@@ -526,7 +543,7 @@ export function orderFormReducer(state: OrderForm, action: OrderFormAction): Ord
     // ── Seeded once ─────────────────────────────────────────────────────────────────────────────────────────────────
 
     case "seedDraft":
-      return seedFromDraft(state, action.draft);
+      return seedFromDraft(state, action.draft, action.shopMarketplace);
 
     case "seedPreset": {
       // SEED FROM THE PRODUCT'S PAGE, once — the product as the first line, at the quantity chosen there, as a pick would
@@ -579,9 +596,22 @@ export function orderFormReducer(state: OrderForm, action: OrderFormAction): Ord
 // SEED FROM THE DRAFT, once per draft — after this the form is the person's. The draft's warehouse wins over the team's
 // default: the app read where this order ships from. A draft the app pushed carries the marketplace's own order id;
 // one saved from this form carries a reference of ours, which is no marketplace's and is not copied.
-function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
+function seedFromDraft(state: OrderForm, draft: OrderDraft, shopMarketplace?: Marketplace | null): OrderForm {
   const id = draft.id.toString();
-  if (state.seededDraft === id) return state;
+  // Seeded already: only the Marketplace may still be waiting on the draft's shop.
+  if (state.seededDraft === id) return settleDraftMarketplace(state, id, draftMarketplaceOf(draft, shopMarketplace));
+
+  // THE MARKETPLACE (an-extension-draft-carries-its-marketplace, owner, 2026-12-11): the filter over the team's shops
+  // starts with the draft's — the tab the side panel read it on. Undefined = the draft names a shop whose marketplace
+  // is not known yet: the filter is held empty until it is (`settleDraftMarketplace`), since one that disagreed with
+  // the seeded shop would clear it (ShopSelect). The draft says none and names no shop → as today, the form's own.
+  const picked = draftMarketplaceOf(draft, shopMarketplace);
+  const marketplaceFilter =
+    picked === undefined
+      ? Marketplace.UNSPECIFIED
+      : picked !== Marketplace.UNSPECIFIED
+        ? picked
+        : state.marketplace.marketplace;
 
   const orderRef = draft.source !== DRAFT_SOURCE ? draft.externalId : "";
   // What the buyer paid — the draft's own `platform_total` (the-draft-price-is-platform-total); when the app sent none,
@@ -614,11 +644,18 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
   return {
     ...state,
     seededDraft: id,
+    draftMarketplaceFor: picked === undefined ? state.draftMarketplaceFor : id,
     customerName: draft.customerName,
     customerPhone: draft.customerPhone,
     address,
     shipmentChannelId: draft.shipmentChannelId,
-    marketplace: { ...state.marketplace, shopId: draft.shopId, orderExternalRefId: orderRef, platformTotal },
+    marketplace: {
+      ...state.marketplace,
+      marketplace: marketplaceFilter,
+      shopId: draft.shopId,
+      orderExternalRefId: orderRef,
+      platformTotal,
+    },
     orderDate,
     deadline,
     buyerUsername: draft.buyerUsername,
@@ -645,6 +682,37 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
       buyerUsername: draft.buyerUsername,
     }),
   };
+}
+
+/**
+ * THE MARKETPLACE A DRAFT OPENS THE FORM WITH (an-extension-draft-carries-its-marketplace) — `undefined` = wait:
+ * - no shop on the draft → the draft's own (UNSPECIFIED when it carries none — pushed before, or by an app that sends
+ *   none);
+ * - a shop, its marketplace not known yet (`shopMarketplace` undefined) → wait;
+ * - ⚠ my spec — THE SHOP WINS: a seeded shop is never cleared by a marketplace that disagrees with it, so the form takes
+ *   the shop's (normally the two are one — the panel offers only the tab's marketplace's shops). A draft with none of
+ *   its own takes its shop's the same way;
+ * - the shop on neither list (`null` — not this person's to write on, which ShopSelect clears, or gone) → the draft's.
+ */
+export function draftMarketplaceOf(draft: OrderDraft, shopMarketplace?: Marketplace | null): Marketplace | undefined {
+  if (draft.shopId === 0n) return draft.marketplace;
+  if (shopMarketplace === undefined) return undefined;
+  if (shopMarketplace !== null && shopMarketplace !== Marketplace.UNSPECIFIED) return shopMarketplace;
+
+  return draft.marketplace;
+}
+
+/**
+ * The held Marketplace filled in once the draft's shop's marketplace is known — once per draft. A Marketplace the person
+ * picked while it waited is theirs and stays.
+ */
+function settleDraftMarketplace(state: OrderForm, id: string, picked: Marketplace | undefined): OrderForm {
+  if (state.draftMarketplaceFor === id || picked === undefined) return state;
+
+  const held = state.marketplace.marketplace === Marketplace.UNSPECIFIED;
+  const marketplace = held && picked !== Marketplace.UNSPECIFIED ? picked : state.marketplace.marketplace;
+
+  return { ...state, draftMarketplaceFor: id, marketplace: { ...state.marketplace, marketplace } };
 }
 
 /** The draft's label file as the form holds one — none when the draft has no document id (the order's shape). */

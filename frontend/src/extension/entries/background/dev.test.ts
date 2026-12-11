@@ -69,9 +69,10 @@ function fakeChrome() {
         id: "swxdevswxdevswxdevswxdevswxdevsw",
         onConnect: new FakeEvent<Listener>(),
         onInstalled: new FakeEvent<Listener>(),
+        onStartup: new FakeEvent<Listener>(),
         getManifest: () => ({ version: "0.1.0" }),
       },
-      sidePanel: { setPanelBehavior: async () => undefined },
+      sidePanel: { setPanelBehavior: async () => undefined, setOptions: async () => undefined },
       storage: {
         local: storageArea(),
         session: storageArea(),

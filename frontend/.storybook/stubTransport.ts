@@ -91,6 +91,7 @@ import {
   orderCreateScenario,
   orderKeyScenario,
   orderStatScenario,
+  orderDraftListScenario,
   receiptCheckScenario,
   receiptUpdateScenario,
   orderLabelScenario,
@@ -152,7 +153,7 @@ import { productCodeService } from "./productCodeStub";
 import { teamCodeService } from "./teamCodeStub";
 import { teamMarkService } from "./teamMarkStub";
 import { FoundRequestService } from "../src/gen/warehouse/inventory/v1/found_request_pb";
-import { rackService } from "./rackStub";
+import { rackAdjusted, rackService } from "./rackStub";
 import { returnConfigurationService } from "./returnConfigurationStub";
 import { orderReturnAccept, orderStatusChange, readsOrder, returnLabelsOf, scenarioStatus } from "./returnAcceptStub";
 // Cetak ulang label's two stamps and the server's rule over them (a-changed-label-asks-the-warehouse-to-reprint).
@@ -242,6 +243,7 @@ import {
   expenseDays,
   orderDetailFor,
   orderDraftDetailFor,
+  orderDraftItems,
   orderDrafts,
   STATUS_OFFSET,
   orders,
@@ -1790,7 +1792,12 @@ export const transport = createRouterTransport(({ service }) => {
 
     // The Adjust dialog (features/inventory/AdjustStockDialog): its write, and the batches Damaged and Lost pick from.
     // FOUND is refused here, as on the server — the dialog reports it through FoundRequestCreate (foundRequestStub.ts).
-    stockAdjust: (req) => stockAdjust(req),
+    // A post that passes lands on the rack stub's shelf too, so a rack page reads it again lowered (rackStub.ts, #364).
+    stockAdjust: (req) => {
+      const answer = stockAdjust(req);
+      rackAdjusted(req);
+      return answer;
+    },
     // ONE BatchList, TWO READERS: the Adjust dialog asks for ONE PRODUCT's batches (foundRequestStub.ts's register); the
     // Batch list asks for a warehouse's batches, never by product (batchStub.ts). Both registered under one key, the
     // later silently answered the Batch list too.
@@ -2270,15 +2277,40 @@ export const transport = createRouterTransport(({ service }) => {
     //
     // `readyCount` is the WHOLE filtered set's (#16), by the list's own rule — draftGaps, which the server's
     // readyDrafts mirrors in SQL — so a story with more drafts than a page still reads the backlog, not the page.
+    //
+    // THE SEARCH AND THE SHOP (the-drafts-list-searches-and-filters-by-shop), as the server answers them: the term trimmed,
+    // matched case-insensitively as a substring against the marketplace's order number, the buyer's name, phone and
+    // username, the resi AND the titles on the draft's lines — a draft matching on several lines is listed ONCE (it is the
+    // drafts that are filtered, never a join of their lines); the shop 0 = every shop. The total and `readyCount` are the
+    // filtered set's, so the summary cards follow the filters. Every request is recorded for the stories.
     orderDraftList: (req) => {
+      const asc = req.sort?.sortType === CommonSortType.ASC;
+      orderDraftListScenario.requests.push({
+        search: req.filter?.search,
+        shopId: req.filter?.shopId,
+        page: req.page?.page ?? 0,
+        oldest: asc,
+      });
+
+      const term = (req.filter?.search ?? "").trim().toLowerCase();
+      const shopId = req.filter?.shopId ?? 0n;
+      const matches = (d: (typeof orderDrafts)[number]) =>
+        [
+          d.externalId,
+          d.customerName,
+          d.customerPhone,
+          d.buyerUsername,
+          d.receiptCode ?? "",
+          ...(orderDraftItems[d.id.toString()] ?? []).map((item) => item.externalName),
+        ].some((field) => field.toLowerCase().includes(term));
+
       const set = orderDrafts
         .filter((d) => d.teamId === req.teamId)
         .filter((d) => !req.filter?.source || d.source === req.filter.source)
+        .filter((d) => shopId === 0n || d.shopId === shopId)
+        .filter((d) => term === "" || matches(d))
         .slice()
-        .sort((a, b) => {
-          const asc = req.sort?.sortType === CommonSortType.ASC;
-          return (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) * (asc ? 1 : -1);
-        });
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) * (asc ? 1 : -1));
 
       return {
         ...pagedColumnar("orderDraft", set, req.page),

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { inboundById } from "../../../.storybook/restockResolutionScenario";
 import { RestockResolutionType } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import { pickCourier } from "../../features/customShipment/storyKit";
@@ -45,12 +46,15 @@ async function opened(canvasElement: HTMLElement) {
 
 /**
  * OPENED ON THE PROBLEM — 503's Beras: 2 broken + 1 missing = 3, at the line's Rp 65.000; the warehouse opens on Gudang
- * Pusat; the ready line waits for the courier; the resi may follow.
+ * Pusat; the ready line waits for the courier; the resi may follow. The browser tab reads the page's heading, then the
+ * restock's order id (the-browser-tab-names-the-page-and-its-record).
  */
 export const OpenedOnTheProblem: Story = {
   name: "Opens on the restock's problem",
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const { form } = await opened(canvasElement);
+    await tabTitleIs("Reshipping from Supplier INV/2026/09/0412 · PDC Warehouse");
     await expect(form.getByTestId("reshipping-product-74")).toHaveTextContent("Beras Pandan Wangi 5kgSKU-BERAS-5K");
     await expect(form.getByTestId("reshipping-count-74")).toHaveValue("3");
     await expect(form.getByTestId("reshipping-price-74")).toHaveValue("65.000");

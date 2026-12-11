@@ -21,8 +21,10 @@ each old heading there now points here.
 | [the-draft-price-is-platform-total](#the-draft-price-is-platform-total) | the draft's price is the pushed `platform_total`; a typed-over price goes onto the order at create, never back to the draft |
 | [a-draft-stores-no-mapping](#a-draft-stores-no-mapping) | a draft's rows are a reference; the create form maps each to a product, a bundle or a split, in one sitting, straight into `order_items` |
 | [the-draft-row-names-the-person-and-the-app](#the-draft-row-names-the-person-and-the-app) | the *Dibuat* cell's second line is `oleh <name> via <app>`, one line, truncated with the whole on hover |
-| [the-draft-opens-in-the-order-form](#the-draft-opens-in-the-order-form) | a draft opens IN the order form — `/orders/new?draft=ID`, seeded from the draft; its scraped lines a text list above the products; Create places the order and deletes the draft — 🔄 at `/outbound/orders/new?draft=ID` since [an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too) |
+| [the-draft-opens-in-the-order-form](#the-draft-opens-in-the-order-form) | ⛔ the hint row (text) reversed 2026-12-11 by [the-draft-hint-is-a-table](#the-draft-hint-is-a-table) · a draft opens IN the order form — `/orders/new?draft=ID`, seeded from the draft; its scraped lines a text list above the products; Create places the order and deletes the draft — 🔄 at `/outbound/orders/new?draft=ID` since [an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too) |
 | [the-drafts-list-counts-no-mapping](#the-drafts-list-counts-no-mapping) | the drafts list drops the unmapped count and gap; Ready means the other gaps are filled | owner, as recommended | — |
+| [the-draft-hint-is-a-table](#the-draft-hint-is-a-table) | the draft's *Produk yang Harus Dikirim* card is a table of three columns — Produk · Jml · Harga — no subtotal or total (owner A, his columns, 2026-12-11); reverses the hint-as-text row of the-draft-opens-in-the-order-form |
+| [the-drafts-list-searches-and-filters-by-shop](#the-drafts-list-searches-and-filters-by-shop) | `/order-drafts` gets the order list's search box and shop picker; the search also matches the lines' product titles (owner B against A, 2026-12-11) |
 
 ## the-draft-list-is-the-drafts-tab
 
@@ -366,6 +368,8 @@ flowchart LR
 
 ## the-draft-opens-in-the-order-form
 
+> ⛔ **SUPERSEDED for the *the hint* row — the scraped lines as text** *(2026-12-11)* **by [the-draft-hint-is-a-table](#the-draft-hint-is-a-table)**: the lines are a table of three columns, Produk · Jml · Harga. Every other point stands.
+
 > Owner, in chat (2026-10-15): *"aku ingin order draft detail page itu dilebur dengan order create, lalu untuk petunjuk produk
 > yang harus dikirim kasih di atas produk berupa list teks saja"* — then *"kasih card dan warna yang beda sendiri, sarankan
 > warnanya, tapi warna yang agak pudar saja"*, and of the violet proposed: *"jangan ungu, coba sarankan warna lain"*.
@@ -455,3 +459,53 @@ Pesanan yang belum selesai — dikirim aplikasi lain, atau disimpan dari form pe
 **The verdict.** The drafts list **drops** the unmapped count and the *Unmapped lines* gap. *Baris* shows the line count only. **Ready** means every other gap is filled — shop, warehouse, customer, address, courier — and the lines are mapped in the order form at Create, as the decision says. Supersedes the *unmapped* parts of this file's list spec. ⚠ Not built.
 
 ✅ Built 2026-11-06 — *Baris* is the line count only (`draft-lines-<id>`), the `N of M unmapped` badge and the *Unmapped lines* gap are gone; `draftGaps` adds *Address* (no street line) and *Courier* (no channel) after the customer and keeps every other gap (lines, order date, sell price, a manual draft's ref), and the server's `readyDrafts` matches it rule for rule (address row `customer_name` + `address_line`, `shipment_channel_id`). Tests `TestOrderDraftList_ReadyCountIsTheWholeSets` (7 drafts), `draftReadiness.test.ts`; stories *TheListCountsNoMapping*, *NoAddressOrNoCourierIsNotReady*; e2e `order_drafts.spec.ts` gaps title.
+
+---
+
+## the-draft-hint-is-a-table
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"section 'Products to Send' in when draft to be create to order page, make it to table"* — then **"A, just product, count, and price"** to *"Which table: **A** (recommended): Produk · Jml · Harga · Subtotal, with a Total row at the bottom — the app's own table style inside the same sand card; a value the app couldn't read says so in its cell; no SKU column (nearly always blank); on a phone it scrolls sideways like the app's other tables; built straight into the live page with stories and a picture to look at. **B**: A, plus an SKU column that appears only when at least one line has an SKU. **C**: not a table — use the extension panel's card for the same lines (`ProductListExternal`), one row per line with title and price, separated by rules."* So A, with his three columns: no Subtotal and no Total row.
+
+**It reverses** the *the hint* row of [the-draft-opens-in-the-order-form](#the-draft-opens-in-the-order-form) — *"the scraped lines as **text** above the products"* (his *"berupa list teks saja"*, 2026-10-15). Every other point there stands: the route, the seeding, the faded-sand card, Buat Pesanan, Hapus Draf.
+
+**The verdict.** The card *Produk yang Harus Dikirim* on `/orders/new?draft=ID` shows the draft's lines as a **table of three columns**:
+
+| point | rule |
+| --- | --- |
+| the columns | owner: **Produk** · **Jml** · **Harga** — the marketplace's title, the quantity, the price; nothing else (no subtotal, no total, no SKU) |
+| Produk | ⚠ my spec: the title verbatim, wrapping onto more lines — never cut |
+| Harga | ⚠ my spec: the unit price as the marketplace shows it (what the text showed), in rupiah |
+| a value not read | as today: the cell says so (*tidak terbaca*) — a missing title, quantity or price is a fact about the line |
+| the card | unchanged — the faded sand (`draftHint.*`), its title, *Dari … — pilih produknya di bawah*; nothing in it is copied into the order |
+| the look | ⚠ my spec: the app's own table style inside the card; on a phone the table scrolls sideways like the app's other tables |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #375** (card t_102f31cf). `DraftProductHints.tsx`'s header comment (it quotes *list teks saja*) changes with the build.
+
+✅ **Built 2026-12-11** *(backlog #375, e2e pending)* — the card's lines are a table in [DraftProductHints.tsx](../../../frontend/src/pages/order-create/components/DraftProductHints.tsx): **Produk** (the title whole, wrapping — `overflow-wrap: anywhere`, a 10rem floor so a narrow phone scrolls rather than crushing it) · **Jml** · **Harga** (`formatRupiah` of the unit price), the app's `size="sm"` table in `Table.ScrollArea`, its rows transparent on the sand. An unread title keeps today's words *(aplikasi tidak membaca nama)*; an unread quantity or price says *tidak terbaca* in its cell (`orderForm.draftHints.unread`; the list's `quantity` key is gone). The header comment is rewritten. Test ids `draft-product-hints-table`, rows `draft-product-hint-<i>` (as before), cells `draft-hint-name-<i>` / `draft-hint-qty-<i>` / `draft-hint-price-<i>`. Stories *Pages/Selling/Outbound/Orders/Form/DraftHints* (a pushed draft, a form-saved draft, an unread title / quantity / price, a long title, the phone, Bahasa) and Header's *From a draft*; a mutant per cell rule.
+
+---
+
+## the-drafts-list-searches-and-filters-by-shop
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"lets refine order draft page list, first we need filter search, shop filter"* — then **"B"** to *"What the search matches: **A** (recommended): the same as the order list's search — one box matching the marketplace's order number, the buyer's name, phone and Shopee username, and the resi; it ignores letter case and finds a partial match; the box and the shop picker are the order list's own, in the same place, kept in the address like there. **B**: A, plus the product titles on the draft's lines, to find drafts by what the buyer bought — a draft could then match for a reason its row doesn't show, and the search gets slower as drafts pile up. **C**: the marketplace's order number only."* — against my recommendation A. The shop filter was not a fork: the team's shops, all by default.
+
+**The verdict.** `/order-drafts` gets a **search box** and a **shop filter** — today it has neither (`OrderDraftListFilter` holds only `source`).
+
+| point | rule |
+| --- | --- |
+| what the search matches | owner: the marketplace's order number, the buyer's name, phone and Shopee username, the resi — **and the product titles on the draft's lines**. ⚠ my spec: case-insensitive, a partial match, trimmed, up to 100 characters; a draft matching on several lines is listed once |
+| a match on a line | ⚠ my spec: the row shows nothing extra — it matched on what the buyer bought, which the row does not list (said in the question, picked knowing it) |
+| the shop filter | the team's shops; all of them by default |
+| the look | ⚠ my spec: the order list's own search box and shop picker (`pages/orders/SellerOrders.tsx`), in the same place on the toolbar — reused, never copied |
+| the address | ⚠ my spec: both kept in the address with the order list's parameter names; typing waits as it does there; a change goes back to page 1 |
+| nothing found | ⚠ my spec: the list's no-match state with its clear action |
+| the summary cards | ⚠ my spec: they behave as the order list's cards do under its search and shop filter |
+| speed | ⚠ my spec: measured at a realistic volume (tens of thousands of drafts) with the index the search needs, as the order list's search has |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #376** (card t_a0d8cfc9): the proto filter fields, OrderDraftList's search and shop filter with its index, and the page's toolbar.
+
+✅ Built 2026-12-11 (#376) — `OrderDraftListFilter.search` (≤ 100) and `shop_id`. **The server** (`selling_v1/order_draft_search.go`, `order_draft_list.go`): the term trimmed, every column `ILIKE '%term%'` with the order search's own escaper — `external_id`, `buyer_username`, `receipt_code`, the address row's `customer_name` / `customer_phone`, the lines' `external_name` (an id set or a per-draft EXISTS, never a join: a draft with two matching lines is one row and one in the total); the shop as `shop_id = ?`, another team's shop listing nothing under the team + author scope; both narrow the ready count, the total and the page alike. A term of 3+ letters or digits is matched ids first through selling **00064**'s GIN trigram indexes (`order_drafts` ref/username/resi, `order_draft_addresses` name/phone, `order_draft_items` title); a shorter one is tested per draft in scope (`EXISTS … OFFSET 0`). Measured at 50 000 drafts × 3 lines (`audits/services/selling_service/performances/OrderDraftList.md`): a ref, phone, username, resi or name 0.6–0.9 s → 4–11 ms; a rare title word 655 → 9 ms; a title word on half the drafts 698 → 115 ms; a 2-character term 63 → 42 ms; no writer near 2× (push 3–4 ms either way). Tests `order_draft_list_search_test.go` (each field in another case and mid-word, two matching lines once, no match, no colleague's or other team's draft, `%`/`_` literal, a 2-character term, the shop, another team's shop, the ready count following both), mutants killed per column, per shape, the join, the shop, the trim, the escaper. **The page** (`pages/order-drafts/index.tsx`): the order list's FilterBar between the title and the summary cards — FilterSearch, then ShopSelect `asFilter` (closed shops too, badged) — in the address as `q` / `shop`, debounced with `useDebounced`, every change and Clear back to page 1; `useOrderDrafts` and `useOldestOrderDraft` carry both, so the three cards follow them; nothing found while filtering shows SearchX, *Tidak ada draf yang cocok dengan filter ini.* and a Clear Filters button (`order-drafts-clear-filters`); with no filter the old empty hint stays. The build's defaults: a warehouse (never a draft) gets no bar and ignores a `q`/`shop` in its address; the search box's own placeholder names what it matches; the row's shop names come from the picker's open + closed reads (one ShopList more per load than before — the decided picker's closed-shops read). Stories `stories/Filters.stories.tsx` (15). Test ids `order-drafts-filters`, `order-drafts-search`, `order-drafts-shop-filter`, `order-drafts-clear-filters`.

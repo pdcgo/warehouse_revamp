@@ -82,22 +82,20 @@ import { TeamField, usePushTeam } from "./TeamField";
 // remembered per TikTok shop (the TikTok view's DetectedShopProvider — shopMemory.ts); the push is the same
 // (shopee/draftPush.ts over the order the panel drew). TikTok hides the buyer's name, phone and address details from the
 // panel, and refuses to show them (its 🔄 *Step 3's probe*): the push goes without them, and the send area says so in
-// ONE line (`swx-send-buyer-hidden`) so CS types them in. Sinkronkan status is step 4: `sync={false}` keeps its button off.
+// ONE line (`swx-send-buyer-hidden`) so CS types them in. Sinkronkan status (step 4 — #310) is the card's as on Shopee,
+// on TikTok's own words for the order (shipMove.ts — TikTok's "Dikirim" is shipped, its "Selesai" completed).
 export function SendCard({
   read,
   channelId,
   onBusy,
   marketplace = Marketplace.SHOPEE,
-  sync = true,
 }: {
   read: ShopeeOrderRead;
   channelId: bigint;
   onBusy: (busy: boolean) => void;
-  /** Whose order it is — Shopee's (the default) or TikTok Shop's: which shops the picker lists, and the hidden-buyer
-   *  line. */
+  /** Whose order it is — Shopee's (the default) or TikTok Shop's: which shops the picker lists, the hidden-buyer line,
+   *  and whose words Sinkronkan status reads. */
   marketplace?: Marketplace.SHOPEE | Marketplace.TIKTOK;
-  /** Sinkronkan status under an order's mark — off on TikTok until its step 4. */
-  sync?: boolean;
 }) {
   const teamId = usePushTeam();
 
@@ -110,7 +108,6 @@ export function SendCard({
       channelId={channelId}
       onBusy={onBusy}
       marketplace={marketplace}
-      sync={sync}
     />
   );
 }
@@ -121,14 +118,12 @@ function SendCardForTeam({
   channelId,
   onBusy,
   marketplace,
-  sync,
 }: {
   teamId: bigint;
   read: ShopeeOrderRead;
   channelId: bigint;
   onBusy: (busy: boolean) => void;
   marketplace: Marketplace.SHOPEE | Marketplace.TIKTOK;
-  sync: boolean;
 }) {
   const { t } = useTranslation();
   const { current } = useTeam();
@@ -162,10 +157,10 @@ function SendCardForTeam({
   const isDraft = mark !== undefined && "draft" in mark;
   // The FIRST answer is awaited (a re-read after Kirim keeps the last mark); a failed read is no mark.
   const marking = marks.isLoading;
-  // Sinkronkan status for this order — the order list's rule, on Shopee's words for it; the button names its target.
-  // Off where the card is not asked for it (`sync` — a TikTok order until its step 4).
+  // Sinkronkan status for this order — the order list's rule, on the marketplace's words for it; the button names its
+  // target.
   const ship = useShipMove();
-  const shipPick = sync && order !== undefined ? shipPickOf(read.orderSn, read.status, mark) : undefined;
+  const shipPick = order !== undefined ? shipPickOf(read.orderSn, read.status, mark, marketplace) : undefined;
   const shipLabel =
     shipPick !== undefined && targetOf(shipPick) === OrderStatus.COMPLETED ? t("swx:panel.ship.complete") : t("swx:panel.ship.button");
 
@@ -182,7 +177,9 @@ function SendCardForTeam({
 
   const send = () => {
     onBusy(true);
-    push.mutate(draftPushOf(read, { teamId, shopId, warehouseId, shipmentChannelId: channelId }, receiptToSend(receipt, draftFile)), {
+    // The panel's marketplace rides on every push — Kirim and Perbarui Draf alike (an-extension-draft-carries-its-marketplace).
+    const target = { teamId, shopId, warehouseId, shipmentChannelId: channelId, marketplace };
+    push.mutate(draftPushOf(read, target, receiptToSend(receipt, draftFile)), {
       onSettled: () => onBusy(false),
     });
   };
@@ -355,6 +352,7 @@ function SendCardForTeam({
             )}
             <ShipConfirm
               picks={ship.asking}
+              marketplace={marketplace}
               title={shipLabel}
               confirmLabel={shipLabel}
               onClose={ship.close}

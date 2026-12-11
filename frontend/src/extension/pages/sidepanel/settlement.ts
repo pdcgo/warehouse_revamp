@@ -122,9 +122,16 @@ export function noteLineOf(note: WalletNote, reason?: { label: string; value: st
   return reason !== undefined ? `${reason.label}: ${reason.value}` : note.text;
 }
 
+/** What one page of a marketplace's list holds: its rows and the next page's cursor — Shopee's wallet page, and TikTok's
+ *  Transaksi page too (components/TiktokSettlementList.tsx reads its pages with the same state rule). */
+export interface SettlementPageData<R> {
+  settlements: R[];
+  nextCursor?: string;
+}
+
 /** One page's read, as the screen sees it (a TanStack query's result, narrowed). */
-export interface SettlementPageRead {
-  data: ExtractSettlementListResponse | undefined;
+export interface SettlementPageRead<P extends SettlementPageData<unknown> = ExtractSettlementListResponse> {
+  data: P | undefined;
   error: unknown;
   isFetching: boolean;
   isPending: boolean;
@@ -143,13 +150,13 @@ export interface SettlementPageRead {
  *   reads again (rule 10's overlay). A direction asked can leave a page with no row while Shopee still has more: the
  *   rows are then empty WITH a `next`.
  */
-export type SettlementListState =
+export type SettlementListState<R = ShopeeSettlement> =
   | { kind: "loading" }
   | { kind: "not-signed-in" }
   | { kind: "failed" }
   | {
       kind: "listed";
-      rows: ShopeeSettlement[];
+      rows: R[];
       next: string | undefined;
       loadingMore: boolean;
       moreFailed: boolean;
@@ -164,7 +171,7 @@ export function isNotSignedIn(error: unknown): boolean {
   return e.code === Code.FailedPrecondition && e.rawMessage.includes(NOT_SIGNED_IN);
 }
 
-export function settlementListStateOf(pages: readonly SettlementPageRead[]): SettlementListState {
+export function settlementListStateOf<R = ShopeeSettlement>(pages: readonly SettlementPageRead<SettlementPageData<R>>[]): SettlementListState<R> {
   const [first, ...later] = pages;
 
   if (first === undefined || first.data === undefined) {
@@ -175,8 +182,8 @@ export function settlementListStateOf(pages: readonly SettlementPageRead[]): Set
     return { kind: "loading" };
   }
 
-  const rows: ShopeeSettlement[] = [...first.data.settlements];
-  let last: ExtractSettlementListResponse = first.data;
+  const rows: R[] = [...first.data.settlements];
+  let last: SettlementPageData<R> = first.data;
   let loadingMore = false;
   let moreFailed = false;
 

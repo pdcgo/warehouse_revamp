@@ -3,7 +3,8 @@
 //
 // It answers as the server does, for ONE person (the story's — read/unread is per person on the server, and a story
 // stands as one): NotificationList pages the team's items newest first (`occurred_at DESC, id DESC`), each with its
-// `read`; NotificationUnreadCount counts the team's unread, exact (the screen draws `9+`); NotificationMarkRead marks
+// `read` — with `unread_only`, the unread alone (the Notifikasi page's *Belum dibaca*); NotificationUnreadCount counts
+// the team's unread, exact (the screen draws `9+`); NotificationMarkRead marks
 // 1..100 ids read, skipping an id that is not this team's item (never refusing the batch); NotificationMarkAllRead marks
 // every item the team has. Another team's items are never in a team's answer.
 //
@@ -50,6 +51,7 @@ export const notificationScenario = {
     ids?: bigint[];
     page?: number;
     limit?: number;
+    unreadOnly?: boolean;
     token?: string;
     platform?: NotificationDevicePlatform;
     pushOn?: boolean;
@@ -124,14 +126,17 @@ export const notificationService: Partial<ServiceImpl<typeof NotificationService
   notificationList: (req) => {
     const page = req.page?.page ?? 0;
     const limit = req.page?.limit ?? 0;
-    notificationScenario.calls.push({ rpc: "NotificationList", teamId: req.teamId, page, limit });
+    notificationScenario.calls.push({ rpc: "NotificationList", teamId: req.teamId, page, limit, unreadOnly: req.unreadOnly });
     refused("NotificationList");
     mustHaveTeam(req.teamId);
     if (page < 1 || limit < 1 || limit > 200) {
       throw new ConnectError("page: invalid", Code.InvalidArgument);
     }
 
-    const rows = notificationScenario.items.filter((n) => n.teamId === req.teamId).sort(newestFirst);
+    // `unread_only` — the Notifikasi page's *Belum dibaca*: the caller's unread alone, the page and the total over those.
+    const rows = notificationScenario.items
+      .filter((n) => n.teamId === req.teamId && (!req.unreadOnly || !n.read))
+      .sort(newestFirst);
     const items = rows.slice((page - 1) * limit, page * limit);
 
     return {

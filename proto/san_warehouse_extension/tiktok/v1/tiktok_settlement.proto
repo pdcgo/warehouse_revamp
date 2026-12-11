@@ -1,57 +1,161 @@
 syntax = "proto3";
 
 // The settlement half of san_warehouse_extension.tiktok.v1 — the same contract the San Warehouse Extension's SERVICE
-// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/ and why it is a skeleton): never
-// mounted on the application server, its Go stubs generated with every other proto and used by nothing.
+// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/): never mounted on the application
+// server, its Go stubs generated with every other proto and used by nothing.
+//
+// What it reads is step 5's probe (the-panel-also-reads-tiktok-shop, its 🔄 *Step 5's probe*,
+// docs/technical/frontend/san_warehouse_extension_decision.md): Seller Center's *Transaksi* page
+// (`/finance/transactions`, *Keuangan ▸ Transaksi*) — its two tabs *Selesai* and *Untuk Dibayar* — through the page's own
+// `GET /api/v1/pay/statement/order/list`, and a row's *Lihat detailnya* through
+// `GET /api/v1/pay/statement/transaction/detail`, read in the owner's signed-in Seller Center (keys, types, enums and
+// the page's fixed labels only).
 package san_warehouse_extension.tiktok.v1;
+
+import "buf/validate/validate.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/tiktok/v1;tiktokv1";
 
-// TiktokSettlementService answers the money TikTok Shop Seller Center moved for the shop — its finance pages' list —
-// for the panel's Penyelesaian (step 5 of the-panel-also-reads-tiktok-shop), as ShopeeSettlementService does for
-// Shopee's wallet. Its own service, as settlement is not an order. ⚠ Not built: every call answers `unimplemented`
-// until the probe.
+// TiktokSettlementService answers the money TikTok Shop Seller Center settles for the open shop — its *Transaksi* page's
+// list — for the panel's Penyelesaian on a TikTok tab (step 5 of the-panel-also-reads-tiktok-shop), as
+// ShopeeSettlementService does for Shopee's wallet. Its own service, as settlement is not an order. It reads in a Seller
+// Center tab already open on the confirmed host, else a background tab of the Transaksi page, opened and closed.
+//
+// Errors, both calls (as TiktokOrderService's readers):
+//   a malformed day, a first day after the last, a cursor that is not
+//     an offset, an empty or non-digit id, no id or more than 20       → invalid_argument, no tab opened or read
+//   not signed in to Seller Center                                    → failed_precondition "not signed in to Seller
+//                                                                        Centre (…)"
+//   Seller Center answering a code other than 0, or not JSON          → unavailable, naming its code and message
+//   no answer in time                                                 → deadline_exceeded; the caller cancels → canceled
 service TiktokSettlementService {
-  // ExtractSettlementList answers one page of the shop's transactions over `start_date`..`end_date`, newest first.
-  // Paged (HARD RULE 9) — never "everything"; how TikTok pages (a cursor, a page number) comes from the probe.
+  // ExtractSettlementList answers one page of one tab of the Transaksi page — Selesai or Untuk Dibayar — over
+  // `start_date`..`end_date`, in Seller Center's order (the newest settlement first). Paged (HARD RULE 9): at most 20
+  // rows, `next_cursor` for the next.
   rpc ExtractSettlementList(ExtractSettlementListRequest) returns (ExtractSettlementListResponse);
+
+  // ExtractSettlementDetail answers, per row id, what a row's *Lihat detailnya* adds that the list does not carry — its
+  // affiliate commission. One Seller Center call per id, inside the tab. Only a sync calls it (phase 2b): no screen.
+  rpc ExtractSettlementDetail(ExtractSettlementDetailRequest) returns (ExtractSettlementDetailResponse);
 }
 
-// Which way the money went.
-enum SettlementFlow {
-  // A request: both ways. A transaction: TikTok said neither.
-  SETTLEMENT_FLOW_UNSPECIFIED = 0;
-  // Money in — an order's income, a refund to the shop.
-  SETTLEMENT_FLOW_IN = 1;
-  // Money out — a withdrawal, a fee.
-  SETTLEMENT_FLOW_OUT = 2;
+// Which tab of the Transaksi page — OUR enum, each value naming Seller Center's `settlement_status`.
+enum SettlementStatus {
+  // A request: SETTLED. A row: Seller Center gave neither 1 nor 2.
+  SETTLEMENT_STATUS_UNSPECIFIED = 0;
+  // *Selesai* — Seller Center's `settlement_status` 2: paid to the shop's balance.
+  SETTLEMENT_STATUS_SETTLED = 1;
+  // *Untuk Dibayar* — Seller Center's `settlement_status` 1: not paid yet; its amounts and its date are TikTok's
+  // estimate.
+  SETTLEMENT_STATUS_TO_SETTLE = 2;
 }
 
-// The request takes what Shopee's ExtractSettlementListRequest takes for the panel's own ask — the days, the
-// direction, the page — and not Shopee's wallet-page filter, which is Shopee's page.
 message ExtractSettlementListRequest {
-  // The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today.
-  optional string start_date = 1;
-  optional string end_date = 2;
+  // The tab. Unset or SETTLEMENT_STATUS_UNSPECIFIED: SETTLED, the page's own first tab.
+  optional SettlementStatus status = 1;
 
-  // Only money in, or only money out; unset or SETTLEMENT_FLOW_UNSPECIFIED: both.
-  optional SettlementFlow flow = 3;
+  // The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today (as
+  // ShopeeSettlementService's). SETTLED filters by the settlement's time, TO_SETTLE by the order's time — Seller
+  // Center's `settlement_time_lower/upper` and `place_time_lower/upper`, in MILLISECONDS.
+  optional string start_date = 2;
+  optional string end_date = 3;
 
-  // The page to read — a `next_cursor` an earlier page answered for the same days and flow. Unset: the first page.
+  // The page to read — a `next_cursor` an earlier page answered for the same tab and days (the next row's offset,
+  // digits). Unset or blank: the first page.
   optional string cursor = 4;
 }
 
 message ExtractSettlementListResponse {
-  // The page's transactions, newest first.
+  // The page's rows, in Seller Center's order — at most 20.
   repeated TiktokSettlement settlements = 1;
 
-  // The next page's cursor. Unset: this is the last page.
+  // The next page's cursor — set only while Seller Center has more (`search_next_has_more`, or fewer rows read than
+  // its `total_record`). Unset: this is the last page.
   optional string next_cursor = 2;
+
+  // How many rows the tab holds over the days — Seller Center's `total_record`. Unset when it gave none.
+  optional uint32 total = 3;
 }
 
-// One transaction of the shop's finance list. ⚠ Shaped by the probe — the fields Shopee's `ShopeeSettlement` carries
-// (the type, the label, the flow, the amount, the time, the order) are added once TikTok's finance calls have been read.
+// One row of the Transaksi page — an order's settlement, or an adjustment (`order_records[]`).
 message TiktokSettlement {
-  // TikTok's id of the transaction, exact.
+  // Seller Center's id of the row — `statement_detail_id` (19 digits), exact text. What the detail is asked by.
   string transaction_id = 1;
+
+  // The row's *ID pesanan/penyesuaian* — `reference_id`: an order's 18-digit order number on an order row. Unset when
+  // blank.
+  optional string reference_id = 2;
+
+  // The related order — `trade_order_id`, exact digits. Unset when TikTok gives none (empty, or "0").
+  optional string order_id = 3;
+
+  // Seller Center's own row type (`trade_type`): 1 order, 2 adjustment, 3 rebate, 5 / 6 reserve hold / release, 8 / 9 /
+  // 11 / 12 / 16 / 18 other adjustments (the probe's table). 0 when it gave none.
+  int32 trade_type = 4;
+
+  // An adjustment's own kind — `other_fee.type` (1 shipping fee adjustment … 22 campaign package). Unset when the row
+  // carries no `other_fee`.
+  optional int32 other_fee_type = 5;
+
+  // The row's badge in the page's own words (Indonesian, in both panel languages): 1 *Pesanan*, an adjustment-like type
+  // *Penyesuaian*, 3 *Diskon*, 5 / 6 *Cadangan*; "" for a type the table does not name.
+  string label = 6;
+
+  // An adjustment's words as Seller Center writes them — `other_fee.starling.starling_text`, trimmed. Unset when blank.
+  optional string other_fee_text = 7;
+
+  // Which tab the row is in — `settlement_status`.
+  SettlementStatus status = 8;
+
+  // *Jumlah penyelesaian pembayaran* (TO_SETTLE: *Perkiraan jumlah …*) — `settlement_amount`, whole rupiah, SIGNED (a
+  // negative settlement stays negative). A double (the-backend-never-rounds-money). Unset when TikTok gives no number
+  // — never a 0.
+  optional double amount = 9;
+
+  // *Pendapatan* — `earning_amount`, signed rupiah. Unset as `amount`.
+  optional double earning = 10;
+
+  // *Biaya* — `fees`, signed rupiah (negative). Unset as `amount`.
+  optional double fees = 11;
+
+  // *Tanggal pemesanan* — `placed_time`, unix SECONDS (Seller Center gives milliseconds). Unset when it gave none.
+  optional int64 placed_at = 12;
+
+  // *Tanggal penyelesaian pembayaran* — `settlement_time`, unix seconds. SETTLED rows only.
+  optional int64 settled_at = 13;
+
+  // *Perkiraan waktu penyelesaian pembayaran* — `estimate_settle_time`, unix seconds. TO_SETTLE rows only.
+  optional int64 estimated_settle_at = 14;
+
+  // Why a TO_SETTLE row waits — `to_settle_reason`: 1 *Menunggu tiba*, 2 *Menunggu penyelesaian pengembalian
+  // dana/barang*, 3 *Pesanan diterima dan menunggu penyelesaian pembayaran*, 4 *Jumlah penyelesaian pembayaran
+  // negatif*, 6 / 7 label generation. TO_SETTLE rows only; unset when it gave none.
+  optional int32 to_settle_reason = 15;
+}
+
+message ExtractSettlementDetailRequest {
+  // The rows asked — `TiktokSettlement.transaction_id`s (Seller Center's `statement_detail_id`), 1 to 20, each digits.
+  repeated string ids = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 20
+    items: {
+      string: {pattern: "^[0-9]+$"}
+    }
+  }];
+}
+
+message ExtractSettlementDetailResponse {
+  // One per id asked, in the request's order.
+  repeated TiktokSettlementDetail details = 1;
+}
+
+// What a row's detail adds.
+message TiktokSettlementDetail {
+  // The row — as asked.
+  string transaction_id = 1;
+
+  // The row's affiliate commission, rupiah, 0 or less: the sum of the detail's `out_come.fee_list[]` lines whose `type`
+  // starts `affiliate` (`affiliate_commission`, `affiliate_shop_ads_commission`, …) — what the TikTok file reads from
+  // its *Affiliate …* columns. 0 when the detail has none.
+  double affiliate_commission = 2;
 }

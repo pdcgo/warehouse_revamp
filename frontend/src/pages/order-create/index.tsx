@@ -330,9 +330,30 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
   // order id; one saved from this form carries a reference of ours, which is no marketplace's and is not copied. The
   // seed is the form's `seedDraft` action (formState.ts), taken once per draft (`seededDraft`): a re-read of the same
   // draft never puts its values back over what was typed.
+  //
+  // ITS MARKETPLACE (an-extension-draft-carries-its-marketplace): the form's Marketplace starts with the draft's — and,
+  // when the draft names a shop, with that SHOP's (it wins when they disagree, so the seeded shop is never cleared),
+  // read off the two shop lists ShopSelect itself reads (`writable` open shops; the closed ones its `keepClosed` holds)
+  // — the same query keys, so no request is added. `undefined` until both lists have answered; `null` = on neither.
+  const openShops = useShopOptions({ teamId, writable: true, status: "open" });
+  // The closed shops — also what holds Create for a waiting draft's closed shop, below.
+  const closedShops = useShopOptions({ teamId, status: "closed" });
+  const draftShopId = draft?.shopId ?? 0n;
+  const draftShopMarketplace = useMemo(() => {
+    if (draftShopId === 0n) return null;
+
+    const shop =
+      openShops.data?.find((s) => s.id === draftShopId) ?? closedShops.data?.find((s) => s.id === draftShopId);
+    if (shop) return shop.marketplace;
+
+    const answered = !openShops.isPending && !closedShops.isPending;
+
+    return answered ? null : undefined;
+  }, [draftShopId, openShops.data, openShops.isPending, closedShops.data, closedShops.isPending]);
+
   useEffect(() => {
-    if (draft) dispatch({ type: "seedDraft", draft });
-  }, [draft]);
+    if (draft) dispatch({ type: "seedDraft", draft, shopMarketplace: draftShopMarketplace });
+  }, [draft, draftShopMarketplace]);
 
   // ⚠ EVERY PRODUCT ON THE ORDER, picked by hand or arrived inside a bundle. One list, because
   // everything downstream — the stock read, the HPP read, the ownership read, the totals, the
@@ -515,8 +536,8 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
   // ⚠ AND THE SHOP IS OPEN (a-closed-shop-refuses-only-new-selling): a waiting draft keeps its shop after the shop was
   // closed (a-close-leaves-the-drafts-waiting) — ShopSelect `keepClosed` shows it badged rather than clearing it — and
   // the server refuses the order, so Create is held here and the alert at the top says why and what the ways out are.
-  // The same read ShopSelect's `keepClosed` makes, so it is one request.
-  const closedShops = useShopOptions({ teamId: cardTeamId, status: "closed" });
+  // The same read ShopSelect's `keepClosed` makes, so it is one request (`closedShops`, read above beside the draft's
+  // seed).
   const closedShop = shopId > 0n ? closedShops.data?.find((shop) => shop.id === shopId) : undefined;
   // ⚠ AND EVERY BUNDLE SLOT HOLDS EXACTLY ITS RULE × THE BUNDLES ORDERED (a-bundle-line-carries-its-quantity, #268): a
   // short slot is an incomplete bundle the customer paid for whole, an over-filled one is past the slot's limit — Create

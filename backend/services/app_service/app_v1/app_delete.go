@@ -13,6 +13,9 @@ import (
 
 // AppDelete deletes an app with every version, every version's file and its icon's file — Root alone (the decision's
 // *deleting an app* row; the icon: apps-get-a-detail-page-an-icon-and-a-markdown-guide). NOT_FOUND for an unknown app.
+// A BUILT-IN CONNECTOR is never deleted (the-mcp-is-a-built-in-app, *what Root may change*): FAILED_PRECONDITION before
+// anything — file or row — is touched, so every database keeps it. Its kind is written once by the migration that made
+// it and never changed, so the check needs no lock.
 //
 // THE ORDER (files first, then rows; no row lock held across a store call):
 //
@@ -44,6 +47,10 @@ func (s *Service) AppDelete(
 
 	if app == nil {
 		return nil, appNotFound()
+	}
+
+	if app.IsConnector() {
+		return nil, connectorKept()
 	}
 
 	files, err := versionFiles(db, appID)

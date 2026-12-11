@@ -15,21 +15,26 @@ import { readShopeeWalletPage } from "../../../shopee/settlementReader";
 import { readTiktokOrdersPage } from "../../../tiktok/orderReader";
 import type { TiktokOrdersPageAnswer, TiktokOrdersRun } from "../../../tiktok/orderReader";
 import { tiktokMainOrder, tiktokShippedOrder } from "../../../tiktok/sampleOrders";
+import { readTiktokStatementPage } from "../../../tiktok/settlementReader";
+import type { TiktokStatementPageAnswer } from "../../../tiktok/settlementReader";
 import { readTiktokShopPage } from "../../../tiktok/shopReader";
 import type { TiktokShopPageAnswer } from "../../../tiktok/shopReader";
 import { SHOP_USERNAME, answeringShopUsername, extensionSession, inPanelFrame, sellerCentreOrder, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
+import { statementRecord } from "./tiktokKit";
 
 // THE PANEL ON A TIKTOK SHOP TAB (the-panel-also-reads-tiktok-shop): the marketplace read from the active tab picks the
 // view. On a TikTok Shop Seller Center tab (marketplace.ts — the probe's confirmed host) the header NAMES THE TIKTOK SHOP
 // Seller Center has open (step 1, #307 — TiktokOrderService.ShopIdentity, read in that tab: its name, its code on
 // hover; *TikTok Shop* while unknown), Pesanan shows TikTok's orders (step 2, #308 — the order list here; its rows, card
-// and marks: TiktokOrders.stories.tsx) and Penyelesaian still says TikTok Shop support is being prepared. So the calls a
-// TikTok tab makes are ShopIdentity and the orders' reads — the service worker's log holds no Shopee call. Signed out,
-// Pesanan is the login, as on a Shopee tab. A Shopee tab is the panel as before, and moving between the two keeps
-// Penyelesaian's Shopee list and each marketplace's own shop. The live entry's panel (`SidePanelForTab`) over the SAME
-// routes the service worker serves — the readers' answers are the story's fake page (made-up shops and orders only:
-// this repo is public); every story at 400px (one at 360), English and Indonesian.
+// and marks: TiktokOrders.stories.tsx) and Penyelesaian lists Seller Center's Transaksi page (step 5, #311 — its own
+// stories: TiktokSettlement*.stories.tsx). So the calls a TikTok tab makes are ShopIdentity, the orders' reads and —
+// once Penyelesaian is picked — the Transaksi list; the service worker's log holds no Shopee call. Signed out, Pesanan
+// is the login, as on a Shopee tab, while Penyelesaian still lists (it reads Seller Center only). A Shopee tab is the
+// panel as before, and moving between the two keeps each marketplace's Penyelesaian list and its own shop. The live
+// entry's panel (`SidePanelForTab`) over the SAME routes the service worker serves — the readers' answers are the
+// story's fake page (made-up shops, orders and rows only: this repo is public); every story at 400px (one at 360),
+// English and Indonesian.
 
 const TIKTOK_URL = `https://${TIKTOK_SELLER_HOST}/order?tab=all`;
 const TIKTOK_ORDER_ID = "500000000000000001";
@@ -63,6 +68,18 @@ function ordersAnswer(run: TiktokOrdersRun): TiktokOrdersPageAnswer {
     : { signedIn: true, found: true, orders: TIKTOK_ORDERS, total: TIKTOK_ORDERS.length };
 }
 
+/** The made-up row the Transaksi page lists (TikTok Settlement stories: tiktokKit.tsx's rows). */
+const TIKTOK_ROW = statementRecord(1);
+
+/** What the Transaksi reader hands back: one settled order — or, when not signed in, why (the shop reader's sign-in). */
+function statementAnswer(): TiktokStatementPageAnswer {
+  if (!scene.tiktok.signedIn) {
+    return { signedIn: false, reason: scene.tiktok.reason };
+  }
+
+  return { signedIn: true, given: true, records: [TIKTOK_ROW], total: 1, hasMore: false };
+}
+
 /** The story's service worker: its transport, every call it was asked (`<Service>.<Rpc>`), and what TikTok's shop
  *  reader answers in the Seller Center tab (a story may change it, before or during its play — the orders reader
  *  follows its sign-in). */
@@ -92,9 +109,11 @@ function serviceWorker(): void {
         ? scene.tiktok
         : reader === (readTiktokOrdersPage as unknown)
           ? ordersAnswer(arg as TiktokOrdersRun)
-          : reader === (readShopeeWalletPage as unknown)
-            ? { signedIn: true, given: true, transactions: [], nextCursor: "", hasMore: false }
-            : { signedIn: true, found: true, order: sellerCentreOrder }) as T,
+          : reader === (readTiktokStatementPage as unknown)
+            ? statementAnswer()
+            : reader === (readShopeeWalletPage as unknown)
+              ? { signedIn: true, given: true, transactions: [], nextCursor: "", hasMore: false }
+              : { signedIn: true, found: true, order: sellerCentreOrder }) as T,
     close: async () => {},
   };
   // The header's ShopUsername answered for the story kit's made-up shop; the log is OUTSIDE it, so it is counted too.
@@ -142,10 +161,12 @@ type Story = StoryObj<typeof meta>;
 
 type Lng = "en" | "id";
 
-/** The calls a TikTok tab makes: its shop, and its orders (the list page's, or an order page's). */
+/** The calls a TikTok tab makes: its shop, and its orders (the list page's, or an order page's) — and, once Penyelesaian
+ *  is picked, the Transaksi page's list. */
 const SHOP_IDENTITY = "TiktokOrderService.ShopIdentity";
 const EXTRACT_ORDER_LIST = "TiktokOrderService.ExtractOrderList";
 const ORDER_INFO = "TiktokOrderService.OrderInfo";
+const SETTLEMENT_LIST = "TiktokSettlementService.ExtractSettlementList";
 
 /** The calls asked, sorted — the shop and the orders are read at once, in no set order. */
 const askedSorted = (from = 0) => [...scene.asked.slice(from)].sort();
@@ -176,14 +197,20 @@ async function onTiktok(canvasElement: HTMLElement, lng: Lng, shop = TIKTOK_SHOP
   return canvas;
 }
 
-/** Penyelesaian picked on the TikTok tab: "being prepared" there, and no Shopee list mounted. */
+/** Penyelesaian picked on the TikTok tab: Seller Center's Transaksi list there (no more "being prepared"), and no
+ *  Shopee list mounted. Signed in to Seller Center, its one made-up row; not signed in, the list says so. */
 async function penyelesaianOnTiktok(canvas: ReturnType<typeof within>, lng: Lng) {
   await userEvent.click(canvas.getByTestId("swx-tab-settlement"));
 
-  await waitFor(() => expect(canvas.getByTestId("swx-settlement-tiktok")).toBeVisible(), { timeout: 5000 });
+  await waitFor(() => expect(canvas.getByTestId("swx-tiktok-settlement")).toBeVisible(), { timeout: 5000 });
   await expect(canvas.getByTestId("swx-tab-settlement")).toHaveAttribute("aria-selected", "true");
-  await expect(canvas.getByTestId("swx-settlement-tiktok")).toHaveTextContent(i18n.t("swx:panel.tiktok.preparing.title", { lng }));
-  await expect(canvas.getByTestId("swx-settlement-tiktok")).toHaveTextContent(i18n.t("swx:panel.tiktok.preparing.description", { lng }));
+  await expect(canvas.getByTestId("swx-tiktok-settlement-status-settled")).toHaveTextContent(i18n.t("swx:panel.tiktokSettlement.status.settled", { lng }));
+  if (scene.tiktok.signedIn) {
+    await waitFor(() => expect(canvas.getByTestId(`swx-tiktok-settlement-row-${String(TIKTOK_ROW.statement_detail_id)}`)).toBeVisible(), { timeout: 5000 });
+  } else {
+    await waitFor(() => expect(canvas.getByTestId("swx-tiktok-settlement-not-signed-in")).toBeVisible(), { timeout: 5000 });
+  }
+  await expect(canvas.queryByTestId("swx-settlement-tiktok")).toBeNull();
   await expect(canvas.queryByTestId("swx-settlement-shopee")).toBeNull();
   await expect(canvas.queryByTestId("swx-settlement-flow")).toBeNull();
 }
@@ -191,16 +218,17 @@ async function penyelesaianOnTiktok(canvas: ReturnType<typeof within>, lng: Lng)
 async function opensOnTiktok(canvasElement: HTMLElement, lng: Lng) {
   const canvas = await onTiktok(canvasElement, lng);
 
-  await penyelesaianOnTiktok(canvas, lng);
-
-  // TWO reads: the TikTok shop and the TikTok list — no Shopee call (not its shop, not an order, not the wallet), no
-  // TikTok order or income.
+  // TWO reads on opening: the TikTok shop and the TikTok list — no Shopee call (not its shop, not an order, not the
+  // wallet), no TikTok order. Picking Penyelesaian adds ONE: the Transaksi page's list.
   await settle();
   await expect(askedSorted()).toEqual([EXTRACT_ORDER_LIST, SHOP_IDENTITY]);
+  await penyelesaianOnTiktok(canvas, lng);
+  await settle();
+  await expect(askedSorted()).toEqual([EXTRACT_ORDER_LIST, SHOP_IDENTITY, SETTLEMENT_LIST]);
 }
 
 export const OpensOnTiktok: Story = {
-  name: "A TikTok tab — its shop named, its orders listed, Penyelesaian being prepared",
+  name: "A TikTok tab — its shop named, its orders listed, Penyelesaian its Transaksi page",
   play: async ({ canvasElement }) => {
     await opensOnTiktok(canvasElement, "en");
   },
@@ -213,7 +241,8 @@ export const OpensOnTiktokId: Story = {
     await opensOnTiktok(canvasElement, "id");
 
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId("swx-settlement-tiktok")).toHaveTextContent("Dukungan TikTok Shop sedang disiapkan");
+    await expect(canvas.getByTestId("swx-tiktok-settlement-status")).toHaveTextContent("Selesai");
+    await expect(canvas.getByTestId("swx-tiktok-settlement-status")).toHaveTextContent("Untuk Dibayar");
     await expect(canvas.getByTestId("swx-tab-order")).toHaveTextContent("Pesanan");
     await expect(canvas.getByTestId("swx-tab-settlement")).toHaveTextContent("Penyelesaian");
     await userEvent.click(canvas.getByTestId("swx-tab-order"));
@@ -227,14 +256,15 @@ async function signedOutOnTiktok(canvasElement: HTMLElement, lng: Lng) {
   const canvas = within(canvasElement);
 
   // Signed out, a TikTok tab's Pesanan is the login, as a Shopee tab's (its orders carry our marks, which need the
-  // warehouse) — and no order is read. The shop is Seller Center's, so the header names it all the same.
+  // warehouse) — and no order is read. The shop is Seller Center's, so the header names it all the same; Penyelesaian
+  // reads Seller Center only, so it lists too.
   await waitFor(() => expect(canvas.getByTestId("swx-panel-signed-out")).toBeVisible(), { timeout: 5000 });
   await waitFor(() => expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(TIKTOK_SHOP.name), { timeout: 5000 });
   await expect(canvas.getByTestId("swx-panel")).toHaveAttribute("data-marketplace", "tiktok");
   await expect(canvas.queryByTestId("swx-order-list")).toBeNull();
   await penyelesaianOnTiktok(canvas, lng);
   await settle();
-  await expect(scene.asked).toEqual([SHOP_IDENTITY]);
+  await expect(askedSorted()).toEqual([SHOP_IDENTITY, SETTLEMENT_LIST]);
 }
 
 export const SignedOutOnTiktok: Story = {
@@ -326,17 +356,17 @@ async function betweenShopeeAndTiktok(canvasElement: HTMLElement, lng: Lng) {
   await expect(canvas.getByTestId("swx-panel")).toHaveAttribute("data-marketplace", "shopee");
   await userEvent.click(canvas.getByTestId("swx-tab-settlement"));
   await waitFor(() => expect(canvas.getByTestId("swx-settlement-empty")).toBeVisible(), { timeout: 5000 });
-  await expect(canvas.queryByTestId("swx-settlement-tiktok")).toBeNull();
+  await expect(canvas.queryByTestId("swx-tiktok-settlement")).toBeNull();
   // On a Shopee tab no TikTok read is made.
   await settle();
-  await expect(scene.asked.filter((call) => call.startsWith("TiktokOrderService."))).toEqual([]);
+  await expect(scene.asked.filter((call) => call.startsWith("Tiktok"))).toEqual([]);
 
-  // The active tab becomes TikTok's: the TikTok view under the tab still picked, its own shop in the header, the wallet
-  // kept but hidden — and the TikTok shop and list the only reads.
+  // The active tab becomes TikTok's: the TikTok view under the tab still picked — Penyelesaian its Transaksi list —, its
+  // own shop in the header, the wallet kept but hidden — and the TikTok shop, list and Transaksi list the only reads.
   const before = scene.asked.length;
   (canvas.getByTestId("story-switch-to-tiktok") as HTMLButtonElement).click();
 
-  await waitFor(() => expect(canvas.getByTestId("swx-settlement-tiktok")).toBeVisible(), { timeout: 5000 });
+  await waitFor(() => expect(canvas.getByTestId("swx-tiktok-settlement")).toBeVisible(), { timeout: 5000 });
   await waitFor(() => expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(TIKTOK_SHOP.name), { timeout: 5000 });
   await expect(canvas.getByTestId("swx-panel-title")).toHaveAttribute("data-marketplace", "tiktok");
   await expect(canvas.getByTestId("swx-panel-title")).not.toHaveTextContent(SHOP_USERNAME);
@@ -347,10 +377,10 @@ async function betweenShopeeAndTiktok(canvasElement: HTMLElement, lng: Lng) {
   await waitFor(() => expect(canvas.getByTestId("swx-order-list")).toHaveAttribute("data-marketplace", "tiktok"), { timeout: 5000 });
   await expect(canvas.queryByTestId("swx-order-card")).toBeNull();
   await settle();
-  await expect(askedSorted(before)).toEqual([EXTRACT_ORDER_LIST, SHOP_IDENTITY]);
+  await expect(askedSorted(before)).toEqual([EXTRACT_ORDER_LIST, SHOP_IDENTITY, SETTLEMENT_LIST]);
 
   // Back on the Shopee order: the Shopee shop's username (never TikTok's), the order again, and Penyelesaian's wallet
-  // where it was.
+  // where it was — TikTok's list kept, hidden and still.
   (canvas.getByTestId("story-switch-to-shopee") as HTMLButtonElement).click();
 
   await waitFor(() => expect(canvas.getByTestId("swx-order-card")).toBeVisible(), { timeout: 5000 });
@@ -360,7 +390,8 @@ async function betweenShopeeAndTiktok(canvasElement: HTMLElement, lng: Lng) {
   await expect(canvas.queryByTestId("swx-panel-tiktok-orders")).toBeNull();
   await userEvent.click(canvas.getByTestId("swx-tab-settlement"));
   await waitFor(() => expect(canvas.getByTestId("swx-settlement-empty")).toBeVisible(), { timeout: 5000 });
-  await expect(canvas.queryByTestId("swx-settlement-tiktok")).toBeNull();
+  await expect(canvas.getByTestId("swx-tiktok-settlement-panel")).toBeInTheDocument();
+  await expect(canvas.getByTestId("swx-tiktok-settlement")).not.toBeVisible();
   await expect(canvas.getByTestId("swx-settlement-empty")).toHaveTextContent(i18n.t("swx:panel.settlement.empty.title", { lng }));
 }
 
@@ -381,8 +412,9 @@ export const BetweenShopeeAndTiktokId: Story = {
   },
 };
 
-/** How many times the story's service worker was asked for Shopee's wallet. */
+/** How many times the story's service worker was asked for Shopee's wallet — and for TikTok's Transaksi list. */
 const walletReads = () => scene.asked.filter((call) => call === "ShopeeSettlementService.ExtractSettlementList").length;
+const tiktokSettlementReads = () => scene.asked.filter((call) => call === SETTLEMENT_LIST).length;
 
 async function penyelesaianStaysPicked(canvasElement: HTMLElement, lng: Lng) {
   const canvas = within(canvasElement);
@@ -394,21 +426,31 @@ async function penyelesaianStaysPicked(canvasElement: HTMLElement, lng: Lng) {
   await settle();
   await expect(walletReads()).toBe(1);
 
-  // The active tab becomes TikTok's with Penyelesaian still picked: the TikTok view, Shopee's list kept but still.
+  // The active tab becomes TikTok's with Penyelesaian still picked: the TikTok view — its Transaksi list read once —,
+  // Shopee's list kept but still.
   (canvas.getByTestId("story-switch-to-tiktok") as HTMLButtonElement).click();
-  await waitFor(() => expect(canvas.getByTestId("swx-settlement-tiktok")).toBeVisible(), { timeout: 5000 });
+  await waitFor(() => expect(canvas.getByTestId("swx-tiktok-settlement")).toBeVisible(), { timeout: 5000 });
   await expect(canvas.getByTestId("swx-tab-settlement")).toHaveAttribute("aria-selected", "true");
   await settle();
   await expect(walletReads()).toBe(1);
+  await expect(tiktokSettlementReads()).toBe(1);
 
   // Back on the Shopee tab, Penyelesaian never left: Shopee's list shows again and reads the wallet again (rule 10 —
-  // coming back to it is asking it again), with no TikTok words left.
+  // coming back to it is asking it again), TikTok's list hidden and still.
   (canvas.getByTestId("story-switch-to-shopee") as HTMLButtonElement).click();
   await waitFor(() => expect(canvas.getByTestId("swx-settlement-empty")).toBeVisible(), { timeout: 5000 });
-  await expect(canvas.queryByTestId("swx-settlement-tiktok")).toBeNull();
+  await expect(canvas.getByTestId("swx-tiktok-settlement")).not.toBeVisible();
   await expect(canvas.getByTestId("swx-tab-settlement")).toHaveAttribute("aria-selected", "true");
   await expect(canvas.getByTestId("swx-settlement-empty")).toHaveTextContent(i18n.t("swx:panel.settlement.empty.title", { lng }));
   await waitFor(() => expect(walletReads()).toBe(2), { timeout: 5000 });
+  await expect(tiktokSettlementReads()).toBe(1);
+
+  // Picking Penyelesaian again on the Shopee tab reads Shopee's wallet only — TikTok's hidden list never reads there.
+  await userEvent.click(canvas.getByTestId("swx-tab-order"));
+  await userEvent.click(canvas.getByTestId("swx-tab-settlement"));
+  await waitFor(() => expect(walletReads()).toBe(3), { timeout: 5000 });
+  await settle();
+  await expect(tiktokSettlementReads()).toBe(1);
 }
 
 export const PenyelesaianStaysPicked: Story = {
@@ -494,7 +536,7 @@ export const TiktokAt360: Story = {
     }
 
     await penyelesaianOnTiktok(canvas, "en");
-    for (const id of ["swx-panel", "swx-panel-settlement", "swx-settlement-tiktok"]) {
+    for (const id of ["swx-panel", "swx-panel-settlement", "swx-tiktok-settlement", "swx-tiktok-settlement-rows"]) {
       const el = canvas.getByTestId(id);
       await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
     }

@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { BERAS, GULA, bundleFixture } from "../../../.storybook/bundleFixtures";
 import { users } from "../../../.storybook/fixtures";
-import { asTeam, besideTheOpenSidebar, marker, pickTeam, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, besideTheOpenSidebar, inTabTitleFrame, marker, pickTeam, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { withProductState } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -73,7 +73,14 @@ const canMake = (canvas: ReturnType<typeof within>, text: string) =>
 
 // ── The states worth looking at ─────────────────────────────────────────────────────────────────
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The browser tab names the bundle by its name (the-browser-tab-names-the-page-and-its-record).
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await opened(canvasElement);
+    await tabTitleIs("Paket Hemat · PDC Warehouse");
+  },
+};
 
 // On a phone the header is one row — Edit and Delete fold into `⋯` (the-phone-header-is-one-row) — and each product is a
 // block with its arithmetic as one line (a-phone-reads-each-line-as-a-block).

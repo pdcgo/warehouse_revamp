@@ -33,27 +33,29 @@ import i18n from "../../../i18n/config";
 import { DesktopLayout } from "../../../layouts/desktop/DesktopLayout";
 import { MobileLayout } from "../../../layouts/mobile/MobileLayout";
 import { NotificationOpenPage } from "../../../pages/notification-open";
+import { NotificationsPage } from "../../../pages/notifications";
 import { PushNotificationsSection } from "../../../pages/profile/components/PushNotificationsSection";
 import { LiveNotificationFeedProvider } from "../LiveNotificationFeed";
 import { NOTIFICATION_REFRESH_MS } from "../queries";
 
-// THE LIVE BELL (backlog #333, `the-bell-is-a-teams-notification-feed`, built on the accepted prototype): the shell with
-// the app's own feed — `LiveNotificationFeedProvider`, as layouts/Layout.tsx mounts it — reading notification_service
-// through the stub transport (.storybook/notificationStub.ts, one person, writeable).
+// THE LIVE FEED IN THE SHELL (backlog #333, then #353 — notifications-open-from-a-menu-item-and-their-page: the bell is
+// gone, a *Notifikasi* menu item and its page took its place): the shell with the app's own feed —
+// `LiveNotificationFeedProvider`, as layouts/Layout.tsx mounts it — reading notification_service through the stub
+// transport (.storybook/notificationStub.ts, one person, writeable).
 //
 //   | story                                   | what it pins                                                           |
 //   | --------------------------------------- | ---------------------------------------------------------------------- |
-//   | Desktop · the team's count and latest   | the count is the current team's unread; the list is read only when the |
-//   |                                         | panel opens, newest first, at most 20; no push row (that is #335)      |
+//   | Desktop · the team's count and its page | the menu's figure is the current team's unread; the list is read only  |
+//   |                                         | on the Notifikasi page, newest first, a page of 20; no push row        |
 //   | Desktop · a tap …                       | an unread item is marked read for this person and its record opens;    |
 //   |                                         | a read one opens with nothing written                                  |
 //   | Desktop · Tandai Semua Dibaca           | every item read, the figure gone                                       |
 //   | Desktop · read again on focus / 60 s    | the decided freshness                                                  |
 //   | Desktop · a parcel …                    | a parcel coming IN opens its inbound page, an outbound one its own     |
-//   | Desktop · the list cannot be read       | the server's refusal in the panel, never an empty list                 |
-//   | Phone · …                               | the ☰ dot, the More sheet's line and the list's sheet, live            |
-//   | Desktop · Aktifkan … / Block …          | the live push row (#335): the browser's prompt only on the tap; Allow  |
-//   |                                         | registers this device and turns the person's switch on; Block → how-to |
+//   | Desktop · the list cannot be read       | the server's refusal on the page, never an empty list                  |
+//   | Phone · …                               | the ☰ dot, the More sheet's line opening the page, a tap there, live    |
+//   | Desktop · Aktifkan … / Block …          | the live push row at the page's top (#335): the browser's prompt only  |
+//   |                                         | on the tap; Allow registers this device and turns the switch on        |
 //   | Desktop · allowed: … every open         | push already allowed: the device registered once per open, the words   |
 //   |                                         | left for the service worker (again on a language change), no row      |
 //   | Desktop · blocked later …               | the browser's own settings changed: the row comes back as the how-to   |
@@ -113,6 +115,7 @@ const shellAt = (Shell: ComponentType, initial = "/home") =>
           at("/outbound/custom-shipments/:id", "at-parcel"),
           at("/outbound/orders/:id", "at-order"),
           at("/liability/:id", "at-liability"),
+          { path: "/notifications", element: <NotificationsPage /> },
           { path: "/notifications/open", element: <NotificationOpenPage /> },
           { path: "/profile", element: <PushNotificationsSection /> },
         ],
@@ -152,6 +155,9 @@ function seedSelling() {
 const rowId = (n: StubNotification) => `notification-row-${n.id}`;
 const callsOf = (rpc: string) => notificationScenario.calls.filter((c) => c.rpc === rpc);
 
+/** The menu's figure — the sidebar's *Notifikasi* item's count. */
+const COUNT = "nav-count-/notifications";
+
 const meta = {
   title: "Features/Notifications/Live",
   component: DesktopLayout,
@@ -172,37 +178,46 @@ const shellIsUp = async (canvasElement: HTMLElement) => {
   await within(canvasElement).findByTestId("at-home", {}, { timeout: 6000 });
 };
 
-const openPanel = async (canvasElement: HTMLElement) => {
-  const asked = callsOf("NotificationList").length;
-  await userEvent.click(within(canvasElement).getByTestId("notification-bell"));
-  const panel = await screen.findByTestId("notification-panel");
-  await waitFor(() => expect(panel).toBeVisible());
-  // Every opening reads the list again (always fresh): wait for that answer, so a click never lands on rows dimmed for
-  // the re-read — RefreshOverlay turns their clicks off while it runs.
-  await waitFor(() => expect(callsOf("NotificationList").length).toBeGreaterThan(asked));
-  await waitFor(() => expect(within(panel).getByTestId("notification-list")).toBeVisible());
-  await waitFor(() => expect(within(panel).getByTestId("refresh-overlay")).not.toHaveAttribute("data-busy"));
+/** The page's rows are on screen and no re-read is dimming them — RefreshOverlay turns their clicks off while it runs. */
+const pageListed = async (canvasElement: HTMLElement) => {
+  const page = await within(canvasElement).findByTestId("notifications-page", {}, { timeout: 6000 });
+  await waitFor(() => expect(within(page).getByTestId("notifications-list")).toBeVisible());
+  await waitFor(() => expect(within(page).getByTestId("refresh-overlay")).not.toHaveAttribute("data-busy"));
 
-  return panel;
+  return page;
+};
+
+/** The sidebar's *Notifikasi* item — the way to the page on a desktop. */
+const menuItem = (canvasElement: HTMLElement) =>
+  within(within(canvasElement).getByTestId("sidebar")).getByRole("link", { name: new RegExp(`^${i18n.t("nav.notifications")}`) });
+
+/** Opens the Notifikasi page from the menu and waits for its first answer. */
+const openPage = async (canvasElement: HTMLElement) => {
+  const asked = callsOf("NotificationList").length;
+  await userEvent.click(menuItem(canvasElement));
+  // Every opening reads the page again (always fresh): wait for that answer.
+  await waitFor(() => expect(callsOf("NotificationList").length).toBeGreaterThan(asked));
+
+  return pageListed(canvasElement);
 };
 
 // ── Desktop ─────────────────────────────────────────────────────────────────────────────────────
 
-// The bell's figure is the CURRENT team's unread (another team's two are not in it); the panel's items are read only
-// when it opens — newest first, at most 20 — and with push already allowed in this browser there is no push row.
+// The menu's figure is the CURRENT team's unread (another team's two are not in it); the list is read only on the
+// Notifikasi page — newest first, a page of 20 — and with push already allowed in this browser there is no push row.
 export const DesktopCountAndLatest: Story = {
-  name: "Desktop · the team's count and its latest",
+  name: "Desktop · the team's count and its page",
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^3$/));
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^3$/));
     // Every screen asks the count; nobody asked the list yet.
     await expect(callsOf("NotificationUnreadCount").every((c) => c.teamId === SELLING.id)).toBe(true);
     await expect(callsOf("NotificationList")).toHaveLength(0);
 
-    const panel = await openPanel(canvasElement);
-    await expect(callsOf("NotificationList").at(-1)).toMatchObject({ teamId: SELLING.id, page: 1, limit: 20 });
-    const rows = within(panel).getAllByTestId(/^notification-row-\d+$/);
+    const page = await openPage(canvasElement);
+    await expect(callsOf("NotificationList").at(-1)).toMatchObject({ teamId: SELLING.id, page: 1, limit: 20, unreadOnly: false });
+    const rows = within(page).getAllByTestId(/^notification-row-\d+$/);
     await expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(selling.map(rowId));
     await expect(rows.filter((r) => r.hasAttribute("data-unread"))).toHaveLength(3);
     // The sentence from the kind and the frozen names: who, what — and a transfer's other warehouse on the record line.
@@ -212,7 +227,7 @@ export const DesktopCountAndLatest: Story = {
     await expect(rows[1]).toHaveTextContent(i18n.t("notification.record.transferFrom", { ref: "57", other: WAREHOUSE.name }));
     // A payment opens the pair's page — the team that confirmed it.
     await expect(rows[2]).toHaveAttribute("href", `/liability/${WAREHOUSE.id}`);
-    await expect(within(panel).queryByTestId("notification-push-prompt")).toBeNull();
+    await expect(within(page).queryByTestId("notification-push-prompt")).toBeNull();
   },
 };
 
@@ -222,13 +237,12 @@ export const DesktopTapMarksRead: Story = {
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^3$/));
-    const panel = await openPanel(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^3$/));
+    const page = await openPage(canvasElement);
 
-    await userEvent.click(within(panel).getByTestId(rowId(selling[0]!)));
+    await userEvent.click(within(page).getByTestId(rowId(selling[0]!)));
     await expect(await canvas.findByTestId("at-restock")).toHaveTextContent("/inbound/restock/102");
-    await waitFor(() => expect(screen.queryByTestId("notification-panel")).toBeNull());
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^2$/));
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^2$/));
     await expect(callsOf("NotificationMarkRead")).toEqual([{ rpc: "NotificationMarkRead", teamId: SELLING.id, ids: [selling[0]!.id] }]);
     await expect(unreadIn(SELLING.id)).toBe(2);
   },
@@ -239,9 +253,9 @@ export const DesktopTapReadItem: Story = {
   name: "Desktop · a read item's tap writes nothing",
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    const panel = await openPanel(canvasElement);
+    const page = await openPage(canvasElement);
 
-    await userEvent.click(within(panel).getByTestId(rowId(selling[3]!)));
+    await userEvent.click(within(page).getByTestId(rowId(selling[3]!)));
     await expect(await within(canvasElement).findByTestId("at-order")).toHaveTextContent("/outbound/orders/4476");
     await expect(callsOf("NotificationMarkRead")).toHaveLength(0);
   },
@@ -253,13 +267,13 @@ export const DesktopMarkAllRead: Story = {
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^3$/));
-    const panel = await openPanel(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^3$/));
+    const page = await openPage(canvasElement);
 
-    await userEvent.click(within(panel).getByTestId("notification-mark-all-read"));
-    await waitFor(() => expect(canvas.queryByTestId("notification-bell-count")).toBeNull());
-    await waitFor(() => expect(within(panel).getAllByTestId(/^notification-row-\d+$/).filter((r) => r.hasAttribute("data-unread"))).toHaveLength(0));
-    await expect(within(panel).getByTestId("notification-mark-all-read")).toBeDisabled();
+    await userEvent.click(within(page).getByTestId("notifications-mark-all-read"));
+    await waitFor(() => expect(canvas.queryByTestId(COUNT)).toBeNull());
+    await waitFor(() => expect(within(page).getAllByTestId(/^notification-row-\d+$/).filter((r) => r.hasAttribute("data-unread"))).toHaveLength(0));
+    await expect(within(page).getByTestId("notifications-mark-all-read")).toBeDisabled();
     await expect(callsOf("NotificationMarkAllRead")).toEqual([{ rpc: "NotificationMarkAllRead", teamId: SELLING.id }]);
     // Another team's items are untouched.
     await expect(unreadIn(SELLING.id)).toBe(0);
@@ -275,23 +289,23 @@ export const DesktopReadAgainOnFocus: Story = {
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^3$/));
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^3$/));
 
     // Another team acts while the person is away.
     addNotifications(SELLING.id, [
       { kind: NotificationKind.RESTOCK_ACCEPTED, recordId: 105n, actorTeamId: WAREHOUSE.id, actorTeamName: WAREHOUSE.name, minutesAgo: 0 },
     ]);
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^4$/));
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^4$/));
   },
 };
 
-// FRESHNESS: …and every 60 s while the page is open (no live connection in the first version).
+// FRESHNESS: …and every 60 s while the app is open (no live connection in the first version).
 export const DesktopReadAgainEveryMinute: Story = {
   name: "Desktop · read again every 60 s",
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    await waitFor(() => expect(within(canvasElement).getByTestId("notification-bell-count")).toHaveTextContent(/^3$/));
+    await waitFor(() => expect(within(canvasElement).getByTestId(COUNT)).toHaveTextContent(/^3$/));
     const query = storyClient!.getQueryCache().find({ queryKey: key.notifications(SELLING.id, { unread: true }) });
     await expect(query).toBeDefined();
     await expect(query!.observers[0]!.options.refetchInterval).toBe(NOTIFICATION_REFRESH_MS);
@@ -318,17 +332,17 @@ export const DesktopParcelEitherWay: Story = {
     await shellIsUp(canvasElement);
     const canvas = within(canvasElement);
 
-    let panel = await openPanel(canvasElement);
-    await userEvent.click(within(panel).getByTestId(rowId(inbound!)));
+    let page = await openPage(canvasElement);
+    await userEvent.click(within(page).getByTestId(rowId(inbound!)));
     await expect(await canvas.findByTestId("at-inbound-parcel")).toHaveTextContent("/outbound/custom-shipments/in/901");
 
-    panel = await openPanel(canvasElement);
-    await userEvent.click(within(panel).getByTestId(rowId(outbound!)));
+    page = await openPage(canvasElement);
+    await userEvent.click(within(page).getByTestId(rowId(outbound!)));
     await expect(await canvas.findByTestId("at-parcel")).toHaveTextContent("/outbound/custom-shipments/801");
   },
 };
 
-// The list cannot be read: the server's words in the panel — never "no notifications yet".
+// The list cannot be read: the server's words on the page — never "no notifications yet".
 export const DesktopListRefused: Story = {
   name: "Desktop · the list cannot be read",
   beforeEach: () => {
@@ -336,16 +350,16 @@ export const DesktopListRefused: Story = {
   },
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("notification-bell"));
-    const panel = await screen.findByTestId("notification-panel");
-    const error = await within(panel).findByTestId("notification-error", {}, { timeout: 6000 });
+    await userEvent.click(menuItem(canvasElement));
+    const page = await within(canvasElement).findByTestId("notifications-page", {}, { timeout: 6000 });
+    const error = await within(page).findByTestId("notifications-error", {}, { timeout: 8000 });
     await expect(error).toHaveTextContent(i18n.t("notification.loadFailed"));
     await expect(error).toHaveTextContent("the notifications are resting");
-    await expect(within(panel).queryByTestId("notification-empty")).toBeNull();
+    await expect(within(page).queryByTestId("notifications-empty")).toBeNull();
   },
 };
 
-// Nothing at all: the bell with no figure, the panel's empty state.
+// Nothing at all: the menu item with no figure, the page's empty state.
 export const DesktopNothingYet: Story = {
   name: "Desktop · nothing yet",
   beforeEach: () => {
@@ -355,10 +369,10 @@ export const DesktopNothingYet: Story = {
     await shellIsUp(canvasElement);
     const canvas = within(canvasElement);
     await waitFor(() => expect(callsOf("NotificationUnreadCount").length).toBeGreaterThan(0));
-    await expect(canvas.queryByTestId("notification-bell-count")).toBeNull();
-    await userEvent.click(canvas.getByTestId("notification-bell"));
-    const panel = await screen.findByTestId("notification-panel");
-    await waitFor(() => expect(within(panel).getByTestId("notification-empty")).toBeVisible());
+    await expect(canvas.queryByTestId(COUNT)).toBeNull();
+    await userEvent.click(menuItem(canvasElement));
+    const page = await canvas.findByTestId("notifications-page", {}, { timeout: 6000 });
+    await waitFor(() => expect(within(page).getByTestId("notifications-empty")).toBeVisible());
   },
 };
 
@@ -366,11 +380,11 @@ export const DesktopNothingYet: Story = {
 
 const PHONE = { globals: { viewport: { value: "mobile2" } } } as const;
 
-// The ☰ dot while something is unread; *Notifikasi (3)* the More sheet's first line; a tap opens the list as its own
-// sheet, read only then; a tap on an item marks it read and opens it — the dot stays while two are still unread.
+// The ☰ dot while something is unread; *Notifikasi (3)* the More sheet's first line; a tap opens the Notifikasi page,
+// read only then; a tap on an item marks it read and opens it — the dot stays while two are still unread.
 export const PhoneLive: Story = {
   ...PHONE,
-  name: "Phone · the dot, the line and the list",
+  name: "Phone · the dot, the line and the page",
   render: () => <PhoneShell />,
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
@@ -384,21 +398,20 @@ export const PhoneLive: Story = {
     await expect(callsOf("NotificationList")).toHaveLength(0);
 
     await userEvent.click(within(menu).getByTestId("menu-sheet-notifications"));
-    const sheet = await screen.findByTestId("notification-sheet");
-    await waitFor(() => expect(within(sheet).getByTestId("notification-list")).toBeVisible());
-    await expect(within(sheet).getAllByTestId(/^notification-row-\d+$/)).toHaveLength(selling.length);
+    const page = await pageListed(canvasElement);
+    await waitFor(() => expect(screen.queryByTestId("menu-sheet")).toBeNull());
+    await expect(within(page).getAllByTestId(/^notification-row-\d+$/)).toHaveLength(selling.length);
 
-    await userEvent.click(within(sheet).getByTestId(rowId(selling[0]!)));
+    await userEvent.click(within(page).getByTestId(rowId(selling[0]!)));
     await expect(await canvas.findByTestId("at-restock")).toHaveTextContent("/inbound/restock/102");
-    await waitFor(() => expect(screen.queryByTestId("notification-sheet")).toBeNull());
-    await expect(unreadIn(SELLING.id)).toBe(2);
+    await waitFor(() => expect(unreadIn(SELLING.id)).toBe(2));
     await expect(within(canvas.getByTestId("bottom-nav-more")).getByTestId("bottom-nav-more-dot")).toBeInTheDocument();
   },
 };
 
-// ── Push (backlog #335) ─────────────────────────────────────────────────────────────────────────
+// ── Push (backlog #335): the row at the Notifikasi page's top ───────────────────────────────────
 
-const pushRow = (panel: HTMLElement) => within(panel).queryByTestId("notification-push-prompt");
+const pushRow = (page: HTMLElement) => within(page).queryByTestId("notification-push-prompt");
 
 // NEVER ASKED in this browser: the row offers *Aktifkan*; nothing is asked before the tap (never at sign-in). Allow in
 // the browser's prompt → this device registered for the person, their switch turned on (they asked for push), the
@@ -411,13 +424,13 @@ export const DesktopPushAsk: Story = {
   },
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    const panel = await openPanel(canvasElement);
-    await expect(pushRow(panel)).toHaveAttribute("data-state", "ask");
+    const page = await openPage(canvasElement);
+    await expect(pushRow(page)).toHaveAttribute("data-state", "ask");
     await expect(storyBrowser.asked).toBe(0);
     await expect(callsOf("NotificationDeviceRegister")).toHaveLength(0);
 
-    await userEvent.click(within(panel).getByTestId("notification-push-ask"));
-    await waitFor(() => expect(pushRow(panel)).toBeNull());
+    await userEvent.click(within(page).getByTestId("notification-push-ask"));
+    await waitFor(() => expect(pushRow(page)).toBeNull());
     await expect(storyBrowser.asked).toBe(1);
     await waitFor(() => expect(callsOf("NotificationPushSettingSet")).toEqual([{ rpc: "NotificationPushSettingSet", pushOn: true }]));
     await expect(callsOf("NotificationDeviceRegister")).toEqual([
@@ -439,11 +452,11 @@ export const DesktopPushAskBlocked: Story = {
   },
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    const panel = await openPanel(canvasElement);
-    await userEvent.click(within(panel).getByTestId("notification-push-ask"));
-    await waitFor(() => expect(pushRow(panel)).toHaveAttribute("data-state", "blocked"));
-    await expect(within(panel).getByTestId("notification-push-hint")).toHaveTextContent(i18n.t("notification.push.blockedHint"));
-    await expect(within(panel).queryByTestId("notification-push-ask")).toBeNull();
+    const page = await openPage(canvasElement);
+    await userEvent.click(within(page).getByTestId("notification-push-ask"));
+    await waitFor(() => expect(pushRow(page)).toHaveAttribute("data-state", "blocked"));
+    await expect(within(page).getByTestId("notification-push-hint")).toHaveTextContent(i18n.t("notification.push.blockedHint"));
+    await expect(within(page).queryByTestId("notification-push-ask")).toBeNull();
     await expect(callsOf("NotificationDeviceRegister")).toHaveLength(0);
     await expect(callsOf("NotificationPushSettingSet")).toHaveLength(0);
   },
@@ -457,10 +470,10 @@ export const DesktopPushTokenFails: Story = {
   },
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    const panel = await openPanel(canvasElement);
-    await userEvent.click(within(panel).getByTestId("notification-push-ask"));
-    await expect(await screen.findByText(i18n.t("notification.push.askFailed"))).toBeVisible();
-    await expect(await screen.findByText("messaging/token-subscribe-failed")).toBeVisible();
+    const page = await openPage(canvasElement);
+    await userEvent.click(within(page).getByTestId("notification-push-ask"));
+    await waitFor(() => expect(screen.getByText(i18n.t("notification.push.askFailed"))).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByText("messaging/token-subscribe-failed")).toBeVisible(), { timeout: 5000 });
     await expect(callsOf("NotificationDeviceRegister")).toHaveLength(0);
     await expect(callsOf("NotificationPushSettingSet")).toHaveLength(0);
   },
@@ -468,7 +481,7 @@ export const DesktopPushTokenFails: Story = {
 
 // PUSH ALREADY ALLOWED: every open registers this device — once — which keeps its last-used fresh
 // (notifications-and-device-tokens-are-cleaned-up-after-three-months); the words are left for the service worker, again
-// on a language change; no row, and the bell never reads the person's switch.
+// on a language change; no row, and the Notifikasi page never reads the person's switch.
 export const DesktopPushRegistersOnOpen: Story = {
   name: "Desktop · allowed: this device registered on every open",
   play: async ({ canvasElement }) => {
@@ -479,8 +492,8 @@ export const DesktopPushRegistersOnOpen: Story = {
       ]),
     );
     await waitFor(() => expect(storyBrowser.words?.lang).toBe(i18n.language));
-    const panel = await openPanel(canvasElement);
-    await expect(pushRow(panel)).toBeNull();
+    const page = await openPage(canvasElement);
+    await expect(pushRow(page)).toBeNull();
     await expect(callsOf("NotificationPushSettingGet")).toHaveLength(0);
     await expect(callsOf("NotificationDeviceRegister")).toHaveLength(1);
 
@@ -507,10 +520,10 @@ export const DesktopPushBlockedLater: Story = {
   name: "Desktop · blocked later in the browser's settings: the how-to comes back",
   play: async ({ canvasElement }) => {
     await shellIsUp(canvasElement);
-    const panel = await openPanel(canvasElement);
-    await expect(pushRow(panel)).toBeNull();
+    const page = await openPage(canvasElement);
+    await expect(pushRow(page)).toBeNull();
     storyBrowser.change("blocked");
-    await waitFor(() => expect(pushRow(panel)).toHaveAttribute("data-state", "blocked"));
+    await waitFor(() => expect(pushRow(page)).toHaveAttribute("data-state", "blocked"));
   },
 };
 
@@ -547,7 +560,7 @@ function PushTap({ url }: { url?: () => string }) {
 }
 
 // A PUSH'S TAP (the service worker opens /notifications/open?push=…): in its own team, the item is read for this person
-// and its record opens in place of the page.
+// and its record opens in place of the page — unchanged by the menu item (notifications-open-from-a-menu-item-and-their-page).
 export const DesktopPushTapOpens: Story = {
   name: "Desktop · a push's tap: the record opens and the item is read",
   render: () => <PushTap />,
@@ -558,7 +571,7 @@ export const DesktopPushTapOpens: Story = {
       expect(callsOf("NotificationMarkRead")).toEqual([{ rpc: "NotificationMarkRead", teamId: SELLING.id, ids: [selling[0]!.id] }]),
     );
     await waitFor(() => expect(unreadIn(SELLING.id)).toBe(2));
-    await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^2$/));
+    await waitFor(() => expect(canvas.getByTestId(COUNT)).toHaveTextContent(/^2$/));
   },
 };
 

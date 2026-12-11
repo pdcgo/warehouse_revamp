@@ -170,11 +170,11 @@ const REFUSAL_OF_OUTCOME: Partial<Record<ShopeeWalletSyncOutcome, SyncRefusal>> 
 };
 
 /** What a sync answered, by the rows it sent: recorded now, in San already, and each one not recorded with why (the
- *  server's own words beside it). */
-export interface SyncOutcome {
-  posted: ShopeeSettlement[];
-  already: ShopeeSettlement[];
-  refused: { row: ShopeeSettlement; why: SyncRefusal; message: string }[];
+ *  server's own words beside it). Over Shopee's wallet rows — or TikTok's statement rows (tiktokSync.ts). */
+export interface SyncOutcome<R = ShopeeSettlement> {
+  posted: R[];
+  already: R[];
+  refused: { row: R; why: SyncRefusal; message: string }[];
 }
 
 /** The answer per row, matched by Shopee's id (the server answers in the request's order, but the id is the match): a

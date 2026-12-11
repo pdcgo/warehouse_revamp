@@ -6,6 +6,7 @@ import type { Transport } from "@connectrpc/connect";
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
 import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
 import { TiktokOrderService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_order_pb";
+import { TiktokSettlementService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_settlement_pb";
 
 // THE ONE SEAM BETWEEN THE EXTENSION'S PAGES AND ITS SERVICE WORKER — the Connect transport the side panel calls the
 // worker's services through. The live entry provides `createServiceWorkerTransport()` (entries/sidepanel/main.tsx — the
@@ -51,4 +52,16 @@ export function useTiktokOrderClient() {
   }
 
   return useMemo(() => createClient(TiktokOrderService, transport), [transport]);
+}
+
+/** The TiktokSettlementService client over the provided transport — Penyelesaian on a TikTok tab (step 5 of
+ *  the-panel-also-reads-tiktok-shop: Seller Center's Transaksi page). */
+export function useTiktokSettlementClient() {
+  const transport = useContext(ServiceWorkerTransportContext);
+
+  if (transport === null) {
+    throw new Error("useTiktokSettlementClient: no ServiceWorkerTransportProvider above (the side panel's entry mounts it)");
+  }
+
+  return useMemo(() => createClient(TiktokSettlementService, transport), [transport]);
 }

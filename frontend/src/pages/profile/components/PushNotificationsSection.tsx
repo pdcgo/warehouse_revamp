@@ -13,11 +13,12 @@ import { profileFold } from "./profileFolds";
 //
 //   🔔 Notifikasi                                              ˅
 //   ◉ Notifikasi push
-//     Kabar untuk tim Anda sampai ke perangkat Anda saat aplikasi tertutup. Lonceng tetap mencatat semuanya.
+//     Kabar untuk tim Anda sampai ke perangkat Anda saat aplikasi tertutup. Halaman Notifikasi tetap mencatat semuanya.
 //     ✓ Browser ini menerima notifikasi push.        ← THIS browser: asks when turned on / the how-to when blocked /
 //                                                       the iPhone's home-screen hint / "cannot receive"
 //
-// On by default once a browser allows; off stops the pushes only — the bell keeps every notification either way.
+// On by default once a browser allows; off stops the pushes only — the Notifikasi page keeps every notification either
+// way (notifications-open-from-a-menu-item-and-their-page).
 // Live since backlog #335: the app's feed reads this browser's permission and the person's switch
 // (features/notifications/push/useLivePush.ts) — the switch's answer only while this section is on screen (`watchPush`).
 // Drawn wherever a feed carries push; with none (a story mounting no provider) the page is as it was.

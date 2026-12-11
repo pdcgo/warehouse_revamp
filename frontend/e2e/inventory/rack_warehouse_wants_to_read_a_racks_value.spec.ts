@@ -209,14 +209,17 @@ test("Wati, the warehouse's Owner, reads the rack's value: the read sends each l
   expectValued(await shelfRead(page));
 
   await openTheRack(page);
-  // Five columns — the shelf priced: Unit cost and Value beside the count.
+  // The shelf priced: Unit cost and Value beside the count — and, since #364, an Actions column last: the Owner may adjust
+  // a product from its row (broken-is-recorded-by-a-count-or-a-quick-adjust).
   await expect(page.getByTestId("rack-detail-stock").getByRole("columnheader")).toHaveText([
     "Product",
     "Team",
     "On this rack",
     "Unit cost",
     "Value",
+    "Actions",
   ]);
+  await expect(page.getByTestId(`rack-row-actions-${state.product}`)).toBeVisible();
   await theShelfIsPriced(page);
 });
 
@@ -230,6 +233,8 @@ test("Sari, staff, on a phone: the read sends the money, and each block carries 
 
   await openTheRack(page);
   await expect(page.getByTestId(`rack-stock-row-${state.product}`)).toContainText("On this rack 10");
+  // Staff may not adjust stock (StockAdjust's policy): no ⋯ on the block (#364).
+  await expect(page.getByTestId(`rack-row-actions-${state.product}`)).toHaveCount(0);
   await expect(page.getByTestId(`rack-line-price-${state.product}`)).toHaveText("Rp 12.500 × 10 … Rp 125.000");
   await theShelfIsPriced(page);
 });

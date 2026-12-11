@@ -454,6 +454,13 @@ test.describe("selling:owner wants to create an order", () => {
         await expect.soft(notes.filter({ hasText: note(c) })).toHaveCount(1);
       });
 
+      await test.step("regression: the tab names the order by its number, never the buyer (#374)", async () => {
+        // the-browser-tab-names-the-page-and-its-record: an order has no code, its page's title reads `#<number>`, and a
+        // tab title lands in the browser's history — never a buyer's name or phone.
+        await expect.soft(page).toHaveTitle(`Orders #${orderId} · PDC Warehouse`);
+        expect.soft(await page.title(), "the tab after the order loaded").not.toContain("E2E Buyer");
+      });
+
       await test.step("then: ready stock of 1 product decreases at 1 warehouse", async () => {
         await expect
           .soft(async () => {

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
-import { IMPORT_DETAIL_META, fitsTheScreen, heldLines, loaded, rowsShown, shopeeDone } from "./stories/kit";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { IMPORT_DETAIL_META, fitsTheScreen, heldLines, loaded, rowsShown, shopeeDone, shopOf } from "./stories/kit";
 
 // One imported statement: what it posted, and each of its rows with what became of it
 // (docs/business/settlement/settlement_importer_decision.md). The screen as it is, on a desktop and on a phone: Default
@@ -23,7 +24,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+// The browser tab names the file by its shop, as its title does (the-browser-tab-names-the-page-and-its-record).
+export const Default: Story = {
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs(`${shopOf(shopeeDone!.shopId).name} · PDC Warehouse`);
+  },
+};
 
 // A PHONE READS THE FILE AS ACCEPTED (the-import-detail-phone-prototype-is-accepted), at the 390px it was accepted at:
 // the title row with Download as its icon, the tally, the tabs on one row, and Held's rows as blocks (no table), the

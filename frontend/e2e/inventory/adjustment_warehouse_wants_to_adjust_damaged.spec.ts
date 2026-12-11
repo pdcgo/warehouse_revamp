@@ -345,6 +345,8 @@ test.beforeAll(async () => {
     ground.g[g] = {} as Record<Key, Ground>;
     for (const r of ROLES) ground.g[g][r.key] = await build(`${g}${r.key.toUpperCase()}`, r);
   }
+  // …and one for the rack page's door (#364), the warehouse Owner only — one sample role.
+  ground.g["R"] = { o: await build("RO", ROLES[0]) } as Record<Key, Ground>;
 });
 
 // ── 4 (rack A · product X batch #12 · 1 damaged · note) ────────────────────────────────────────────────────────────────
@@ -470,4 +472,91 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       });
     });
   }
+});
+
+// ── the rack page's door (#364) ───────────────────────────────────────────────────────────────────────────────────────
+// broken-is-recorded-by-a-count-or-a-quick-adjust (owner "A", 2026-12-11): the quick change is the Adjust Stock dialog
+// itself, and rack detail — the only page without it — now offers it on each product row: the ⋯ → *Adjust Stock*, this
+// rack already chosen and the ONLY rack offered, the row's product the one adjusted. One sample role (the warehouse
+// Owner); Staff seeing no ⋯ is pinned in rack_warehouse_wants_to_read_a_racks_value.spec.ts (Sari) and in Storybook.
+// Not an acceptance row yet (the hand-off: "Acceptance thens: none yet") — a regression check of the door, so its title
+// names no given.
+
+test.describe("the rack page offers Adjust Stock on each product row, on that rack (#364)", () => {
+  test("the warehouse Owner reports a damaged unit from rack A's product row", async ({ page }) => {
+    const b = ground.g["R"]!["o"];
+    await givenHolds(b);
+    // A second, empty rack in the warehouse: opened from rack A's page, the dialog must not offer it.
+    const other = String(
+      (await asRoot("inventory.v1.RackService/RackCreate", { teamId: b.warehouse, code: `adro-b-${SUFFIX}` })).rack.id,
+    );
+    const named = b.batches[1]!;
+    const note = `pecah di rak ro${SUFFIX}`;
+
+    await signInAs(page, b.user, PASSWORD, b.warehouse);
+    await page.goto(`/inventories/racks/${b.rack.id}`);
+    const stock = page.getByTestId("rack-detail-stock");
+    await expect(stock.getByTestId(`rack-stock-onhand-${b.product.id}`)).toHaveText("5");
+    await expect(stock.getByRole("columnheader").last()).toHaveText("Actions");
+
+    // the row's ⋯ → its menu, titled by the product → Adjust Stock
+    await page.getByTestId(`rack-row-actions-${b.product.id}`).click();
+    await expect(page.getByTestId(`rack-row-menu-${b.product.id}`)).toBeVisible();
+    await page.getByTestId(`rack-action-adjust-${b.product.id}`).click();
+    const dialog = page.getByTestId("adjust-dialog");
+    await expect(dialog).toBeVisible();
+
+    // rack A already chosen — and the only rack offered, the empty rack B left out
+    await expect(dialog.getByTestId("rack-select")).toContainText(b.rack.code);
+    await dialog.getByTestId("rack-select").click();
+    const option = dialog.getByTestId(`rack-select-option-${b.rack.id}`);
+    await expect(option).toBeVisible();
+    await expect(dialog.locator('[data-testid^="rack-select-option-"]')).toHaveCount(1);
+    await expect(dialog.getByTestId(`rack-select-option-${other}`)).toHaveCount(0);
+    await option.click();
+
+    // the same Damaged form as from the product's page: batch #12 by its number, 1, a note
+    await dialog.getByTestId("adjust-reason-option-damaged").click();
+    const pick = dialog.getByTestId("adjust-batch");
+    await expect(pick).toBeVisible();
+    await pick.click();
+    const batchOption = dialog.getByTestId(`adjust-batch-option-${named}`);
+    await expect(batchOption).toBeVisible();
+    await batchOption.click();
+    await dialog.getByTestId("adjust-amount").fill("1");
+    await dialog.getByTestId("adjust-reason").fill(note);
+    const preview = dialog.getByTestId("adjust-delta");
+    await expect(preview.getByTestId("adjust-delta-before")).toHaveText("5");
+    await expect(preview.getByTestId("adjust-delta-total")).toHaveText("4");
+
+    const answer = page.waitForResponse((res) => res.url().endsWith("InventoryService/StockAdjust"));
+    await dialog.getByTestId("submit-adjust").click();
+    const res = await answer;
+    const done = (await res.json().catch(() => ({}))) as Adjusted;
+    expect(res.ok(), JSON.stringify(done)).toBe(true);
+    await expect(dialog).toBeHidden();
+    // the request names rack A, the row's product, batch #12 and one damaged unit
+    const sent = (res.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    expect([String(sent.rackId), String(sent.productId), sent.reasonType, String(sent.batchId), String(sent.quantity)]).toEqual([
+      b.rack.id,
+      b.product.id,
+      "STOCK_ADJUST_REASON_DAMAGED",
+      named,
+      "1",
+    ]);
+
+    // the rack page reads it again in place: the row 5 → 4, the rack's units 5 → 4
+    await expect(stock.getByTestId(`rack-stock-onhand-${b.product.id}`)).toHaveText("4");
+    await expect(page.getByTestId("rack-summary-count")).toContainText("4");
+    // …and the record is the same broken row as from the product's page: −1 off batch #12 on rack A, with the note
+    expect([await readyOf(b), await onRack(b)]).toEqual([4, 4]);
+    const newest = (await history(b))[0];
+    expect([newest?.kind, newest?.delta, String(newest?.batchId), String(newest?.rackId), newest?.reason]).toEqual([
+      "MOVEMENT_KIND_BROKEN",
+      "-1",
+      named,
+      b.rack.id,
+      note,
+    ]);
+  });
 });

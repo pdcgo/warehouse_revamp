@@ -8,7 +8,8 @@ package sellingv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
+	v11 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
+	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -325,7 +326,13 @@ type OrderDraft struct {
 	// the-panel-uploads-the-label-file, owner A, 2026-12-09). The order's own shape (Order.receipt): always present as a
 	// message, an empty `document_id` = none. The order form opened from the draft starts its File resi with it, and
 	// placing sends it as OrderCreateRequest.receipt. NOT VERIFIED, as OrderCreateRequest.receipt is not.
-	Receipt       *OrderReceipt `protobuf:"bytes,27,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	Receipt *OrderReceipt `protobuf:"bytes,27,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	// THE MARKETPLACE the app read the order on — the side panel's tab, Shopee or TikTok Shop
+	// (`order_drafts.marketplace`, selling 00063; an-extension-draft-carries-its-marketplace, owner, 2026-12-11).
+	// UNSPECIFIED = not known: a draft pushed before it (00063 filled those from their shop) or by an app that sends none.
+	// The order form opened from the draft starts its Marketplace filter with it — the draft's shop's marketplace wins
+	// when the two disagree, so a seeded shop is never cleared. Not the order's: an order's marketplace is its shop's.
+	Marketplace   v1.Marketplace `protobuf:"varint,28,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -528,6 +535,13 @@ func (x *OrderDraft) GetReceipt() *OrderReceipt {
 	return nil
 }
 
+func (x *OrderDraft) GetMarketplace() v1.Marketplace {
+	if x != nil {
+		return x.Marketplace
+	}
+	return v1.Marketplace(0)
+}
+
 type OrderDraftListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ⚠ THE SCOPE STAYS, even though the list is personal. The handler narrows to the caller's
@@ -540,7 +554,7 @@ type OrderDraftListRequest struct {
 	Filter        *OrderDraftListFilter     `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
 	Sort          *OrderDraftListFilterSort `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
 	DataRequest   []OrderDraftListDataType  `protobuf:"varint,4,rep,packed,name=data_request,json=dataRequest,proto3,enum=warehouse.selling.v1.OrderDraftListDataType" json:"data_request,omitempty"`
-	Page          *v1.CommonPagination      `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	Page          *v11.CommonPagination     `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -603,7 +617,7 @@ func (x *OrderDraftListRequest) GetDataRequest() []OrderDraftListDataType {
 	return nil
 }
 
-func (x *OrderDraftListRequest) GetPage() *v1.CommonPagination {
+func (x *OrderDraftListRequest) GetPage() *v11.CommonPagination {
 	if x != nil {
 		return x.Page
 	}
@@ -613,7 +627,15 @@ func (x *OrderDraftListRequest) GetPage() *v1.CommonPagination {
 type OrderDraftListFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Only drafts pushed by THIS app. Empty means all of them. Server-side (the list is paginated).
-	Source        string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Free text (the-drafts-list-searches-and-filters-by-shop, owner B 2026-12-11): the marketplace's order number
+	// (`external_id`), the buyer's name, phone and marketplace username, the resi (`receipt_code`) — AND the product titles
+	// on the draft's lines (`external_name`). Case-insensitive, a substring, trimmed by the handler; "" = no filter. A
+	// draft matching on several lines is listed once. The order list's search (OrderListFilter.search) without the order id,
+	// plus the username and the lines' titles the owner picked.
+	Search string `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
+	// Only drafts of THIS shop. 0 = every shop. The list's team scope still holds: a shop of another team lists nothing.
+	ShopId        uint64 `protobuf:"varint,3,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -655,9 +677,23 @@ func (x *OrderDraftListFilter) GetSource() string {
 	return ""
 }
 
+func (x *OrderDraftListFilter) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *OrderDraftListFilter) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
 type OrderDraftListFilterSort struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
-	SortType v1.CommonSortType      `protobuf:"varint,1,opt,name=sort_type,json=sortType,proto3,enum=warehouse.common.v1.CommonSortType" json:"sort_type,omitempty"`
+	SortType v11.CommonSortType     `protobuf:"varint,1,opt,name=sort_type,json=sortType,proto3,enum=warehouse.common.v1.CommonSortType" json:"sort_type,omitempty"`
 	// Types that are valid to be assigned to S:
 	//
 	//	*OrderDraftListFilterSort_General
@@ -697,11 +733,11 @@ func (*OrderDraftListFilterSort) Descriptor() ([]byte, []int) {
 	return file_warehouse_selling_v1_order_draft_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *OrderDraftListFilterSort) GetSortType() v1.CommonSortType {
+func (x *OrderDraftListFilterSort) GetSortType() v11.CommonSortType {
 	if x != nil {
 		return x.SortType
 	}
-	return v1.CommonSortType(0)
+	return v11.CommonSortType(0)
 }
 
 func (x *OrderDraftListFilterSort) GetS() isOrderDraftListFilterSort_S {
@@ -711,13 +747,13 @@ func (x *OrderDraftListFilterSort) GetS() isOrderDraftListFilterSort_S {
 	return nil
 }
 
-func (x *OrderDraftListFilterSort) GetGeneral() v1.GeneralSort {
+func (x *OrderDraftListFilterSort) GetGeneral() v11.GeneralSort {
 	if x != nil {
 		if x, ok := x.S.(*OrderDraftListFilterSort_General); ok {
 			return x.General
 		}
 	}
-	return v1.GeneralSort(0)
+	return v11.GeneralSort(0)
 }
 
 func (x *OrderDraftListFilterSort) GetOrderDraft() OrderDraftRowSort {
@@ -734,7 +770,7 @@ type isOrderDraftListFilterSort_S interface {
 }
 
 type OrderDraftListFilterSort_General struct {
-	General v1.GeneralSort `protobuf:"varint,2,opt,name=general,proto3,enum=warehouse.common.v1.GeneralSort,oneof"`
+	General v11.GeneralSort `protobuf:"varint,2,opt,name=general,proto3,enum=warehouse.common.v1.GeneralSort,oneof"`
 }
 
 type OrderDraftListFilterSort_OrderDraft struct {
@@ -839,7 +875,7 @@ func (x *OrderDraftListResponseItem) GetD() isOrderDraftListResponseItem_D {
 	return nil
 }
 
-func (x *OrderDraftListResponseItem) GetGeneral() *v1.GeneralMapItem {
+func (x *OrderDraftListResponseItem) GetGeneral() *v11.GeneralMapItem {
 	if x != nil {
 		if x, ok := x.D.(*OrderDraftListResponseItem_General); ok {
 			return x.General
@@ -862,7 +898,7 @@ type isOrderDraftListResponseItem_D interface {
 }
 
 type OrderDraftListResponseItem_General struct {
-	General *v1.GeneralMapItem `protobuf:"bytes,1,opt,name=general,proto3,oneof"`
+	General *v11.GeneralMapItem `protobuf:"bytes,1,opt,name=general,proto3,oneof"`
 }
 
 type OrderDraftListResponseItem_OrderDraft struct {
@@ -877,7 +913,7 @@ type OrderDraftListResponse struct {
 	state    protoimpl.MessageState        `protogen:"open.v1"`
 	Items    []*OrderDraftListResponseItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	Ids      []uint64                      `protobuf:"varint,2,rep,packed,name=ids,proto3" json:"ids,omitempty"`
-	PageInfo *v1.PageInfo                  `protobuf:"bytes,3,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	PageInfo *v11.PageInfo                 `protobuf:"bytes,3,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
 	// How many drafts of the WHOLE filtered set (every page, not this one) have nothing left before Create — the
 	// list's own readiness rule (the frontend's draftGaps, the-drafts-list-counts-no-mapping): a shop, a warehouse, a
 	// customer, an address line, a courier, at least one line, an order date, a sell price, and not a `manual` draft (its
@@ -932,7 +968,7 @@ func (x *OrderDraftListResponse) GetIds() []uint64 {
 	return nil
 }
 
-func (x *OrderDraftListResponse) GetPageInfo() *v1.PageInfo {
+func (x *OrderDraftListResponse) GetPageInfo() *v11.PageInfo {
 	if x != nil {
 		return x.PageInfo
 	}
@@ -1561,7 +1597,13 @@ type OrderDraftPushRequest struct {
 	// draft's file as it is (a new draft starts with none), so a push that sends no file never wipes one; SET writes it,
 	// an empty `document_id` removing the file and its two labels — unless a person attached or removed one through
 	// OrderDraftUpdate, which the push leaves alone.
-	Receipt       *OrderReceipt `protobuf:"bytes,18,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	Receipt *OrderReceipt `protobuf:"bytes,18,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	// THE MARKETPLACE the app read the order on (an-extension-draft-carries-its-marketplace, owner, 2026-12-11) — the side
+	// panel sends SHOPEE on a Shopee tab and TIKTOK on a TikTok Shop tab. UNSPECIFIED = not sent: a new draft then has
+	// none, and a re-push leaves the draft's as it is (the resi's presence rule). Sent → written, on a new draft and on a
+	// re-push alike. ⚠ It is the tab's fact, not a person's edit: never marked touched, and OrderDraftUpdate does not take
+	// it — so no person's value exists for the push to yield to.
+	Marketplace   v1.Marketplace `protobuf:"varint,19,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1706,6 +1748,13 @@ func (x *OrderDraftPushRequest) GetReceipt() *OrderReceipt {
 		return x.Receipt
 	}
 	return nil
+}
+
+func (x *OrderDraftPushRequest) GetMarketplace() v1.Marketplace {
+	if x != nil {
+		return x.Marketplace
+	}
+	return v1.Marketplace(0)
 }
 
 type OrderDraftPushResponse struct {
@@ -2176,7 +2225,7 @@ var File_warehouse_selling_v1_order_draft_proto protoreflect.FileDescriptor
 
 const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\n" +
-	"&warehouse/selling/v1/order_draft.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a!warehouse/role_base/v1/role.proto\x1a warehouse/selling/v1/order.proto\"\xc9\x01\n" +
+	"&warehouse/selling/v1/order_draft.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\x1a warehouse/selling/v1/order.proto\"\xc9\x01\n" +
 	"\x0eOrderDraftItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12+\n" +
 	"\fexternal_sku\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\vexternalSku\x12-\n" +
@@ -2184,7 +2233,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\bquantity\x18\x05 \x01(\rR\bquantity\x12\x1d\n" +
 	"\n" +
 	"unit_price\x18\x06 \x01(\x01R\tunitPriceJ\x04\b\x04\x10\x05R\n" +
-	"product_id\"\xb8\b\n" +
+	"product_id\"\x81\t\n" +
 	"\n" +
 	"OrderDraft\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
@@ -2214,16 +2263,19 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\vis_override\x18\x19 \x01(\bR\n" +
 	"isOverride\x12!\n" +
 	"\freceipt_code\x18\x1a \x01(\tR\vreceiptCode\x12<\n" +
-	"\areceipt\x18\x1b \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceiptJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x12\x10\x13R\rshipping_codeR\rshipping_costR\x13unmapped_item_count\"\xe6\x02\n" +
+	"\areceipt\x18\x1b \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt\x12G\n" +
+	"\vmarketplace\x18\x1c \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceR\vmarketplaceJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x12\x10\x13R\rshipping_codeR\rshipping_costR\x13unmapped_item_count\"\xe6\x02\n" +
 	"\x15OrderDraftListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12B\n" +
 	"\x06filter\x18\x02 \x01(\v2*.warehouse.selling.v1.OrderDraftListFilterR\x06filter\x12B\n" +
 	"\x04sort\x18\x03 \x01(\v2..warehouse.selling.v1.OrderDraftListFilterSortR\x04sort\x12O\n" +
 	"\fdata_request\x18\x04 \x03(\x0e2,.warehouse.selling.v1.OrderDraftListDataTypeR\vdataRequest\x12A\n" +
 	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"7\n" +
+	"\x05\x01\x02\x03\x04\x05\"q\n" +
 	"\x14OrderDraftListFilter\x12\x1f\n" +
-	"\x06source\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18@R\x06source\"\xeb\x01\n" +
+	"\x06source\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18@R\x06source\x12\x1f\n" +
+	"\x06search\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\x12\x17\n" +
+	"\ashop_id\x18\x03 \x01(\x04R\x06shopId\"\xeb\x01\n" +
 	"\x18OrderDraftListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12J\n" +
@@ -2298,7 +2350,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10dR\bdraftIds:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05\"4\n" +
 	"\x18OrderDraftDeleteResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\rR\adeleted\"\x84\a\n" +
+	"\adeleted\x18\x01 \x01(\rR\adeleted\"\xd7\a\n" +
 	"\x15OrderDraftPushRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12!\n" +
 	"\x06source\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x06source\x12+\n" +
@@ -2317,7 +2369,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x0eplatform_total\x18\x0f \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\rplatformTotal\x12.\n" +
 	"\x13shipment_channel_id\x18\x10 \x01(\x04R\x11shipmentChannelId\x12/\n" +
 	"\freceipt_code\x18\x11 \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vreceiptCode\x88\x01\x01\x12<\n" +
-	"\areceipt\x18\x12 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt:\v\x92\xb5\x18\a\n" +
+	"\areceipt\x18\x12 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt\x12Q\n" +
+	"\vmarketplace\x18\x13 \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\b\xbaH\x05\x82\x01\x02\x10\x01R\vmarketplace:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05B\x0f\n" +
 	"\r_receipt_codeJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
@@ -2422,66 +2475,69 @@ var file_warehouse_selling_v1_order_draft_proto_goTypes = []any{
 	nil,                                          // 30: warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry
 	(*OrderAddress)(nil),                         // 31: warehouse.selling.v1.OrderAddress
 	(*OrderReceipt)(nil),                         // 32: warehouse.selling.v1.OrderReceipt
-	(*v1.CommonPagination)(nil),                  // 33: warehouse.common.v1.CommonPagination
-	(v1.CommonSortType)(0),                       // 34: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),                          // 35: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),                    // 36: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                          // 37: warehouse.common.v1.PageInfo
+	(v1.Marketplace)(0),                          // 33: warehouse.marketplace.v1.Marketplace
+	(*v11.CommonPagination)(nil),                 // 34: warehouse.common.v1.CommonPagination
+	(v11.CommonSortType)(0),                      // 35: warehouse.common.v1.CommonSortType
+	(v11.GeneralSort)(0),                         // 36: warehouse.common.v1.GeneralSort
+	(*v11.GeneralMapItem)(nil),                   // 37: warehouse.common.v1.GeneralMapItem
+	(*v11.PageInfo)(nil),                         // 38: warehouse.common.v1.PageInfo
 }
 var file_warehouse_selling_v1_order_draft_proto_depIdxs = []int32{
 	31, // 0: warehouse.selling.v1.OrderDraft.address:type_name -> warehouse.selling.v1.OrderAddress
 	3,  // 1: warehouse.selling.v1.OrderDraft.items:type_name -> warehouse.selling.v1.OrderDraftItem
 	31, // 2: warehouse.selling.v1.OrderDraft.region_match:type_name -> warehouse.selling.v1.OrderAddress
 	32, // 3: warehouse.selling.v1.OrderDraft.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	6,  // 4: warehouse.selling.v1.OrderDraftListRequest.filter:type_name -> warehouse.selling.v1.OrderDraftListFilter
-	7,  // 5: warehouse.selling.v1.OrderDraftListRequest.sort:type_name -> warehouse.selling.v1.OrderDraftListFilterSort
-	0,  // 6: warehouse.selling.v1.OrderDraftListRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftListDataType
-	33, // 7: warehouse.selling.v1.OrderDraftListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	34, // 8: warehouse.selling.v1.OrderDraftListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	35, // 9: warehouse.selling.v1.OrderDraftListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	1,  // 10: warehouse.selling.v1.OrderDraftListFilterSort.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowSort
-	28, // 11: warehouse.selling.v1.OrderDraftRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry
-	36, // 12: warehouse.selling.v1.OrderDraftListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	8,  // 13: warehouse.selling.v1.OrderDraftListResponseItem.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowMapItem
-	9,  // 14: warehouse.selling.v1.OrderDraftListResponse.items:type_name -> warehouse.selling.v1.OrderDraftListResponseItem
-	37, // 15: warehouse.selling.v1.OrderDraftListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	4,  // 16: warehouse.selling.v1.OrderDraftDetailResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
-	13, // 17: warehouse.selling.v1.OrderDraftLines.lines:type_name -> warehouse.selling.v1.OrderDraftLineEdit
-	31, // 18: warehouse.selling.v1.OrderDraftUpdateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
-	14, // 19: warehouse.selling.v1.OrderDraftUpdateRequest.items:type_name -> warehouse.selling.v1.OrderDraftLines
-	32, // 20: warehouse.selling.v1.OrderDraftUpdateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	4,  // 21: warehouse.selling.v1.OrderDraftUpdateResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
-	31, // 22: warehouse.selling.v1.OrderDraftPushRequest.address:type_name -> warehouse.selling.v1.OrderAddress
-	3,  // 23: warehouse.selling.v1.OrderDraftPushRequest.items:type_name -> warehouse.selling.v1.OrderDraftItem
-	32, // 24: warehouse.selling.v1.OrderDraftPushRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	4,  // 25: warehouse.selling.v1.OrderDraftPushResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
-	21, // 26: warehouse.selling.v1.OrderDraftByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsFilter
-	2,  // 27: warehouse.selling.v1.OrderDraftByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsDataType
-	32, // 28: warehouse.selling.v1.OrderDraftRefItem.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	29, // 29: warehouse.selling.v1.OrderDraftRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry
-	24, // 30: warehouse.selling.v1.OrderDraftByExternalRefsResponseItem.draft_ref:type_name -> warehouse.selling.v1.OrderDraftRefMapItem
-	25, // 31: warehouse.selling.v1.OrderDraftByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseItem
-	30, // 32: warehouse.selling.v1.OrderDraftByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry
-	4,  // 33: warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraft
-	23, // 34: warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraftRefItem
-	26, // 35: warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseList
-	19, // 36: warehouse.selling.v1.OrderDraftService.OrderDraftPush:input_type -> warehouse.selling.v1.OrderDraftPushRequest
-	5,  // 37: warehouse.selling.v1.OrderDraftService.OrderDraftList:input_type -> warehouse.selling.v1.OrderDraftListRequest
-	11, // 38: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:input_type -> warehouse.selling.v1.OrderDraftDetailRequest
-	15, // 39: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:input_type -> warehouse.selling.v1.OrderDraftUpdateRequest
-	17, // 40: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:input_type -> warehouse.selling.v1.OrderDraftDeleteRequest
-	22, // 41: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:input_type -> warehouse.selling.v1.OrderDraftByExternalRefsRequest
-	20, // 42: warehouse.selling.v1.OrderDraftService.OrderDraftPush:output_type -> warehouse.selling.v1.OrderDraftPushResponse
-	10, // 43: warehouse.selling.v1.OrderDraftService.OrderDraftList:output_type -> warehouse.selling.v1.OrderDraftListResponse
-	12, // 44: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:output_type -> warehouse.selling.v1.OrderDraftDetailResponse
-	16, // 45: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:output_type -> warehouse.selling.v1.OrderDraftUpdateResponse
-	18, // 46: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:output_type -> warehouse.selling.v1.OrderDraftDeleteResponse
-	27, // 47: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:output_type -> warehouse.selling.v1.OrderDraftByExternalRefsResponse
-	42, // [42:48] is the sub-list for method output_type
-	36, // [36:42] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	33, // 4: warehouse.selling.v1.OrderDraft.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	6,  // 5: warehouse.selling.v1.OrderDraftListRequest.filter:type_name -> warehouse.selling.v1.OrderDraftListFilter
+	7,  // 6: warehouse.selling.v1.OrderDraftListRequest.sort:type_name -> warehouse.selling.v1.OrderDraftListFilterSort
+	0,  // 7: warehouse.selling.v1.OrderDraftListRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftListDataType
+	34, // 8: warehouse.selling.v1.OrderDraftListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	35, // 9: warehouse.selling.v1.OrderDraftListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	36, // 10: warehouse.selling.v1.OrderDraftListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	1,  // 11: warehouse.selling.v1.OrderDraftListFilterSort.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowSort
+	28, // 12: warehouse.selling.v1.OrderDraftRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry
+	37, // 13: warehouse.selling.v1.OrderDraftListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	8,  // 14: warehouse.selling.v1.OrderDraftListResponseItem.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowMapItem
+	9,  // 15: warehouse.selling.v1.OrderDraftListResponse.items:type_name -> warehouse.selling.v1.OrderDraftListResponseItem
+	38, // 16: warehouse.selling.v1.OrderDraftListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	4,  // 17: warehouse.selling.v1.OrderDraftDetailResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
+	13, // 18: warehouse.selling.v1.OrderDraftLines.lines:type_name -> warehouse.selling.v1.OrderDraftLineEdit
+	31, // 19: warehouse.selling.v1.OrderDraftUpdateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
+	14, // 20: warehouse.selling.v1.OrderDraftUpdateRequest.items:type_name -> warehouse.selling.v1.OrderDraftLines
+	32, // 21: warehouse.selling.v1.OrderDraftUpdateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	4,  // 22: warehouse.selling.v1.OrderDraftUpdateResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
+	31, // 23: warehouse.selling.v1.OrderDraftPushRequest.address:type_name -> warehouse.selling.v1.OrderAddress
+	3,  // 24: warehouse.selling.v1.OrderDraftPushRequest.items:type_name -> warehouse.selling.v1.OrderDraftItem
+	32, // 25: warehouse.selling.v1.OrderDraftPushRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	33, // 26: warehouse.selling.v1.OrderDraftPushRequest.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	4,  // 27: warehouse.selling.v1.OrderDraftPushResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
+	21, // 28: warehouse.selling.v1.OrderDraftByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsFilter
+	2,  // 29: warehouse.selling.v1.OrderDraftByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsDataType
+	32, // 30: warehouse.selling.v1.OrderDraftRefItem.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	29, // 31: warehouse.selling.v1.OrderDraftRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry
+	24, // 32: warehouse.selling.v1.OrderDraftByExternalRefsResponseItem.draft_ref:type_name -> warehouse.selling.v1.OrderDraftRefMapItem
+	25, // 33: warehouse.selling.v1.OrderDraftByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseItem
+	30, // 34: warehouse.selling.v1.OrderDraftByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry
+	4,  // 35: warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraft
+	23, // 36: warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraftRefItem
+	26, // 37: warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseList
+	19, // 38: warehouse.selling.v1.OrderDraftService.OrderDraftPush:input_type -> warehouse.selling.v1.OrderDraftPushRequest
+	5,  // 39: warehouse.selling.v1.OrderDraftService.OrderDraftList:input_type -> warehouse.selling.v1.OrderDraftListRequest
+	11, // 40: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:input_type -> warehouse.selling.v1.OrderDraftDetailRequest
+	15, // 41: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:input_type -> warehouse.selling.v1.OrderDraftUpdateRequest
+	17, // 42: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:input_type -> warehouse.selling.v1.OrderDraftDeleteRequest
+	22, // 43: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:input_type -> warehouse.selling.v1.OrderDraftByExternalRefsRequest
+	20, // 44: warehouse.selling.v1.OrderDraftService.OrderDraftPush:output_type -> warehouse.selling.v1.OrderDraftPushResponse
+	10, // 45: warehouse.selling.v1.OrderDraftService.OrderDraftList:output_type -> warehouse.selling.v1.OrderDraftListResponse
+	12, // 46: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:output_type -> warehouse.selling.v1.OrderDraftDetailResponse
+	16, // 47: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:output_type -> warehouse.selling.v1.OrderDraftUpdateResponse
+	18, // 48: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:output_type -> warehouse.selling.v1.OrderDraftDeleteResponse
+	27, // 49: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:output_type -> warehouse.selling.v1.OrderDraftByExternalRefsResponse
+	44, // [44:50] is the sub-list for method output_type
+	38, // [38:44] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_selling_v1_order_draft_proto_init() }

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, UNKNOWN, loaded } from "./kit";
 
@@ -117,14 +118,13 @@ export const AnItemOpensItsDialogNotTheAccount: Story = {
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
     await userEvent.click(within(dialog).getAllByRole("heading")[0]!);
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(dialog);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await expect(canvas.queryByTestId("at-account-detail")).toBeNull();
 
     // A click on a button of the row is the button's, not the row's.
     await userEvent.click(within(row).getByTestId(`account-reconcile-button-${id}`));
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeVisible(), { timeout: 5000 });
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(await screen.findByRole("dialog"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await expect(canvas.queryByTestId("at-account-detail")).toBeNull();
   },
@@ -175,8 +175,7 @@ export const ArchiveIsLiveAtZero: Story = {
 
     await userEvent.click(archive);
     const confirm = await screen.findByTestId("confirm-action");
-    await waitFor(() => expect(confirm).toBeVisible(), { timeout: 5000 });
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(confirm);
     await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull());
     await expect(canvas.queryByTestId("at-account-detail")).toBeNull();
   },

@@ -18,7 +18,8 @@ const appGetColumns = appListColumns + `, apps.usage`
 //
 // WHO SEES IT is exactly AppList's rule, from the SAME code: viewOf decides the view by the scoped team's type (a
 // monitor refused) and view.apps narrows the query — the one SQL fragment the list reads — so Root in the root team sees
-// every app and anyone else only an app ticked for the scoped team's type that has a version. An app the view does not
+// every app and anyone else only an app ticked for the scoped team's type that has a version, or a built-in connector
+// ticked for it (the-mcp-is-a-built-in-app). An app the view does not
 // show answers NOT_FOUND, never PERMISSION_DENIED: a hidden app's existence does not leak. One query for the app and
 // its newest version (the list's LEFT JOIN), one names ask.
 func (s *Service) AppGet(

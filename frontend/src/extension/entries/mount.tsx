@@ -1,14 +1,16 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ChakraProvider } from "@chakra-ui/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 import { AuthProvider } from "../../features/auth/AuthContext";
 import i18n from "../../i18n/config";
 import { queryClient } from "../../api/queryClient";
 import { Toaster } from "../../components/feedback/Toaster";
+import type { ExtensionPageName } from "../../telemetry/page";
+import { followExtensionPath, startExtensionTelemetry } from "../../telemetry/start";
 import { system } from "../../theme";
 import { addExtensionText } from "../i18n";
 
@@ -23,20 +25,41 @@ import { addExtensionText } from "../i18n";
 //
 // A MemoryRouter, not the app's browser router: an extension page has no web address, and only the reused login
 // page needs a router (useNavigate / <Navigate>).
-export function mountExtensionPage(page: ReactNode): void {
+//
+// TRACED as the web app is (the-browser-records-and-exports-its-own-spans — the decision's browser row is "the web app
+// and the extension"): the page opened is a visit, `/popup` or `/sidepanel` (its MemoryRouter path after the name, when
+// that path ever leaves `/`), its calls, clicks and browser errors in it, filed under `app_extension`. The extension's
+// two other transports (the service worker's Seller Centre reads, San Remote's hub link) reach no server of ours and
+// carry nothing.
+export function mountExtensionPage(page: ReactNode, name: ExtensionPageName): void {
   addExtensionText(i18n);
   document.documentElement.lang = i18n.language;
+  startExtensionTelemetry(name);
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ChakraProvider value={system}>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <MemoryRouter>{page}</MemoryRouter>
+            <MemoryRouter>
+              <FollowPath name={name} />
+              {page}
+            </MemoryRouter>
             <Toaster />
           </AuthProvider>
         </QueryClientProvider>
       </ChakraProvider>
     </StrictMode>,
   );
+}
+
+/** Tells the tracing where the page's MemoryRouter is — a new path is a new visit. Draws nothing. */
+function FollowPath({ name }: { name: ExtensionPageName }) {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    followExtensionPath(name, pathname);
+  }, [name, pathname]);
+
+  return null;
 }

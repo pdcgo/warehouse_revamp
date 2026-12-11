@@ -298,9 +298,13 @@ func (x *Notification) GetOtherTeamName() string {
 
 // NotificationList pages the team's notifications, NEWEST FIRST — by when the act happened, then the newest written.
 type NotificationListRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	Page          *v1.CommonPagination   `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	Page   *v1.CommonPagination   `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	// Only the items the CALLER has not read — the Notifikasi page's *Belum dibaca* chip
+	// (notifications-open-from-a-menu-item-and-their-page). The page and its total count those alone; a caller who is not
+	// a member of the team reads every item as read, so gets none.
+	UnreadOnly    bool `protobuf:"varint,3,opt,name=unread_only,json=unreadOnly,proto3" json:"unread_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -347,6 +351,13 @@ func (x *NotificationListRequest) GetPage() *v1.CommonPagination {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *NotificationListRequest) GetUnreadOnly() bool {
+	if x != nil {
+		return x.UnreadOnly
+	}
+	return false
 }
 
 type NotificationListResponse struct {
@@ -1085,10 +1096,12 @@ const file_warehouse_notification_v1_notification_proto_rawDesc = "" +
 	"\ractor_team_id\x18\x06 \x01(\x04R\vactorTeamId\x12&\n" +
 	"\x0factor_team_name\x18\a \x01(\tR\ractorTeamName\x12\"\n" +
 	"\rother_team_id\x18\b \x01(\x04R\votherTeamId\x12&\n" +
-	"\x0fother_team_name\x18\t \x01(\tR\rotherTeamName\"\x92\x01\n" +
+	"\x0fother_team_name\x18\t \x01(\tR\rotherTeamName\"\xb3\x01\n" +
 	"\x17NotificationListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12A\n" +
-	"\x04page\x18\x02 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
+	"\x04page\x18\x02 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page\x12\x1f\n" +
+	"\vunread_only\x18\x03 \x01(\bR\n" +
+	"unreadOnly:\x0e\x92\xb5\x18\n" +
 	"\n" +
 	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x95\x01\n" +
 	"\x18NotificationListResponse\x12=\n" +

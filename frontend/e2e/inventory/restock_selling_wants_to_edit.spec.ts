@@ -34,8 +34,9 @@ import { pickTeam } from "../shared/pickers";
 // nothing (out of the old, into the new, on the edit day). A key whose figures net to nothing is no row at all, so a
 // "nothing" read waits for the headline to answer (it reads "—" until the answer is in) before it trusts an empty table.
 test.describe("selling:all wants to edit a restock", () => {
-  // 180 s, not 120: the finance metric read below may poll up to 65 s on a loaded run (see financeRestock).
-  test.describe.configure({ timeout: 180_000 });
+  // 720 s, not 120: on a loaded run the finance metric read below may poll up to 245 s (twice in one test) and each Restock-this-week read
+  // up to 65 s (see financeRestock and orderedIs) — they only take that long while an event is late.
+  test.describe.configure({ timeout: 720_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
@@ -277,14 +278,20 @@ test.describe("selling:all wants to edit a restock", () => {
   }
 
   // Analytic › Finance › Account changes, by account, filtered to the one account: its Restock figure this week. Re-read
-  // until the posting lands — up to 60 s: the figure is folded from an EVENT, and in full run 20261209-171914 (6 workers
+  // until the posting lands — up to 90 s: the figure is folded from an EVENT, and in full run 20261209-171914 (6 workers
   // on the e2e PC, w1 b5 2151 s against 1711 s alone) it had not landed after 35 s — nine reads, each page answered in
-  // ~1.5 s, no restock cell for the account — while the same test passed alone (runs/20261209-183751) in ~8 s.
+  // ~1.5 s, no restock cell for the account — while the same test passed alone (runs/20261209-183751) in ~8 s. Raised
+  // 60 → 90 s after full run 20261211-031038 (w1 b4 2685 s): not landed after 65 s for 4 tests, all passed alone
+  // (runs/20261211-042846). Raised 90 → 150 s after full run 20261211-134247 (w1 b5 2525 s): selling:admin's change
+  // product not landed after 95 s, passed alone (runs/20261211-150340). Raised 150 → 240 s after full run
+  // 20261211-155121 (w3 b5 2942 s, the spec 2430 s against 522 s alone): three tests not landed after 150 s — each
+  // re-read answered MetricData in ~5–10 ms with no restock cell, the PC's Pub/Sub emulator busy — passed alone
+  // (runs/20261211-172736).
   async function financeRestock(page: Page, accountId: string, expected: string | RegExp) {
     await expect(async () => {
       await page.goto(`/analytic?g=account&m=metrics/financial_accounts&r=7d&acc=${accountId}`);
       await expect(page.getByTestId(`analytic-cell-${accountId}-restock`)).toHaveText(expected, { timeout: 2_000 });
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 240_000 });
   }
 
   // The restock's Riwayat: its ONE edit row, and under it the change line `change` (`warehouse`, `note`, `line-<id>`, …)
@@ -434,7 +441,7 @@ test.describe("selling:all wants to edit a restock", () => {
             await expect.soft(async () => historySays(page, account, `Restock #${id} edited`)).toPass({ timeout: 35_000 });
           });
           await test.step("then: edit recorded in finance analytic metric", async () => {
-            await expect.soft(async () => financeRestock(page, account, out(total))).toPass({ timeout: 65_000 });
+            await expect.soft(async () => financeRestock(page, account, out(total))).toPass({ timeout: 245_000 });
           });
         };
 
@@ -537,8 +544,8 @@ test.describe("selling:all wants to edit a restock", () => {
             });
             // The old account's week nets back to nothing (paid, then given back); the new one carries the payment.
             await test.step("then: move recorded in finance analytic metric", async () => {
-              await expect.soft(async () => financeRestock(page, account, /^(Rp 0|—)$/)).toPass({ timeout: 65_000 });
-              await expect.soft(async () => financeRestock(page, newAccount, out(100_000))).toPass({ timeout: 65_000 });
+              await expect.soft(async () => financeRestock(page, account, /^(Rp 0|—)$/)).toPass({ timeout: 245_000 });
+              await expect.soft(async () => financeRestock(page, newAccount, out(100_000))).toPass({ timeout: 245_000 });
             });
             break;
 
@@ -593,13 +600,13 @@ test.describe("selling:all wants to edit a restock", () => {
         if (c.metric) {
           await test.step("then: restock analytic metric adjusted", async () => {
             if (c.key === "wh") {
-              await expect.soft(async () => orderedIs(page, "warehouse", pid, ground.w2, 10, 100_000)).toPass({ timeout: 35_000 });
-              await expect.soft(async () => orderedIs(page, "warehouse", pid, ground.w1, 0, 0, 10)).toPass({ timeout: 35_000 });
+              await expect.soft(async () => orderedIs(page, "warehouse", pid, ground.w2, 10, 100_000)).toPass({ timeout: 65_000 });
+              await expect.soft(async () => orderedIs(page, "warehouse", pid, ground.w1, 0, 0, 10)).toPass({ timeout: 65_000 });
               return;
             }
             for (const { line, count, value } of ADJUSTED[c.key]) {
               const lid = ground.products[code(r.key, c.key, line)];
-              await expect.soft(async () => orderedIs(page, "product", lid, lid, count, value)).toPass({ timeout: 35_000 });
+              await expect.soft(async () => orderedIs(page, "product", lid, lid, count, value)).toPass({ timeout: 65_000 });
             }
           });
         }
@@ -686,7 +693,8 @@ test.describe("selling:all wants to edit a restock", () => {
 
   // Restock this week, `group` rows, filtered to one product: the headline (the filtered whole — "—" until the answer is
   // in, so reading it first proves the table below is the answer's) and `key`'s row. A key netting to nothing is no row
-  // (or, were it drawn, a 0). Re-read until it lands.
+  // (or, were it drawn, a 0). Re-read until it lands — up to 60 s: folded from an event too, and in full run
+  // 20261211-031038 (w1 b4 2685 s) two reads ran out at 30 s while the test passed alone (runs/20261211-042846).
   async function orderedIs(page: Page, group: string, productId: string, key: string, count: number, value: number, whole = count) {
     await expect(async () => {
       await page.goto(`/analytic?g=${group}&m=${RESTOCK}&r=7d&product=${productId}`);
@@ -698,6 +706,6 @@ test.describe("selling:all wants to edit a restock", () => {
       }
       await expect(units).toHaveText(String(count));
       await expect(page.getByTestId(`analytic-cell-${key}-ordered_value`)).toHaveText(rupiah(value));
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ timeout: 60_000 });
   }
 });

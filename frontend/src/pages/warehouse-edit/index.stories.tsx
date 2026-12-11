@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { marker, routedPage } from "../../../.storybook/pageStory";
+import { inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { teamClient, warehouseInfoClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
 import { TeamUpdateResponseSchema } from "../../gen/warehouse/team/v1/team_pb";
@@ -141,10 +141,15 @@ async function retype(field: HTMLElement, text: string) {
 
 // ── The states worth looking at ─────────────────────────────────────────────────────────────────
 
-/** Gudang Pusat as stored: its name, its address, its holiday. */
+/**
+ * Gudang Pusat as stored: its name, its address, its holiday. The browser tab reads the page's heading and the
+ * warehouse's name (the-browser-tab-names-the-page-and-its-record).
+ */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
+    await tabTitleIs("Edit Warehouse Gudang Pusat · PDC Warehouse");
   },
 };
 

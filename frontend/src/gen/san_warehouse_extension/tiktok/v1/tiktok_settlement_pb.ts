@@ -3,47 +3,55 @@
 /* eslint-disable */
 
 // The settlement half of san_warehouse_extension.tiktok.v1 — the same contract the San Warehouse Extension's SERVICE
-// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/ and why it is a skeleton): never
-// mounted on the application server, its Go stubs generated with every other proto and used by nothing.
+// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/): never mounted on the application
+// server, its Go stubs generated with every other proto and used by nothing.
+//
+// What it reads is step 5's probe (the-panel-also-reads-tiktok-shop, its 🔄 *Step 5's probe*,
+// docs/technical/frontend/san_warehouse_extension_decision.md): Seller Center's *Transaksi* page
+// (`/finance/transactions`, *Keuangan ▸ Transaksi*) — its two tabs *Selesai* and *Untuk Dibayar* — through the page's own
+// `GET /api/v1/pay/statement/order/list`, and a row's *Lihat detailnya* through
+// `GET /api/v1/pay/statement/transaction/detail`, read in the owner's signed-in Seller Center (keys, types, enums and
+// the page's fixed labels only).
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file san_warehouse_extension/tiktok/v1/tiktok_settlement.proto.
  */
 export const file_san_warehouse_extension_tiktok_v1_tiktok_settlement: GenFile = /*@__PURE__*/
-  fileDesc("CjlzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi90aWt0b2svdjEvdGlrdG9rX3NldHRsZW1lbnQucHJvdG8SIXNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MSLZAQocRXh0cmFjdFNldHRsZW1lbnRMaXN0UmVxdWVzdBIXCgpzdGFydF9kYXRlGAEgASgJSACIAQESFQoIZW5kX2RhdGUYAiABKAlIAYgBARJECgRmbG93GAMgASgOMjEuc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLlNldHRsZW1lbnRGbG93SAKIAQESEwoGY3Vyc29yGAQgASgJSAOIAQFCDQoLX3N0YXJ0X2RhdGVCCwoJX2VuZF9kYXRlQgcKBV9mbG93QgkKB19jdXJzb3IikwEKHUV4dHJhY3RTZXR0bGVtZW50TGlzdFJlc3BvbnNlEkgKC3NldHRsZW1lbnRzGAEgAygLMjMuc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLlRpa3Rva1NldHRsZW1lbnQSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiKgoQVGlrdG9rU2V0dGxlbWVudBIWCg50cmFuc2FjdGlvbl9pZBgBIAEoCSpiCg5TZXR0bGVtZW50RmxvdxIfChtTRVRUTEVNRU5UX0ZMT1dfVU5TUEVDSUZJRUQQABIWChJTRVRUTEVNRU5UX0ZMT1dfSU4QARIXChNTRVRUTEVNRU5UX0ZMT1dfT1VUEAIytgEKF1Rpa3Rva1NldHRsZW1lbnRTZXJ2aWNlEpoBChVFeHRyYWN0U2V0dGxlbWVudExpc3QSPy5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuRXh0cmFjdFNldHRsZW1lbnRMaXN0UmVxdWVzdBpALnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5FeHRyYWN0U2V0dGxlbWVudExpc3RSZXNwb25zZUJaWlhnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vc2FuX3dhcmVob3VzZV9leHRlbnNpb24vdGlrdG9rL3YxO3Rpa3Rva3YxYgZwcm90bzM");
+  fileDesc("CjlzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi90aWt0b2svdjEvdGlrdG9rX3NldHRsZW1lbnQucHJvdG8SIXNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MSLfAQocRXh0cmFjdFNldHRsZW1lbnRMaXN0UmVxdWVzdBJICgZzdGF0dXMYASABKA4yMy5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuU2V0dGxlbWVudFN0YXR1c0gAiAEBEhcKCnN0YXJ0X2RhdGUYAiABKAlIAYgBARIVCghlbmRfZGF0ZRgDIAEoCUgCiAEBEhMKBmN1cnNvchgEIAEoCUgDiAEBQgkKB19zdGF0dXNCDQoLX3N0YXJ0X2RhdGVCCwoJX2VuZF9kYXRlQgkKB19jdXJzb3IisQEKHUV4dHJhY3RTZXR0bGVtZW50TGlzdFJlc3BvbnNlEkgKC3NldHRsZW1lbnRzGAEgAygLMjMuc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLlRpa3Rva1NldHRsZW1lbnQSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARISCgV0b3RhbBgDIAEoDUgBiAEBQg4KDF9uZXh0X2N1cnNvckIICgZfdG90YWwi3AQKEFRpa3Rva1NldHRsZW1lbnQSFgoOdHJhbnNhY3Rpb25faWQYASABKAkSGQoMcmVmZXJlbmNlX2lkGAIgASgJSACIAQESFQoIb3JkZXJfaWQYAyABKAlIAYgBARISCgp0cmFkZV90eXBlGAQgASgFEhsKDm90aGVyX2ZlZV90eXBlGAUgASgFSAKIAQESDQoFbGFiZWwYBiABKAkSGwoOb3RoZXJfZmVlX3RleHQYByABKAlIA4gBARJDCgZzdGF0dXMYCCABKA4yMy5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuU2V0dGxlbWVudFN0YXR1cxITCgZhbW91bnQYCSABKAFIBIgBARIUCgdlYXJuaW5nGAogASgBSAWIAQESEQoEZmVlcxgLIAEoAUgGiAEBEhYKCXBsYWNlZF9hdBgMIAEoA0gHiAEBEhcKCnNldHRsZWRfYXQYDSABKANICIgBARIgChNlc3RpbWF0ZWRfc2V0dGxlX2F0GA4gASgDSAmIAQESHQoQdG9fc2V0dGxlX3JlYXNvbhgPIAEoBUgKiAEBQg8KDV9yZWZlcmVuY2VfaWRCCwoJX29yZGVyX2lkQhEKD19vdGhlcl9mZWVfdHlwZUIRCg9fb3RoZXJfZmVlX3RleHRCCQoHX2Ftb3VudEIKCghfZWFybmluZ0IHCgVfZmVlc0IMCgpfcGxhY2VkX2F0Qg0KC19zZXR0bGVkX2F0QhYKFF9lc3RpbWF0ZWRfc2V0dGxlX2F0QhMKEV90b19zZXR0bGVfcmVhc29uIkcKHkV4dHJhY3RTZXR0bGVtZW50RGV0YWlsUmVxdWVzdBIlCgNpZHMYASADKAlCGLpIFZIBEggBEBQiDHIKMgheWzAtOV0rJCJtCh9FeHRyYWN0U2V0dGxlbWVudERldGFpbFJlc3BvbnNlEkoKB2RldGFpbHMYASADKAsyOS5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuVGlrdG9rU2V0dGxlbWVudERldGFpbCJOChZUaWt0b2tTZXR0bGVtZW50RGV0YWlsEhYKDnRyYW5zYWN0aW9uX2lkGAEgASgJEhwKFGFmZmlsaWF0ZV9jb21taXNzaW9uGAIgASgBKnUKEFNldHRsZW1lbnRTdGF0dXMSIQodU0VUVExFTUVOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIdChlTRVRUTEVNRU5UX1NUQVRVU19TRVRUTEVEEAESHwobU0VUVExFTUVOVF9TVEFUVVNfVE9fU0VUVExFEAIy2QIKF1Rpa3Rva1NldHRsZW1lbnRTZXJ2aWNlEpoBChVFeHRyYWN0U2V0dGxlbWVudExpc3QSPy5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuRXh0cmFjdFNldHRsZW1lbnRMaXN0UmVxdWVzdBpALnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5FeHRyYWN0U2V0dGxlbWVudExpc3RSZXNwb25zZRKgAQoXRXh0cmFjdFNldHRsZW1lbnREZXRhaWwSQS5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuRXh0cmFjdFNldHRsZW1lbnREZXRhaWxSZXF1ZXN0GkIuc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLkV4dHJhY3RTZXR0bGVtZW50RGV0YWlsUmVzcG9uc2VCWlpYZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3Nhbl93YXJlaG91c2VfZXh0ZW5zaW9uL3Rpa3Rvay92MTt0aWt0b2t2MWIGcHJvdG8z", [file_buf_validate_validate]);
 
 /**
- * The request takes what Shopee's ExtractSettlementListRequest takes for the panel's own ask — the days, the
- * direction, the page — and not Shopee's wallet-page filter, which is Shopee's page.
- *
  * @generated from message san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest
  */
 export type ExtractSettlementListRequest = Message<"san_warehouse_extension.tiktok.v1.ExtractSettlementListRequest"> & {
   /**
-   * The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today.
+   * The tab. Unset or SETTLEMENT_STATUS_UNSPECIFIED: SETTLED, the page's own first tab.
    *
-   * @generated from field: optional string start_date = 1;
+   * @generated from field: optional san_warehouse_extension.tiktok.v1.SettlementStatus status = 1;
+   */
+  status?: SettlementStatus | undefined;
+
+  /**
+   * The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today (as
+   * ShopeeSettlementService's). SETTLED filters by the settlement's time, TO_SETTLE by the order's time — Seller
+   * Center's `settlement_time_lower/upper` and `place_time_lower/upper`, in MILLISECONDS.
+   *
+   * @generated from field: optional string start_date = 2;
    */
   startDate?: string | undefined;
 
   /**
-   * @generated from field: optional string end_date = 2;
+   * @generated from field: optional string end_date = 3;
    */
   endDate?: string | undefined;
 
   /**
-   * Only money in, or only money out; unset or SETTLEMENT_FLOW_UNSPECIFIED: both.
-   *
-   * @generated from field: optional san_warehouse_extension.tiktok.v1.SettlementFlow flow = 3;
-   */
-  flow?: SettlementFlow | undefined;
-
-  /**
-   * The page to read — a `next_cursor` an earlier page answered for the same days and flow. Unset: the first page.
+   * The page to read — a `next_cursor` an earlier page answered for the same tab and days (the next row's offset,
+   * digits). Unset or blank: the first page.
    *
    * @generated from field: optional string cursor = 4;
    */
@@ -62,18 +70,26 @@ export const ExtractSettlementListRequestSchema: GenMessage<ExtractSettlementLis
  */
 export type ExtractSettlementListResponse = Message<"san_warehouse_extension.tiktok.v1.ExtractSettlementListResponse"> & {
   /**
-   * The page's transactions, newest first.
+   * The page's rows, in Seller Center's order — at most 20.
    *
    * @generated from field: repeated san_warehouse_extension.tiktok.v1.TiktokSettlement settlements = 1;
    */
   settlements: TiktokSettlement[];
 
   /**
-   * The next page's cursor. Unset: this is the last page.
+   * The next page's cursor — set only while Seller Center has more (`search_next_has_more`, or fewer rows read than
+   * its `total_record`). Unset: this is the last page.
    *
    * @generated from field: optional string next_cursor = 2;
    */
   nextCursor?: string | undefined;
+
+  /**
+   * How many rows the tab holds over the days — Seller Center's `total_record`. Unset when it gave none.
+   *
+   * @generated from field: optional uint32 total = 3;
+   */
+  total?: number | undefined;
 };
 
 /**
@@ -84,18 +100,123 @@ export const ExtractSettlementListResponseSchema: GenMessage<ExtractSettlementLi
   messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 1);
 
 /**
- * One transaction of the shop's finance list. ⚠ Shaped by the probe — the fields Shopee's `ShopeeSettlement` carries
- * (the type, the label, the flow, the amount, the time, the order) are added once TikTok's finance calls have been read.
+ * One row of the Transaksi page — an order's settlement, or an adjustment (`order_records[]`).
  *
  * @generated from message san_warehouse_extension.tiktok.v1.TiktokSettlement
  */
 export type TiktokSettlement = Message<"san_warehouse_extension.tiktok.v1.TiktokSettlement"> & {
   /**
-   * TikTok's id of the transaction, exact.
+   * Seller Center's id of the row — `statement_detail_id` (19 digits), exact text. What the detail is asked by.
    *
    * @generated from field: string transaction_id = 1;
    */
   transactionId: string;
+
+  /**
+   * The row's *ID pesanan/penyesuaian* — `reference_id`: an order's 18-digit order number on an order row. Unset when
+   * blank.
+   *
+   * @generated from field: optional string reference_id = 2;
+   */
+  referenceId?: string | undefined;
+
+  /**
+   * The related order — `trade_order_id`, exact digits. Unset when TikTok gives none (empty, or "0").
+   *
+   * @generated from field: optional string order_id = 3;
+   */
+  orderId?: string | undefined;
+
+  /**
+   * Seller Center's own row type (`trade_type`): 1 order, 2 adjustment, 3 rebate, 5 / 6 reserve hold / release, 8 / 9 /
+   * 11 / 12 / 16 / 18 other adjustments (the probe's table). 0 when it gave none.
+   *
+   * @generated from field: int32 trade_type = 4;
+   */
+  tradeType: number;
+
+  /**
+   * An adjustment's own kind — `other_fee.type` (1 shipping fee adjustment … 22 campaign package). Unset when the row
+   * carries no `other_fee`.
+   *
+   * @generated from field: optional int32 other_fee_type = 5;
+   */
+  otherFeeType?: number | undefined;
+
+  /**
+   * The row's badge in the page's own words (Indonesian, in both panel languages): 1 *Pesanan*, an adjustment-like type
+   * *Penyesuaian*, 3 *Diskon*, 5 / 6 *Cadangan*; "" for a type the table does not name.
+   *
+   * @generated from field: string label = 6;
+   */
+  label: string;
+
+  /**
+   * An adjustment's words as Seller Center writes them — `other_fee.starling.starling_text`, trimmed. Unset when blank.
+   *
+   * @generated from field: optional string other_fee_text = 7;
+   */
+  otherFeeText?: string | undefined;
+
+  /**
+   * Which tab the row is in — `settlement_status`.
+   *
+   * @generated from field: san_warehouse_extension.tiktok.v1.SettlementStatus status = 8;
+   */
+  status: SettlementStatus;
+
+  /**
+   * *Jumlah penyelesaian pembayaran* (TO_SETTLE: *Perkiraan jumlah …*) — `settlement_amount`, whole rupiah, SIGNED (a
+   * negative settlement stays negative). A double (the-backend-never-rounds-money). Unset when TikTok gives no number
+   * — never a 0.
+   *
+   * @generated from field: optional double amount = 9;
+   */
+  amount?: number | undefined;
+
+  /**
+   * *Pendapatan* — `earning_amount`, signed rupiah. Unset as `amount`.
+   *
+   * @generated from field: optional double earning = 10;
+   */
+  earning?: number | undefined;
+
+  /**
+   * *Biaya* — `fees`, signed rupiah (negative). Unset as `amount`.
+   *
+   * @generated from field: optional double fees = 11;
+   */
+  fees?: number | undefined;
+
+  /**
+   * *Tanggal pemesanan* — `placed_time`, unix SECONDS (Seller Center gives milliseconds). Unset when it gave none.
+   *
+   * @generated from field: optional int64 placed_at = 12;
+   */
+  placedAt?: bigint | undefined;
+
+  /**
+   * *Tanggal penyelesaian pembayaran* — `settlement_time`, unix seconds. SETTLED rows only.
+   *
+   * @generated from field: optional int64 settled_at = 13;
+   */
+  settledAt?: bigint | undefined;
+
+  /**
+   * *Perkiraan waktu penyelesaian pembayaran* — `estimate_settle_time`, unix seconds. TO_SETTLE rows only.
+   *
+   * @generated from field: optional int64 estimated_settle_at = 14;
+   */
+  estimatedSettleAt?: bigint | undefined;
+
+  /**
+   * Why a TO_SETTLE row waits — `to_settle_reason`: 1 *Menunggu tiba*, 2 *Menunggu penyelesaian pengembalian
+   * dana/barang*, 3 *Pesanan diterima dan menunggu penyelesaian pembayaran*, 4 *Jumlah penyelesaian pembayaran
+   * negatif*, 6 / 7 label generation. TO_SETTLE rows only; unset when it gave none.
+   *
+   * @generated from field: optional int32 to_settle_reason = 15;
+   */
+  toSettleReason?: number | undefined;
 };
 
 /**
@@ -106,51 +227,129 @@ export const TiktokSettlementSchema: GenMessage<TiktokSettlement> = /*@__PURE__*
   messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 2);
 
 /**
- * Which way the money went.
- *
- * @generated from enum san_warehouse_extension.tiktok.v1.SettlementFlow
+ * @generated from message san_warehouse_extension.tiktok.v1.ExtractSettlementDetailRequest
  */
-export enum SettlementFlow {
+export type ExtractSettlementDetailRequest = Message<"san_warehouse_extension.tiktok.v1.ExtractSettlementDetailRequest"> & {
   /**
-   * A request: both ways. A transaction: TikTok said neither.
+   * The rows asked — `TiktokSettlement.transaction_id`s (Seller Center's `statement_detail_id`), 1 to 20, each digits.
    *
-   * @generated from enum value: SETTLEMENT_FLOW_UNSPECIFIED = 0;
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message san_warehouse_extension.tiktok.v1.ExtractSettlementDetailRequest.
+ * Use `create(ExtractSettlementDetailRequestSchema)` to create a new message.
+ */
+export const ExtractSettlementDetailRequestSchema: GenMessage<ExtractSettlementDetailRequest> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 3);
+
+/**
+ * @generated from message san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponse
+ */
+export type ExtractSettlementDetailResponse = Message<"san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponse"> & {
+  /**
+   * One per id asked, in the request's order.
+   *
+   * @generated from field: repeated san_warehouse_extension.tiktok.v1.TiktokSettlementDetail details = 1;
+   */
+  details: TiktokSettlementDetail[];
+};
+
+/**
+ * Describes the message san_warehouse_extension.tiktok.v1.ExtractSettlementDetailResponse.
+ * Use `create(ExtractSettlementDetailResponseSchema)` to create a new message.
+ */
+export const ExtractSettlementDetailResponseSchema: GenMessage<ExtractSettlementDetailResponse> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 4);
+
+/**
+ * What a row's detail adds.
+ *
+ * @generated from message san_warehouse_extension.tiktok.v1.TiktokSettlementDetail
+ */
+export type TiktokSettlementDetail = Message<"san_warehouse_extension.tiktok.v1.TiktokSettlementDetail"> & {
+  /**
+   * The row — as asked.
+   *
+   * @generated from field: string transaction_id = 1;
+   */
+  transactionId: string;
+
+  /**
+   * The row's affiliate commission, rupiah, 0 or less: the sum of the detail's `out_come.fee_list[]` lines whose `type`
+   * starts `affiliate` (`affiliate_commission`, `affiliate_shop_ads_commission`, …) — what the TikTok file reads from
+   * its *Affiliate …* columns. 0 when the detail has none.
+   *
+   * @generated from field: double affiliate_commission = 2;
+   */
+  affiliateCommission: number;
+};
+
+/**
+ * Describes the message san_warehouse_extension.tiktok.v1.TiktokSettlementDetail.
+ * Use `create(TiktokSettlementDetailSchema)` to create a new message.
+ */
+export const TiktokSettlementDetailSchema: GenMessage<TiktokSettlementDetail> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 5);
+
+/**
+ * Which tab of the Transaksi page — OUR enum, each value naming Seller Center's `settlement_status`.
+ *
+ * @generated from enum san_warehouse_extension.tiktok.v1.SettlementStatus
+ */
+export enum SettlementStatus {
+  /**
+   * A request: SETTLED. A row: Seller Center gave neither 1 nor 2.
+   *
+   * @generated from enum value: SETTLEMENT_STATUS_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * Money in — an order's income, a refund to the shop.
+   * *Selesai* — Seller Center's `settlement_status` 2: paid to the shop's balance.
    *
-   * @generated from enum value: SETTLEMENT_FLOW_IN = 1;
+   * @generated from enum value: SETTLEMENT_STATUS_SETTLED = 1;
    */
-  IN = 1,
+  SETTLED = 1,
 
   /**
-   * Money out — a withdrawal, a fee.
+   * *Untuk Dibayar* — Seller Center's `settlement_status` 1: not paid yet; its amounts and its date are TikTok's
+   * estimate.
    *
-   * @generated from enum value: SETTLEMENT_FLOW_OUT = 2;
+   * @generated from enum value: SETTLEMENT_STATUS_TO_SETTLE = 2;
    */
-  OUT = 2,
+  TO_SETTLE = 2,
 }
 
 /**
- * Describes the enum san_warehouse_extension.tiktok.v1.SettlementFlow.
+ * Describes the enum san_warehouse_extension.tiktok.v1.SettlementStatus.
  */
-export const SettlementFlowSchema: GenEnum<SettlementFlow> = /*@__PURE__*/
+export const SettlementStatusSchema: GenEnum<SettlementStatus> = /*@__PURE__*/
   enumDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 0);
 
 /**
- * TiktokSettlementService answers the money TikTok Shop Seller Center moved for the shop — its finance pages' list —
- * for the panel's Penyelesaian (step 5 of the-panel-also-reads-tiktok-shop), as ShopeeSettlementService does for
- * Shopee's wallet. Its own service, as settlement is not an order. ⚠ Not built: every call answers `unimplemented`
- * until the probe.
+ * TiktokSettlementService answers the money TikTok Shop Seller Center settles for the open shop — its *Transaksi* page's
+ * list — for the panel's Penyelesaian on a TikTok tab (step 5 of the-panel-also-reads-tiktok-shop), as
+ * ShopeeSettlementService does for Shopee's wallet. Its own service, as settlement is not an order. It reads in a Seller
+ * Center tab already open on the confirmed host, else a background tab of the Transaksi page, opened and closed.
+ *
+ * Errors, both calls (as TiktokOrderService's readers):
+ *   a malformed day, a first day after the last, a cursor that is not
+ *     an offset, an empty or non-digit id, no id or more than 20       → invalid_argument, no tab opened or read
+ *   not signed in to Seller Center                                    → failed_precondition "not signed in to Seller
+ *                                                                        Centre (…)"
+ *   Seller Center answering a code other than 0, or not JSON          → unavailable, naming its code and message
+ *   no answer in time                                                 → deadline_exceeded; the caller cancels → canceled
  *
  * @generated from service san_warehouse_extension.tiktok.v1.TiktokSettlementService
  */
 export const TiktokSettlementService: GenService<{
   /**
-   * ExtractSettlementList answers one page of the shop's transactions over `start_date`..`end_date`, newest first.
-   * Paged (HARD RULE 9) — never "everything"; how TikTok pages (a cursor, a page number) comes from the probe.
+   * ExtractSettlementList answers one page of one tab of the Transaksi page — Selesai or Untuk Dibayar — over
+   * `start_date`..`end_date`, in Seller Center's order (the newest settlement first). Paged (HARD RULE 9): at most 20
+   * rows, `next_cursor` for the next.
    *
    * @generated from rpc san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementList
    */
@@ -158,6 +357,17 @@ export const TiktokSettlementService: GenService<{
     methodKind: "unary";
     input: typeof ExtractSettlementListRequestSchema;
     output: typeof ExtractSettlementListResponseSchema;
+  },
+  /**
+   * ExtractSettlementDetail answers, per row id, what a row's *Lihat detailnya* adds that the list does not carry — its
+   * affiliate commission. One Seller Center call per id, inside the tab. Only a sync calls it (phase 2b): no screen.
+   *
+   * @generated from rpc san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementDetail
+   */
+  extractSettlementDetail: {
+    methodKind: "unary";
+    input: typeof ExtractSettlementDetailRequestSchema;
+    output: typeof ExtractSettlementDetailResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_san_warehouse_extension_tiktok_v1_tiktok_settlement, 0);

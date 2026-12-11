@@ -2,6 +2,7 @@ package app_v1
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -155,4 +156,19 @@ func appNotFound() error {
 
 func versionNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errVersionNotFound)
+}
+
+var (
+	errConnectorKept       = errors.New("a built-in app is never deleted")
+	errConnectorNoVersions = errors.New("a built-in app has no versions")
+)
+
+// connectorKept refuses deleting a built-in connector (the-mcp-is-a-built-in-app): every database keeps it.
+func connectorKept() error {
+	return connect.NewError(connect.CodeFailedPrecondition, errConnectorKept)
+}
+
+// connectorNoVersions refuses uploading or deleting a version of a built-in connector (the-mcp-is-a-built-in-app).
+func connectorNoVersions() error {
+	return connect.NewError(connect.CodeFailedPrecondition, errConnectorNoVersions)
 }

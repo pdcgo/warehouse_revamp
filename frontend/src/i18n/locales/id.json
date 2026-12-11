@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Beranda",
+    "notifications": "Notifikasi",
     "teams": "Tim",
     "categories": "Kategori",
     "shipping": "Pengiriman",
@@ -1471,6 +1472,8 @@
     "gapRef": "Nomor pesanan marketplace",
     "shortHelp": "Mempromosikan draft berarti membuat pesanan, dan pesanan langsung mengambil barangnya dari rak — jadi draft tidak bisa dipromosikan jika stok kurang. Kurangi jumlahnya, kirim dari gudang yang stoknya cukup, atau biarkan draft ini sampai restock datang.",
     "noDrafts": "Belum ada draf pesanan.",
+    "noDraftsMatching": "Tidak ada draf yang cocok dengan filter ini.",
+    "searchPlaceholder": "Cari no. pesanan, pelanggan, telepon, resi atau produk",
     "selectAll": "Pilih semua draf di halaman ini",
     "selectOne": "Pilih draf {{id}}",
     "deleteSelected": "Hapus {{count}}",
@@ -2490,7 +2493,10 @@
         }
       },
       "emptyHint": "Barang masuk ke sini saat kiriman diterima ke rak ini, atau dipindah dari rak lain.",
-      "noHistoryHint": "Setiap barang yang ditaruh, dipindah, atau diambil sebagai sampel di rak ini muncul di sini."
+      "noHistoryHint": "Setiap barang yang ditaruh, dipindah, atau diambil sebagai sampel di rak ini muncul di sini.",
+      "adjustStock": "Sesuaikan Stok",
+      "rowActions": "Aksi produk",
+      "actionsColumn": "Aksi"
     },
     "move": {
       "action": "Pindah Rak",
@@ -5142,7 +5148,10 @@
     },
     "draftHints": {
       "title": "Produk yang Harus Dikirim",
-      "quantity": "{{n}} × ",
+      "product": "Produk",
+      "qty": "Jml",
+      "price": "Harga",
+      "unread": "tidak terbaca",
       "from": "Dari {{source}} — pilih produknya di bawah",
       "fromManual": "Dari draf yang disimpan di form ini — pilih produknya di bawah"
     },
@@ -5451,6 +5460,7 @@
     "accept": {
       "back": "Kembali ke Transfer",
       "title": "Terima Transfer #{{id}}",
+      "heading": "Terima Transfer",
       "notAcceptable": "Transfer ini tidak sedang menunggu dihitung di gudang ini.",
       "sent": "{{count}} dikirim",
       "lineOk": "Sudah dihitung",
@@ -5660,6 +5670,7 @@
     },
     "finalize": {
       "title": "Finalisasi Opname #{{id}}",
+      "heading": "Finalisasi Opname",
       "subtitle": "Yang diposting saat finalisasi, per produk, dalam transaksi masalah, ditemukan, dan pindah tiap tim. Finalisasi berarti menyetujui utang: gudang membayar tim untuk yang rusak atau hilang.",
       "block": {
         "notActive": "Opname ini tidak aktif.",
@@ -5749,6 +5760,12 @@
     },
     "addMetric": "Tambah Metrik",
     "resetView": "Kembalikan default",
+    "export": {
+      "action": "Ekspor",
+      "reading_other": "Membaca laporan — {{count}} baris sejauh ini",
+      "writing_other": "Menyusun file — {{count}} baris",
+      "cancel": "Batal"
+    },
     "removeMetric": "Hapus {{metric}}",
     "removeFilter": "Hapus filter {{filter}}",
     "searchMetric": "Cari metrik",
@@ -7116,6 +7133,15 @@
     "moreUnread": "{{more}} · ada notifikasi belum dibaca",
     "loadFailed": "Notifikasi tidak dapat dimuat",
     "markFailed": "Notifikasi tidak dapat ditandai dibaca",
+    "page": {
+      "subtitle": "Kabar dari tim lain yang menyangkut tim ini, terbaru di atas.",
+      "show": "Tampilkan",
+      "all": "Semua",
+      "unreadEmptyTitle": "Semua sudah dibaca",
+      "unreadEmptyHint": "Tidak ada notifikasi yang belum dibaca di tim ini.",
+      "showAll": "Lihat Semua",
+      "actions": "Aksi"
+    },
     "kind": {
       "restockSent": "mengirim restok",
       "restockCancelled": "membatalkan restok",
@@ -7154,7 +7180,7 @@
       "allowed": "Browser ini menerima notifikasi push.",
       "sectionTitle": "Notifikasi",
       "switchLabel": "Notifikasi push",
-      "switchHint": "Kabar untuk tim Anda sampai ke perangkat Anda saat aplikasi tertutup. Lonceng tetap mencatat semuanya.",
+      "switchHint": "Kabar untuk tim Anda sampai ke perangkat Anda saat aplikasi tertutup. Halaman Notifikasi tetap mencatat semuanya.",
       "switchAsks": "Menyalakannya akan meminta izin browser ini.",
       "generic": "Notifikasi baru",
       "askFailed": "Notifikasi tidak dapat diaktifkan",

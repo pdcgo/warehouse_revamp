@@ -468,8 +468,9 @@ function SettlementDetail({
   );
 }
 
-/** One line of the detail: its label (muted, left) and its value (right, wrapping). */
-function DetailField({ id, field, label, children }: { id: string; field: string; label: string; children: ReactNode }) {
+/** One line of the detail: its label (muted, left) and its value (right, wrapping). TikTok's detail draws the same line
+ *  (TiktokSettlementList.tsx). */
+export function DetailField({ id, field, label, children }: { id: string; field: string; label: string; children: ReactNode }) {
   return (
     <Flex justify="space-between" align="start" gap="3" data-testid={`${id}-field-${field}`}>
       <Text fontSize="xs" color="fg.muted" flexShrink={0} pt="0.5">

@@ -4,10 +4,8 @@ import en from "../../i18n/locales/en.json";
 import id from "../../i18n/locales/id.json";
 import {
   NOTIFICATION_KINDS,
-  NOTIFICATION_LIMIT,
   NotificationKind,
   kindSpec,
-  latestNotifications,
   recordOf,
   unreadBadge,
 } from "./notificationKinds";
@@ -126,18 +124,5 @@ describe("unreadBadge", () => {
     expect(unreadBadge(9)).toBe("9");
     expect(unreadBadge(10)).toBe("9+");
     expect(unreadBadge(250)).toBe("9+");
-  });
-});
-
-describe("latestNotifications", () => {
-  const nth = (n: number) => item({ id: `n${n}`, recordId: String(n), createdAt: BigInt(1_000_000 + n) });
-
-  it("is newest first and at most the limit", () => {
-    const items = Array.from({ length: 30 }, (_, i) => nth(i));
-    const latest = latestNotifications(items);
-
-    expect(latest).toHaveLength(NOTIFICATION_LIMIT);
-    expect(latest[0]!.id).toBe("n29");
-    expect(latest.at(-1)!.id).toBe(`n${30 - NOTIFICATION_LIMIT}`);
   });
 });

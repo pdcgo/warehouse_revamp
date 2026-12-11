@@ -8,6 +8,7 @@ import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { productClient, teamClient, userClient } from "../../api/clients";
 import { FoundRequestStatus } from "../../gen/warehouse/inventory/v1/found_request_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { escapeFrom, layerHears } from "../../components/chrome/layerStory";
 import { pickRowMenuItem, rightClickRow } from "../../components/chrome/rowMenuStory";
 import { FoundRequestsPage } from "./index";
 
@@ -212,6 +213,9 @@ export const TheReporterCannotApproveButMayWithdraw: Story = {
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Withdraw Found Stock #302");
     await expect(within(dialog).getByTestId("confirm-action")).toBeDisabled();
+    // Typed once the confirm holds the focus and has armed (layerHears): typed before, under late frames the withdraw
+    // never landed — no toast (#382).
+    await layerHears(dialog);
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "It was Rak A's", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
@@ -248,6 +252,7 @@ export const RejectNeedsAReason: Story = {
     await expect(dialog).toHaveTextContent("Budi Santoso, who reported it, reads your reason.");
     await expect(within(dialog).getByTestId("confirm-action")).toBeDisabled();
 
+    await layerHears(dialog);
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "Order parcel, not stock", { delay: 20 });
     await expect(within(dialog).getByTestId("confirm-action")).toBeEnabled();
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
@@ -279,7 +284,7 @@ export const TheHistory: Story = {
     const approved = await openDetail(canvas, "290");
     await expect(approved.getByTestId("found-detail-lines")).toHaveTextContent("Posted in transaction #4810");
     await expect(approved.queryByTestId("found-detail-approve")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(screen.getByTestId("found-detail"));
     await waitFor(() => expect(screen.queryByTestId("found-detail")).toBeNull());
 
     await userEvent.click(canvas.getByTestId("found-requests-tab-rejected"));
@@ -355,6 +360,7 @@ export const StaffSeeAndWithdrawTheirOwn: Story = {
     await pickFromRowMenu(canvas, "302", "found-request-reject-302");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Withdraw Found Stock #302");
+    await layerHears(dialog);
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "Counted it twice", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
     // Withdrawn, it leaves the Waiting tab.

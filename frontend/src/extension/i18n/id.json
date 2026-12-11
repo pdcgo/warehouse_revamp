@@ -105,6 +105,46 @@
       "followsPage": "Mengikuti filter halaman Shopee",
       "followsPageRange": "{{from}} – {{to}}"
     },
+    "tiktokSettlement": {
+      "title": "Transaksi",
+      "status": {
+        "label": "Status penyelesaian",
+        "settled": "Selesai",
+        "toSettle": "Untuk Dibayar"
+      },
+      "count": "{{n}} transaksi",
+      "loading": "Membaca transaksi TikTok Shop…",
+      "estimated": "Perkiraan",
+      "empty": {
+        "title": "Belum ada transaksi",
+        "description": "Seller Center tidak mencatat transaksi untuk pilihan ini."
+      },
+      "notSignedIn": "Masuk ke TikTok Shop Seller Center di browser ini, lalu buka tab ini lagi.",
+      "failed": {
+        "title": "Transaksi tidak terbaca",
+        "description": "Seller Center tidak memberikannya. Coba lagi sebentar lagi."
+      },
+      "detail": {
+        "reference": "ID pesanan/penyesuaian",
+        "type": "Tipe",
+        "placed": "Tanggal pemesanan",
+        "settled": "Tanggal penyelesaian pembayaran",
+        "estimated": "Perkiraan waktu penyelesaian pembayaran",
+        "reason": "Status",
+        "earning": "Pendapatan",
+        "fees": "Biaya",
+        "amount": "Jumlah penyelesaian pembayaran",
+        "estimatedAmount": "Perkiraan jumlah penyelesaian pembayaran",
+        "order": "No. Pesanan"
+      },
+      "sync": {
+        "pickShop": "Pilih toko TikTok Shop",
+        "pickShopHint": "Pilih toko TikTok Shop untuk menyinkronkan transaksi yang selesai ke penyelesaian kita.",
+        "pickShopFirst": "Pilih toko TikTok Shop di atas dulu.",
+        "commissionFailed": "Komisi afiliasi tidak terbaca — tidak ada yang tersinkron",
+        "commissionMissing": "TikTok Shop tidak memberi rincian {{n}} pesanan, jadi komisi afiliasinya tidak diketahui."
+      }
+    },
     "sync": {
       "shop": "Sinkron ke toko",
       "pickShop": "Pilih toko Shopee",
@@ -237,6 +277,7 @@
       "confirmMany": "{{n}} order yang statusnya [[from]] akan diubah menjadi [[to]].",
       "confirmMixed": "{{n}} order akan diubah statusnya:",
       "shopeeNumber": "Nomor pesanan Shopee",
+      "tiktokNumber": "Nomor pesanan TikTok Shop",
       "ourOrder": "Pesanan kita",
       "movedOne": "Pesanan dipindah ke {{status}}",
       "moved": "{{n}} dipindah ke {{status}}",

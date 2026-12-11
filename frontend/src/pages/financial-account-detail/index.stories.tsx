@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
 import { expectedBalance } from "../../../.storybook/financialAccountFixtures";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { ACCOUNT_DETAIL_META, BCA_OPS, loaded } from "./stories/kit";
 
 // ACCOUNT DETAIL — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight under
@@ -24,7 +25,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+// The browser tab names the account (the-browser-tab-names-the-page-and-its-record).
+export const Default: Story = {
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement, expectedBalance["1301"]!);
+    await tabTitleIs("BCA Operasional · PDC Warehouse");
+  },
+};
 
 // ── Mobile ──────────────────────────────────────────────────────────────────────────────────────
 //

@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
 import { TiktokOrderSchema } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_order_pb";
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { EXTENSION_SOURCE } from "../platform";
 import { draftPushOf } from "../shopee/draftPush";
 import type { ShopeeOrderRead } from "../shopee/types";
@@ -15,7 +16,8 @@ import type { TiktokMainOrder } from "./orderReader";
 // TikTok hides (TikTok refused to unmask it: step 3's probe — the owner's A, falling back to B). Made-up values only.
 
 const ID = "500000000000000001";
-const TARGET = { teamId: 12n, shopId: 25n, warehouseId: 11n, shipmentChannelId: 92n };
+// The panel on a TikTok Shop tab: its pushes say so (an-extension-draft-carries-its-marketplace).
+const TARGET = { teamId: 12n, shopId: 25n, warehouseId: 11n, shipmentChannelId: 92n, marketplace: Marketplace.TIKTOK } as const;
 
 /** A main_order as the panel draws it: mapped (tiktok/orders.ts), sent over the wire, read back as the view. */
 function viewOf(order: TiktokMainOrder): ShopeeOrderRead {
@@ -50,6 +52,8 @@ describe("Kirim on a TikTok order — the push", () => {
       platformShipmentDeadlineUnix: BigInt(TIKTOK_SHIP_BY),
       platformTotal: 134000,
       shipmentChannelId: 92n,
+      // The tab it was read on — the order form opened from the draft starts with TikTok Shop picked.
+      marketplace: Marketplace.TIKTOK,
       receiptCode: "JX0000000001",
     });
   });

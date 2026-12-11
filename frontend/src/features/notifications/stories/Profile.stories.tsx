@@ -17,7 +17,7 @@ import { SELLING_FEED } from "./samples";
 //   | this browser          | the switch                          | the line under it                     | story          |
 //   | --------------------- | ----------------------------------- | ------------------------------------- | -------------- |
 //   | allowed, on           | on                                  | ✓ Browser ini menerima notifikasi push | Push on        |
-//   | allowed, turned off   | off — the bell keeps everything     | (none)                                | Turned off     |
+//   | allowed, turned off   | off — the page keeps everything     | (none)                                | Turned off     |
 //   | never asked           | off; turning it on asks the browser | Menyalakannya akan meminta izin …     | Not asked yet  |
 //   | blocked               | off, locked                         | the how-to                            | Blocked        |
 //   | an iPhone in Safari   | off, locked                         | the add-to-home-screen hint           | On an iPhone   |
@@ -73,7 +73,7 @@ export const PushOn: Story = {
   },
 };
 
-// TURNED OFF — the pushes stop, the bell is unaffected; no "this browser receives" line under a switch that is off.
+// TURNED OFF — the pushes stop, the Notifikasi page is unaffected; no "this browser receives" line under a switch that is off.
 export const TurnedOff: Story = {
   name: "Turned off",
   play: async ({ canvasElement }) => {

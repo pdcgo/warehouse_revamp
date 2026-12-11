@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, waitFor, within } from "storybook/test";
 
-import { routedPage } from "../../../.storybook/pageStory";
+import { inTabTitleFrame, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { userClient } from "../../api/clients";
 import { queryClient as appQueryClient } from "../../api/queryClient";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -83,13 +83,15 @@ function refusesWith(code: Code) {
 
 const asked = () => (userClient.userTeams as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
 
-/** The person, and the teams they joined. */
+/** The person, and the teams they joined. The browser tab names them (the-browser-tab-names-the-page-and-its-record). */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   beforeEach: answersEko,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("user-detail-page")).toHaveTextContent("Eko Prasetyo"), { timeout: 5000 });
+    await tabTitleIs("Eko Prasetyo · PDC Warehouse");
     await expect(canvas.getByTestId("user-detail-page")).toHaveTextContent("Toko Melati");
     await expect(canvas.getByTestId("user-detail-page")).toHaveTextContent("Gudang Pusat");
     await expect(canvas.queryByTestId("user-detail-error")).toBeNull();

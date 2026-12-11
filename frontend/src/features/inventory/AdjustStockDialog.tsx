@@ -36,7 +36,7 @@ import { useReportFound } from "./foundRequests";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 
 export const description =
-  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered. The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
+  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered; opened from a rack's page (`fixedRack`), that rack already chosen and the only one offered, a Recount's figure opening at its units there. The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
 
 // The reason drives the model (#211): a RECOUNT reconciles the whole shelf to a counted figure, DAMAGED/LOST take a
 // specific batch's units, and a FOUND is a request that waits for approval.
@@ -65,8 +65,8 @@ function placeToOneof(place: string): StockAdjustRequest["place"] {
   return { case: "rackId", value: BigInt(place) };
 }
 
-/** A figure at the right of the dialog's top block — *Tersedia 7 unit*, *Tersisa 7 unit*. */
-function SubjectFigure({ label, units, testId }: { label: string; units: bigint; testId: string }) {
+/** A figure at the right of the dialog's top block — *Tersedia 7 unit*, *Tersisa 7 unit*; a dash while it is read. */
+function SubjectFigure({ label, units, testId }: { label: string; units: bigint | undefined; testId: string }) {
   const { t } = useTranslation();
 
   return (
@@ -75,7 +75,7 @@ function SubjectFigure({ label, units, testId }: { label: string; units: bigint;
         {label}
       </Text>
       <Text fontWeight="bold" whiteSpace="nowrap" data-testid={testId}>
-        {t("inventory.adjustUnits", { count: Number(units) })}
+        {units === undefined ? "—" : t("inventory.adjustUnits", { count: Number(units) })}
       </Text>
     </Stack>
   );
@@ -130,10 +130,16 @@ export function AdjustStockDialog({
   onOpenChange,
   places: placesRead,
   fixedBatch,
+  fixedRack,
 }: {
   warehouseId: bigint;
   product: Product;
-  currentOnHand: bigint;
+  /**
+   * The product's units in this warehouse — *Tersedia*. Absent when the page holding the dialog does not read them (a
+   * rack's page, which reads its own shelf only): the dialog then sums where the product sits from its own read, and the
+   * figure is a dash until that answer lands.
+   */
+  currentOnHand?: bigint;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
@@ -150,15 +156,24 @@ export function AdjustStockDialog({
    * a product's pages, where Damaged and Lost pick the batch. `source` is where it came from — *Restok #503*, *Retur*.
    */
   fixedBatch?: { id: bigint; ready: bigint; source: string; rackIds?: bigint[] };
+  /**
+   * The rack the dialog was opened FROM — a rack's page, its row's *Adjust Stock* (owner: *"fast change like \"adjust
+   * stock\" it must available in warehouse page: rack detail, product detail, batch detail"*,
+   * broken-is-recorded-by-a-count-or-a-quick-adjust). The rack is chosen already and is the only one offered — this
+   * rack's goods, as a batch's page offers only the batch's racks; `onHand` is what the product holds on it, the figure a
+   * Recount opens at and the preview's *before* until the dialog's own read of the product's places lands.
+   */
+  fixedRack?: { id: bigint; onHand: bigint };
 }) {
   const { t } = useTranslation();
   const [reasonType, setReasonType] = useState<Reason>("recount");
-  const [place, setPlace] = useState("");
+  const [place, setPlace] = useState(fixedRack ? fixedRack.id.toString() : "");
   const [picked, setPicked] = useState("");
   // The page's batch when it gave one, read on each render — the page can change batch under a dialog that stays mounted.
   const batch = fixedBatch ? fixedBatch.id.toString() : picked;
-  // One figure, read per reason: the counted on-hand for a recount, the magnitude for the others.
-  const [amount, setAmount] = useState(currentOnHand.toString());
+  // One figure, read per reason: the counted on-hand for a recount, the magnitude for the others. Opened on a rack, a
+  // recount starts at what the rack holds — the preview then reads *Tetap*, nothing changed until a figure is typed.
+  const [amount, setAmount] = useState((fixedRack?.onHand ?? currentOnHand ?? 0n).toString());
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
@@ -177,11 +192,19 @@ export function AdjustStockDialog({
   // The shelves this product sits on, for the delta preview's current figure.
   const placesQuery = useProductPlaces({ warehouseId: placesRead ? undefined : warehouseId, productIds: [product.id] });
   const places = placesRead ?? placesQuery.data ?? [];
+  // *Tersedia* — the page's figure, or, from a page that does not read it (a rack's), the sum of where the product sits
+  // once the dialog's own read has answered.
+  const placesKnown = placesRead !== undefined || placesQuery.data !== undefined;
+  const available = currentOnHand ?? (placesKnown ? places.reduce((sum, p) => sum + p.onHand, 0n) : undefined);
 
   function shelfOnHand(p: string): bigint {
     if (p === "") return 0n;
     const rackId = BigInt(p);
-    return places.find((x) => x.rackId === rackId)?.onHand ?? 0n;
+    const read = places.find((x) => x.rackId === rackId)?.onHand;
+    if (read !== undefined) return read;
+
+    // The rack the dialog was opened on, before the places have answered: the page's own figure for it.
+    return fixedRack !== undefined && fixedRack.id === rackId && !placesKnown ? fixedRack.onHand : 0n;
   }
 
   const amountNum = Number(amount);
@@ -356,7 +379,7 @@ export function AdjustStockDialog({
             </Box>
             <SubjectFigure
               label={t("inventory.adjustAvailable")}
-              units={currentOnHand}
+              units={available}
               testId="adjust-available"
             />
           </HStack>
@@ -391,13 +414,13 @@ export function AdjustStockDialog({
         <Stack gap="card" minW="0">
           <Field.Root required>
             <Field.Label>{t("inventory.placeCounted")}</Field.Label>
-            {/* From a batch's page, only the racks the batch was put on. */}
+            {/* From a batch's page, only the racks the batch was put on; from a rack's page, that rack alone. */}
             <RackSelect
               warehouseId={warehouseId}
               value={place}
               onChange={setPlace}
               allowUnplaced={false}
-              onlyRackIds={fixedBatch?.rackIds}
+              onlyRackIds={fixedBatch?.rackIds ?? (fixedRack ? [fixedRack.id] : undefined)}
             />
             <Field.HelperText>{t("inventory.placeCountedHelper")}</Field.HelperText>
           </Field.Root>

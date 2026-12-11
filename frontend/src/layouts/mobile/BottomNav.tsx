@@ -7,7 +7,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { useNotificationFeed } from "../../features/notifications/NotificationFeed";
-import { UnreadDot } from "../../features/notifications/NotificationSheet";
+import { UnreadDot } from "../../features/notifications/NotificationsMenuLine";
 import { useTeam } from "../../features/team/TeamContext";
 import { activeRoute, bottomBarFor } from "../nav";
 
@@ -43,8 +43,9 @@ export function BottomNav({
   const items = bottomBarFor(current?.teamType, current?.role);
   const activeTo = activeRoute(items, location.pathname);
 
-  // ☰ CARRIES A DOT WHILE A NOTIFICATION IS UNREAD (`the-bell-is-a-teams-notification-feed`) — the phone has no top bar
-  // to hang a bell on; the More sheet's first line is the way in. From the shell's live feed (layouts/Layout.tsx,
+  // ☰ CARRIES A DOT WHILE A NOTIFICATION IS UNREAD (`the-bell-is-a-teams-notification-feed`, kept by
+  // notifications-open-from-a-menu-item-and-their-page) — the phone has no top bar; the More sheet's first line opens
+  // the Notifikasi page. From the shell's live feed (layouts/Layout.tsx,
   // backlog #333); a shell story that mounts no feed draws no dot.
   const notifications = useNotificationFeed();
   const unreadDot = (notifications?.unread ?? 0) > 0;

@@ -42,6 +42,7 @@ import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { useProductsByIds } from "../../features/products/queries";
 import { useRacks } from "../../features/racks/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { cameFrom, fromHere } from "../../lib/cameFrom";
 import { enterStep } from "../../lib/motion";
 import { oneOfCodec, useUrlState } from "../../lib/urlState";
@@ -97,11 +98,12 @@ export function WarehouseOrderPickPage() {
     [orderId, location.search],
   );
 
-  // Keyed by its orders: another set of orders never inherits a count.
-  return <PickPage key={ids.join(",")} ids={ids} />;
+  // Keyed by its orders: another set of orders never inherits a count. `own` — the one order's own address, the only one
+  // that names its record in the browser tab.
+  return <PickPage key={ids.join(",")} ids={ids} own={orderId !== undefined} />;
 }
 
-function PickPage({ ids }: { ids: bigint[] }) {
+function PickPage({ ids, own }: { ids: bigint[]; own: boolean }) {
   const { current } = useTeam();
   const location = useLocation();
   const navigate = useNavigate();
@@ -171,6 +173,11 @@ function PickPage({ ids }: { ids: bigint[] }) {
   const scanning = writer && pairs.length > 0;
   useScannerEvents(counts.scan, scanning);
   const stick = useStickyTitle(answer !== undefined, isMobile);
+  // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — on its own address only, by its number as
+  // the order list below reads it, once loaded; the section alone while it loads, fails or is not this building's. The
+  // many-orders pick list (/pick) names no record.
+  const ownOrder = own && isWarehouse && !query.isError ? orderPicks[0]?.order : undefined;
+  usePageTitle({ record: ownOrder ? `#${ownOrder.id.toString()}` : undefined });
 
   const back = () => navigate(backTo);
 

@@ -8,6 +8,7 @@ package app_v1_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -16,18 +17,61 @@ import (
 	appv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1"
 	teamv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_race"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
 	app_v1 "github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 )
 
 // raceWorld is a committing harness over `apps` (its versions go with it — ON DELETE CASCADE), and a service on it.
+// The harness empties `apps` — the built-in MCP app app_service 00003 made with it (the-mcp-is-a-built-in-app) — so the
+// migration's row is put back once the harness's own cleanup has run (cleanups run last-registered first): warehouse_test
+// keeps what its migrations made.
 func raceWorld(t *testing.T) (*san_race.Harness, *fakeFiles, func(db *gorm.DB) *app_v1.Service) {
 	t.Helper()
+
+	t.Cleanup(func() { restoreMCPApp(t) })
 
 	h := san_race.New(t, "apps")
 	files := newFakeFiles()
 
 	return h, files, func(db *gorm.DB) *app_v1.Service {
 		return app_v1.NewService(db, files, testTeams, fakeNames{rootUser: "Root"})
+	}
+}
+
+// restoreMCPApp puts back the built-in MCP app the harness's cleanup deleted — 00003's own INSERT, read from the file —
+// unless warehouse_test already holds it.
+func restoreMCPApp(t *testing.T) {
+	t.Helper()
+
+	up, _ := migration00003(t)
+
+	start := strings.Index(up, "INSERT INTO apps (kind, key")
+	end := strings.Index(up, "-- +goose StatementEnd")
+
+	if start < 0 || end < start {
+		t.Errorf("00003 holds no INSERT of the MCP app before its StatementEnd")
+
+		return
+	}
+
+	db := san_testdb.Pool(t)
+
+	var have int64
+
+	err := db.Raw(`SELECT count(*) FROM apps WHERE key = 'mcp'`).Scan(&have).Error
+	if err != nil {
+		t.Errorf("read the mcp app: %v", err)
+
+		return
+	}
+
+	if have > 0 {
+		return
+	}
+
+	err = execRaw(db, up[start:end])
+	if err != nil {
+		t.Errorf("put the mcp app back: %v", err)
 	}
 }
 

@@ -105,6 +105,46 @@
       "followsPage": "Following the Shopee page's filter",
       "followsPageRange": "{{from}} – {{to}}"
     },
+    "tiktokSettlement": {
+      "title": "Transactions",
+      "status": {
+        "label": "Which transactions",
+        "settled": "Settled",
+        "toSettle": "To Be Settled"
+      },
+      "count": "{{n}} transactions",
+      "loading": "Reading TikTok Shop's transactions…",
+      "estimated": "Estimated",
+      "empty": {
+        "title": "No transactions yet",
+        "description": "Seller Center lists no transaction for this choice."
+      },
+      "notSignedIn": "Sign in to TikTok Shop Seller Center in this browser, then open this tab again.",
+      "failed": {
+        "title": "The transactions could not be read",
+        "description": "Seller Center did not give them. Try again in a moment."
+      },
+      "detail": {
+        "reference": "Order/Adjustment ID",
+        "type": "Type",
+        "placed": "Order Date",
+        "settled": "Settlement Date",
+        "estimated": "Estimated Settlement Date",
+        "reason": "Status",
+        "earning": "Earnings",
+        "fees": "Fees",
+        "amount": "Settlement Amount",
+        "estimatedAmount": "Estimated Settlement Amount",
+        "order": "Order No."
+      },
+      "sync": {
+        "pickShop": "Pick a TikTok Shop shop",
+        "pickShopHint": "Pick a TikTok Shop shop to sync the settled transactions to our settlement.",
+        "pickShopFirst": "Pick a TikTok Shop shop above first.",
+        "commissionFailed": "The affiliate commission could not be read — nothing was synced",
+        "commissionMissing": "TikTok Shop gave no detail for {{n}} order(s), so their affiliate commission is not known."
+      }
+    },
     "sync": {
       "shop": "Sync to shop",
       "pickShop": "Pick a Shopee shop",
@@ -237,6 +277,7 @@
       "confirmMany": "{{n}} orders at [[from]] will be changed to [[to]].",
       "confirmMixed": "{{n}} orders will change status:",
       "shopeeNumber": "Shopee order number",
+      "tiktokNumber": "TikTok Shop order number",
       "ourOrder": "Our order",
       "movedOne": "Order moved to {{status}}",
       "moved": "{{n}} moved to {{status}}",

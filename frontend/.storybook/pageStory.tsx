@@ -7,6 +7,7 @@ import { Box, Flex, Text } from "@chakra-ui/react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { CURRENT_TEAM_KEY } from "../src/features/team/TeamContext";
+import { PageTitleFrame } from "../src/layouts/PageTitleProvider";
 
 // The two things every PAGE story needs and no component story does.
 //
@@ -107,6 +108,32 @@ export const besideTheOpenSidebar: Decorator = (Story) => (
     </Box>
   </Flex>
 );
+
+// ── The browser tab's title ──────────────────────────────────────────────────────────────────────
+
+/**
+ * The frame a page story puts on to see what the page adds to the browser tab's title
+ * (the-browser-tab-names-the-page-and-its-record): ONLY a frame writes `document.title` (layouts/PageTitleProvider.tsx),
+ * and a page's own story has none, so its `usePageTitle` does nothing there — by design.
+ *
+ * ```ts
+ * export const Default: Story = { decorators: [inTabTitleFrame], play: async () => { …; await tabTitleIs("RS-0042 · PDC Warehouse") } }
+ * ```
+ *
+ * It is PageTitleFrame — the frame /login sits in — so no menu section leads: a detail page reads
+ * `<record> · PDC Warehouse` and a record's sub-page `<its heading> <record> · PDC Warehouse`. The section the app puts
+ * in front comes from the shell, proven once in Layouts/Desktop/Tab Title.
+ */
+export const inTabTitleFrame: Decorator = (Story) => (
+  <PageTitleFrame>
+    <Story />
+  </PageTitleFrame>
+);
+
+/** Waits until the browser tab reads `title` — a page names its record only once the record has loaded. */
+export function tabTitleIs(title: string) {
+  return waitFor(() => expect(document.title).toBe(title), { timeout: 4000 });
+}
 
 export function marker(path: string, testId: string): RouteObject {
   return { path, element: <Text data-testid={testId}>{testId}</Text> };

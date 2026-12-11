@@ -12,6 +12,7 @@ import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimel
 import { ParcelCard, RouteCard, TransferLinesCard } from "../../features/warehouseTransfer/TransferDetailCards";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 
 // WarehouseTransferSellingDetailPage — one transfer as its OWNER reads it: where it goes, the trip and what it costs,
 // the lines with their values, and the trail. The team's acts sit in the header (SellingTransferActions); the
@@ -29,6 +30,9 @@ export function WarehouseTransferSellingDetailPage() {
   const transfer = query.data ?? null;
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("warehouseTransfer.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE TRANSFER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: transfer && !query.isError ? `#${transfer.id.toString()}` : undefined });
 
   const back = () => navigate(TRANSFER_PATH.incoming);
 

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { SUPPLIER_DISCOVER_DETAIL_META, loaded } from "./stories/kit";
 
 // DISCOVER SUPPLIER DETAIL — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight
@@ -21,7 +22,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The browser tab names the supplier by its name (the-browser-tab-names-the-page-and-its-record).
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs("PT Tekstil Nusantara · PDC Warehouse");
+  },
+};
 
 // A PHONE: the name, the team, the identity line, then the tabs — the supplier page on a phone, read-only.
 export const Mobile: Story = {

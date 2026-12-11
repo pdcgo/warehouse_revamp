@@ -1,8 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { rpcError } from "../../api/clients";
 import { useAuth } from "../auth/AuthContext";
 import { useTeam } from "../team/TeamContext";
 import { ProvideNotificationFeed } from "./NotificationFeed";
@@ -11,25 +10,21 @@ import type { NotificationItem } from "./notificationKinds";
 import { realPushBrowser } from "./push/browserPush";
 import type { PushBrowser } from "./push/browserPush";
 import { useLivePush } from "./push/useLivePush";
-import {
-  useNotificationList,
-  useNotificationMarkAllRead,
-  useNotificationMarkRead,
-  useNotificationUnreadCount,
-} from "./queries";
+import { useNotificationMarkAllRead, useNotificationMarkRead, useNotificationUnreadCount } from "./queries";
 import { opensByReading, recordPathOf } from "./recordPath";
 
-// THE LIVE BELL'S FEED (backlog #333, `the-bell-is-a-teams-notification-feed`, the-notification-prototype-is-accepted):
-// the CURRENT team's notifications from notification_service, for the bell, the ☰ dot and the More sheet's line —
-// mounted once by the app's shell (layouts/Layout.tsx), above whichever shell mounts, so the two never ask twice.
+// THE LIVE FEED (backlog #333, `the-bell-is-a-teams-notification-feed`; since #353 the menu's item and its page —
+// notifications-open-from-a-menu-item-and-their-page): the CURRENT team's notifications from notification_service, for
+// the menu's *Notifikasi* figure, the ☰ dot, the More sheet's line and the Notifikasi page — mounted once by the app's
+// shell (layouts/Layout.tsx), above whichever shell mounts, so the two never ask twice.
 //
 //   the count        every screen: asked again every 60 s and when the window regains focus (features/notifications/queries.ts)
-//   the latest 20    only while the panel or the sheet is open (`watchList`)
 //   a tap            marks that item read (an unread one) and opens its record
 //   Tandai Semua     every item the team has now, read for this person
 //   push             this browser's push and the person's switch (backlog #335, push/useLivePush.ts): the *Aktifkan
 //                    notifikasi* row, the profile's *Notifikasi push* switch, the device registered on every open
 //
+// The page's rows are not the feed's: the page reads them a page at a time itself (queries.ts `useNotificationPage`).
 // With no current team (still loading the memberships) it provides nothing, and nothing is drawn.
 //
 // `browser` is the push seam (push/browserPush.ts) — the real browser unless a story hands in a fake.
@@ -45,16 +40,7 @@ export function LiveNotificationFeedProvider({
   const teamId = current?.teamId;
   const navigate = useNavigate();
 
-  // How many lists are on screen — the panel and the sheet each count themselves in while mounted.
-  const [watching, setWatching] = useState(0);
-  const watchList = useCallback(() => {
-    setWatching((n) => n + 1);
-
-    return () => setWatching((n) => n - 1);
-  }, []);
-
   const count = useNotificationUnreadCount(teamId);
-  const list = useNotificationList(teamId, watching > 0);
   const markRead = useNotificationMarkRead(teamId);
   const markAllRead = useNotificationMarkAllRead(teamId);
   const markOne = markRead.mutate;
@@ -82,7 +68,6 @@ export function LiveNotificationFeedProvider({
     }
 
     return {
-      items: list.data ?? [],
       unread: count.data ?? 0,
       markRead: (id) => markOne(id),
       markAllRead: () => markEvery(),
@@ -91,23 +76,10 @@ export function LiveNotificationFeedProvider({
       askingPush: live.askingPush,
       setPushEnabled: live.setPushEnabled,
       watchPush: live.watchPush,
-      watchList,
-      listState: {
-        // A first read with nothing to show yet — never the empty state, which would say "none" before the answer.
-        loading: watching > 0 && list.isPending,
-        refreshing: list.isFetching && !list.isPending,
-        error: list.isError ? rpcError(list.error) : "",
-      },
       openRecord,
     };
   }, [
     teamId,
-    watching,
-    list.data,
-    list.isPending,
-    list.isFetching,
-    list.isError,
-    list.error,
     count.data,
     markOne,
     markEvery,
@@ -116,7 +88,6 @@ export function LiveNotificationFeedProvider({
     live.askingPush,
     live.setPushEnabled,
     live.watchPush,
-    watchList,
     openRecord,
   ]);
 

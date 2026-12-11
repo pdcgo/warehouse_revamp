@@ -258,3 +258,110 @@ Older rows import as before; a shop that never synced is untouched.
 | the sync line | the same over its `extension` uploads | 6.0 ms at 2,006 calls (11.0 ms without) |
 | the synced keys | `uploaded_file_lines_wallet_key_idx` + `uploaded_files_pkey` | 1.1–2.4 ms for 200 keys (61.5 ms without) |
 | `ShopeeWalletSync`, 200 rows | 2 statements a row + 3 | 221 ms rolled back, ledger faked |
+
+## The extension's TikTok sync — `TiktokStatementSync` and `TiktokStatementSyncState` (built 2026-12-11)
+
+[the-extension-syncs-tiktok-statement-transactions](../../business/settlement/settlement_importer_decision.md#the-extension-syncs-tiktok-statement-transactions):
+Shopee's sync, for TikTok Shop's SETTLED rows on Seller Center's *Transaksi* page — by hand, up to 200 a call, into the
+TikTok shop the CS picks. Each row posts under `tiktok:statement:<statement_detail_id>`, source `SOURCE_TYPE_EXTENSION`,
+and books as the TikTok FILE's row of the same *Type* would: `tiktokStatementFileTypes`
+([tiktok_statement_record.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/tiktok_statement_record.go))
+maps TikTok's `trade_type` / `other_fee.type` to the file's *Type* WORD (1 → *Order*, 9 → *GMV Payment for TikTok Ads*,
+2/11 → *Logistics reimbursement*, 2/20 → *Platform commission adjustment*, 2/5 → *Other adjustment*; anything else held
+`unmapped_type`), and the kind is always the reader's own for that word. An ORDER's affiliate commission (sent by the
+extension, REQUIRED on a trade_type 1 row) splits off exactly as the file's — one function, `withCommission`
+([statement.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/statement.go)), serves both:
+fund = settlement − commission under the key, `affiliate_fee` = the commission under the key plus `:affiliate_fee`, the
+fee following every decision made about its fund. The call is kept like an upload — `kind = 'extension'`,
+`platform = 'tiktok'`, its lines on sheet *Transaksi* — through the import's own `checkShopCode`, `OrdersByRefs`,
+`foreignShop`, `settleLine` → `postLine`, `tally`, `saveFile`.
+
+```mermaid
+sequenceDiagram
+  participant P as extension panel
+  participant I as settlement_importer
+  participant S as shop_service
+  participant O as selling_service
+  participant L as settlement_service
+  P->>I: TiktokStatementSync(team, shop, up to 200 settled rows)
+  I->>I: a row not settled, or an order without its commission → InvalidArgument, nothing recorded
+  I->>S: ShopAccessCheck — access, TikTok, a primary CS
+  S-->>I: refused → NotFound / PermissionDenied / FailedPrecondition, nothing recorded
+  I->>I: the shop's FILE line — newest occurred_at of its TikTok Order details file lines posted or existing
+  I->>O: OrderByExternalRefs(every order_id, once)
+  loop each row
+    I->>I: its Jakarta day on or before the file line's day → skipped before_file_line
+    I->>I: its order in another shop → held other_shop, nothing posted
+    I->>I: trade_type and other_fee.type → the file's Type word → the reader's kind, else held unmapped_type
+    I->>I: an order → fund (settlement − commission) and its affiliate_fee line, the pair decided together
+  end
+  I->>I: uploaded_files row, kind extension, platform tiktok, running
+  loop each line
+    I->>L: SettlementPost(tiktok:statement:id, EXTENSION, signed amount, order or shop, note = title)
+    L-->>I: created, or already there
+    I->>I: the line, its outcome, the row's tallies
+  end
+  I-->>P: one outcome per row, the record's id, the file line's day
+```
+
+| outcome | the row's line(s) | when |
+| --- | --- | --- |
+| POSTED / ALREADY_THERE | `posted` / `existing` | settlement created the row / held the key already. With a commission: POSTED when either line posted now |
+| BEFORE_FILE_LINE | `skipped`, `before_file_line` (its commission too) | `settled_at`'s Jakarta day on or before the day of the shop's file line |
+| REFUSED_OTHER_SHOP | `held`, `other_shop` (detail: the shop; its commission too) | its `order_id` finds orders of the team, none in this shop |
+| NOT_MAPPED | `held`, `unmapped_type` | a code with no file word (`TikTok type 2/6`) |
+| FAILED | `held`, `refused` / `fractional_amount` | settlement refused it, or a fraction of a rupiah — also a fund that landed while its commission could not (syncing it again retries the commission) |
+
+**The stored text** is the panel's label (`title`, trimmed — *Pesanan*, *Penyesuaian · …*), the ledger note cut to 500;
+none sent → the file import's own words, `<Type> — <reference_id>`. The commission's line reads
+`Affiliate commission — <reference_id>`, as the file's.
+
+**The date line, BY JAKARTA DAY** ([date_line.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/date_line.go)):
+the same two reads as Shopee's, generalised by a `dateLine` (`shopeeDateLine` to the second, `tiktokDateLine` by day). A
+TikTok file row's `occurred_at` is midnight of its date in the file's stated zone (UTC+7 on every sample), so a file
+row dated D and a row synced at 15:00 on D are the same Jakarta day: the row is BEFORE_FILE_LINE, and once a row of D is
+synced a later file's *Order details* rows of D are skipped. The TikTok FILE line reads only *Order details* lines (a
+LITERAL `l.sheet = 'Order details'` in the LATERAL — a newer *Withdrawal records* line never moves it). The file side:
+`TiktokSettlementImport` skips every *Order details* row — fund and commission — on or after the day of the shop's
+EARLIEST synced TikTok row (`synced_by_extension`, ONE `WARN`: *"N rows from 2026-09-04 on are synced from the
+extension — skipped"*); its *Withdrawal records* rows import as before.
+
+**The state read** (`NO_SIDE_EFFECTS`) — the rows' own check (settled only), the shop check, the file line, and the rows'
+keys looked up ONCE among this shop's synced *Transaksi* lines: SYNCED → BEFORE_FILE_LINE → NOT_MAPPED → SYNCABLE, first
+match wins; `file_line_day` `YYYY-MM-DD` or `""`. SYNCED reads the row's own key (the fund's).
+
+| read / call (median of 5, rolled back, ledger faked) | query | measured ([perf test](../../../backend/services/settlement_importer_service/settlement_importer_v1/tiktok_statement_sync_perf_test.go), 365 TikTok uploads × 300 lines + 2,006 sync calls of shop 25) |
+| --- | --- | --- |
+| the TikTok file line | LATERAL over the shop's 365 `file` uploads, `uploaded_file_lines_file_at_idx` backward, the sheet a filter (6 withdrawal lines stepped over a probe) | 3.1–3.7 ms |
+| the TikTok sync line (the file side's one extra read) | the same over its `extension` uploads, index-only | 5.4 ms at 2,006 calls |
+| the synced keys | `uploaded_file_lines_tiktok_statement_key_idx` (`00008`) + `uploaded_files_pkey` | 0.6 ms for 200 keys (45.5 ms, a Parallel Seq Scan, without `00008`) |
+| `TiktokStatementSyncState`, 200 rows | 2 queries, none per row | 7.2 ms (71.9 ms without `00008`) |
+| `TiktokStatementSync`, 200 rows (100 commissioned orders = 300 lines) | 2 statements a line + 3 = 603 | 383 ms (434 ms without `00008` — noise) |
+| `TiktokSettlementImport`, 1,000 orders | 3,554 (+1: the sync line) | 2.69 s (2.83 s without `00008`) |
+
+**The panel's half** (#311 phase 2b — [TiktokSettlementSync.tsx](../../../frontend/src/extension/pages/sidepanel/components/TiktokSettlementSync.tsx),
+the order of things pure in [tiktokSync.ts](../../../frontend/src/extension/pages/sidepanel/tiktokSync.ts)
+`runTiktokSync`): on Penyelesaian's *Selesai* segment of a TikTok Shop tab, the state read goes once per page of Selesai
+rows (an *Untuk Dibayar* row is never asked about nor sent). A sync reads each ORDER row's affiliate commission FIRST,
+through the extension's service worker — `TiktokSettlementService.ExtractSettlementDetail`, at most 20 ids a call, one
+call after another — and only then calls `TiktokStatementSync` (at most 200 rows a call), the commission on each order
+row and on no other. A detail read that fails, or answers no commission for an order row, sends NOTHING: the panel says
+so with *Coba lagi*, the ticks kept — the server's refusal of an order without its commission is never what it relies on.
+
+```mermaid
+sequenceDiagram
+  participant P as extension panel
+  participant W as service worker
+  participant C as Seller Center tab
+  participant I as settlement_importer
+  P->>I: TiktokStatementSyncState(team, shop, one page of Selesai rows)
+  I-->>P: a state per row — the marks and the checkboxes
+  P->>W: ExtractSettlementDetail(the ORDER rows' ids, up to 20 a call)
+  W->>C: statement/transaction/detail, one id after another
+  C-->>W: each row's out_come lines
+  W-->>P: each id's affiliate commission
+  P->>P: a read failing or a commission missing → nothing sent, said with Coba lagi
+  P->>I: TiktokStatementSync(team, shop, up to 200 rows, the commission on each order row)
+  I-->>P: one outcome per row
+  P->>I: TiktokStatementSyncState again — the marks re-read
+```

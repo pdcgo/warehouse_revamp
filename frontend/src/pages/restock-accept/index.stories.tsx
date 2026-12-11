@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stories/kit";
 
 // RESTOCK ACCEPT — the screen as it opens: Default and Mobile sit FIRST, straight under RestockAccept (owner: *"default
@@ -24,12 +25,16 @@ type Story = StoryObj<typeof meta>;
 /**
  * 502 at the door — THE SCREEN RULES (the-restock-accept-follows-the-screen-rules): Terima carries its icon, and the one
  * line by it names the first thing still missing (a-save-button-says-what-it-waits-for). The coffee line says 12, and
- * the selling team's note says why (extra-units-are-added-by-the-selling-teams-edit).
+ * the selling team's note says why (extra-units-are-added-by-the-selling-teams-edit). The browser tab reads the page's
+ * heading, then the restock's tracking number, as the warehouse's detail page names it
+ * (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const line = await lineOf(canvasElement, COFFEE.productId);
+    await tabTitleIs("Accept Delivery JNT9988776655 · PDC Warehouse");
 
     // Nothing counted: Terima is off, and the line by it says what to do first — the coffee's count — with the rice
     // one click away.

@@ -40,8 +40,10 @@ import { useProductPlaces } from "../../features/inventory/queries";
 import { toRupiah, unitHpp } from "../../features/restock/counting";
 import { useAcceptRestockRequest, useRestockDoorPhotos, useRestockRequest } from "../../features/restock/queries";
 import { RESTOCK_STATUS_TABS } from "../../features/restock/statusTabs";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { AcceptSummary } from "./components/AcceptSummary";
 import { ChargeSection } from "./components/ChargeSection";
 import { ConfirmSummary } from "./components/ConfirmSummary";
@@ -173,6 +175,13 @@ export function RestockAcceptPage() {
   const items = request?.items ?? [];
   const loading = query.isPending && teamId !== undefined && requestId !== 0n;
   const loadError = query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE RESTOCK (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then the restock
+  // as the warehouse's detail page names it (restockLabel: the tracking number, no order id), once loaded and this
+  // warehouse's; the heading alone while it loads, fails or is not found.
+  usePageTitle({
+    heading: t("restock.accept.title"),
+    record: request && !query.isError && request.warehouseId === teamId ? restockLabel(request, false) : undefined,
+  });
 
   const productIds = items.map((i) => i.productId);
   // Where these products already sit, so a put-away joins the existing pile (#156). Help, never a gate.

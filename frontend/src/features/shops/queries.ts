@@ -329,12 +329,20 @@ export const NO_SHOPS: ShopNames = new Map();
  * `referenceQuery`: it LABELS rows; a shop's name changing is cosmetic, and the page re-reads on every mount anyway.
  */
 export function useShopsByIds(args: { shopIds: bigint[] }) {
-  const ids = [...new Set(args.shopIds.filter((id) => id > 0n).map(String))].sort();
+  return useQuery({ ...shopsByIdsQuery(args.shopIds), enabled: args.shopIds.some((id) => id > 0n) });
+}
 
-  return useQuery({
+/**
+ * The same read as an options object, for a reader that names rows outside a component — the Analytic export names
+ * every page of its file through `queryClient.fetchQuery(shopsByIdsQuery(ids))`, sharing this cache entry (as
+ * teamsByIdsQuery does for the supplier discover list). ⚠ Not with an empty set: ShopByIds needs one id at least.
+ */
+export function shopsByIdsQuery(shopIds: bigint[]) {
+  const ids = [...new Set(shopIds.filter((id) => id > 0n).map(String))].sort();
+
+  return {
     ...referenceQuery,
     queryKey: key.shops(undefined, { byIds: ids.join(",") }),
-    enabled: ids.length > 0,
     queryFn: async (): Promise<ShopNames> => {
       const res = await shopClient.shopByIds({
         filter: { ids: ids.map((id) => BigInt(id)) },
@@ -353,5 +361,5 @@ export function useShopsByIds(args: { shopIds: bigint[] }) {
 
       return out;
     },
-  });
+  };
 }

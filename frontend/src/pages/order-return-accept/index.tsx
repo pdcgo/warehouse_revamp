@@ -42,6 +42,7 @@ import { useProductsByIds } from "../../features/products/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useElementSize, useElementWidth } from "../../lib/useElementWidth";
 import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
 import { RelabelPrintStep } from "./components/RelabelPrintStep";
@@ -125,6 +126,13 @@ export function OrderReturnAcceptPage() {
 
   const query = useReturnAcceptOrder({ teamId, orderId });
   const order = query.data?.order ?? null;
+  // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — a sub-page: its title's own words, *Terima
+  // Retur*, then the order's number as the title reads it, once loaded; the words alone while it loads or fails. Never
+  // the buyer: a tab title lands in the history.
+  usePageTitle({
+    heading: t("picking.action.acceptReturn"),
+    record: order && !query.isError ? `#${order.id.toString()}` : undefined,
+  });
 
   // Only what the crew TYPES is state — the order comes from a query.
   const [drafts, setDrafts] = useState<Record<string, ReturnLineDraft>>({});

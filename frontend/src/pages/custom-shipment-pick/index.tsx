@@ -20,6 +20,7 @@ import { GoodsMissingAction, GoodsMissingNotice } from "../../features/customShi
 import { ItemScan } from "../../features/picking/ItemScan";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 // The parcel's tags (backlog #193, custom-shipments-have-their-own-tag-list) — the Tags box, before the team's note.
 import { CustomShipmentTagsBox } from "../../features/customShipment/tags/CustomShipmentTagsBox";
 import { useCustomShipmentTags } from "../../features/customShipment/tags/tagQueries";
@@ -64,6 +65,10 @@ export function CustomShipmentPickPage() {
   const query = useCustomShipmentPick({ warehouseId: warehouse ? current?.teamId : undefined, id });
   // The tags API — the parcel's warehouse tags it too (every role but a monitor, every status).
   const tagsApi = useCustomShipmentTags(query.data?.shipment ?? undefined);
+  // THE TAB NAMES THE PARCEL (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found. Never the recipient: a tab title lands in the history.
+  const named = warehouse && !query.isError ? query.data?.shipment : undefined;
+  usePageTitle({ record: named ? `#${named.id.toString()}` : undefined });
 
   if (!current || !warehouse) {
     return (

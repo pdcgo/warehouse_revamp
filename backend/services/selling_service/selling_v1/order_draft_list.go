@@ -2,6 +2,7 @@ package selling_v1
 
 import (
 	"context"
+	"strings"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -42,8 +43,24 @@ func (s *Service) OrderDraftList(
 		query = query.Where("source = ?", source)
 	}
 
+	// The shop the draft is for (the-drafts-list-searches-and-filters-by-shop). 0 = every shop. The team scope above
+	// still holds, so another team's shop simply lists nothing.
+	if shopID := req.Msg.GetFilter().GetShopId(); shopID != 0 {
+		query = query.Where("shop_id = ?", shopID)
+	}
+
+	// Free text over the order number, the buyer's name, phone and username, the resi and the lines' product titles —
+	// orderDraftSearchMatch. Trimmed here: a term of spaces is no search, not a search for spaces.
+	term := strings.TrimSpace(req.Msg.GetFilter().GetSearch())
+	if term != "" {
+		clause, args := orderDraftSearchMatch(term)
+		query = query.Where(clause, args)
+	}
+
 	// THE READY COUNT IS THE SET'S, not the page's (#16, the-draft-summary-is-three-cards): the same narrowed
-	// query, held to the list's readiness rule. A Session, so these conditions never leak back into `query` —
+	// query, held to the list's readiness rule. The source, the shop and the search above narrow it exactly as they
+	// narrow the total and the page — the cards follow the filters, as the order list's do.
+	// A Session, so these conditions never leak back into `query` —
 	// and run FIRST, before Count/Order/Offset write into the statement the Session would copy.
 	var ready int64
 

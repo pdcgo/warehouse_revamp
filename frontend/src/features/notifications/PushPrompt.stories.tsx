@@ -9,8 +9,8 @@ import type { PushPermission } from "./pushState";
 import { SELLING_FEED } from "./stories/samples";
 
 // THE PUSH ROW — PROTOTYPE (backlog #332, `the-notifications-are-pushed-through-fcm`, *asking permission*): the row at
-// the top of the bell's panel and the phone's sheet, here on its own at the panel's width. In its place under
-// Features/Notifications/Shell; the profile's switch under Features/Notifications/Profile.
+// the top of the Notifikasi page (since #353 — it sat on the bell's panel before), here on its own. In its place under
+// Pages/Notifications/Push; the profile's switch under Features/Notifications/Profile.
 //
 //   | this browser            | the row                                         | story            |
 //   | ----------------------- | ----------------------------------------------- | ---------------- |

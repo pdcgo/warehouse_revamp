@@ -154,9 +154,9 @@ describe("the page clients (window.shopeeOrderServiceClient)", () => {
     // ShopeeSettlementService (#276) got its own global by itself — the served list is the one place it was added.
     expect(Object.keys(clients.shopeeSettlementServiceClient!)).toEqual(["ExtractSettlementList"]);
     expect(Object.keys(clients.shopeeOrderServiceClient!)).toEqual(["OrderInfo", "ExtractOrderList", "ShopUsername"]);
-    // So did TikTok Shop's skeleton (#312) — its calls answer `unimplemented` until its readers are built.
+    // So did TikTok Shop's skeleton (#312) — and the settlement detail (#311) joined its global by itself.
     expect(Object.keys(clients.tiktokOrderServiceClient!)).toEqual(["ShopIdentity", "OrderInfo", "ExtractOrderList"]);
-    expect(Object.keys(clients.tiktokSettlementServiceClient!)).toEqual(["ExtractSettlementList"]);
+    expect(Object.keys(clients.tiktokSettlementServiceClient!)).toEqual(["ExtractSettlementList", "ExtractSettlementDetail"]);
     expect(typeof clients.shopeeOrderServiceClient!.OrderInfo).toBe("function");
   });
 

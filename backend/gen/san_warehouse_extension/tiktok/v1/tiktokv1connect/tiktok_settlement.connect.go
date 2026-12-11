@@ -3,8 +3,15 @@
 // Source: san_warehouse_extension/tiktok/v1/tiktok_settlement.proto
 
 // The settlement half of san_warehouse_extension.tiktok.v1 — the same contract the San Warehouse Extension's SERVICE
-// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/ and why it is a skeleton): never
-// mounted on the application server, its Go stubs generated with every other proto and used by nothing.
+// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/): never mounted on the application
+// server, its Go stubs generated with every other proto and used by nothing.
+//
+// What it reads is step 5's probe (the-panel-also-reads-tiktok-shop, its 🔄 *Step 5's probe*,
+// docs/technical/frontend/san_warehouse_extension_decision.md): Seller Center's *Transaksi* page
+// (`/finance/transactions`, *Keuangan ▸ Transaksi*) — its two tabs *Selesai* and *Untuk Dibayar* — through the page's own
+// `GET /api/v1/pay/statement/order/list`, and a row's *Lihat detailnya* through
+// `GET /api/v1/pay/statement/transaction/detail`, read in the owner's signed-in Seller Center (keys, types, enums and
+// the page's fixed labels only).
 package tiktokv1connect
 
 import (
@@ -39,14 +46,21 @@ const (
 	// TiktokSettlementServiceExtractSettlementListProcedure is the fully-qualified name of the
 	// TiktokSettlementService's ExtractSettlementList RPC.
 	TiktokSettlementServiceExtractSettlementListProcedure = "/san_warehouse_extension.tiktok.v1.TiktokSettlementService/ExtractSettlementList"
+	// TiktokSettlementServiceExtractSettlementDetailProcedure is the fully-qualified name of the
+	// TiktokSettlementService's ExtractSettlementDetail RPC.
+	TiktokSettlementServiceExtractSettlementDetailProcedure = "/san_warehouse_extension.tiktok.v1.TiktokSettlementService/ExtractSettlementDetail"
 )
 
 // TiktokSettlementServiceClient is a client for the
 // san_warehouse_extension.tiktok.v1.TiktokSettlementService service.
 type TiktokSettlementServiceClient interface {
-	// ExtractSettlementList answers one page of the shop's transactions over `start_date`..`end_date`, newest first.
-	// Paged (HARD RULE 9) — never "everything"; how TikTok pages (a cursor, a page number) comes from the probe.
+	// ExtractSettlementList answers one page of one tab of the Transaksi page — Selesai or Untuk Dibayar — over
+	// `start_date`..`end_date`, in Seller Center's order (the newest settlement first). Paged (HARD RULE 9): at most 20
+	// rows, `next_cursor` for the next.
 	ExtractSettlementList(context.Context, *connect.Request[v1.ExtractSettlementListRequest]) (*connect.Response[v1.ExtractSettlementListResponse], error)
+	// ExtractSettlementDetail answers, per row id, what a row's *Lihat detailnya* adds that the list does not carry — its
+	// affiliate commission. One Seller Center call per id, inside the tab. Only a sync calls it (phase 2b): no screen.
+	ExtractSettlementDetail(context.Context, *connect.Request[v1.ExtractSettlementDetailRequest]) (*connect.Response[v1.ExtractSettlementDetailResponse], error)
 }
 
 // NewTiktokSettlementServiceClient constructs a client for the
@@ -67,12 +81,19 @@ func NewTiktokSettlementServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithSchema(tiktokSettlementServiceMethods.ByName("ExtractSettlementList")),
 			connect.WithClientOptions(opts...),
 		),
+		extractSettlementDetail: connect.NewClient[v1.ExtractSettlementDetailRequest, v1.ExtractSettlementDetailResponse](
+			httpClient,
+			baseURL+TiktokSettlementServiceExtractSettlementDetailProcedure,
+			connect.WithSchema(tiktokSettlementServiceMethods.ByName("ExtractSettlementDetail")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // tiktokSettlementServiceClient implements TiktokSettlementServiceClient.
 type tiktokSettlementServiceClient struct {
-	extractSettlementList *connect.Client[v1.ExtractSettlementListRequest, v1.ExtractSettlementListResponse]
+	extractSettlementList   *connect.Client[v1.ExtractSettlementListRequest, v1.ExtractSettlementListResponse]
+	extractSettlementDetail *connect.Client[v1.ExtractSettlementDetailRequest, v1.ExtractSettlementDetailResponse]
 }
 
 // ExtractSettlementList calls
@@ -81,12 +102,22 @@ func (c *tiktokSettlementServiceClient) ExtractSettlementList(ctx context.Contex
 	return c.extractSettlementList.CallUnary(ctx, req)
 }
 
+// ExtractSettlementDetail calls
+// san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementDetail.
+func (c *tiktokSettlementServiceClient) ExtractSettlementDetail(ctx context.Context, req *connect.Request[v1.ExtractSettlementDetailRequest]) (*connect.Response[v1.ExtractSettlementDetailResponse], error) {
+	return c.extractSettlementDetail.CallUnary(ctx, req)
+}
+
 // TiktokSettlementServiceHandler is an implementation of the
 // san_warehouse_extension.tiktok.v1.TiktokSettlementService service.
 type TiktokSettlementServiceHandler interface {
-	// ExtractSettlementList answers one page of the shop's transactions over `start_date`..`end_date`, newest first.
-	// Paged (HARD RULE 9) — never "everything"; how TikTok pages (a cursor, a page number) comes from the probe.
+	// ExtractSettlementList answers one page of one tab of the Transaksi page — Selesai or Untuk Dibayar — over
+	// `start_date`..`end_date`, in Seller Center's order (the newest settlement first). Paged (HARD RULE 9): at most 20
+	// rows, `next_cursor` for the next.
 	ExtractSettlementList(context.Context, *connect.Request[v1.ExtractSettlementListRequest]) (*connect.Response[v1.ExtractSettlementListResponse], error)
+	// ExtractSettlementDetail answers, per row id, what a row's *Lihat detailnya* adds that the list does not carry — its
+	// affiliate commission. One Seller Center call per id, inside the tab. Only a sync calls it (phase 2b): no screen.
+	ExtractSettlementDetail(context.Context, *connect.Request[v1.ExtractSettlementDetailRequest]) (*connect.Response[v1.ExtractSettlementDetailResponse], error)
 }
 
 // NewTiktokSettlementServiceHandler builds an HTTP handler from the service implementation. It
@@ -102,10 +133,18 @@ func NewTiktokSettlementServiceHandler(svc TiktokSettlementServiceHandler, opts 
 		connect.WithSchema(tiktokSettlementServiceMethods.ByName("ExtractSettlementList")),
 		connect.WithHandlerOptions(opts...),
 	)
+	tiktokSettlementServiceExtractSettlementDetailHandler := connect.NewUnaryHandler(
+		TiktokSettlementServiceExtractSettlementDetailProcedure,
+		svc.ExtractSettlementDetail,
+		connect.WithSchema(tiktokSettlementServiceMethods.ByName("ExtractSettlementDetail")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/san_warehouse_extension.tiktok.v1.TiktokSettlementService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case TiktokSettlementServiceExtractSettlementListProcedure:
 			tiktokSettlementServiceExtractSettlementListHandler.ServeHTTP(w, r)
+		case TiktokSettlementServiceExtractSettlementDetailProcedure:
+			tiktokSettlementServiceExtractSettlementDetailHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -117,4 +156,8 @@ type UnimplementedTiktokSettlementServiceHandler struct{}
 
 func (UnimplementedTiktokSettlementServiceHandler) ExtractSettlementList(context.Context, *connect.Request[v1.ExtractSettlementListRequest]) (*connect.Response[v1.ExtractSettlementListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementList is not implemented"))
+}
+
+func (UnimplementedTiktokSettlementServiceHandler) ExtractSettlementDetail(context.Context, *connect.Request[v1.ExtractSettlementDetailRequest]) (*connect.Response[v1.ExtractSettlementDetailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("san_warehouse_extension.tiktok.v1.TiktokSettlementService.ExtractSettlementDetail is not implemented"))
 }

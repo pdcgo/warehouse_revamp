@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { SUPPLIER_DETAIL_META, loaded } from "./stories/kit";
 
 // SUPPLIER DETAIL — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight under
@@ -24,7 +25,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The browser tab names the supplier by its name (the-browser-tab-names-the-page-and-its-record).
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs("PT Sumber Makmur · PDC Warehouse");
+  },
+};
 
 // A PHONE KEEPS THE HEADER ONE ROW (the-phone-header-is-one-row) — the name and Ubah and Hapus as their ICONS, two so no
 // ⋯ (a-phone-header-action-is-an-icon); the line of who the supplier is under it.

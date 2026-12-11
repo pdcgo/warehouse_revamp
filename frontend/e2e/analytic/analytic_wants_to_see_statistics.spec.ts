@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { addMetric, asRoot, rupiah, signInAs, slugOf, today } from "../shared/metric_ground";
+import { readXlsx } from "../shared/xlsx";
 import { signIn } from "../session";
 
 // ── the Analitik screen itself — docs/acceptances/analytic/report.md's e2e givens, as selling:owner ──────────────────
@@ -51,6 +52,9 @@ import { signIn } from "../session";
 //   most orders first; a warehouse Orders created by seller (Penjual) over the last 30 days, most orders first, counts
 //   only (🔄 owner "B", #188); the root team Daily × Orders created over the last 30 days — every team's orders per day,
 //   newest day first, money shown (🔄 owner "A", #189). A link carrying a report wins.
+// - the-analytic-report-downloads-as-excel (#377, owner A, 2026-12-11) — Ekspor reads the report page after page with
+//   the table's own reads and writes ONE .xlsx in the browser: the screen's columns and headings, every row in its sort,
+//   exact numbers, a warehouse's file without the seller's money (the regression describe at the end).
 // - the-last-report-is-remembered-on-the-device (#187) — every change is kept on the device per person per team
 //   (`analytic.report.v1:<user id>:<team id>`) while it differs from the default; the menu opens it again; opening a
 //   link changes nothing kept; Reset to default puts the default back and forgets it.
@@ -617,5 +621,139 @@ test.describe("selling:owner wants to see statistics (report built · link opene
       expect(built.rows).toEqual([`analytic-row-${A.id}`, `analytic-row-${B.id}`]);
     });
     await tab.close();
+  });
+});
+
+// ── regression: Ekspor downloads the whole report as Excel, made in the browser (#377) ─────────────────────────────
+//
+// the-analytic-report-downloads-as-excel (docs/business/analytic/rpc_provide_decision.md, owner A, 2026-12-11): the
+// frontend reads the report page after page — the table's own reads, 200 rows a page — until every row is in, then
+// writes ONE .xlsx in the browser: the screen's columns and headings, every row in the screen's sort, the figures exact
+// numbers, a warehouse's hidden money left out as on its screen (a-report-export-is-the-whole-view-as-a-file). No
+// acceptance row names it (the hand-off's *Acceptance thens: none*); the stories (Pages/Every Team/Analytic/Export) pin
+// the progress line, Batal and a failed read — these prove the file against the real server.
+//
+// Daily over the last 300 days: the spine is 300 rows, so the export must read past its first 200-row page. The file is
+// checked against the TABLE as drawn — its headings, its first screen page, screen page 11 (rows 201–220, across the
+// export's page edge) and its last row — and the seeded figures as exact numbers.
+
+const EXPORT_DAYS = 300;
+
+/** The report's address, daily over the export window — on screen page `p` of 20 rows when given. */
+const exportAddress = (metrics: string, p?: number) =>
+  `/analytic?g=daily&m=${metrics}&r=${EXPORT_DAYS}d${p === undefined ? "" : `&p=${p}&n=20`}`;
+
+/** The table as drawn: its headings, and each row's cells as text — the period's label, then the figures. */
+async function drawnTable(page: Page): Promise<{ headings: string[]; rows: string[][] }> {
+  const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+  const headings = (await page.getByTestId("analytic-table").locator("thead th").allTextContents()).map(clean);
+  const rows = await page
+    .locator('[data-testid^="analytic-row-"]')
+    .evaluateAll((els) => els.map((tr) => [...tr.querySelectorAll("td")].map((td) => (td.textContent ?? "").replace(/\s+/g, " ").trim())));
+  return { headings, rows };
+}
+
+/**
+ * A drawn row as the file must hold it: the label as is; a figure as its number — the screen's "—" (unset) an empty
+ * cell, else the digits of what it reads (every figure here is a whole count or a whole rupiah amount).
+ */
+const asFileRow = (drawn: string[]) => [
+  drawn[0]!,
+  ...drawn.slice(1).map((text) => (text === "—" ? "" : String(Number(text.replace(/[^\d]/g, ""))))),
+];
+
+/** A file row compared the same way: a number cell as its rounded number, an empty one (or none) "". */
+const fileRow = (row: string[] | undefined, width: number) =>
+  Array.from({ length: width }, (_, i) => {
+    const cell = row?.[i] ?? "";
+    return i === 0 || cell === "" ? cell : String(Math.round(Number(cell)));
+  });
+
+/** Ekspor pressed, the download taken: its name and its sheets. */
+async function exportReport(page: Page) {
+  await expect(page.getByTestId("analytic-export")).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), page.getByTestId("analytic-export").click()]);
+  return { name: download.suggestedFilename(), sheets: readXlsx(await download.path()) };
+}
+
+test.describe("regression: Ekspor downloads the whole report as Excel, made in the browser (#377)", () => {
+  test("selling:owner exports Daily × Orders created + Ads expense over 300 days — every day, the table's columns, exact figures", async ({
+    page,
+  }) => {
+    const day = today();
+    const metrics = `${ORDERS},${ADS}`;
+    // GIVEN — the report on screen, its folds landed: today's six orders and the day's ads.
+    await open(page, OWNER, exportAddress(metrics), `analytic-cell-${day}-created_count`, String(ORDERS_TODAY));
+    await expect(page.getByTestId(`analytic-cell-${day}-amount`)).toHaveText(rupiah(ADS_TODAY), { timeout: 45_000 });
+    const first = await drawnTable(page);
+    expect(first.headings).toEqual(["Period", "Orders created", "Created total", "Created MP total", "Ads spend"]);
+    expect(first.rows).toHaveLength(20);
+
+    // WHEN — Ekspor.
+    const { name, sheets } = await exportReport(page);
+    const sheet = sheets.get("Analytic") ?? [];
+    const width = first.headings.length;
+
+    await test.step("regression: the file is named for the report and its window", async () => {
+      expect(name).toBe(`analytic-daily-${addDays(day, -(EXPORT_DAYS - 1))}-${day}.xlsx`);
+    });
+
+    await test.step("regression: one sheet, headed with the table's own headings", async () => {
+      expect([...sheets.keys()]).toEqual(["Analytic"]);
+      expect(sheet[0]).toEqual(first.headings);
+    });
+
+    await test.step("regression: every day of the window — past the export's first 200-row page — once each", async () => {
+      const body = sheet.slice(1);
+      expect(body).toHaveLength(EXPORT_DAYS);
+      expect(new Set(body.map((r) => r[0])).size).toBe(EXPORT_DAYS);
+    });
+
+    await test.step("regression: the rows are the table's, in its order — its first page, page 11 across the edge, its last row", async () => {
+      // Screen page 1 = file rows 1–20.
+      expect(sheet.slice(1, 21).map((r) => fileRow(r, width))).toEqual(first.rows.map(asFileRow));
+      // Screen page 11 = rows 201–220: the export's second page starts at row 201. Polled — the page's figures land a
+      // beat after its rows.
+      await page.goto(exportAddress(metrics, 11));
+      const eleventh = sheet.slice(201, 221).map((r) => fileRow(r, width));
+      await expect.poll(async () => (await drawnTable(page)).rows.map(asFileRow), { timeout: 30_000 }).toEqual(eleventh);
+      // Screen page 15 ends the window: its last row is the file's last.
+      await page.goto(exportAddress(metrics, 15));
+      const lastRow = async () => {
+        const rows = (await drawnTable(page)).rows;
+        return rows.length === 20 ? asFileRow(rows[19]!) : rows.length;
+      };
+      await expect.poll(lastRow, { timeout: 30_000 }).toEqual(fileRow(sheet[EXPORT_DAYS], width));
+    });
+
+    await test.step("regression: the figures are exact numbers — today's six orders and Rp 150.000 of ads, Rp 70.000 two days ago", async () => {
+      const col = (heading: string) => first.headings.indexOf(heading);
+      // Newest first: row 1 is today, row 3 two days ago — each cell the number itself, not its rupiah text.
+      expect(Number(sheet[1]![col("Orders created")])).toBe(ORDERS_TODAY);
+      expect(Number(sheet[1]![col("Ads spend")])).toBe(ADS_TODAY);
+      expect(Number(sheet[3]![col("Ads spend")])).toBe(SHOPS.A.adsBefore);
+      expect(sheet[1]![col("Ads spend")]).toMatch(/^\d+(\.\d+)?$/);
+    });
+  });
+
+  test("a warehouse's file has the columns its screen has — Orders created counts, none of the seller's money", async ({ page }) => {
+    const day = today();
+    // GIVEN — the warehouse's Daily × Orders created: the six orders it ships, counts only (a-warehouse-sees-no-seller-money).
+    await open(page, WAREHOUSE[0], exportAddress(ORDERS), `analytic-cell-${day}-created_count`, String(ORDERS_TODAY));
+    const first = await drawnTable(page);
+    expect(first.headings).toEqual(["Period", "Orders created"]);
+
+    // WHEN — Ekspor.
+    const { name, sheets } = await exportReport(page);
+    const sheet = sheets.get("Analytic") ?? [];
+
+    await test.step("regression: the warehouse's file holds the screen's columns and no money", async () => {
+      expect(name).toBe(`analytic-daily-${addDays(day, -(EXPORT_DAYS - 1))}-${day}.xlsx`);
+      expect(sheet[0]).toEqual(["Period", "Orders created"]);
+      expect(sheet.slice(1)).toHaveLength(EXPORT_DAYS);
+      expect(sheet.slice(1).every((r) => r.length <= 2)).toBe(true);
+      expect(sheet.slice(1, 21).map((r) => fileRow(r, 2))).toEqual(first.rows.map(asFileRow));
+      expect(Number(sheet[1]![1])).toBe(ORDERS_TODAY);
+    });
   });
 });

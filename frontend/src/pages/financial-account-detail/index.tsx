@@ -22,6 +22,7 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { canMoveAccountMoney, canTransferMoney } from "../../lib/roles";
 import { dateRangeCodec, enumCodec, listCodec, useUrlState } from "../../lib/urlState";
@@ -78,6 +79,12 @@ export function FinancialAccountDetailPage() {
   });
   const shops = useShopOptions({ teamId: teamId ?? 0n });
   const actors = useActors([...new Set((logs.data?.logs ?? []).map((l) => l.actorId).filter((id) => id > 0n))]);
+  const nameOf = (shopId: bigint) => shops.data?.find((s) => s.id === shopId)?.name;
+
+  // THE TAB NAMES THE ACCOUNT (the-browser-tab-names-the-page-and-its-record) — its name exactly as the heading draws it
+  // (accountName: an unknown account by its shop's name), once loaded; the section alone while it loads, with no team,
+  // and when it fails or is not found — the branches below that draw no account.
+  usePageTitle({ record: current && accountQuery.data ? accountName(accountQuery.data, nameOf) : undefined });
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("financialAccounts.selectTeam")}</Text>;
@@ -103,7 +110,6 @@ export function FinancialAccountDetailPage() {
   const archived = account.status === FinancialAccountStatus.ARCHIVED;
   const unknown = isUnknown(account);
   const canMove = canWrite(current) && canMoveAccountMoney(current.role);
-  const nameOf = (shopId: bigint) => shops.data?.find((s) => s.id === shopId)?.name;
   const shopName = (shopId: bigint) => nameOf(shopId) ?? `#${shopId}`;
   const shopOf = (shopId: bigint) => shops.data?.find((s) => s.id === shopId);
   // An unknown account is named after its shop by id — shown by the shop's name.

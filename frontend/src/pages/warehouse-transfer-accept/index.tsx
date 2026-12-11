@@ -12,6 +12,7 @@ import { TRANSFER_PATH, directionFor, parseTransferId } from "../../features/war
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { CountLineCard } from "./components/CountLineCard";
 import { type LineCount, emptyCount, goodOf, isCounted, problemOf, toCount } from "./count";
 
@@ -45,6 +46,21 @@ export function WarehouseTransferAcceptPage() {
 
   const toDetail = () => navigate(`${TRANSFER_PATH.incoming}/${id}`);
 
+  // What this page counts: a transfer coming HERE, shipped or arrived — anything else is refused below, with no transfer
+  // drawn.
+  const acceptable =
+    transfer !== null &&
+    teamId !== undefined &&
+    directionFor(transfer, teamId) === "incoming" &&
+    (transfer.status === S.SHIPPED || transfer.status === S.ARRIVED);
+  // THE TAB NAMES THE TRANSFER (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then the
+  // transfer's number as that heading reads it, once loaded and acceptable here; the heading alone while it loads, and
+  // when it is refused.
+  usePageTitle({
+    heading: t("warehouseTransfer.accept.heading"),
+    record: transfer && acceptable ? `#${transfer.id.toString()}` : undefined,
+  });
+
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;
   }
@@ -52,11 +68,6 @@ export function WarehouseTransferAcceptPage() {
   if (query.isPending && id !== 0n) {
     return <Spinner colorPalette="brand" />;
   }
-
-  const acceptable =
-    transfer !== null &&
-    directionFor(transfer, teamId) === "incoming" &&
-    (transfer.status === S.SHIPPED || transfer.status === S.ARRIVED);
 
   if (!transfer || !acceptable) {
     return (

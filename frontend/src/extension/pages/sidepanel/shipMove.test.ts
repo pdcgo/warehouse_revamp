@@ -3,10 +3,17 @@ import { describe, expect, it } from "vitest";
 
 import { OrderStatus, OrderStatusChangeResultSchema } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { OrderStatusChangeResult } from "../../../gen/warehouse/selling/v1/order_pb";
+import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { TIKTOK_STATUS_WORDS, tiktokSummaryOf } from "../../tiktok/orders";
+import { tiktokMainOrder } from "../../tiktok/sampleOrders";
 import type { SystemMark } from "./marks";
 import {
   SHOPEE_COMPLETED_WORDS,
   SHOPEE_SHIPPED_WORDS,
+  TIKTOK_COMPLETED_WORDS,
+  TIKTOK_SHIPPED_WORDS,
+  platformHasCompleted,
+  platformHasShipped,
   runSyncMoves,
   shipPickOf,
   shopeeHasCompleted,
@@ -122,6 +129,102 @@ describe("shipPickOf / targetOf — a row's pick and its target", () => {
   it("is none where the rule offers nothing, or the order has no number", () => {
     expect(shipPickOf("251208SWXT003", "Selesai", ours(OrderStatus.PROBLEM))).toBeUndefined();
     expect(shipPickOf("", "Sudah Kirim", handedOver)).toBeUndefined();
+  });
+});
+
+// ── Per marketplace (the-panel-also-reads-tiktok-shop, step 4 — #310) ─────────────────────────────────────────────────
+
+const { SHOPEE, TIKTOK } = Marketplace;
+/** TikTok's words for a main status, as the panel gets them: through the real mapping of a made-up order. */
+const tiktokWords = (code: number) => tiktokSummaryOf(tiktokMainOrder("500000000000000101", code))?.status;
+
+describe("TikTok Shop's words — the same rule, its own words", () => {
+  it("shipped is TikTok's word for 102 (MAIN_ORDER_SHIPPED), completed its word for 103 (MAIN_ORDER_COMPLETED)", () => {
+    expect(TIKTOK_SHIPPED_WORDS).toEqual(["Dikirim"]);
+    expect(TIKTOK_COMPLETED_WORDS).toEqual(["Selesai"]);
+    expect(TIKTOK_SHIPPED_WORDS).toEqual([TIKTOK_STATUS_WORDS[102]]);
+    expect(TIKTOK_COMPLETED_WORDS).toEqual([TIKTOK_STATUS_WORDS[103]]);
+    expect(platformHasShipped(tiktokWords(102), TIKTOK)).toBe(true);
+    expect(platformHasCompleted(tiktokWords(103), TIKTOK)).toBe(true);
+  });
+
+  it("every other main status — to ship, unpaid, pending, cancelled, a code not in the table — says neither", () => {
+    for (const code of [100, 101, 104, 105, 110, 999]) {
+      expect(platformHasShipped(tiktokWords(code), TIKTOK)).toBe(false);
+      expect(platformHasCompleted(tiktokWords(code), TIKTOK)).toBe(false);
+    }
+    expect(tiktokWords(999)).toBeUndefined();
+  });
+
+  it("one marketplace's words never count for another's", () => {
+    // TikTok's "Dikirim" is not one of Shopee's shipped words; Shopee's are not TikTok's.
+    expect(platformHasShipped("Dikirim", SHOPEE)).toBe(false);
+    expect(shopeeHasShipped("Dikirim")).toBe(false);
+    for (const words of SHOPEE_SHIPPED_WORDS) {
+      expect(platformHasShipped(words, TIKTOK)).toBe(false);
+      expect(platformHasCompleted(words, TIKTOK)).toBe(false);
+    }
+    // Shopee's own words are read as before.
+    expect(platformHasShipped("Sudah Kirim", SHOPEE)).toBe(true);
+    expect(platformHasCompleted("Selesai", SHOPEE)).toBe(true);
+  });
+
+  it("reads TikTok's words trimmed and exact", () => {
+    expect(platformHasShipped(" Dikirim\n", TIKTOK)).toBe(true);
+    expect(platformHasCompleted("\tSelesai ", TIKTOK)).toBe(true);
+    for (const words of ["dikirim", "DIKIRIM", "Telah Dikirim", "Perlu dikirim", "Dikirim!", "selesai", "", undefined]) {
+      expect(platformHasShipped(words, TIKTOK)).toBe(false);
+      expect(platformHasCompleted(words, TIKTOK)).toBe(false);
+    }
+  });
+});
+
+describe("syncMovesOf on TikTok — every row of the 🔄 line, on TikTok's words", () => {
+  it("Dikirim + ours Sudah diserahkan → Dikirim", () => {
+    expect(syncMovesOf(tiktokWords(102), handedOver, TIKTOK)).toEqual([SHIPPED]);
+  });
+
+  it("Selesai + ours Dikirim → Selesai; + ours Sudah diserahkan → Dikirim, then Selesai", () => {
+    expect(syncMovesOf(tiktokWords(103), ours(OrderStatus.SHIPPED), TIKTOK)).toEqual([COMPLETED]);
+    expect(syncMovesOf(tiktokWords(103), handedOver, TIKTOK)).toEqual([SHIPPED, COMPLETED]);
+  });
+
+  it("ours in Masalah, at or past the target, before the handover, several on the number, a draft, no mark → nothing", () => {
+    for (const code of [102, 103]) {
+      const w = tiktokWords(code);
+      expect(syncMovesOf(w, ours(OrderStatus.PROBLEM), TIKTOK)).toEqual([]);
+      expect(syncMovesOf(w, ours(OrderStatus.COMPLETED), TIKTOK)).toEqual([]);
+      for (const status of [OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PACKED, OrderStatus.RETURN, OrderStatus.CANCEL]) {
+        expect(syncMovesOf(w, ours(status), TIKTOK)).toEqual([]);
+      }
+      expect(syncMovesOf(w, ours(OrderStatus.SHIPPING, 2), TIKTOK)).toEqual([]);
+      expect(syncMovesOf(w, { draft: { id: 5101n, receipt: { documentId: "", filename: "", mimeType: "" } } }, TIKTOK)).toEqual([]);
+      expect(syncMovesOf(w, undefined, TIKTOK)).toEqual([]);
+    }
+    expect(syncMovesOf(tiktokWords(102), ours(OrderStatus.SHIPPED), TIKTOK)).toEqual([]);
+  });
+
+  it("any other TikTok status → nothing, whatever ours is", () => {
+    for (const code of [100, 101, 104, 110, 999]) {
+      for (const status of [OrderStatus.SHIPPING, OrderStatus.SHIPPED]) {
+        expect(syncMovesOf(tiktokWords(code), ours(status), TIKTOK)).toEqual([]);
+      }
+    }
+  });
+
+  it("Shopee's rule is untouched: no marketplace named reads Shopee's words, and TikTok's Dikirim moves nothing there", () => {
+    expect(syncMovesOf("Sudah Kirim", handedOver)).toEqual([SHIPPED]);
+    expect(syncMovesOf("Sudah Kirim", handedOver, SHOPEE)).toEqual([SHIPPED]);
+    expect(syncMovesOf("Dikirim", handedOver)).toEqual([]);
+    expect(syncMovesOf("Dikirim", handedOver, SHOPEE)).toEqual([]);
+    expect(syncMovesOf("Sudah Kirim", handedOver, TIKTOK)).toEqual([]);
+  });
+
+  it("shipPickOf carries TikTok's number and the marketplace's moves", () => {
+    const picked = shipPickOf("500000000000000103", tiktokWords(103), handedOver, TIKTOK);
+    expect(picked).toEqual({ orderSn: "500000000000000103", orderId: 4101n, from: OrderStatus.SHIPPING, moves: [SHIPPED, COMPLETED] });
+    expect(shipPickOf("500000000000000102", "Dikirim", handedOver)).toBeUndefined();
+    expect(shipPickOf("500000000000000102", "Dikirim", handedOver, TIKTOK)?.moves).toEqual([SHIPPED]);
   });
 });
 

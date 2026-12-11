@@ -10,7 +10,7 @@ import { registerPushDevice } from "./device";
 import { pushWordsOf } from "./pushText";
 
 // THE LIVE PUSH (backlog #335, `the-notifications-are-pushed-through-fcm`, on the accepted prototype's push states —
-// `the-notification-prototype-is-accepted`): what the live feed hands the bell's *Aktifkan notifikasi* row and the
+// `the-notification-prototype-is-accepted`): what the live feed hands the Notifikasi page's *Aktifkan notifikasi* row and the
 // profile's *Notifikasi push* switch.
 //
 //   | when                               | what                                                                    |

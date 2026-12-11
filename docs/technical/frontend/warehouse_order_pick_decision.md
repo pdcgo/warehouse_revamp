@@ -166,8 +166,7 @@ sticker printed from an accepted restock carries
 ([the-label-qr-is-the-product-code](restock_decision.md#the-label-qr-is-the-product-code)). That is the rule, not a stand-in
 for one, so the ⚠ *Barcode* mark (kind *derived*, tagged *rumus belum final*) is gone — from the pick page's hint and its
 summary strip, and from the custom shipment's item scan, which shared it. A maker's barcode on the packaging is not known:
-scanning one is refused like any code not on the pick. Barcodes per product stay parked
-([backlog](../../development_state/backlog.md)).
+scanning one is refused like any code not on the pick. Barcodes per product are closed (🔄 2026-12-09 below).
 
 ```mermaid
 flowchart LR
@@ -181,6 +180,8 @@ flowchart LR
 **What it replaces.** The `barcode` part of `features/picking/pending.ts` (deleted with it): *"Produk belum punya barcode,
 jadi scan barang mencocokkan kode produk setiap barang"* — a mark that called the settled rule unsettled, under a tag that
 read as a formula where nothing is counted.
+
+🔄 *(2026-12-09)* **Product barcodes are closed — owner A**, as recommended. Owner (Heri), `revamp_dev`'s desktop chat: *"A"* — to *"1 of 7: product barcode (parked 19 Oct, kept parked 9 Nov) … **A** (recommended): close it — the SKU sticker stays the only thing scanned, and you can reopen this if the crew ever needs to scan packaging. **B**: build it — a product holds several maker barcodes and every scan matches the SKU or any of its barcodes. **C**: keep it parked."* **The verdict:** no barcode per product; every scan (pick, pack, custom shipment) matches the SKU or a former one, as above. The backlog's parked *Product barcode* item is closed; it comes back only when the owner reopens it.
 
 ## the-scan-hint-pulses-under-the-products-line
 

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
-import { asTeam } from "../../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
 import { withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { inventoryClient, orderClient, productClient, shopClient } from "../../../api/clients";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
@@ -111,16 +111,19 @@ export const ByAwb: Story = {
 
 // A PRODUCT SHOWS ITS PICTURE (owner: *"kenapa gambar produk tidak ada di sini dan di detail, harusnya ada"*,
 // a-product-line-shows-its-picture) — Beras, the fixture product with one; a click opens it big
-// (a-small-picture-opens-its-preview). The lines carry no picture: the page reads them in one ProductByIds.
+// (a-small-picture-opens-its-preview). The lines carry no picture: the page reads them in one ProductByIds. At the order's
+// own address the browser tab names it by its number (the-browser-tab-names-the-page-and-its-record).
 export const AProductShowsItsPicture: Story = {
   name: "Picture",
   beforeEach: () => {
     asTeam(11n)();
     withOrderStatus(106n, OrderStatus.PROCESSED)();
   },
+  decorators: [inTabTitleFrame],
   render: () => <At106 />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await tabTitleIs("#106 · PDC Warehouse");
 
     const image = await canvas.findByTestId("product-list-item-image-74", {}, { timeout: 4000 });
     await userEvent.click(image);

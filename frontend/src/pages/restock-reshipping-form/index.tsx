@@ -14,6 +14,7 @@ import { useRestockRequest } from "../../features/restock/queries";
 import { brokenQuantity, missingQuantity } from "../../features/restock/summary";
 import { unitGoods } from "../../features/restock/counting";
 import { useLineSuppliers } from "../../features/restock/LineSupplier";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { ProductSelect } from "../../components/products/ProductSelect";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
@@ -23,6 +24,7 @@ import { ReadyLine } from "../../components/feedback/ReadyLine";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { cameFrom } from "../../lib/cameFrom";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useRecordResolution } from "../../features/restockResolution/queries";
 import { NoteField } from "../../features/restockResolution/ResolutionSection";
 
@@ -81,6 +83,13 @@ export function RestockReshippingFormPage() {
   const query = useRestockRequest({ teamId, requestId: id });
   const request = query.data ?? null;
   const lost = request?.status === RestockRequestStatus.LOST;
+  // THE TAB NAMES THE RESTOCK (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then the restock
+  // as its detail page names it (restockLabel: the order id), once loaded; the heading alone while it loads or is not
+  // found, and for a team that is no selling team (the page draws no restock then).
+  usePageTitle({
+    heading: t("restockResolution.form.title"),
+    record: teamId !== undefined && request ? restockLabel(request) : undefined,
+  });
   const { suppliers } = useLineSuppliers(teamId, request?.items ?? []);
 
   const [lines, setLines] = useState<LineDraft[] | null>(null);

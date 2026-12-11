@@ -15,8 +15,9 @@ test("an unauthenticated visitor is sent to login", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
-  // The brand: a readable tab title and the wordmark on the login card.
-  await expect(page).toHaveTitle("PDC Warehouse");
+  // The brand: a readable tab title and the wordmark on the login card. The tab names the page first — login is outside
+  // the menu, so it reads its own heading (#373, the-browser-tab-names-the-page-and-its-record).
+  await expect(page).toHaveTitle("Sign in · PDC Warehouse");
   await expect(page.getByText("PDC Warehouse")).toBeVisible();
 });
 
@@ -66,6 +67,8 @@ test("root logs in, lands in the app, and sees the root team", async ({ page }) 
   // there is no SQL join across the service boundary.
   await expect(page.getByTestId("home-team")).toContainText("Root Team");
   await expect(page.getByTestId("current-user")).toHaveText("root");
+  // The tab names the section the sidebar lights (#373).
+  await expect(page).toHaveTitle("Home · PDC Warehouse");
 });
 
 test("the session survives a page reload (CheckAccess revalidates the stored token)", async ({ page }) => {
@@ -88,6 +91,27 @@ test("a scoped RPC works from the browser: the Teams page lists teams", async ({
   await expect(page).toHaveURL(/\/teams$/);
   await expect(page.getByTestId("teams-table")).toContainText("Root Team");
   await expect(page.getByTestId("teams-table")).toContainText("ROOT");
+  // A menu click moves the tab's title with it (#373).
+  await expect(page).toHaveTitle("Teams · PDC Warehouse");
+});
+
+test("a record's page adds the record to the tab: a team's page reads the section, then the team's name (#374)", async ({
+  page,
+}) => {
+  await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+  await page.getByRole("link", { name: "Teams" }).click();
+  await expect(page.getByTestId("teams-table")).toContainText("Root Team");
+
+  // the-browser-tab-names-the-page-and-its-record: `<section> <record> · PDC Warehouse` once the record has loaded — a
+  // team by its NAME — so two open tabs read apart.
+  await page.getByTestId("open-team-ROOT").click();
+  await expect(page).toHaveURL(/\/teams\/\d+$/);
+  await expect(page).toHaveTitle("Teams Root Team · PDC Warehouse");
+
+  // Back on the list, the record leaves the tab with the page.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/teams$/);
+  await expect(page).toHaveTitle("Teams · PDC Warehouse");
 });
 
 test("a corrupted token is discarded, not trusted", async ({ page }) => {

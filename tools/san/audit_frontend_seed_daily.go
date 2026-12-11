@@ -13,6 +13,8 @@ import (
 	financial_accountv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1/inventoryv1connect"
+	notificationv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/notification/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/notification/v1/notificationv1connect"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1/sellingv1connect"
 	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
@@ -33,7 +35,8 @@ import (
 //	batch       the newest batch's id, read back (BatchList) — a batch's page
 //
 // Its events settle before the template's API stops: the ledger's entries (the courier charges and each order's
-// warehouse fee), one settlement account per order and the first account's log; the order metrics' fold, which no
+// warehouse fee), one settlement account per order and the first account's log, and the selling team's notifications
+// (one per accepted restock — the Notifikasi screen, #362); the order metrics' fold, which no
 // list reads back, is given auditFoldQuiet after the others. It never touches a product, rack or restock the ten P1
 // screens read (rack A, product 1, product 60, the open restocks), so their counts stand on the same ground.
 //
@@ -79,12 +82,13 @@ type auditDailyIDs struct {
 
 // auditDailyClients are the clients the daily ground calls, as root (the drafts are the seller's own — drafts()).
 type auditDailyClients struct {
-	order      sellingv1connect.OrderServiceClient
-	expense    expensev1connect.ExpenseServiceClient
-	found      inventoryv1connect.FoundRequestServiceClient
-	opname     inventoryv1connect.OpnameServiceClient
-	inventory  inventoryv1connect.InventoryServiceClient
-	settlement settlementv1connect.SettlementServiceClient
+	order        sellingv1connect.OrderServiceClient
+	expense      expensev1connect.ExpenseServiceClient
+	found        inventoryv1connect.FoundRequestServiceClient
+	opname       inventoryv1connect.OpnameServiceClient
+	inventory    inventoryv1connect.InventoryServiceClient
+	settlement   settlementv1connect.SettlementServiceClient
+	notification notificationv1connect.NotificationServiceClient
 }
 
 func (s *auditSeeder) daily() auditDailyClients {
@@ -92,12 +96,13 @@ func (s *auditSeeder) daily() auditDailyClients {
 	opts := s.opts
 
 	return auditDailyClients{
-		order:      sellingv1connect.NewOrderServiceClient(h, s.api, opts),
-		expense:    expensev1connect.NewExpenseServiceClient(h, s.api, opts),
-		found:      inventoryv1connect.NewFoundRequestServiceClient(h, s.api, opts),
-		opname:     inventoryv1connect.NewOpnameServiceClient(h, s.api, opts),
-		inventory:  inventoryv1connect.NewInventoryServiceClient(h, s.api, opts),
-		settlement: settlementv1connect.NewSettlementServiceClient(h, s.api, opts),
+		order:        sellingv1connect.NewOrderServiceClient(h, s.api, opts),
+		expense:      expensev1connect.NewExpenseServiceClient(h, s.api, opts),
+		found:        inventoryv1connect.NewFoundRequestServiceClient(h, s.api, opts),
+		opname:       inventoryv1connect.NewOpnameServiceClient(h, s.api, opts),
+		inventory:    inventoryv1connect.NewInventoryServiceClient(h, s.api, opts),
+		settlement:   settlementv1connect.NewSettlementServiceClient(h, s.api, opts),
+		notification: notificationv1connect.NewNotificationServiceClient(h, s.api, opts),
 	}
 }
 
@@ -157,6 +162,16 @@ func (s *auditSeeder) seedDaily(ctx context.Context, ids *auditSeedIDs) error {
 	err = s.waitFor(ctx, "the first account's log (the deposit and the costs)", logBefore+1+auditExpenses,
 		func() (int, error) {
 			return s.accountLogCount(ctx, ids)
+		})
+	if err != nil {
+		return err
+	}
+
+	// The Notifikasi screen (#362) opens on the selling team's items: one per accepted restock, written by
+	// notification_service when the emulator pushes *Restock Accepted*.
+	err = s.waitFor(ctx, "the selling team's notifications (one per accepted restock)", len(ids.Accepted),
+		func() (int, error) {
+			return s.notificationCount(ctx, c, ids)
 		})
 	if err != nil {
 		return err
@@ -332,6 +347,19 @@ func (s *auditSeeder) settlementCount(ctx context.Context, c auditDailyClients, 
 	}))
 	if err != nil {
 		return 0, err
+	}
+
+	return int(res.Msg.GetPageInfo().GetTotalItems()), nil
+}
+
+// notificationCount is how many notifications the selling team holds (root reads the team's whole feed).
+func (s *auditSeeder) notificationCount(ctx context.Context, c auditDailyClients, ids *auditSeedIDs) (int, error) {
+	res, err := c.notification.NotificationList(ctx, connect.NewRequest(&notificationv1.NotificationListRequest{
+		TeamId: ids.SellingTeam,
+		Page:   &commonv1.CommonPagination{Page: 1, Limit: 1},
+	}))
+	if err != nil {
+		return 0, fmt.Errorf("NotificationList: %w", err)
 	}
 
 	return int(res.Msg.GetPageInfo().GetTotalItems()), nil

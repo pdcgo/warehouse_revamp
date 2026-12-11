@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { orderDetailFor, orders } from "../../../../.storybook/fixtures";
 import { asRole, statusChangeScenario, withOrderStatus, withSharedLabel } from "../../../../.storybook/sessionScenario";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderSchema, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { FindParcelDialog } from "../components/FindParcelDialog";
@@ -294,7 +295,7 @@ export const Order91ItsOwnLabelIsAMatch: Story = {
     await expect(dialog.getByTestId("find-parcel-result")).toHaveAttribute("data-match", "true");
     await expect(dialog.getByTestId("find-parcel-result")).toHaveTextContent(tr("warehouseOrders.find.match"));
 
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(screen.getByTestId("find-parcel-dialog"));
     await waitFor(() => expect(screen.queryByTestId("find-parcel-dialog")).toBeNull());
     await expect(statusChangeScenario.calls).toHaveLength(0);
     await expect(within(canvasElement).getByTestId(`pick-queue-status-${PACKED_HERE.id}`)).toHaveAttribute(

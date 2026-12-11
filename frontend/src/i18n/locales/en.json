@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Home",
+    "notifications": "Notifications",
     "teams": "Teams",
     "categories": "Categories",
     "shipping": "Shipping",
@@ -1483,6 +1484,8 @@
     "gapRef": "Marketplace order number",
     "shortHelp": "Promoting a draft places the order, which takes its goods off the shelf — so it cannot be promoted short. Lower the quantity, ship it from a warehouse that has the stock, or leave the draft until a restock arrives.",
     "noDrafts": "No order drafts.",
+    "noDraftsMatching": "No drafts match these filters.",
+    "searchPlaceholder": "Search order #, customer, phone, resi or product",
     "selectAll": "Select every draft on this page",
     "selectOne": "Select draft {{id}}",
     "deleteSelected": "Delete {{count}}",
@@ -2506,7 +2509,10 @@
         }
       },
       "emptyHint": "Goods land here when a delivery is accepted onto this rack, or moved to it from another.",
-      "noHistoryHint": "Every delivery put away here, move and sample shows up in this list."
+      "noHistoryHint": "Every delivery put away here, move and sample shows up in this list.",
+      "adjustStock": "Adjust Stock",
+      "rowActions": "Product actions",
+      "actionsColumn": "Actions"
     },
     "move": {
       "action": "Move",
@@ -5177,7 +5183,10 @@
     },
     "draftHints": {
       "title": "Products to Send",
-      "quantity": "{{n}} × ",
+      "product": "Product",
+      "qty": "Qty",
+      "price": "Price",
+      "unread": "not read",
       "from": "From {{source}} — pick our products below",
       "fromManual": "From a draft saved on this form — pick our products below"
     },
@@ -5486,6 +5495,7 @@
     "accept": {
       "back": "Back to Transfer",
       "title": "Accept Transfer #{{id}}",
+      "heading": "Accept Transfer",
       "notAcceptable": "This transfer is not waiting to be counted at this warehouse.",
       "sent": "{{count}} sent",
       "lineOk": "Counted",
@@ -5695,6 +5705,7 @@
     },
     "finalize": {
       "title": "Finalize Count #{{id}}",
+      "heading": "Finalize Count",
       "subtitle": "What finalizing posts, per product, in each team's problem, found and move transactions. Finalizing agrees the debt: the warehouse pays the teams for what is broken or lost.",
       "block": {
         "notActive": "This count is not active.",
@@ -5784,6 +5795,14 @@
     },
     "addMetric": "Add Metric",
     "resetView": "Reset to default",
+    "export": {
+      "action": "Export",
+      "reading_one": "Reading the report — {{count}} row so far",
+      "reading_other": "Reading the report — {{count}} rows so far",
+      "writing_one": "Writing the file — {{count}} row",
+      "writing_other": "Writing the file — {{count}} rows",
+      "cancel": "Cancel"
+    },
     "removeMetric": "Remove {{metric}}",
     "removeFilter": "Remove the {{filter}} filter",
     "searchMetric": "Search metrics",
@@ -7155,6 +7174,15 @@
     "moreUnread": "{{more}} · unread notifications",
     "loadFailed": "Could not load the notifications",
     "markFailed": "Could not mark the notifications as read",
+    "page": {
+      "subtitle": "What other teams did that concerns this team, newest first.",
+      "show": "Show",
+      "all": "All",
+      "unreadEmptyTitle": "All caught up",
+      "unreadEmptyHint": "Nothing unread for this team.",
+      "showAll": "Show All",
+      "actions": "Actions"
+    },
     "kind": {
       "restockSent": "sent a restock",
       "restockCancelled": "cancelled a restock",
@@ -7193,7 +7221,7 @@
       "allowed": "This browser receives push notifications.",
       "sectionTitle": "Notifications",
       "switchLabel": "Push notifications",
-      "switchHint": "Your teams' notifications reach your devices while the app is closed. The bell keeps every one either way.",
+      "switchHint": "Your teams' notifications reach your devices while the app is closed. The Notifications page still keeps everything.",
       "switchAsks": "Turning it on asks this browser for permission.",
       "generic": "New notification",
       "askFailed": "Notifications could not be turned on",

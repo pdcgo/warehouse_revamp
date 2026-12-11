@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
-import { asTeam } from "../../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { ORDER_DETAIL_PENDING } from "../pending";
 import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
@@ -42,6 +42,7 @@ const AtOtherTeamsOrder = Routed(`/outbound/orders/${OTHER_TEAMS.id}`);
 export const WarehouseReadsAnotherTeamsOrder: Story = {
   name: "Warehouse reads it",
   beforeEach: asTeam(WAREHOUSE.id),
+  decorators: [inTabTitleFrame],
   render: () => <AtOtherTeamsOrder />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -50,6 +51,9 @@ export const WarehouseReadsAnotherTeamsOrder: Story = {
     await expect(canvas.getByTestId("order-detail-title")).toHaveTextContent(
       OTHER_TEAMS.id.toString(),
     );
+    // The warehouse's screen names the order in the browser tab too — by its number, never the buyer
+    // (the-browser-tab-names-the-page-and-its-record).
+    await tabTitleIs("#110 · PDC Warehouse");
     await expect(canvas.getByText(OTHER_TEAMS.customerName)).toBeInTheDocument();
     // The warehouse's Info tab names the buyer's marketplace username beside the customer, too.
     await expect(canvas.getByTestId("order-detail-buyer-username")).toHaveTextContent(OTHER_TEAMS.buyerUsername!);

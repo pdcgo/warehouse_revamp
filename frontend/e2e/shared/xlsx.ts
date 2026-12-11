@@ -57,17 +57,20 @@ export function readXlsx(path: string): Map<string, string[][]> {
 
   const shared = [...text("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]!));
 
-  // The sheets' names, in order, and where each one's XML is.
+  // The sheets' names, in order, and where each one's XML is. An element's attributes are read in ANY order: Go's
+  // excelize writes a Relationship as Id … Target, the browser's excel-builder-vanilla (#377, Analytic's Ekspor) as
+  // Target … Type … Id — a reader expecting one order finds the sheet's name and no rows.
+  const attr = (element: string, name: string) => new RegExp(String.raw`\s${name}="([^"]*)"`).exec(element)?.[1] ?? "";
   const targets = new Map(
-    [...text("xl/_rels/workbook.xml.rels").matchAll(/<Relationship [^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)].map((m) => [
-      m[1]!,
-      m[2]!.replace(/^\/?(xl\/)?/, "xl/"),
+    [...text("xl/_rels/workbook.xml.rels").matchAll(/<Relationship\s[^>]*>/g)].map((m) => [
+      attr(m[0], "Id"),
+      attr(m[0], "Target").replace(/^\/?(xl\/)?/, "xl/"),
     ]),
   );
   const out = new Map<string, string[][]>();
 
-  for (const sheet of text("xl/workbook.xml").matchAll(/<sheet [^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g)) {
-    const xml = text(targets.get(sheet[2]!) ?? "");
+  for (const sheet of text("xl/workbook.xml").matchAll(/<sheet\s[^>]*>/g)) {
+    const xml = text(targets.get(attr(sheet[0], "r:id")) ?? "");
     const rows: string[][] = [];
 
     for (const row of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
@@ -91,7 +94,7 @@ export function readXlsx(path: string): Map<string, string[][]> {
       rows.push(cells);
     }
 
-    out.set(unescape(sheet[1]!), rows);
+    out.set(unescape(attr(sheet[0], "name")), rows);
   }
 
   return out;

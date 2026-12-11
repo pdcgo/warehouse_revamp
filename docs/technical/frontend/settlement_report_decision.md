@@ -55,7 +55,7 @@ unchanged, and Withdrawn joins them.
 
 > In chat *(owner, 2026-11-07)* — *"A"*, as recommended, replying to the Storybook screenshots `settlement_direct/01…08` (`pages/settlement-shop-entries`, `features/settlement/shopEntriesPrototype.tsx`), asked with: where does it live — its own page in the menu and from the report, only from the report, or changes first?
 
-**The verdict.** The prototype is the design for the rows addressed to a shop and no order ([an-entry-names-an-order-or-a-shop](../../business/settlement/context_decision.md#an-entry-names-an-order-or-a-shop)) — closing *"a wrong shop row — no screen — no RPC lists a shop's own rows yet"* of [an-upload-is-never-reverted](../../business/settlement/context_decision.md#an-upload-is-never-reverted):
+**The verdict.** The prototype is the design for the rows addressed to a shop and no order ([an-entry-names-an-order-or-a-shop](../../business/settlement/context_decision.md#an-entry-names-an-order-or-a-shop)) — closing *"a wrong shop row — no screen — no RPC lists a shop's own rows yet"* of [an-upload-is-never-reverted](../../business/settlement/settlement_importer_decision.md#an-upload-is-never-reverted):
 
 | | |
 | --- | --- |

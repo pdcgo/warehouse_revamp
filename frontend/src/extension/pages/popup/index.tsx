@@ -13,21 +13,22 @@ import { serversInUse } from "../../servers";
 import { ExtensionTeamProvider } from "../../team";
 
 // THE TOOLBAR POPUP (≈320px) — who is signed in, the current team, the API address IN USE (the one saved in the
-// panel's Settings, else the build's — servers.ts), and ONE action: Open, which opens
-// the side panel in this window and closes the popup (it-works-in-chromes-side-panel-opened-from-the-popup). Signed
-// out, it says to sign in in the panel — the panel holds the login form — and still offers Open.
+// panel's Settings, else the build's — servers.ts), and ONE action: Open, which opens the side panel on the TAB the
+// popup was opened on — that tab only (the-side-panel-belongs-to-the-tab-it-was-opened-on) — and closes the popup
+// (it-works-in-chromes-side-panel-opened-from-the-popup). Signed out, it says to sign in in the panel — the panel holds
+// the login form — and still offers Open.
 export function Popup() {
   const { t } = useTranslation();
   const { identity, ready } = useAuth();
 
-  // The window this popup belongs to, read when it opens — so the click below can call sidePanel.open at once.
-  const [windowId, setWindowId] = useState<number | undefined>(undefined);
+  // The tab this popup was opened on, read when it opens — so the click below can call sidePanel.open at once.
+  const [tabId, setTabId] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
 
-    void extensionPlatform.currentWindowId().then((id) => {
-      if (live) setWindowId(id);
+    void extensionPlatform.currentTabId().then((id) => {
+      if (live) setTabId(id);
     });
 
     return () => {
@@ -38,7 +39,7 @@ export function Popup() {
   // ⚠ NO `await` BEFORE sidePanel.open — Chrome allows it only on the click itself. The popup closes once Chrome took
   // the call.
   const open = () => {
-    void extensionPlatform.openSidePanel(windowId).finally(() => extensionPlatform.closeWindow());
+    void extensionPlatform.openSidePanel(tabId).finally(() => extensionPlatform.closeWindow());
   };
 
   return (
@@ -70,8 +71,8 @@ export function Popup() {
           colorPalette="brand"
           w="full"
           onClick={open}
-          // Inside the extension the window is known a moment after the popup opens; outside it (a story) there is none.
-          disabled={extensionPlatform.inExtension() && windowId === undefined}
+          // Inside the extension the tab is known a moment after the popup opens; outside it (a story) there is none.
+          disabled={extensionPlatform.inExtension() && tabId === undefined}
           data-testid="swx-popup-open"
         >
           <Icon as={PanelRightOpen} boxSize="4" />

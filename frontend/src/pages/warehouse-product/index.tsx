@@ -31,6 +31,7 @@ import { formatUnixDate } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import { formatRfc3339DateTime } from "../../lib/datetime";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { MovementTable } from "../../features/inventory/MovementTable";
 import { PLACEMENT_KINDS } from "../../features/inventory/movementKind";
 import {
@@ -138,6 +139,9 @@ export function WarehouseProductPage() {
 
   const loading = stockQuery.isPending && warehouseId !== undefined && productId !== 0n;
   const error = stockQuery.isError ? rpcError(stockQuery.error) : "";
+  // THE TAB NAMES THE PRODUCT (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails, is not found or the team is not a warehouse.
+  usePageTitle({ record: isWarehouse && product && !error ? product.name : undefined });
 
 
   // C — how much is here, summed across its places. The same arithmetic StockList does (#135): a

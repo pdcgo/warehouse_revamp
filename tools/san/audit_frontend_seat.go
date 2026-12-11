@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -34,7 +35,9 @@ import (
 //
 //	database   warehouse_test_audit, CLONED per run from warehouse_test_audit_tpl (`san db reset-test --template`)
 //	template   KEPT between runs and rebuilt only when its fingerprint moves — every service's db_migrations, the
-//	           audit seed's Go file and its fixtures — so a run usually pays about a second for its database
+//	           audit seed's Go file and its fixtures — so a run usually pays about a second for its database. Its
+//	           fingerprint and seed ids live ON the database (COMMENT ON DATABASE): any checkout's audit may rebuild it,
+//	           so a checkout keeps it only when the database itself says it holds that checkout's fingerprint (#369)
 //	ports      the first free pair from :8251/:5251 (outside the workers' 40-port scan); a port another program holds
 //	           is skipped, never killed
 //	events     the Pub/Sub emulator project warehouse-audit, its push subscriptions pointed at the audit's own API
@@ -314,54 +317,127 @@ func auditTemplateFingerprint(root string) (string, error) {
 	return hashFiles(root, files)
 }
 
-// auditTemplateState is e2e_report/frontend_audit/template.json — the kept template's fingerprint and what its seed
-// made (the ids every screen's address is built from: read back from the seed's own answers, never hard-coded).
+// auditTemplateState is what a finished build of the template holds: its fingerprint and what its seed made (the ids
+// every screen's address is built from: read back from the seed's own answers, never hard-coded). It is kept ON the
+// template database (COMMENT ON DATABASE, auditTemplateDecision) — the template is one database for the machine, and
+// any checkout's audit may rebuild it. e2e_report/frontend_audit/template.json is only a log of this checkout's last
+// build; nothing reads it.
 type auditTemplateState struct {
 	Fingerprint string         `json:"fingerprint"`
 	Built       time.Time      `json:"built"`
+	Root        string         `json:"root,omitempty"` // the checkout whose build it is
 	Secs        float64        `json:"secs"`
 	SeedSecs    float64        `json:"seed_secs"`
 	IDs         *auditSeedIDs  `json:"ids"`
 	Counts      map[string]int `json:"counts"`
 }
 
+// auditTemplateBuilt names a kept template for the run's line: its fingerprint, when, and which checkout built it.
+func auditTemplateBuilt(state *auditTemplateState, root string) string {
+	s := "fingerprint " + state.Fingerprint + ", built " + state.Built.In(jakartaLocation()).Format("2006-01-02 15:04")
+
+	switch {
+	case state.Root == "":
+	case sameCheckout(state.Root, root):
+		s += " by this checkout"
+	default:
+		s += " by " + filepath.ToSlash(state.Root)
+	}
+
+	return s
+}
+
+// auditTemplateStatePath is e2e_report/frontend_audit/template.json — the log of this checkout's last template build.
 func auditTemplateStatePath(root string) string {
 	return filepath.Join(auditDir(root), "template.json")
 }
 
-func readAuditTemplateState(root string) *auditTemplateState {
-	b, err := os.ReadFile(auditTemplateStatePath(root))
-	if err != nil {
-		return nil
-	}
-
-	var s auditTemplateState
-
-	err = json.Unmarshal(b, &s)
-	if err != nil {
-		return nil
-	}
-
-	return &s
-}
-
-// testDBExists says whether a database of the test family is there.
-func testDBExists(ctx context.Context, name string) (bool, error) {
+// readAuditTemplateDB is what the template database tpl says of itself: whether it is there, and the state its last
+// finished build wrote on it — nil when it carries none (a build cut short: `db reset-test` made it afresh and the seed
+// never finished) or the comment is not a state. Read from the maintenance database: a template cannot be cloned
+// while anything is connected to it.
+func readAuditTemplateDB(ctx context.Context, tpl string) (bool, *auditTemplateState, error) {
 	db, err := adminConn(ctx, "")
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 
 	defer db.Close()
 
-	var n int
+	var comment sql.NullString
 
-	err = db.QueryRowContext(ctx, `SELECT count(*) FROM pg_database WHERE datname = $1`, name).Scan(&n)
-	if err != nil {
-		return false, err
+	err = db.QueryRowContext(ctx, `SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = $1`,
+		tpl).Scan(&comment)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil, nil
 	}
 
-	return n > 0, nil
+	if err != nil {
+		return false, nil, err
+	}
+
+	if !comment.Valid {
+		return true, nil, nil
+	}
+
+	var s auditTemplateState
+
+	err = json.Unmarshal([]byte(comment.String), &s)
+	if err != nil {
+		return true, nil, nil
+	}
+
+	return true, &s, nil
+}
+
+// auditTemplateDecision says whether the template database tpl can be kept for this checkout's fingerprint fp, and
+// with which state (the seed's ids every screen's address is built from). Only what the database carries counts:
+// another checkout's audit may have rebuilt it since this one's last build.
+func auditTemplateDecision(ctx context.Context, root, tpl, fp string) (bool, *auditTemplateState, string, error) {
+	exists, held, err := readAuditTemplateDB(ctx, tpl)
+	if err != nil {
+		return false, nil, "", err
+	}
+
+	switch {
+	case !exists:
+		return false, nil, "the database is gone", nil
+	case held == nil || held.IDs == nil:
+		return false, nil, "it carries no finished build (none yet, or one cut short)", nil
+	case held.Fingerprint != fp:
+		return false, held, "it holds fingerprint " + held.Fingerprint + " (" + auditTemplateBuilt(held, root) +
+			") — this checkout's is " + fp + " (a migration or the seed differs)", nil
+	}
+
+	return true, held, "", nil
+}
+
+// recordAuditTemplate writes a finished build's state onto the template database tpl itself — its build's last step,
+// so a build cut short leaves none — and logs it in this checkout's template.json.
+func recordAuditTemplate(ctx context.Context, root, tpl string, state *auditTemplateState) error {
+	b, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+
+	lit, err := sqlLiteral(string(b))
+	if err != nil {
+		return err
+	}
+
+	db, err := adminConn(ctx, "")
+	if err != nil {
+		return err
+	}
+
+	defer db.Close()
+
+	_, err = db.ExecContext(ctx, `COMMENT ON DATABASE "`+tpl+`" IS `+lit)
+	if err != nil {
+		return fmt.Errorf("recording the template's state on %s: %w", tpl, err)
+	}
+
+	return writeJSON(auditTemplateStatePath(root), state)
 }
 
 // ── san's own commands, in process ───────────────────────────────────────────────────────────────

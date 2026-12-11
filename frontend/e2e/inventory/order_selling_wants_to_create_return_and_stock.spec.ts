@@ -76,6 +76,8 @@ test.describe("selling:owner wants to create an order (return map, return wareho
   const SELLER_CODE = `QS${SUFFIX}`;
   const CROSS_CODE = `QX${SUFFIX}`;
   const WH_CODE = `QW${SUFFIX}`;
+  // The seller's one shop, picked on the form by its name.
+  const SHOP_NAME = `E2E Oq Shop s ${OWNER.key} ${SUFFIX}`;
   // The seller's own products a borrowed product's return can become: the one chosen, and the one a re-point names.
   const MAP_CODE = `QMAP${SUFFIX}`;
   const ALT_CODE = `QALT${SUFFIX}`;
@@ -266,7 +268,7 @@ test.describe("selling:owner wants to create an order (return map, return wareho
       (
         await api(page, "selling.v1.ShopService/ShopCreate", {
           teamId: ground.seller,
-          name: `E2E Oq Shop s ${OWNER.key} ${SUFFIX}`,
+          name: SHOP_NAME,
           shopCode: `QS1${SUFFIX}`,
           marketplace: "MARKETPLACE_SHOPEE",
         })
@@ -311,8 +313,17 @@ test.describe("selling:owner wants to create an order (return map, return wareho
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${OWNER.key} ${o.orderRef}`);
     await listLanded(page.locator('[data-testid^="shop-select-option-"]'));
-    await page.getByTestId("shop-select").click();
-    await page.getByTestId(`shop-select-option-${o.shop}`).click();
+    // Retried until the field names the shop: under load the option's click was taken while the list stayed open on
+    // *Select a shop*, and Create Order never enabled (gate full run 20261211-182349, w6-b4 — passed alone; the pattern
+    // of shared/order_ground.ts fillOrderForm).
+    const shopField = page.getByTestId("shop-select");
+    const shopOption = page.getByTestId(`shop-select-option-${o.shop}`);
+    await expect(async () => {
+      if ((await shopField.inputValue()) === SHOP_NAME) return;
+      if (!(await shopOption.isVisible())) await shopField.click({ timeout: 2_000 });
+      await shopOption.click({ timeout: 2_000 });
+      await expect(shopField).toHaveValue(SHOP_NAME, { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
     await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
     await page.getByTestId("order-create-add-line").click();
     if (o.cross) await page.getByTestId("product-picker-tab-other").click();

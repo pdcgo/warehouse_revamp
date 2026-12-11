@@ -389,15 +389,23 @@ function clientOf(def: MetricDef): MetricClient {
 
 // ── the composer ────────────────────────────────────────────────────────────────────────────────
 
+/** One served service's MetricData answer, as the two steps read it. */
+type MetricDataAnswer = Awaited<ReturnType<MetricClient["metricData"]>>;
+
 /**
  * The report for a team. `teamId` is the caller's SCOPE — what every served RPC is authorised in, and what decides
  * whose orders it reads (a-warehouse-reads-the-orders-it-ships). `onKeys` hears the page's keys the moment step 1 has
  * them, before step 2 fills them — what the screen names its rows by needs nothing else (#134).
+ *
+ * `headline: false` asks no headline: the Excel export reads the report page after page
+ * (the-analytic-report-downloads-as-excel) and takes the headline once, with its first page — every later page is the
+ * same filters' same SUMMARY again. Its `summary` then holds only the samples', and `asOfUnix` is unset.
  */
 export async function loadReport(
   req: ReportRequest,
   teamId: bigint,
   onKeys?: (keys: ReportKey[]) => void,
+  opts: { headline?: boolean } = {},
 ): Promise<ReportResult> {
   const defs = req.metricIds.map(metricById).filter((d): d is MetricDef => d !== undefined);
   if (defs.length === 0) return EMPTY_REPORT;
@@ -412,19 +420,22 @@ export async function loadReport(
   // THE HEADLINES NEED NO KEYS (#134, the-speed-audits-old-findings-are-fixed-smallest-first) — each service's SUMMARY is
   // asked at once, beside step 1's search, instead of after it. Awaited with step 2 below, so a failed headline still
   // fails the report; handled here, so it is never an unhandled rejection while the search is out.
-  const headlines = Promise.all(
-    served.map((defsOf) => {
-      const rowsGroup = HEADLINE_OF_ROWS.has(defsOf[0]!.service) ? { rowsGroup: PB_GROUP[req.groupBy] } : {};
+  const headlines: Promise<(MetricDataAnswer | undefined)[]> =
+    opts.headline === false
+      ? Promise.resolve(served.map(() => undefined))
+      : Promise.all(
+          served.map((defsOf) => {
+            const rowsGroup = HEADLINE_OF_ROWS.has(defsOf[0]!.service) ? { rowsGroup: PB_GROUP[req.groupBy] } : {};
 
-      return clientOf(defsOf[0]!).metricData({
-        teamId,
-        groupBy: PbGroupType.SUMMARY,
-        filters,
-        metricIds: defsOf.map((d) => d.metricId),
-        ...rowsGroup,
-      });
-    }),
-  );
+            return clientOf(defsOf[0]!).metricData({
+              teamId,
+              groupBy: PbGroupType.SUMMARY,
+              filters,
+              metricIds: defsOf.map((d) => d.metricId),
+              ...rowsGroup,
+            });
+          }),
+        );
   headlines.catch(() => undefined);
 
   // STEP 1 — one search, in the service that owns the sorted field. A time group sorted by its period asks no one.
@@ -496,13 +507,13 @@ export async function loadReport(
   ]);
 
   served.forEach((defsOf, s) => {
-    const headline = heads[s]!;
+    const headline = heads[s];
     const filled = fills[s];
 
-    if (headline.asOfUnix > 0n) asOfs.push(headline.asOfUnix);
+    if (headline && headline.asOfUnix > 0n) asOfs.push(headline.asOfUnix);
 
     defsOf.forEach((def, i) => {
-      summary[def.metricId] = answerOf(def.schema!, headline.metricDatas[i]!).summary ?? {};
+      if (headline) summary[def.metricId] = answerOf(def.schema!, headline.metricDatas[i]!).summary ?? {};
 
       const items = filled ? (answerOf(def.schema!, filled.metricDatas[i]!).items ?? {}) : {};
       cells[def.metricId] = Object.fromEntries(keys.map((key) => [key, items[key] ?? {}]));

@@ -113,9 +113,10 @@ export const ASellingTeamGetsTheSellingMenu: Story = {
   },
 };
 
-// THE MENU IS IN SECTIONS (owner, `the-sidebar-is-in-sections`) — Home leads with no heading, Analytic right after it
-// (`the-analytic-entry-follows-home`), then the team's work, its money and its people, each under a small heading. Profile is the
-// person's, so it is in the user card instead.
+// THE MENU IS IN SECTIONS (owner, `the-sidebar-is-in-sections`) — Home leads with no heading, Notifications right under it
+// (`notifications-open-from-a-menu-item-and-their-page`), then Analytic (`the-analytic-entry-follows-home`), then the
+// team's work, its money and its people, each under a small heading. Profile is the person's, so it is in the user card
+// instead.
 export const TheMenuIsInSections: Story = {
   name: "In sections",
   beforeEach: asTeam(SELLING.id),
@@ -134,7 +135,7 @@ export const TheMenuIsInSections: Story = {
     ]);
 
     const lead = within(canvas.getByTestId("nav-section-lead"));
-    await expect(lead.getAllByRole("link").map((link) => link.textContent)).toEqual(["Home", "Analytic"]);
+    await expect(lead.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/", "/notifications", "/analytic"]);
 
     const operations = within(canvas.getByTestId("nav-section-nav.sectionOperations"));
     await expect(operations.getByText("Operations")).toBeVisible();

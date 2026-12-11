@@ -23,7 +23,7 @@ import { AwbCell, DateAgoCell, ShopRefCell } from "../../features/orders/OrderRo
 import type { OrderFilters } from "../../features/orders/queries";
 import { useOrders, useOrderStat } from "../../features/orders/queries";
 import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
-import { useOpenReturnAccept } from "../../features/orders/returnAccept";
+import { acceptsReturnHere, useOpenReturnAccept } from "../../features/orders/returnAccept";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { summariseOrderStat } from "../../features/orders/stat";
@@ -198,8 +198,7 @@ export function ReturnsPage() {
   }
 
   /** The row's Terima — only where this warehouse may accept it (only-the-return-warehouse-accepts-a-return). */
-  const acceptsHere = (order: Order) =>
-    mayWrite && order.status === OrderStatus.RETURN && warehouseId !== undefined && order.returnWarehouseId === warehouseId;
+  const acceptsHere = (order: Order) => acceptsReturnHere(order, warehouseId, mayWrite);
 
   function refilter(apply: () => void) {
     apply();

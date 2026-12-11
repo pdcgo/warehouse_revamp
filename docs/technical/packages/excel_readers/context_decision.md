@@ -23,6 +23,7 @@ What the owner decided about [context.md](./context.md), recorded before it was 
 | [only-shopee-and-tiktok-for-now](#only-shopee-and-tiktok-for-now) | two readers, Shopee and TikTok, and no third for now; a Tokopedia order inside a TikTok file is that TikTok shop's row |
 | [the-package-keeps-its-name-and-reads-settlements](#the-package-keeps-its-name-and-reads-settlements) | `san_excel_readers` keeps its name and reads settlement files only; order exports live in selling_service |
 | [wderror-is-refused-like-any-unmapped-type](#wderror-is-refused-like-any-unmapped-type) | `wderror` is refused like any unmapped type, and `Order Source = "x"` decides nothing — so whoever typed them, nothing depends on it |
+| [the-real-samples-stay-committed](#the-real-samples-stay-committed) | the 26 real sample workbooks in `examples/settlement_samples/` stay committed as they are (public repo, real cells) — owner C; a new real file stays outside the repo unless he says otherwise |
 
 ---
 
@@ -662,3 +663,16 @@ salah_tarik.xlsx   Type = "wderror"       → unmapped → an error, nothing boo
 | `wderror` | stays on the test's parked list, as *"almost certainly a hand-edited fixture"* |
 | `x` | `Source`, verbatim |
 | ✅ built | nothing changes |
+
+---
+
+## the-real-samples-stay-committed
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-09): **"C"** (against the recommendation A) — to *"4 of 4: real seller data in the public repo. `github.com/pdcgo/warehouse_revamp` is public. The 26 sample exports you committed on 21 Sep (`examples/settlement_samples/`) carry real seller usernames, real order IDs and daily revenue — critique #10 in the excel-readers clarify, never decided. **A** (recommended): stop publishing them — move them to `D:/pdcgo/settlement_private/`, gitignore the folder, the reader tests read them from there (they stay in old commits; no history rewrite proposed). **B**: keep them in the repo with the names and order IDs replaced by made-up ones. **C**: leave them as they are."* Closes [critique #10](./context_clarify.md).
+
+**The verdict.** `examples/settlement_samples/` (12 Shopee, 14 TikTok workbooks, committed by the owner in `8b14718`, 2026-09-21) stays in the repo as it is — real cells, public — and the reader tests keep running on it (a missing sample still skips its test).
+
+| | |
+| --- | --- |
+| a NEW real export the owner sends (the *recent Shopee export* card) | ⚠ my spec — kept outside the repo in `D:/pdcgo/settlement_private/` unless he says it joins the samples: C settles the 26 committed ones, not every later file |
+| scrubbing, gitignore, a history rewrite | not done; reopened only by the owner |

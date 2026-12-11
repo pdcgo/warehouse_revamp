@@ -347,3 +347,39 @@ describe("the Aplikasi menu line", () => {
     expect(bottomBarFor(TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF).map((item) => item.to)).not.toContain("/apps");
   });
 });
+
+// NOTIFIKASI IS RIGHT UNDER BERANDA (owner, notifications-open-from-a-menu-item-and-their-page) — the lead section, for
+// every role that has the team's feed; the admin team's own roles have none. Its page lights it; it never takes a bottom
+// bar tab (the phone reaches it from the More sheet's first line).
+describe("the Notifikasi menu line", () => {
+  it.each([
+    ["a selling owner", TeamType.SELLING, Role.SELLING_OWNER],
+    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS],
+    ["a warehouse admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
+    ["the root team's Root", TeamType.ROOT, Role.ROOT],
+  ])("sits right under Beranda for %s", (_who, teamType, role) => {
+    const lead = menuSectionsFor(teamType, role)[0]!.entries.map((entry) => (isMenuGroup(entry) ? entry.label : entry.to));
+
+    expect(lead.slice(0, 2)).toEqual(["/", "/notifications"]);
+  });
+
+  it("is not offered to the admin team's own roles", () => {
+    const links = flattenMenu(menuFor(TeamType.ADMIN, Role.ADMIN_OWNER)).map((item) => item.to);
+
+    expect(links).not.toContain("/notifications");
+  });
+
+  it("is lit on its page, and on no other", () => {
+    const menu = menuFor(TeamType.SELLING, Role.SELLING_OWNER);
+
+    expect(activeRoute(menu, "/notifications")).toBe("/notifications");
+    expect(activeRoute(menu, "/notifications/open")).toBe("/notifications");
+    expect(activeRoute(menu, "/")).toBe("/");
+  });
+
+  it("takes no bottom-bar tab", () => {
+    expect(bottomBarFor(TeamType.SELLING, Role.SELLING_OWNER).map((item) => item.to)).not.toContain("/notifications");
+    expect(bottomBarFor(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN).map((item) => item.to)).not.toContain("/notifications");
+  });
+});

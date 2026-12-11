@@ -1,4 +1,5 @@
-// PUSH — where THIS browser stands on push notifications, and what the bell's panel and the profile page say about it
+// PUSH — where THIS browser stands on push notifications, and what the Notifikasi page's push row and the profile page
+// say about it
 // (`the-notifications-are-pushed-through-fcm`, docs/business/notification/context_decision.md).
 //
 // The prototype's stories (backlog #332) hand the state in; the live feed (backlog #335) reads it from the browser —

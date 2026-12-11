@@ -9,6 +9,7 @@ import { toaster } from "../../components/feedback/Toaster";
 // Every card is a section that folds from its title, as on Settings (profile-is-laid-out-as-settings).
 import { FoldSection, READABLE_FIELD_MAX_W, SAVE_AT_THE_RIGHT } from "../../components/chrome/FoldSection";
 import { useSeedOnce } from "../../lib/useSeedOnce";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useProfileDetail } from "./queries";
 import { ChangePasswordDialog } from "./components/ChangePasswordDialog";
 import { ProfilePicture } from "./components/ProfilePicture";
@@ -23,6 +24,8 @@ import { profileFold } from "./components/profileFolds";
 // express the wrong thing.
 export function ProfilePage() {
   const { t } = useTranslation();
+  // The tab reads the page's own heading, not the menu's "Profile" (the-browser-tab-names-the-page-and-its-record).
+  usePageTitle({ heading: t("account.myProfile") });
   const { identity } = useAuth();
 
   const [name, setName] = useState("");

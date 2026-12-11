@@ -8,18 +8,23 @@ document_service's — private `app_file`s of the root team — reached in-proce
 Each app also carries an optional **icon** — a PUBLIC `app_icon` of the root team, its URL copied onto the row — and a
 **Cara pakai** guide in Markdown, read only by its detail page's `AppGet`
 ([apps-get-a-detail-page-an-icon-and-a-markdown-guide](../../business/apps/context_decision.md#apps-get-a-detail-page-an-icon-and-a-markdown-guide)).
+An app is one of **two kinds** ([the-mcp-is-a-built-in-app](../../business/apps/context_decision.md#the-mcp-is-a-built-in-app)):
+Root's uploaded **download** app, or a **built-in connector** a migration makes under a fixed `key` — the first is
+`mcp`, *Agen AI (MCP)* (app_service `00003`) — with no file and no versions, shown to its ticked team types although it
+has none, first in every list, and never deleted. Both reach the screen as `App.kind` and `App.key`; a screen finds the
+connector by its key.
 
 | RPC | access | what |
 | --- | --- | --- |
-| `AppList` | scoped `team_id`, the 8 team roles, `NO_SIDE_EFFECTS`; a monitor is refused | the apps the scoped team sees, newest version first (an app with no version — Root's — first of all); each row carries its icon URL and its newest version, read with it — never the guide (`usage` is `""`) |
+| `AppList` | scoped `team_id`, the 8 team roles, `NO_SIDE_EFFECTS`; a monitor is refused | the apps the scoped team sees — the built-in connectors first, then newest version first (an app with no version — Root's — first of those); each row carries its kind, key, icon URL and its newest version, read with it — never the guide (`usage` is `""`) |
 | `AppGet` | as `AppList` | ONE app for its detail page — the list's row plus its Cara pakai (`usage`); NOT_FOUND when the app is not shown to the caller (the list's own rule, the same SQL fragment) |
 | `AppVersionList` | as `AppList` | an app's history, newest first; NOT_FOUND when the app is not shown to the caller |
 | `AppVersionDownloadUrl` | as `AppList` | a short-lived signed link to a version's file, named `<app name>-<version>.<ext>`; NOT_FOUND when not shown |
 | `AppCreate` | unscoped `roles: [ROLE_ROOT]`; the handler refuses anyone but Root | an app, no version yet, with an optional icon and Cara pakai; ALREADY_EXISTS on a taken name (any case) or another app's icon; INVALID_ARGUMENT when the icon is not a confirmed `app_icon` |
-| `AppUpdate` | as `AppCreate` | name, description, ticks and Cara pakai replaced WHOLE; the icon kept, replaced or removed ([three ways](#the-icon--three-ways)); a tick taken off holds from the next read |
-| `AppDelete` | as `AppCreate` | the app, every version, every file, its icon |
-| `AppVersionCreate` | as `AppCreate` | a version from a confirmed app file; ALREADY_EXISTS on a taken version text (any case) or a file already a version |
-| `AppVersionDelete` | as `AppCreate` | one version and its file — the newest included; the one before becomes the newest |
+| `AppUpdate` | as `AppCreate` | name, description, ticks and Cara pakai replaced WHOLE; the icon kept, replaced or removed ([three ways](#the-icon--three-ways)); a tick taken off holds from the next read — a built-in connector included (its kind and key never change) |
+| `AppDelete` | as `AppCreate` | the app, every version, every file, its icon; FAILED_PRECONDITION for a built-in connector, before anything is touched |
+| `AppVersionCreate` | as `AppCreate` | a version from a confirmed app file; ALREADY_EXISTS on a taken version text (any case) or a file already a version; FAILED_PRECONDITION on a built-in connector (its upload deleted, as any refusal's) |
+| `AppVersionDelete` | as `AppCreate` | one version and its file — the newest included; the one before becomes the newest; FAILED_PRECONDITION for a version row of a built-in connector (none is ever made — a hand insert), before its file is touched |
 
 ## Who sees what — the scoped team's TYPE, never the role
 
@@ -29,9 +34,9 @@ reader the interceptor's monitoring uses), so Root acting inside a selling team 
 | caller | AppList | an app not shown — AppGet, its history or link |
 | --- | --- | --- |
 | Root in the root team (`ROLE_ROOT`, scope 1) | **every** app, a draft with no version included | — (shown) |
-| the root team's Administrator (scope 1) | apps ticked **Root** with ≥ 1 version | NOT_FOUND |
-| selling owner · admin · CS | apps ticked **Selling** with ≥ 1 version | NOT_FOUND |
-| warehouse owner · admin · staff | apps ticked **Warehouse** with ≥ 1 version | NOT_FOUND |
+| the root team's Administrator (scope 1) | apps ticked **Root** with ≥ 1 version, and the connectors ticked **Root** | NOT_FOUND |
+| selling owner · admin · CS | apps ticked **Selling** with ≥ 1 version, and the connectors ticked **Selling** | NOT_FOUND |
+| warehouse owner · admin · staff | apps ticked **Warehouse** with ≥ 1 version, and the connectors ticked **Warehouse** | NOT_FOUND |
 | Root / the Administrator acting inside a selling or warehouse team | that team's view | NOT_FOUND |
 | Root / the Administrator acting inside an admin team | nothing | NOT_FOUND |
 | the admin team in its own team | PERMISSION_DENIED (the policy) | PERMISSION_DENIED |
@@ -191,13 +196,13 @@ sequenceDiagram
     participant DB as apps, app_versions
 
     R->>H: AppVersionDelete(version_id)
-    H->>DB: read the version - NOT_FOUND when none
+    H->>DB: read the version - NOT_FOUND when none - and its app's kind - a connector's is FAILED_PRECONDITION
     H->>F: AppFileDelete(its file) - files, then their rows
     H->>DB: one transaction - the app row FOR UPDATE, delete the version, recompute the newest and the count
     H-->>R: done - the one before it is the newest
 
     R->>H: AppDelete(app_id)
-    H->>DB: the app - NOT_FOUND when none - every version's file and its icon
+    H->>DB: the app - NOT_FOUND when none, FAILED_PRECONDITION for a built-in connector - every version's file and its icon
     H->>F: AppFileDelete(those files), AppIconDelete(the icon)
     H->>DB: one transaction - the app row FOR UPDATE, re-read the files and the icon, delete the app - its versions go by CASCADE
     H->>F: AppFileDelete and AppIconDelete(the LATE ones - a version created or an icon set between the first read and the lock)
@@ -207,5 +212,12 @@ sequenceDiagram
 A version create racing an app delete either lands before the delete's lock — its file is then LATE and deleted after
 the commit — or waits on the lock, finds the app gone (NOT_FOUND) and deletes its own upload. Either way no version row
 and no live file is left ([lock-order](../../../audits/services/app_service/concurrency/lock-order.md)).
+
+**A built-in connector is never deleted and takes no version**
+([the-mcp-is-a-built-in-app](../../business/apps/context_decision.md#the-mcp-is-a-built-in-app)): `AppDelete` and
+`AppVersionDelete` answer FAILED_PRECONDITION before any file or row is touched; `AppVersionCreate` answers it under the
+app row lock and deletes the refused upload, as every refused create does. Its kind is written once by the migration and
+never changed, so the delete checks need no lock; the database holds it too — `apps_connector_bare` refuses a connector
+with a newest version or a count.
 
 No events: nothing consumes an app change, and the version row is its own trail (uploader and time).

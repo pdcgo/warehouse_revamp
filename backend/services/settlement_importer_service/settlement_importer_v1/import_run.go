@@ -220,11 +220,12 @@ func (s *Service) runStatement(
 		return
 	}
 
-	// 7b · THE TWO SOURCES' DATE LINE, the file side (the-extension-syncs-shopee-wallet-transactions): once the shop
-	// has synced a Shopee wallet transaction, every row at or after its EARLIEST synced one is the extension's — SKIPPED,
-	// even a row nobody synced. Older rows import as today.
-	if in.platform == marketplacev1.Marketplace_MARKETPLACE_SHOPEE {
-		err = s.skipSyncedRows(ctx, file, stmt.records, log)
+	// 7b · THE TWO SOURCES' DATE LINE, the file side (the-extension-syncs-shopee-wallet-transactions,
+	// the-extension-syncs-tiktok-statement-transactions): once the shop has synced, every row its EARLIEST synced one
+	// covers is the extension's — SKIPPED, even a row nobody synced. Shopee: at or after that moment; TikTok: an Order
+	// details row on or after that Jakarta day (its Withdrawal records import as today). Older rows import as today.
+	if line, drawn := dateLineOf(in.platform); drawn {
+		err = s.skipSyncedRows(ctx, line, file, stmt.records, log)
 		if err != nil {
 			s.fail(ctx, file, "The shop's synced transactions could not be read — nothing was posted: "+err.Error(), log)
 

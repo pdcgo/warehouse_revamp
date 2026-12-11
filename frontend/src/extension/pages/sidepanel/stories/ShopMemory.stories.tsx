@@ -533,7 +533,7 @@ export const TiktokTabBetween: Story = {
     // pickers never see it, so the hidden Sinkron ke toko keeps the person's pick (no memory re-read, no hint), and
     // nothing is read or written under a TikTok key.
     await userEvent.click(canvas.getByTestId("story-to-tiktok"));
-    await waitFor(() => expect(canvas.getByTestId("swx-settlement-tiktok")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(canvas.getByTestId("swx-tiktok-settlement")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(TIKTOK_SHOP.title);
     await new Promise((resolve) => setTimeout(resolve, 300));
     await userEvent.click(canvas.getByTestId("story-to-shopee"));

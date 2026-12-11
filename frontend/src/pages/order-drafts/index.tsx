@@ -13,9 +13,11 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react";
-import { FilePen, Trash2 } from "lucide-react";
+import { FilePen, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { Pagination } from "../../components/chrome/Pagination";
@@ -39,6 +41,8 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { personName } from "../../lib/users";
+import { idCodec, textCodec, useUrlState } from "../../lib/urlState";
+import { useDebounced } from "../../lib/useDebounced";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -72,8 +76,28 @@ export function OrderDraftsPage() {
 
   const teamId = current?.teamId;
 
-  const query = useOrderDrafts({ teamId, page, pageSize });
-  const oldest = useOldestOrderDraft(teamId);
+  // A warehouse never has a draft — no summary, no marks and no filter bar for it, only the (empty) list.
+  const warehouse = current?.teamType === TeamType.WAREHOUSE;
+
+  // THE SEARCH AND THE SHOP (the-drafts-list-searches-and-filters-by-shop) — the order list's own two controls, kept in
+  // the address under its parameter names (`q`, `shop`; a-lists-filters-live-in-the-url), so a refresh or Back from a
+  // draft opens the same narrowed list. Both REACH THE SERVER: the list is paginated, and a client-side filter would narrow
+  // the loaded page only while the pager and the summary still counted the whole set.
+  const [search, setSearch] = useUrlState("q", "", textCodec);
+  const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
+  // A warehouse gets no bar, so nothing in its address may narrow what it is shown unseen.
+  const filterable = !!current && !warehouse;
+  // Typing waits as it does on the order list — one read once the typing stops, not one per letter.
+  const debouncedSearch = useDebounced(search.trim());
+  const filters = {
+    search: filterable ? debouncedSearch : "",
+    shopId: filterable ? shopId : 0n,
+  };
+
+  // The summary cards follow the filters as the order list's do: the total and the ready count come off the filtered
+  // list itself, and the oldest is the oldest of the filtered set.
+  const query = useOrderDrafts({ teamId, page, pageSize, ...filters });
+  const oldest = useOldestOrderDraft(teamId, filters);
   const remove = useDeleteOrderDrafts();
 
   const drafts = query.data?.drafts ?? [];
@@ -81,14 +105,35 @@ export function OrderDraftsPage() {
   const loading = query.isPending;
   const error = query.isError ? rpcError(query.error) : "";
 
+  // Any filter change restarts at page 1: the page number belongs to the old result set, and page 4 of a narrower one is
+  // usually empty — which reads as "nothing matched" when plenty did.
+  function refilter(apply: () => void) {
+    apply();
+    setPage(1);
+  }
+
+  // How many controls narrow the list — read off the live controls, so the bar's Clear appears the moment somebody types
+  // instead of after the debounce; the phone's Filter button counts the same.
+  const filterCount = [search.trim() !== "", shopId > 0n].filter(Boolean).length;
+
+  function clearFilters() {
+    refilter(() => {
+      setSearch("");
+      setShopId(0n);
+    });
+  }
+
   // The shop a draft was pushed for, and the person who wrote it — both real fields, both resolved in
   // one batched read each, like the order list does for its rows.
-  const shopOptions = useShopOptions({ teamId: teamId ?? 0n });
-  const shopOf = (id: bigint) => shopOptions.data?.find((shop) => shop.id === id);
+  //
+  // The shop names come off the SAME two reads the bar's shop picker makes (its open shops, then its closed ones — every
+  // shop of the team between them, ShopSelect `asFilter`), so the filter adds the screen one read, not two
+  // (a-slice-fixes-the-speed-regression-it-caused). A warehouse has neither a bar nor a draft to name: no read.
+  const openShops = useShopOptions({ teamId: teamId ?? 0n, status: "open", enabled: filterable });
+  const closedShops = useShopOptions({ teamId: teamId ?? 0n, status: "closed", enabled: filterable });
+  const shopOf = (id: bigint) =>
+    openShops.data?.find((shop) => shop.id === id) ?? closedShops.data?.find((shop) => shop.id === id);
   const actors = useActors(drafts.map((d) => d.authorUserId));
-
-  // A warehouse never has a draft — no summary or marks for it, only the (empty) list.
-  const warehouse = current?.teamType === TeamType.WAREHOUSE;
 
   // The selection is held as ids rather than as a per-row flag so it survives a refetch — a delete
   // that reorders the page must not silently transfer a tick from one draft to another.
@@ -214,6 +259,33 @@ export function OrderDraftsPage() {
           )
         )}
       </Flex>
+
+      {/* THE ORDER LIST'S FILTER BAR (the-drafts-list-searches-and-filters-by-shop) — its search box first, then its shop
+          picker, both reused, never copied. Above the summary as the order list's sits above its statistics: what it
+          narrows is the whole screen, the cards included. A warehouse never has a draft, so it gets no bar. On a phone the
+          search stays in the row and the shop moves into the bar's sheet behind Filter. */}
+      {filterable && (
+        <FilterBar active={filterCount > 0} count={filterCount} testId="order-drafts-filters" onClear={clearFilters}>
+          <FilterSearch
+            value={search}
+            onChange={(value) => refilter(() => setSearch(value))}
+            placeholder={t("orderDrafts.searchPlaceholder")}
+            testId="order-drafts-search"
+          />
+
+          {/* The team's shops, all by default — closed ones too, after the open, badged (report-filters-offer-closed-shops):
+              a closed shop's drafts are still the team's to finish or clear. */}
+          <FilterField testId="order-drafts-shop-filter">
+            <ShopSelect
+              asFilter
+              teamId={current.teamId}
+              value={shopId > 0n ? shopId : undefined}
+              placeholder={t("orders.shopAll")}
+              onChange={(id) => refilter(() => setShopId(id))}
+            />
+          </FilterField>
+        </FilterBar>
+      )}
 
       {/* Under the title, as the order list keeps its summary — and, like it, controlling nothing. */}
       {!warehouse && !loading && (
@@ -400,12 +472,29 @@ export function OrderDraftsPage() {
       )}
 
       {!loading && drafts.length === 0 && !error && (
-        <EmptyHint
-          icon={FilePen}
-          title={t("orderDrafts.noDrafts")}
-          description={t("orderDrafts.noDraftsHint")}
-          testId="order-drafts-empty"
-        />
+        // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — nothing matches: the list's no-match state, whose
+        // Clear Filters empties both controls and goes back to page 1; no filter at all: where drafts come from, as before.
+        // Which of the two is decided by the answer on screen, not by the box (see `filtered` in useOrderDrafts).
+        query.data?.filtered ? (
+          <EmptyHint
+            icon={SearchX}
+            title={t("orderDrafts.noDraftsMatching")}
+            description={t("emptyHint.noMatch")}
+            action={
+              <Button variant="outline" colorPalette="gray" data-testid="order-drafts-clear-filters" onClick={clearFilters}>
+                {t("common.clearFilters")}
+              </Button>
+            }
+            testId="order-drafts-empty"
+          />
+        ) : (
+          <EmptyHint
+            icon={FilePen}
+            title={t("orderDrafts.noDrafts")}
+            description={t("orderDrafts.noDraftsHint")}
+            testId="order-drafts-empty"
+          />
+        )
       )}
 
       {!loading && (

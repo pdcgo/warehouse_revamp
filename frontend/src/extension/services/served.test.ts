@@ -82,8 +82,9 @@ describe("the served services", () => {
     expect(order?.methods.get("OrderInfo")?.defaultsToPageUrl).toBe(true);
     expect(order?.methods.get("ExtractOrderList")?.defaultsToPageUrl).toBe(true);
     expect(settlement?.service).toBe(TiktokSettlementService);
-    expect([...(settlement?.methods.keys() ?? [])]).toEqual(["ExtractSettlementList"]);
+    expect([...(settlement?.methods.keys() ?? [])]).toEqual(["ExtractSettlementList", "ExtractSettlementDetail"]);
     expect(settlement?.methods.get("ExtractSettlementList")?.defaultsToPageUrl).toBe(false);
+    expect(settlement?.methods.get("ExtractSettlementDetail")?.defaultsToPageUrl).toBe(false);
   });
 
   it("never map two services to the same global name", () => {

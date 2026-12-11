@@ -5,6 +5,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import type { HeldRpc } from "../../../../.storybook/holdRpc";
 import { orderDraftClient } from "../../../api/clients";
+import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import i18n from "../../../i18n/config";
 import type { DraftPush } from "../../shopee/draftPush";
 import type { PanelPage, ShopeeOrderRead } from "../../shopee/types";
@@ -250,6 +251,8 @@ export const Sent: Story = {
     await expect(push?.shopId).toBe(21n);
     await expect(push?.warehouseId).toBe(11n);
     await expect(push?.shipmentChannelId).toBe(92n);
+    // The Shopee tab's marketplace (an-extension-draft-carries-its-marketplace): the order form opens with Shopee picked.
+    await expect(push?.marketplace).toBe(Marketplace.SHOPEE);
     await expect(push?.buyerUsername).toBe("pembeli.contoh");
     await expect(push?.platformTotal).toBe(187500);
     await expect(push?.items).toHaveLength(2);

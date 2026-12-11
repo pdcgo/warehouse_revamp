@@ -180,8 +180,8 @@ export const ThePageEndClearsTheBubble: Story = {
 
 // NO TOP BAR (owner: *"mobile tidak ada headernya"* — *"heading appshellnya"*, `the-phone-shell-has-no-top-bar`) — the page
 // starts at the top, its own title naming it, as on the desktop. No banner, no screen name over the page, no bell over
-// it — the phone's notifications are a dot on ☰ and the More sheet's first line
-// (`the-bell-is-a-teams-notification-feed`, Features/Notifications/Shell); where you are is the lit tab.
+// it — the phone's notifications are a dot on ☰ and the More sheet's first line, opening the Notifikasi page
+// (notifications-open-from-a-menu-item-and-their-page, Features/Notifications/Shell); where you are is the lit tab.
 export const ThePhoneShellHasNoTopBar: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -171,6 +171,26 @@ async function typeTag(card: Locator, text: string) {
   await input.fill(text);
 }
 
+// Pick an existing tag from the add box's list, CHECKED: its chip must appear. Under a 6-worker load the option's click
+// can be taken while the list stays open and nothing is picked — gate full run 20261211-211011 w6-b8: 10 s after the
+// click the screencast still shows the list open on "Ada Sudah …", the option highlighted, no chip; the file passed
+// alone (runs/20261211-222849, 14/14). The shop pick's class (shared/pickers.ts pickTeam). So the click is repeated
+// while no chip has come and the option is still shown — a picked tag leaves the list, so a late chip is never undone.
+async function pickTagOption(option: Locator, chip: Locator) {
+  await option.click();
+  for (let attempt = 1; attempt < 3; attempt++) {
+    const on = await expect(chip)
+      .toBeVisible({ timeout: 3_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (on) return;
+    if (await option.isVisible()) await option.click();
+  }
+  await expect(chip, "the tag's option was clicked three times and no chip came").toBeVisible();
+}
+
 // The card's chips' tag ids, in the order drawn.
 async function chipOrder(card: Locator) {
   const testIds = await card
@@ -374,13 +394,13 @@ test.describe("product tags", () => {
       await typeTag(card, `  ${fresh.toUpperCase().replace(/ /g, "  ")} `);
       await expect(page.getByTestId(`product-tag-add-option-${tag.id}`)).toBeVisible();
       await expect(page.getByTestId("product-tag-add-create-custom")).toHaveCount(0);
-      await page.getByTestId(`product-tag-add-option-${tag.id}`).click();
+      await pickTagOption(page.getByTestId(`product-tag-add-option-${tag.id}`), card.getByTestId(`product-tag-${tag.id}`));
       await expect(card.getByTestId(`product-tag-${tag.id}`)).toHaveText(fresh);
     });
 
     await test.step("regression: an existing tag, found by a part of its name, is put on from the list", async () => {
       await typeTag(card, `Ada Sudah ${SUFFIX}`);
-      await page.getByTestId(`product-tag-add-option-${ground.tag.ada}`).click();
+      await pickTagOption(page.getByTestId(`product-tag-add-option-${ground.tag.ada}`), card.getByTestId(`product-tag-${ground.tag.ada}`));
       await expect(card.getByTestId(`product-tag-${ground.tag.ada}`)).toHaveText(NAMES.ada);
       await expect(card.getByTestId(`product-tag-${ground.tag.ada}-remove`)).toBeVisible();
       expect(ids(await tagsOn(page, ground.seller, id))).toEqual([tag.id, ground.tag.ada].sort());
@@ -971,7 +991,7 @@ test.describe("product tags", () => {
       const popup = page.getByTestId(`product-list-tag-popup-${code}`);
       await expect(popup.getByText(`Tags · ${code}`, { exact: true })).toBeVisible();
       await typeTag(popup, `Arsip Baris ${SUFFIX}`);
-      await page.getByTestId(`product-tag-add-option-${tagId}`).click();
+      await pickTagOption(page.getByTestId(`product-tag-add-option-${tagId}`), popup.getByTestId(`product-tag-${tagId}`));
       await expect(popup.getByTestId(`product-tag-${tagId}`)).toHaveText(name);
       await expect(row.getByTestId(`product-row-tags-${code}-${tagId}`)).toHaveText(name);
       await popup.getByTestId(`product-list-tag-done-${code}`).click();

@@ -26,7 +26,7 @@
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 
-import { MovementKind } from "../src/gen/warehouse/inventory/v1/inventory_pb";
+import { MovementKind, StockAdjustReason, type StockAdjustRequest } from "../src/gen/warehouse/inventory/v1/inventory_pb";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 
 import {
@@ -205,6 +205,23 @@ export function rackShelf(rackId: bigint, productId: bigint): bigint {
 /** The last successful RackMove or RackSample, as the server answered it. */
 export function lastRackWrite(): RackWrite | null {
   return last;
+}
+
+/**
+ * InventoryService.StockAdjust's mark on the shelf — the Adjust dialog's post from any page, which the transport hands
+ * here once foundRequestStub.ts's `stockAdjust` has passed its refusals (FOUND, a count's hold). DAMAGED and LOST take
+ * their quantity off the request's rack, a RECOUNT sets the rack to the counted figure, and the rack's ledger gains an
+ * ADJUST row — so a rack page reads the shelf the post left (broken-is-recorded-by-a-count-or-a-quick-adjust, #364).
+ */
+export function rackAdjusted(req: StockAdjustRequest) {
+  if (req.place.case !== "rackId") return;
+  const rackId = req.place.value;
+  const rack = rackRows.find((r) => r.id === rackId && !r.deleted);
+  if (!rack) return;
+
+  const recount = req.reasonType === StockAdjustReason.RECOUNT || req.reasonType === StockAdjustReason.UNSPECIFIED;
+  const delta = recount ? req.onHand - rackShelf(rackId, req.productId) : -req.quantity;
+  if (delta !== 0n) write(rack, req.productId, delta, MovementKind.ADJUST, req.reason, "");
 }
 
 /** The registry as the stub holds it now — for a story to assert a create, an edit or a delete landed. */

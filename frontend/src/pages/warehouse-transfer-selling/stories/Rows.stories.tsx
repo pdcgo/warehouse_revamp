@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { transferRaisedByForStory } from "../../../../.storybook/warehouseTransferStub";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { SELLING_META, loaded, openedByRoot } from "./kit";
 
@@ -110,8 +111,7 @@ export const NoButtonTheDotsOpenTheMenu: Story = {
     // Its dialog opens beside the row: closing it leaves the list where it was.
     await pickRowMenuItem(menu, "transfer-action-cancel-601");
     const confirm = await screen.findByTestId("confirm-action");
-    await waitFor(() => expect(confirm).toBeVisible(), { timeout: 5000 });
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(confirm);
     await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },

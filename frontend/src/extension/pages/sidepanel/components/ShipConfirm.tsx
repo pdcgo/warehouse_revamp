@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { OrderStatusBadge, orderStatusMeta } from "../../../../components/badges/OrderStatusBadge";
 import { ConfirmDialog } from "../../../../components/feedback/ConfirmDialog";
 import { withStatusBadges } from "../../../../features/orders/OrderConfirmList";
+import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import { targetOf } from "../shipMove";
 import type { ShipPick } from "../shipMove";
@@ -31,11 +32,14 @@ import type { ShipPick } from "../shipMove";
 // web app's naming the statuses as badges, from → to ("2 order yang statusnya [Sudah diserahkan] akan diubah menjadi
 // [Dikirim]."; one order — the card — says its Shopee number); orders making different moves get a plain "n order akan
 // diubah statusnya:". The list is a plain one, not the web app's OrderConfirmList, whose columns are a resi, the Order
-// ID and our courier, none of which a Shopee row carries. Test ids: `swx-ship-confirm` (the body, `data-count`),
-// `swx-ship-confirm-message`, `swx-ship-confirm-order-<order_sn>` (`data-from`, `data-to` — status ids — and
-// `data-steps`; + `-sn-`, `-id-`, `-move-`); the buttons are ConfirmDialog's `confirm-action` / `confirm-dismiss`.
+// ID and our courier, none of which a Shopee row carries. On a TikTok Shop order (the-panel-also-reads-tiktok-shop,
+// step 4 — #310) the number's column says TikTok Shop's (`marketplace`); everything else is the same. Test ids:
+// `swx-ship-confirm` (the body, `data-count`, `data-marketplace`), `swx-ship-confirm-message`, `swx-ship-confirm-number-head`,
+// `swx-ship-confirm-order-<order_sn>` (`data-from`, `data-to` — status ids — and `data-steps`; + `-sn-`, `-id-`,
+// `-move-`); the buttons are ConfirmDialog's `confirm-action` / `confirm-dismiss`.
 export function ShipConfirm({
   picks,
+  marketplace = Marketplace.SHOPEE,
   title,
   confirmLabel,
   onClose,
@@ -43,6 +47,8 @@ export function ShipConfirm({
 }: {
   /** The orders it asks about; `null` while nothing is asked. */
   picks: ShipPick[] | null;
+  /** Whose order numbers they are — Shopee's (the default) or TikTok Shop's: the number column's words. */
+  marketplace?: Marketplace.SHOPEE | Marketplace.TIKTOK;
   /** The act's words — the list's Sinkronkan status, the card's button. */
   title: string;
   /** The yes — the act's words, with the count on the list. */
@@ -51,6 +57,7 @@ export function ShipConfirm({
   onConfirm: () => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const tiktok = marketplace === Marketplace.TIKTOK;
   // What it asked last — kept while it closes, so it never empties as it fades.
   const [shown, setShown] = useState<ShipPick[] | null>(picks);
   if (picks && picks !== shown) setShown(picks);
@@ -72,7 +79,7 @@ export function ShipConfirm({
       destructive={false}
       onConfirm={onConfirm}
     >
-      <Stack gap="field" data-testid="swx-ship-confirm" data-count={shown.length}>
+      <Stack gap="field" data-testid="swx-ship-confirm" data-count={shown.length} data-marketplace={tiktok ? "tiktok" : "shopee"}>
         <Text lineHeight="tall" data-testid="swx-ship-confirm-message">
           {sameMove
             ? withStatusBadges(
@@ -101,7 +108,7 @@ export function ShipConfirm({
             top="0"
             zIndex="1"
           >
-            <Text>{t("swx:panel.ship.shopeeNumber")}</Text>
+            <Text data-testid="swx-ship-confirm-number-head">{tiktok ? t("swx:panel.ship.tiktokNumber") : t("swx:panel.ship.shopeeNumber")}</Text>
             <Text textAlign="end">{t("swx:panel.ship.ourOrder")}</Text>
           </Box>
           {shown.map((pick) => (

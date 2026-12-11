@@ -135,10 +135,16 @@ function StationBody({
   // THE FIELD TAKES THE FOCUS as the station opens — a row's popup closing behind it (*Kemas dengan scan*) hands focus back
   // to the button that opened it, and the dialog's trap then picks its first button; the field takes it once that has
   // settled. The scanner is heard without it either way.
+  // Only from INSIDE the dialog — once its trap holds the focus. Taken while the focus was still on the page, the trap
+  // (armed a frame after it opens) recorded the FIELD as where it was opened from, and closing it dropped the focus on the
+  // page instead of the button that opened it — on a loaded PC, where the frame comes after these timers (#382; the same
+  // race as #246's autoFocus). The trap's `initialFocusEl` hands the field the focus itself once it has recorded that.
   useEffect(() => {
     const focus = () => {
       const field = box.current?.querySelector<HTMLInputElement>('[data-testid="pick-station-label"]');
-      if (field && document.activeElement !== field && !box.current?.contains(document.activeElement)) field.focus();
+      const dialog = box.current?.closest('[data-scope="dialog"][data-part="content"]');
+      const at = document.activeElement;
+      if (field && at !== field && dialog?.contains(at) && !box.current?.contains(at)) field.focus();
     };
     const timers = [0, 250, 600].map((ms) => window.setTimeout(focus, ms));
 

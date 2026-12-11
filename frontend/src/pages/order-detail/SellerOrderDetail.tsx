@@ -55,6 +55,7 @@ import { OrderTagsBox } from "../../features/orders/tags/OrderTagsBox";
 import type { SectionKey } from "./sections";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { MoneyBreakdown } from "./components/MoneyBreakdown";
 import { ORDER_DETAIL_PENDING, type PendingId } from "./pending";
 import { useShipmentTracking } from "../../features/shipment/tracking";
@@ -133,6 +134,9 @@ export function SellerOrderDetailPage() {
   const query = useOrder({ teamId, orderId: id });
   const order = query.data ?? null;
   const loading = query.isPending && id !== 0n;
+  // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads or is not found. Never the buyer: a tab title lands in the history.
+  usePageTitle({ record: order ? `#${order.id.toString()}` : undefined });
   // THE TEAM ITS ACTIONS ARE SENT AS — this team's own; from the ROOT team, the order's selling team, so Root's and the
   // Administrator's moves, Edit Resi, Ganti toko and notes land on the order as that team's, each an override
   // (root-manages-every-teams-orders-from-the-root-team). The page still READS as the root team, which reads every order.

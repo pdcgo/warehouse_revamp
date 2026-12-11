@@ -33,8 +33,9 @@ import { SendCard } from "./SendCard";
 //        goes without, said in one line (TikTok refused to unmask it — the-panel-also-reads-tiktok-shop, its 🔄
 //        *Step 3's probe*: no `buyer_contact_info/get` is ever called)
 //   any other Seller Center page → asks to open the orders
-// ⚠ my spec — what step 3 still leaves out: Sinkronkan status (the list's checkboxes and bar, and the card's button —
-// step 4): neither shows on a TikTok order yet. Signed out of the warehouse, the panel's login stands in for all of it
+// SINKRONKAN STATUS (step 4 — #310): the list's checkboxes and bar, and the card's button, as on Shopee — the same rule
+// on TikTok's own words for each order (pages/sidepanel/shipMove.ts: TikTok's "Dikirim" is shipped, its "Selesai"
+// completed). Signed out of the warehouse, the panel's login stands in for all of it
 // (index.tsx `PanelMain`), as on a Shopee tab — the marks need the warehouse.
 // Test ids: Shopee's on the shared screens (`swx-order-list…`, `swx-order-card`, `swx-mark-<number>`), each screen's
 // root carrying `data-marketplace="tiktok"`; this view's own: `swx-panel-tiktok-orders`, `swx-tiktok-not-order`,
@@ -116,7 +117,7 @@ function TiktokPage({ page }: { page: TiktokPanelPage }) {
 
 /** The order read — its card (TikTok's, with its mark), its lines, and Kirim (step 3): Shopee's OrderView with TikTok's
  *  marketplace — the courier → our channel by the same rule (the-app-converts-the-courier-to-a-channel-id), the
- *  person's pick winning; Sinkronkan status off (step 4). */
+ *  person's pick winning; Sinkronkan status on TikTok's words (step 4). */
 function TiktokOrderView({ read }: { read: ShopeeOrderRead }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -150,7 +151,7 @@ function TiktokOrderView({ read }: { read: ShopeeOrderRead }) {
         }))}
       />
 
-      <SendCard read={read} channelId={channelId} onBusy={setBusy} marketplace={Marketplace.TIKTOK} sync={false} />
+      <SendCard read={read} channelId={channelId} onBusy={setBusy} marketplace={Marketplace.TIKTOK} />
     </Stack>
   );
 }
@@ -170,7 +171,6 @@ function TiktokOrderListBody({ page }: { page: Extract<TiktokPanelPage, { kind: 
           tab={page.tab}
           tabName={tiktokTabName(page.tab, t)}
           marketplace={Marketplace.TIKTOK}
-          sync={false}
           state={page.list}
           refreshing={page.refreshing}
           onOpen={setOpen}

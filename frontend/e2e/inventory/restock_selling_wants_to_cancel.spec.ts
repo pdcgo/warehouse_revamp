@@ -37,7 +37,8 @@ import { SUFFIX, login, api, ongoingOf, inboundRow } from "../shared/restock_hel
 //   Inventory › Restock this week, filtered to the product, reads Units ordered 10 before the cancel and 0 after it (the
 //   cancel takes it back on its day; a product netting to nothing is no row, so the headline is what reads 0).
 test.describe("selling:all wants to cancel a restock", () => {
-  test.describe.configure({ timeout: 120_000 });
+  // 360 s, not 120: on a loaded run the finance metric read below may poll up to 155 s (see financeRestock).
+  test.describe.configure({ timeout: 360_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
@@ -204,12 +205,15 @@ test.describe("selling:all wants to cancel a restock", () => {
   }
 
   // Analytic › Finance › Account changes, by account, filtered to the one account: its Restock figure this week. Re-read
-  // until the posting lands.
+  // until the posting lands — up to 150 s: the figure is folded from an EVENT. Raised 60 → 150 s after full run
+  // 20261211-155121 (6 workers on the e2e PC, w2 b5 1107 s, the spec 675 s against 202 s alone): selling:owner's money
+  // returned not landed after 60 s — each re-read answered MetricData in ~10 ms with no restock cell — passed alone
+  // (runs/20261211-172152). Same class as restock_selling_wants_to_edit's financeRestock.
   async function financeRestock(page: Page, accountId: string, expected: string | RegExp) {
     await expect(async () => {
       await page.goto(`/analytic?g=account&m=metrics/financial_accounts&r=7d&acc=${accountId}`);
       await expect(page.getByTestId(`analytic-cell-${accountId}-restock`)).toHaveText(expected, { timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ timeout: 150_000 });
   }
 
   // The warehouse's inbound summary — what is on its way or at the door: how many restocks, how many pieces.
@@ -330,7 +334,7 @@ test.describe("selling:all wants to cancel a restock", () => {
           });
           // Paid, then given back: the week's Restock figure nets to nothing.
           await test.step("then: cancel recorded in finance analytic metric", async () => {
-            await expect.soft(async () => financeRestock(page, account, /^(Rp 0|—)$/)).toPass({ timeout: 35_000 });
+            await expect.soft(async () => financeRestock(page, account, /^(Rp 0|—)$/)).toPass({ timeout: 155_000 });
           });
         } else {
           // Nothing is posted, so nothing arrives to wait for: the balance is read again and again for ten seconds after

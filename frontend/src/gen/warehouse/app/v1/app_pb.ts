@@ -2,8 +2,8 @@
 // @generated from file warehouse/app/v1/app.proto (package warehouse.app.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { CommonPagination } from "../../common/v1/list_pb";
 import { file_warehouse_common_v1_list } from "../../common/v1/list_pb";
@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/app/v1/app.proto.
  */
 export const file_warehouse_app_v1_app: GenFile = /*@__PURE__*/
-  fileDesc("Chp3YXJlaG91c2UvYXBwL3YxL2FwcC5wcm90bxIQd2FyZWhvdXNlLmFwcC52MSK+AQoKQXBwVmVyc2lvbhIKCgJpZBgBIAEoBBIOCgZhcHBfaWQYAiABKAQSDwoHdmVyc2lvbhgDIAEoCRIMCgRub3RlGAQgASgJEhAKCGZpbGVuYW1lGAUgASgJEhIKCnNpemVfYnl0ZXMYBiABKAMSGwoTdXBsb2FkZWRfYnlfdXNlcl9pZBgHIAEoBBIYChB1cGxvYWRlZF9ieV9uYW1lGAggASgJEhgKEHVwbG9hZGVkX2F0X3VuaXgYCSABKAMi6QEKA0FwcBIKCgJpZBgBIAEoBBIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiwKB3Nob3dfdG8YBCADKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRI0Cg5sYXRlc3RfdmVyc2lvbhgFIAEoCzIcLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbhIVCg12ZXJzaW9uX2NvdW50GAYgASgNEhcKD2NyZWF0ZWRfYXRfdW5peBgHIAEoAxIQCghpY29uX3VybBgIIAEoCRINCgV1c2FnZRgJIAEoCSKPAQoOQXBwTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESEgoBcRgCIAEoCUIHukgEcgIYUBI7CgRwYWdlGAMgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6DpK1GAoKCAECAwQFBgkIImkKD0FwcExpc3RSZXNwb25zZRIkCgVpdGVtcxgBIAMoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iVgoNQXBwR2V0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIXCgZhcHBfaWQYAiABKARCB7pIBDICIAA6DpK1GAoKCAECAwQFBgkIIjQKDkFwcEdldFJlc3BvbnNlEiIKA2FwcBgBIAEoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwIpsBChVBcHBWZXJzaW9uTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESFwoGYXBwX2lkGAIgASgEQge6SAQyAiAAEjsKBHBhZ2UYAyABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToOkrUYCgoIAQIDBAUGCQgidwoWQXBwVmVyc2lvbkxpc3RSZXNwb25zZRIrCgVpdGVtcxgBIAMoCzIcLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbhIwCglwYWdlX2luZm8YAiABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvImkKHEFwcFZlcnNpb25Eb3dubG9hZFVybFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGwoKdmVyc2lvbl9pZBgCIAEoBEIHukgEMgIgADoOkrUYCgoIAQIDBAUGCQgiRQodQXBwVmVyc2lvbkRvd25sb2FkVXJsUmVzcG9uc2USCwoDdXJsGAEgASgJEhcKD2V4cGlyZXNfYXRfdW5peBgCIAEoAyLyAQoQQXBwQ3JlYXRlUmVxdWVzdBIXCgRuYW1lGAEgASgJQgm6SAZyBBABGFASHQoLZGVzY3JpcHRpb24YAiABKAlCCLpIBXIDGKwCEkUKB3Nob3dfdG8YAyADKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZUIXukgUkgERCAEYASILggEIEAEYARgDGAQSFwoFdXNhZ2UYBCABKAlCCLpIBXIDGIgnEigKEGljb25fZG9jdW1lbnRfaWQYBSABKAlCCbpIBnIEEAEYQEgAiAEBOgeStRgDCgEBQhMKEV9pY29uX2RvY3VtZW50X2lkIjcKEUFwcENyZWF0ZVJlc3BvbnNlEiIKA2FwcBgBIAEoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwIqACChBBcHBVcGRhdGVSZXF1ZXN0EhcKBmFwcF9pZBgBIAEoBEIHukgEMgIgABIXCgRuYW1lGAIgASgJQgm6SAZyBBABGFASHQoLZGVzY3JpcHRpb24YAyABKAlCCLpIBXIDGKwCEkUKB3Nob3dfdG8YBCADKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZUIXukgUkgERCAEYASILggEIEAEYARgDGAQSFwoFdXNhZ2UYBSABKAlCCLpIBXIDGIgnEigKEGljb25fZG9jdW1lbnRfaWQYBiABKAlCCbpIBnIEEAEYQEgAiAEBEhMKC3JlbW92ZV9pY29uGAcgASgIOgeStRgDCgEBQhMKEV9pY29uX2RvY3VtZW50X2lkIjcKEUFwcFVwZGF0ZVJlc3BvbnNlEiIKA2FwcBgBIAEoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwIjQKEEFwcERlbGV0ZVJlcXVlc3QSFwoGYXBwX2lkGAEgASgEQge6SAQyAiAAOgeStRgDCgEBIhMKEUFwcERlbGV0ZVJlc3BvbnNlIo8BChdBcHBWZXJzaW9uQ3JlYXRlUmVxdWVzdBIXCgZhcHBfaWQYASABKARCB7pIBDICIAASGgoHdmVyc2lvbhgCIAEoCUIJukgGcgQQARgoEhYKBG5vdGUYAyABKAlCCLpIBXIDGOgHEh4KC2RvY3VtZW50X2lkGAQgASgJQgm6SAZyBBABGEA6B5K1GAMKAQEiSQoYQXBwVmVyc2lvbkNyZWF0ZVJlc3BvbnNlEi0KB3ZlcnNpb24YASABKAsyHC53YXJlaG91c2UuYXBwLnYxLkFwcFZlcnNpb24iPwoXQXBwVmVyc2lvbkRlbGV0ZVJlcXVlc3QSGwoKdmVyc2lvbl9pZBgBIAEoBEIHukgEMgIgADoHkrUYAwoBASIaChhBcHBWZXJzaW9uRGVsZXRlUmVzcG9uc2Uy9AYKCkFwcFNlcnZpY2USUwoHQXBwTGlzdBIgLndhcmVob3VzZS5hcHAudjEuQXBwTGlzdFJlcXVlc3QaIS53YXJlaG91c2UuYXBwLnYxLkFwcExpc3RSZXNwb25zZSIDkAIBElAKBkFwcEdldBIfLndhcmVob3VzZS5hcHAudjEuQXBwR2V0UmVxdWVzdBogLndhcmVob3VzZS5hcHAudjEuQXBwR2V0UmVzcG9uc2UiA5ACARJUCglBcHBDcmVhdGUSIi53YXJlaG91c2UuYXBwLnYxLkFwcENyZWF0ZVJlcXVlc3QaIy53YXJlaG91c2UuYXBwLnYxLkFwcENyZWF0ZVJlc3BvbnNlElQKCUFwcFVwZGF0ZRIiLndhcmVob3VzZS5hcHAudjEuQXBwVXBkYXRlUmVxdWVzdBojLndhcmVob3VzZS5hcHAudjEuQXBwVXBkYXRlUmVzcG9uc2USVAoJQXBwRGVsZXRlEiIud2FyZWhvdXNlLmFwcC52MS5BcHBEZWxldGVSZXF1ZXN0GiMud2FyZWhvdXNlLmFwcC52MS5BcHBEZWxldGVSZXNwb25zZRJoCg5BcHBWZXJzaW9uTGlzdBInLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkxpc3RSZXF1ZXN0Gigud2FyZWhvdXNlLmFwcC52MS5BcHBWZXJzaW9uTGlzdFJlc3BvbnNlIgOQAgESaQoQQXBwVmVyc2lvbkNyZWF0ZRIpLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkNyZWF0ZVJlcXVlc3QaKi53YXJlaG91c2UuYXBwLnYxLkFwcFZlcnNpb25DcmVhdGVSZXNwb25zZRJpChBBcHBWZXJzaW9uRGVsZXRlEikud2FyZWhvdXNlLmFwcC52MS5BcHBWZXJzaW9uRGVsZXRlUmVxdWVzdBoqLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkRlbGV0ZVJlc3BvbnNlEn0KFUFwcFZlcnNpb25Eb3dubG9hZFVybBIuLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkRvd25sb2FkVXJsUmVxdWVzdBovLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkRvd25sb2FkVXJsUmVzcG9uc2UiA5ACAUJGWkRnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL2FwcC92MTthcHB2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role, file_warehouse_team_v1_team]);
+  fileDesc("Chp3YXJlaG91c2UvYXBwL3YxL2FwcC5wcm90bxIQd2FyZWhvdXNlLmFwcC52MSK+AQoKQXBwVmVyc2lvbhIKCgJpZBgBIAEoBBIOCgZhcHBfaWQYAiABKAQSDwoHdmVyc2lvbhgDIAEoCRIMCgRub3RlGAQgASgJEhAKCGZpbGVuYW1lGAUgASgJEhIKCnNpemVfYnl0ZXMYBiABKAMSGwoTdXBsb2FkZWRfYnlfdXNlcl9pZBgHIAEoBBIYChB1cGxvYWRlZF9ieV9uYW1lGAggASgJEhgKEHVwbG9hZGVkX2F0X3VuaXgYCSABKAMinwIKA0FwcBIKCgJpZBgBIAEoBBIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiwKB3Nob3dfdG8YBCADKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRI0Cg5sYXRlc3RfdmVyc2lvbhgFIAEoCzIcLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbhIVCg12ZXJzaW9uX2NvdW50GAYgASgNEhcKD2NyZWF0ZWRfYXRfdW5peBgHIAEoAxIQCghpY29uX3VybBgIIAEoCRINCgV1c2FnZRgJIAEoCRInCgRraW5kGAogASgOMhkud2FyZWhvdXNlLmFwcC52MS5BcHBLaW5kEgsKA2tleRgLIAEoCSKPAQoOQXBwTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESEgoBcRgCIAEoCUIHukgEcgIYUBI7CgRwYWdlGAMgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6DpK1GAoKCAECAwQFBgkIImkKD0FwcExpc3RSZXNwb25zZRIkCgVpdGVtcxgBIAMoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iVgoNQXBwR2V0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIXCgZhcHBfaWQYAiABKARCB7pIBDICIAA6DpK1GAoKCAECAwQFBgkIIjQKDkFwcEdldFJlc3BvbnNlEiIKA2FwcBgBIAEoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwIpsBChVBcHBWZXJzaW9uTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESFwoGYXBwX2lkGAIgASgEQge6SAQyAiAAEjsKBHBhZ2UYAyABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToOkrUYCgoIAQIDBAUGCQgidwoWQXBwVmVyc2lvbkxpc3RSZXNwb25zZRIrCgVpdGVtcxgBIAMoCzIcLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbhIwCglwYWdlX2luZm8YAiABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvImkKHEFwcFZlcnNpb25Eb3dubG9hZFVybFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGwoKdmVyc2lvbl9pZBgCIAEoBEIHukgEMgIgADoOkrUYCgoIAQIDBAUGCQgiRQodQXBwVmVyc2lvbkRvd25sb2FkVXJsUmVzcG9uc2USCwoDdXJsGAEgASgJEhcKD2V4cGlyZXNfYXRfdW5peBgCIAEoAyLyAQoQQXBwQ3JlYXRlUmVxdWVzdBIXCgRuYW1lGAEgASgJQgm6SAZyBBABGFASHQoLZGVzY3JpcHRpb24YAiABKAlCCLpIBXIDGKwCEkUKB3Nob3dfdG8YAyADKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZUIXukgUkgERCAEYASILggEIEAEYARgDGAQSFwoFdXNhZ2UYBCABKAlCCLpIBXIDGIgnEigKEGljb25fZG9jdW1lbnRfaWQYBSABKAlCCbpIBnIEEAEYQEgAiAEBOgeStRgDCgEBQhMKEV9pY29uX2RvY3VtZW50X2lkIjcKEUFwcENyZWF0ZVJlc3BvbnNlEiIKA2FwcBgBIAEoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwIqACChBBcHBVcGRhdGVSZXF1ZXN0EhcKBmFwcF9pZBgBIAEoBEIHukgEMgIgABIXCgRuYW1lGAIgASgJQgm6SAZyBBABGFASHQoLZGVzY3JpcHRpb24YAyABKAlCCLpIBXIDGKwCEkUKB3Nob3dfdG8YBCADKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZUIXukgUkgERCAEYASILggEIEAEYARgDGAQSFwoFdXNhZ2UYBSABKAlCCLpIBXIDGIgnEigKEGljb25fZG9jdW1lbnRfaWQYBiABKAlCCbpIBnIEEAEYQEgAiAEBEhMKC3JlbW92ZV9pY29uGAcgASgIOgeStRgDCgEBQhMKEV9pY29uX2RvY3VtZW50X2lkIjcKEUFwcFVwZGF0ZVJlc3BvbnNlEiIKA2FwcBgBIAEoCzIVLndhcmVob3VzZS5hcHAudjEuQXBwIjQKEEFwcERlbGV0ZVJlcXVlc3QSFwoGYXBwX2lkGAEgASgEQge6SAQyAiAAOgeStRgDCgEBIhMKEUFwcERlbGV0ZVJlc3BvbnNlIo8BChdBcHBWZXJzaW9uQ3JlYXRlUmVxdWVzdBIXCgZhcHBfaWQYASABKARCB7pIBDICIAASGgoHdmVyc2lvbhgCIAEoCUIJukgGcgQQARgoEhYKBG5vdGUYAyABKAlCCLpIBXIDGOgHEh4KC2RvY3VtZW50X2lkGAQgASgJQgm6SAZyBBABGEA6B5K1GAMKAQEiSQoYQXBwVmVyc2lvbkNyZWF0ZVJlc3BvbnNlEi0KB3ZlcnNpb24YASABKAsyHC53YXJlaG91c2UuYXBwLnYxLkFwcFZlcnNpb24iPwoXQXBwVmVyc2lvbkRlbGV0ZVJlcXVlc3QSGwoKdmVyc2lvbl9pZBgBIAEoBEIHukgEMgIgADoHkrUYAwoBASIaChhBcHBWZXJzaW9uRGVsZXRlUmVzcG9uc2UqUgoHQXBwS2luZBIYChRBUFBfS0lORF9VTlNQRUNJRklFRBAAEhUKEUFQUF9LSU5EX0RPV05MT0FEEAESFgoSQVBQX0tJTkRfQ09OTkVDVE9SEAIy9AYKCkFwcFNlcnZpY2USUwoHQXBwTGlzdBIgLndhcmVob3VzZS5hcHAudjEuQXBwTGlzdFJlcXVlc3QaIS53YXJlaG91c2UuYXBwLnYxLkFwcExpc3RSZXNwb25zZSIDkAIBElAKBkFwcEdldBIfLndhcmVob3VzZS5hcHAudjEuQXBwR2V0UmVxdWVzdBogLndhcmVob3VzZS5hcHAudjEuQXBwR2V0UmVzcG9uc2UiA5ACARJUCglBcHBDcmVhdGUSIi53YXJlaG91c2UuYXBwLnYxLkFwcENyZWF0ZVJlcXVlc3QaIy53YXJlaG91c2UuYXBwLnYxLkFwcENyZWF0ZVJlc3BvbnNlElQKCUFwcFVwZGF0ZRIiLndhcmVob3VzZS5hcHAudjEuQXBwVXBkYXRlUmVxdWVzdBojLndhcmVob3VzZS5hcHAudjEuQXBwVXBkYXRlUmVzcG9uc2USVAoJQXBwRGVsZXRlEiIud2FyZWhvdXNlLmFwcC52MS5BcHBEZWxldGVSZXF1ZXN0GiMud2FyZWhvdXNlLmFwcC52MS5BcHBEZWxldGVSZXNwb25zZRJoCg5BcHBWZXJzaW9uTGlzdBInLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkxpc3RSZXF1ZXN0Gigud2FyZWhvdXNlLmFwcC52MS5BcHBWZXJzaW9uTGlzdFJlc3BvbnNlIgOQAgESaQoQQXBwVmVyc2lvbkNyZWF0ZRIpLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkNyZWF0ZVJlcXVlc3QaKi53YXJlaG91c2UuYXBwLnYxLkFwcFZlcnNpb25DcmVhdGVSZXNwb25zZRJpChBBcHBWZXJzaW9uRGVsZXRlEikud2FyZWhvdXNlLmFwcC52MS5BcHBWZXJzaW9uRGVsZXRlUmVxdWVzdBoqLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkRlbGV0ZVJlc3BvbnNlEn0KFUFwcFZlcnNpb25Eb3dubG9hZFVybBIuLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkRvd25sb2FkVXJsUmVxdWVzdBovLndhcmVob3VzZS5hcHAudjEuQXBwVmVyc2lvbkRvd25sb2FkVXJsUmVzcG9uc2UiA5ACAUJGWkRnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL2FwcC92MTthcHB2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role, file_warehouse_team_v1_team]);
 
 /**
  * AppVersion is one uploaded version of an app — never edited; a fix is a new upload.
@@ -117,7 +117,7 @@ export type App = Message<"warehouse.app.v1.App"> & {
 
   /**
    * The NEWEST version (the first row of its history). Unset = none yet — only Root in the root team ever sees such an
-   * app.
+   * app, unless it is a connector, which never has one.
    *
    * @generated from field: warehouse.app.v1.AppVersion latest_version = 5;
    */
@@ -147,6 +147,20 @@ export type App = Message<"warehouse.app.v1.App"> & {
    * @generated from field: string usage = 9;
    */
   usage: string;
+
+  /**
+   * DOWNLOAD (Root's uploaded app) or CONNECTOR (built in).
+   *
+   * @generated from field: warehouse.app.v1.AppKind kind = 10;
+   */
+  kind: AppKind;
+
+  /**
+   * A built-in connector's fixed key — `mcp` for Agen AI (MCP) — which the screens find it by; "" for an uploaded app.
+   *
+   * @generated from field: string key = 11;
+   */
+  key: string;
 };
 
 /**
@@ -157,8 +171,8 @@ export const AppSchema: GenMessage<App> = /*@__PURE__*/
   messageDesc(file_warehouse_app_v1_app, 1);
 
 /**
- * AppList pages the apps the scoped team sees, newest version first — an app with no version (Root's view only) first
- * of all — then the newest created.
+ * AppList pages the apps the scoped team sees: the built-in connectors first, then newest version first — an app with
+ * no version (Root's view only) first of those — then the newest created.
  *
  * @generated from message warehouse.app.v1.AppListRequest
  */
@@ -212,9 +226,10 @@ export const AppListResponseSchema: GenMessage<AppListResponse> = /*@__PURE__*/
 
 /**
  * AppGet reads ONE app for its detail page — the list's row (icon, newest version, count) plus its Cara pakai (`usage`).
- * Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an app with no
- * version Root-in-the-root-team's alone); a monitor is refused as AppList refuses it. NOT_FOUND when the app is not shown
- * to the caller — never PERMISSION_DENIED, so a hidden app's existence does not leak.
+ * Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an uploaded
+ * app with no version Root-in-the-root-team's alone, a connector its ticked types'); a monitor is refused as AppList
+ * refuses it. NOT_FOUND when the app is not shown to the caller — never PERMISSION_DENIED, so a hidden app's existence
+ * does not leak.
  *
  * @generated from message warehouse.app.v1.AppGetRequest
  */
@@ -353,8 +368,9 @@ export const AppVersionDownloadUrlResponseSchema: GenMessage<AppVersionDownloadU
   messageDesc(file_warehouse_app_v1_app, 9);
 
 /**
- * AppCreate publishes an app with no version yet. ALREADY_EXISTS when the name is taken, whatever the case, or when the
- * icon is already another app's. INVALID_ARGUMENT when icon_document_id is not a confirmed APP_ICON — nothing is written.
+ * AppCreate publishes an app with no version yet — always a DOWNLOAD app (a connector is made only by a migration).
+ * ALREADY_EXISTS when the name is taken, whatever the case, or when the icon is already another app's. INVALID_ARGUMENT
+ * when icon_document_id is not a confirmed APP_ICON — nothing is written.
  *
  * @generated from message warehouse.app.v1.AppCreateRequest
  */
@@ -421,8 +437,9 @@ export const AppCreateResponseSchema: GenMessage<AppCreateResponse> = /*@__PURE_
   messageDesc(file_warehouse_app_v1_app, 11);
 
 /**
- * AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate. NOT_FOUND for
- * an unknown app; ALREADY_EXISTS when another app holds the name or the icon. A tick taken off holds from the next read.
+ * AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate, a connector
+ * included (its kind and key never change). NOT_FOUND for an unknown app; ALREADY_EXISTS when another app holds the name
+ * or the icon. A tick taken off holds from the next read.
  *
  * THE ICON, three ways: neither icon_document_id nor remove_icon = KEEP it; icon_document_id = REPLACE it (a confirmed
  * APP_ICON, else INVALID_ARGUMENT and nothing written; the app's own icon again = keep); remove_icon = TAKE IT OFF. Both
@@ -496,7 +513,8 @@ export const AppUpdateResponseSchema: GenMessage<AppUpdateResponse> = /*@__PURE_
   messageDesc(file_warehouse_app_v1_app, 13);
 
 /**
- * AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app.
+ * AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app;
+ * FAILED_PRECONDITION for a built-in connector, which every database keeps — nothing is deleted.
  *
  * @generated from message warehouse.app.v1.AppDeleteRequest
  */
@@ -529,9 +547,10 @@ export const AppDeleteResponseSchema: GenMessage<AppDeleteResponse> = /*@__PURE_
 
 /**
  * AppVersionCreate records a version of an app from a file Root has uploaded and confirmed. INVALID_ARGUMENT when the
- * document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; ALREADY_EXISTS when the app
- * already has the version text (whatever the case) or another version holds the file. A refused create deletes its
- * uploaded file unless a version holds it, so a refusal leaves no orphan in storage.
+ * document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; FAILED_PRECONDITION for a built-in
+ * connector, which takes no version; ALREADY_EXISTS when the app already has the version text (whatever the case) or
+ * another version holds the file. A refused create deletes its uploaded file unless a version holds it, so a refusal
+ * leaves no orphan in storage.
  *
  * @generated from message warehouse.app.v1.AppVersionCreateRequest
  */
@@ -587,7 +606,8 @@ export const AppVersionCreateResponseSchema: GenMessage<AppVersionCreateResponse
 
 /**
  * AppVersionDelete deletes a version — the newest included, the one before it becomes the newest — and its file.
- * NOT_FOUND for an unknown version.
+ * NOT_FOUND for an unknown version; FAILED_PRECONDITION for a version row of a built-in connector (which the service never
+ * makes) — nothing is deleted.
  *
  * @generated from message warehouse.app.v1.AppVersionDeleteRequest
  */
@@ -619,6 +639,39 @@ export const AppVersionDeleteResponseSchema: GenMessage<AppVersionDeleteResponse
   messageDesc(file_warehouse_app_v1_app, 19);
 
 /**
+ * AppKind is what an app is (the-mcp-is-a-built-in-app).
+ *
+ * @generated from enum warehouse.app.v1.AppKind
+ */
+export enum AppKind {
+  /**
+   * @generated from enum value: APP_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Root's uploaded app: its versions are files, downloaded with Unduh. Every app AppCreate makes.
+   *
+   * @generated from enum value: APP_KIND_DOWNLOAD = 1;
+   */
+  DOWNLOAD = 1,
+
+  /**
+   * A built-in connector, made by a migration under a fixed key: no file and no versions; shown to its team types
+   * although it has no version; never deleted, and no version is ever uploaded to it.
+   *
+   * @generated from enum value: APP_KIND_CONNECTOR = 2;
+   */
+  CONNECTOR = 2,
+}
+
+/**
+ * Describes the enum warehouse.app.v1.AppKind.
+ */
+export const AppKindSchema: GenEnum<AppKind> = /*@__PURE__*/
+  enumDesc(file_warehouse_app_v1_app, 0);
+
+/**
  * AppService — THE APPS ROOT PUBLISHES (root-publishes-apps-and-the-teams-download-them). Root publishes apps, each
  * shown to team types (Root · Selling · Warehouse, any mix, at least one), and uploads their versions as files; every
  * member of a team type an app is shown to lists and downloads them. Every version stays in the history until Root
@@ -635,11 +688,16 @@ export const AppVersionDeleteResponseSchema: GenMessage<AppVersionDeleteResponse
  * deleted AFTER the app row commits (a failed delete is logged, never fails the write); AppDelete deletes it with the
  * versions' files.
  *
+ * TWO KINDS OF APP (the-mcp-is-a-built-in-app): Root's uploaded DOWNLOAD apps — a file in versions — and the BUILT-IN
+ * CONNECTORS a migration makes under a fixed `key` (the first: `mcp`, *Agen AI (MCP)*) — no file, no versions, never
+ * deleted. A screen finds a connector by its key, never by its name or id.
+ *
  * WHO SEES WHAT — by the SCOPED TEAM'S TYPE, never by the role, so Root acting inside a selling team sees what that team
  * sees:
  *   - Root in the root team: every app, an app with no version included.
  *   - Anyone else (the root team's Administrator included): the apps ticked for the scoped team's type that have at
- *     least one version. An app or version the caller may not see answers NOT_FOUND, never PERMISSION_DENIED.
+ *     least one version, and the connectors ticked for it (which have none). An app or version the caller may not see
+ *     answers NOT_FOUND, never PERMISSION_DENIED.
  *   - The admin team: refused — in its own team by the policy, monitoring a selling or warehouse team by the handler.
  *
  * WHO MANAGES — the root team's ROOT alone (the decision's *who manages* row). The writes are unscoped `roles:

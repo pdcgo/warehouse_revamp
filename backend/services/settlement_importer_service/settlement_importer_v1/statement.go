@@ -220,31 +220,7 @@ func readTiktok(content []byte) (statement, error) {
 			return statement{}, refuse("Order %s: %v", item.OrderRefID, err)
 		}
 
-		rec.amount(item.Amount - commission)
-		out.records = append(out.records, rec)
-
-		if commission == 0 {
-			continue
-		}
-
-		fee := record{
-			sheet:          tiktokOrdersSheet,
-			key:            rec.key + affiliateKeySuffix,
-			orderRef:       item.RelatedOrderRefID,
-			platformType:   "Affiliate commission",
-			description:    "Affiliate commission — " + item.OrderRefID,
-			settlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_AFFILIATE_FEE,
-			occurredOn:     item.At,
-		}
-		fee.amount(commission)
-
-		// The two rows are one order's payout split in two — a fund that cannot post holds its commission
-		// with it, so the pair never lands half-posted.
-		if rec.outcome == outcomeHeld {
-			fee.hold(rec.reason, rec.detail)
-		}
-
-		out.records = append(out.records, fee)
+		out.records = append(out.records, withCommission(rec, item.Amount, commission, item.OrderRefID)...)
 	}
 
 	withdrawals, _ := doc.GetWithdrawals()
@@ -285,6 +261,41 @@ func tiktokDescription(transactionType, orderID string) string {
 	}
 
 	return transactionType + " — " + orderID
+}
+
+// withCommission is an ORDER row and its affiliate commission (tiktok-affiliate-commission-posts-as-affiliate-fee),
+// whichever source read it — the file's Order details (readTiktok) or the extension's sync (tiktokStatementLines): the
+// fund carries the payout BEFORE the commission, and a non-zero commission is its own affiliate_fee row under the
+// fund's key plus `:affiliate_fee`, so the two still sum to TikTok's settlement. `orderID` names the order in the
+// commission's description. A commission of 0 is the fund alone.
+func withCommission(fund record, settlement, commission float64, orderID string) []record {
+	fund.amount(settlement - commission)
+
+	if commission == 0 {
+		return []record{fund}
+	}
+
+	fee := record{
+		sheet:          fund.sheet,
+		key:            fund.key + affiliateKeySuffix,
+		orderRef:       fund.orderRef,
+		platformType:   "Affiliate commission",
+		description:    "Affiliate commission — " + orderID,
+		settlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_AFFILIATE_FEE,
+		occurredOn:     fund.occurredOn,
+	}
+	fee.amount(commission)
+
+	// The two rows are one order's payout split in two — a fund that cannot post (held) or must not (skipped) takes its
+	// commission with it, so the pair never lands half-posted.
+	switch fund.outcome {
+	case outcomeHeld:
+		fee.hold(fund.reason, fund.detail)
+	case outcomeSkipped:
+		fee.skip(fund.reason, fund.detail)
+	}
+
+	return []record{fund, fee}
 }
 
 // affiliateColumns is every header of the family, in the file's spelling.

@@ -5,7 +5,7 @@ The first big feature. The focus is **restock**. Inventory needs products, but p
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [restock](restock.md) | 192 | | 6 | 3 |
+| [restock](restock.md) | 188 | | 6 | 7 |
 | [placement](placement.md) | 26 | | | |
 | [batch](batch.md) | 22 | | | |
 | [transaction](transaction.md) | 11 | | | |

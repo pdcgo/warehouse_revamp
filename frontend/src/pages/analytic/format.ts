@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 
 import { key, referenceQuery } from "../../api/queryClient";
@@ -12,11 +12,11 @@ import {
 } from "../../features/analytic/catalogue";
 import { typeLabel } from "../../features/expense/expenseTypes";
 import { sampleName } from "../../features/analytic/sample";
-import { useFinancialAccountsByIds } from "../../features/financialAccount/queries";
-import { useProductsByIds } from "../../features/products/queries";
-import { useShopsByIds } from "../../features/shops/queries";
-import { useSuppliersByIds } from "../../features/suppliers/queries";
-import { useTeamsByIds } from "../../features/teams/queries";
+import { financialAccountsByIdsQuery, useFinancialAccountsByIds } from "../../features/financialAccount/queries";
+import { productsByIdsQuery, useProductsByIds } from "../../features/products/queries";
+import { shopsByIdsQuery, useShopsByIds } from "../../features/shops/queries";
+import { suppliersByIdsQuery, useSuppliersByIds } from "../../features/suppliers/queries";
+import { teamsByIdsQuery, useTeamsByIds } from "../../features/teams/queries";
 import { fetchActors } from "../../features/users/queries";
 import { dateInputToUnix, formatUnixDate } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
@@ -62,12 +62,7 @@ export function useKeyNames(group: TableGroup, keys: string[], teamId?: bigint):
   const accounts = useFinancialAccountsByIds(teamId, group === "account" ? ids : []);
   const products = useProductsByIds({ teamId, productIds: group === "product" ? ids : [] });
   const suppliers = useSuppliersByIds({ teamId, supplierIds: group === "supplier" ? ids : [] });
-  const people = useQuery({
-    ...referenceQuery,
-    queryKey: key.users(undefined, { byIds: ids.map(String).sort().join(",") }),
-    enabled: group === "user" && ids.length > 0,
-    queryFn: () => fetchActors(ids),
-  });
+  const people = useQuery({ ...usersByIdsQuery(ids), enabled: group === "user" && ids.length > 0 });
 
   const out = new Map<string, string>();
 
@@ -77,6 +72,49 @@ export function useKeyNames(group: TableGroup, keys: string[], teamId?: bigint):
   if (group === "account") for (const [id, account] of accounts.data ?? []) out.set(id, account.name);
   if (group === "product") for (const [id, product] of products.data ?? []) out.set(id, product.name);
   if (group === "supplier") for (const [id, supplier] of suppliers.data ?? []) out.set(id, supplier.name);
+
+  return out;
+}
+
+/** People by id — UserByIDs through fetchActors, which never throws (an unnamed person reads `#<id>`). */
+function usersByIdsQuery(ids: bigint[]) {
+  return {
+    ...referenceQuery,
+    queryKey: key.users(undefined, { byIds: ids.map(String).sort().join(",") }),
+    queryFn: () => fetchActors(ids),
+  };
+}
+
+/**
+ * THE NAMES OF SOME ROWS, read outside a component — the Excel export names each page of its file
+ * (the-analytic-report-downloads-as-excel). The same lookups useKeyNames reads, through `fetchQuery` with each one's own
+ * options, so they share the screen's cache. Unlike the screen, a lookup that FAILS fails the export: a file of `#<id>`
+ * rows is not the report. Ids only — a time group, a provider or a change type is named without a lookup (keyLabel).
+ */
+export async function fetchKeyNames(
+  queryClient: QueryClient,
+  group: TableGroup,
+  keys: string[],
+  teamId: bigint,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const ids = isTimeGroup(group) ? [] : keys.filter((k) => /^\d+$/.test(k)).map((k) => BigInt(k)).filter((n) => n > 0n);
+  // Nothing to look up — a time group, or only the "none" row (key 0): a by-ids read needs one id at least.
+  if (ids.length === 0) return out;
+
+  if (group === "shop") {
+    for (const [id, shop] of await queryClient.fetchQuery(shopsByIdsQuery(ids))) out.set(id, shop.name);
+  } else if (group === "team" || group === "warehouse") {
+    for (const [id, team] of Object.entries(await queryClient.fetchQuery(teamsByIdsQuery(ids)))) out.set(id, team.name);
+  } else if (group === "user") {
+    for (const [id, person] of await queryClient.fetchQuery(usersByIdsQuery(ids))) out.set(id, person.name);
+  } else if (group === "account") {
+    for (const [id, account] of await queryClient.fetchQuery(financialAccountsByIdsQuery(teamId, ids))) out.set(id, account.name);
+  } else if (group === "product") {
+    for (const [id, product] of await queryClient.fetchQuery(productsByIdsQuery(teamId, ids))) out.set(id, product.name);
+  } else if (group === "supplier") {
+    for (const [id, supplier] of await queryClient.fetchQuery(suppliersByIdsQuery(teamId, ids))) out.set(id, supplier.name);
+  }
 
   return out;
 }

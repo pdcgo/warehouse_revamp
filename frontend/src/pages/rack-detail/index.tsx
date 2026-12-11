@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Box, Button, Flex, Grid, HStack, Heading, Icon, Span, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
-import { ArrowRightLeft, Gift, History, PackageOpen, PackageSearch } from "lucide-react";
+import { ArrowRightLeft, Gift, History, PackageOpen, PackageSearch, Pencil } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { RackStockLine } from "../../gen/warehouse/inventory/v1/rack_pb";
 import type { Product } from "../../gen/warehouse/product/v1/product_pb";
@@ -16,6 +16,7 @@ import { CompactActions } from "../../components/chrome/CompactActions";
 import { Fact, Section } from "../../components/chrome/DetailSection";
 import { FilterChips } from "../../components/chrome/FilterChips";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -27,11 +28,13 @@ import { formatUnixDate } from "../../lib/datetime";
 import { MovementTable } from "../../features/inventory/MovementTable";
 import { formatRupiah } from "../../lib/money";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { AdjustStockDialog } from "../../features/inventory/AdjustStockDialog";
 import { ReportFoundDialog } from "../../features/inventory/ReportFoundDialog";
-import { canReportFound } from "../../lib/roles";
+import { canAdjustStock, canReportFound } from "../../lib/roles";
 import { MoveGoodsDialog } from "./components/MoveGoodsDialog";
 import { RackTitleRow } from "./components/RackTitleRow";
 import { RecordSampleDialog } from "./components/RecordSampleDialog";
@@ -104,6 +107,9 @@ export function RackDetailPage() {
   const detail = useRackDetail({ teamId, rackId });
   const rack = detail.data?.rack ?? null;
   const summary = detail.data?.summary ?? null;
+  // THE TAB NAMES THE RACK (the-browser-tab-names-the-page-and-its-record) — the code painted on the shelf, as its title
+  // reads it, once THIS rack has loaded; the section alone while it loads, fails or is not found (the branches below).
+  usePageTitle({ record: current && rack && rack.id === rackId && !detail.error ? rack.code : undefined });
 
   // The writes off this rack (placement_decision.md): Move Goods, Record Sample (a-sample-is-recorded-on-rack-detail) and
   // Report Found. The reads are query hooks (features/racks/queries.ts), so a write refreshes them by INVALIDATION — a
@@ -113,6 +119,11 @@ export function RackDetailPage() {
   // RefreshOverlay. The skeletons are the FIRST load's alone — re-drawing them on a refresh swapped the whole page out and
   // made it rise in again (backlog #45). A found report posts nothing (useReportFound), so nothing here reads again.
   const [dialog, setDialog] = useState<"move" | "sample" | "found" | null>(null);
+  // ADJUST STOCK, from a product row's ⋯ (broken-is-recorded-by-a-count-or-a-quick-adjust): which product, and what it
+  // held on this rack when its row was picked. The dialog is mounted only while one is open — closed, it reads nothing.
+  // Its post invalidates `racks` (useAdjustStock → useInvalidateStock), so the header, the shelf and the history read
+  // again in place, as after a move.
+  const [adjusting, setAdjusting] = useState<{ product: Product; onHand: bigint } | null>(null);
 
   // WHAT IS ON IT, PRICED — Produk's read and its pager (useRackShelf).
   const shelf = useRackShelf(teamId, rackId);
@@ -181,6 +192,11 @@ export function RackDetailPage() {
   // REPORT FOUND (staff-may-report-a-found): units found on this shelf, sent for the Owner's or Admin's approval. Its
   // place here was accepted 2026-11-03 (the-staff-found-screens-are-accepted).
   const reportsFound = canReportFound(current.role);
+  // ADJUST STOCK ON EACH PRODUCT ROW (broken-is-recorded-by-a-count-or-a-quick-adjust, owner "A": the quick change is the
+  // Adjust Stock dialog itself, and on rack detail each product row opens it with this rack already chosen) — for those
+  // StockAdjust lets correct a shelf: the warehouse Owner and Admin, Root and the Administrator. Staff record a broken unit
+  // at a count, and see no ⋯; nor does the admin team while it monitors (the-admin-team-monitors-read-only).
+  const adjusts = canWrite(current) && canAdjustStock(current.role);
 
   // THE ACTS OFF THIS RACK, each with its icon (an-action-button-carries-its-icon) — on a phone, and in the sticky bar,
   // their icons: two stay out of `⋯`, three fold into it (a-phone-header-action-is-an-icon). None while the admin team
@@ -314,7 +330,11 @@ export function RackDetailPage() {
 
   // PRODUK — what is on the shelf, whose it is, how many here, and what it is worth: the Harga tab's two columns are this
   // section's, since a second table of the same rows read twice on one page.
-  const products = section("products", <ShelfSection shelf={shelf} />, "rack-products-panel");
+  const products = section(
+    "products",
+    <ShelfSection shelf={shelf} onAdjust={adjusts ? (product, onHand) => setAdjusting({ product, onHand }) : undefined} />,
+    "rack-products-panel",
+  );
   // INFO — the rack's own record: the code painted on it, its name, what it is for.
   const info = section(
     "info",
@@ -427,6 +447,20 @@ export function RackDetailPage() {
               onOpenChange={(open) => setDialog(open ? "found" : null)}
             />
           )}
+          {/* This rack chosen and the only one offered, the row's product the one adjusted — as a batch's page opens it
+              on its batch. *Tersedia* is the dialog's own read of where the product sits; this page reads only its shelf. */}
+          {adjusts && adjusting && (
+            <AdjustStockDialog
+              key={adjusting.product.id.toString()}
+              warehouseId={teamId}
+              product={adjusting.product}
+              fixedRack={{ id: rack.id, onHand: adjusting.onHand }}
+              open
+              onOpenChange={(open) => {
+                if (!open) setAdjusting(null);
+              }}
+            />
+          )}
         </>
       )}
     </Stack>
@@ -435,7 +469,7 @@ export function RackDetailPage() {
 
 // THE SHELF SECTION — the table (or a phone's blocks) and its pager under it. A re-read (a write on the page, a page
 // turned) keeps the rows on screen under RefreshOverlay (HARD RULE 10); the skeleton is the first load's.
-function ShelfSection({ shelf }: { shelf: RackShelf }) {
+function ShelfSection({ shelf, onAdjust }: { shelf: RackShelf; onAdjust?: (product: Product, onHand: bigint) => void }) {
   return (
     <Stack gap="card">
       <RefreshOverlay busy={shelf.refreshing}>
@@ -445,6 +479,7 @@ function ShelfSection({ shelf }: { shelf: RackShelf }) {
           teams={shelf.teams}
           loading={shelf.loading}
           error={shelf.error}
+          onAdjust={onAdjust}
         />
       </RefreshOverlay>
       <GrowingPager
@@ -466,6 +501,11 @@ interface RackStockTableProps {
   teams: Map<string, Team>;
   loading: boolean;
   error: string;
+  /**
+   * Adjust Stock on a product's row — given only to those who may adjust; absent, no row has a ⋯ and the table no
+   * Actions column. Called with the row's product and what it holds on this rack.
+   */
+  onAdjust?: (product: Product, onHand: bigint) => void;
 }
 
 // THE SHELF, PRICED — what is on it, whose it is, how many here, the unit price and the value. It was two tabs, Produk and
@@ -473,7 +513,7 @@ interface RackStockTableProps {
 // reader the server gives them to, which is every reader, a warehouse's too (the 🔄 2026-11-20 line of
 // a-warehouse-sees-ready-value-but-a-shelf-only-units). Lines with no money would draw neither column, nor the phone
 // block's price line.
-function RackStockTable({ lines, products, teams, loading, error }: RackStockTableProps) {
+function RackStockTable({ lines, products, teams, loading, error, onAdjust }: RackStockTableProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
 
@@ -539,6 +579,30 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
   // PRICED only when the server sent the money — `cost_known` is set (true or false) on every line it sends.
   const priced = lines.some((line) => line.costKnown !== undefined);
 
+  // THE ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click — a ⋯ at the row's right end, a
+  // phone block's ⋯ opening the same as a bottom sheet): Adjust Stock, the one act on a product here
+  // (broken-is-recorded-by-a-count-or-a-quick-adjust). Not for a product the catalogue could not name — the dialog
+  // adjusts a product it shows; and not for whoever may not adjust (`onAdjust` absent): no ⋯, no Actions column.
+  //
+  //   ┌ Product SKU-KOPI-250 ┐
+  //   │ ✎ Adjust Stock       │
+  //   └──────────────────────┘
+  const rowActs = onAdjust !== undefined;
+  const menuItems = (line: RackStockLine, product: Product | undefined): RowMenuItem[] =>
+    onAdjust && product
+      ? [
+          {
+            id: "adjust",
+            label: t("racks.detail.adjustStock"),
+            icon: Pencil,
+            testId: `rack-action-adjust-${line.productId}`,
+            onSelect: () => onAdjust(product, line.onHand),
+          },
+        ]
+      : [];
+  const menuTitle = (line: RackStockLine, product: Product | undefined) =>
+    t("inventory.rowMenuTitle", { code: product?.productCode ?? `#${line.productId}` });
+
   if (isMobile) {
     // A PHONE READS EACH PRODUCT AS A BLOCK (a-phone-reads-each-line-as-a-block) — the product at full width, whose it
     // is, then the count on this rack, then its unit price × count = its value.
@@ -561,12 +625,25 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
                 <Box data-testid={`rack-stock-team-${line.productId}`} minW="0">
                   {teamOf(product)}
                 </Box>
-                <Text fontSize="sm" flexShrink={0}>
-                  {t("racks.detail.onThisRack")}{" "}
-                  <Span fontWeight="bold" data-testid={`rack-stock-onhand-${line.productId}`}>
-                    {line.onHand.toString()}
-                  </Span>
-                </Text>
+                {/* The count on this rack, and the block's ⋯ beside it — Adjust Stock as a bottom sheet (nothing drawn for
+                    staff). */}
+                <HStack gap="1" flexShrink={0}>
+                  <Text fontSize="sm">
+                    {t("racks.detail.onThisRack")}{" "}
+                    <Span fontWeight="bold" data-testid={`rack-stock-onhand-${line.productId}`}>
+                      {line.onHand.toString()}
+                    </Span>
+                  </Text>
+                  {rowActs && (
+                    <RowMenuButton
+                      title={menuTitle(line, product)}
+                      items={menuItems(line, product)}
+                      label={t("racks.detail.rowActions")}
+                      testId={`rack-row-actions-${line.productId}`}
+                      menuTestId={`rack-row-menu-${line.productId}`}
+                    />
+                  )}
+                </HStack>
               </Flex>
               {priced && (
                 <Text fontSize="sm" color="fg.muted" data-testid={`rack-line-price-${line.productId}`}>
@@ -597,6 +674,7 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
             <Table.ColumnHeader textAlign="end">{t("racks.detail.onThisRack")}</Table.ColumnHeader>
             {priced && <Table.ColumnHeader textAlign="end">{t("racks.detail.unitCost")}</Table.ColumnHeader>}
             {priced && <Table.ColumnHeader textAlign="end">{t("racks.detail.lineValue")}</Table.ColumnHeader>}
+            {rowActs && <Table.ColumnHeader textAlign="end">{t("racks.detail.actionsColumn")}</Table.ColumnHeader>}
           </Table.Row>
         </Table.Header>
 
@@ -604,7 +682,7 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
           {lines.map((line) => {
             const { product, item } = productOf(line);
 
-            return (
+            const row = (
               <Table.Row key={line.productId.toString()} data-testid={`rack-stock-row-${line.productId}`}>
                 <Table.Cell>
                   <ProductListItem product={item} />
@@ -625,7 +703,26 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
                     {money(line, line.value)}
                   </Table.Cell>
                 )}
+                {/* The row's ⋯ — its menu under it. A product the catalogue could not name has none, its cell empty. */}
+                {rowActs && (
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("racks.detail.rowActions")} testId={`rack-row-actions-${line.productId}`} />
+                  </Table.Cell>
+                )}
               </Table.Row>
+            );
+
+            return rowActs ? (
+              <RowMenu
+                key={line.productId.toString()}
+                title={menuTitle(line, product)}
+                items={menuItems(line, product)}
+                testId={`rack-row-menu-${line.productId}`}
+              >
+                {row}
+              </RowMenu>
+            ) : (
+              row
             );
           })}
         </Table.Body>

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { opnameClient, rackClient } from "../../api/clients";
@@ -53,8 +53,10 @@ async function loaded(canvasElement: HTMLElement, rowId = "1501") {
 }
 
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await tabTitleIs("#15 · PDC Warehouse");
 
     // The admin sees the book, the count, the difference — and every reason staff wrote.
     await expect(canvas.getByTestId("opname-row-book-1501")).toHaveTextContent("5");

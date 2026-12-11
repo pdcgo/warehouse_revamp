@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Box, Button, Flex, HStack, Heading, Icon, Stack, Tabs, Tag, Text } from "@chakra-ui/react";
-import { ChartLine, Info, RotateCcw, Table2 } from "lucide-react";
+import { ChartLine, Download, Info, RotateCcw, Table2 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { key, listQueryWhile } from "../../api/queryClient";
 import { FilterBar, FilterField } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { DateRangePicker } from "../../components/datetime/DateRangePicker";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -51,12 +52,14 @@ import { AccountsFilter } from "../../features/financialAccount/AccountsFilter";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
 import { EntityFilter, type EntityFilterKind } from "./components/EntityFilter";
+import { ExportProgress } from "./components/ExportProgress";
 import { CATEGORY_ICON, MetricPicker } from "./components/MetricPicker";
 import { PlainSelect } from "./components/PlainSelect";
 import { ReportGraphs } from "./components/ReportGraphs";
 import { ReportHeadline } from "./components/ReportHeadline";
 import { ReportTable } from "./components/ReportTable";
 import { fieldLabel, keyLabel, useKeyNames, useKeyNamesAhead } from "./format";
+import { useReportExport } from "./useReportExport";
 import { MAX_PERIOD_DAYS, spanDays } from "../../lib/period";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 
@@ -330,16 +333,47 @@ export function AnalyticPage() {
 
   const ranker = sort?.by === "field" ? metricById(sort.metricId) : undefined;
 
+  // EKSPOR — THE WHOLE REPORT AS AN EXCEL FILE, MADE IN THE BROWSER (the-analytic-report-downloads-as-excel): every page
+  // of the report as composed — group, metrics, filters, sort — read with the table's own reads, then one .xlsx. It only
+  // READS, so a team the admin monitors keeps it (monitoring-keeps-what-only-reads). Off while there is no report to read:
+  // no metric, a refused range.
+  const exporter = useReportExport();
+  const canExport = valid && sort !== null && teamId !== undefined && defs.length > 0;
+  const runExport = () => {
+    if (!canExport) return;
+    void exporter.start({ groupBy: state.groupBy, metricIds: state.metricIds, filters, sort, teamId, readerIsWarehouse });
+  };
+
   return (
     <Stack gap="section" data-testid="analytic-page">
-      <Stack gap="1">
-        <HStack gap="2">
-          <Heading size="md">{t("analytic.title")}</Heading>
-        </HStack>
-        <Text fontSize="sm" color="fg.muted">
-          {t("analytic.subtitle")}
-        </Text>
-      </Stack>
+      {/* THE TITLE, ITS ACTION ON THE SAME ROW (export-is-a-header-action) — HeaderActions, one list for both shells: a
+          labelled button on a desktop, its icon on a phone. */}
+      <Flex gap="3" align="start" justify="space-between" wrap={isMobile ? "nowrap" : "wrap"}>
+        <Stack gap="1" flex="1" minW="0">
+          <HStack gap="2">
+            <Heading size="md">{t("analytic.title")}</Heading>
+          </HStack>
+          <Text fontSize="sm" color="fg.muted">
+            {t("analytic.subtitle")}
+          </Text>
+        </Stack>
+        <HeaderActions
+          menuLabel={t("common.actions")}
+          actions={[
+            {
+              id: "export",
+              label: t("analytic.export.action"),
+              icon: Download,
+              testId: "analytic-export",
+              disabled: !canExport,
+              loading: exporter.running,
+              onClick: runExport,
+            },
+          ]}
+        />
+      </Flex>
+
+      {exporter.progress && <ExportProgress progress={exporter.progress} onCancel={exporter.cancel} />}
 
       {/* THE TABLE'S SHAPE — what a row is, and what the columns are. The group is chosen once, for the whole table
           (the-table-picks-one-group); each metric on it is a chip that takes its columns away. */}

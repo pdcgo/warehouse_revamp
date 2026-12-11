@@ -16,6 +16,8 @@ import { useUserTeams } from "../../features/users/queries";
 import { UserItem } from "../../components/entity/UserItem";
 import { TeamItem } from "../../components/entity/TeamItem";
 import { Pagination } from "../../components/chrome/Pagination";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
+import { personName } from "../../lib/users";
 
 const TEAM_PAGE_SIZE = 20;
 
@@ -50,6 +52,11 @@ export function UserDetailPage() {
 
   // A malformed id never reaches the server, so its message comes from here.
   const error = userId === 0n ? t("users.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+
+  // THE TAB NAMES THE PERSON (the-browser-tab-names-the-page-and-its-record) — their display name exactly as UserItem
+  // draws it (personName), never a phone or an e-mail, once loaded; the section alone while it loads, fails or is not
+  // found.
+  usePageTitle({ record: user && !error ? personName(user) : undefined });
 
 
   return (

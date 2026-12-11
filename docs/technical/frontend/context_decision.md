@@ -27,7 +27,7 @@ when it applies one of these.
 | [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen; 🔄 a switch that is on too | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
 | [a-segmented-choice-is-in-the-main-tone](#a-segmented-choice-is-in-the-main-tone) | a segmented control is drawn like a field, the chosen segment pale rose with a rose label; the grain picker carries an icon per grain | [financial account report](financial_accounts_decision.md#the-report-is-five-cards-and-one-table) |
 | [a-date-speaks-the-apps-language](#a-date-speaks-the-apps-language) | a formatted date and a relative time follow the language picked in the app, not the browser's — *kemarin*, *7 Okt 2026* | every screen through `lib/datetime` |
-| [the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) | the desktop shell has no top bar — no breadcrumb, search or bell; the page starts at the top beside the sidebar | every desktop screen |
+| [the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) | the desktop shell has no top bar — no breadcrumb, search or bell; the page starts at the top beside the sidebar · 🔄 2026-12-09: the bell returns in the sidebar's logo row ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)) | every desktop screen |
 | [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) | the desktop menu is in sections — Operasional, Keuangan, Tim; Kewajiban counts the payments awaiting confirmation; Profile is in the user card — 🔄 a warehouse's Operasional is Inventaris ▸ · Barang Masuk ▸ · Barang Keluar ▸ · Penyesuaian & Audit ▸ since [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) and [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit); a selling team's is Produk ▸ · Pemasok ▸ · Toko · Barang Masuk ▸ · Barang Keluar ▸ since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | every desktop screen |
 | [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon) | ⚠ provisional — a sub-menu item has no icon; the group header and the top-level items keep theirs | the desktop sidebar |
 | [the-sidebar-collapses-to-its-icons](#the-sidebar-collapses-to-its-icons) | the desktop sidebar collapses to its icons by « or Ctrl+B, remembered, never automatically; a group opens a flyout on click | the desktop sidebar |
@@ -36,7 +36,7 @@ when it applies one of these.
 | [the-workspace-search-goes-back-by-a-chevron](#the-workspace-search-goes-back-by-a-chevron) | the section search is an input with its search icon, left by a ‹ chevron on its left; the list rides the panel's right edge | the workspace panel |
 | [the-workspace-search-follows-access](#the-workspace-search-follows-access) | a member has one list with the search at its top; the sections and their search icons are Root's and the Administrator's | the workspace panel |
 | [the-workspace-search-opens-under-its-heading](#the-workspace-search-opens-under-its-heading) | each section's search opens under its heading, which stays; the icon becomes a ^ that shuts it — for a member and for Root alike | the workspace panel |
-| [the-phone-has-no-bell](#the-phone-has-no-bell) | the phone top bar has no notifications bell | the phone shell |
+| [the-phone-has-no-bell](#the-phone-has-no-bell) | the phone top bar has no notifications bell · 🔄 2026-12-09: notifications return as a dot on ☰ and the More sheet's *Notifikasi* line ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)) | the phone shell |
 | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) | on a phone the workspace and the More menu open as drawers from the bottom, never the whole screen | the phone shell |
 | [the-more-sheet-starts-with-the-account](#the-more-sheet-starts-with-the-account) | the More sheet is headed by the signed-in account; the workspace is not in it | the phone shell |
 | [the-phone-team-chip-is-the-whole-box](#the-phone-team-chip-is-the-whole-box) | the phone top bar is one team selector — avatar, team, screen and ⇅ — and a tap anywhere on it opens the workspace | the phone shell |
@@ -154,6 +154,8 @@ when it applies one of these.
 | [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | a selling team's Operasional takes the warehouse's shape — **Produk ▸ · Pemasok ▸ · Toko**, then **Barang Masuk ▸** Restok · Transfer Stok and **Barang Keluar ▸** Pesanan · Draf Pesanan · Kirim Paket; no Inventaris group, no Pesanan group | the selling sidebar and More sheet, 2026-12-05 |
 | [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) | a screen's path starts with its menu group's — `/inbound` (Barang Masuk), `/outbound` (Barang Keluar), `/adjustment` (Penyesuaian & Audit), `/suppliers` (Pemasok), `/inventories` (Inventaris); an order and a product keep their own paths; every old address redirects — 🔄 the orders and a warehouse's Produk follow their groups too since [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | every screen in those groups, both team types, 2026-12-05 |
 | [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects — 🔄 2026-12-05: the return accept page is Retur's, `/inbound/returns/:orderId/accept` ([returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list)) | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
+| [a-file-picker-says-it-is-reading-the-file](#a-file-picker-says-it-is-reading-the-file) | ⛔ withdrawn by the owner (his antivirus was the cause) · a picker on the shared receipt upload shows *Membaca file…* from the file dialog closing until Chrome hands the file over (owner B against A, 2026-12-11) — the wait is Chrome's, made visible, not shorter | owner, against my recommendation, 2026-12-11 |
+| [the-browser-tab-names-the-page-and-its-record](#the-browser-tab-names-the-page-and-its-record) | the browser tab reads `<section> · PDC Warehouse`, and on a detail page `<section> <record> · PDC Warehouse` once it loads — the record by its code or name, never a buyer's (owner B against A, 2026-12-11) | owner, against my recommendation, 2026-12-11 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -677,6 +679,8 @@ before                                          now
 | the phone | unchanged — its compact top bar (team chip, screen name, notifications) is not a breadcrumb |
 | a page with no heading of its own | **Produk** (`products`) and **Restok** (`restock-selling`) leaned on the breadcrumb for their name, and now have none on a desktop — not changed here |
 
+🔄 **2026-12-09** — the bell comes back without the top bar: in the sidebar's logo row, with the current team's unread count ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed), owner *"A"*) — from backlog #333 on.
+
 ## the-sidebar-is-in-sections
 
 > Owner, in chat (2026-10-08), after asking what a sidebar usually holds and seeing it drawn: *"oke, kita coba"*.
@@ -704,6 +708,8 @@ TIM                              TIM
 | Profile | out of the menu, into the user card's menu, above Tema — it is the person's page, not the team's. Still in `menuFor`, so `/profile` is matched and named |
 | a warehouse | **Inventaris** moves up into Operasional, beside Pesanan — it sat below the money while the menu was one column |
 | the phone | unchanged for now: the More sheet draws `menuFor` as before — its groups are already open, uppercase sections, so a second heading level is not added there |
+
+🔄 *(2026-12-10)* **Notifikasi joins the menu, right under Beranda, no heading, with its unread count** — [notifications-open-from-a-menu-item-and-their-page](../../business/notification/context_decision.md#notifications-open-from-a-menu-item-and-their-page) (owner *"A"*); the bell leaves the logo row.
 
 ## a-submenu-item-has-no-icon
 
@@ -893,6 +899,8 @@ before                              now
 | --- | --- |
 | gone | the phone top bar's bell and its dot — nothing sends a notification, and a dot that never clears tells the person something false. The desktop lost its bell with its top bar ([the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar)) |
 | the top bar | the team chip, then the team and the screen, stacked |
+
+🔄 **2026-12-09** — its reason is gone: notifications are coming ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed), owner *"A"*). With no top bar left ([the-phone-shell-has-no-top-bar](#the-phone-shell-has-no-top-bar)) the phone gets a dot on the ☰ tab and *Notifikasi (N)* as the More sheet's first line — from backlog #333 on.
 
 ## the-phone-opens-its-panels-from-the-bottom
 
@@ -2048,6 +2056,8 @@ ready        ✓ Siap dibuat                          ← green
 form's Buat that was off with no reason given, and on the restock form the every-part line of
 [what-is-missing-is-one-line-over-buat](restock_decision.md#what-is-missing-is-one-line-over-buat) — now the first part,
 and the ready mark.
+
+🔄 *(2026-12-11, from the owner's rule above — not a new decision)* **The order form is in.** The *not* row (hfrada, 2026-11-04) rested on *its Buat is never off*, which is not true on `backup/inventory`: Create has been held (`disabled={!canSave}`) since #90 (2026-07-15), by about ten checks now, and by the button it names only a missing return map or bundle slot. The rule — *a form whose save button can be OFF has one line by it* — so covers it: `ReadyLine` over **Buat Pesanan**, the parts in the form's order (kurir, no. pesanan, toko, harga jual, tanggal pesanan, produk, nama pelanggan), each jumping to its field, ✓ *Siap dibuat* when ready; the map and slot lines stay (backlog #384).
 
 ## a-form-returns-where-it-was-opened
 
@@ -3930,3 +3940,72 @@ flowchart LR
   N --> P["/products — a selling team's own Produk group, unchanged"]
   L["old /orders, /warehouse-orders, /order-drafts, /products/reprint-labels"] -->|redirect| N
 ```
+
+---
+
+## a-file-picker-says-it-is-reading-the-file
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"in receipt upload, i experience that it freeze a moment before file upload preview component is change, i found in extension order"* · *"when uploading not finish, any form select is freeze and cant select"* · then, from his own DevTools recording of the side panel (`D:/tmp/trace.json.gz`): *"it freeze before RequestUpload called"*. Shown that the panel was idle — the dialog closed at 7.86 s, Chrome handed the file to the page only at 12.93 s, the panel's main thread ran 0.3 ms in between, and RequestUpload → PUT → ConfirmUpload then took ~70 ms — and asked *"What do you want to do? **A** (recommended): confirm it's outside the app — pick the same file on the web app's order form in a normal tab, and a different file from a plain local folder; if the same file takes ~5 s there too, it's Chrome/Windows and that file's location; nothing to fix in code. **B**: make the wait visible — the panel does learn when the dialog closes (it gets focus back), so the field could show 'Membaca file…' from that moment until the file arrives, and clear it if you cancel; it won't make the wait shorter, but it won't look frozen; a small change in the shared receipt component, so every receipt field gets it. **C**: leave it as is."*, he answered **"B"** — against my recommendation A.
+
+**The verdict.** A file picker built on the shared receipt upload says it is **reading the file** while Chrome prepares the picked file, so the wait no longer looks like a frozen screen. It does not make the wait shorter — the time is Chrome's and Windows', outside the page.
+
+| point | rule |
+| --- | --- |
+| which pickers | owner: *"every receipt field"* — every picker on `useReceiptUpload` (`components/orders/ReceiptUpload.tsx`): the panel's *File resi*, the order form's, *Edit Resi*, the warehouse transfer's, the restock form's; ⚠ my spec: restock's photo pick too (the same hook) |
+| when it shows | owner: from the moment the dialog closes until the file arrives. ⚠ my spec: from the window getting focus back after the pick button opened the dialog, only when no file has arrived 300 ms later (a fast file never flashes it) |
+| when it ends | owner: when the file arrives, or a cancel. ⚠ my spec: the file arriving (the usual uploading state follows), the input's `cancel` event, or 60 s with neither (a browser without `cancel`) |
+| what it shows | ⚠ my spec: the pick button's spinner and *Membaca file…* / *Reading the file…* in the field, read out politely by a screen reader |
+| what it does not do | ⚠ my spec: disables nothing else — the selects stay as they are; a file DROPPED on the order form's preview opens no dialog and never shows it |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #368** (card t_138fc030).
+
+⛔ **Withdrawn 2026-12-11, minutes later — not to be built.** Owner: *"okay, forget it, it came from my antivirus"*. The 5 s wait was his antivirus scanning the picked file before Chrome handed it over; card #368 (t_138fc030) stopped and blocked unbuilt.
+
+---
+
+## the-browser-tab-names-the-page-and-its-record
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"in our web app, is title change when we open different page ?"* — no: the tab reads *PDC Warehouse* on every page (`frontend/index.html`; nothing sets `document.title`), while the app's own top bar and sidebar already name the screen (`activeLabel`, `layouts/nav.ts`). Asked *"Do you want the tab title to follow the page? **A** (recommended): the menu item's name, then the app's — e.g. 'Pesanan · PDC Warehouse', 'Produk · PDC Warehouse'; it reuses `activeLabel`, so the tab, the top bar and the sidebar always agree; one hook in the layout, no per-page work; a detail page shows its section's name. **B**: A, plus the record on detail pages — e.g. 'Pesanan ORD-1234 · PDC Warehouse', or the product's name; several open tabs become easy to tell apart, but each detail page has to set its own title once its record has loaded. **C**: leave it as is."*, he answered **"B"** — against my recommendation A.
+
+**The verdict.** The browser tab names where the person is: the section on every page, and on a detail page the record too — so several open tabs read apart.
+
+| point | rule |
+| --- | --- |
+| a section's page | owner (A within B): `<the menu item's name> · PDC Warehouse` — from `activeLabel`, the same answer as the top bar and the sidebar, never a second route table |
+| a detail page | owner: `<section> <record> · PDC Warehouse`, once the record has loaded. ⚠ my spec: before it loads, or when it fails or is not found, the section's title alone |
+| the record's label | ⚠ my spec: its CODE or REF where it has one (an order's ref; a restock, transfer, opname, batch or rack code), else its NAME (product, bundle, team, shop, supplier, user, app, account, counterparty) — **never a buyer's name or phone**: a tab title lands in the browser's history |
+| a record's sub-page | ⚠ my spec: edit, accept, count, finalize, labels, receipt, reshipping … read `<the page's own heading> <record> · PDC Warehouse` |
+| pages outside the menu | ⚠ my spec: login, connect-agent, profile and the like use their own heading; an unmatched address reads `PDC Warehouse` |
+| language | ⚠ my spec: follows the app's language, and changes when it is switched |
+| not in it | ⚠ my spec: the team's name; the extension's popup and side panel keep *San Warehouse Extension* |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #373** (the title hook and every section's title; card t_a601dcb4) **and #374** (the record on the 41 detail routes; card t_b2124cd4 — after #373's green).
+
+✅ **Built 2026-12-11 — #373, card t_a601dcb4 (built, e2e pending).** ONE title rule and ONE writer: `frontend/src/layouts/pageTitle.ts` holds the rule as plain functions (`composePageTitle`, `shellPageTitle`; unit-tested in `pageTitle.test.ts`, a mutant per guard), `frontend/src/layouts/PageTitleProvider.tsx` writes it to `document.title` — `ShellPageTitle` in `Layout.tsx`, above whichever shell mounts, takes the section from the current team's menu (`activeTitle` in `layouts/nav.ts` — the SAME longest-prefix item `activeLabel` names and the sidebar lights, no second route table), translated with the app's `t` so it follows a language switch; `PageTitleFrame` sits around `/login` and `/connect-agent` in `router.tsx`, outside the shell. A page adds to it with `usePageTitle({ heading?, record? })` — #374's API: `record` = the record's label once loaded (`undefined` while it loads, fails or is not found → the section alone), `heading` = a sub-page's or an outside page's own heading. Wired here: login (*Masuk*), connect-agent, profile (*Profil Saya*, not the menu's *Profil*) and the notification opener read their own heading; an address no menu item owns reads *PDC Warehouse*. Only a frame writes: a `usePageTitle` with no frame above it does nothing — the extension's side panel mounts the web app's `LoginPage` and keeps *San Warehouse Extension* (story `Layouts/Desktop/Tab Title`, *No frame*).
+
+⚠ **My spec, at the build (#373)** — details the verdict leaves open; the owner may change any:
+
+| point | rule |
+| --- | --- |
+| a menu child whose label leans on its group heading | the tab reads its FULL name — Penyelesaian ▸ *Daftar · Laporan · Impor · Entri Toko* → *Penyelesaian · Laporan Penyelesaian · Impor Penyelesaian · Entri Toko* (`fullLabel` on the menu item in `nav.ts`; the sidebar keeps its short words). Every other item's label already names its screen |
+| a record on an address no menu item owns | `<record> · PDC Warehouse` — e.g. a warehouse on a selling team's order page (`/outbound/orders/:id`, shared; a warehouse's menu owns `/outbound/warehouse-orders`) |
+| connect-agent's heading | its general heading *Hubungkan Agen AI* — one name whatever the link holds, never the agent's name |
+| the notification opener's heading | what it shows, *Membuka notifikasi…* — the page lives a moment |
+
+✅ **Built 2026-12-11 — #374, card t_b2124cd4 (built, e2e pending).** Every detail route with an id in `frontend/src/router.tsx` that draws a page — 35 of the 41; the other 6 are loader redirects that draw nothing — names its record through #373's `usePageTitle`, once the record has loaded: `undefined` on exactly the page's own loading, error and not-found branches, so the tab reads the section alone whenever the page shows no record. Products, bundles, suppliers, shops, teams, users, apps, accounts and counterparties by their NAME; a rack by its painted code; a restock by the value its title row leads with (`features/restock/restockLabel.ts`, now shared with `RestockTitleRow` — the order id on the selling side, the tracking number on a warehouse's, `#<number>` with neither); an order, a return, a batch, a transfer, an opname count and a custom shipment or parcel by `#<number>`, as their titles name them. One call per routed page, before its early returns; where a route mounts two pages by team type (restock, transfer, custom shipment) each calls it. Sub-pages pass their own heading: *Ubah Produk*, *Ubah* (a bundle), *Ubah Gudang*, *Ubah Restok*, *Kiriman Ulang dari Supplier*, *Terima Kiriman*, *Terima Transfer*, *Terima Retur*, *Opname*, *Finalisasi Opname*, *Pesanan* (the warehouse order's /detail). The check: each page's existing story puts on `inTabTitleFrame` (`frontend/.storybook/pageStory.tsx` — PageTitleFrame, the frame /login sits in, so no section leads) and asserts `document.title` once with `tabTitleIs`; a mutant with the record dropped turns the batch page's story red.
+
+⚠ **My spec, at the build (#374)** — details the verdict leaves open; the owner may change any:
+
+| point | rule |
+| --- | --- |
+| the record's label | the identity the page's own TITLE names it by, through the same value or formatter — the tab and the page never name a record two ways. An order, a batch, a transfer, an opname count and a custom shipment have no code field: their titles read *Pesanan #101*, *Batch #5031*, *Opname #15*, so the tab reads `#<number>` |
+| a sub-page or the record's own page | by the ADDRESS: a word after the id (`/edit`, `/accept`, `/count`, `/finalize`, `/reshipping`, `/detail`) makes a sub-page; the warehouse's pick page at `/outbound/warehouse-orders/:orderId` and a return at `/inbound/returns/:orderId` are the record's own address — the record alone after the section |
+| a sub-page's heading | shown from the first render — the record joins it once loaded (*Terima Transfer* → *Terima Transfer #608*); when the drawn heading has the record inside it, its words alone (new keys `warehouseTransfer.accept.heading` *Terima Transfer*, `opnameSession.finalize.heading` *Finalisasi Opname*) |
+| a bundle's edit page | *Ubah <bundle>* — the word of the button that opens it (`bundles.edit`); the page's no-record heading *Bundel* is the menu section's own word, and the edit tab would read exactly as the bundle's page does |
+| a warehouse's restock | the tracking number, never the order id — as its title row reads it |
+| an imported settlement file | by its SHOP's name, as the page's title names it — an uploaded file has no code or name of its own (`UploadedFile`); two files of one shop read alike |
+| an address that is no single record | `/products/new`, `/products/bundles/new`, `/inbound/restock/new` and the many-orders `/outbound/warehouse-orders/pick` (even when it lists one order) claim nothing — the section alone, as #373 left it |

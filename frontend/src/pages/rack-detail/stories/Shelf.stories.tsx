@@ -46,8 +46,9 @@ export const AWarehouseReadsTheValue: Story = {
     await expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent("Rp 222.000");
     await expect(stock(canvas).getByTestId("rack-line-value-73")).toHaveTextContent("Rp 70.000");
     await expect(stock(canvas).getByTestId("rack-line-value-74")).toHaveTextContent("Rp 520.000");
+    // This reader may adjust (StockAdjust's policy), so an Actions column holds each row's ⋯ (#364).
     const headers = within(canvas.getByTestId("rack-detail-stock")).getAllByRole("columnheader");
-    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value"]);
+    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value", "Actions"]);
     await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("25 units");
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
   },
@@ -79,8 +80,9 @@ export const RootReadsTheValue: Story = {
     await waitFor(() => expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500"));
     await expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent("Rp 222.000");
     await expect(stock(canvas).getByTestId("rack-line-value-74")).toHaveTextContent("Rp 520.000");
+    // This reader may adjust (StockAdjust's policy), so an Actions column holds each row's ⋯ (#364).
     const headers = within(canvas.getByTestId("rack-detail-stock")).getAllByRole("columnheader");
-    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value"]);
+    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value", "Actions"]);
     await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("25 units");
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
   },

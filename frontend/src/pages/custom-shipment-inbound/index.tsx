@@ -15,6 +15,7 @@ import { CopyText } from "../../components/chrome/CopyText";
 import { Fact } from "../../components/chrome/DetailSection";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { personName } from "../../lib/users";
@@ -55,6 +56,9 @@ export function CustomShipmentInboundPage() {
   const side = current?.teamType === TeamType.WAREHOUSE ? "warehouse" : "selling";
   const query = useInboundParcel({ teamId: current?.teamId, id: parseId(parcelId) });
   const parcel = query.data ?? undefined;
+  // THE TAB NAMES THE PARCEL (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads or is not found. Never the recipient: a tab title lands in the history.
+  usePageTitle({ record: parcel ? `#${parcel.id.toString()}` : undefined });
   const tagsApi = useCustomShipmentTags(parcel);
   const teams = useTeamsByIds({ ids: parcel ? [parcel.teamId, parcel.warehouseId] : [] });
   const couriers = useShipmentChannelsByIds(parcel ? [parcel.shipmentChannelId] : []);

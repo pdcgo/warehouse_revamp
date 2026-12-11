@@ -1,48 +1,33 @@
-import type { ComponentType } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { RouteObject } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
-import { teams } from "../../../../.storybook/fixtures";
+import { notificationScenario } from "../../../../.storybook/notificationStub";
+import { asTeam } from "../../../../.storybook/pageStory";
+import { fakePushBrowser } from "../../../../.storybook/pushBrowser";
+import { asRole } from "../../../../.storybook/sessionScenario";
 import { manySuppliers } from "../../../../.storybook/supplierFixtures";
 import { addSupplierRows } from "../../../../.storybook/supplierStub";
-import { SUPPLIER_ROUTES } from "../../../../.storybook/supplierRoutes";
-import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { DesktopLayout } from "../../../layouts/desktop/DesktopLayout";
 import { MobileLayout } from "../../../layouts/mobile/MobileLayout";
-import { NotificationFeedProvider } from "../NotificationFeed";
-import type { NotificationItem } from "../notificationKinds";
-import type { PushState } from "../pushState";
-import { SELLING_FEED, allRead } from "./samples";
+import { SELLING, pickBrowser, seedMany, seedSelling, shellAt } from "./kit";
 
-// NOTIFICATIONS IN THE SHELL — the accepted prototype (backlog #332, `the-notification-prototype-is-accepted`):
-// Toko Melati's supplier list in both shells, with made-up notifications through the prototype's provider. The live
-// feed's own stories are Features/Notifications/Live.
+// NOTIFIKASI IN THE SHELL (backlog #353, notifications-open-from-a-menu-item-and-their-page): a menu item and a page — no
+// longer a bell. Toko Melati's suppliers and its Notifikasi page in both shells, on the app's own feed through the stub
+// transport (kit.tsx).
 //
-//   | shell   | where                                                     | stories                        |
-//   | ------- | --------------------------------------------------------- | ------------------------------ |
-//   | desktop | the bell in the sidebar's logo row, its panel under it      | Desktop · …                    |
-//   | phone   | a dot on ☰, *Notifikasi (N)* the More sheet's first line,   | Phone · …                      |
-//   |         | the list a sheet from the bottom                            |                                |
-//   | both    | NO provider — a shell story that mounts none                | … · no feed                    |
-//   | push    | push not on in this browser: the Aktifkan row above the list  | … · push not on yet, … iPhone |
+//   | shell   | where                                                                         | stories        |
+//   | ------- | ----------------------------------------------------------------------------- | -------------- |
+//   | desktop | *Notifikasi* right under Beranda, its unread count at its right (`9+` past 9); | Desktop · …    |
+//   |         | collapsed, a dot on its icon; it opens the Notifikasi page; no bell left in    |                |
+//   |         | the logo row                                                                  |                |
+//   | phone   | the dot on ☰; *Notifikasi (N)* the More sheet's first line, opening the page   | Phone · …      |
 
-const SELLING = teams[1]!; // Toko Melati (12)
-
-const page = (shell: RouteObject["element"]) =>
-  routedPage([{ path: "/", element: shell, children: [...SUPPLIER_ROUTES, marker("*", "at-elsewhere")] }], "/suppliers");
-
-const DesktopAtSuppliers = page(<DesktopLayout />);
-const PhoneAtSuppliers = page(<MobileLayout />);
-
-const withFeed = (initial: NotificationItem[], Shell: ComponentType, push?: PushState) => () => (
-  <NotificationFeedProvider initial={initial} push={push}>
-    <Shell />
-  </NotificationFeedProvider>
-);
+const DesktopAtSuppliers = shellAt(DesktopLayout, "/suppliers");
+const DesktopAtNotifications = shellAt(DesktopLayout, "/notifications");
+const PhoneAtSuppliers = shellAt(MobileLayout, "/suppliers");
+const PhoneAtNotifications = shellAt(MobileLayout, "/notifications");
 
 const meta = {
   title: "Features/Notifications/Shell",
@@ -53,128 +38,115 @@ const meta = {
     asRole(Role.SELLING_OWNER)();
     // A full list, as the shells' own example pages show it.
     addSupplierRows(manySuppliers(SELLING.id, 24));
+    seedSelling();
+    pickBrowser(fakePushBrowser("allowed"));
   },
-  render: withFeed(SELLING_FEED, DesktopAtSuppliers),
+  render: () => <DesktopAtSuppliers />,
 } satisfies Meta<typeof DesktopLayout>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const pageIsUp = async (canvasElement: HTMLElement) => {
-  const main = within(within(canvasElement).getByRole("main"));
-  await main.findByTestId("suppliers-page", {}, { timeout: 6000 });
+const suppliersUp = async (canvasElement: HTMLElement) => {
+  await within(within(canvasElement).getByRole("main")).findByTestId("suppliers-page", {}, { timeout: 6000 });
 };
+
+const notificationsUp = async (canvasElement: HTMLElement) => {
+  const main = within(within(canvasElement).getByRole("main"));
+  await main.findByTestId("notifications-list", {}, { timeout: 6000 });
+};
+
+/** The sidebar's menu links in order, by their route. */
+const menuLinks = (canvasElement: HTMLElement) =>
+  [...within(canvasElement).getByTestId("sidebar").querySelectorAll("nav a")].map((a) => a.getAttribute("href"));
 
 // ── Desktop ─────────────────────────────────────────────────────────────────────────────────────
 
-// The bell in the logo row, at its right, before the « — three unread.
-export const DesktopBell: Story = {
-  name: "Desktop · the bell",
+// *Notifikasi* right under Beranda, before Analitik — the lead section, no heading — with the team's three unread at its
+// right, rose as Kewajiban's. The logo row has the logo and the « alone: the bell is gone.
+export const DesktopMenuItem: Story = {
+  name: "Desktop · Notifikasi in the menu",
   play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
+    await suppliersUp(canvasElement);
     const canvas = within(canvasElement);
-    const bell = canvas.getByTestId("notification-bell");
-    await expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^3$/);
-    // In the logo row, just before the collapse toggle.
-    const toggle = canvas.getByTestId("sidebar-toggle");
-    await expect(bell.getBoundingClientRect().right).toBeLessThanOrEqual(toggle.getBoundingClientRect().left);
-    await expect(Math.abs(bell.getBoundingClientRect().top - toggle.getBoundingClientRect().top)).toBeLessThan(4);
+    await waitFor(() => expect(canvas.getByTestId("nav-count-/notifications")).toHaveTextContent(/^3$/));
+    await expect(menuLinks(canvasElement).slice(0, 3)).toEqual(["/", "/notifications", "/analytic"]);
+    const item = canvas.getByRole("link", { name: new RegExp(`^${i18n.t("nav.notifications")}`) });
+    await expect(item).not.toHaveAttribute("aria-current");
+    await expect(canvas.queryByTestId("notification-bell")).toBeNull();
   },
 };
 
-// A click opens the latest notifications under it, over the page.
-export const DesktopPanel: Story = {
-  name: "Desktop · the panel",
+// The item opens the Notifikasi page and is lit there; the count stays on it, white on the rose.
+export const DesktopOpensThePage: Story = {
+  name: "Desktop · it opens the Notifikasi page",
   play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("notification-bell"));
-    const panel = await screen.findByTestId("notification-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    await expect(within(panel).getAllByTestId(/^notification-row-n\d+$/)).toHaveLength(SELLING_FEED.length);
-    // The record a tap opens — a restock's own page.
-    await expect(within(panel).getAllByTestId(/^notification-row-n\d+$/)[0]).toHaveAttribute("href", "/inbound/restock/102");
+    await suppliersUp(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("link", { name: new RegExp(`^${i18n.t("nav.notifications")}`) }));
+    await notificationsUp(canvasElement);
+    const item = within(canvas.getByTestId("sidebar")).getByRole("link", { name: new RegExp(`^${i18n.t("nav.notifications")}`) });
+    await expect(item).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByTestId("nav-count-/notifications")).toHaveTextContent(/^3$/);
   },
 };
 
-// Collapsed to the icons: the bell under the mark, before the », its panel beside the rail.
+// Standing on the page — the picture of it in the shell.
+export const DesktopOnThePage: Story = {
+  name: "Desktop · on the Notifikasi page",
+  render: () => <DesktopAtNotifications />,
+  play: async ({ canvasElement }) => {
+    await notificationsUp(canvasElement);
+    await expect(within(canvasElement).getByTestId("nav-count-/notifications")).toHaveTextContent(/^3$/);
+  },
+};
+
+// More than nine unread: `9+`.
+export const DesktopNinePlus: Story = {
+  name: "Desktop · more than nine",
+  beforeEach: () => {
+    notificationScenario.items = [];
+    seedMany();
+  },
+  play: async ({ canvasElement }) => {
+    await suppliersUp(canvasElement);
+    await waitFor(() => expect(within(canvasElement).getByTestId("nav-count-/notifications")).toHaveTextContent(/^9\+$/));
+  },
+};
+
+// Nothing unread: the item with no figure — never a 0.
+export const DesktopNothingUnread: Story = {
+  name: "Desktop · nothing unread",
+  beforeEach: () => {
+    for (const n of notificationScenario.items) {
+      n.read = true;
+    }
+  },
+  play: async ({ canvasElement }) => {
+    await suppliersUp(canvasElement);
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(notificationScenario.calls.some((c) => c.rpc === "NotificationUnreadCount")).toBe(true));
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(canvas.queryByTestId("nav-count-/notifications")).toBeNull();
+    await expect(canvas.getByRole("link", { name: i18n.t("nav.notifications") })).toBeVisible();
+  },
+};
+
+// Collapsed to its icons: a DOT on the bell glyph — no figure in a 64px rail — and the tooltip says how many.
 export const DesktopCollapsed: Story = {
   name: "Desktop · collapsed",
   beforeEach: () => {
     localStorage.setItem("wh-sidebar-collapsed", "1");
   },
   play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
+    await suppliersUp(canvasElement);
     const canvas = within(canvasElement);
-    const bell = canvas.getByTestId("notification-bell");
-    const toggle = canvas.getByTestId("sidebar-toggle");
-    await expect(bell.getBoundingClientRect().bottom).toBeLessThanOrEqual(toggle.getBoundingClientRect().top);
-
-    await userEvent.click(bell);
-    const panel = await screen.findByTestId("notification-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    // Beside the rail — read once the popover has been placed (it is drawn at 0,0 first).
-    await waitFor(() =>
-      expect(panel.getBoundingClientRect().left).toBeGreaterThanOrEqual(canvas.getByTestId("sidebar").getBoundingClientRect().right),
-    );
-  },
-};
-
-// Nothing at all: the bell with no figure, and the panel's empty state.
-export const DesktopNothing: Story = {
-  name: "Desktop · nothing yet",
-  render: withFeed([], DesktopAtSuppliers),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByTestId("notification-bell-count")).toBeNull();
-    await userEvent.click(canvas.getByTestId("notification-bell"));
-    const panel = await screen.findByTestId("notification-panel");
-    await waitFor(() => expect(within(panel).getByTestId("notification-empty")).toBeVisible());
-  },
-};
-
-// PUSH NOT ON YET in this browser: Aktifkan notifikasi at the top of the panel, above the list; Aktifkan → the browser's
-// own prompt, and once allowed the row is gone.
-export const DesktopPanelPushOff: Story = {
-  name: "Desktop · the panel, push not on yet",
-  render: withFeed(SELLING_FEED, DesktopAtSuppliers, { permission: "unasked", enabled: true }),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("notification-bell"));
-    const panel = await screen.findByTestId("notification-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    const row = within(panel).getByTestId("notification-push-prompt");
-    await expect(row).toHaveAttribute("data-state", "ask");
-    // Above the list's first item.
-    const first = within(panel).getAllByTestId(/^notification-row-n\d+$/)[0]!;
-    await expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(first.getBoundingClientRect().top + 0.5);
-    await expect(within(panel).getByTestId("notification-push-ask")).toBeVisible();
-  },
-};
-
-// BLOCKED in the browser: the one-line how-to in the row's place.
-export const DesktopPanelPushBlocked: Story = {
-  name: "Desktop · the panel, push blocked",
-  render: withFeed(SELLING_FEED, DesktopAtSuppliers, { permission: "blocked", enabled: true }),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("notification-bell"));
-    const panel = await screen.findByTestId("notification-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    await expect(within(panel).getByTestId("notification-push-prompt")).toHaveAttribute("data-state", "blocked");
-    await expect(within(panel).queryByTestId("notification-push-ask")).toBeNull();
-  },
-};
-
-// NO FEED — a shell mounted with no provider (the BEFORE of the prototype's accept; the live app mounts its feed in
-// layouts/Layout.tsx since #333): no bell, the logo row as it was.
-export const DesktopToday: Story = {
-  name: "Desktop · no feed",
-  render: () => <DesktopAtSuppliers />,
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await expect(within(canvasElement).queryByTestId("notification-bell")).toBeNull();
-    await expect(within(canvasElement).getByTestId("sidebar-toggle")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("nav-dot-/notifications")).toBeVisible());
+    await expect(canvas.queryByTestId("nav-count-/notifications")).toBeNull();
+    const item = canvas.getByRole("link", { name: i18n.t("nav.notifications") });
+    await userEvent.hover(item);
+    const tip = `${i18n.t("nav.notifications")} · ${i18n.t("notification.unreadCount", { count: 3 })}`;
+    await waitFor(() => expect(screen.getByText(tip)).toBeVisible());
   },
 };
 
@@ -182,116 +154,71 @@ export const DesktopToday: Story = {
 
 const PHONE = { globals: { viewport: { value: "mobile2" } } } as const;
 
-// A dot on ☰ while something is unread.
+// The dot on ☰ while something is unread, as before.
 export const PhoneDot: Story = {
   ...PHONE,
   name: "Phone · the dot on ☰",
-  render: withFeed(SELLING_FEED, PhoneAtSuppliers),
+  render: () => <PhoneAtSuppliers />,
   play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    const canvas = within(canvasElement);
-    const more = canvas.getByTestId("bottom-nav-more");
-    await expect(within(more).getByTestId("bottom-nav-more-dot")).toBeInTheDocument();
-    await expect(more).toHaveAccessibleName(i18n.t("notification.moreUnread", { more: i18n.t("nav.more") }));
+    await suppliersUp(canvasElement);
+    const more = within(canvasElement).getByTestId("bottom-nav-more");
+    await waitFor(() => expect(within(more).getByTestId("bottom-nav-more-dot")).toBeInTheDocument());
   },
 };
 
-// The More sheet: *Notifikasi (3)* is its first line, above the menu.
+// The More sheet: *Notifikasi (3)* its first line, above Beranda — and not again in the menu under it.
 export const PhoneMoreSheet: Story = {
   ...PHONE,
   name: "Phone · the More sheet",
-  render: withFeed(SELLING_FEED, PhoneAtSuppliers),
+  render: () => <PhoneAtSuppliers />,
   play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
+    await suppliersUp(canvasElement);
     await userEvent.click(within(canvasElement).getByTestId("bottom-nav-more"));
     const sheet = await screen.findByTestId("menu-sheet");
     await waitFor(() => expect(sheet).toBeVisible());
     const line = within(sheet).getByTestId("menu-sheet-notifications");
-    await expect(within(sheet).getByTestId("menu-sheet-notifications-count")).toHaveTextContent(/^3$/);
-    // First: above Home, the menu's own first line.
+    await waitFor(() => expect(within(sheet).getByTestId("menu-sheet-notifications-count")).toHaveTextContent(/^3$/));
     const home = within(sheet).getByRole("link", { name: i18n.t("nav.home") });
     await expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(home.getBoundingClientRect().top);
+    await expect(sheet.querySelectorAll('a[href="/notifications"]')).toHaveLength(1);
   },
 };
 
-// …a tap on it closes the menu and opens the list as a sheet from the bottom.
-export const PhoneNotificationSheet: Story = {
+// …a tap on it closes the sheet and opens the Notifikasi page — no list sheet of its own any more.
+export const PhoneLineOpensThePage: Story = {
   ...PHONE,
-  name: "Phone · the list",
-  render: withFeed(SELLING_FEED, PhoneAtSuppliers),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("bottom-nav-more"));
-    await userEvent.click(await screen.findByTestId("menu-sheet-notifications"));
-    const sheet = await screen.findByTestId("notification-sheet");
-    await waitFor(() => expect(sheet).toBeVisible());
-    await waitFor(() => expect(screen.queryByTestId("menu-sheet")).toBeNull());
-    await expect(within(sheet).getAllByTestId(/^notification-row-n\d+$/)).toHaveLength(SELLING_FEED.length);
-  },
-};
-
-// PUSH NOT ON YET on an Android phone: Aktifkan at the sheet's top, as on a desktop.
-export const PhoneListPushOff: Story = {
-  ...PHONE,
-  name: "Phone · the list, push not on yet",
-  render: withFeed(SELLING_FEED, PhoneAtSuppliers, { permission: "unasked", enabled: true }),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("bottom-nav-more"));
-    await userEvent.click(await screen.findByTestId("menu-sheet-notifications"));
-    const sheet = await screen.findByTestId("notification-sheet");
-    await waitFor(() => expect(sheet).toBeVisible());
-    await expect(within(sheet).getByTestId("notification-push-prompt")).toHaveAttribute("data-state", "ask");
-    await expect(within(sheet).getByTestId("notification-push-ask")).toBeVisible();
-  },
-};
-
-// AN IPHONE NOT ON THE HOME SCREEN: the sheet's top row says how — Bagikan → Tambah ke Layar Utama.
-export const PhoneListOnAnIphone: Story = {
-  ...PHONE,
-  name: "Phone · the list, on an iPhone",
-  render: withFeed(SELLING_FEED, PhoneAtSuppliers, { permission: "needsHomeScreen", enabled: true }),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await userEvent.click(within(canvasElement).getByTestId("bottom-nav-more"));
-    await userEvent.click(await screen.findByTestId("menu-sheet-notifications"));
-    const sheet = await screen.findByTestId("notification-sheet");
-    await waitFor(() => expect(sheet).toBeVisible());
-    const row = within(sheet).getByTestId("notification-push-prompt");
-    await expect(row).toHaveAttribute("data-state", "homeScreen");
-    const first = within(sheet).getAllByTestId(/^notification-row-n\d+$/)[0]!;
-    await expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(first.getBoundingClientRect().top + 0.5);
-  },
-};
-
-// Everything read: no dot, and the line has no figure.
-export const PhoneNothingUnread: Story = {
-  ...PHONE,
-  name: "Phone · nothing unread",
-  render: withFeed(allRead(SELLING_FEED), PhoneAtSuppliers),
-  play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByTestId("bottom-nav-more-dot")).toBeNull();
-    await expect(canvas.getByTestId("bottom-nav-more")).toHaveAccessibleName(i18n.t("nav.more"));
-    await userEvent.click(canvas.getByTestId("bottom-nav-more"));
-    const sheet = await screen.findByTestId("menu-sheet");
-    await waitFor(() => expect(within(sheet).getByTestId("menu-sheet-notifications")).toBeVisible());
-    await expect(within(sheet).queryByTestId("menu-sheet-notifications-count")).toBeNull();
-  },
-};
-
-// NO FEED — a shell mounted with no provider: no dot, and the More sheet starts with the menu.
-export const PhoneToday: Story = {
-  ...PHONE,
-  name: "Phone · no feed",
+  name: "Phone · the line opens the page",
   render: () => <PhoneAtSuppliers />,
   play: async ({ canvasElement }) => {
-    await pageIsUp(canvasElement);
-    await expect(within(canvasElement).queryByTestId("bottom-nav-more-dot")).toBeNull();
+    await suppliersUp(canvasElement);
+    await userEvent.click(within(canvasElement).getByTestId("bottom-nav-more"));
+    await userEvent.click(await screen.findByTestId("menu-sheet-notifications"));
+    await notificationsUp(canvasElement);
+    await waitFor(() => expect(screen.queryByTestId("menu-sheet")).toBeNull());
+    await expect(screen.queryByTestId("notification-sheet")).toBeNull();
+  },
+};
+
+// Standing on the page — the picture of it on a phone, the bottom bar under it.
+export const PhoneOnThePage: Story = {
+  ...PHONE,
+  name: "Phone · on the Notifikasi page",
+  render: () => <PhoneAtNotifications />,
+  play: async ({ canvasElement }) => {
+    await notificationsUp(canvasElement);
+    await waitFor(() => expect(within(canvasElement).getByTestId("bottom-nav-more")).toBeVisible());
+  },
+};
+
+// On the page, the line is lit when the sheet opens again — as the sheet's other lines are on their screens.
+export const PhoneLineLitOnThePage: Story = {
+  ...PHONE,
+  name: "Phone · the line is lit on the page",
+  render: () => <PhoneAtNotifications />,
+  play: async ({ canvasElement }) => {
+    await notificationsUp(canvasElement);
     await userEvent.click(within(canvasElement).getByTestId("bottom-nav-more"));
     const sheet = await screen.findByTestId("menu-sheet");
-    await waitFor(() => expect(sheet).toBeVisible());
-    await expect(within(sheet).queryByTestId("menu-sheet-notifications")).toBeNull();
+    await waitFor(() => expect(within(sheet).getByTestId("menu-sheet-notifications")).toHaveAttribute("aria-current", "page"));
   },
 };

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -41,12 +41,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Created: no courier yet, no cost yet — the team may cancel, or type the cost.
+// Created: no courier yet, no cost yet — the team may cancel, or type the cost. The browser tab names the transfer by
+// its number (the-browser-tab-names-the-page-and-its-record).
 export const Created: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByTestId("transfer-detail-title")).toHaveTextContent("601");
+    await tabTitleIs("#601 · PDC Warehouse");
     await expect(canvas.getByTestId("transfer-action-cancel-601")).toBeInTheDocument();
     await expect(canvas.getByTestId("transfer-detail-shipping-cost")).toHaveTextContent(/not yet/i);
     // The value the system filled — the owner reads it.

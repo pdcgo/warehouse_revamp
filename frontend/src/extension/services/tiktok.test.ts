@@ -8,10 +8,10 @@ import { servedRoutes } from "./routes";
 import { TIKTOK_NOT_SUPPORTED } from "./tiktokOrder";
 
 // TIKTOK SHOP'S SKELETON (the-panel-also-reads-tiktok-shop, its 🔄 *The skeleton first — no TikTok account yet*): the
-// service worker serves TiktokOrderService and TiktokSettlementService, and every call not built yet answers
-// `unimplemented` with "TikTok Shop belum didukung" — through the SAME routes the worker serves, and with no tab opened
-// or read. ShopIdentity is built (step 1, #307 — tiktokShopIdentity.test.ts), and so are OrderInfo and ExtractOrderList
-// (step 2, #308 — tiktokOrders.test.ts): served by the same routes, they refuse what is not their page before any tab.
+// service worker serves TiktokOrderService and TiktokSettlementService through the SAME routes the worker serves.
+// ShopIdentity is built (step 1, #307 — tiktokShopIdentity.test.ts), and so are OrderInfo and ExtractOrderList (step 2,
+// #308 — tiktokOrders.test.ts) and TiktokSettlementService's two reads (step 5, #311 — tiktokSettlement.test.ts):
+// served by the same routes, each refuses what is not its ask before any tab.
 
 /** Tabs that fail any use — and count it: a TikTok call must not touch one. */
 function untouchedTabs(): { tabs: BackgroundTabs; used: string[] } {
@@ -62,13 +62,18 @@ describe("TikTok Shop's services (the skeleton's calls not built yet)", () => {
     expect(used).toEqual([]);
   });
 
-  it("answer TiktokSettlementService's ExtractSettlementList unimplemented too, and touch no tab", async () => {
+  it("serve TiktokSettlementService's ExtractSettlementList and ExtractSettlementDetail — built (#311): a malformed ask is refused before any tab", async () => {
     const { tabs, used } = untouchedTabs();
     const client = createClient(TiktokSettlementService, createRouterTransport(servedRoutes(tabs)));
-    const err = await refusal(() => client.extractSettlementList({ startDate: "2026-12-01", endDate: "2026-12-08" }));
 
-    expect(err.code).toBe(Code.Unimplemented);
-    expect(err.rawMessage).toBe(`${TIKTOK_NOT_SUPPORTED} (ExtractSettlementList)`);
+    for (const call of [
+      () => client.extractSettlementList({ startDate: "2026-12-08", endDate: "2026-12-01" }),
+      () => client.extractSettlementDetail({ ids: [] }),
+    ]) {
+      const err = await refusal(call);
+
+      expect(err.code).toBe(Code.InvalidArgument);
+    }
     expect(used).toEqual([]);
   });
 });

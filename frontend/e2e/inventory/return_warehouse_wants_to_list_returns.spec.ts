@@ -26,6 +26,10 @@ import { pickTeam } from "../shared/pickers";
 //   badge with the warehouse's name alone, a click opens a popover saying why and the row stays shut;
 //   retur-filters-are-the-order-lists — marketplace and courier are chips in the Filter panel, applied on Terapkan;
 //   the-return-summary-is-the-restocks-five-cards — a line reads *Ordered* + its `-pcs` mark (*2 pcs*).
+// - #361 (only-the-return-warehouse-accepts-a-return, one shared gate `acceptsReturnHere`): the header's Terima Retur on a
+//   return's own page /inbound/returns/:id — and on the older warehouse order page /outbound/orders/:id — is offered by
+//   the same test as Retur's row: a writer of the order's RETURN warehouse. The warehouse that shipped a return bound
+//   elsewhere (S, on B) reads it with none; the return warehouse keeps it, also on a return it never shipped (R, on B).
 //
 // WHO WRITES (pages/returns: `canWrite`): every warehouse role — Owner, Admin, Staff — accepts and receives; only a
 // MONITOR (the admin team reading a warehouse it is not in) reads without Accept or Receive a Return.
@@ -400,9 +404,22 @@ test("S's crew: the return it shipped back to R carries R's badge with no Accept
   await row(page, state.b).click();
   await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.b}$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
+  // #361: S SHIPPED B but B goes back to R — the return's page offers S no Terima Retur (neither the header's nor its
+  // sticky copy), as Retur's row offers no Accept (only-the-return-warehouse-accepts-a-return). The title reading
+  // *Return #B* proves the order has loaded before the absence is read.
+  await expect(page.getByTestId("warehouse-order-title")).toContainText("Return");
+  await expect(page.getByTestId("warehouse-order-title")).toContainText(`#${state.b}`);
+  await expect(page.locator('[data-testid^="warehouse-order-accept-return"]')).toHaveCount(0);
   await page.getByTestId("warehouse-order-back").click();
   await expect(page).toHaveURL(new RegExp(`/inbound/returns\\?q=${TOKEN}$`));
   await expect(row(page, state.b)).toBeVisible();
+
+  // #361: the older warehouse order page /outbound/orders/:id (the crew that shipped an order reads it there) asks the
+  // same gate — no Accept Return for S on B either.
+  await page.goto(`/outbound/orders/${state.b}`);
+  await expect(page.getByTestId("order-detail-page")).toBeVisible();
+  await expect(page.getByTestId("order-detail-title")).toContainText(`#${state.b}`);
+  await expect(page.getByTestId("order-accept-return")).toHaveCount(0);
 
   // The accept page, reached by its address, says where the parcel goes and offers no Accept
   // (only-the-return-warehouse-accepts-a-return).
@@ -419,6 +436,13 @@ test("R's staff: a writer — Accept on the return waiting here, and Receive a R
   await expect.poll(() => rowIds(page)).toEqual([state.b]);
   await expect(page.getByTestId(`return-list-accept-${state.b}`)).toBeVisible();
   await expect(page.getByTestId("return-list-receive")).toBeVisible();
+
+  // #361: R is B's return warehouse though S shipped it — its own page offers R's writer Terima Retur (the gate asks the
+  // RETURN warehouse, never the shipper; only-the-return-warehouse-accepts-a-return).
+  await row(page, state.b).click();
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.b}$`));
+  await expect(page.getByTestId("warehouse-order-title")).toContainText(`#${state.b}`);
+  await expect(page.getByTestId("warehouse-order-accept-return")).toBeVisible();
 });
 
 test("Monitor: the admin team reads R's returns with no Accept and no Receive a Return; a waiting row opens the return's page", async ({

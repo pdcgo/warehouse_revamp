@@ -173,6 +173,21 @@ async function rootGet(appId: string): Promise<Json> {
 }
 
 /** The names `token` lists in `teamId` among the apps whose name holds `q`. */
+/** The built-in Agen AI (MCP)'s id (#365, the-mcp-is-a-built-in-app): app_service's migration 00003 makes it under the key
+ *  `mcp`, shown to Root · Selling · Warehouse WITHOUT a version and first in every list — until #367 draws its own row,
+ *  the Aplikasi page shows it as a row with no version, so the uploaded apps' rules leave it out. */
+let mcpId = "";
+async function mcpAppId(): Promise<string> {
+  if (mcpId === "") {
+    const res = await ok(await root(), `${APP}/AppList`, { teamId: ROOT_TEAM, q: "Agen AI", page: { page: 1, limit: 20 } });
+    const mcp = ((res.items ?? []) as Json[]).find((a) => a.key === "mcp");
+    expect(mcp, "the built-in MCP app").toBeDefined();
+    mcpId = String(mcp!.id);
+  }
+
+  return mcpId;
+}
+
 async function listed(token: string, teamId: string, q: string): Promise<string[]> {
   const res = await ok(token, `${APP}/AppList`, { teamId, q, page: { page: 1, limit: 200 } });
 
@@ -1314,8 +1329,11 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
   // ── the teams read: #242 thens 8–9, 13–14; #251 thens 2, 10 ────────────────────────────────────────────────────────
 
   test.describe("the teams read and download the apps", () => {
-    /** Every row of a member's page: Unduh, and Detail to the row's own page — no Riwayat, no ⋯. */
+    /** Every row of a member's page: Unduh, and Detail to the row's own page — no Riwayat, no ⋯. The built-in Agen AI
+     *  (MCP) leads the list with NO version (#365, the-mcp-is-a-built-in-app), so it has no Unduh: its own row is
+     *  #367's to draw — it is left out of the uploaded apps' rule here, and only its place, first, is checked. */
     async function expectMemberRows(page: Page) {
+      const connector = await mcpAppId();
       const rows = await page.getByTestId("apps-table").evaluate((table) =>
         [...table.querySelectorAll('tbody tr[data-testid^="apps-row-"]')].map((tr) => {
           const id = tr.getAttribute("data-testid")!.slice("apps-row-".length);
@@ -1328,9 +1346,10 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
           };
         }),
       );
-      expect(rows.length, "rows on the page").toBeGreaterThan(0);
+      expect(rows.length, "rows on the page").toBeGreaterThan(1);
+      expect(rows[0]!.id, "the built-in Agen AI (MCP) is the first row").toBe(connector);
       expect(
-        rows.filter((r) => r.download !== 1 || r.detail !== `/apps/${r.id}` || r.history !== 0 || r.menu !== 0),
+        rows.filter((r) => r.id !== connector).filter((r) => r.download !== 1 || r.detail !== `/apps/${r.id}` || r.history !== 0 || r.menu !== 0),
         "rows without Unduh + Detail, or with Riwayat / ⋯",
       ).toEqual([]);
     }
@@ -1440,8 +1459,9 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
         await expect(row.getByTestId(`apps-name-${office}`)).toHaveText(officeName);
         await expect(page.getByTestId(`apps-row-${officeDraft}`)).toHaveCount(0);
         await expect(page.getByTestId(`apps-row-${field}`)).toHaveCount(0);
-        // No row of its page lacks a version.
-        await expect(page.locator('[data-testid^="apps-no-version-"]')).toHaveCount(0);
+        // No row of its page lacks a version — but the built-in Agen AI (MCP), which has none by design (#365).
+        const mcp = await mcpAppId();
+        await expect(page.locator(`[data-testid^="apps-no-version-"]:not([data-testid="apps-no-version-${mcp}"])`)).toHaveCount(0);
       });
 
       await test.step("no Tambah, no ⋯ — Unduh + Detail", async () => {

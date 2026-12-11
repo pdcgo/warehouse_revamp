@@ -11,6 +11,7 @@ import { ChannelsPanel } from "./components/ChannelsPanel";
 import { ProductBrowser } from "../../features/suppliers/ProductBrowser";
 import { SupplierStatistics } from "../../features/suppliers/SupplierStatistics";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { SupplierMeta } from "../../features/suppliers/SupplierMeta";
 import { SupplierHeaderActions } from "./components/SupplierHeaderActions";
 import { RelatedWarehouses } from "../../features/suppliers/RelatedWarehouses";
@@ -86,6 +87,9 @@ export function SupplierDetailPage() {
       : supplierQuery.isError
         ? rpcError(supplierQuery.error)
         : "";
+  // THE TAB NAMES THE SUPPLIER (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: supplier && !error ? supplier.name : undefined });
 
   // The whole list — the Products tab's store filter offers it. The Channels tab reads its own searched, filtered page
   // from the server (ChannelBrowser), and the Products tab its own rows (ProductBrowser).

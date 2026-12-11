@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { asAdminTeam, returnAcceptScenario, withOrderStatus, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { At101, At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
@@ -71,6 +72,24 @@ export const AReturnOpensTheAcceptPage: Story = {
     await userEvent.click(canvas.getByTestId("warehouse-order-accept-return"));
     await canvas.findByTestId("at-return-accept");
     await expect(returnAcceptScenario.calls).toBe(0);
+  },
+};
+
+// …ONLY AT THE RETURN WAREHOUSE (only-the-return-warehouse-accepts-a-return): Gudang Pusat shipped 101, but Toko Melati's
+// returns go to Gudang Cabang — no Accept Return here, as Retur's row offers no Terima (`acceptsReturnHere`). The same
+// page at the return's own address: Pages/Warehouse/Inbound/Returns/Detail/Accept.
+export const AReturnBoundElsewhereHasNoAccept: Story = {
+  name: "Return bound elsewhere: no Accept Return",
+  beforeEach: () => {
+    asTeam(11n)();
+    withOrdersInReturn(101n)();
+    withReturnWarehouse(12n, 14n)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await canvas.findByTestId("warehouse-order-return-panel");
+    await expect(canvas.queryByTestId("warehouse-order-accept-return")).toBeNull();
   },
 };
 

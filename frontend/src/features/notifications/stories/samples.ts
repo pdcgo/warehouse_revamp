@@ -67,7 +67,7 @@ export const WAREHOUSE_FEED: NotificationItem[] = [
   item(NotificationKind.RESTOCK_CREATED, "Toko Anggrek Fashion & Aksesoris Surabaya", "90", 6 * DAY, true),
 ];
 
-/** Nothing read for a while — 25 notifications, 12 of them unread: the bell says 9+, the panel shows the latest 20. */
+/** Nothing read for a while — 25 notifications, 12 of them unread: the menu says 9+. */
 export function manyNotifications(): NotificationItem[] {
   const kinds = [
     NotificationKind.RESTOCK_CREATED,

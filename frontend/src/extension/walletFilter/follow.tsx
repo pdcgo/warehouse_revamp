@@ -2,26 +2,27 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { extensionPlatform } from "../platform";
-import type { ActiveTab } from "../platform";
+import type { PanelTab } from "../platform";
 import { ASK_KIND, filterFromTab, isFilterMessage, isWalletPageUrl } from "./protocol";
 import type { FilterMessage } from "./protocol";
 
 // THE PANEL FOLLOWING THE WALLET PAGE (penyelesaian-lists-shopees-income, its 🔄 *On the wallet page, Penyelesaian
 // follows the page's filter*; owner, A: follow the page while it is the active tab, own filters elsewhere). What the
-// Penyelesaian tab reads with, from the ACTIVE tab of the panel's window (`asking` until the source names it):
+// Penyelesaian tab reads with, from the PANEL'S OWN TAB — the tab it was opened on, the only tab that shows it
+// (the-side-panel-belongs-to-the-tab-it-was-opened-on) — (`asking` until the source names it):
 //   a wallet page (WALLET_PAGE_MATCHES)   → asks its bridge for the page's last filter (chrome.tabs.sendMessage) —
 //                                           `asking` until it answers (at most `followLimits.askMs`) — then `page`
 //                                           with it, or `own` while the page has asked nothing; each new filter the
 //                                           bridge sends FROM THAT TAB (`sender.tab.id`) → `page` with it (a new read)
 //   any other page, or no readable tab    → `own`: the tab's own direction and period, as before
-// A message from another tab — a second wallet tab in the background — is not followed. The seam is the context's
+// A message from another tab — a wallet page in another tab — is not followed. The seam is the context's
 // `WalletFilterSource`: Chrome's (platform.ts) unless a story provides a fake; outside the extension Chrome's answers no
 // tab, so the tab keeps its own filters.
 
-/** Where the panel learns the active tab and the wallet page's filter — Chrome's, or a story's fake. */
+/** Where the panel learns its tab and the wallet page's filter — Chrome's, or a story's fake. */
 export interface WalletFilterSource {
-  /** Calls `onTab` with the panel window's active tab now and at each switch or navigation; returns the stop. */
-  watchActiveTab(onTab: (tab: ActiveTab | undefined) => void): () => void;
+  /** Calls `onTab` with the panel's own tab now and each time it loads another page; returns the stop. */
+  watchPanelTab(onTab: (tab: PanelTab | undefined) => void): () => void;
   /** Asks the tab's wallet bridge for the page's last filter: its answer — undefined when nothing answers. */
   ask(tabId: number): Promise<unknown>;
   /** Calls `listener` with each message a content script sends the extension, and the id of its tab; returns the stop. */
@@ -30,7 +31,7 @@ export interface WalletFilterSource {
 
 /** Chrome's — the live panel's. */
 export const chromeWalletFilterSource: WalletFilterSource = {
-  watchActiveTab: (onTab) => extensionPlatform.watchActiveTab(onTab),
+  watchPanelTab: (onTab) => extensionPlatform.watchPanelTab(onTab),
   ask: (tabId) => extensionPlatform.askTab(tabId, { kind: ASK_KIND }),
   onTabMessage: (listener) => extensionPlatform.onTabMessage(listener),
 };
@@ -54,12 +55,12 @@ type Heard = { tabId: number; note: FilterMessage | null };
 
 export function useWalletPageFollow(): PageFollow {
   const source = useContext(WalletFilterSourceContext);
-  // null until the source has said which tab is active — `asking` meanwhile, so nothing is read with the tab's own
+  // null until the source has said which page its tab shows — `asking` meanwhile, so nothing is read with the tab's own
   // filters only to be read again with the page's a moment later.
-  const [tab, setTab] = useState<ActiveTab | undefined | null>(null);
+  const [tab, setTab] = useState<PanelTab | undefined | null>(null);
   const [heard, setHeard] = useState<Heard | undefined>(undefined);
 
-  useEffect(() => source.watchActiveTab(setTab), [source]);
+  useEffect(() => source.watchPanelTab(setTab), [source]);
 
   const followed = tab !== null && tab?.id !== undefined && isWalletPageUrl(tab.url) ? tab.id : undefined;
 

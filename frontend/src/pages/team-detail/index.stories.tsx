@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button, HStack } from "@chakra-ui/react";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { marker, routedPage } from "../../../.storybook/pageStory";
+import { inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { warehouseInfoClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
 import { useSaveShop } from "../../features/shops/queries";
@@ -98,11 +98,16 @@ async function warehouseSection(canvasElement: HTMLElement) {
 
 // ── The states worth looking at ─────────────────────────────────────────────────────────────────
 
-/** Gudang Pusat: its record, and its Gudang section — the address and the two schedules. */
+/**
+ * Gudang Pusat: its record, and its Gudang section — the address and the two schedules. The browser tab names the team
+ * by its name (the-browser-tab-names-the-page-and-its-record).
+ */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const { section } = await warehouseSection(canvasElement);
 
+    await tabTitleIs("Gudang Pusat · PDC Warehouse");
     await expect(within(section).getByTestId("warehouse-detail-operating")).toBeVisible();
     await expect(within(section).getByTestId("warehouse-detail-receiving")).toBeVisible();
   },

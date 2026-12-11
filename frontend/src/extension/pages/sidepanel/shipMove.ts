@@ -1,5 +1,7 @@
+import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { OrderStatusChangeResult } from "../../../gen/warehouse/selling/v1/order_pb";
+import { TIKTOK_STATUS_WORDS } from "../../tiktok/orders";
 import type { SystemMark } from "./marks";
 
 // WHEN THE SIDE PANEL OFFERS SINKRONKAN STATUS, AND WHAT IT MOVES (the-panel-sets-dikirim-when-shopee-has-shipped,
@@ -20,6 +22,14 @@ import type { SystemMark } from "./marks";
 //   "Selesai" + ours Dikirim (SHIPPED)            → Selesai (COMPLETED)
 //   "Selesai" + ours Sudah diserahkan             → Dikirim, then Selesai — the second only where the first moved
 //   anything else — ours in Masalah (PROBLEM), already at or past the target, or before the handover → nothing.
+// PER MARKETPLACE (the-panel-also-reads-tiktok-shop, step 4 — #310): the moves above are the SAME for every marketplace;
+// only the words that say "shipped" and "completed" are the marketplace's own (`PLATFORM_WORDS`, one row each):
+//   Shopee       its card words, as above.
+//   TikTok Shop  the panel's words for TikTok's `main_order_status` (tiktok/orders.ts `TIKTOK_STATUS_WORDS` — the name of
+//                the Seller Center list tab the status sits in, read 2026-12-10): 102 `MAIN_ORDER_SHIPPED` → "Dikirim"
+//                is shipped, 103 `MAIN_ORDER_COMPLETED` → "Selesai" is completed; every other code (to ship, unpaid,
+//                pending, cancelled — or one not in the table, which carries no words) offers nothing.
+// One marketplace's words never count for another's: a TikTok "Dikirim" is not one of Shopee's shipped words.
 
 /** Shopee's words for an order it has shipped — the Dikirim tab's, as read on the owner's shop (see above). */
 export const SHOPEE_SHIPPED_WORDS: readonly string[] = ["Sudah Kirim", "Telah Dikirim"];
@@ -27,33 +37,63 @@ export const SHOPEE_SHIPPED_WORDS: readonly string[] = ["Sudah Kirim", "Telah Di
 /** Shopee's words for an order it has completed — the Selesai tab's, as read on the owner's shop (see above). */
 export const SHOPEE_COMPLETED_WORDS: readonly string[] = ["Selesai"];
 
+/** TikTok Shop's words for an order it has shipped — the panel's words for `main_order_status` 102 (see above). */
+export const TIKTOK_SHIPPED_WORDS: readonly string[] = [TIKTOK_STATUS_WORDS[102]!];
+
+/** TikTok Shop's words for an order it has completed — the panel's words for `main_order_status` 103 (see above). */
+export const TIKTOK_COMPLETED_WORDS: readonly string[] = [TIKTOK_STATUS_WORDS[103]!];
+
+/** A marketplace whose orders Sinkronkan status follows. */
+export type SyncMarketplace = Marketplace.SHOPEE | Marketplace.TIKTOK;
+
+/** Each marketplace's words for shipped and for completed — the ONE table the rule reads. */
+const PLATFORM_WORDS: Readonly<Record<SyncMarketplace, { shipped: readonly string[]; completed: readonly string[] }>> = {
+  [Marketplace.SHOPEE]: { shipped: SHOPEE_SHIPPED_WORDS, completed: SHOPEE_COMPLETED_WORDS },
+  [Marketplace.TIKTOK]: { shipped: TIKTOK_SHIPPED_WORDS, completed: TIKTOK_COMPLETED_WORDS },
+};
+
+/** Whether a marketplace's words for an order say it has shipped: trimmed, one of ITS shipped words exactly. */
+export function platformHasShipped(words: string | undefined, marketplace: SyncMarketplace): boolean {
+  return words !== undefined && PLATFORM_WORDS[marketplace].shipped.includes(words.trim());
+}
+
+/** Whether a marketplace's words for an order say it is completed: trimmed, one of ITS completed words exactly. */
+export function platformHasCompleted(words: string | undefined, marketplace: SyncMarketplace): boolean {
+  return words !== undefined && PLATFORM_WORDS[marketplace].completed.includes(words.trim());
+}
+
 /** Whether Shopee's words for an order say it has shipped: trimmed, one of `SHOPEE_SHIPPED_WORDS` exactly. */
 export function shopeeHasShipped(words: string | undefined): boolean {
-  return words !== undefined && SHOPEE_SHIPPED_WORDS.includes(words.trim());
+  return platformHasShipped(words, Marketplace.SHOPEE);
 }
 
 /** Whether Shopee's words for an order say it is completed: trimmed, one of `SHOPEE_COMPLETED_WORDS` exactly. */
 export function shopeeHasCompleted(words: string | undefined): boolean {
-  return words !== undefined && SHOPEE_COMPLETED_WORDS.includes(words.trim());
+  return platformHasCompleted(words, Marketplace.SHOPEE);
 }
 
 /** A status Sinkronkan status moves our order to. */
 export type SyncTarget = OrderStatus.SHIPPED | OrderStatus.COMPLETED;
 
-/** The moves, in order, the panel offers for ONE order: Shopee's words for it, and its mark in our system. Empty =
- *  nothing offered; the last move is the order's TARGET (what its row and its button say). */
-export function syncMovesOf(shopeeWords: string | undefined, mark: SystemMark | undefined): SyncTarget[] {
+/** The moves, in order, the panel offers for ONE order: the marketplace's words for it (Shopee's when no marketplace is
+ *  named), and its mark in our system. Empty = nothing offered; the last move is the order's TARGET (what its row and
+ *  its button say). */
+export function syncMovesOf(
+  platformWords: string | undefined,
+  mark: SystemMark | undefined,
+  marketplace: SyncMarketplace = Marketplace.SHOPEE,
+): SyncTarget[] {
   if (mark === undefined || !("order" in mark) || mark.order.count !== 1) {
     return [];
   }
 
   const ours = mark.order.status;
 
-  if (shopeeHasShipped(shopeeWords)) {
+  if (platformHasShipped(platformWords, marketplace)) {
     return ours === OrderStatus.SHIPPING ? [OrderStatus.SHIPPED] : [];
   }
 
-  if (shopeeHasCompleted(shopeeWords)) {
+  if (platformHasCompleted(platformWords, marketplace)) {
     if (ours === OrderStatus.SHIPPING) {
       return [OrderStatus.SHIPPED, OrderStatus.COMPLETED];
     }
@@ -66,8 +106,8 @@ export function syncMovesOf(shopeeWords: string | undefined, mark: SystemMark | 
   return [];
 }
 
-/** One order a Sinkronkan status takes: Shopee's order number, OUR order's id and status (the mark's), and its moves
- *  (never empty — the last is its target). */
+/** One order a Sinkronkan status takes: the marketplace's order number, OUR order's id and status (the mark's), and its
+ *  moves (never empty — the last is its target). */
 export interface ShipPick {
   orderSn: string;
   orderId: bigint;
@@ -75,9 +115,14 @@ export interface ShipPick {
   moves: SyncTarget[];
 }
 
-/** The pick for one order, when the rule offers it anything. */
-export function shipPickOf(orderSn: string, shopeeWords: string | undefined, mark: SystemMark | undefined): ShipPick | undefined {
-  const moves = syncMovesOf(shopeeWords, mark);
+/** The pick for one order, when the rule offers it anything — on the marketplace's words (Shopee's by default). */
+export function shipPickOf(
+  orderSn: string,
+  platformWords: string | undefined,
+  mark: SystemMark | undefined,
+  marketplace: SyncMarketplace = Marketplace.SHOPEE,
+): ShipPick | undefined {
+  const moves = syncMovesOf(platformWords, mark, marketplace);
 
   if (orderSn === "" || moves.length === 0 || mark === undefined || !("order" in mark)) {
     return undefined;

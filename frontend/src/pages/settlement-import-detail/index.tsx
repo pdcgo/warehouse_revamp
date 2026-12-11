@@ -26,6 +26,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { formatDayShort, formatUnixDateTime } from "../../lib/datetime";
 import { LineBlock } from "./components/LineBlock";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { useShopOptions } from "../../features/shops/queries";
@@ -167,6 +168,11 @@ function FileDetail({ teamId, file }: { teamId: bigint; file: UploadedFile }) {
 
   const shops = useShopOptions({ teamId });
   const shop = useMemo(() => (shops.data ?? []).find((s) => s.id === file.shopId), [shops.data, file.shopId]);
+  // THE TAB NAMES THE FILE BY ITS SHOP (the-browser-tab-names-the-page-and-its-record) — an uploaded file has no code or
+  // name of its own, and this page's title names it by its shop: the same words, once the shops are read (never the
+  // `#<shop id>` stand-in for a beat first). Here, not in the page: only a loaded file mounts FileDetail, so the tab reads
+  // the section alone while the file loads, fails or is not found.
+  usePageTitle({ record: shops.data ? (shop?.name ?? `#${file.shopId}`) : undefined });
   const actors = useActors([file.createdByUserId]);
   const uploader = personName(actors.data?.get(file.createdByUserId.toString()), `#${file.createdByUserId}`);
   // When it was uploaded, in the app's language and in WIB — the full form, as a detail page keeps it

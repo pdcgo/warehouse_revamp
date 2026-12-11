@@ -45,7 +45,7 @@ func (s *Service) ShopeeWalletSync(
 	}
 
 	// 2 · THE FILE LINE, AND THE ORDERS — one read, one call.
-	fileLine, err := s.fileLineAt(ctx, msg.GetTeamId(), shop.ID)
+	fileLine, err := s.fileLineAt(ctx, shopeeDateLine, msg.GetTeamId(), shop.ID)
 	if err != nil {
 		return nil, dbError(err)
 	}
@@ -218,10 +218,30 @@ func walletRefs(txs []walletTransaction) []string {
 
 // walletPeriod is the first and last moment of the transactions — the row's period, as a file's own range is.
 func walletPeriod(txs []walletTransaction) (time.Time, time.Time) {
+	ats := make([]time.Time, 0, len(txs))
+	for _, tx := range txs {
+		ats = append(ats, tx.createdAt)
+	}
+
+	return momentPeriod(ats)
+}
+
+// periodOf is the first and last moment of the records — a TikTok sync's period, from its rows' funds.
+func periodOf(records []record) (time.Time, time.Time) {
+	ats := make([]time.Time, 0, len(records))
+	for i := range records {
+		ats = append(ats, records[i].occurredOn)
+	}
+
+	return momentPeriod(ats)
+}
+
+// momentPeriod is the first and last of the moments, in Jakarta — a sync's period, as a file's own range is.
+func momentPeriod(ats []time.Time) (time.Time, time.Time) {
 	var from, to time.Time
 
-	for i, tx := range txs {
-		at := tx.createdAt.In(san_excel_readers.WIB)
+	for i, moment := range ats {
+		at := moment.In(san_excel_readers.WIB)
 		if i == 0 || at.Before(from) {
 			from = at
 		}

@@ -158,12 +158,23 @@ export function useAccountOfShop(teamId: bigint, shopId: bigint) {
 
 /** Name lookup for ids a screen already holds — a transfer's other account. Archived ones resolve. */
 export function useFinancialAccountsByIds(teamId: bigint | undefined, accountIds: bigint[]) {
+  return useQuery({
+    ...financialAccountsByIdsQuery(teamId, accountIds),
+    enabled: teamId !== undefined && accountIds.some((id) => id > 0n),
+  });
+}
+
+/**
+ * The same read as an options object — the Analytic export names its file's rows through
+ * `queryClient.fetchQuery(financialAccountsByIdsQuery(teamId, ids))`, sharing this cache entry. ⚠ Not without a team
+ * or an id.
+ */
+export function financialAccountsByIdsQuery(teamId: bigint | undefined, accountIds: bigint[]) {
   const ids = [...new Set(accountIds.filter((id) => id > 0n))].sort();
 
-  return useQuery({
+  return {
     ...referenceQuery,
     queryKey: key.financialAccounts(teamId, { byIds: ids.map(String).join(",") }),
-    enabled: teamId !== undefined && ids.length > 0,
     queryFn: async () => {
       const res = await financialAccountClient.financialAccountByIds({
         teamId: teamId!,
@@ -173,7 +184,7 @@ export function useFinancialAccountsByIds(teamId: bigint | undefined, accountIds
 
       return accountsFromByIds(res);
     },
-  });
+  };
 }
 
 /** One account — the detail page's subject. Plain default: a different id is a different subject. */

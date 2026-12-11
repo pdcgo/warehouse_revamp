@@ -174,6 +174,23 @@ async function appList(token: string, teamId: string, q = "", limit = 200): Prom
 const namesOf = (items: Json[]) => items.map((a) => String(a.name));
 const appIn = (items: Json[], id: string) => items.find((a) => String(a.id) === id);
 
+// The built-in connector a migration makes (#365, the-mcp-is-a-built-in-app): kind CONNECTOR under the fixed key `mcp`,
+// *Agen AI (MCP)*, ticked Root · Selling · Warehouse — shown to those teams WITHOUT a version, first in every list.
+const isConnector = (app: Json) => app.kind === "APP_KIND_CONNECTOR";
+function theMcpLeads(items: Json[], who: string) {
+  const first = items[0] ?? {};
+  expect([first.key, first.kind, first.name], `${who}: the built-in Agen AI (MCP) leads the list`).toEqual([
+    "mcp",
+    "APP_KIND_CONNECTOR",
+    "Agen AI (MCP)",
+  ]);
+  expect(first.latestVersion, `${who}: the connector has no version`).toBeUndefined();
+  expect(num(first.versionCount)).toBe(0);
+  expect(items.filter(isConnector).map((a) => a.key)).toEqual(["mcp"]);
+  // every other app is an uploaded one: kind DOWNLOAD, no key
+  for (const app of items.filter((a) => !isConnector(a))) expect([app.kind, app.key ?? ""], `${app.name}'s kind`).toEqual(["APP_KIND_DOWNLOAD", ""]);
+}
+
 /** Root's own read of one app in the root team (every app is Root's to see there). */
 async function rootApp(id: string, q: string): Promise<Json | undefined> {
   return appIn((await appList(await root(), ROOT_TEAM, q)).items, id);
@@ -556,19 +573,24 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
       expect(e.latestVersion?.uploadedByName).toBe(ground.rootName);
       expect(e.latestVersion?.uploadedAtUnix).toBe(everyoneV.version.uploadedAtUnix);
 
-      // Every app the team lists, whoever made it: ticked Selling, with a version.
-      for (const app of (await appList(p.cs.token, ground.selling)).items) {
+      // Every app the team lists, whoever made it: ticked Selling — and each uploaded one with a version. The built-in
+      // Agen AI (MCP) leads the list WITHOUT one (#365, the-mcp-is-a-built-in-app).
+      const whole = (await appList(p.cs.token, ground.selling)).items;
+      theMcpLeads(whole, "a selling CS");
+      for (const app of whole) {
         expect(app.showTo, `${app.name}'s ticks`).toContain(SELLING);
-        expect(app.latestVersion, `${app.name}'s newest version`).toBeDefined();
+        if (!isConnector(app)) expect(app.latestVersion, `${app.name}'s newest version`).toBeDefined();
       }
     });
 
     await test.step("then: warehouse staff list only the Warehouse-ticked apps; a Selling-only app is NOT_FOUND", async () => {
       const { items } = await appList(p.staff.token, ground.warehouse, TOKEN);
       expect(namesOf(items)).toEqual([`Everyone Kit ${TOKEN}`, `Depot Kit ${TOKEN}`]);
-      for (const app of (await appList(p.staff.token, ground.warehouse)).items) {
+      const staffWhole = (await appList(p.staff.token, ground.warehouse)).items;
+      theMcpLeads(staffWhole, "warehouse staff");
+      for (const app of staffWhole) {
         expect(app.showTo, `${app.name}'s ticks`).toContain(WAREHOUSE);
-        expect(app.latestVersion, `${app.name}'s newest version`).toBeDefined();
+        if (!isConnector(app)) expect(app.latestVersion, `${app.name}'s newest version`).toBeDefined();
       }
 
       await refused(p.staff.token, `${APP}/AppVersionList`, { teamId: ground.warehouse, appId: seller, page: { page: 1, limit: 20 } }, "not_found", "AppVersionList(Seller Kit)");
@@ -591,17 +613,21 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
       expect(num(appIn(mine.items, draft)?.versionCount)).toBe(0);
       expect(num(mine.pageInfo.totalItems)).toBe(5);
       // Over Root's whole list: no app with a version comes before one without.
+      const rootWhole = (await appList(await root(), ROOT_TEAM)).items;
+      theMcpLeads(rootWhole, "Root");
       let versioned = false;
-      for (const app of (await appList(await root(), ROOT_TEAM)).items) {
+      for (const app of rootWhole) {
         if (app.latestVersion) versioned = true;
         else expect(versioned, `${app.name} (no version) after an app with one`).toBe(false);
       }
 
       const theirs = await appList(p.administrator.token, ROOT_TEAM, TOKEN);
       expect(namesOf(theirs.items)).toEqual([`Everyone Kit ${TOKEN}`, `Head Office Kit ${TOKEN}`]);
-      for (const app of (await appList(p.administrator.token, ROOT_TEAM)).items) {
+      const adminWhole = (await appList(p.administrator.token, ROOT_TEAM)).items;
+      theMcpLeads(adminWhole, "the root team's Administrator");
+      for (const app of adminWhole) {
         expect(app.showTo, `${app.name}'s ticks`).toContain(ROOT);
-        expect(app.latestVersion, `${app.name}'s newest version`).toBeDefined();
+        if (!isConnector(app)) expect(app.latestVersion, `${app.name}'s newest version`).toBeDefined();
       }
     });
 
@@ -730,6 +756,47 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
         expect((await fetched(links[i]!)).status, `version ${v.version}'s bytes`).toBe(404);
       }
       await refused(await root(), `${APP}/AppDelete`, { appId: app }, "not_found", "deleting it again");
+    });
+  });
+
+  // ── #365: the built-in connector ───────────────────────────────────────────────────────────────────────────────────
+  // the-mcp-is-a-built-in-app (owner A, 2026-12-11): Agen AI (MCP) is made by app_service's migration 00003 under the
+  // key `mcp` — never deleted, no version ever uploaded to it; Root may still edit it as any app (not changed here: other
+  // specs on the worker's database read it).
+
+  test("the built-in Agen AI (MCP) is never deleted and takes no version (#365)", async () => {
+    const mcp = (await appList(await root(), ROOT_TEAM)).items.find((a) => a.key === "mcp");
+    expect(mcp, "the MCP app on Root's list").toBeDefined();
+    const id = String(mcp!.id);
+
+    await test.step("then: AppDelete on it is FAILED_PRECONDITION and it stays", async () => {
+      await refused(await root(), `${APP}/AppDelete`, { appId: id }, "failed_precondition", "AppDelete(Agen AI (MCP))");
+      expect((await appList(await root(), ROOT_TEAM)).items.filter((a) => String(a.id) === id)).toHaveLength(1);
+    });
+
+    await test.step("then: a version uploaded to it is FAILED_PRECONDITION, the upload's document deleted, its history empty", async () => {
+      const doc = await appFile(zipOf(`mcp version ${SUFFIX}`));
+      await refused(await root(), `${APP}/AppVersionCreate`, { appId: id, version: "1.0", documentId: doc.id }, "failed_precondition", "AppVersionCreate(Agen AI (MCP))");
+      const gone = await rootLink(doc.id);
+      expect(gone.json.code, `the refused upload's document: ${JSON.stringify(gone.json)}`).toBe("not_found");
+      const history = await ok(await root(), `${APP}/AppVersionList`, { teamId: ROOT_TEAM, appId: id, page: { page: 1, limit: 20 } });
+      expect(history.items ?? []).toEqual([]);
+      const after = await rootApp(id, "Agen AI");
+      expect([after?.latestVersion, num(after?.versionCount)]).toEqual([undefined, 0]);
+    });
+
+    await test.step("then: a selling CS and warehouse staff read it with AppGet — its guide, no version", async () => {
+      for (const [who, token, team] of [
+        ["a selling CS", ground.people.cs.token, ground.selling],
+        ["warehouse staff", ground.people.staff.token, ground.warehouse],
+      ] as const) {
+        const got = await appGet(token, team, id);
+        expect(got.status, `${who}: ${JSON.stringify(got.json)}`).toBe(200);
+        const app = got.json.app as Json;
+        expect([app.key, app.kind, app.name], who).toEqual(["mcp", "APP_KIND_CONNECTOR", "Agen AI (MCP)"]);
+        expect(app.latestVersion, who).toBeUndefined();
+        expect(String(app.usage ?? "").length, `${who}: its Cara pakai`).toBeGreaterThan(0);
+      }
     });
   });
 

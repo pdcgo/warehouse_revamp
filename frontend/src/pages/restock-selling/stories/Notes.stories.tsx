@@ -6,6 +6,8 @@ import { restockWarehouseNoteForStory, restockWire } from "../../../../.storyboo
 import { restockWriteScenario } from "../../../../.storybook/restockWriteScenario";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { layerHears } from "../../../components/chrome/layerStory";
+import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { SELLING_META, loaded, menuOf } from "./kit";
@@ -29,6 +31,9 @@ async function openNotes(canvas: Awaited<ReturnType<typeof loaded>>, id: number)
   const dialog = await screen.findByTestId("restock-notes-dialog");
   await waitFor(() => expect(dialog).toBeVisible());
   await within(dialog).findByTestId("restock-note-timeline");
+  // Handed back once it holds the focus and hears a click outside — one clicked before is not heard, and the popup
+  // stays open whatever was typed (#382).
+  await layerHears(dialog);
 
   return dialog;
 }
@@ -54,8 +59,12 @@ export const NotesOpenFromTheRowAndAdd: Story = {
     const input = within(dialog).getByTestId("restock-note-add-input");
     await userEvent.type(input, "Urgent", { delay: 20 });
     await userEvent.click(dialog.parentElement!);
-    await new Promise((r) => setTimeout(r, 300));
+    // The click is judged a frame after it (zag's deferred outside check, reading `closeOnInteractOutside` then): wait
+    // those frames, so the refusal is read — not a moment the check has not run yet (#382; was a 300 ms sleep).
+    await menuHearsOutside();
     await expect(screen.getByTestId("restock-notes-dialog")).toBeVisible();
+    // Not closing either — a closing popup is still drawn while it fades.
+    await expect(screen.getByTestId("restock-notes-dialog")).toHaveAttribute("data-state", "open");
     await expect(input).toHaveValue("Urgent");
     // Typing hides nothing: Tutup stays the foot's one button.
     await expect(within(dialog).getByTestId("restock-notes-close")).toBeVisible();

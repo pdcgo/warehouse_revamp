@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
 import { expect, spyOn, userEvent, waitFor } from "storybook/test";
 
-import { routedPage } from "../../../../.storybook/pageStory";
+import { inTabTitleFrame, routedPage, tabTitleIs } from "../../../../.storybook/pageStory";
 import { productClient } from "../../../api/clients";
 import { ProductEditPage } from "../index";
 import { AtEditMinyak, loadedMinyak, PRODUCT_FORM_META, retype, routes } from "./kit";
@@ -20,10 +20,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Editing 700 — the gallery and every field filled from the record. */
+/** Editing 700 — the gallery and every field filled from the record. The tab reads the page's heading and the
+ * product's name (the-browser-tab-names-the-page-and-its-record). */
 export const Editing: Story = {
   name: "Editing",
   render: () => <AtEditMinyak />,
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loadedMinyak(canvasElement);
+    await tabTitleIs("Edit Product Minyak Goreng Sawit 2L — Satuan · PDC Warehouse");
+  },
 };
 
 // ── The read, once (#122) ───────────────────────────────────────────────────────────────────────

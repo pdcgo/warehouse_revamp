@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 
+import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { OrderDraftPushRequestSchema } from "../../gen/warehouse/selling/v1/order_draft_pb";
 import { EXTENSION_SOURCE } from "../platform";
 import type { ShopeeOrderLine, ShopeeOrderRead } from "./types";
@@ -15,6 +16,10 @@ import type { ShopeeOrderLine, ShopeeOrderRead } from "./types";
 // Draft and Update Draft — the same push — carry the parcel's tracking number OrderInfo read as `receipt_code`: the
 // first package with a number (`tracking`, in Shopee's order), trimmed. None — not shipped yet, or `get_package` did
 // not answer — leaves the field OUT, never "": the proto's presence rule then keeps the draft's resi as it is.
+//
+// THE MARKETPLACE (an-extension-draft-carries-its-marketplace, owner, 2026-12-11): every push says which marketplace's
+// tab the panel read the order on — SHOPEE or TIKTOK (`DraftTarget.marketplace`) — so the order form opened from the
+// draft starts with its Marketplace picked.
 
 export type DraftPush = MessageInitShape<typeof OrderDraftPushRequestSchema>;
 
@@ -24,6 +29,9 @@ export interface DraftTarget {
   shopId: bigint;
   warehouseId: bigint;
   shipmentChannelId: bigint;
+  /** THE PANEL'S MARKETPLACE — the tab it read the order on (an-extension-draft-carries-its-marketplace): SHOPEE on
+   *  Shopee, TIKTOK on TikTok Shop. Always sent, so the draft — and the order form opened from it — knows it. */
+  marketplace: Marketplace.SHOPEE | Marketplace.TIKTOK;
 }
 
 /** THE LABEL FILE (the-panel-uploads-the-label-file) — `OrderDraftPushRequest.receipt`, a message, so it has presence:
@@ -102,6 +110,8 @@ export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget, receipt?
     buyerUsername: read.buyerUsername?.trim() ?? "",
     platformTotal: read.platformTotal ?? 0,
     shipmentChannelId: target.shipmentChannelId,
+    // The tab's marketplace (an-extension-draft-carries-its-marketplace) — Kirim and Perbarui Draf alike, one push.
+    marketplace: target.marketplace,
     // Only when Shopee showed one: an absent field keeps the draft's resi (a re-send before shipping never wipes it).
     ...(receiptCode !== undefined ? { receiptCode } : {}),
     // The label file only when the panel hands one (SendCard's `receiptToSend`): absent keeps the draft's file.

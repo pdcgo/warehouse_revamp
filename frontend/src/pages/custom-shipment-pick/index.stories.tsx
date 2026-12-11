@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { PHONE, WAREHOUSE_META, clearToasts, moneySent, typeInto, warehouseAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 
@@ -46,12 +47,15 @@ const writes = () => customShipmentWrites().map((c) => ({ rpc: c.rpc, ...c.req }
 
 // A SAMPLE TO PICK: the team's note first (read before the walk), then the pick list — each line's racks as its take
 // drew them (StockPickLocations) — then the scans. No value anywhere, and the parcel says the warehouse pays the courier
-// and bills the team.
+// and bills the team. The browser tab names the parcel by its number, never the recipient
+// (the-browser-tab-names-the-page-and-its-record).
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
 
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");
+    await tabTitleIs("#801 · PDC Warehouse");
     await expect(canvas.getByTestId("custom-shipment-pick-note")).toHaveTextContent("Untuk video ulasan");
     await expect(canvas.getByTestId("custom-shipment-rack-74-41")).toHaveTextContent("A-01-1×3");
     await expect(canvas.queryByTestId("custom-shipment-value-74")).toBeNull();

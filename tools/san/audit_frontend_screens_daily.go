@@ -116,6 +116,13 @@ var auditDailyScreens = []auditScreenDef{
 		Role: "seller", Ready: auditMainReady, Rows: "#126", Phase: "P4",
 		Note: "No parcel seeded: the empty list's reads. " + auditNoRootID,
 	},
+	{
+		Name: "notifications", Page: "notifications", Route: "/notifications", Role: "seller", Rows: "#126",
+		Phase: "P4",
+		Note: "The selling team's Notifikasi (#353, notifications-open-from-a-menu-item-and-their-page), audited since " +
+			"#362: one item per accepted restock (30 — the seed waits for them), all unread for the owner; the page " +
+			"opens on its first 20.",
+	},
 
 	// ── the warehouse (its owner; the crew for the order queue) ─────────────────────────────────
 	{

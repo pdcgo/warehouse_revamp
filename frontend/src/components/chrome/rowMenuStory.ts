@@ -45,8 +45,10 @@ export async function openRowMenu(row: HTMLElement, menuTestId: string): Promise
   await userEvent.click(dots);
   const menu = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
   await waitFor(() => expect(menu).toBeVisible(), { timeout: 5000 });
-  // The menu takes the focus a beat after it shows — a key pressed before that goes to the page.
+  // The menu takes the focus a beat after it shows, and hears Esc a frame later still — a key pressed before goes to the
+  // page (openRowSheet).
   await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await menuHearsOutside();
 
   return { menu, x: Math.round(rect.right), y: Math.round(rect.bottom) };
 }
@@ -54,11 +56,18 @@ export async function openRowMenu(row: HTMLElement, menuTestId: string): Promise
 /** The old name, kept so the stories written for the right-click run on: it now pins "nothing of ours", then the ⋯. */
 export const rightClickRow = openRowMenu;
 
-/** Taps a phone block's ⋯ (or clicks a desktop row's) and waits for the sheet or menu it opens. */
+/**
+ * Taps a phone block's ⋯ (or clicks a desktop row's) and waits for the sheet or menu it opens — until it holds the focus
+ * and hears Esc and a click outside (menuHearsOutside). Handed back as soon as it was visible, a story's Esc went to the
+ * page before the menu took the focus or zag's dismissable layer armed (a frame later): on a loaded PC the frame comes
+ * late and the menu stays open for good — `expected <div data-scope="menu" …> to be null` (#378, #379).
+ */
 export async function openRowSheet(dots: HTMLElement, menuTestId: string): Promise<HTMLElement> {
   await userEvent.click(dots);
   const sheet = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
   await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+  await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await menuHearsOutside();
 
   return sheet;
 }
@@ -85,6 +94,7 @@ export const escapeFromItsField =
   (testId: string) =>
   async (dialog: HTMLElement): Promise<void> => {
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByTestId(testId)), { timeout: 3000 });
+    await menuHearsOutside();
     await userEvent.keyboard("{Escape}");
   };
 
@@ -144,6 +154,7 @@ export async function openMenuFrom(trigger: HTMLElement): Promise<HTMLElement> {
   );
   await waitFor(() => expect(menu).toBeVisible(), { timeout: 5000 });
   await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await menuHearsOutside();
 
   return menu;
 }
@@ -180,6 +191,8 @@ async function focusComesBack(dots: HTMLElement, opens: () => Promise<void>, wha
     );
     await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+    // The dialog hears Esc, a click on its backdrop or outside only once its own dismissable layer has armed.
+    await menuHearsOutside();
     if (close) await close(dialog);
     else await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(openDialog()).toBeNull(), { timeout: 3000 });

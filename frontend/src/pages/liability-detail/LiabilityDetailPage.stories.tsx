@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { LocationProbe, asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
 import { liabilityListCalls, liabilityPaymentScenario } from "../../../.storybook/liabilityScenario";
 import { toaster } from "../../components/feedback/Toaster";
@@ -149,10 +149,13 @@ export const EachTabReadsItsOwnServerPage: Story = {
   },
 };
 
-// The three things `team_balance_design.md` §Detail Pair Team Balance asks this page for.
+// The three things `team_balance_design.md` §Detail Pair Team Balance asks this page for. The browser tab names the
+// counterparty (the-browser-tab-names-the-page-and-its-record).
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await tabTitleIs("Toko Melati · PDC Warehouse");
 
     // 1. "Its show general summarize" — the pair's position, split into the two directions. Never a
     //    bare signed number: direction is words and separate figures.

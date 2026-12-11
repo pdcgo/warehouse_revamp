@@ -37,7 +37,8 @@ type perfWorld struct {
 }
 
 // perfSetup seeds 300 apps — ticks spread over the three types, every 30th with no version — and 20 versions each
-// (6 000 rows), in the test's transaction, then ANALYZEs both tables.
+// (6 000 rows), plus the built-in MCP connector every database holds (the-mcp-is-a-built-in-app: shown to all three
+// types with no version, first in every list), in the test's transaction, then ANALYZEs both tables.
 func perfSetup(t *testing.T) *perfWorld {
 	t.Helper()
 
@@ -58,6 +59,8 @@ func perfSetup(t *testing.T) *perfWorld {
 		`UPDATE apps SET (latest_version_id, latest_version_at) = (
 		     SELECT v.id, v.created_at FROM app_versions v WHERE v.app_id = apps.id ORDER BY v.created_at DESC, v.id DESC LIMIT 1),
 		   version_count = (SELECT count(*) FROM app_versions v WHERE v.app_id = apps.id)`,
+		`INSERT INTO apps (kind, key, name, description, show_root, show_selling, show_warehouse, usage, created_by_id)
+		 VALUES ('connector', 'mcp', 'Agen AI (MCP)', 'Hubungkan agen.', TRUE, TRUE, TRUE, 'Cara pakai', 0)`,
 		`ANALYZE apps`,
 		`ANALYZE app_versions`,
 	}
@@ -195,7 +198,12 @@ func TestPerf_AppReads(t *testing.T) {
 		}
 
 		if read.name == "AppList/selling" || read.name == "AppVersionList" {
-			explainLast(t, w, read.table)
+			plans := explainLast(t, w, read.table)
+
+			// The team list reads its own partial index — the connector inside it (the-mcp-is-a-built-in-app).
+			if read.name == "AppList/selling" && !strings.Contains(strings.Join(plans, "\n"), "apps_selling_list") {
+				t.Errorf("AppList/selling reads no apps_selling_list:\n%s", strings.Join(plans, "\n"))
+			}
 		}
 	}
 }

@@ -2,7 +2,7 @@
 //
 // Each function first checks the API is really there: a Storybook story, a vitest run or a page opened as a plain
 // tab has no extension context, and there each one answers "nothing" instead of throwing. `extensionPlatform` is an
-// exported OBJECT (not loose functions) so a story can spy on the Open action and see it called with the window.
+// exported OBJECT (not loose functions) so a story can spy on the Open action and see it called with the tab.
 //
 // ⚠ IMPORTS NOTHING: the SERVICE WORKER imports this file too (`extensionTabs`), and a service worker has no `window` —
 // src/api/apiBase.ts reads `window.localStorage` when the module loads, so anything reaching it (servers.ts — where
@@ -19,10 +19,40 @@ function extensionApi(): typeof chrome | undefined {
   return g.chrome?.sidePanel !== undefined && g.chrome.runtime?.id !== undefined ? g.chrome : undefined;
 }
 
-/** The active tab of the side panel's window: its id, and its address when the extension may read it. */
-export interface ActiveTab {
+/** The side panel's tab — the one the popup's Open was pressed on: its id, and its address when the extension may read
+ *  it (only the hosts in the manifest's host_permissions show theirs). */
+export interface PanelTab {
   id: number | undefined;
   url: string | undefined;
+}
+
+// THE PANEL BELONGS TO ITS TAB (the-side-panel-belongs-to-the-tab-it-was-opened-on, owner B, 2026-12-11): the popup's
+// Open turns the panel on for the tab it was pressed on ONLY (`sidePanel.setOptions({tabId, path, enabled: true})`),
+// the window-wide panel stays off (the service worker, entries/background/main.ts), so another tab shows none and
+// coming back shows it again. The panel learns WHICH tab is its own from its address: the tab rides in the path's
+// query, `sidepanel.html?tab=<id>`.
+
+/** The side panel's page — the manifest's side_panel.default_path. */
+export const SIDE_PANEL_PAGE = "sidepanel.html";
+
+/** The side panel's address for tab `tabId`: its page, the tab in the query. */
+export function panelPathFor(tabId: number): string {
+  return `${SIDE_PANEL_PAGE}?tab=${tabId}`;
+}
+
+/** The tab a side panel belongs to, read from its address's query (`?tab=<id>`, panelPathFor) — `undefined` when it
+ *  names none, or not as a whole non-negative number (a panel Chrome opened without our path). */
+export function panelTabOf(search: string): number | undefined {
+  const raw = new URLSearchParams(search).get("tab");
+
+  return raw !== null && /^\d+$/.test(raw) ? Number(raw) : undefined;
+}
+
+/** This page's own tab when it is the side panel (its address names one), else `undefined`. */
+function ownPanelTab(): number | undefined {
+  const where = (globalThis as { location?: { search?: string } }).location;
+
+  return panelTabOf(where?.search ?? "");
 }
 
 export const extensionPlatform = {
@@ -31,32 +61,51 @@ export const extensionPlatform = {
     return extensionApi() !== undefined;
   },
 
-  /** The browser window this popup belongs to — read when the popup opens, so the Open click needs no `await`. */
-  async currentWindowId(): Promise<number | undefined> {
+  /** The tab this popup was opened on — the active tab of its window — read when the popup opens, so the Open click
+   *  needs no `await`. */
+  async currentTabId(): Promise<number | undefined> {
     const api = extensionApi();
 
     if (!api) {
       return undefined;
     }
 
-    const win = await api.windows.getCurrent();
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
 
-    return win.id;
+    return tab?.id;
   },
 
   /**
-   * Opens the side panel in that window. ⚠ CALL IT STRAIGHT FROM THE CLICK HANDLER: Chrome allows `sidePanel.open`
-   * only on a user gesture, and an `await` before it ends the gesture. The promise is returned so the popup closes
-   * itself AFTER Chrome took the call.
+   * Opens the side panel on that TAB only: turns it on for the tab, its address naming the tab (`panelPathFor`), and
+   * opens it — both called at once, in that order (Chrome takes them in order). ⚠ CALL IT STRAIGHT FROM THE CLICK
+   * HANDLER: Chrome allows `sidePanel.open` only on a user gesture, and an `await` before it ends the gesture. The
+   * promise is returned so the popup closes itself AFTER Chrome took both calls.
    */
-  openSidePanel(windowId: number | undefined): Promise<void> {
+  openSidePanel(tabId: number | undefined): Promise<void> {
     const api = extensionApi();
 
-    if (!api || windowId === undefined) {
+    if (!api || tabId === undefined) {
       return Promise.resolve();
     }
 
-    return api.sidePanel.open({ windowId });
+    const turnedOn = api.sidePanel.setOptions({ tabId, path: panelPathFor(tabId), enabled: true });
+    const opened = api.sidePanel.open({ tabId });
+
+    return Promise.all([turnedOn, opened]).then(() => undefined);
+  },
+
+  /**
+   * Turns the WINDOW-WIDE panel off — the manifest's default_path is never a panel of its own: a tab shows the panel
+   * only once Open turned it on there. The service worker calls it at install and at each browser start.
+   */
+  turnOffWindowPanel(): Promise<void> {
+    const api = extensionApi();
+
+    if (!api) {
+      return Promise.resolve();
+    }
+
+    return api.sidePanel.setOptions({ enabled: false });
   },
 
   /** Closes the popup (a popup is a window of its own). */
@@ -91,54 +140,61 @@ export const extensionPlatform = {
   },
 
   /**
-   * Follows the address of the active tab in THIS window — the side panel's window — and calls `onUrl` with it now
-   * and on every switch or navigation. `undefined` when the tab is on a site the extension may not read (only the
-   * hosts in the manifest's host_permissions show their address). Returns the unsubscribe.
+   * Follows the address of the panel's OWN tab (its address names it — `panelPathFor`) and calls `onUrl` with it now
+   * and each time that tab loads another page. `undefined` while the tab is on a site the extension may not read (only
+   * the hosts in the manifest's host_permissions show their address). Returns the unsubscribe.
    */
-  watchActiveTabUrl(onUrl: (url: string | undefined) => void): () => void {
-    return extensionPlatform.watchActiveTab((tab) => onUrl(tab?.url));
+  watchPanelTabUrl(onUrl: (url: string | undefined) => void): () => void {
+    return extensionPlatform.watchPanelTab((tab) => onUrl(tab?.url));
   },
 
   /**
-   * `watchActiveTabUrl` with the tab's id beside its address — `undefined` when the window has no tab (or outside the
-   * extension). The Penyelesaian tab follows a wallet page by its id (walletFilter/follow.tsx). Returns the unsubscribe.
+   * `watchPanelTabUrl` with the tab's id beside its address — `undefined` when this page names no tab (or outside the
+   * extension). Only ITS tab counts: another tab coming to the front changes nothing (that tab shows no panel), and
+   * this tab moving to another page — another site too — is followed, so the panel reads the new page. The Penyelesaian
+   * tab follows a wallet page by its id (walletFilter/follow.tsx). Returns the unsubscribe.
    */
-  watchActiveTab(onTab: (tab: ActiveTab | undefined) => void): () => void {
+  watchPanelTab(onTab: (tab: PanelTab | undefined) => void, tabId: number | undefined = ownPanelTab()): () => void {
     const api = extensionApi();
 
-    if (!api) {
+    if (!api || tabId === undefined) {
       onTab(undefined);
 
       return () => {};
     }
 
-    let windowId: number | undefined;
-
-    const read = () => {
-      void api.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-        const tab = tabs[0];
-        windowId = tab?.windowId;
-        onTab(tab === undefined ? undefined : { id: tab.id, url: tab.url });
-      });
-    };
-
-    const onActivated = (info: { windowId: number }) => {
-      if (windowId === undefined || info.windowId === windowId) {
-        read();
-      }
-    };
-    const onUpdated = (tabId: number, change: chrome.tabs.TabChangeInfo, tab: chrome.tabs.Tab) => {
-      if (tab.active && (windowId === undefined || tab.windowId === windowId) && change.url !== undefined) {
-        onTab({ id: tabId, url: change.url });
+    let live = true;
+    // The address last told — a change that leaves it as it was (a title, a status) tells nothing.
+    let told: { url: string | undefined } | undefined;
+    const tell = (url: string | undefined) => {
+      if (live && (told === undefined || told.url !== url)) {
+        told = { url };
+        onTab({ id: tabId, url });
       }
     };
 
-    read();
-    api.tabs.onActivated.addListener(onActivated);
+    // The tab now — unless a move already told a newer address while this was on its way.
+    void api.tabs.get(tabId).then(
+      (tab) => {
+        if (told === undefined) tell(tab.url);
+      },
+      () => {
+        if (told === undefined) tell(undefined);
+      },
+    );
+
+    // A move of its tab: the new address (`url` — given only for a site the extension may read), or, loading a site it
+    // may not read, none (`status` changes, `tab.url` left out).
+    const onUpdated = (id: number, change: chrome.tabs.TabChangeInfo, tab: chrome.tabs.Tab) => {
+      if (id === tabId && (change.url !== undefined || change.status !== undefined)) {
+        tell(change.url ?? tab.url);
+      }
+    };
+
     api.tabs.onUpdated.addListener(onUpdated);
 
     return () => {
-      api.tabs.onActivated.removeListener(onActivated);
+      live = false;
       api.tabs.onUpdated.removeListener(onUpdated);
     };
   },

@@ -5,7 +5,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-11
 
-- `selling:all` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 12)
+- `selling:all` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 8, ⬜ 4)
 - `selling:all` wants to restock · [call API `RestockRequestService/RestockRequestCreate`](inventory/restock.md#create) (18 thens: ✅ 18)
 - `warehouse:all` wants to receive a restock · [mark arrived restock](inventory/restock.md#receive) (2 thens: ✅ 2)
 - `warehouse:all` wants to receive a restock · [call API `RestockRequestService/RestockRequestArrive`](inventory/restock.md#receive) (6 thens: ✅ 4, ⬜ 2)
@@ -107,7 +107,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` · `selling:admin` wants to undo a wrong shop entry · [reverse shop entry](settlement/shop_entry.md) (3 thens: ✅ 3)
 - `selling:owner` · `selling:admin` wants to undo a wrong shop entry · [call API `SettlementWriteService/SettlementPost`](settlement/shop_entry.md) (3 thens: ✅ 3)
 - `selling:owner` · `selling:admin` wants to record a cost · [record expense](financial_account/expense.md#record) (3 thens: ✅ 3)
-- `selling:owner` · `selling:admin` wants to record a cost · [call API `ExpenseService/ExpenseCreate`](financial_account/expense.md#record) (59 thens: ✅ 58, ⬜ 1)
+- `selling:owner` · `selling:admin` wants to record a cost · [call API `ExpenseService/ExpenseCreate`](financial_account/expense.md#record) (59 thens: ✅ 57, ⬜ 2)
 - `selling:owner` · `selling:admin` wants to correct a cost · [adjust expense](financial_account/expense.md#adjust-and-cancel) (1 then: ✅ 1)
 - `selling:owner` · `selling:admin` wants to correct a cost · [call API `ExpenseService/ExpenseAdjust`](financial_account/expense.md#adjust-and-cancel) (9 thens: ✅ 9)
 - `selling:owner` · `selling:admin` wants to take back a cost · [cancel expense](financial_account/expense.md#adjust-and-cancel) (1 then: ✅ 1)
@@ -184,15 +184,15 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-21
 
-- `selling:all` · `warehouse:all` wants to know where the money is · [open menu `Accounts ▸ Accounts`](financial_account/account.md#account-list) (30 thens: ✅ 30)
+- `selling:all` · `warehouse:all` wants to know where the money is · [open menu `Accounts ▸ Accounts`](financial_account/account.md#account-list) (30 thens: ✅ 25, ⬜ 5)
 - `selling:owner` wants to add an account · [open menu `Accounts ▸ Accounts` · action: `New Account`](financial_account/account.md#create-account) (3 thens: ✅ 3)
 - `selling:owner` wants to fix an account's details · [open menu `Accounts ▸ Accounts` · action: `Edit`](financial_account/account.md#account-actions) (1 then: ✅ 1)
 - `selling:owner` wants to close an account · [open menu `Accounts ▸ Accounts` · action: `Archive`](financial_account/account.md#account-actions) (2 thens: ✅ 2)
 - `selling:owner` wants to use a closed account again · [open menu `Accounts ▸ Accounts` · action: `Restore`](financial_account/account.md#account-actions) (1 then: ✅ 1)
-- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Mark Operational`](financial_account/account.md#account-actions) (2 thens: ✅ 2)
+- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Mark Operational`](financial_account/account.md#account-actions) (2 thens: ⬜ 2)
 - `selling:owner` wants to name where a withdrawal landed · [open menu `Accounts ▸ Accounts` · action: `Set Account`](financial_account/account.md#account-actions) (4 thens: ✅ 4)
 - `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Accounts ▸ Accounts` · action: `Point a Shop`](financial_account/account.md#account-actions) (3 thens: ✅ 3)
-- `selling:cs` wants to add an account · [open menu `Accounts ▸ Accounts`](financial_account/account.md#create-account) (30 thens: ✅ 30)
+- `selling:cs` wants to add an account · [open menu `Accounts ▸ Accounts`](financial_account/account.md#create-account) (30 thens: ✅ 25, ⬜ 5)
 - `selling:owner` wants to read an account's rows · [open menu `Accounts ▸ Accounts` · action: open `Account 1`](financial_account/account.md#account-detail) (4 thens: ✅ 4)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [transfer](financial_account/transfer.md) (7 thens: ✅ 7)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [call API `FinancialAccountService/FinancialAccountTransfer`](financial_account/transfer.md) (6 thens: ✅ 6)
@@ -232,7 +232,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-24
 
-- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Unmark Operational`](financial_account/account.md#account-actions) (2 thens: ✅ 2)
+- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Unmark Operational`](financial_account/account.md#account-actions) (2 thens: ⬜ 2)
 - `selling:all` wants to move stock to another warehouse · [create transfer](inventory/warehouse_transfer.md#create) (3 thens: ✅ 3)
 - `selling:all` wants to move stock to another warehouse · [call API `WarehouseTransferService/WarehouseTransferCreate`](inventory/warehouse_transfer.md#create) (9 thens: ✅ 9)
 - `selling:all` wants to record the shipping cost · [edit transfer cost](inventory/warehouse_transfer.md#create) (2 thens: ✅ 2)
@@ -333,8 +333,8 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `root:administrator` wants to change a selling team's code · [call API `TeamService/TeamDetail`](teams/team_code.md#edit) (1 then: ✅ 1)
 - `warehouse:all` wants to reprint changed product codes · [reprint product code](teams/team_code.md#reprint) (2 thens: ✅ 2)
 - `warehouse:all` wants to reprint changed product codes · [call API `InventoryService/ProductReprintRecord`](teams/team_code.md#reprint) (4 thens: ✅ 4)
-- `selling:owner` · `selling:admin` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 12)
-- `selling:cs` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 12)
+- `selling:owner` · `selling:admin` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 8, ⬜ 4)
+- `selling:cs` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 8, ⬜ 4)
 - `warehouse:owner` · `warehouse:admin` wants to set their hours · [open menu `Settings`](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
 - `warehouse:owner` · `warehouse:admin` wants to set their hours · [set receiving hours](teams/warehouse_hours.md#set-up) (3 thens: ✅ 3)
 - `warehouse:owner` · `warehouse:admin` wants to set their hours · [call API `WarehouseInfoService/WarehouseInfoUpdate`](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)

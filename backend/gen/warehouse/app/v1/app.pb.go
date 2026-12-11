@@ -25,6 +25,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// AppKind is what an app is (the-mcp-is-a-built-in-app).
+type AppKind int32
+
+const (
+	AppKind_APP_KIND_UNSPECIFIED AppKind = 0
+	// Root's uploaded app: its versions are files, downloaded with Unduh. Every app AppCreate makes.
+	AppKind_APP_KIND_DOWNLOAD AppKind = 1
+	// A built-in connector, made by a migration under a fixed key: no file and no versions; shown to its team types
+	// although it has no version; never deleted, and no version is ever uploaded to it.
+	AppKind_APP_KIND_CONNECTOR AppKind = 2
+)
+
+// Enum value maps for AppKind.
+var (
+	AppKind_name = map[int32]string{
+		0: "APP_KIND_UNSPECIFIED",
+		1: "APP_KIND_DOWNLOAD",
+		2: "APP_KIND_CONNECTOR",
+	}
+	AppKind_value = map[string]int32{
+		"APP_KIND_UNSPECIFIED": 0,
+		"APP_KIND_DOWNLOAD":    1,
+		"APP_KIND_CONNECTOR":   2,
+	}
+)
+
+func (x AppKind) Enum() *AppKind {
+	p := new(AppKind)
+	*p = x
+	return p
+}
+
+func (x AppKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AppKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_app_v1_app_proto_enumTypes[0].Descriptor()
+}
+
+func (AppKind) Type() protoreflect.EnumType {
+	return &file_warehouse_app_v1_app_proto_enumTypes[0]
+}
+
+func (x AppKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AppKind.Descriptor instead.
+func (AppKind) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_app_v1_app_proto_rawDescGZIP(), []int{0}
+}
+
 // AppVersion is one uploaded version of an app — never edited; a fix is a new upload.
 type AppVersion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -147,7 +200,7 @@ type App struct {
 	// The team types it is shown to — TEAM_TYPE_ROOT, TEAM_TYPE_SELLING, TEAM_TYPE_WAREHOUSE, in that order; at least one.
 	ShowTo []v1.TeamType `protobuf:"varint,4,rep,packed,name=show_to,json=showTo,proto3,enum=warehouse.team.v1.TeamType" json:"show_to,omitempty"`
 	// The NEWEST version (the first row of its history). Unset = none yet — only Root in the root team ever sees such an
-	// app.
+	// app, unless it is a connector, which never has one.
 	LatestVersion *AppVersion `protobuf:"bytes,5,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
 	VersionCount  uint32      `protobuf:"varint,6,opt,name=version_count,json=versionCount,proto3" json:"version_count,omitempty"`
 	CreatedAtUnix int64       `protobuf:"varint,7,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
@@ -155,7 +208,11 @@ type App struct {
 	IconUrl string `protobuf:"bytes,8,opt,name=icon_url,json=iconUrl,proto3" json:"icon_url,omitempty"`
 	// Cara pakai — how to use it, in Markdown (≤ 5000), stored as typed; "" = none (no guide block). FILLED ONLY BY AppGet:
 	// AppList — and the writes' answers — always leave it "", so a page of apps never carries the guides.
-	Usage         string `protobuf:"bytes,9,opt,name=usage,proto3" json:"usage,omitempty"`
+	Usage string `protobuf:"bytes,9,opt,name=usage,proto3" json:"usage,omitempty"`
+	// DOWNLOAD (Root's uploaded app) or CONNECTOR (built in).
+	Kind AppKind `protobuf:"varint,10,opt,name=kind,proto3,enum=warehouse.app.v1.AppKind" json:"kind,omitempty"`
+	// A built-in connector's fixed key — `mcp` for Agen AI (MCP) — which the screens find it by; "" for an uploaded app.
+	Key           string `protobuf:"bytes,11,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -253,8 +310,22 @@ func (x *App) GetUsage() string {
 	return ""
 }
 
-// AppList pages the apps the scoped team sees, newest version first — an app with no version (Root's view only) first
-// of all — then the newest created.
+func (x *App) GetKind() AppKind {
+	if x != nil {
+		return x.Kind
+	}
+	return AppKind_APP_KIND_UNSPECIFIED
+}
+
+func (x *App) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+// AppList pages the apps the scoped team sees: the built-in connectors first, then newest version first — an app with
+// no version (Root's view only) first of those — then the newest created.
 type AppListRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -369,9 +440,10 @@ func (x *AppListResponse) GetPageInfo() *v11.PageInfo {
 }
 
 // AppGet reads ONE app for its detail page — the list's row (icon, newest version, count) plus its Cara pakai (`usage`).
-// Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an app with no
-// version Root-in-the-root-team's alone); a monitor is refused as AppList refuses it. NOT_FOUND when the app is not shown
-// to the caller — never PERMISSION_DENIED, so a hidden app's existence does not leak.
+// Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an uploaded
+// app with no version Root-in-the-root-team's alone, a connector its ticked types'); a monitor is refused as AppList
+// refuses it. NOT_FOUND when the app is not shown to the caller — never PERMISSION_DENIED, so a hidden app's existence
+// does not leak.
 type AppGetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -687,8 +759,9 @@ func (x *AppVersionDownloadUrlResponse) GetExpiresAtUnix() int64 {
 	return 0
 }
 
-// AppCreate publishes an app with no version yet. ALREADY_EXISTS when the name is taken, whatever the case, or when the
-// icon is already another app's. INVALID_ARGUMENT when icon_document_id is not a confirmed APP_ICON — nothing is written.
+// AppCreate publishes an app with no version yet — always a DOWNLOAD app (a connector is made only by a migration).
+// ALREADY_EXISTS when the name is taken, whatever the case, or when the icon is already another app's. INVALID_ARGUMENT
+// when icon_document_id is not a confirmed APP_ICON — nothing is written.
 type AppCreateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Trimmed server-side; INVALID_ARGUMENT when nothing is left.
@@ -815,8 +888,9 @@ func (x *AppCreateResponse) GetApp() *App {
 	return nil
 }
 
-// AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate. NOT_FOUND for
-// an unknown app; ALREADY_EXISTS when another app holds the name or the icon. A tick taken off holds from the next read.
+// AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate, a connector
+// included (its kind and key never change). NOT_FOUND for an unknown app; ALREADY_EXISTS when another app holds the name
+// or the icon. A tick taken off holds from the next read.
 //
 // THE ICON, three ways: neither icon_document_id nor remove_icon = KEEP it; icon_document_id = REPLACE it (a confirmed
 // APP_ICON, else INVALID_ARGUMENT and nothing written; the app's own icon again = keep); remove_icon = TAKE IT OFF. Both
@@ -959,7 +1033,8 @@ func (x *AppUpdateResponse) GetApp() *App {
 	return nil
 }
 
-// AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app.
+// AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app;
+// FAILED_PRECONDITION for a built-in connector, which every database keeps — nothing is deleted.
 type AppDeleteRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         uint64                 `protobuf:"varint,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -1041,9 +1116,10 @@ func (*AppDeleteResponse) Descriptor() ([]byte, []int) {
 }
 
 // AppVersionCreate records a version of an app from a file Root has uploaded and confirmed. INVALID_ARGUMENT when the
-// document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; ALREADY_EXISTS when the app
-// already has the version text (whatever the case) or another version holds the file. A refused create deletes its
-// uploaded file unless a version holds it, so a refusal leaves no orphan in storage.
+// document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; FAILED_PRECONDITION for a built-in
+// connector, which takes no version; ALREADY_EXISTS when the app already has the version text (whatever the case) or
+// another version holds the file. A refused create deletes its uploaded file unless a version holds it, so a refusal
+// leaves no orphan in storage.
 type AppVersionCreateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	AppId uint64                 `protobuf:"varint,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -1159,7 +1235,8 @@ func (x *AppVersionCreateResponse) GetVersion() *AppVersion {
 }
 
 // AppVersionDelete deletes a version — the newest included, the one before it becomes the newest — and its file.
-// NOT_FOUND for an unknown version.
+// NOT_FOUND for an unknown version; FAILED_PRECONDITION for a version row of a built-in connector (which the service never
+// makes) — nothing is deleted.
 type AppVersionDeleteRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	VersionId     uint64                 `protobuf:"varint,1,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
@@ -1256,7 +1333,7 @@ const file_warehouse_app_v1_app_proto_rawDesc = "" +
 	"size_bytes\x18\x06 \x01(\x03R\tsizeBytes\x12-\n" +
 	"\x13uploaded_by_user_id\x18\a \x01(\x04R\x10uploadedByUserId\x12(\n" +
 	"\x10uploaded_by_name\x18\b \x01(\tR\x0euploadedByName\x12(\n" +
-	"\x10uploaded_at_unix\x18\t \x01(\x03R\x0euploadedAtUnix\"\xc4\x02\n" +
+	"\x10uploaded_at_unix\x18\t \x01(\x03R\x0euploadedAtUnix\"\x85\x03\n" +
 	"\x03App\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1266,7 +1343,10 @@ const file_warehouse_app_v1_app_proto_rawDesc = "" +
 	"\rversion_count\x18\x06 \x01(\rR\fversionCount\x12&\n" +
 	"\x0fcreated_at_unix\x18\a \x01(\x03R\rcreatedAtUnix\x12\x19\n" +
 	"\bicon_url\x18\b \x01(\tR\aiconUrl\x12\x14\n" +
-	"\x05usage\x18\t \x01(\tR\x05usage\"\xa0\x01\n" +
+	"\x05usage\x18\t \x01(\tR\x05usage\x12-\n" +
+	"\x04kind\x18\n" +
+	" \x01(\x0e2\x19.warehouse.app.v1.AppKindR\x04kind\x12\x10\n" +
+	"\x03key\x18\v \x01(\tR\x03key\"\xa0\x01\n" +
 	"\x0eAppListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\x15\n" +
 	"\x01q\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18PR\x01q\x12A\n" +
@@ -1341,7 +1421,11 @@ const file_warehouse_app_v1_app_proto_rawDesc = "" +
 	"\n" +
 	"version_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\tversionId:\a\x92\xb5\x18\x03\n" +
 	"\x01\x01\"\x1a\n" +
-	"\x18AppVersionDeleteResponse2\xf4\x06\n" +
+	"\x18AppVersionDeleteResponse*R\n" +
+	"\aAppKind\x12\x18\n" +
+	"\x14APP_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11APP_KIND_DOWNLOAD\x10\x01\x12\x16\n" +
+	"\x12APP_KIND_CONNECTOR\x10\x022\xf4\x06\n" +
 	"\n" +
 	"AppService\x12S\n" +
 	"\aAppList\x12 .warehouse.app.v1.AppListRequest\x1a!.warehouse.app.v1.AppListResponse\"\x03\x90\x02\x01\x12P\n" +
@@ -1366,70 +1450,73 @@ func file_warehouse_app_v1_app_proto_rawDescGZIP() []byte {
 	return file_warehouse_app_v1_app_proto_rawDescData
 }
 
+var file_warehouse_app_v1_app_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_warehouse_app_v1_app_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_warehouse_app_v1_app_proto_goTypes = []any{
-	(*AppVersion)(nil),                    // 0: warehouse.app.v1.AppVersion
-	(*App)(nil),                           // 1: warehouse.app.v1.App
-	(*AppListRequest)(nil),                // 2: warehouse.app.v1.AppListRequest
-	(*AppListResponse)(nil),               // 3: warehouse.app.v1.AppListResponse
-	(*AppGetRequest)(nil),                 // 4: warehouse.app.v1.AppGetRequest
-	(*AppGetResponse)(nil),                // 5: warehouse.app.v1.AppGetResponse
-	(*AppVersionListRequest)(nil),         // 6: warehouse.app.v1.AppVersionListRequest
-	(*AppVersionListResponse)(nil),        // 7: warehouse.app.v1.AppVersionListResponse
-	(*AppVersionDownloadUrlRequest)(nil),  // 8: warehouse.app.v1.AppVersionDownloadUrlRequest
-	(*AppVersionDownloadUrlResponse)(nil), // 9: warehouse.app.v1.AppVersionDownloadUrlResponse
-	(*AppCreateRequest)(nil),              // 10: warehouse.app.v1.AppCreateRequest
-	(*AppCreateResponse)(nil),             // 11: warehouse.app.v1.AppCreateResponse
-	(*AppUpdateRequest)(nil),              // 12: warehouse.app.v1.AppUpdateRequest
-	(*AppUpdateResponse)(nil),             // 13: warehouse.app.v1.AppUpdateResponse
-	(*AppDeleteRequest)(nil),              // 14: warehouse.app.v1.AppDeleteRequest
-	(*AppDeleteResponse)(nil),             // 15: warehouse.app.v1.AppDeleteResponse
-	(*AppVersionCreateRequest)(nil),       // 16: warehouse.app.v1.AppVersionCreateRequest
-	(*AppVersionCreateResponse)(nil),      // 17: warehouse.app.v1.AppVersionCreateResponse
-	(*AppVersionDeleteRequest)(nil),       // 18: warehouse.app.v1.AppVersionDeleteRequest
-	(*AppVersionDeleteResponse)(nil),      // 19: warehouse.app.v1.AppVersionDeleteResponse
-	(v1.TeamType)(0),                      // 20: warehouse.team.v1.TeamType
-	(*v11.CommonPagination)(nil),          // 21: warehouse.common.v1.CommonPagination
-	(*v11.PageInfo)(nil),                  // 22: warehouse.common.v1.PageInfo
+	(AppKind)(0),                          // 0: warehouse.app.v1.AppKind
+	(*AppVersion)(nil),                    // 1: warehouse.app.v1.AppVersion
+	(*App)(nil),                           // 2: warehouse.app.v1.App
+	(*AppListRequest)(nil),                // 3: warehouse.app.v1.AppListRequest
+	(*AppListResponse)(nil),               // 4: warehouse.app.v1.AppListResponse
+	(*AppGetRequest)(nil),                 // 5: warehouse.app.v1.AppGetRequest
+	(*AppGetResponse)(nil),                // 6: warehouse.app.v1.AppGetResponse
+	(*AppVersionListRequest)(nil),         // 7: warehouse.app.v1.AppVersionListRequest
+	(*AppVersionListResponse)(nil),        // 8: warehouse.app.v1.AppVersionListResponse
+	(*AppVersionDownloadUrlRequest)(nil),  // 9: warehouse.app.v1.AppVersionDownloadUrlRequest
+	(*AppVersionDownloadUrlResponse)(nil), // 10: warehouse.app.v1.AppVersionDownloadUrlResponse
+	(*AppCreateRequest)(nil),              // 11: warehouse.app.v1.AppCreateRequest
+	(*AppCreateResponse)(nil),             // 12: warehouse.app.v1.AppCreateResponse
+	(*AppUpdateRequest)(nil),              // 13: warehouse.app.v1.AppUpdateRequest
+	(*AppUpdateResponse)(nil),             // 14: warehouse.app.v1.AppUpdateResponse
+	(*AppDeleteRequest)(nil),              // 15: warehouse.app.v1.AppDeleteRequest
+	(*AppDeleteResponse)(nil),             // 16: warehouse.app.v1.AppDeleteResponse
+	(*AppVersionCreateRequest)(nil),       // 17: warehouse.app.v1.AppVersionCreateRequest
+	(*AppVersionCreateResponse)(nil),      // 18: warehouse.app.v1.AppVersionCreateResponse
+	(*AppVersionDeleteRequest)(nil),       // 19: warehouse.app.v1.AppVersionDeleteRequest
+	(*AppVersionDeleteResponse)(nil),      // 20: warehouse.app.v1.AppVersionDeleteResponse
+	(v1.TeamType)(0),                      // 21: warehouse.team.v1.TeamType
+	(*v11.CommonPagination)(nil),          // 22: warehouse.common.v1.CommonPagination
+	(*v11.PageInfo)(nil),                  // 23: warehouse.common.v1.PageInfo
 }
 var file_warehouse_app_v1_app_proto_depIdxs = []int32{
-	20, // 0: warehouse.app.v1.App.show_to:type_name -> warehouse.team.v1.TeamType
-	0,  // 1: warehouse.app.v1.App.latest_version:type_name -> warehouse.app.v1.AppVersion
-	21, // 2: warehouse.app.v1.AppListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	1,  // 3: warehouse.app.v1.AppListResponse.items:type_name -> warehouse.app.v1.App
-	22, // 4: warehouse.app.v1.AppListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	1,  // 5: warehouse.app.v1.AppGetResponse.app:type_name -> warehouse.app.v1.App
-	21, // 6: warehouse.app.v1.AppVersionListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	0,  // 7: warehouse.app.v1.AppVersionListResponse.items:type_name -> warehouse.app.v1.AppVersion
-	22, // 8: warehouse.app.v1.AppVersionListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	20, // 9: warehouse.app.v1.AppCreateRequest.show_to:type_name -> warehouse.team.v1.TeamType
-	1,  // 10: warehouse.app.v1.AppCreateResponse.app:type_name -> warehouse.app.v1.App
-	20, // 11: warehouse.app.v1.AppUpdateRequest.show_to:type_name -> warehouse.team.v1.TeamType
-	1,  // 12: warehouse.app.v1.AppUpdateResponse.app:type_name -> warehouse.app.v1.App
-	0,  // 13: warehouse.app.v1.AppVersionCreateResponse.version:type_name -> warehouse.app.v1.AppVersion
-	2,  // 14: warehouse.app.v1.AppService.AppList:input_type -> warehouse.app.v1.AppListRequest
-	4,  // 15: warehouse.app.v1.AppService.AppGet:input_type -> warehouse.app.v1.AppGetRequest
-	10, // 16: warehouse.app.v1.AppService.AppCreate:input_type -> warehouse.app.v1.AppCreateRequest
-	12, // 17: warehouse.app.v1.AppService.AppUpdate:input_type -> warehouse.app.v1.AppUpdateRequest
-	14, // 18: warehouse.app.v1.AppService.AppDelete:input_type -> warehouse.app.v1.AppDeleteRequest
-	6,  // 19: warehouse.app.v1.AppService.AppVersionList:input_type -> warehouse.app.v1.AppVersionListRequest
-	16, // 20: warehouse.app.v1.AppService.AppVersionCreate:input_type -> warehouse.app.v1.AppVersionCreateRequest
-	18, // 21: warehouse.app.v1.AppService.AppVersionDelete:input_type -> warehouse.app.v1.AppVersionDeleteRequest
-	8,  // 22: warehouse.app.v1.AppService.AppVersionDownloadUrl:input_type -> warehouse.app.v1.AppVersionDownloadUrlRequest
-	3,  // 23: warehouse.app.v1.AppService.AppList:output_type -> warehouse.app.v1.AppListResponse
-	5,  // 24: warehouse.app.v1.AppService.AppGet:output_type -> warehouse.app.v1.AppGetResponse
-	11, // 25: warehouse.app.v1.AppService.AppCreate:output_type -> warehouse.app.v1.AppCreateResponse
-	13, // 26: warehouse.app.v1.AppService.AppUpdate:output_type -> warehouse.app.v1.AppUpdateResponse
-	15, // 27: warehouse.app.v1.AppService.AppDelete:output_type -> warehouse.app.v1.AppDeleteResponse
-	7,  // 28: warehouse.app.v1.AppService.AppVersionList:output_type -> warehouse.app.v1.AppVersionListResponse
-	17, // 29: warehouse.app.v1.AppService.AppVersionCreate:output_type -> warehouse.app.v1.AppVersionCreateResponse
-	19, // 30: warehouse.app.v1.AppService.AppVersionDelete:output_type -> warehouse.app.v1.AppVersionDeleteResponse
-	9,  // 31: warehouse.app.v1.AppService.AppVersionDownloadUrl:output_type -> warehouse.app.v1.AppVersionDownloadUrlResponse
-	23, // [23:32] is the sub-list for method output_type
-	14, // [14:23] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	21, // 0: warehouse.app.v1.App.show_to:type_name -> warehouse.team.v1.TeamType
+	1,  // 1: warehouse.app.v1.App.latest_version:type_name -> warehouse.app.v1.AppVersion
+	0,  // 2: warehouse.app.v1.App.kind:type_name -> warehouse.app.v1.AppKind
+	22, // 3: warehouse.app.v1.AppListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	2,  // 4: warehouse.app.v1.AppListResponse.items:type_name -> warehouse.app.v1.App
+	23, // 5: warehouse.app.v1.AppListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	2,  // 6: warehouse.app.v1.AppGetResponse.app:type_name -> warehouse.app.v1.App
+	22, // 7: warehouse.app.v1.AppVersionListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	1,  // 8: warehouse.app.v1.AppVersionListResponse.items:type_name -> warehouse.app.v1.AppVersion
+	23, // 9: warehouse.app.v1.AppVersionListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	21, // 10: warehouse.app.v1.AppCreateRequest.show_to:type_name -> warehouse.team.v1.TeamType
+	2,  // 11: warehouse.app.v1.AppCreateResponse.app:type_name -> warehouse.app.v1.App
+	21, // 12: warehouse.app.v1.AppUpdateRequest.show_to:type_name -> warehouse.team.v1.TeamType
+	2,  // 13: warehouse.app.v1.AppUpdateResponse.app:type_name -> warehouse.app.v1.App
+	1,  // 14: warehouse.app.v1.AppVersionCreateResponse.version:type_name -> warehouse.app.v1.AppVersion
+	3,  // 15: warehouse.app.v1.AppService.AppList:input_type -> warehouse.app.v1.AppListRequest
+	5,  // 16: warehouse.app.v1.AppService.AppGet:input_type -> warehouse.app.v1.AppGetRequest
+	11, // 17: warehouse.app.v1.AppService.AppCreate:input_type -> warehouse.app.v1.AppCreateRequest
+	13, // 18: warehouse.app.v1.AppService.AppUpdate:input_type -> warehouse.app.v1.AppUpdateRequest
+	15, // 19: warehouse.app.v1.AppService.AppDelete:input_type -> warehouse.app.v1.AppDeleteRequest
+	7,  // 20: warehouse.app.v1.AppService.AppVersionList:input_type -> warehouse.app.v1.AppVersionListRequest
+	17, // 21: warehouse.app.v1.AppService.AppVersionCreate:input_type -> warehouse.app.v1.AppVersionCreateRequest
+	19, // 22: warehouse.app.v1.AppService.AppVersionDelete:input_type -> warehouse.app.v1.AppVersionDeleteRequest
+	9,  // 23: warehouse.app.v1.AppService.AppVersionDownloadUrl:input_type -> warehouse.app.v1.AppVersionDownloadUrlRequest
+	4,  // 24: warehouse.app.v1.AppService.AppList:output_type -> warehouse.app.v1.AppListResponse
+	6,  // 25: warehouse.app.v1.AppService.AppGet:output_type -> warehouse.app.v1.AppGetResponse
+	12, // 26: warehouse.app.v1.AppService.AppCreate:output_type -> warehouse.app.v1.AppCreateResponse
+	14, // 27: warehouse.app.v1.AppService.AppUpdate:output_type -> warehouse.app.v1.AppUpdateResponse
+	16, // 28: warehouse.app.v1.AppService.AppDelete:output_type -> warehouse.app.v1.AppDeleteResponse
+	8,  // 29: warehouse.app.v1.AppService.AppVersionList:output_type -> warehouse.app.v1.AppVersionListResponse
+	18, // 30: warehouse.app.v1.AppService.AppVersionCreate:output_type -> warehouse.app.v1.AppVersionCreateResponse
+	20, // 31: warehouse.app.v1.AppService.AppVersionDelete:output_type -> warehouse.app.v1.AppVersionDeleteResponse
+	10, // 32: warehouse.app.v1.AppService.AppVersionDownloadUrl:output_type -> warehouse.app.v1.AppVersionDownloadUrlResponse
+	24, // [24:33] is the sub-list for method output_type
+	15, // [15:24] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_app_v1_app_proto_init() }
@@ -1444,13 +1531,14 @@ func file_warehouse_app_v1_app_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_app_v1_app_proto_rawDesc), len(file_warehouse_app_v1_app_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_warehouse_app_v1_app_proto_goTypes,
 		DependencyIndexes: file_warehouse_app_v1_app_proto_depIdxs,
+		EnumInfos:         file_warehouse_app_v1_app_proto_enumTypes,
 		MessageInfos:      file_warehouse_app_v1_app_proto_msgTypes,
 	}.Build()
 	File_warehouse_app_v1_app_proto = out.File

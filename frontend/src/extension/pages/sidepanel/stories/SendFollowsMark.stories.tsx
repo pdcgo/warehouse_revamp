@@ -6,6 +6,7 @@ import { sessionScenario } from "../../../../../.storybook/sessionScenario";
 import { orderDraftClient } from "../../../../api/clients";
 import i18n from "../../../../i18n/config";
 import { Role } from "../../../../gen/warehouse/role_base/v1/role_pb";
+import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import { draftPushOf } from "../../../shopee/draftPush";
 import type { DraftPush } from "../../../shopee/draftPush";
@@ -39,8 +40,15 @@ type Story = StoryObj<typeof meta>;
 const ORDER_SN = sampleOrder.orderSn;
 
 /** What Send as Draft sends for the sample order with Send To's obvious answers (Toko Melati, Melati Official, Gudang
- *  Pusat, J&T's channel) — what the none case AND the draft case must both send: the same request. */
-const SAME_PUSH: DraftPush = draftPushOf(sampleOrder, { teamId: 12n, shopId: 21n, warehouseId: 11n, shipmentChannelId: 92n });
+ *  Pusat, J&T's channel, the Shopee tab's marketplace) — what the none case AND the draft case must both send: the same
+ *  request. */
+const SAME_PUSH: DraftPush = draftPushOf(sampleOrder, {
+  teamId: 12n,
+  shopId: 21n,
+  warehouseId: 11n,
+  shipmentChannelId: 92n,
+  marketplace: Marketplace.SHOPEE,
+});
 
 /** The pushes the panel made, each its request. */
 const pushes = () => callsOf(orderDraftClient.orderDraftPush).map((call) => call[0] as DraftPush);

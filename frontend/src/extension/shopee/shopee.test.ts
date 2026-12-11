@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { matchChannel } from "./courier";
 import { draftPushOf, lineTitle, resiOf } from "./draftPush";
 import { isShopeeOrderUrl, panelPageFor, shopeeOrderIdFromUrl } from "./types";
@@ -30,7 +31,15 @@ describe("matchChannel", () => {
 });
 
 describe("draftPushOf", () => {
-  const target = { teamId: 12n, shopId: 21n, warehouseId: 11n, shipmentChannelId: 92n };
+  const target = { teamId: 12n, shopId: 21n, warehouseId: 11n, shipmentChannelId: 92n, marketplace: Marketplace.SHOPEE } as const;
+
+  // The draft carries its marketplace (an-extension-draft-carries-its-marketplace): the panel's tab, on every push.
+  it("carries the panel's marketplace — SHOPEE from a Shopee tab, TIKTOK from a TikTok Shop tab", () => {
+    expect(draftPushOf({ orderSn: "261202SWX0007", lines: [] }, target).marketplace).toBe(Marketplace.SHOPEE);
+    expect(draftPushOf({ orderSn: "261202SWX0007", lines: [] }, { ...target, marketplace: Marketplace.TIKTOK }).marketplace).toBe(
+      Marketplace.TIKTOK,
+    );
+  });
 
   it("carries the source, the order number and what the page showed", () => {
     const push = draftPushOf(

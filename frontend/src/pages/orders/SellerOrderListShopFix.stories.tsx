@@ -6,6 +6,7 @@ import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/p
 import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/orderTagScenario";
 import { asAdminTeam, asPlatformOnly, withOrderStatus } from "../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../.storybook/shopStub";
+import { layerHears } from "../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { toaster } from "../../components/feedback/Toaster";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -317,7 +318,10 @@ export const NoShopToPick: Story = {
 export const OnePopoverAtATime: Story = {
   name: "One popover open at a time",
   play: async ({ canvasElement }) => {
-    await openFix(canvasElement, 106n);
+    const first = await openFix(canvasElement, 106n);
+    // The first hears a click outside only once it holds the focus and has armed — another row's ⋯ clicked before is not
+    // heard, and it stays open (#382).
+    await layerHears(first.box);
     await openFix(canvasElement, 108n);
 
     await waitFor(() => expect(screen.queryByTestId("order-row-change-shop-popover-106")).not.toBeInTheDocument());

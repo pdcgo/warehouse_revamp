@@ -28,7 +28,7 @@ import { SettingsView } from "./components/SettingsView";
 import { SettlementList } from "./components/SettlementList";
 import { ShopTitle } from "./components/ShopTitle";
 import { TiktokPanelBody } from "./components/TiktokOrders";
-import { TiktokPreparing } from "./components/TiktokPreparing";
+import { TiktokSettlementList } from "./components/TiktokSettlementList";
 import { useOrderInfo, usePanelPage, useRereadOrderList } from "./queries";
 import { DetectedShopProvider, detectedShopOf, detectedTiktokShopOf } from "./shopMemory";
 import type { DetectedShop } from "./shopMemory";
@@ -39,7 +39,8 @@ import { useTiktokShop } from "./tiktokShop";
 import type { TiktokPanelShop } from "./tiktokShop";
 
 // CHROME'S SIDE PANEL — the extension's working surface (it-works-in-chromes-side-panel-opened-from-the-popup), laid
-// out for 400px and holding at 360. One panel per window, following the active tab:
+// out for 400px and holding at 360. One panel per TAB — the tab the popup's Open was pressed on, the only tab showing
+// it (the-side-panel-belongs-to-the-tab-it-was-opened-on) — following what that tab loads:
 //   signed out            → the app's own login page (the same AuthService.Login, the same token storage)
 //   not a Shopee order    → asks to open one
 //   a Shopee order, read  → the order, its lines, and Send To with Send as Draft
@@ -63,9 +64,10 @@ import type { TiktokPanelShop } from "./tiktokShop";
 // `marketplaceOfUrl`). A Shopee tab — and any other page — is the panel above, exactly as before; a TikTok Shop tab names
 // the TikTok shop Seller Center has open in the header (`tiktokShop` — step 1, #307; *TikTok Shop* while unknown), and
 // its Pesanan shows TikTok's orders (`tiktokPage` — step 2, #308, components/TiktokOrders.tsx: the order list and the
-// order card on the same screens, each with its mark; signed out, the login as on a Shopee tab), while Penyelesaian
-// still says TikTok Shop support is being prepared (components/TiktokPreparing.tsx — step 5). Penyelesaian's Shopee
-// list, once opened, stays mounted and still under it, so a return to a Shopee tab finds it as it was left.
+// order card on the same screens, each with its mark; signed out, the login as on a Shopee tab), and its Penyelesaian
+// lists Seller Center's Transaksi page — Selesai | Untuk Dibayar (step 5, #311, components/TiktokSettlementList.tsx;
+// it reads Seller Center only, so signed out too). Each marketplace's Penyelesaian list, once opened, stays mounted and
+// still while the other marketplace's tab is active, so a return finds it as it was left.
 //
 // THE DETECTED SHOP each marketplace's shop pickers remember their pick for (shopMemory.ts — *The panel remembers which of
 // our shops a Seller Centre shop is*, keyed per marketplace): the Shopee header's shop around the whole panel, as before
@@ -163,12 +165,19 @@ function PanelTabs({
 }) {
   const { t } = useTranslation();
   // Penyelesaian's list mounts the first time its tab is picked — it reads only then, never on the panel's open — and
-  // stays mounted after, as Pesanan does (its segment and period kept); it reads again each time it is picked. Never on
-  // a TikTok Shop tab: there Penyelesaian says TikTok Shop is being prepared, and Shopee's list (when already opened)
-  // stays mounted, hidden and still, until a Shopee tab is back.
+  // stays mounted after, as Pesanan does (its segment and period kept); it reads again each time it is picked. Each
+  // marketplace has its own list, mounted on the tab's first pick on a tab of ITS marketplace (each calls a
+  // provider-only hook — mounted early, it would crash every story rendering the panel without that provider): Shopee's
+  // wallet on a Shopee tab (and any other page), TikTok's Transaksi on a TikTok Shop tab (step 5 of
+  // the-panel-also-reads-tiktok-shop). The other marketplace's list, once opened, stays mounted, hidden and still, until
+  // a tab of its marketplace is back — so a return finds it as it was left.
   const [settlementOpened, setSettlementOpened] = useState(tab === "settlement" && !tiktok);
   if (tab === "settlement" && !settlementOpened && !tiktok) {
     setSettlementOpened(true);
+  }
+  const [tiktokSettlementOpened, setTiktokSettlementOpened] = useState(tab === "settlement" && tiktok);
+  if (tab === "settlement" && !tiktokSettlementOpened && tiktok) {
+    setTiktokSettlementOpened(true);
   }
 
   return (
@@ -197,10 +206,14 @@ function PanelTabs({
       </Tabs.Content>
 
       <Tabs.Content value="settlement" p="card" animationStyle="swap" data-testid="swx-panel-settlement">
-        {tiktok && (
-          <DetectedShopProvider shop={tiktokDetected}>
-            <TiktokPreparing testId="swx-settlement-tiktok" />
-          </DetectedShopProvider>
+        {/* Seller Center's Transaksi page (TiktokSettlementList.tsx) — it reads only while this tab is picked on a
+            TikTok Shop tab; on a Shopee tab it stays mounted, hidden and still. */}
+        {tiktokSettlementOpened && (
+          <Box display={tiktok ? "contents" : "none"} data-testid="swx-tiktok-settlement-panel">
+            <DetectedShopProvider shop={tiktokDetected}>
+              <TiktokSettlementList active={tab === "settlement" && tiktok} />
+            </DetectedShopProvider>
+          </Box>
         )}
         {/* Seller Centre's income — it reads only while this tab is the one picked, never on the panel's open, and never
             while a TikTok Shop tab is active (`display: contents` draws no box of its own: the list lays out as before). */}
@@ -215,7 +228,8 @@ function PanelTabs({
 }
 
 /**
- * The panel for the ACTIVE TAB'S ADDRESS — the live entry's (entries/sidepanel/main.tsx): its page is what the service
+ * The panel for ITS TAB'S ADDRESS — the live entry's (entries/sidepanel/main.tsx: the tab it was opened on, followed as
+ * it loads other pages): its page is what the service
  * worker's `ShopeeOrderService.OrderInfo` answers for that address (`usePanelPage`), and its header names the shop
  * signed in to Seller Centre (`useShopUsername` — read when the panel opens and again when the tab becomes a Seller
  * Centre page) or, on a TikTok Shop tab, the TikTok shop Seller Center has open (`useTiktokShop` — read only there),

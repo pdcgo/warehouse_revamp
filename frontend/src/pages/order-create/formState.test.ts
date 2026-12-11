@@ -5,11 +5,12 @@ import { describe, expect, it } from "vitest";
 import { emptyAddress } from "../../components/customers/AddressPicker";
 import { emptyReceipt } from "../../components/orders/ReceiptUpload";
 import type { PickedProduct } from "../../components/products/ProductSelect";
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderAddressSchema } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderDraftItemSchema, OrderDraftSchema } from "../../gen/warehouse/selling/v1/order_draft_pb";
 import type { OrderDraft } from "../../gen/warehouse/selling/v1/order_draft_pb";
 import type { OrderForm, OrderFormAction, OrderRequest } from "./formState";
-import { initialOrderForm, isDirty, orderFormReducer, workOf } from "./formState";
+import { draftMarketplaceOf, initialOrderForm, isDirty, orderFormReducer, workOf } from "./formState";
 
 // THE ORDER FORM'S REDUCER (no-global-store-every-read-is-a-query-hook — a many-field form keeps its state in one
 // reducer). The rules pinned here are the ones the page's old effects kept by hand: a draft, a product page and the
@@ -457,5 +458,93 @@ describe("Create's lock", () => {
     });
     expect(back.sent).toBeNull();
     expect(back.retry).toBeNull();
+  });
+});
+
+// A DRAFT CARRIES ITS MARKETPLACE (an-extension-draft-carries-its-marketplace, owner, 2026-12-11): the form's Marketplace
+// — the filter over the team's shops — starts with the draft's. ⚠ my spec: a draft with none takes its shop's; a shop on
+// another marketplace wins (a seeded shop is never cleared); while the shop's marketplace is unknown the filter waits
+// empty, and a pick the person made meanwhile is theirs.
+describe("a draft's marketplace starts the Marketplace filter", () => {
+  const seed = (draft: OrderDraft, shopMarketplace?: Marketplace | null): OrderFormAction => ({
+    type: "seedDraft",
+    draft,
+    shopMarketplace,
+  });
+
+  it("takes a TikTok draft's marketplace when it names no shop — no wait", () => {
+    const s = run(blank(), seed(pushedDraft({ shopId: 0n, marketplace: Marketplace.TIKTOK })));
+
+    expect(s.marketplace.marketplace).toBe(Marketplace.TIKTOK);
+    expect(s.marketplace.shopId).toBe(0n);
+    expect(s.draftMarketplaceFor).toBe("201");
+  });
+
+  it("leaves it as it was when the draft has none and names no shop — as before", () => {
+    expect(run(blank(), seed(pushedDraft({ shopId: 0n }))).marketplace.marketplace).toBe(Marketplace.UNSPECIFIED);
+  });
+
+  it("waits, empty, for the shop's marketplace — then takes it, once", () => {
+    const early = run(blank(), seed(pushedDraft({ marketplace: Marketplace.TIKTOK, shopId: 25n })));
+
+    expect(early.marketplace.marketplace).toBe(Marketplace.UNSPECIFIED);
+    expect(early.marketplace.shopId).toBe(25n);
+    expect(early.draftMarketplaceFor).toBe("");
+
+    const settled = orderFormReducer(early, seed(pushedDraft({ marketplace: Marketplace.TIKTOK, shopId: 25n }), Marketplace.TIKTOK));
+    expect(settled.marketplace.marketplace).toBe(Marketplace.TIKTOK);
+    expect(settled.draftMarketplaceFor).toBe("201");
+    expect(settled.marketplace.shopId).toBe(25n);
+
+    // Settled: a later answer changes nothing.
+    expect(orderFormReducer(settled, seed(pushedDraft({ shopId: 25n }), Marketplace.SHOPEE))).toBe(settled);
+  });
+
+  it("takes the shop's marketplace for a draft with only a shop", () => {
+    const s = run(blank(), seed(pushedDraft({ shopId: 21n }), Marketplace.SHOPEE));
+
+    expect(s.marketplace.marketplace).toBe(Marketplace.SHOPEE);
+    expect(s.marketplace.shopId).toBe(21n);
+  });
+
+  it("lets the shop win when the two disagree — the seeded shop is kept", () => {
+    const s = run(blank(), seed(pushedDraft({ marketplace: Marketplace.TIKTOK, shopId: 21n }), Marketplace.SHOPEE));
+
+    expect(s.marketplace.marketplace).toBe(Marketplace.SHOPEE);
+    expect(s.marketplace.shopId).toBe(21n);
+  });
+
+  it("takes the draft's own when its shop is on neither list (not the person's to write on, or gone)", () => {
+    const s = run(blank(), seed(pushedDraft({ marketplace: Marketplace.TIKTOK, shopId: 99n }), null));
+
+    expect(s.marketplace.marketplace).toBe(Marketplace.TIKTOK);
+    expect(s.draftMarketplaceFor).toBe("201");
+  });
+
+  it("keeps a Marketplace the person picked while it waited", () => {
+    const early = run(blank(), seed(pushedDraft({ marketplace: Marketplace.TIKTOK, shopId: 25n })));
+    const picked = orderFormReducer(early, {
+      type: "set",
+      field: "marketplace",
+      value: { ...early.marketplace, marketplace: Marketplace.LAZADA },
+    });
+
+    const s = orderFormReducer(picked, seed(pushedDraft({ marketplace: Marketplace.TIKTOK, shopId: 25n }), Marketplace.TIKTOK));
+    expect(s.marketplace.marketplace).toBe(Marketplace.LAZADA);
+    expect(s.draftMarketplaceFor).toBe("201");
+  });
+
+  it("is a filter, not work: the seeded form is still untouched", () => {
+    const s = run(blank(), seed(pushedDraft({ marketplace: Marketplace.SHOPEE, shopId: 21n }), Marketplace.SHOPEE));
+
+    expect(isDirty(s, true)).toBe(false);
+  });
+
+  it("names the marketplace the draft opens with — undefined while it must wait", () => {
+    expect(draftMarketplaceOf(pushedDraft({ shopId: 0n, marketplace: Marketplace.TIKTOK }))).toBe(Marketplace.TIKTOK);
+    expect(draftMarketplaceOf(pushedDraft({ shopId: 21n, marketplace: Marketplace.TIKTOK }))).toBeUndefined();
+    expect(draftMarketplaceOf(pushedDraft({ shopId: 21n, marketplace: Marketplace.TIKTOK }), Marketplace.SHOPEE)).toBe(Marketplace.SHOPEE);
+    expect(draftMarketplaceOf(pushedDraft({ shopId: 21n, marketplace: Marketplace.TIKTOK }), null)).toBe(Marketplace.TIKTOK);
+    expect(draftMarketplaceOf(pushedDraft({ shopId: 21n }), Marketplace.UNSPECIFIED)).toBe(Marketplace.UNSPECIFIED);
   });
 });

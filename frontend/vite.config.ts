@@ -107,10 +107,20 @@ export default defineConfig({
         // loads it (features/notifications/push/pushToken.ts, a dynamic import); left to `vendor`, every page of every
         // build — dev, e2e and the stable one included — would download Firebase's messaging library for nothing. `idb`
         // goes with it: only Firebase uses it.
+        //
+        // ⚠ OPENTELEMETRY IS ITS OWN CHUNK (#357, the-browser-records-and-exports-its-own-spans): the web SDK (~38 kB,
+        // ~12 kB gzipped) is imported only after the page has loaded (src/telemetry/start.ts, a dynamic import of
+        // telemetry/sdk.ts). Left to `vendor`, it would ride on the first paint of every page.
+        //
+        // ⚠ THE EXCEL WRITER IS ITS OWN CHUNK (#377, the-analytic-report-downloads-as-excel): excel-builder-vanilla and
+        // its zip, fflate (~51 kB, ~17 kB gzipped), are loaded only when Analytic's Ekspor is pressed (lib/xlsxFile.ts,
+        // a dynamic import). Left to `vendor`, every page's first paint would carry them.
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (/[\\/]node_modules[\\/]pdfjs-dist[\\/]/.test(id)) return "pdfjs";
           if (/[\\/]node_modules[\\/](firebase|@firebase|idb)[\\/]/.test(id)) return "firebase";
+          if (/[\\/]node_modules[\\/]@opentelemetry[\\/]/.test(id)) return "telemetry";
+          if (/[\\/]node_modules[\\/](excel-builder-vanilla|fflate)[\\/]/.test(id)) return "xlsx";
           if (/[\\/]node_modules[\\/](@chakra-ui|@ark-ui|@zag-js|@emotion)[\\/]/.test(id)) return "chakra";
           if (/[\\/]node_modules[\\/](@connectrpc|@bufbuild)[\\/]/.test(id)) return "connect";
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {

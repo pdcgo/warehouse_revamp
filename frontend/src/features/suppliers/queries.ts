@@ -159,12 +159,21 @@ export function useSupplierOptions(args: { teamId: bigint }) {
 // marked `deleted` (a-deleted-supplier-is-kept-for-its-figures) — whoever keeps it — which is what lets the
 // crew accepting a delivery name the vendor printed on the carton in front of them.
 export function useSuppliersByIds(args: { teamId: bigint | undefined; supplierIds: bigint[] }) {
-  const { teamId } = args;
-  const supplierIds = [...new Set(args.supplierIds.filter((id) => id > 0n))].sort();
-
   return useQuery({
+    ...suppliersByIdsQuery(args.teamId, args.supplierIds),
+    enabled: args.teamId !== undefined && args.supplierIds.some((id) => id > 0n),
+  });
+}
+
+/**
+ * The same read as an options object — the Analytic export names its file's rows through
+ * `queryClient.fetchQuery(suppliersByIdsQuery(teamId, ids))`, sharing this cache entry. ⚠ Not without a team or an id.
+ */
+export function suppliersByIdsQuery(teamId: bigint | undefined, ids: bigint[]) {
+  const supplierIds = [...new Set(ids.filter((id) => id > 0n))].sort();
+
+  return {
     queryKey: key.suppliers(teamId, { byIds: supplierIds.map(String).join(",") }),
-    enabled: teamId !== undefined && supplierIds.length > 0,
     queryFn: async () => {
       const res = await supplierClient.supplierByIds({
         teamId: teamId!,
@@ -174,7 +183,7 @@ export function useSuppliersByIds(args: { teamId: bigint | undefined; supplierId
 
       return suppliersFromByIds(res);
     },
-  });
+  };
 }
 
 // Stores by id, DELETED ONES INCLUDED and marked — what a restock line reads to show where it was bought, badged when the

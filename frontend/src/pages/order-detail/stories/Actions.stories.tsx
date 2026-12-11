@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { reportScenario } from "../../../../.storybook/foundRequestStub";
 import { asTeam } from "../../../../.storybook/pageStory";
+import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { receiptUpdateScenario, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { toaster } from "../../../components/feedback/Toaster";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
@@ -107,6 +108,27 @@ export const WarehouseForcesAReturn: Story = {
 
     await userEvent.click(canvas.getByTestId("order-accept-return"));
     await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toBeInTheDocument());
+  },
+};
+
+/**
+ * …BUT ONLY THE RETURN WAREHOUSE IS OFFERED ACCEPT RETURN (only-the-return-warehouse-accepts-a-return) — 106 read in
+ * `return` by Gudang Pusat, which shipped it, while Toko Melati's returns go to Gudang Cabang: no Accept Return, as
+ * Retur's row offers no Terima (`acceptsReturnHere`).
+ */
+export const WarehouseShippedAReturnBoundElsewhere: Story = {
+  name: "Warehouse, a return bound elsewhere: no Accept Return",
+  beforeEach: () => {
+    asTeam(WAREHOUSE.id)();
+    withOrderStatus(106n, OrderStatus.RETURN)();
+    withReturnWarehouse(SELLER.id, 14n)();
+  },
+  render: () => <AtCompleted />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await canvas.findByTestId(`order-status-${OrderStatus.RETURN}`);
+    await expect(canvas.queryByTestId("order-accept-return")).toBeNull();
   },
 };
 

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { DESKTOP, PHONE, SELLING_META, WAREHOUSE_META, resolutionCalls, sellingAt, typeInto, warehouseAt } from "../../features/restockResolution/storyKit";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 
 // ONE INBOUND RESHIPPING PARCEL (backlog #101, live since the-restock-resolutions-prototype-is-accepted), read by either
 // side through CustomShipmentDetail (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the selling team sees its
@@ -31,12 +32,17 @@ async function page(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** THE SELLER'S VIEW — #901 on its way: from the supplier to Gudang Pusat for restock #503, its line priced, its acts. */
+/**
+ * THE SELLER'S VIEW — #901 on its way: from the supplier to Gudang Pusat for restock #503, its line priced, its acts. The
+ * browser tab names the parcel by its number, never a recipient (the-browser-tab-names-the-page-and-its-record).
+ */
 export const TheSellersView: Story = {
   name: "Seller — on its way, priced",
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
     await expect(canvas.getByTestId("inbound-title")).toHaveTextContent("Reshipping #901");
+    await tabTitleIs("#901 · PDC Warehouse");
     await expect(canvas.getByTestId("inbound-status-on_the_way")).toBeVisible();
     await expect(canvas.getByTestId("inbound-supplier")).toHaveTextContent("PT Sumber Makmur");
     await waitFor(() => expect(canvas.getByTestId("inbound-other")).toHaveTextContent("Gudang Pusat"));

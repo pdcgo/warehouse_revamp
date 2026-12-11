@@ -41,6 +41,7 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { FilterBar, FilterField } from "../../components/chrome/FilterBar";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { CompactActions } from "../../components/chrome/CompactActions";
 
 const ENTRY_PAGE_SIZE = 50;
@@ -172,6 +173,11 @@ export function LiabilityDetailPage() {
   // keyed `key.teams` by the id set — #122), shared with every screen that names the same team.
   const teamQuery = useTeamsByIds({ ids: [counterpartyId] });
   const counterparty = teamQuery.data?.[counterpartyId.toString()];
+
+  // THE TAB NAMES THE COUNTERPARTY (the-browser-tab-names-the-page-and-its-record) — the other team's name, as the
+  // heading draws it, once its lookup has answered; the section alone while it loads, when it fails or finds no team
+  // (the heading's *Team #<id>* fallback is not a name), and with no current team.
+  usePageTitle({ record: current && counterparty ? counterparty.name : undefined });
 
   // ON A PHONE THE TABS SCROLL IN ONE ROW, and the picked one is kept in view — as the order page's section
   // chips are (SectionNav `compact`).

@@ -157,7 +157,8 @@ jobs:
             echo "node_modules: npm ci (the commit's package-lock.json is not the live one)"
             (cd "$fe" && npm ci --no-audit --no-fund)
           fi
-          (cd "$fe" && VITE_API_URL=same-origin VITE_CACHE_DIR="$fe/.vite-cache" npm run build)
+          # VITE_BUILD_VERSION: the commit, the `service.version` on every span the browser sends (#357, src/telemetry/resource.ts).
+          (cd "$fe" && VITE_API_URL=same-origin VITE_BUILD_VERSION="$SHORT" VITE_CACHE_DIR="$fe/.vite-cache" npm run build)
           unlink_modules "$fe"
           trap - EXIT
           web="$EXPORT/backend/cmd/app_development/stable/web"

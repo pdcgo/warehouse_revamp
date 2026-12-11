@@ -105,7 +105,8 @@ func callerID(ctx context.Context) (uint64, error) {
 var errMonitor = errors.New("the admin team does not read the apps")
 
 // view is which apps a read shows: every app (Root in the root team), or those ticked for one team type that have at
-// least one version. A team type with no tick (the admin team, an unknown team) sees none.
+// least one version — and the built-in connectors ticked for it, which have none (the-mcp-is-a-built-in-app). A team
+// type with no tick (the admin team, an unknown team) sees none.
 type view struct {
 	all  bool
 	tick string // the `apps` column of the scoped team's type; "" = none
@@ -145,7 +146,9 @@ func (v view) none() bool {
 	return !v.all && v.tick == ""
 }
 
-// apps narrows a query over `apps` to the view. A team's view reads its own partial index (apps_<type>_list).
+// apps narrows a query over `apps` to the view. A team's view reads its own partial index (apps_<type>_list), whose
+// predicate is this fragment word for word: the apps ticked for its type that have a version, and the connectors ticked
+// for it.
 func (v view) apps(query *gorm.DB) *gorm.DB {
 	if v.all {
 		return query
@@ -155,8 +158,12 @@ func (v view) apps(query *gorm.DB) *gorm.DB {
 		return query.Where("FALSE")
 	}
 
-	return query.Where("apps." + v.tick + " AND apps.latest_version_id IS NOT NULL")
+	return query.Where("apps." + v.tick + " AND (apps.latest_version_id IS NOT NULL OR apps.kind = 'connector')")
 }
+
+// appOrder is every list's order: the built-in connectors first, then the newest version first (an app with none, in
+// Root's view, before every app with one), then the newest created — the team indexes' own key order.
+const appOrder = "apps.kind = 'connector' DESC, apps.latest_version_at DESC, apps.id DESC"
 
 // shows answers whether the view shows one app.
 func (v view) shows(app *app_service_models.App) bool {
@@ -164,7 +171,7 @@ func (v view) shows(app *app_service_models.App) bool {
 		return true
 	}
 
-	if app.LatestVersionID == nil {
+	if app.LatestVersionID == nil && !app.IsConnector() {
 		return false
 	}
 
@@ -245,7 +252,21 @@ func appToProto(app *app_service_models.App, latest *appv1.AppVersion) *appv1.Ap
 		VersionCount:  uint32(app.VersionCount),
 		CreatedAtUnix: app.CreatedAt.Unix(),
 		IconUrl:       app.IconURL,
+		Kind:          kindToProto(app.Kind),
+		Key:           app.Key,
 	}
+}
+
+// kindToProto maps `apps.kind`; anything else (never written — CHECK apps_kind_valid) is UNSPECIFIED.
+func kindToProto(kind string) appv1.AppKind {
+	switch kind {
+	case app_service_models.AppKindDownload:
+		return appv1.AppKind_APP_KIND_DOWNLOAD
+	case app_service_models.AppKindConnector:
+		return appv1.AppKind_APP_KIND_CONNECTOR
+	}
+
+	return appv1.AppKind_APP_KIND_UNSPECIFIED
 }
 
 func versionToProto(version *app_service_models.AppVersion, names map[uint64]string) *appv1.AppVersion {

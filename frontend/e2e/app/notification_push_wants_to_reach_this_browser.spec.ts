@@ -8,7 +8,8 @@ import { signIn } from "../session";
 // THE LIVE PUSH IN THE BROWSER (#335 — Notifications P2c: the service worker, the permission, the profile's switch).
 // docs/business/notification/context_decision.md, the-notifications-are-pushed-through-fcm — its ✅ #335 line and its
 // ⚠ table (the build's defaults):
-//   · the bell's top row while push is off in this browser — never asked → *Turn on notifications* [Turn On]; the
+//   · the Notifications page's top row while push is off in this browser (#353 moved it there from the bell's panel,
+//     notifications-open-from-a-menu-item-and-their-page) — never asked → *Turn on notifications* [Turn On]; the
 //     browser's prompt only from that button or the profile's switch, never at sign-in; allowed → the device's token
 //     registered (NotificationDeviceRegister) AND the person's switch turned ON (they asked for push, also when it was
 //     off); blocked → the row's how-to, nothing registered;
@@ -17,7 +18,7 @@ import { signIn } from "../session";
 //     can do; off → no "receives" line;
 //   · a push (FCM's data message `{"data":{"push":"<NotificationPush protojson>"}}`) shows the list's sentence — the
 //     acting team and what it did; the record line · the RECEIVING team — tagged per item, and an open window reads its
-//     bell's count again;
+//     menu's Notifications count again (the bell's figure until #353);
 //   · a tap → /notifications/open?push=<the push>: this tab's team → the item read, its record opened; another team of
 //     the person's → the tab switches to it and goes on; an unreadable push → home;
 //   · sign-out unregisters the token this browser registered (NotificationDeviceUnregister), so it gets no later push.
@@ -247,22 +248,30 @@ async function home(page: Page, who: Person, teamId: string) {
   await expect(page.getByTestId("current-user")).toHaveText(who.username);
 }
 
+/** The desktop sidebar's *Notifications* item (#353 — the bell's place): named as the menu names it. */
+const menuItem = (page: Page) => page.getByTestId("sidebar").locator("nav").getByRole("link", { name: /^Notifications/ });
+
+/** Its figure — the current team's unread, absent at zero. */
+const menuCount = (page: Page) => page.getByTestId("nav-count-/notifications");
+
 /** The team switcher to `teamId` — selected by test id: the switcher shows the current team's name AND the options. */
 async function switchTo(page: Page, teamId: string, name: string) {
   await page.getByTestId("team-switcher").click();
   await page.getByTestId(`team-option-${teamId}`).click();
   await expect(page.getByTestId("team-switcher")).toContainText(name);
-  await expect(page.getByTestId("notification-bell")).toBeVisible();
+  await expect(menuItem(page)).toBeVisible();
 }
 
-async function openBell(page: Page) {
-  await page.getByTestId("notification-bell").click();
-  const panel = page.getByTestId("notification-panel");
-  await expect(panel).toBeVisible();
+/** The Notifications page, opened by the menu's item (#353 — the push row sits at its top): read — its rows or its empty state. */
+async function openPage(page: Page) {
+  await menuItem(page).click();
+  await expect(page).toHaveURL(/\/notifications$/);
+  const notifications = page.getByTestId("notifications-page");
+  await expect(notifications).toBeVisible();
   // Read: the list, or its empty hint for a person with nothing yet.
-  await expect(panel.getByTestId("notification-list").or(panel.getByTestId("notification-empty"))).toBeVisible();
+  await expect(page.getByTestId("notifications-list").or(page.getByTestId("notifications-empty"))).toBeVisible();
 
-  return panel;
+  return notifications;
 }
 
 const prompt = (page: Page) => page.getByTestId("notification-push-prompt");
@@ -381,7 +390,7 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     );
   });
 
-  test("Never asked: the bell's top row offers Turn On — the browser's prompt, allowed → the row goes, this browser's token registered for the person, and their switch turned ON (it was off); S's restock to A is then pushed to that token naming A", async ({ page }) => {
+  test("Never asked: the Notifications page's top row offers Turn On — the browser's prompt, allowed → the row goes, this browser's token registered for the person, and their switch turned ON (it was off); S's restock to A is then pushed to that token naming A", async ({ page }) => {
     const p = ground.people;
     // Off from another device: Turn On's yes turns it on again — they asked for push.
     await setPush(p.dual, false);
@@ -392,17 +401,17 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     await home(page, p.dual, ground.whA);
 
     // Never at sign-in: nothing asked, nothing registered by the open alone.
-    const panel = await openBell(page);
+    const notifications = await openPage(page);
     await expect(prompt(page)).toHaveAttribute("data-state", "ask");
     await expect(prompt(page)).toContainText("Turn on notifications");
     await expect(prompt(page).getByTestId("notification-push-hint")).toHaveText("Hear about it on this device, even while the app is closed.");
-    await expect(panel.getByTestId("notification-push-ask")).toHaveText("Turn On");
+    await expect(notifications.getByTestId("notification-push-ask")).toHaveText("Turn On");
     expect(await page.evaluate(() => (window as unknown as { __promptsShown: number }).__promptsShown), "prompts before the button").toBe(0);
     expect(registers, "registers before the button").toHaveLength(0);
 
     const registered = answered(page, REGISTER);
     const switched = answered(page, SETTING_SET);
-    await panel.getByTestId("notification-push-ask").click();
+    await notifications.getByTestId("notification-push-ask").click();
     const reg = await registered;
     expect(reg.status(), "NotificationDeviceRegister").toBe(200);
     const sent = reg.request().postDataJSON() as { token?: string; platform?: string };
@@ -436,14 +445,13 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     const sets = watch(page, SETTING_SET);
     await home(page, p.aStaff, ground.whA);
 
-    const panel = await openBell(page);
+    const notifications = await openPage(page);
     await expect(prompt(page)).toHaveAttribute("data-state", "ask");
-    await panel.getByTestId("notification-push-ask").click();
+    await notifications.getByTestId("notification-push-ask").click();
     await expect(prompt(page)).toHaveAttribute("data-state", "blocked");
     await expect(prompt(page)).toContainText("Notifications are blocked in this browser");
     await expect(prompt(page).getByTestId("notification-push-hint")).toHaveText("Click the lock beside the address → Notifications → Allow.");
-    await expect(panel.getByTestId("notification-push-ask")).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await expect(notifications.getByTestId("notification-push-ask")).toHaveCount(0);
 
     // Profile, a fresh load (never asked again): the switch off, usable, and the line says turning it on asks.
     await page.goto("/profile");
@@ -480,10 +488,10 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     expect((await firstRegister).status()).toBe(200);
     expect((registers[0]!.postDataJSON() as { token?: string }).token).toBe(token);
 
-    // Allowed: no row above the list.
-    await openBell(page);
+    // Allowed: no row at the Notifications page's top — opening it by the menu is moving inside the app, not an open.
+    await openPage(page);
     await expect(prompt(page)).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    expect(registers, "registers after opening the Notifications page").toHaveLength(1);
 
     // A second open (a reload) registers again — it keeps the token's last-used fresh.
     const secondRegister = answered(page, REGISTER);
@@ -525,7 +533,7 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     expect(registers, "registers at the end").toHaveLength(2);
   });
 
-  test("A push on this browser: S's restock R2 to A is pushed to its token; delivered to the app's service worker it shows 'S sent a restock' · 'Restock #R2 · A', tagged for the item, its tap address the push's page — and the open page's bell reads its count again", async ({ page }) => {
+  test("A push on this browser: S's restock R2 to A is pushed to its token; delivered to the app's service worker it shows 'S sent a restock' · 'Restock #R2 · A', tagged for the item, its tap address the push's page — and the open page's Notifications count is read again", async ({ page }) => {
     const p = ground.people;
     const token = planted(4);
     await allowed(page, token);
@@ -534,8 +542,8 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     expect((await registered).status()).toBe(200);
     const { cdp, registrationId } = await workerRegistration(page);
 
-    // The count as the page read it: R1 only.
-    await expect(page.getByTestId("notification-bell-count")).toHaveText("1");
+    // The count as the page read it: R1 only — the menu's Notifications figure (#353).
+    await expect(menuCount(page)).toHaveText("1");
 
     ground.r2 = await raiseRestockToA();
     await itemInA(p.dual, ground.r2);
@@ -574,8 +582,8 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     expect(shown!.body).toBe(`Restock #${ground.r2} · ${ground.whAName}`);
     expect(shown!.url).toBe(`/notifications/open?push=${encodeURIComponent(pushed.raw)}`);
 
-    // The open page heard of it: its bell's count read again, no reload, no focus.
-    await expect(page.getByTestId("notification-bell-count")).toHaveText("2", { timeout: 10_000 });
+    // The open page heard of it: the menu's count read again, no reload, no focus.
+    await expect(menuCount(page)).toHaveText("2", { timeout: 10_000 });
   });
 
   test("A tap: the push's page on team B → the tab switches to A, R2 read for this person and its restock opened; on A → R1 opened and read; an unreadable push → home", async ({ page }) => {

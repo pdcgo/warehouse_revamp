@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OpnameCountPage } from "./index";
@@ -35,9 +35,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("opname-count-rack-41", {}, { timeout: 4000 });
+    await tabTitleIs("Count #15 · PDC Warehouse");
 
     await expect(canvas.getByTestId("opname-count-rack-progress-41")).toHaveTextContent("1 of 3 counted");
     await expect(canvas.getByTestId("opname-count-rack-progress-42")).toHaveTextContent("2 of 3 counted");

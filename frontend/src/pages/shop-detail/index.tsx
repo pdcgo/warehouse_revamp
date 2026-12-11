@@ -22,6 +22,7 @@ import { rpcError } from "../../api/clients";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useReopenShop, useShop } from "../../features/shops/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { CopyText } from "../../components/chrome/CopyText";
@@ -169,6 +170,9 @@ export function ShopDetailPage() {
   // A malformed id in the URL is not a failed request — the query never runs for it (`enabled`), so its message is
   // produced here rather than by an error the server never saw.
   const error = id === 0n ? t("shops.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE SHOP (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: shop && !error ? shop.name : undefined });
 
   const back = (
     <Button

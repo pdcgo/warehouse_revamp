@@ -14,6 +14,7 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatUnixRelative } from "../../lib/datetime";
 import { canChangeBundle } from "../../lib/roles";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -59,6 +60,9 @@ export function BundleDetailPage() {
 
   const detail = useBundle({ teamId, bundleId: id });
   const bundle = detail.data ?? null;
+  // THE TAB NAMES THE BUNDLE (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails, is not found or the team is not a selling one.
+  usePageTitle({ record: isSelling && bundle ? bundle.name : undefined });
   const productIds = bundle?.lines.map((l) => l.productId) ?? [];
 
   const products = useBundleProducts({ teamId, productIds });

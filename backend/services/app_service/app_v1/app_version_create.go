@@ -26,10 +26,11 @@ var (
 //
 //  1. AppFile(document) — the file must be a CONFIRMED app file of the root team, else INVALID_ARGUMENT (a pending
 //     upload, another type, another team's file, an id nothing holds). Its name, size and type are copied onto the row.
-//  2. One transaction: take the app row (FOR UPDATE — NOT_FOUND when the app is gone), insert the version, recompute the
-//     app's newest version and count from the table.
-//  3. A REFUSED create (the app gone, the version text taken, the file already a version) deletes the uploaded file
-//     after the transaction — unless a version holds it — so a refusal leaves no 50 MB orphan in storage.
+//  2. One transaction: take the app row (FOR UPDATE — NOT_FOUND when the app is gone; FAILED_PRECONDITION for a built-in
+//     connector, which takes no version — the-mcp-is-a-built-in-app), insert the version, recompute the app's newest
+//     version and count from the table.
+//  3. A REFUSED create (the app gone or a connector, the version text taken, the file already a version) deletes the
+//     uploaded file after the transaction — unless a version holds it — so a refusal leaves no 50 MB orphan in storage.
 //
 // No row lock is held across a store call: AppFile runs before the transaction, the file delete after it.
 func (s *Service) AppVersionCreate(
@@ -84,6 +85,10 @@ func (s *Service) AppVersionCreate(
 			return appNotFound()
 		}
 
+		if app.IsConnector() {
+			return connectorNoVersions()
+		}
+
 		err = tx.
 			Create(&version).
 			Error
@@ -120,7 +125,7 @@ func (s *Service) refusedCreate(ctx context.Context, documentID string, cause er
 		if held {
 			answer = connect.NewError(connect.CodeAlreadyExists, errFileTaken)
 		}
-	case connect.CodeOf(cause) == connect.CodeNotFound:
+	case connect.CodeOf(cause) == connect.CodeNotFound, connect.CodeOf(cause) == connect.CodeFailedPrecondition:
 		answer = cause
 	default:
 		// An infrastructure failure is no refusal: the file is kept, and a retry can still record it.

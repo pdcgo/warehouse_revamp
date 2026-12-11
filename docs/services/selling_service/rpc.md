@@ -1066,6 +1066,16 @@ per draft; a file already attached wins; no label check runs on it — the check
 [receipt-check-takes-the-file-bytes](../../business/shipment/context_decision.md#receipt-check-takes-the-file-bytes)),
 and placing sends it as `OrderCreateRequest.receipt`.
 
+**The marketplace** (`Marketplace marketplace = 19` on the push, `OrderDraft.marketplace` 28; selling `00063`,
+[an-extension-draft-carries-its-marketplace](../../technical/frontend/san_warehouse_extension_decision.md#an-extension-draft-carries-its-marketplace)):
+which marketplace's tab the app read the order on — the side panel sends `SHOPEE` or `TIKTOK` on every Kirim and
+Perbarui Draf. `defined_only`; `UNSPECIFIED` = not sent. ⚠ **By presence, as the resi:** a new draft takes what was
+sent (none → `''`), a re-push writes it only when sent and otherwise keeps the draft's. It is the tab's fact, never a
+person's edit — no touched mark, and `OrderDraftUpdate` does not take it — so no person's value exists for the push to
+yield to. Push, `OrderDraftUpdate`, Detail and List answer it (`UNSPECIFIED` = not known). The order form opened from a
+draft starts its Marketplace filter with it; when the draft names a shop, with that shop's (read off the shop lists
+ShopSelect reads), so a seeded shop is never cleared by a marketplace that disagrees with it.
+
 > ⚠ **Changed 2026-10-23** (selling `00026`/`00027`). `marketplaceTotal` was renamed **`platformTotal`** (same field
 > number 15, so a binary-protobuf client is unaffected) and `shippingCost` (10) was **dropped** — a draft carries no
 > shipping money ([an-order-records-no-shipping-cost](../../business/order/context_decision.md#an-order-records-no-shipping-cost)).
@@ -1138,10 +1148,29 @@ form reads the warehouse's availability. One extra `COUNT(*)` on the same narrow
 reads (a GORM `Session` copies the statement, so it must not see their ORDER/OFFSET). Perf: 5 queries, ≈10 ms median
 at 5 000 drafts for one author (`TestPerf_OrderDraftListReadyCount`, re-measured 2026-11-06) — fast, no audit file.
 
+**The search and the shop filter** (#376, 2026-12-11,
+[the-drafts-list-searches-and-filters-by-shop](../../technical/frontend/order_draft_decision.md#the-drafts-list-searches-and-filters-by-shop))
+— `OrderDraftListFilter.search` (2) and `shop_id` (3) narrow the scoped query BEFORE the ready count, so the total, the
+page and `ready_count` all follow them, as the order list's cards follow its filters.
+
+| | |
+| --- | --- |
+| the shop | `shop_id = ?` beside the scope; 0 = every shop. Another team's shop lists nothing — the team scope still holds |
+| the search | trimmed (`strings.TrimSpace`), `""` = none, up to 100 characters (proto). Each column's `ILIKE '%term%'`, a typed `%`, `_`, `\` taken literally (`likeEscaper`): the order number (`external_id`), the username, the resi (`receipt_code`) on the draft; the buyer's name and phone on its address row; the titles of its lines (`external_name`). A draft matching on two lines is ONE draft in the total and one row — an id set or an `EXISTS`, never a join. No draft id (it is on no screen) |
+| the shape | `orderDraftSearchMatch` (`selling_v1/order_draft_search.go`), picked per term class by measurement: a term with a run of three letters or digits (`trigramsServe`) → **ids first**, `order_drafts.id = ANY(ARRAY(<drafts UNION addresses UNION lines>))`, each arm a GIN trigram index (selling `00064`); a shorter one → **the scan**, the draft's own columns then a correlated `EXISTS … OFFSET 0` on its address row and on its lines (the fence keeps each a per-draft probe — unfenced, the planner hashes every team's rows) |
+| cost | 600–920 ms → **4–11 ms** for an order number, phone, username, resi, name or rare title word; a 2-character term 42–64 ms; a title word on half the drafts 115–178 ms (finding 1 — it reads every team's matching lines). Writers within noise; an edit of a searched column is no longer HOT. [OrderDraftList.md](../../../audits/services/selling_service/performances/OrderDraftList.md) |
+| tests | `order_draft_list_search_test.go` — each field in both shapes in another letter case, a draft once for two lines, nothing found counts nothing, no colleague's or other team's draft, `%`/`_` literal, the trim, the shop, another team's shop, the ready count under each filter; mutation-checked. Probe: `TestPerf_OrderDraftListSearch` (`-tags perfaudit`) |
+
 ```mermaid
 flowchart LR
-  Q["team_id + author_user_id + source"] --> C["COUNT - total_items"]
+  F["team_id + author_user_id + source + shop_id"] --> T{"a search term?"}
+  T -->|"no"| Q["the narrowed query"]
+  T -->|"a run of three letters or digits"| I["ids first - drafts UNION addresses UNION lines, each a trigram index, then order_drafts.id = ANY(ids)"]
+  T -->|"shorter"| S["the scan - own columns, then EXISTS on the address row and on the lines, OFFSET 0, per draft in scope"]
+  I --> Q
+  S --> Q
   Q --> R["readyDrafts - COUNT - ready_count"]
+  Q --> C["COUNT - total_items"]
   Q --> P["ORDER, OFFSET, LIMIT - the page"]
   P --> G["GROUP BY draft_id - item counts"]
   P --> A["order_draft_addresses - the page's buyers"]

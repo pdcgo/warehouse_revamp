@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LONG_GUIDE, appScenario, appSeed, withApp } from "../../../../.storybook/appScenario";
 import { ADMIN_TEAM, asPlatformOnly } from "../../../../.storybook/sessionScenario";
-import { asTeam } from "../../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
 import { rpcError } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
@@ -46,13 +46,16 @@ const [extension, printer, rootTool, draft] = appSeed();
 
 // ROOT ON THE EXTENSION'S PAGE: every part, in its place — AppGet asked for the root team; the newest version at the
 // right of the guide, *Diunduh sebagai …* (the upload dialog's words); Unduh asks for the newest version's link on the
-// CLICK, never on render; a version's Hapus is there; three versions fit, so the pager steps aside.
+// CLICK, never on render; a version's Hapus is there; three versions fit, so the pager steps aside. The browser tab
+// names the app (the-browser-tab-names-the-page-and-its-record).
 export const Root: Story = {
   name: "Root — every part",
+  decorators: [inTabTitleFrame],
   render: () => <PageOfExtension />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await detailLoaded(canvasElement);
+    await tabTitleIs("San Warehouse Extension · PDC Warehouse");
     await expect(appScenario.getAsks[0]).toEqual({ teamId: 1n, appId: 1n });
     await expect(canvas.getByTestId("app-detail-page")).toHaveAttribute("data-manages");
     await expect(canvas.getByTestId("app-detail-back")).toHaveAttribute("href", "/apps");

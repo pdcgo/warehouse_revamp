@@ -1,24 +1,30 @@
-import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient, createContextValues } from "@connectrpc/connect";
 import type { Interceptor } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrderService } from "../gen/warehouse/selling/v1/order_pb";
+import { attachSink, leave, openVisitIds, resetRecorder, setPage } from "../telemetry/recorder";
+import type { SpanRecord } from "../telemetry/recorder";
 import { rpcError } from "./rpcError";
 import {
+  TIMER_CALL,
   UNEXPECTED,
   claimShown,
+  codeName,
   faultTraceId,
-  newTraceparent,
   noteShown,
   shortCode,
   tagTrace,
   traceIdOf,
   traceInterceptor,
+  traceparentOf,
 } from "./trace";
 
-// THE BROWSER'S HALF OF THE TRACE (a-trace-runs-from-the-click-to-the-listener) — read off the REAL browser transport
-// over a `fetch` the test decides, so the header is the one the server receives and the error is the one a screen gets.
+// THE BROWSER'S HALF OF THE TRACE — one trace per page VISIT (the-browser-records-and-exports-its-own-spans): every
+// call is a span under the visit and sends its `traceparent`; a timer's call is the root of its own trace. Read off the
+// REAL browser transport over a `fetch` the test decides, so the header is the one the server receives and the error
+// is the one a screen gets.
 //
 // `npm run test:unit` (vitest.unit.config.ts — plain Node, no browser).
 
@@ -82,23 +88,30 @@ const CODE_NAMES: Record<Code, string> = {
   [Code.Unauthenticated]: "unauthenticated",
 };
 
+/** Every span the recorder finishes, in order. */
+let finished: SpanRecord[] = [];
+
+beforeEach(() => {
+  resetRecorder();
+  finished = [];
+  attachSink({ record: (r) => finished.push(r), flush: () => undefined });
+  setPage({ path: "/outbound/orders/12", route: "/outbound/orders/:orderId", params: { orderId: "12" } });
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  resetRecorder();
 });
 
 describe("the traceparent header", () => {
-  it("is W3C's format, version 00 and sampled, and names its own trace id", () => {
-    const { traceparent, traceId } = newTraceparent();
+  it("is W3C's format, version 00 and sampled: the call's trace id, and ITS span id as the server's parent", () => {
+    const traceparent = traceparentOf({ traceId: "4bf92f3577b34da6a3ce929d0e0e4736", spanId: "00f067aa0ba902b7" });
 
-    const match = TRACEPARENT.exec(traceparent);
-    expect(match).not.toBeNull();
-    expect(match![1]).toBe(traceId);
-    // W3C forbids an all-zero id, for the trace and the parent alike.
-    expect(match![1]).not.toMatch(/^0+$/);
-    expect(match![2]).not.toMatch(/^0+$/);
+    expect(traceparent).toBe("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
+    expect(traceparent).toMatch(TRACEPARENT);
   });
 
-  it("rides on every call, with a NEW trace and parent id per call", async () => {
+  it("rides on every call — the VISIT's trace id on each, a NEW span id per call", async () => {
     const sent: string[] = [];
     const fetch: Fetch = async (_input, init) => {
       sent.push(headersOf(init).get("traceparent") ?? "");
@@ -117,8 +130,89 @@ describe("the traceparent header", () => {
     }
     const traces = sent.map((h) => TRACEPARENT.exec(h)![1]);
     const parents = sent.map((h) => TRACEPARENT.exec(h)![2]);
-    expect(new Set(traces).size).toBe(3);
+    const visit = openVisitIds()!;
+    // W3C forbids an all-zero id, for the trace and the parent alike.
+    expect(visit.traceId).not.toMatch(/^0+$/);
+    expect(new Set(traces)).toEqual(new Set([visit.traceId]));
     expect(new Set(parents).size).toBe(3);
+    expect(parents).not.toContain(visit.spanId);
+    for (const parent of parents) {
+      expect(parent).not.toMatch(/^0+$/);
+    }
+  });
+
+  it("each call is a span of its own under the visit, named by its method, ended with its answer", async () => {
+    const fetch: Fetch = async () =>
+      new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+
+    await overFetch(fetch).orderCreate({ idempotencyKey: "a", teamId: 1n });
+
+    const [call] = finished;
+    const visit = openVisitIds()!;
+    expect(call.kind).toBe("call");
+    expect(call.name).toBe("warehouse.selling.v1.OrderService/OrderCreate");
+    expect(call.traceId).toBe(visit.traceId);
+    expect(call.parentSpanId).toBe(visit.spanId);
+    expect(call.end).toBeGreaterThanOrEqual(call.start);
+    expect(call.attributes).toEqual({
+      "page.route": "/outbound/orders/:orderId",
+      "page.param.orderId": "12",
+      "rpc.system": "connect_rpc",
+      "rpc.service": "warehouse.selling.v1.OrderService",
+      "rpc.method": "OrderCreate",
+    });
+    expect(call.error).toBeUndefined();
+  });
+
+  it("a new page is a new visit: the next call carries the next trace id", async () => {
+    const sent: string[] = [];
+    const fetch: Fetch = async (_input, init) => {
+      sent.push(TRACEPARENT.exec(headersOf(init).get("traceparent") ?? "")?.[1] ?? "");
+
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    };
+
+    await overFetch(fetch).orderCreate({ teamId: 1n });
+    setPage({ path: "/outbound/orders/13", route: "/outbound/orders/:orderId", params: { orderId: "13" } });
+    await overFetch(fetch).orderCreate({ teamId: 1n });
+
+    expect(sent[0]).not.toBe(sent[1]);
+    expect(sent[1]).toBe(openVisitIds()!.traceId);
+  });
+
+  it("a TIMER's call (TIMER_CALL) is the root of its own trace, tagged with the page", async () => {
+    let sent = "";
+    const fetch: Fetch = async (_input, init) => {
+      sent = headersOf(init).get("traceparent") ?? "";
+
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    };
+
+    await overFetch(fetch).orderCreate({ teamId: 1n }, { contextValues: createContextValues().set(TIMER_CALL, true) });
+
+    const [, traceId, parentId] = TRACEPARENT.exec(sent)!;
+    const [call] = finished;
+    expect(traceId).not.toBe(openVisitIds()!.traceId);
+    expect(call.traceId).toBe(traceId);
+    expect(call.spanId).toBe(parentId);
+    expect(call.parentSpanId).toBeUndefined();
+    expect(call.attributes["page.route"]).toBe("/outbound/orders/:orderId");
+  });
+
+  it("a hidden tab ends the visit; the next call on the page opens a new visit", async () => {
+    const sent: string[] = [];
+    const fetch: Fetch = async (_input, init) => {
+      sent.push(TRACEPARENT.exec(headersOf(init).get("traceparent") ?? "")?.[1] ?? "");
+
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    };
+
+    await overFetch(fetch).orderCreate({ teamId: 1n });
+    leave();
+    await overFetch(fetch).orderCreate({ teamId: 1n });
+
+    expect(finished.filter((r) => r.kind === "visit").map((r) => r.traceId)).toEqual([sent[0]]);
+    expect(sent[1]).not.toBe(sent[0]);
   });
 
   it("is on the APP's own transport (src/transport.ts), beside the token", async () => {
@@ -240,6 +334,67 @@ describe("the code under an error — only on an UNEXPECTED one", () => {
 
   it("the short code is the trace id's first 8 characters", () => {
     expect(shortCode("4bf92f3577b34da6a3ce929d0e0e4736")).toBe("4bf92f35");
+  });
+
+  it("two failed calls on one visit carry the same code — the visit's trace, which opens the whole visit", async () => {
+    const seen: string[] = [];
+    const first = await failure(() => overFetch(answering("unavailable", seen)).orderCreate({ teamId: 1n }));
+    const second = await failure(() => overFetch(answering("internal", seen)).orderCreate({ teamId: 1n }));
+
+    expect(seen[0]).toBe(openVisitIds()!.traceId);
+    expect(faultTraceId(first)).toBe(seen[0]);
+    expect(faultTraceId(second)).toBe(seen[0]);
+  });
+});
+
+describe("a failed call's span keeps its code and its error text", () => {
+  it("the server's error: ERROR, its Connect code by name, the text it came back with", async () => {
+    await failure(() => overFetch(answering("unavailable", [])).orderCreate({ teamId: 1n }));
+
+    const [call] = finished;
+    expect(call.attributes["rpc.connect_rpc.error_code"]).toBe("unavailable");
+    expect(call.error).toBe("the server's own words");
+  });
+
+  it("a server stream's span ends when its reading ends — with the error it raised", async () => {
+    const fetch: Fetch = async () =>
+      new Response(endStream({ error: { code: "internal", message: "the export broke" } }), {
+        status: 200,
+        headers: { "content-type": "application/connect+json" },
+      });
+
+    const stream = overFetch(fetch).orderExport({});
+    expect(finished).toHaveLength(0);
+    await failure(async () => {
+      for await (const _ of stream) {
+        // no message comes before the error
+      }
+    });
+
+    expect(finished).toHaveLength(1);
+    expect(finished[0].attributes["rpc.connect_rpc.error_code"]).toBe("internal");
+    expect(finished[0].error).toBe("the export broke");
+  });
+
+  it("a call the app cancelled is not an error", async () => {
+    const controller = new AbortController();
+    const fetch: Fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+      });
+
+    const pending = failure(() => overFetch(fetch).orderCreate({ teamId: 1n }, { signal: controller.signal }));
+    controller.abort();
+    await pending;
+
+    expect(finished[0].attributes["rpc.connect_rpc.error_code"]).toBe("canceled");
+    expect(finished[0].error).toBeUndefined();
+  });
+
+  it("names every code as Connect's wire does", () => {
+    expect(codeName(Code.DeadlineExceeded)).toBe("deadline_exceeded");
+    expect(codeName(Code.Unavailable)).toBe("unavailable");
+    expect((Object.keys(CODE_NAMES).map(Number) as Code[]).map(codeName)).toEqual(Object.values(CODE_NAMES));
   });
 });
 

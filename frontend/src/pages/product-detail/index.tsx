@@ -25,6 +25,7 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
@@ -305,6 +306,9 @@ export function ProductDetailPage() {
 
   // A malformed id never reaches the server, so its message comes from here.
   const error = id === 0n ? "Invalid product id." : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE PRODUCT (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: product && !error ? product.name : undefined });
 
   // ARCHIVE. Nothing is deleted — the row keeps its id, its stock outlives it, and its past orders
   // still name it — which is why every word the user reads says Archive.

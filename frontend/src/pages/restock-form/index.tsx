@@ -45,6 +45,7 @@ import {
   withRefusal,
 } from "../../features/restock/queries";
 import { useLineSuppliers } from "../../features/restock/LineSupplier";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { toRupiah } from "../../features/restock/counting";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { OwnProductPicker } from "../../components/products/OwnProductPicker";
@@ -59,6 +60,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import {
   type FormMode,
   type LineDraft,
@@ -419,6 +421,20 @@ function RestockForm({
 
   const mode: FormMode | null = !isEdit ? "create" : loaded && teamId !== undefined ? modeFor(loaded, teamId) : null;
   const headerLocked = mode === "arrived";
+
+  // THE TAB NAMES THE RESTOCK BEING EDITED (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then
+  // the restock as the team's detail page names it (restockLabel: the order id; a warehouse's, the tracking number), once
+  // the form holds it; the heading alone while it loads, fails or is not found. A new restock is no record yet: /new
+  // claims nothing, and the tab keeps the section alone.
+  usePageTitle(
+    isEdit
+      ? {
+          heading: t("restock.form.editTitle"),
+          record:
+            loaded && mode !== null ? restockLabel(loaded, current?.teamType !== TeamType.WAREHOUSE) : undefined,
+        }
+      : {},
+  );
 
   // IS THE RESI, OR THE ORDER ID, ON ANOTHER RESTOCK? (a-reference-in-use-stops-the-restock-form) — asked while the
   // parcel is open; an arrived restock's are closed and were checked when they were typed.

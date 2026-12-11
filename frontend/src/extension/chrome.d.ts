@@ -15,6 +15,8 @@ declare namespace chrome {
   namespace runtime {
     const id: string | undefined;
     const onInstalled: chrome.events.Event<(details: { reason: string }) => void>;
+    /** The browser started with this extension's profile — the service worker turns the window-wide panel off again. */
+    const onStartup: chrome.events.Event<() => void>;
 
     // The ports @wargasipil/connectrpc-service-worker carries the extension's own Connect calls over (the side panel →
     // the service worker). Only the package calls these — never the extension's code — but the package reads the global
@@ -54,9 +56,13 @@ declare namespace chrome {
 
   // https://developer.chrome.com/docs/extensions/reference/api/sidePanel
   namespace sidePanel {
-    /** Opens the panel — ONLY in answer to a user gesture (a click), never after an `await`. */
+    /** Opens the panel — ONLY in answer to a user gesture (a click), never after an `await`. With `tabId`, the panel
+     *  that tab's options name (setOptions). */
     function open(options: { windowId?: number; tabId?: number }): Promise<void>;
     function setPanelBehavior(behavior: { openPanelOnActionClick?: boolean }): Promise<void>;
+    /** With `tabId`: that tab's own panel (its page, on or off) — kept while the tab lives, whatever it loads. Without:
+     *  the window-wide panel, which every tab with no options of its own shows. */
+    function setOptions(options: { tabId?: number; path?: string; enabled?: boolean }): Promise<void>;
   }
 
   // https://developer.chrome.com/docs/extensions/reference/api/permissions — needs no permission of its own; asks only
@@ -70,7 +76,6 @@ declare namespace chrome {
     interface Window {
       id?: number;
     }
-    function getCurrent(): Promise<Window>;
     /** The window the person used last — the service worker opens its background tab there. */
     function getLastFocused(queryOptions?: { windowTypes?: ("normal" | "popup" | "panel" | "app" | "devtools")[] }): Promise<Window>;
   }
@@ -92,13 +97,14 @@ declare namespace chrome {
       status?: string;
     }
     function query(queryInfo: { active?: boolean; currentWindow?: boolean; lastFocusedWindow?: boolean; windowId?: number }): Promise<Tab[]>;
+    /** One tab — the side panel reads its own tab's address (platform.ts `watchPanelTab`). Rejects when it is gone. */
+    function get(tabId: number): Promise<Tab>;
     /** Opens a tab — `active: false` leaves the person's focus where it is. */
     function create(createProperties: { url?: string; active?: boolean; windowId?: number }): Promise<Tab>;
     function remove(tabId: number): Promise<void>;
     /** Sends a message to the tab's content scripts (`frameId` 0: the top frame only) and answers their reply; rejects
      *  when none listens. Needs no permission. */
     function sendMessage(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
-    const onActivated: chrome.events.Event<(activeInfo: { tabId: number; windowId: number }) => void>;
     const onUpdated: chrome.events.Event<(tabId: number, changeInfo: TabChangeInfo, tab: Tab) => void>;
   }
 
@@ -132,7 +138,6 @@ declare namespace chrome {
       /** The address a tab is still loading. */
       pendingUrl?: string;
     }
-    function get(tabId: number): Promise<Tab>;
     function update(tabId: number, updateProperties: { url?: string; active?: boolean }): Promise<Tab | undefined>;
     /** The visible part of the window's active tab, as a data: URL. */
     function captureVisibleTab(windowId: number, options: { format?: "jpeg" | "png"; quality?: number }): Promise<string>;

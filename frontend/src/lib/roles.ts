@@ -286,6 +286,15 @@ export function canManageOpname(role: Role | undefined): boolean {
   );
 }
 
+// canAdjustStock mirrors StockAdjust (inventory.proto — *correcting to a counted figure is a manager action*): the
+// warehouse's Owner and Admin, Root and the Administrator. Staff record a broken unit at a stock count instead
+// (broken-is-recorded-by-a-count-or-a-quick-adjust) — the rack page's row menu offers them no *Adjust Stock*.
+//
+// ⚠ THIS IS UX ONLY, like every helper here. The access interceptor is the only real boundary.
+export function canAdjustStock(role: Role | undefined): boolean {
+  return canManageOpname(role);
+}
+
 // canDecideFound mirrors FoundRequestApprove: the warehouse's Owner and Admin, Root and the Administrator
 // (an-adjust-found-waits-for-the-owner-or-admin) — who read every request and reject any. Never the person who REPORTED
 // it — that is the server's answer per request (`block` OWN_REPORT), checked against the person, not the role.
@@ -468,4 +477,28 @@ export function canOverseeTeamAgents(role: Role | undefined): boolean {
 // without asking. AgentConnect is the boundary; this only lets the connect page say why before the person tries.
 export function connectNeedsOwnersConsent(role: Role | undefined): boolean {
   return role === Role.SELLING_CS || role === Role.WAREHOUSE_STAFF;
+}
+
+// canReadNotifications mirrors NotificationList and NotificationUnreadCount (notification.proto): every role of a selling
+// and a warehouse team, Root and the Administrator — the roles that have the team's notification feed. The menu offers
+// *Notifikasi* to them alone (notifications-open-from-a-menu-item-and-their-page: *every team and role that has the
+// feed*); the admin team's own roles have none — nothing ever notifies the admin team, and the server refuses them.
+//
+// ⚠ THIS IS UX ONLY. Hiding a menu item hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canReadNotifications(role: Role | undefined): boolean {
+  switch (role) {
+    case Role.ROOT:
+    case Role.ADMINISTRATOR:
+    case Role.SELLING_OWNER:
+    case Role.SELLING_ADMIN:
+    case Role.SELLING_CS:
+    case Role.WAREHOUSE_OWNER:
+    case Role.WAREHOUSE_ADMIN:
+    case Role.WAREHOUSE_STAFF:
+      return true;
+
+    default:
+      return false;
+  }
 }

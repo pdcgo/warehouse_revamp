@@ -5,7 +5,7 @@
 //   | --------------------------------------- | ---------------------------------------------------------------- |
 //   | `{type: "notification-open", url}`      | goes to the push's page (/notifications/open?push=…) — a tap on a |
 //   |                                         | push while a window was open: the worker focused it               |
-//   | `{type: "notification-pushed", teamId}` | that team's count read again — the item may be the bell's own     |
+//   | `{type: "notification-pushed", teamId}` | that team's count read again — the item may be the menu's own     |
 
 /** The app's page a push's tap opens — also in public/sw.js (`OPEN_PATH`); push.test.ts checks they match. */
 export const PUSH_OPEN_PATH = "/notifications/open";

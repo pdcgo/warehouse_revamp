@@ -152,10 +152,8 @@ func runAuditFrontend(ctx context.Context, root string, opts auditOptions, out i
 		return err
 	}
 
-	state := readAuditTemplateState(root)
-
 	if opts.DryRun {
-		return printAuditDryRun(ctx, root, seat, screens, fp, state, beside, warm, opts, out)
+		return printAuditDryRun(ctx, root, seat, screens, fp, beside, warm, opts, out)
 	}
 
 	start := time.Now()
@@ -214,12 +212,14 @@ func runAuditFrontend(ctx context.Context, root string, opts auditOptions, out i
 
 	costs.APIBuildSecs = time.Since(t).Seconds()
 
-	exists, err := testDBExists(ctx, auditTemplateDB)
+	kept, state, why, err := auditTemplateDecision(ctx, root, auditTemplateDB, fp)
 	if err != nil {
 		return err
 	}
 
-	if state == nil || state.Fingerprint != fp || !exists || state.IDs == nil {
+	if !kept {
+		fmt.Fprintf(out, "→ the template %s is rebuilt — %s\n", auditTemplateDB, why)
+
 		t = time.Now()
 
 		state, err = buildAuditTemplate(ctx, root, seat, fp, dir, logw, out)
@@ -231,8 +231,7 @@ func runAuditFrontend(ctx context.Context, root string, opts auditOptions, out i
 		costs.SeedSecs = state.SeedSecs
 	} else {
 		costs.TemplateKept = true
-		fmt.Fprintf(out, "→ the template %s kept (fingerprint %s, built %s)\n", auditTemplateDB, fp,
-			state.Built.In(jakartaLocation()).Format("2006-01-02 15:04"))
+		fmt.Fprintf(out, "→ the template %s kept (%s)\n", auditTemplateDB, auditTemplateBuilt(state, root))
 	}
 
 	t = time.Now()
@@ -490,10 +489,10 @@ func buildAuditTemplate(ctx context.Context, root string, seat *auditSeat, fp, d
 
 	api.stop()
 
-	state := &auditTemplateState{Fingerprint: fp, Built: time.Now(), Secs: time.Since(start).Seconds(),
+	state := &auditTemplateState{Fingerprint: fp, Built: time.Now(), Root: root, Secs: time.Since(start).Seconds(),
 		SeedSecs: seedSecs, IDs: ids, Counts: counts}
 
-	err = writeJSON(auditTemplateStatePath(root), state)
+	err = recordAuditTemplate(ctx, root, auditTemplateDB, state)
 	if err != nil {
 		return nil, err
 	}
@@ -712,7 +711,7 @@ func auditTypingFieldsText(fields []auditTypingField) string {
 
 // printAuditDryRun says where a run would run and whether it can start — and touches nothing.
 func printAuditDryRun(ctx context.Context, root string, seat *auditSeat, screens []auditScreenDef, fp string,
-	state *auditTemplateState, beside string, warm int, opts auditOptions, out io.Writer) error {
+	beside string, warm int, opts auditOptions, out io.Writer) error {
 	fmt.Fprintf(out, "frontend audit — dry run\n")
 	fmt.Fprintf(out, "  seat       database %s (a clone of %s per run) · API :%d · UI :%d · events %s\n", seat.DB,
 		seat.Template, seat.APIPort, seat.UIPort, seat.Project)
@@ -723,22 +722,14 @@ func printAuditDryRun(ctx context.Context, root string, seat *auditSeat, screens
 
 	fmt.Fprintf(out, "  lock       %s\n", filepath.ToSlash(filepath.Join(reportFolder, auditLockName)))
 
-	exists, dbErr := testDBExists(ctx, auditTemplateDB)
+	kept, state, why, dbErr := auditTemplateDecision(ctx, root, auditTemplateDB, fp)
 
 	switch {
 	case dbErr != nil:
 		fmt.Fprintf(out, "  template   unknown — Postgres did not answer (%v)\n", dbErr)
-	case state != nil && state.Fingerprint == fp && exists && state.IDs != nil:
-		fmt.Fprintf(out, "  template   %s KEPT (fingerprint %s, built %s) — about 1 s to clone\n", auditTemplateDB, fp,
-			state.Built.In(jakartaLocation()).Format("2006-01-02 15:04"))
+	case kept:
+		fmt.Fprintf(out, "  template   %s KEPT (%s) — about 1 s to clone\n", auditTemplateDB, auditTemplateBuilt(state, root))
 	default:
-		why := "none yet"
-		if state != nil && state.Fingerprint != fp {
-			why = "fingerprint " + state.Fingerprint + " → " + fp + " (a migration or the seed changed)"
-		} else if state != nil && !exists {
-			why = "the database is gone"
-		}
-
 		fmt.Fprintf(out, "  template   %s REBUILT — %s: migrate up-all, regions, seed root, categories, the audit seed\n",
 			auditTemplateDB, why)
 	}

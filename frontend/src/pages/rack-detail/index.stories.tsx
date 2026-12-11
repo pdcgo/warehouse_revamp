@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
 
 // RACK DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under RackDetail. The same title also holds
@@ -28,10 +29,12 @@ type Story = StoryObj<typeof meta>;
 // nav (a-rack-page-is-one-page-of-sections). With the price and the value — a warehouse reads a rack's value too
 // (placement.md given 11, the 🔄 2026-11-20 line of a-warehouse-sees-ready-value-but-a-shelf-only-units).
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("rack-detail-code")).toHaveTextContent("A-01-1");
+    await tabTitleIs("A-01-1 · PDC Warehouse");
     await waitFor(() => expect(stock(canvas).getByTestId("rack-stock-onhand-71")).toHaveTextContent("12"));
     await expect(stock(canvas).getByTestId("rack-stock-onhand-73")).toHaveTextContent("5");
     await expect(stock(canvas).getByTestId("rack-stock-onhand-74")).toHaveTextContent("8");

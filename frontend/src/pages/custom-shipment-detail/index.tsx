@@ -13,6 +13,7 @@ import { LinesCard, ParcelCard } from "../../features/customShipment/CustomShipm
 import { CustomShipmentTimeline } from "../../features/customShipment/CustomShipmentTimeline";
 import { SellingCustomShipmentActions } from "../../features/customShipment/SellingCustomShipmentActions";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 // The warehouse's goods-missing note (backlog #88 P6) — the open note's notice above the parcel while Diminta.
 import { GoodsMissingNotice } from "../../features/customShipment/GoodsMissing";
 import { parseShipmentId } from "../custom-shipment-pick";
@@ -39,6 +40,10 @@ export function CustomShipmentDetailPage() {
   const query = useCustomShipment({ teamId: selling ? current?.teamId : undefined, id });
   // The tags API — a side of the parcel tags it (every role but a monitor, every status); undefined until it is read.
   const tagsApi = useCustomShipmentTags(query.data ?? undefined);
+  // THE TAB NAMES THE PARCEL (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found. Never the recipient: a tab title lands in the history.
+  const named = selling && !query.isError ? query.data : undefined;
+  usePageTitle({ record: named ? `#${named.id.toString()}` : undefined });
 
   if (!current || !selling) {
     return (

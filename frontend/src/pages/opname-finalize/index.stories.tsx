@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { opnameSelfCounted } from "../../../.storybook/opnameStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -44,8 +44,10 @@ async function loaded(canvasElement: HTMLElement) {
 }
 
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await tabTitleIs("Finalize Count #21 · PDC Warehouse");
 
     await expect(canvas.getByTestId("opname-finalize-owed")).toHaveTextContent("Rp 154.000");
     await expect(canvas.getByTestId("opname-finalize-claimed")).toHaveTextContent("Rp 14.000");
