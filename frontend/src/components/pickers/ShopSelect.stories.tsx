@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { Dialog, Portal } from "@chakra-ui/react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { shops } from "../../../.storybook/fixtures";
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { closeShopForStory, setShopWriter } from "../../../.storybook/shopStub";
 import { shopClient } from "../../api/clients";
+import { menuHearsOutside } from "../chrome/rowMenuStory";
 import { ShopSelect, description } from "./ShopSelect";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ShopStatus } from "../../gen/warehouse/selling/v1/selling_pb";
@@ -29,6 +32,50 @@ export const Empty: Story = {};
 export const Selected: Story = { args: { value: shops[0]!.id } };
 
 export const Disabled: Story = { args: { value: shops[0]!.id, disabled: true } };
+
+// A DIALOG WHOSE FOCUS STARTS ON THE PICKER KEEPS IT ONCE THE SHOPS LAND (#388 — the app's dialog rule: a dialog that
+// opens holds the focus). The shops are held back until the field has the focus, the order a first opening has at a
+// normal speed. The picker used to draw its field afresh when they landed (a `key`, loading → ready) and the focused
+// field went with it: the focus fell to the page (`<body>`). Now the field stays, keeps the focus, and still reads the
+// prefilled shop's name — what the remount was there for.
+let shopsHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the shops land",
+  args: { value: shops[0]!.id },
+  beforeEach: () => {
+    shopsHeld = holdRpc(shopClient, "shopList");
+    return () => shopsHeld?.restore();
+  },
+  render: (args) => (
+    <Dialog.Root open>
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content data-testid="shop-select-dialog">
+            <Dialog.Body p="6">
+              <ShopSelect {...args} />
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("shop-select-dialog");
+    await waitFor(() => expect(within(dialog).getByTestId("shop-select")).toHaveFocus(), { timeout: 3000 });
+    await expect(within(dialog).queryAllByTestId(/^shop-select-option-/)).toHaveLength(0);
+
+    shopsHeld!.release();
+    // Settled: the options in the DOM (the list still closed), then two frames and a task.
+    await waitFor(() => expect(within(dialog).getAllByTestId(/^shop-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
+    await menuHearsOutside();
+    const at = document.activeElement;
+    await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(within(dialog).getByTestId("shop-select"));
+    // The prefilled shop still reads its name.
+    await waitFor(() => expect(within(dialog).getByTestId("shop-select")).toHaveValue(shops[0]!.name));
+  },
+};
 
 // Each option carries the shop's name AND its marketplace as the standard-coloured MarketplaceBadge
 // — two shops with similar names ("Melati Official" / "Melati Store") stay distinguishable, and a
@@ -251,8 +298,8 @@ export const ACallersPlaceholderWins: Story = {
   },
 };
 
-/** Searches for a shop the team does not run, once the list has landed (the field remounts when it arrives, and a
- *  search typed before is lost); the list then holds no option, only the picker's own line. */
+/** Searches for a shop the team does not run, once the list has landed (until #388 the field remounted when it arrived,
+ *  losing a search typed before); the list then holds no option, only the picker's own line. */
 async function searchForNoShop(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const first = `shop-select-option-${shops[0]!.id}`;

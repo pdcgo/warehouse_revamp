@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { personName as nameOfPerson } from "../../../lib/users";
-import { Alert, Separator, Skeleton, Stack, Switch, Text } from "@chakra-ui/react";
+import { Alert, Link, Separator, Skeleton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link as RouterLink } from "react-router-dom";
 
 import { rpcError } from "../../../api/clients";
 import { GrowingPager } from "../../../components/chrome/GrowingPager";
@@ -11,6 +12,7 @@ import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../../components/feedback/RefreshOverlay";
 import { toaster } from "../../../components/feedback/Toaster";
 import { AgentConnectionRow } from "../../../features/agents/AgentConnectionRow";
+import { MCP_APP_HREF } from "../../../features/apps/connector";
 import {
   useRevokeTeamAgentConnection,
   useSetTeamAgentPolicy,
@@ -84,6 +86,11 @@ export function TeamAgentsCard({ teamId }: TeamAgentsCardProps) {
       <Stack gap="card">
         <Text color="fg.muted" fontSize="xs">
           {t("agents.team.hint")}
+          {/* Cara menghubungkan — the Agen AI (MCP) app's page, found by its key (`/apps/mcp`), so Settings reads nothing
+              more to draw it (the-mcp-is-a-built-in-app, *Settings*). */}{" "}
+          <Link asChild colorPalette="brand" color="colorPalette.fg" fontWeight="bold" data-testid="settings-agents-connect-link">
+            <RouterLink to={MCP_APP_HREF}>{t("apps.connector.settingsLink")}</RouterLink>
+          </Link>
         </Text>
 
         {policy.isPending ? (

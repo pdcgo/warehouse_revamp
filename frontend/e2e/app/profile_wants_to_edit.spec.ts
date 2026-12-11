@@ -100,29 +100,37 @@ test("Profile: the form shows my email and phone, and a name-only save keeps the
 });
 
 // profile-is-laid-out-as-settings (#203): a section folds from its title bar and the fold is remembered in this browser
-// under Profile's OWN key, `wh-profile-folded` — apart from Settings' `wh-settings-folded`, so folding Profile's Agen AI
-// never folds Settings' Agen AI. Root: its Settings draws an Agen AI section (the team's owner, Root, the Administrator).
-test("Profile: a folded section stays folded after a reload, and does not fold Settings' Agen AI", async ({ page }) => {
+// under Profile's OWN key, `wh-profile-folded` — apart from Settings' `wh-settings-folded`, so a fold on Profile never
+// folds a section of Settings. the-mcp-is-a-built-in-app (#367): Profile's Agen AI section moved to the Agen AI (MCP)
+// app's page — Profile keeps Data diri, Kata sandi and Notifikasi, with no Agen AI and no link left behind; Settings keeps
+// its own Agen AI. Root: its Settings draws an Agen AI section (the team's owner, Root, the Administrator).
+test("Profile: a folded section stays folded after a reload, has no Agen AI any more, and does not fold Settings'", async ({
+  page,
+}) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await page.goto("/profile");
+  await expect(page.getByTestId("profile-details")).toBeVisible();
 
-  for (const key of ["password", "agents"]) {
-    const bar = page.getByTestId(`profile-fold-${key}`);
-    await expect(bar).toHaveAttribute("aria-expanded", "true");
-    await bar.click();
-    await expect(bar).toHaveAttribute("aria-expanded", "false");
-  }
+  // The Agen AI section left /profile for the Agen AI (MCP) app's page (#367): no section, no title bar, no words of it.
+  await expect(page.getByTestId("profile-agents")).toHaveCount(0);
+  await expect(page.getByTestId("profile-fold-agents")).toHaveCount(0);
+  await expect(page.getByTestId("profile-page")).not.toContainText("AI Agents");
+  await expect(page.getByTestId("profile-page")).not.toContainText("Agen AI");
+
+  const bar = page.getByTestId("profile-fold-password");
+  await expect(bar).toHaveAttribute("aria-expanded", "true");
+  await bar.click();
+  await expect(bar).toHaveAttribute("aria-expanded", "false");
 
   // A reload (never a fresh sign-in — the form sign-in clears localStorage): still folded, Data diri still open.
   await page.reload();
   await expect(page.getByTestId("profile-password")).toHaveAttribute("data-state", "closed");
   await expect(page.getByTestId("profile-fold-password")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByTestId("profile-agents")).toHaveAttribute("data-state", "closed");
   await expect(page.getByTestId("profile-details")).toHaveAttribute("data-state", "open");
   const folded = await page.evaluate(() => window.localStorage.getItem("wh-profile-folded"));
-  expect((JSON.parse(folded ?? "[]") as string[]).sort()).toEqual(["agents", "password"]);
+  expect(JSON.parse(folded ?? "[]") as string[]).toEqual(["password"]);
 
-  // Settings' Agen AI — the same section key — is open; Settings' own store untouched.
+  // Settings' Agen AI stays, open; Settings' own store untouched by Profile's fold.
   await page.goto("/settings");
   await expect(page.getByTestId("settings-fold-agents")).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByTestId("settings-agents")).toHaveAttribute("data-state", "open");

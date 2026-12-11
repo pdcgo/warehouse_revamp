@@ -5,6 +5,7 @@ import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_p
 import { useShipmentChannelOptions } from "../../features/shipment/queries";
 import { ShipmentChannelBadge } from "../badges/ShipmentChannelBadge";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
 export interface ShipmentChannelSelectProps {
   /** Selected channel ID — what orders.shipment_channel_id stores. 0n / undefined = none. */
@@ -22,7 +23,7 @@ export interface ShipmentChannelSelectProps {
 //
 // For records that store the channel ID. Records still storing a courier CODE use ShippingSelect, which
 // reads the same catalogue (the-old-catalogue-bridges-by-code). The interaction rules are shared: opens on click, matches name OR code, clearing
-// emits "none", and the root remounts when the options land so a pre-set value shows its name.
+// emits "none", and a pre-set value's text is read again once the options land, so it shows its name.
 export const description =
   "Searchable courier picker over live shipment channels — matches name or code, renders each option as its ShipmentChannelBadge (the courier's logo and name), emits the channel id, and can be cleared back to none.";
 
@@ -44,8 +45,8 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled }
     },
   });
 
-  // Flips once, in the same effect that fills the collection — so the remount below happens only after
-  // the items are really in it.
+  // Flips once, in the same effect that fills the collection — so the field's text is read again only after the items
+  // are really in it.
   const [seeded, setSeeded] = useState(false);
 
   useEffect(() => {
@@ -57,11 +58,13 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled }
 
   return (
     <Combobox.Root
-      // Remounted once the collection is SEEDED — not when the query finishes, and not on its length.
-      //  - on `loading`: the collection fills one render after the data lands, so the remount sees an
-      //    empty one and a pre-set id resolves to "" forever (APresetIdShowsItsName).
-      //  - on `items.length`: a search matching nothing empties it too, and the remount wipes the typing.
-      key={seeded ? "ready" : "seeding"}
+      // NEVER REMOUNTED when the options land (#394, as ShopSelect and TeamSelect since #388): a `key` (seeding → ready)
+      // remounted the field so a pre-set id would show its name — and threw the focused field away with it: a dialog
+      // whose focus started here lost it to the page. The text is read again in place (ComboboxTextOnFill, below), once
+      // the collection is SEEDED — not when the query finishes, and not on its length:
+      //  - on `loading`: the collection fills one render after the data lands, so the read sees an
+      //    empty one and a pre-set id resolves to "" (APresetIdShowsItsName).
+      //  - on `items.length`: a search matching nothing empties it too.
       openOnClick
       collection={collection}
       disabled={disabled}
@@ -74,6 +77,7 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled }
       {...searchOnlyWhatIsTyped(filter)}
       data-testid="shipment-channel-select"
     >
+      <ComboboxTextOnFill filled={seeded ? "ready" : null} />
       <Combobox.Control>
         <Combobox.Input
           placeholder={error ? t("shipmentChannels.select.unavailable") : (placeholder ?? t("shipmentChannels.select.placeholder"))}

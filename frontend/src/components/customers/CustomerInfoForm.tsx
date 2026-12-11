@@ -54,6 +54,17 @@ export interface CustomerInfoFormProps {
   onReceiptCodeChange?: (value: string) => void;
   /** Rendered beside the card's title — a badge, a count, a mark. Nothing by default. */
   titleExtra?: ReactNode;
+  /**
+   * Rendered under the phone, inside the customer cell — San Warehouse Extension's buyer dialog puts the buyer's
+   * marketplace username there (the-panel-fills-in-the-buyer-by-hand). Nothing by default: the web app's forms keep the
+   * username in their own Extra Details card.
+   */
+  customerExtra?: ReactNode;
+  /**
+   * Whether the name is marked required — true by default: it gates Create on the order form. San Warehouse Extension's
+   * buyer dialog passes false: every part there is optional (the-panel-fills-in-the-buyer-by-hand), so no asterisk.
+   */
+  customerNameRequired?: boolean;
   onShippingCodeChange?: (value: string) => void;
 }
 
@@ -150,7 +161,8 @@ export function CustomerInfoForm(props: CustomerInfoFormProps) {
             <Stack gap="card" data-testid={`${idPrefix}-customer`}>
               <Heading as="h3" size="sm">{t("orders.customer")}</Heading>
 
-              <Field.Root required>
+              {/* `data-jump`: where the order form's ready line takes you when it names the customer (#384). */}
+              <Field.Root required={props.customerNameRequired ?? true} data-jump="customerName">
                 <Field.Label>{t("orders.customerName")}</Field.Label>
                 <Input
                   value={customerName}
@@ -167,6 +179,8 @@ export function CustomerInfoForm(props: CustomerInfoFormProps) {
                   onChange={(e) => onCustomerPhoneChange(e.target.value)}
                 />
               </Field.Root>
+
+              {props.customerExtra}
             </Stack>
           </GridItem>
 

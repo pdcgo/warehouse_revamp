@@ -1,9 +1,12 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
+import { inventoryClient } from "../../api/clients";
 import { BatchSelect, description } from "./BatchSelect";
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 
 // Gudang Pusat (11) holds two batches of Beras (74) with stock — #7 and #9, from restocks 1007 and 1009, three units
 // ready in each (foundRequestFixtures.ts, the register Koreksi reads). Product 999 has none.
@@ -106,5 +109,35 @@ export const NothingWithStock: Story = {
     const { canvas } = await open(canvasElement);
 
     await waitFor(() => expect(canvas.getByText("No batch still holds stock")).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+// A DIALOG STARTING ON IT, PREFILLED, KEEPS THE FOCUS ONCE THE BATCHES LAND (#394, the app's dialog rule —
+// pickerDialogStory). The batches are held back until the field has the focus. A prefilled picker used to draw its field
+// afresh when they landed (a `key`, loading → ready — an empty one never did) and the focus fell to the page; now the
+// field stays, keeps the focus, and still reads the prefilled batch.
+let batchesHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it, prefilled, keeps the focus once the batches land",
+  args: { value: 7n },
+  beforeEach: () => {
+    batchesHeld = holdRpc(inventoryClient, "batchList");
+    return () => batchesHeld?.restore();
+  },
+  render: (args) => (
+    <InAnOpenDialog testId="batch-select-dialog">
+      <BatchSelect {...args} />
+    </InAnOpenDialog>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("batch-select-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByTestId("batch-select"),
+      options: () => within(dialog).queryAllByTestId(/^batch-select-option-/),
+      release: () => batchesHeld!.release(),
+    });
+    await waitFor(() => expect(within(dialog).getByTestId("batch-select")).toHaveValue("#7 · 3 ready"));
   },
 };

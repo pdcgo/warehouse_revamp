@@ -5199,7 +5199,19 @@
       "title": "{{name}} sudah ditutup",
       "body": "Toko yang ditutup tidak menerima pesanan baru, jadi draf ini tidak bisa dibuat pesanan. Hapus draf ini, atau minta owner atau admin tim membuka kembali tokonya."
     },
-    "courierRequired": "Pilih kurir — pesanan tidak bisa dibuat tanpa kurir."
+    "courierRequired": "Pilih kurir — pesanan tidak bisa dibuat tanpa kurir.",
+    "missing": {
+      "warehouse": "gudang",
+      "ref": "ID pesanan",
+      "courier": "kurir",
+      "shop": "toko",
+      "sellPrice": "harga jual",
+      "orderDate": "tanggal order",
+      "products": "produk",
+      "bundles": "bundel",
+      "quantity": "jumlah tiap produk",
+      "customerName": "nama pelanggan"
+    }
   },
   "quantityInput": {
     "increase": "Tambah",
@@ -6018,7 +6030,7 @@
       "factReadOnly": "Hanya bisa membaca — tidak bisa menambah, mengubah, atau menghapus apa pun.",
       "factBuyer": "Pesanan sampai ke {{client}} utuh — termasuk nama, telepon, dan alamat pembeli.",
       "factDays": "Koneksi berlaku 90 hari; setelah itu hubungkan lagi.",
-      "factRevoke": "Bisa dicabut kapan saja dari Profil Anda.",
+      "factRevoke": "Bisa dicabut kapan saja dari aplikasi Agen AI (MCP) di Aplikasi.",
       "team": "Tim",
       "teamPlaceholder": "Pilih tim yang dibaca",
       "noTeamFound": "Tim tidak ditemukan",
@@ -6029,7 +6041,7 @@
       "notAllowedHint": "Minta pemilik {{team}} menyalakannya di Pengaturan tim.",
       "name": "Nama koneksi",
       "namePlaceholder": "Contoh: ChatGPT, laptop Heri",
-      "nameHelper": "Nama ini tampil di Profil Anda.",
+      "nameHelper": "Nama ini tampil di Agen Saya, di halaman aplikasi Agen AI (MCP).",
       "failed": "Gagal menghubungkan",
       "deny": "Tolak",
       "allow": "Izinkan",
@@ -6040,10 +6052,7 @@
     },
     "profile": {
       "hint": "Agen yang Anda hubungkan membaca data dengan kredensialnya sendiri — hanya membaca, selama 90 hari. Mencabut satu agen tidak mengeluarkan Anda dari sesi lain.",
-      "emptyTitle": "Belum ada agen yang terhubung",
-      "emptyHint": "Hubungkan ChatGPT atau Claude dengan URL di bawah.",
-      "howTitle": "Hubungkan Agen",
-      "howHint": "Di ChatGPT atau Claude, tambahkan custom connector dengan URL ini:"
+      "emptyTitle": "Belum ada agen yang terhubung"
     },
     "team": {
       "hint": "Agen mengirim yang dibacanya — termasuk nama, telepon, dan alamat pembeli — ke penyedianya. Pemilik dan admin boleh menghubungkan agen; CS dan staf hanya bila ini menyala.",
@@ -6994,7 +7003,7 @@
   "apps": {
     "title": "Aplikasi",
     "subtitleRoot": "Terbitkan aplikasi untuk tim — centang siapa yang melihatnya, lalu unggah versinya.",
-    "subtitleTeam": "Aplikasi dari tim Root untuk tim Anda, siap diunduh.",
+    "subtitleTeam": "Aplikasi dari tim Root untuk tim Anda — unduh, atau hubungkan agen AI.",
     "add": "Tambah Aplikasi",
     "table": {
       "app": "Aplikasi",
@@ -7038,7 +7047,7 @@
       "namePlaceholder": "Contoh: San Warehouse Extension",
       "description": "Deskripsi",
       "showTo": "Tampilkan untuk",
-      "showToHelp": "Jenis tim yang melihat dan mengunduhnya — minimal satu.",
+      "showToHelp": "Jenis tim yang melihatnya — minimal satu.",
       "create": "Tambah Aplikasi",
       "save": "Simpan",
       "readyCreate": "Siap ditambahkan",
@@ -7121,6 +7130,20 @@
       "andMore": "dan {{count}} lainnya",
       "confirm": "Hapus Aplikasi",
       "deleted": "{{name}} dihapus"
+    },
+    "connector": {
+      "builtIn": "Bawaan",
+      "connectTitle": "Hubungkan Agen",
+      "connectHint": "Di ChatGPT atau Claude, tambahkan custom connector dengan URL ini — langkahnya ada di Cara Pakai.",
+      "copy": "Salin",
+      "copied": "Tersalin",
+      "copyFailed": "Browser menolak menyalin — pilih URL-nya lalu salin manual.",
+      "notAllowed": "Pemilik tim belum mengizinkan CS dan staf menghubungkan agen",
+      "agentsTitle": "Agen Saya",
+      "agentsEmptyHint": "Salin URL-nya dan tambahkan di ChatGPT atau Claude — agennya tampil di sini.",
+      "iconNone": "Belum ada ikon — simbol Bot yang tampil",
+      "iconHelp": "Gambar PNG, JPG, atau WebP persegi, maksimal 1 MB. Tanpa ikon, simbol Bot tampil di kotaknya.",
+      "settingsLink": "Cara menghubungkan"
     }
   },
   "notification": {

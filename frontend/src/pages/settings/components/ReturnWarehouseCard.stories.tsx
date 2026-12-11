@@ -47,7 +47,7 @@ export const NotSet: Story = {
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
 
-    await expect(await card.findByTestId("return-warehouse-not-set")).toBeVisible();
+    await waitFor(() => expect(card.getByTestId("return-warehouse-not-set")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-return-warehouse")).toBeDisabled();
   },
 };

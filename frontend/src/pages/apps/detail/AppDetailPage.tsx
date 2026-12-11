@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import { Badge, Box, Button, Card, Flex, Grid, Heading, Icon, Stack, Text, Wrap } from "@chakra-ui/react";
@@ -14,6 +15,7 @@ import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { ActorName } from "../../../components/entity/ActorName";
 import { Markdown } from "../../../components/markdown/Markdown";
 import { rpcError } from "../../../api/clients";
+import { glyphOf } from "../../../features/apps/connector";
 import { APP_HISTORY_PAGE_SIZE } from "../../../features/apps/queries";
 import type { App, AppVersion } from "../../../gen/warehouse/app/v1/app_pb";
 import { useIsMobile } from "../../../layouts/shell";
@@ -63,6 +65,13 @@ export interface AppVersionsPage {
 // Test ids: app-detail-page, -back, -loading, -error, -icon (-open), -name, -show-to(-<type>), -description, -upload,
 // -actions, -menu-edit, -menu-delete, -latest (card), -latest-version, -latest-meta, -latest-file, -download, -no-version,
 // -usage (card), -usage-body, -usage-add (Root's hint) / -usage-add-action, -history (card), -history-loading, -not-found.
+//
+// THE BUILT-IN CONNECTOR (the-mcp-is-a-built-in-app, drawn as the-mcp-app-prototype-is-accepted): ConnectorAppScreen
+// draws the connector's page through this one, passing `connector` — its two cards. The header as for any app, the Bot
+// glyph on the tile while it has no icon (glyphOf, by the app's key); no version, no Unduh, no history —
+// `connector.connect` (the Hubungkan Agen card: the URL and Salin) stands where Versi Terbaru stands, `connector.agents`
+// (Agen saya) above the guide. Root's actions are Ubah alone (`app-detail-edit`): no Unggah Versi, no Hapus (*what Root
+// may change*). Test id `app-detail-page` gains `data-kind="connector"` on the grid.
 export function AppDetailPage({
   app,
   error,
@@ -71,6 +80,7 @@ export function AppDetailPage({
   versionsBusy,
   manages,
   backHref,
+  connector,
   onPageChange,
   onDownload,
   onUpload,
@@ -92,6 +102,8 @@ export function AppDetailPage({
   manages: boolean;
   /** Back to the list — Aplikasi. */
   backHref: string;
+  /** The built-in connector's two cards — given (ConnectorAppScreen), the page is the connector's (see above). */
+  connector?: { connect: ReactNode; agents: ReactNode };
   onPageChange: (page: number) => void;
   onDownload: (versionId: bigint) => void;
   onUpload: () => void;
@@ -153,7 +165,21 @@ export function AppDetailPage({
   const iconUrl = app.iconUrl;
 
   // ── the header's actions: Root's alone ──────────────────────────────────────────────────────────
-  const actions = !manages ? null : phone ? (
+  // The built-in connector has no version to upload and is never deleted (*what Root may change*): Ubah alone.
+  const actions = !manages ? null : connector ? (
+    phone ? (
+      <CompactActions
+        menuLabel={t("apps.detail.actions")}
+        menuTestId="app-detail-actions"
+        actions={[{ id: "edit", label: t("apps.menu.edit"), icon: Pencil, testId: "app-detail-edit", onClick: onEdit }]}
+      />
+    ) : (
+      <Button variant="outline" flexShrink={0} data-testid="app-detail-edit" onClick={onEdit}>
+        <Icon as={Pencil} boxSize="4" />
+        {t("apps.menu.edit")}
+      </Button>
+    )
+  ) : phone ? (
     <CompactActions
       menuLabel={t("apps.detail.actions")}
       menuTestId="app-detail-actions"
@@ -196,10 +222,10 @@ export function AppDetailPage({
             data-testid="app-detail-icon-open"
             onClick={() => setPreview({ src: iconUrl, title: app.name })}
           >
-            <AppIcon name={app.name} url={iconUrl} size="detail" testId="app-detail-icon" />
+            <AppIcon name={app.name} url={iconUrl} size="detail" glyph={glyphOf(app)} testId="app-detail-icon" />
           </Box>
         ) : (
-          <AppIcon name={app.name} size="detail" testId="app-detail-icon" />
+          <AppIcon name={app.name} size="detail" glyph={glyphOf(app)} testId="app-detail-icon" />
         )}
         <Stack gap="1.5" flex="1" minW="0">
           <Flex align="flex-start" gap="card" minW="0">
@@ -336,26 +362,51 @@ export function AppDetailPage({
   return (
     <Stack gap="section" minW="0" data-testid="app-detail-page" data-state="shown" data-manages={manages ? "" : undefined}>
       {header}
-      {/* One column on a phone — the newest version, the guide, the history; on a desktop the newest at the right. */}
-      <Grid
-        gap="section"
-        alignItems="start"
-        templateColumns={phone ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(16rem, 20rem)"}
-        templateAreas={phone ? `"latest" "usage" "history"` : `"usage latest" "history latest"`}
-        templateRows={phone ? undefined : "auto 1fr"}
-      >
-        <Box gridArea="latest" minW="0" {...enterStep(1)}>
-          {latestCard}
-        </Box>
-        {usageCard && (
-          <Box gridArea="usage" minW="0" {...enterStep(2)}>
-            {usageCard}
+      {connector ? (
+        // THE BUILT-IN CONNECTOR (*its detail page*, top to bottom): Hubungkan Agen in Versi Terbaru's place — at the right on
+        // a desktop, first on a phone — then Agen saya, then the guide. No version, no Unduh, no history.
+        <Grid
+          gap="section"
+          alignItems="start"
+          templateColumns={phone ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(16rem, 20rem)"}
+          templateAreas={phone ? `"connect" "agents" "usage"` : usageCard ? `"agents connect" "usage connect"` : `"agents connect"`}
+          templateRows={phone || !usageCard ? undefined : "auto 1fr"}
+          data-kind="connector"
+        >
+          <Box gridArea="connect" minW="0" {...enterStep(1)}>
+            {connector.connect}
           </Box>
-        )}
-        <Box gridArea={usageCard ? "history" : phone ? "history" : "usage"} minW="0" {...enterStep(3)}>
-          {historyCard}
-        </Box>
-      </Grid>
+          <Box gridArea="agents" minW="0" {...enterStep(2)}>
+            {connector.agents}
+          </Box>
+          {usageCard && (
+            <Box gridArea="usage" minW="0" {...enterStep(3)}>
+              {usageCard}
+            </Box>
+          )}
+        </Grid>
+      ) : (
+        /* One column on a phone — the newest version, the guide, the history; on a desktop the newest at the right. */
+        <Grid
+          gap="section"
+          alignItems="start"
+          templateColumns={phone ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(16rem, 20rem)"}
+          templateAreas={phone ? `"latest" "usage" "history"` : `"usage latest" "history latest"`}
+          templateRows={phone ? undefined : "auto 1fr"}
+        >
+          <Box gridArea="latest" minW="0" {...enterStep(1)}>
+            {latestCard}
+          </Box>
+          {usageCard && (
+            <Box gridArea="usage" minW="0" {...enterStep(2)}>
+              {usageCard}
+            </Box>
+          )}
+          <Box gridArea={usageCard ? "history" : phone ? "history" : "usage"} minW="0" {...enterStep(3)}>
+            {historyCard}
+          </Box>
+        </Grid>
+      )}
 
       <ImagePreview target={preview} onClose={() => setPreview(null)} />
     </Stack>

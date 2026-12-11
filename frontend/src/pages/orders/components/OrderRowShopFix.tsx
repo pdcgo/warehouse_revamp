@@ -196,7 +196,16 @@ function PopoverEditor({ order, teamId, close }: { order: ShopFixRow; teamId: bi
   );
 }
 
-/** A PHONE: a bottom sheet, as #202's row tag edit — the editor at full width, its buttons in the foot. */
+/**
+ * A PHONE: a bottom sheet, as #202's row tag edit — the editor at full width, its buttons in the foot.
+ *
+ * ⚠ ITS FOCUS STARTS ON ITS × (#385), as the row's ⋯ sheet's does — never on the first field it holds, the shop picker:
+ * the picker draws its field afresh once its shops land (ShopSelect's `key`), so a focus started there was thrown away
+ * with it and fell to the page — or to the row's ⋯ behind the open sheet, where the ⋯ sheet's closing trap hands it a
+ * beat later. (On a phone a field taking the focus could also raise the keyboard over the sheet.) Closing it (×, Batal,
+ * Esc, the backdrop) gives the focus back to the row's ⋯: the ⋯ sheet hands it there as an item is picked (#245), and
+ * this sheet's trap records it as where it was opened from.
+ */
 function ShopFixSheet({
   order,
   teamId,
@@ -208,17 +217,26 @@ function ShopFixSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+
   // `display: contents` — no box of its own in the cell, yet a tap in the portalled sheet stops here.
   return (
     <chakra.span display="contents" onClick={stop}>
-      <Drawer.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="bottom" lazyMount unmountOnExit>
+      <Drawer.Root
+        open={open}
+        onOpenChange={(e) => onOpenChange(e.open)}
+        placement="bottom"
+        initialFocusEl={() => closeButton.current}
+        lazyMount
+        unmountOnExit
+      >
         <Portal>
           <Drawer.Backdrop />
           <Drawer.Positioner>
             <Drawer.Content roundedTop="l3" data-testid={`order-row-change-shop-popover-${order.id}`}>
               <SheetEditor order={order} teamId={teamId} close={() => onOpenChange(false)} />
               <Drawer.CloseTrigger asChild>
-                <CloseButton size="sm" data-testid={`order-row-change-shop-close-${order.id}`} />
+                <CloseButton ref={closeButton} size="sm" data-testid={`order-row-change-shop-close-${order.id}`} />
               </Drawer.CloseTrigger>
             </Drawer.Content>
           </Drawer.Positioner>

@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { shipmentChannels } from "../../../.storybook/fixtures";
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
+import { shipmentChannelClient } from "../../api/clients";
 import { ShipmentChannelSelect, description } from "./ShipmentChannelSelect";
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 
 const [jne, jnt, , pos] = shipmentChannels;
 
@@ -24,13 +27,45 @@ export const Selected: Story = { args: { value: jne!.id } };
 
 export const Disabled: Story = { args: { value: jne!.id, disabled: true } };
 
-// A pre-set id shows its NAME once the options land — the remount rule inherited from ShippingSelect.
+// A pre-set id shows its NAME once the options land — the field's text is read again once the collection is seeded
+// (ComboboxTextOnFill), the rule ShippingSelect shares.
 export const APresetIdShowsItsName: Story = {
   args: { value: jne!.id },
   play: async ({ canvasElement }) => {
-    // Re-query inside waitFor: the root REMOUNTS when the options land, so an input grabbed before that
-    // is a detached node that will never show the name.
+    // Re-query inside waitFor (until #394 the root REMOUNTED when the options landed, and an input grabbed before that
+    // was a detached node that never showed the name).
     await waitFor(() => expect(within(canvasElement).getByRole("combobox")).toHaveValue(jne!.name));
+  },
+};
+
+// A DIALOG STARTING ON IT KEEPS THE FOCUS ONCE THE CHANNELS LAND (#394, the app's dialog rule — pickerDialogStory). The
+// channels are held back until the field has the focus. The picker used to draw its field afresh when they landed (a
+// `key`, seeding → ready) and the focus fell to the page; now the field stays, keeps the focus, and still reads the
+// pre-set channel's name.
+let channelsHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the channels land",
+  args: { value: jne!.id },
+  beforeEach: () => {
+    channelsHeld = holdRpc(shipmentChannelClient, "shipmentChannelList");
+    return () => channelsHeld?.restore();
+  },
+  render: (args) => (
+    <InAnOpenDialog testId="shipment-channel-dialog">
+      <ShipmentChannelSelect {...args} />
+    </InAnOpenDialog>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("shipment-channel-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByRole("combobox"),
+      // Portalled — the options sit in the page's body, not in the dialog.
+      options: () => screen.queryAllByTestId(/^shipment-channel-option-/),
+      release: () => channelsHeld!.release(),
+    });
+    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveValue(jne!.name));
   },
 };
 
@@ -80,8 +115,8 @@ export const MatchesOnCode: Story = {
   },
 };
 
-// A search matching NOTHING must not reset the field — the remount is keyed on seeding, not on how many
-// options are showing.
+// A search matching NOTHING must not reset the field — the text is re-read on seeding, not on how many options are
+// showing.
 export const ANoMatchSearchKeepsTheTyping: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

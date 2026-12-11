@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { batchListScenario, noBatchesAt } from "../../../.storybook/batchStub";
+import { MID_YEAR, moveTheClock } from "../../../.storybook/heldClock";
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Text } from "@chakra-ui/react";
@@ -14,6 +15,11 @@ import { BatchesPage } from "./index";
 // THE BATCH LIST — Gudang Pusat's (11) batches, read by its crew (batchStub.ts): six of them, newest first — a return
 // of Kopi (9101, order 106's), restock 503's Beras (5031, expiring in 20 days) and Teh (5032), restock 507's Teh, all used (5071,
 // Habis), and restock 398's Kopi (3982, expiring in 9 days) and Gula (3981, expired 3 days ago).
+//
+// TODAY IS HELD (#393) — on MID_YEAR (10:00 WIB, 15 Jun 2026, `.storybook/heldClock`), ticking on from it: the stub dates
+// every batch from the clock it reads (batchStub's `daysFromNow`), so the rows and the page agree on today, and every
+// date here is this year's on any real day — on the real clock 5031's 20 days read *1 Jan 2027* from 12 Dec 2026.
+// The two *Expiry* stories of another year hold a day of their own.
 
 /** An order's warehouse page, saying which order and where it was opened from (its Back). */
 function AtWarehouseOrder() {
@@ -43,8 +49,11 @@ const meta = {
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {
+    const realClock = moveTheClock(MID_YEAR);
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();
+
+    return realClock;
   },
 } satisfies Meta;
 
@@ -243,13 +252,14 @@ export const SkuCopies: Story = {
 };
 
 // THE EXPIRY (an-expiry-says-how-long-is-left) — the day alone, the size of Tiba, and how long is left under it: amber
-// within 30 days, red once past, quiet beyond; no expiry is a dash.
+// within 30 days, red once past, quiet beyond; no expiry is a dash. This year's day carries no year
+// (a-day-without-a-time-is-shown-alone): on the held 15 Jun, 5031's 20 days are *5 Jul*.
 export const ExpiryCell: Story = {
   name: "Expiry",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^\d{1,2} \w{3}$/);
+    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^5 Jul$/);
     await expect(canvas.getByTestId("batches-expiry-5031-left")).toHaveTextContent("20 days left");
     await expect(canvas.getByTestId("batches-expiry-5031-left")).toHaveAttribute("data-band", "soon");
     await expect(canvas.getByTestId("batches-expiry-3981-left")).toHaveTextContent("expired 3 days ago");
@@ -258,6 +268,35 @@ export const ExpiryCell: Story = {
     await expect(canvas.getByTestId("batches-expiry-5071")).toHaveTextContent("—");
     // The same size as Tiba beside it.
     await expect(getComputedStyle(canvas.getByTestId("batches-expiry-5031")).fontSize).toBe("12px");
+  },
+};
+
+// AN EXPIRY IN ANOTHER YEAR CARRIES ITS YEAR (a-day-without-a-time-is-shown-alone: the year only when it is not this
+// one) — today held at 10:00 WIB on 12 Dec 2026, the day the real clock first put 5031's 20 days into the next year
+// (#393): 5031 reads *1 Jan 2027*, while 3982, nine days out, is still this year's *21 Dec*.
+export const ExpiryNextYear: Story = {
+  name: "Expiry next year",
+  beforeEach: () => moveTheClock("2026-12-12T03:00:00Z"),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^1 Jan 2027$/);
+    await expect(canvas.getByTestId("batches-expiry-5031-left")).toHaveTextContent("20 days left");
+    await expect(canvas.getByTestId("batches-expiry-3982")).toHaveTextContent(/^21 Dec$/);
+  },
+};
+
+// …AND ONE LAST YEAR — today held at 10:00 WIB on 2 Jan 2027: 3981, expired three days ago, reads *30 Dec 2026*, while
+// 5031, twenty days out, is this year's *22 Jan*.
+export const ExpiryLastYear: Story = {
+  name: "Expiry last year",
+  beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("batches-expiry-3981")).toHaveTextContent(/^30 Dec 2026$/);
+    await expect(canvas.getByTestId("batches-expiry-3981-left")).toHaveTextContent("expired 3 days ago");
+    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^22 Jan$/);
   },
 };
 

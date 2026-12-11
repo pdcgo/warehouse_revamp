@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Center, Image } from "@chakra-ui/react";
+import { Box, Center, Icon, Image } from "@chakra-ui/react";
+import type { LucideIcon } from "lucide-react";
 
 import { appTileLetter, appTileTone } from "./appTile";
 
@@ -14,17 +15,21 @@ import { appTileLetter, appTileTone } from "./appTile";
 // dead link) — never the browser's broken-image glyph. The tile's colour is `appTileTone(name)` (appTile.ts), one pure
 // function, so an app keeps its colour everywhere. Square, the corners rounded as a product's picture is.
 //
-// Test id `<testId>`, with `data-kind="image" | "letter"` and, on a tile, `data-tone` (the hue).
+// A BUILT-IN app with no uploaded icon (the-mcp-is-a-built-in-app, *its name, text, icon*: the `Bot` glyph on its tile)
+// passes `glyph`: that glyph on the main tone's tile instead of the letter — an uploaded icon still wins.
+//
+// Test id `<testId>`, with `data-kind="image" | "letter" | "glyph"` and, on a letter tile, `data-tone` (the hue).
 
 const SIZES = {
-  row: { box: "8", font: "sm", radius: "l2" },
-  detail: { box: { base: "14", md: "16" }, font: { base: "xl", md: "2xl" }, radius: "l3" },
+  row: { box: "8", font: "sm", radius: "l2", glyph: "4" },
+  detail: { box: { base: "14", md: "16" }, font: { base: "xl", md: "2xl" }, radius: "l3", glyph: { base: "7", md: "8" } },
 } as const;
 
 export function AppIcon({
   name,
   url,
   size,
+  glyph,
   testId,
 }: {
   /** The app's name — the tile's letter and colour, and the picture's alt text. */
@@ -32,6 +37,8 @@ export function AppIcon({
   /** The icon's address; empty or absent → the letter tile. */
   url?: string;
   size: keyof typeof SIZES;
+  /** A built-in app's glyph (the MCP's `Bot`), drawn in place of the letter when there is no picture. */
+  glyph?: LucideIcon;
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -54,6 +61,23 @@ export function AppIcon({
         data-kind="image"
         onError={() => setFailed(url)}
       />
+    );
+  }
+
+  if (glyph) {
+    return (
+      <Center
+        boxSize={look.box}
+        rounded={look.radius}
+        flexShrink={0}
+        bg="brand.subtle"
+        color="brand.fg"
+        aria-hidden="true"
+        data-testid={testId}
+        data-kind="glyph"
+      >
+        <Icon as={glyph} boxSize={look.glyph} />
+      </Center>
     );
   }
 

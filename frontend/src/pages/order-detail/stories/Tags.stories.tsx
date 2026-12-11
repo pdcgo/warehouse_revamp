@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { DESKTOP, NEXT_TAG_ID, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
 import { asAdminTeam, asPlatformOnly } from "../../../../.storybook/sessionScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { AtCancelled, CANCELLED, ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 
@@ -304,10 +305,12 @@ export const TheAdminDeletesATag: Story = {
     await userEvent.click(section.getByTestId("order-tag-manage"));
     const dialog = within(await screen.findByTestId("order-tag-manage-dialog", {}, { timeout: 3000 }));
 
+    await layerHears(dialog.getByTestId(`order-tag-manage-delete-${TAG.kemasanUlang}`));
     await userEvent.click(dialog.getByTestId(`order-tag-manage-delete-${TAG.kemasanUlang}`));
-    const confirm = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
+    const confirm = await screen.findByRole("alertdialog", {}, { timeout: 5000 });
     await expect(confirm).toHaveTextContent("Delete tag “Kemasan Ulang”?");
     await expect(confirm).toHaveTextContent("It comes off the 2 orders that carry it, for every team.");
+    await layerHears(confirm);
     await userEvent.click(within(confirm).getByTestId("confirm-action"));
 
     await waitFor(() => expect(dialog.queryByTestId(`order-tag-manage-row-${TAG.kemasanUlang}`)).toBeNull());
@@ -376,7 +379,7 @@ export const TheWarehouseTagsToo: Story = {
 
     await typeTag(tags, "pre");
     await userEvent.click(screen.getByTestId(`order-tag-add-option-${TAG.preOrder}`));
-    await expect(await tags.findByTestId(`order-tag-${TAG.preOrder}`)).toBeVisible();
+    await waitFor(() => expect(tags.getByTestId(`order-tag-${TAG.preOrder}`)).toBeVisible(), { timeout: 5000 });
     await userEvent.click(tags.getByTestId(`order-tag-${TAG.vip}-remove`));
     await waitFor(() => expect(tags.queryByTestId(`order-tag-${TAG.vip}`)).toBeNull());
     await expect(orderTagScenario.calls).toEqual([

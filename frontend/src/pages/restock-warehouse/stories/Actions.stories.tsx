@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
@@ -124,6 +125,9 @@ export const TheSignDialogKeepsItsCourierCharge: Story = {
     const charge = await screen.findByTestId("sign-courier");
     await waitFor(() => expect(charge).toBeVisible());
     await expect(within(charge).queryByTestId(/^not-implemented-/)).toBeNull();
+    // The dialog's focus trap arms a frame after it opens and takes the focus to its first control: a charge typed before
+    // that keeps only its first digits (150 for 15000 on a loaded PC, #383).
+    await layerHears(charge);
 
     await userEvent.click(screen.getByTestId("sign-courier-asked-yes"));
     await userEvent.type(await screen.findByTestId("sign-courier-charge"), "15000", { delay: 20 });

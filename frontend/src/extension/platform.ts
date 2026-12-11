@@ -289,6 +289,49 @@ export const extensionLocalStore: LocalStore = {
 };
 
 /**
+ * WHAT THE SIDE PANEL KEEPS UNTIL THE BROWSER CLOSES — `chrome.storage.session`, the same `LocalStore` shape: the buyer
+ * details CS typed on an order card that has no draft yet (pages/sidepanel/buyerEntry.ts,
+ * the-panel-fills-in-the-buyer-by-hand) — kept while the panel closes and opens again, gone when the browser closes.
+ * Chrome's own, as `extensionLocalStore` is: an exported OBJECT a story spies on, a fake (localStoreFake.ts) in a unit
+ * test; outside the extension a read answers undefined and a write does nothing. A value that is not text reads as
+ * undefined.
+ */
+export const extensionSessionStore: LocalStore = {
+  async get(key) {
+    const api = extensionApi();
+
+    if (!api) {
+      return undefined;
+    }
+
+    const items = await api.storage.session.get(key);
+    const value = items[key];
+
+    return typeof value === "string" ? value : undefined;
+  },
+
+  async set(key, value) {
+    const api = extensionApi();
+
+    if (!api) {
+      return;
+    }
+
+    await api.storage.session.set({ [key]: value });
+  },
+
+  async remove(key) {
+    const api = extensionApi();
+
+    if (!api) {
+      return;
+    }
+
+    await api.storage.session.remove(key);
+  },
+};
+
+/**
  * The Chrome calls of the wallet page's ISOLATED-world bridge (walletFilter/bridge.ts — Penyelesaian follows the page's
  * filter, penyelesaian-lists-shopees-income): a CONTENT SCRIPT, where only `chrome.runtime` is there. `walletPageRuntime`
  * is Chrome's; a unit test hands the bridge a fake.

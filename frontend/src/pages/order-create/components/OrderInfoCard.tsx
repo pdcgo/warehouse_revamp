@@ -96,7 +96,7 @@ export function OrderInfoCard({
                 what the customer paid, which is what the margin is measured against. */}
             {/* REQUIRED (platform-total-is-required-at-finalize) — read off the storefront like the order
                 date, and Create stays off until it is there. */}
-            <Field.Root required>
+            <Field.Root required data-jump="sellPrice">
               <Field.Label>
                 {t("orderForm.source.sellPrice")}
                 <Field.RequiredIndicator />
@@ -123,7 +123,7 @@ export function OrderInfoCard({
                 one is when it happened, that one is when it must arrive. */}
             {/* REQUIRED (platform-created-at-is-required-at-finalize): every order comes from a platform,
                 and the person reads this off the same storefront page as the ref. */}
-            <Field.Root required>
+            <Field.Root required data-jump="orderDate">
               <Field.Label>
                 {t("orderForm.source.orderDate")}
                 <Field.RequiredIndicator />

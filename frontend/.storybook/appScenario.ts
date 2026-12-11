@@ -8,6 +8,7 @@
 // (Selling, no version yet, no icon, no guide). The descriptions are the short ≤ 300 *what it does*. The dates are fixed
 // WIB moments, so a picture reads the same every day.
 
+import type { AppKind } from "../src/gen/warehouse/app/v1/app_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 
 /** One version — never edited; a fix is a new upload. `filename` is the STORED file's name, as the server keeps it. */
@@ -35,6 +36,12 @@ export interface AppSeed {
   iconDocumentId: string;
   /** Cara pakai, in Markdown — "" = none. Only AppGet answers it. */
   usage: string;
+  /**
+   * A BUILT-IN connector (the-mcp-is-a-built-in-app): `AppKind.CONNECTOR` and its fixed key (`mcp`) — no versions, shown
+   * to its ticked types without one, listed first, never deleted. Absent: an uploaded (DOWNLOAD) app, key "".
+   */
+  kind?: AppKind;
+  key?: string;
 }
 
 /** The extension's icon — a rose tile with a white puzzle piece, as an inline SVG (no request). */

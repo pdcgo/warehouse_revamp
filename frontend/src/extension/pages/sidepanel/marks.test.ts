@@ -21,6 +21,8 @@ interface Draft {
   at: bigint;
   /** The draft's label file (the ref item's `receipt`, selling `00062`); absent = the server sent no message. */
   receipt?: { documentId: string; filename: string; mimeType: string };
+  /** Whose draft it is (the ref item's `author_user_id`); 7 when left out. */
+  author?: bigint;
 }
 
 /** No label file — what a draft without one carries. */
@@ -47,7 +49,7 @@ function draftsAnswer(...drafts: Draft[]) {
     list.items[0]!.d.value.mapData[d.id.toString()] = {
       draftId: d.id,
       shopId: 0n,
-      authorUserId: 7n,
+      authorUserId: d.author ?? 7n,
       createdAtUnix: d.at,
       ...(d.receipt !== undefined ? { receipt: d.receipt } : {}),
     };
@@ -66,7 +68,7 @@ describe("marksOf — where each Shopee order stands in our system", () => {
 
     expect(marks).toEqual({
       "SN-A": { order: { id: 101n, status: OrderStatus.SHIPPING, count: 1 } },
-      "SN-B": { draft: { id: 201n, receipt: NO_FILE } },
+      "SN-B": { draft: { id: 201n, receipt: NO_FILE, authorUserId: 7n } },
     });
     expect("SN-C" in marks).toBe(false);
   });
@@ -115,7 +117,7 @@ describe("marksOf — where each Shopee order stands in our system", () => {
       draftsAnswer({ ref: "SN-B", id: 260n, at: 1_000n }, { ref: "SN-B", id: 205n, at: 4_000n }),
     );
 
-    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE } });
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE, authorUserId: 7n } });
   });
 
   it("a draft carries its label file — the newest draft's (the-panel-uploads-the-label-file)", () => {
@@ -129,7 +131,7 @@ describe("marksOf — where each Shopee order stands in our system", () => {
       ),
     );
 
-    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: file } });
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: file, authorUserId: 7n } });
   });
 
   it("an empty document id is no file — its two labels go with it; no receipt message at all is none too", () => {
@@ -142,8 +144,18 @@ describe("marksOf — where each Shopee order stands in our system", () => {
       ),
     );
 
-    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE } });
-    expect(marks["SN-C"]).toEqual({ draft: { id: 206n, receipt: NO_FILE } });
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE, authorUserId: 7n } });
+    expect(marks["SN-C"]).toEqual({ draft: { id: 206n, receipt: NO_FILE, authorUserId: 7n } });
+  });
+
+  it("a draft carries its AUTHOR — the newest draft's (the-panel-fills-in-the-buyer-by-hand: only one's own draft is written at once)", () => {
+    const marks = marksOf(
+      ["SN-B"],
+      ordersAnswer(),
+      draftsAnswer({ ref: "SN-B", id: 260n, at: 1_000n, author: 61n }, { ref: "SN-B", id: 205n, at: 4_000n, author: 62n }),
+    );
+
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE, authorUserId: 62n } });
   });
 
   it("only the asked numbers are marked — an answer under another key is ignored", () => {

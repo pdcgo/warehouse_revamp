@@ -6,6 +6,7 @@ import { userNamedForStory } from "../../../../.storybook/userStub";
 import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot, warehouseAt } from "./kit";
 
@@ -112,7 +113,11 @@ export const ProcessThenShipFromTheBlock: Story = {
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
 
     await userEvent.click(ship);
-    await userEvent.type(await screen.findByTestId("transfer-ship-tracking"), "JNE5566", { delay: 20 });
+    const tracking = await screen.findByTestId("transfer-ship-tracking");
+    // The dialog's focus trap arms a frame after it opens and takes the focus to its first control (the courier): a number
+    // typed before that is cut where the focus left ("JNE" for "JNE5566" on a loaded PC, #383).
+    await layerHears(tracking);
+    await userEvent.type(tracking, "JNE5566", { delay: 20 });
     await userEvent.click(screen.getByTestId("confirm-action"));
     await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.SHIPPED));
     await expect(transferWire(601n).receipt).toBe("JNE5566");

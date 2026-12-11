@@ -4,6 +4,7 @@ import { Combobox, Span, Stack, useListCollection } from "@chakra-ui/react";
 import type { SupplierChannelRecord } from "./adapt";
 import { NO_STORE } from "./products";
 import { MarketplaceBadge, marketplaceLabel } from "../../components/badges/MarketplaceBadge";
+import { ComboboxTextOnFill } from "../../components/pickers/ComboboxTextOnFill";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 
 export interface SupplierStoreSelectProps {
@@ -74,7 +75,7 @@ export function SupplierStoreSelect({
     },
   });
 
-  // ⚠ `filled` tracks the COLLECTION — see the `key` below.
+  // ⚠ `filled` tracks the COLLECTION — once it has the stores, a prefilled field reads its name (ComboboxTextOnFill).
   const [filled, setFilled] = useState(false);
 
   useEffect(() => {
@@ -84,8 +85,10 @@ export function SupplierStoreSelect({
 
   return (
     <Combobox.Root
-      // REMOUNTED ONCE THE STORES LAND — Zag reads a prefilled value's text only at init (ShopSelect, TeamSelect).
-      key={filled ? "ready" : "loading"}
+      // NEVER REMOUNTED when the stores land (#394, as ShopSelect and TeamSelect since #388) — Zag reads a prefilled
+      // value's text only at init; a `key` (loading → ready) remounted the field to read it again and threw the focused
+      // field away with it, so a dialog whose focus started here lost it. The field reads its text again in place
+      // (ComboboxTextOnFill, below).
       collection={collection}
       {...searchOnlyWhatIsTyped(filter)}
       selectionBehavior="replace"
@@ -94,6 +97,7 @@ export function SupplierStoreSelect({
       // Clearing emits 0n — the "every store" the filter holds (#131).
       onValueChange={(e) => onChange(e.value[0] === NONE_VALUE ? NO_STORE : e.value[0] ? BigInt(e.value[0]) : 0n)}
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control>
         <Combobox.Input data-testid={testId} placeholder={placeholder} />
         <Combobox.IndicatorGroup>

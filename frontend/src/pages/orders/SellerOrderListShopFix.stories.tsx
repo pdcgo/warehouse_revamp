@@ -7,7 +7,7 @@ import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/orderTagScena
 import { asAdminTeam, asPlatformOnly, withOrderStatus } from "../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../.storybook/shopStub";
 import { layerHears } from "../../components/chrome/layerStory";
-import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, menuHearsOutside, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { toaster } from "../../components/feedback/Toaster";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -80,7 +80,11 @@ async function openMenu(canvasElement: HTMLElement, orderId: bigint, phone = fal
   return openRowSheet(canvas.getByTestId(`order-actions-${orderId}`), menuId);
 }
 
-/** *Ubah Toko* picked from `orderId`'s row menu, and its popover (or sheet) once it is on screen and its shop has loaded. */
+/**
+ * *Ubah Toko* picked from `orderId`'s row menu, and its popover (or sheet) once it is on screen, its shop has loaded and
+ * it hears what comes next — it holds the focus and its dismissable layer has armed (`layerHears`): another row's ⋯ or
+ * an Esc before that is not heard, and it stays open (#382). The phone's sheet held no focus until #385.
+ */
 async function openFix(canvasElement: HTMLElement, orderId: bigint, phone = false) {
   const canvas = await loaded(canvasElement);
   const menu = await openMenu(canvasElement, orderId, phone);
@@ -88,7 +92,20 @@ async function openFix(canvasElement: HTMLElement, orderId: bigint, phone = fals
   const box = await screen.findByTestId(`order-row-change-shop-popover-${orderId}`, {}, { timeout: 3000 });
   await waitFor(() => expect(box).toBeVisible(), { timeout: 5000 });
   await waitFor(() => expect(within(box).getByTestId("change-shop-current")).toBeInTheDocument(), { timeout: 4000 });
+  await layerHears(box);
   return { canvas, box, popover: within(box) };
+}
+
+/**
+ * The open sheet (or popover) once its picker has its shops — the picker draws its field afresh the moment they land
+ * (ShopSelect's `key`), the options then in the DOM, still closed — and it STILL holds the focus: a field the focus had
+ * started on was thrown away with it, and the focus fell to the page or to the row's ⋯ behind the sheet (#385).
+ */
+async function stillHoldsTheFocus(sheet: HTMLElement) {
+  await waitFor(() => expect(within(sheet).getAllByTestId(/^shop-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
+  await menuHearsOutside();
+  const at = document.activeElement;
+  await expect(sheet.contains(at), `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(true);
 }
 
 /** The picker opened inside the popover, and `shopId` picked from it — its options are inline, inside the popover
@@ -314,14 +331,11 @@ export const NoShopToPick: Story = {
   },
 };
 
-/** One popover at a time: Ubah Toko on another row closes the first. */
+/** One popover at a time: Ubah Toko on another row closes the first (heard once the first has armed — `openFix`, #382). */
 export const OnePopoverAtATime: Story = {
   name: "One popover open at a time",
   play: async ({ canvasElement }) => {
-    const first = await openFix(canvasElement, 106n);
-    // The first hears a click outside only once it holds the focus and has armed — another row's ⋯ clicked before is not
-    // heard, and it stays open (#382).
-    await layerHears(first.box);
+    await openFix(canvasElement, 106n);
     await openFix(canvasElement, 108n);
 
     await waitFor(() => expect(screen.queryByTestId("order-row-change-shop-popover-106")).not.toBeInTheDocument());
@@ -453,5 +467,38 @@ export const UbahTokoGivesTheFocusBack: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await dialogGivesTheFocusBack(canvas.getByTestId("order-row-106"), "order-menu-106", "order-changeShop-106");
+  },
+};
+
+/**
+ * ON A PHONE, UBAH TOKO'S SHEET HOLDS THE FOCUS AND GIVES IT BACK TO THE ROW'S ⋯ — every time (#385): 106's ⋯ → its
+ * sheet → *Ubah Toko*, and once the sheet's picker has its shops the sheet still holds the focus; then Esc — and then ×
+ * — three times each; once the sheet has gone the focus is back on 106's ⋯, never on the page. (The sheet's focus
+ * started on the picker's field, which the picker draws afresh the moment its shops land: the focused field was thrown
+ * away and the focus fell to the page, or to the row's ⋯ behind the open sheet when the ⋯ sheet's late hand-back came
+ * after. The sheet's focus now starts on its ×, as the ⋯ sheet's does.)
+ */
+export const PhoneUbahTokoHoldsTheFocus: Story = {
+  name: "Phone — Ubah Toko's sheet holds the focus and gives it back to the ⋯",
+  globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const row = canvas.getByTestId("order-row-106");
+    const sheetDots = canvas.getByTestId("order-actions-106");
+
+    await dialogGivesTheFocusBack(row, "order-menu-106", "order-changeShop-106", {
+      sheetDots,
+      close: async (sheet) => {
+        await stillHoldsTheFocus(sheet);
+        await userEvent.keyboard("{Escape}");
+      },
+    });
+    await dialogGivesTheFocusBack(row, "order-menu-106", "order-changeShop-106", {
+      sheetDots,
+      close: async (sheet) => {
+        await stillHoldsTheFocus(sheet);
+        await userEvent.click(within(sheet).getByTestId("order-row-change-shop-close-106"));
+      },
+    });
   },
 };

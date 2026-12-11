@@ -5,8 +5,13 @@ import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook
 // The owner's answer "B" (2026-12-01): a right-click on a row opens NOTHING of ours — the browser's own menu shows; the
 // desktop menu opens only from the ⋯ at the row's right end, as a dropdown under it.
 
-/** A right-click on the row (at its first cell) opens nothing of ours: the event is left to the browser, no menu shows. */
+/**
+ * A right-click on the row (at its first cell) opens nothing of ours: the event is left to the browser, no menu shows.
+ * A menu an earlier open left is waited out first — closed and inert, it stays mounted until its exit's frame, and read
+ * then it would count as one the right-click opened (#383: a story's second round, the frames late on a loaded PC).
+ */
 export async function rightClickOpensNothing(row: HTMLElement, menuTestId: string): Promise<void> {
+  await waitFor(() => expect(screen.queryByTestId(menuTestId)).toBeNull(), { timeout: 5000 });
   const cell = row.querySelector<HTMLElement>("td") ?? row;
   const rect = cell.getBoundingClientRect();
   const notTaken = fireEvent.contextMenu(cell, { clientX: rect.left + 8, clientY: rect.top + rect.height / 2, button: 2 });

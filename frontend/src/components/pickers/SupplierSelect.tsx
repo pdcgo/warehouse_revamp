@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import type { SupplierRecord } from "../../features/suppliers/adapt";
 import { useSupplierOptions } from "../../features/suppliers/queries";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
 // The whole list is loaded and filtered in the browser — a team buys from a handful. The cap and why it is not a
-// server-side search: `SUPPLIER_OPTIONS_LIMIT` in features/suppliers/queries.ts, and the remount note below.
+// server-side search: `SUPPLIER_OPTIONS_LIMIT` in features/suppliers/queries.ts, and the fill note below.
 
 // One empty list for every render, so "nothing loaded" is the SAME value each time and the fill effect below does not
 // re-run on a fresh `[]` (ShopSelect's loop note).
@@ -74,9 +75,10 @@ export function SupplierSelect({
   });
 
   // THE COLLECTION FILLS FROM THE QUERY, and `filledFor` says whose list it now holds — set in the SAME effect as the
-  // fill, so the remount below (`key`) happens on the render where the collection already has the suppliers, never one
-  // render before it (the prefilled-blank trap). A team switch empties the claim, so the field shows the spinner and
-  // remounts again on the new team's list rather than offering the old team's suppliers under the new team.
+  // fill, so the field's text is read again (ComboboxTextOnFill, below) on the render where the collection already has
+  // the suppliers, never one render before it (the prefilled-blank trap). A team switch empties the claim, so the list
+  // shows the spinner and the text is read again on the new team's list rather than offering the old team's suppliers
+  // under the new team.
   const [filledFor, setFilledFor] = useState<bigint | null>(null);
 
   useEffect(() => {
@@ -92,16 +94,17 @@ export function SupplierSelect({
 
   return (
     <Combobox.Root
-      // Remounted once, the moment the list lands — load-bearing, and the same trap TeamSelect and
-      // ShippingSelect document (#131). Zag derives the input's DISPLAY TEXT when the machine
-      // initialises and thereafter only when `value` changes, so a collection that fills in LATER
-      // never re-derives it. An edit form that mounts this with a supplier ALREADY set — the restock
-      // edit form does exactly that — would look the id up in an empty collection, resolve to "", and
-      // never recover: the field would read blank while a supplier is in fact selected.
+      // NEVER REMOUNTED when the list lands (#394, as ShopSelect and TeamSelect since #388) — the trap TeamSelect and
+      // ShippingSelect document (#131) is served in place. Zag derives the input's DISPLAY TEXT when the machine
+      // initialises and thereafter only when `value` changes, so a collection that fills in LATER never re-derives it.
+      // An edit form that mounts this with a supplier ALREADY set — the restock edit form does exactly that — would look
+      // the id up in an empty collection, resolve to "", and never recover: the field would read blank while a supplier
+      // is in fact selected. A `key` (loading → ready) remounted the field to re-derive it — and threw the focused field
+      // away with it: a dialog whose focus started here lost it to the page. The field now reads its text again in place
+      // (ComboboxTextOnFill, below).
       //
       // It is also why the whole list is loaded rather than searched server-side: a server-side search
       // starts empty by design, so the selected supplier would not be in the collection to resolve.
-      key={loading ? "loading" : "ready"}
       // OPEN ON CLICK (#146's lesson, applied here too). Clicking the field shows the suppliers
       // straight away rather than demanding a search first — the whole list is already loaded, so
       // making somebody type to discover what exists is asking them to guess.
@@ -124,6 +127,7 @@ export function SupplierSelect({
       {...searchOnlyWhatIsTyped(filter)}
       data-testid="supplier-select"
     >
+      <ComboboxTextOnFill filled={loading ? null : `ready-${filledFor}`} />
       <Combobox.Control>
         <Combobox.Input
           placeholder={error ? t("suppliers.select.unavailable") : resolvedPlaceholder}

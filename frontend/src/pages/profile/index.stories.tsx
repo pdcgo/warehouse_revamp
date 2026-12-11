@@ -16,10 +16,12 @@ import { ProfilePage } from "./index";
 // The form starts from ProfileDetail (her OWN row, email and phone included) and a save sends only what changed:
 // UpdateProfile reads an absent field as "leave alone".
 //
-// LAID OUT AS SETTINGS (profile-is-laid-out-as-settings): the canvas's full width, three sections that fold from their
-// titles — Data diri (the picture beside "Masuk sebagai" and the three fields), Kata sandi, Agen AI — each with its icon,
-// every one open on arrival and a fold remembered in this browser under `wh-profile-folded`, apart from Settings'
-// `wh-settings-folded`. The runner's stories share one browser, so the meta forgets Profile's folds before each.
+// LAID OUT AS SETTINGS (profile-is-laid-out-as-settings): the canvas's full width, sections that fold from their titles —
+// Data diri (the picture beside "Masuk sebagai" and the three fields), Kata sandi (and Notifikasi, in a browser that
+// takes pushes — not here) — each with its icon, every one open on arrival and a fold remembered in this browser under
+// `wh-profile-folded`, apart from Settings' `wh-settings-folded`. The runner's stories share one browser, so the meta
+// forgets Profile's folds before each. NO AGEN AI: the person's agents and the URL moved to the Agen AI (MCP) app's page
+// (the-mcp-is-a-built-in-app, *Profile*; its stories: Pages/Every Team/Apps/Agen AI (MCP)).
 
 const STORED_PHONE = "+6281211112222";
 
@@ -60,20 +62,17 @@ async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** Loaded, with her two agents listed — every section drawn whole. */
+/** Loaded — every section drawn whole. */
 async function drawn(canvasElement: HTMLElement) {
-  const canvas = await loaded(canvasElement);
-  await canvas.findByTestId("agent-connection-701", {}, { timeout: 4000 });
-  return canvas;
+  return loaded(canvasElement);
 }
 
-const SECTIONS = ["details", "password", "agents"];
+const SECTIONS = ["details", "password"];
 
 /** Each section's title bar test id, its lucide icon, its English title and its card's test id. */
 const SECTION: Record<string, { toggle: string; icon: string; title: string; card: string }> = {
   details: { toggle: "profile-fold-details", icon: "lucide-circle-user", title: "Personal details", card: "profile-details" },
   password: { toggle: "profile-fold-password", icon: "lucide-key-round", title: "Password", card: "profile-password" },
-  agents: { toggle: "profile-fold-agents", icon: "lucide-bot", title: "AI Agents", card: "profile-agents" },
 };
 
 /** The sections on the page, top to bottom, by key. */
@@ -108,7 +107,7 @@ function Remountable({ withSettingsAgents = false }: { withSettingsAgents?: bool
         Mount Again
       </Button>
       <ProfilePage key={`profile-${round}`} />
-      {/* Settings' own Agen AI section (Gudang Cabang's, read by no agent) — the same section key, under Settings' key. */}
+      {/* Settings' own Agen AI section (Gudang Cabang's, read by no agent) — a fold under Settings' key. */}
       {withSettingsAgents && <TeamAgentsCard key={`settings-${round}`} teamId={14n} />}
     </>
   );
@@ -296,8 +295,8 @@ export const ARereadKeepsWhatWasTyped: Story = {
 // ── The sections fold ────────────────────────────────────────────────────────────────────────────
 
 /**
- * EVERY SECTION OPEN ON ARRIVAL — Data diri, Kata sandi, Agen AI in that order, each title bar open with its icon, its
- * title and its chevron, and what each holds showing.
+ * EVERY SECTION OPEN ON ARRIVAL — Data diri, Kata sandi in that order, each title bar open with its icon, its title and its
+ * chevron, and what each holds showing. No Agen AI section — it moved to the Agen AI (MCP) app's page.
  */
 export const EverySectionStartsOpen: Story = {
   name: "Every section open on arrival",
@@ -315,11 +314,12 @@ export const EverySectionStartsOpen: Story = {
     await expect(canvas.getByTestId("profile-username")).toBeVisible();
     await expect(canvas.getByTestId("save-profile")).toBeVisible();
     await expect(canvas.getByTestId("open-change-password")).toBeVisible();
-    await expect(canvas.getByTestId("profile-agents-connect")).toBeVisible();
     await expect(stored()).toBeNull();
 
-    // Agen AI is ONE card with ONE title — the section's (never a card in a card).
-    await expect(within(canvas.getByTestId("profile-agents")).getAllByRole("heading")).toHaveLength(1);
+    // Agen AI moved to the Agen AI (MCP) app's page: no section, no URL, no link left behind.
+    await expect(canvas.queryByTestId("profile-agents")).toBeNull();
+    await expect(canvas.queryByTestId("profile-fold-agents")).toBeNull();
+    await expect(canvas.queryByText("AI Agents")).toBeNull();
   },
 };
 
@@ -376,25 +376,23 @@ export const AFoldLeavesTheOthersOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await drawn(canvasElement);
 
-    await userEvent.click(canvas.getByTestId(SECTION.agents!.toggle));
-    await waitFor(() => expect(canvas.getByTestId("profile-agents-connect")).not.toBeVisible(), { timeout: 5000 });
+    await userEvent.click(canvas.getByTestId(SECTION.password!.toggle));
+    await waitFor(() => expect(canvas.getByTestId("open-change-password")).not.toBeVisible(), { timeout: 5000 });
 
-    for (const key of ["details", "password"]) {
-      await expect(canvas.getByTestId(SECTION[key]!.toggle)).toHaveAttribute("aria-expanded", "true");
-    }
+    await expect(canvas.getByTestId(SECTION.details!.toggle)).toHaveAttribute("aria-expanded", "true");
     await expect(canvas.getByTestId("profile-name")).toBeVisible();
-    await expect(canvas.getByTestId("open-change-password")).toBeVisible();
 
     await userEvent.click(canvas.getByTestId(SECTION.details!.toggle));
     await waitFor(() => expect(canvas.getByTestId("profile-name")).not.toBeVisible(), { timeout: 5000 });
-    await expect(canvas.getByTestId("open-change-password")).toBeVisible();
-    await expect(stored()).toEqual(["agents", "details"]);
+    await expect(canvas.getByTestId(SECTION.password!.toggle)).toHaveAttribute("aria-expanded", "false");
+    await expect(stored()).toEqual(["password", "details"]);
   },
 };
 
 /**
- * PROFILE AND SETTINGS FOLD APART — both have an Agen AI section (`agents`), each under its own browser key: Settings'
- * fold leaves Profile's open, and Profile's fold leaves Settings' open, each after both are mounted again.
+ * PROFILE AND SETTINGS FOLD APART — each under its own browser key: Settings' Agen AI folded leaves Profile's sections
+ * open and Profile's store untouched, and Profile's Kata sandi folded leaves Settings' open, each after both are mounted
+ * again. (Profile had an Agen AI section of the same key until it moved to the Agen AI (MCP) app's page.)
  */
 export const ProfileAndSettingsFoldApart: Story = {
   name: "Profile and Settings fold apart",
@@ -408,26 +406,27 @@ export const ProfileAndSettingsFoldApart: Story = {
     const canvas = await drawn(canvasElement);
     await canvas.findByTestId("settings-agents-empty", {}, { timeout: 4000 });
 
-    // Settings' Agen AI folded → Profile's stays open.
+    // Settings' Agen AI folded → Profile's sections stay open, Profile's store untouched.
     await userEvent.click(canvas.getByTestId("settings-fold-agents"));
     await waitFor(() => expect(canvas.getByTestId("settings-fold-agents")).toHaveAttribute("aria-expanded", "false"));
     await userEvent.click(canvas.getByTestId("story-remount"));
     await waitFor(() => expect(canvas.getByTestId("profile-name")).toBeVisible(), { timeout: 5000 });
     await waitFor(() => expect(canvas.getByTestId("settings-fold-agents")).toHaveAttribute("aria-expanded", "false"));
-    await expect(canvas.getByTestId(SECTION.agents!.toggle)).toHaveAttribute("aria-expanded", "true");
-    await expect(canvas.getByTestId("profile-agents-connect")).toBeVisible();
+    for (const key of SECTIONS) {
+      await expect(canvas.getByTestId(SECTION[key]!.toggle)).toHaveAttribute("aria-expanded", "true");
+    }
     await expect(stored("wh-settings-folded")).toEqual(["agents"]);
     await expect(stored()).toBeNull();
 
-    // Settings' opened again; Profile's Agen AI folded → Settings' stays open.
+    // Settings' opened again; Profile's Kata sandi folded → Settings' stays open.
     await userEvent.click(canvas.getByTestId("settings-fold-agents"));
-    await userEvent.click(canvas.getByTestId(SECTION.agents!.toggle));
-    await waitFor(() => expect(canvas.getByTestId("profile-agents-connect")).not.toBeVisible(), { timeout: 5000 });
+    await userEvent.click(canvas.getByTestId(SECTION.password!.toggle));
+    await waitFor(() => expect(canvas.getByTestId("open-change-password")).not.toBeVisible(), { timeout: 5000 });
     await userEvent.click(canvas.getByTestId("story-remount"));
     await waitFor(() => expect(canvas.getByTestId("profile-name")).toBeVisible(), { timeout: 5000 });
-    await waitFor(() => expect(canvas.getByTestId(SECTION.agents!.toggle)).toHaveAttribute("aria-expanded", "false"));
+    await waitFor(() => expect(canvas.getByTestId(SECTION.password!.toggle)).toHaveAttribute("aria-expanded", "false"));
     await expect(canvas.getByTestId("settings-fold-agents")).toHaveAttribute("aria-expanded", "true");
-    await expect(stored()).toEqual(["agents"]);
+    await expect(stored()).toEqual(["password"]);
     await expect(stored("wh-settings-folded")).toEqual([]);
   },
 };

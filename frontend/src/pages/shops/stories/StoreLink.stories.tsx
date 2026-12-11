@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { setShopUrlForStory, shopWrites } from "../../../../.storybook/shopStub";
+import { pickOption } from "../../../components/chrome/layerStory";
 import { SHOPS_META, loaded, shopMenu } from "./kit";
 
 // SHOPS — the storefront's link (a-shop-has-an-optional-url): the URL Toko field of New Shop and Edit, and the ↗ beside
@@ -45,7 +46,9 @@ async function openNewShop(canvas: ReturnType<typeof within>) {
   await userEvent.click(screen.getByTestId("marketplace-select"));
   const option = await screen.findByRole("option", { name: "Blibli" });
   await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  // The list gives the focus back to its trigger a frame after the pick: a field typed into before that keeps only what
+  // came first ("sho" for "shopee.co.id/melati" on a loaded PC, #383).
+  await pickOption(screen.getByTestId("marketplace-select"), option);
 }
 
 const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;

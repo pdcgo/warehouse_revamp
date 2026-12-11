@@ -5,7 +5,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../.storybook/fixtures";
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
+import { teamClient } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { menuHearsOutside } from "../chrome/rowMenuStory";
 import { TeamSelect, description } from "./TeamSelect";
 
 const meta = {
@@ -248,6 +251,51 @@ export const InsideADialog: Story = {
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
     await waitFor(() => expect(args.onChange).toHaveBeenCalledWith(teams[1]!.id));
+  },
+};
+
+// A DIALOG WHOSE FOCUS STARTS ON THE PICKER KEEPS IT ONCE THE TEAMS LAND (#388 — the app's dialog rule: a dialog that
+// opens holds the focus). The teams are held back until the field has the focus, the order a first opening has at a
+// normal speed. The picker used to draw its field afresh when they landed (a `key`, loading → ready) and the focused
+// field went with it: the focus fell to the page (`<body>`). Now the field stays, keeps the focus, and still holds the
+// prefilled team's name — what the remount was there for (#131).
+let teamsHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the teams land",
+  args: { portalled: false, teamType: TeamType.SELLING, value: teams[2]!.id },
+  beforeEach: () => {
+    teamsHeld = holdRpc(teamClient, "teamList");
+    return () => teamsHeld?.restore();
+  },
+  render: (args) => (
+    <Dialog.Root open>
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content data-testid="team-select-dialog">
+            <Dialog.Body p="6">
+              <TeamSelect {...args} />
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("team-select-dialog");
+    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveFocus(), { timeout: 3000 });
+    await expect(within(dialog).queryAllByTestId(/^team-select-option-/)).toHaveLength(0);
+
+    teamsHeld!.release();
+    // Settled: the options in the DOM (the list still closed), then two frames and a task.
+    await waitFor(() => expect(within(dialog).getAllByTestId(/^team-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
+    await menuHearsOutside();
+    const at = document.activeElement;
+    await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(within(dialog).getByRole("combobox"));
+    // The prefilled team: its name in the field (painted by the overlay) and held by the input underneath.
+    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveValue(teams[2]!.name));
+    await expect(within(dialog).getByTestId("team-select-selected")).toHaveTextContent(teams[2]!.name);
   },
 };
 

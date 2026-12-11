@@ -123,6 +123,25 @@ var auditDailyScreens = []auditScreenDef{
 			"#362: one item per accepted restock (30 — the seed waits for them), all unread for the owner; the page " +
 			"opens on its first 20.",
 	},
+	{
+		Name: "apps", Page: "apps", Route: "/apps", Role: "seller", Rows: "#126", Phase: "P4",
+		Note: "Aplikasi (root-publishes-apps-and-the-teams-download-them), audited since #387. The seed makes no app: " +
+			"the list holds the built-in Agen AI (MCP) app alone (app_service's migration 00003, the-mcp-is-a-built-in-app) " +
+			"— AppList answers every row in one read, so more rows would add no request. No write measured: a member " +
+			"only downloads (the link is asked on the click).",
+	},
+	{
+		Name: "app-detail", Page: "apps", Route: "/apps/{mcp_app}", Role: "seller",
+		Ready: `[data-testid="app-detail-page"][data-state="shown"]:has([data-kind="connector"])`, Rows: "#126",
+		Phase: "P4",
+		Note: "The built-in Agen AI (MCP) app's own page (the-mcp-is-a-built-in-app — ConnectorAppScreen: Hubungkan " +
+			"Agen, Agen saya, Cara pakai), audited since #387; its id is the seed's, read back by its key `mcp`. Opened " +
+			"at its own address, so the page learns it is a connector from AppGet's answer. The owner has no agent " +
+			"connected (an agent connects through the OAuth hand-off the audit skips): Agen saya is empty. Usable waits " +
+			"on the connector's page drawn — `data-state=\"shown\"` holding its `data-kind=\"connector\"` grid — never " +
+			"its loading or not-found state. No write measured: Salin copies in the browser; a member's one write is " +
+			"revoking an agent it does not have.",
+	},
 
 	// ── the warehouse (its owner; the crew for the order queue) ─────────────────────────────────
 	{

@@ -83,7 +83,10 @@ export const TheRowSaysWhoAndWhen: Story = {
     await expect(canvas.getByTestId("restock-open-501")).toHaveTextContent(/^#501$/);
     await expect(canvas.getByTestId("restock-from-501")).toHaveTextContent("Toko Melati");
     await waitFor(() => expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent(/^by /));
-    await expect(canvas.getByTestId("restock-created-501")).toHaveTextContent(/^\d{1,2} \w{3} \d{2}:\d{2}$/);
+    // The table cell's short date — the year only when it is not this year (a-table-date-is-short-and-every-time-is-wib).
+    // 501 was created two days before the fixtures LOADED (restockFixtures' `daysAgo`, dated before any beforeEach, so a
+    // held clock cannot reach it): on 1–2 Jan it is last year's and carries its year (#393).
+    await expect(canvas.getByTestId("restock-created-501")).toHaveTextContent(/^\d{1,2} \w{3}( \d{4})? \d{2}:\d{2}$/);
     await expect(canvas.getByTestId("restock-arrived-501")).toHaveTextContent("—");
     await expect(canvas.getByTestId("restock-arrived-502")).toHaveTextContent(/\d{2}:\d{2}/);
     await waitFor(() => expect(canvas.getByTestId("restock-arrived-502-by")).toHaveTextContent("by Budi Santoso"));

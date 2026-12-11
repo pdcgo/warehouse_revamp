@@ -285,8 +285,8 @@ export const BackReturnsToTheOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // The person picked a courier before opening Settings … (the order drawn and Send To filled first: the courier
-    // picker remounts once its list lands, and a click before that opens a list that is then thrown away)
+    // The person picked a courier before opening Settings … (the order drawn and Send To filled first: until #394 the
+    // courier picker remounted once its list landed, and a click before that opened a list that was then thrown away)
     await waitFor(() => expect(canvas.getByTestId("swx-channel-not-matched")).toBeVisible(), { timeout: 5000 });
     await waitFor(
       () => expect(within(canvas.getByTestId("swx-send-warehouse")).getByRole("combobox")).toHaveValue("Gudang Pusat"),

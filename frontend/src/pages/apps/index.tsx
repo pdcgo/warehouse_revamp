@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Box, Button, Flex, Heading, Icon, Link, Stack, Table, Text, Wrap } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Heading, Icon, Link, Stack, Table, Text, Wrap } from "@chakra-ui/react";
 import { Download, FileText, LayoutGrid, Pencil, Plus, Trash2, Upload } from "lucide-react";
 
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -15,6 +15,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ActorName } from "../../components/entity/ActorName";
 import { rpcError } from "../../api/clients";
+import { glyphOf, isConnector } from "../../features/apps/connector";
 import { useAppDownload, useAppList } from "../../features/apps/queries";
 import { useTeam } from "../../features/team/TeamContext";
 import type { CurrentTeam } from "../../features/team/TeamContext";
@@ -56,6 +57,13 @@ type Open =
 // version, its link asked on the click; a phone reads each app as a block (a-phone-reads-each-line-as-a-block) with the
 // same ⋯ as a bottom sheet. Every popup is a centred dialog on a desktop, a bottom sheet on a phone; the delete
 // confirmations stay the centred ConfirmDialog. Plain rows (bands are the Analytic page's alone).
+//
+// THE BUILT-IN CONNECTOR (the-mcp-is-a-built-in-app, drawn as the-mcp-app-prototype-is-accepted): an app whose `kind`
+// is CONNECTOR (features/apps/connector.ts) — Agen AI (MCP). The SERVER lists it first, the uploaded apps after it in
+// their own order (*its place in the list*), and shows it to its ticked types although it has no version; the page
+// draws it so: its Bot glyph on the tile while it has no icon (glyphOf — by its key), *Bawaan* where a version would be,
+// no Unduh; a member gets Detail, Root's ⋯ holds Detail · Ubah alone (no Unggah Versi, no Hapus — *what Root may
+// change*).
 export function AppsPage() {
   const { current } = useTeam();
 
@@ -103,12 +111,17 @@ function AppsScreen({ current }: { current: CurrentTeam | null | undefined }) {
     </Button>
   );
 
-  const menuItems = (app: App): RowMenuItem[] => [
-    { id: "upload", label: t("apps.menu.upload"), icon: Upload, testId: `apps-menu-upload-${app.id}`, onSelect: () => setOpen({ kind: "upload", appId: app.id }) },
-    { id: "detail", label: t("apps.detail.open"), icon: FileText, testId: `apps-menu-detail-${app.id}`, onSelect: () => navigate(detailHref(app)) },
-    { id: "edit", label: t("apps.menu.edit"), icon: Pencil, testId: `apps-menu-edit-${app.id}`, onSelect: () => setOpen({ kind: "edit", appId: app.id }) },
-    { id: "delete", label: t("apps.menu.delete"), icon: Trash2, testId: `apps-menu-delete-${app.id}`, danger: true, onSelect: () => setOpen({ kind: "delete", appId: app.id }) },
-  ];
+  const menuItems = (app: App): RowMenuItem[] => {
+    const items: RowMenuItem[] = [
+      { id: "upload", label: t("apps.menu.upload"), icon: Upload, testId: `apps-menu-upload-${app.id}`, onSelect: () => setOpen({ kind: "upload", appId: app.id }) },
+      { id: "detail", label: t("apps.detail.open"), icon: FileText, testId: `apps-menu-detail-${app.id}`, onSelect: () => navigate(detailHref(app)) },
+      { id: "edit", label: t("apps.menu.edit"), icon: Pencil, testId: `apps-menu-edit-${app.id}`, onSelect: () => setOpen({ kind: "edit", appId: app.id }) },
+      { id: "delete", label: t("apps.menu.delete"), icon: Trash2, testId: `apps-menu-delete-${app.id}`, danger: true, onSelect: () => setOpen({ kind: "delete", appId: app.id }) },
+    ];
+
+    // The built-in connector has no version to upload and is never deleted.
+    return isConnector(app) ? items.filter((item) => item.id === "detail" || item.id === "edit") : items;
+  };
 
   const ticks = (app: App) => (
     <Wrap gap="1" data-testid={`apps-show-${app.id}`}>
@@ -120,6 +133,14 @@ function AppsScreen({ current }: { current: CurrentTeam | null | undefined }) {
 
   const latestLine = (app: App) => {
     const latest = app.latestVersion;
+    if (isConnector(app)) {
+      // Built in: nothing to download, no version — said where the version would be.
+      return (
+        <Badge size="sm" variant="subtle" data-testid={`apps-built-in-${app.id}`}>
+          {t("apps.connector.builtIn")}
+        </Badge>
+      );
+    }
     if (!latest) {
       return (
         <Text color="fg.muted" fontStyle="italic" data-testid={`apps-no-version-${app.id}`}>
@@ -139,7 +160,7 @@ function AppsScreen({ current }: { current: CurrentTeam | null | undefined }) {
 
   const nameCell = (app: App, lines: number) => (
     <Flex gap="2.5" align="flex-start" minW="0">
-      <AppIcon name={app.name} url={app.iconUrl} size="row" testId={`apps-icon-${app.id}`} />
+      <AppIcon name={app.name} url={app.iconUrl} size="row" glyph={glyphOf(app)} testId={`apps-icon-${app.id}`} />
       <Stack gap="0.5" minW="0" flex="1">
         <Text fontWeight="bold" data-testid={`apps-name-${app.id}`}>
           <Link asChild colorPalette="brand" color="fg" _hover={{ color: "colorPalette.fg" }} data-testid={`apps-name-link-${app.id}`}>

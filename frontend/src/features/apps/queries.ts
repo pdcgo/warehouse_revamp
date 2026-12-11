@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { appClient, rpcError } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
 import { toaster } from "../../components/feedback/Toaster";
+import { AppKind } from "../../gen/warehouse/app/v1/app_pb";
 import type { App, AppVersion } from "../../gen/warehouse/app/v1/app_pb";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 
@@ -83,6 +84,24 @@ export function useAppList(args: { teamId: bigint | undefined; page: number; pag
       return { apps: res.items, hasNext: page < (res.pageInfo?.totalPage ?? 0) };
     },
   });
+}
+
+/**
+ * Whether a list of the team's apps ALREADY READ says `appId` is a built-in connector (the-mcp-is-a-built-in-app) — read
+ * from the cache, never asked. The app's page then asks no history: a connector has none, and coming from Aplikasi (or
+ * from `/apps/mcp`, which reads the list to find it) the page knows that before its own AppGet answers.
+ */
+export function useListedAsConnector(teamId: bigint | undefined, appId: bigint | undefined): boolean {
+  const queryClient = useQueryClient();
+  if (teamId === undefined || appId === undefined) return false;
+
+  return queryClient
+    .getQueriesData({ queryKey: key.apps(teamId) })
+    .some(([, data]) => {
+      const apps = (data as { apps?: unknown } | null | undefined)?.apps;
+
+      return Array.isArray(apps) && (apps as App[]).some((app) => app.id === appId && app.kind === AppKind.CONNECTOR);
+    });
 }
 
 /** One page of an app's history, newest first — `page` says which, so the screen can tell the newest (page 1's first). */

@@ -62,7 +62,11 @@ export const TheBlock: Story = {
     );
     await expect(within(block).getByTestId(`line-type-${refused!.id}`)).toHaveTextContent("Penghasilan dari Pesanan");
     await expect(within(block).getByTestId(`line-type-${refused!.id}`)).toHaveTextContent("Payout");
-    await expect(within(block).getByTestId(`line-when-${refused!.id}`)).toHaveTextContent(/^27 Sep · Rincian Transaksi$/);
+    // 27 Sep 2026 is a fixed day: from 1 Jan 2027 it is last year's and carries its year (a-day-without-a-time-is-shown-
+    // alone), as Rows' *A row's day is short* allows (#393).
+    await expect(within(block).getByTestId(`line-when-${refused!.id}`)).toHaveTextContent(
+      /^27 Sep( 2026)? · Rincian Transaksi$/,
+    );
 
     // A row with no ref says so as the desktop does; money that left is red; a type nobody mapped says it.
     const other = canvas.getByTestId(`line-row-${unmapped!.id}`);

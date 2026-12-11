@@ -245,6 +245,7 @@ import {
   orderDraftDetailFor,
   orderDraftItems,
   orderDrafts,
+  regionMatchFor,
   STATUS_OFFSET,
   orders,
   productCosts,
@@ -1573,6 +1574,25 @@ export const transport = createRouterTransport(({ service }) => {
     regionResolve: (req) => ({
       ancestry: regions.find((r) => r.desaCode === req.code),
     }),
+    // FOUR NAMES IN, THE ONE PLACE OUT — RegionMatch, as region_service answers it, over the fixture tree (fixtures.ts
+    // `regionMatchFor`, the rule OrderDraftDetail's `region_match` already uses here): the one place, else no match with
+    // `matches` 0 (the fixture rule does not tell none from several — no story asks for the count).
+    regionMatch: (req) => {
+      const match = regionMatchFor({
+        provinsiName: req.provinsiName,
+        kabupatenName: req.kabupatenName,
+        kecamatanName: req.kecamatanName,
+        desaName: req.desaName,
+        kodePos: req.kodePos,
+      });
+      if (!match) {
+        return { matches: 0 };
+      }
+
+      const { addressLine: _line, ...ancestry } = match;
+
+      return { match: ancestry, matches: 1 };
+    },
   });
 
   // The catalogue — productStub.ts, writeable, with the server's rules: a team lists its own, a SKU once among the

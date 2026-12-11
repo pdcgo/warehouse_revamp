@@ -88,7 +88,7 @@ export const RootMenu: Story = {
     const produk = canvasElement.querySelector<HTMLAnchorElement>('[data-testid="nav-section-nav.sectionOperations"] a[href="/products"]')!;
     await expect(produk).toHaveTextContent("Products");
     await produkIsLit(canvasElement);
-    await expect(await canvas.findByTestId("root-products-pick-team", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("root-products-pick-team")).toBeVisible(), { timeout: 5000 });
   },
 };
 
@@ -215,7 +215,7 @@ export const PhoneBeforeAPick: Story = {
   render: () => <PhoneProducts />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId("root-products-pick-team", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("root-products-pick-team")).toBeVisible(), { timeout: 5000 });
     const bar = canvas.getByTestId("root-products-scope-bar").getBoundingClientRect();
     const picker = canvas.getByTestId("root-products-team-picker").getBoundingClientRect();
     await expect(picker.width).toBeGreaterThan(bar.width - 40);

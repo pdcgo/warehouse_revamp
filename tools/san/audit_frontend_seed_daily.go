@@ -7,6 +7,8 @@ import (
 
 	"connectrpc.com/connect"
 
+	appv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1/appv1connect"
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	expensev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1/expensev1connect"
@@ -33,6 +35,9 @@ import (
 //	opname      one count of rack J, LAST: an open count locks its rack's stock, so nothing seeded after it moves
 //	            there, and no order takes product 54 (rack J's only line)
 //	batch       the newest batch's id, read back (BatchList) — a batch's page
+//	mcp app     the built-in Agen AI (MCP) app's id, read back (AppList, by its key `mcp`, as the selling team sees
+//	            it) — Aplikasi and the app's own page (#387). app_service's migration 00003 makes it; the seed makes
+//	            no app, so Aplikasi lists that one row (AppList answers every row in one read)
 //
 // Its events settle before the template's API stops: the ledger's entries (the courier charges and each order's
 // warehouse fee), one settlement account per order and the first account's log, and the selling team's notifications
@@ -78,6 +83,8 @@ type auditDailyIDs struct {
 	Found         []uint64 `json:"found"`
 	OpnameSession uint64   `json:"opname_session"`
 	Batch         uint64   `json:"batch"`
+	// MCPApp is the built-in MCP app's id (mcpApp) — the app-detail screen's address.
+	MCPApp uint64 `json:"mcp_app"`
 }
 
 // auditDailyClients are the clients the daily ground calls, as root (the drafts are the seller's own — drafts()).
@@ -89,6 +96,7 @@ type auditDailyClients struct {
 	inventory    inventoryv1connect.InventoryServiceClient
 	settlement   settlementv1connect.SettlementServiceClient
 	notification notificationv1connect.NotificationServiceClient
+	app          appv1connect.AppServiceClient
 }
 
 func (s *auditSeeder) daily() auditDailyClients {
@@ -103,6 +111,7 @@ func (s *auditSeeder) daily() auditDailyClients {
 		inventory:    inventoryv1connect.NewInventoryServiceClient(h, s.api, opts),
 		settlement:   settlementv1connect.NewSettlementServiceClient(h, s.api, opts),
 		notification: notificationv1connect.NewNotificationServiceClient(h, s.api, opts),
+		app:          appv1connect.NewAppServiceClient(h, s.api, opts),
 	}
 }
 
@@ -151,6 +160,11 @@ func (s *auditSeeder) seedDaily(ctx context.Context, ids *auditSeedIDs) error {
 	}
 
 	d.Batch = batches.Msg.GetIds()[0]
+
+	d.MCPApp, err = s.mcpApp(ctx, c, ids)
+	if err != nil {
+		return err
+	}
 
 	err = s.waitFor(ctx, "the settlement accounts the orders open", len(d.Orders), func() (int, error) {
 		return s.settlementCount(ctx, c, ids)
@@ -338,6 +352,33 @@ func (s *auditSeeder) foundAndCount(ctx context.Context, c auditDailyClients, id
 
 	return nil
 }
+
+// mcpApp reads the built-in MCP app's id back as the selling team sees it — by its KEY, as the screens find it
+// (the-mcp-is-a-built-in-app: its id differs per database). The server lists the connectors first, so the first page
+// holds it.
+func (s *auditSeeder) mcpApp(ctx context.Context, c auditDailyClients, ids *auditSeedIDs) (uint64, error) {
+	res, err := c.app.AppList(ctx, connect.NewRequest(&appv1.AppListRequest{
+		TeamId: ids.SellingTeam,
+		Page:   &commonv1.CommonPagination{Page: 1, Limit: 20},
+	}))
+	if err != nil {
+		return 0, fmt.Errorf("AppList: %w", err)
+	}
+
+	s.calls++
+
+	for _, a := range res.Msg.GetItems() {
+		if a.GetKey() == auditMCPAppKey {
+			return a.GetId(), nil
+		}
+	}
+
+	return 0, fmt.Errorf("AppList: the selling team sees no app of key %q — app_service's migration 00003 makes it",
+		auditMCPAppKey)
+}
+
+// auditMCPAppKey is the built-in MCP app's key (app_service_models.AppKeyMCP).
+const auditMCPAppKey = "mcp"
 
 // settlementCount is how many settlement accounts the selling team holds (one opens per placed order).
 func (s *auditSeeder) settlementCount(ctx context.Context, c auditDailyClients, ids *auditSeedIDs) (int, error) {

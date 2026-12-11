@@ -43,7 +43,7 @@ export const FromARow: Story = {
     );
     await userEvent.click(within(row).getAllByText(/Toko Melati|Eko/)[0]!);
 
-    await expect(await canvas.findByTestId("warehouse-order-page", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-page")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("warehouse-order-title")).toHaveTextContent("101");
 
     await userEvent.click(canvas.getByTestId("warehouse-order-back"));
@@ -59,10 +59,10 @@ export const FromThePickPage: Story = {
     const canvas = within(canvasElement);
 
     await userEvent.click(await canvas.findByTestId("pick-order-open-103", {}, { timeout: 4000 }));
-    await expect(await canvas.findByTestId("warehouse-order-page", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-page")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("warehouse-order-title")).toHaveTextContent("103");
 
     await userEvent.click(canvas.getByTestId("warehouse-order-open-pick"));
-    await expect(await canvas.findByTestId("pick-list-table", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("pick-list-table")).toBeVisible(), { timeout: 4000 });
   },
 };

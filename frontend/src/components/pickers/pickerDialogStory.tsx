@@ -1,0 +1,53 @@
+import type { ReactNode } from "react";
+import { Dialog, Portal } from "@chakra-ui/react";
+import { expect, waitFor } from "storybook/test";
+
+import { menuHearsOutside } from "../chrome/rowMenuStory";
+
+// A DIALOG WHOSE FOCUS STARTS ON A SEARCH PICKER KEEPS IT ONCE THE PICKER'S LIST LANDS (#388, #394 — the app's dialog
+// rule: a dialog that opens holds the focus). The pickers load their list after they mount; they used to draw their
+// field afresh the moment it landed (a `key`, loading → ready) and the focused field went with it: the focus fell to the
+// page (`<body>`), behind the open dialog. A picker now reads its prefilled text again IN PLACE (ComboboxTextOnFill).
+//
+// The stories hold the list back until the field has the focus — the order a first opening has at a normal speed —
+// then let it through, and read where the focus is once it has settled: the options in the DOM (the list still
+// closed), then two frames and a task.
+
+/** An open modal dialog whose body is the picker — the dialog's trap starts the focus on its field. */
+export function InAnOpenDialog({ testId, children }: { testId: string; children: ReactNode }) {
+  return (
+    <Dialog.Root open>
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content data-testid={testId}>
+            <Dialog.Body p="6">{children}</Dialog.Body>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  );
+}
+
+/**
+ * The focus the dialog put on the picker's field is still on it once the held list has landed. `field` and `options`
+ * are read afresh each time (a remounted field would be a new node); `release` lets the list through.
+ */
+export async function keepsTheFocusOnceTheListLands({
+  field,
+  options,
+  release,
+}: {
+  field: () => HTMLElement;
+  options: () => HTMLElement[];
+  release: () => void;
+}): Promise<void> {
+  await waitFor(() => expect(field()).toHaveFocus(), { timeout: 3000 });
+  await expect(options()).toHaveLength(0);
+
+  release();
+  await waitFor(() => expect(options().length).toBeGreaterThan(0), { timeout: 4000 });
+  await menuHearsOutside();
+  const at = document.activeElement;
+  await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(field());
+}

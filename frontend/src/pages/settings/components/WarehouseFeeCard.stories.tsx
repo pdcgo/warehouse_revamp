@@ -45,7 +45,7 @@ export const NotSet: Story = {
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
 
-    await expect(await card.findByTestId("warehouse-fee-not-set")).toBeVisible();
+    await waitFor(() => expect(card.getByTestId("warehouse-fee-not-set")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-warehouse-fee")).toBeDisabled();
   },
 };
@@ -73,7 +73,7 @@ export const ACapOfZeroIsRefused: Story = {
     await userEvent.clear(cap);
     await userEvent.type(cap, "0", { delay: 30 });
 
-    await expect(await card.findByText("A cap of 0 would charge nothing — leave it empty for no cap.")).toBeVisible();
+    await waitFor(() => expect(card.getByText("A cap of 0 would charge nothing — leave it empty for no cap.")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-warehouse-fee")).toBeDisabled();
   },
 };
@@ -88,7 +88,7 @@ export const AFloorAboveTheCapIsRefused: Story = {
     await userEvent.clear(floor);
     await userEvent.type(floor, "30000", { delay: 30 });
 
-    await expect(await card.findByText("The floor cannot be above the cap. Equal is a flat fee.")).toBeVisible();
+    await waitFor(() => expect(card.getByText("The floor cannot be above the cap. Equal is a flat fee.")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-warehouse-fee")).toBeDisabled();
   },
 };

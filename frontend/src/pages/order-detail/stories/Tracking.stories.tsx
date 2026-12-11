@@ -229,7 +229,7 @@ export const SellerNotConfigured: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, leg } = await sellerLeg(canvasElement);
 
-    await expect(await within(leg).findByTestId("not-implemented-shippingTracking", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(within(leg).getByTestId("not-implemented-shippingTracking")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
     await expect(within(leg).getByTestId("empty-note")).toHaveTextContent("No tracking trail recorded");
     await expect(canvas.queryByTestId("tracking-chip")).toBeNull();

@@ -63,9 +63,9 @@ export const PushOn: Story = {
   name: "Push on",
   play: async ({ canvasElement }) => {
     const { card, toggle } = await section(canvasElement);
-    // Between Kata sandi and Agen AI.
+    // Last, under Kata sandi — Profile has no Agen AI section since the MCP became a built-in app (#367).
     const order = Array.from(canvasElement.querySelectorAll<HTMLElement>("[data-section]")).map((el) => el.dataset.section);
-    await expect(order).toEqual(["details", "password", "notifications", "agents"]);
+    await expect(order).toEqual(["details", "password", "notifications"]);
     await expect(toggle).toHaveTextContent(i18n.t("notification.push.switchLabel"));
     await expect(input(toggle)).toBeChecked();
     await expect(input(toggle)).toBeEnabled();

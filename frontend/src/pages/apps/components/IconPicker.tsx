@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FileUpload, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { ImagePlus, RefreshCw, Trash2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { APP_LIMITS, iconRefusal } from "../limits";
 import { AppIcon } from "./AppIcon";
@@ -27,6 +28,7 @@ export function IconPicker({
   currentUrl,
   value,
   onChange,
+  glyph,
   testId,
 }: {
   /** The app's name as typed — the letter tile's letter and colour. */
@@ -36,6 +38,8 @@ export function IconPicker({
   /** A File picked, `null` removed, `undefined` untouched. */
   value: File | null | undefined;
   onChange: (value: File | null | undefined) => void;
+  /** A built-in app's glyph (the MCP's `Bot`) — what shows with no icon, in place of the letter. */
+  glyph?: LucideIcon;
   testId: string;
 }) {
   const { t } = useTranslation();
@@ -67,9 +71,15 @@ export function IconPicker({
   return (
     <Stack gap="1.5" data-testid={testId}>
       <Flex align="center" gap="3" wrap="wrap">
-        <AppIcon name={name.trim() || "?"} url={shownUrl} size="detail" testId={`${testId}-preview`} />
+        <AppIcon name={name.trim() || "?"} url={shownUrl} size="detail" glyph={glyph} testId={`${testId}-preview`} />
         <Text fontSize="sm" color={hasIcon ? undefined : "fg.muted"} flex="1" minW="8rem" lineClamp={2} data-testid={`${testId}-caption`}>
-          {value ? `${value.name} · ${formatFileSize(value.size)}` : hasIcon ? t("apps.icon.current") : t("apps.icon.none")}
+          {value
+            ? `${value.name} · ${formatFileSize(value.size)}`
+            : hasIcon
+              ? t("apps.icon.current")
+              : glyph
+                ? t("apps.connector.iconNone")
+                : t("apps.icon.none")}
         </Text>
         <Flex gap="2" flexShrink={0}>
           {/* Remounted per pick, so picking the same file again is still a pick. */}

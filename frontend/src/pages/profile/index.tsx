@@ -13,7 +13,6 @@ import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useProfileDetail } from "./queries";
 import { ChangePasswordDialog } from "./components/ChangePasswordDialog";
 import { ProfilePicture } from "./components/ProfilePicture";
-import { AgentConnectionsCard } from "./components/AgentConnectionsCard";
 import { PushNotificationsSection } from "./components/PushNotificationsSection";
 import { profileFold } from "./components/profileFolds";
 
@@ -22,6 +21,10 @@ import { profileFold } from "./components/profileFolds";
 // Every RPC it uses (ProfileDetail, UpdateProfile, ResetPassword) has NO user_id field at all — the subject is
 // always the token holder. That is not a check that can be forgotten; it is a shape that cannot
 // express the wrong thing.
+//
+// NO AGEN AI SECTION (the-mcp-is-a-built-in-app, *Profile*; the-mcp-app-prototype-is-accepted): the person's agents and
+// the URL to connect one moved to the Agen AI (MCP) app's page in Aplikasi (pages/apps/detail/ConnectorAppScreen.tsx) —
+// Profile keeps Data diri, Kata sandi and Notifikasi, with no link left behind.
 export function ProfilePage() {
   const { t } = useTranslation();
   // The tab reads the page's own heading, not the menu's "Profile" (the-browser-tab-names-the-page-and-its-record).
@@ -157,10 +160,6 @@ export function ProfilePage() {
       {/* NOTIFIKASI — the person's own Notifikasi push switch (the-notifications-are-pushed-through-fcm), live since
           #335: this browser's permission and the person's switch, from the app's notification feed. */}
       <PushNotificationsSection />
-
-      {/* AGEN AI — the agents this person connected, and how to connect one (an-agent-gets-its-own-team-credential); the
-          card draws its own section, as Settings' agents card does. */}
-      <AgentConnectionsCard />
     </Stack>
   );
 }

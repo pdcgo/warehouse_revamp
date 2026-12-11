@@ -147,7 +147,7 @@ export const WarehouseHasNoSettlementTab: Story = {
     const canvas = within(canvasElement);
 
     // The page has loaded: its two tabs are there…
-    await expect(await canvas.findByTestId("order-detail-tab-info", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("order-detail-tab-info")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("order-detail-tab-timeline")).toBeVisible();
     // …and the third is gone, with nothing of the ledger anywhere on the page.
     await expect(canvas.queryByTestId("order-detail-tab-settlement")).toBeNull();

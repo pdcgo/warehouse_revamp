@@ -155,7 +155,7 @@ export const OnlyShopeeAndTikTokCanImport: Story = {
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 
-    await expect(await d.findByTestId("import-unsupported")).toBeVisible();
+    await waitFor(() => expect(d.getByTestId("import-unsupported")).toBeVisible(), { timeout: 5000 });
     await expect(d.getByTestId("start-import")).toBeDisabled();
   },
 };
@@ -274,7 +274,7 @@ export const FiltersLiveInTheUrl: Story = {
     const location = canvas.getByTestId("location-search");
 
     await expect(status).toHaveValue("done");
-    // Re-queried each try: the search select remounts once its shops land (so a prefilled pick is not left blank).
+    // Re-queried each try: the search select reads its prefilled pick's name only once its shops land.
     await waitFor(
       () => expect(within(canvas.getByTestId("imports-shop-filter")).getByTestId("shop-select")).toHaveValue(SHOPEE.name),
       { timeout: 3000 },

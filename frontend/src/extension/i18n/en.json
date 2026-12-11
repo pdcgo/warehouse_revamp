@@ -226,7 +226,22 @@
       "updatedBody": "Shopee order {{number}} was already a draft — it was updated.",
       "openDraft": "Open the Draft",
       "again": "Send Again",
-      "failed": "The draft was not sent"
+      "failed": "The draft was not sent",
+      "buyerNotSaved": "The draft was sent, but the buyer details were not saved to it",
+      "buyerNotSavedHint": "They are still kept here — press the button again to save them."
+    },
+    "buyer": {
+      "title": "Buyer details",
+      "fill": "Fill in buyer details",
+      "edit": "Edit buyer details",
+      "kept": "Typed here — sent with the draft.",
+      "introKept": "Order {{number}} — kept in this panel until the browser closes, then sent with the draft.",
+      "introDraft": "Order {{number}} — saved straight to its draft; the order form opened from it starts with them.",
+      "readAddress": "On the page: {{address}}",
+      "draftAddress": "On the draft: {{address}}",
+      "save": "Save",
+      "saved": "Buyer details saved to the draft",
+      "readFailed": "The draft could not be read"
     },
     "list": {
       "tab": {

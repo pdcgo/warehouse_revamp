@@ -5,6 +5,7 @@ import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_p
 import { useShippingCatalogue } from "../../features/shipping/catalogue";
 import { ShippingBadge } from "../badges/ShippingBadge";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
 export interface ShippingSelectProps {
   /** Selected courier CODE (Shipping.code — the stable key a shipment stores, not the name). */
@@ -50,7 +51,7 @@ export function ShippingSelect({
   // The catalogue is shared and may already be cached, or may land after this mounts. Either way the
   // collection has to follow it — in an effect, never during render.
   //
-  // `seeded` flips in the SAME effect that fills the collection, and the remount below keys on it.
+  // `seeded` flips in the SAME effect that fills the collection, and the field's text is read again on it.
   const [seeded, setSeeded] = useState(false);
 
   useEffect(() => {
@@ -60,18 +61,19 @@ export function ShippingSelect({
 
   return (
     <Combobox.Root
-      // Remounted once, the moment the catalogue lands — load-bearing, and the same trap TeamSelect
-      // documents (#131). Zag derives the input's DISPLAY TEXT when the machine initialises and
-      // thereafter only when `value` changes; a collection that fills in LATER does not re-derive it.
-      // An edit form that mounts this with a courier ALREADY set, while the catalogue is still in
-      // flight, would look the code up in an empty collection, resolve to "", and never recover — the
-      // field would read blank while a courier is in fact selected.
+      // NEVER REMOUNTED when the catalogue lands (#394, as ShopSelect and TeamSelect since #388) — the trap TeamSelect
+      // documents (#131) is served in place. Zag derives the input's DISPLAY TEXT when the machine initialises and
+      // thereafter only when `value` changes; a collection that fills in LATER does not re-derive it. An edit form that
+      // mounts this with a courier ALREADY set, while the catalogue is still in flight, would look the code up in an
+      // empty collection, resolve to "", and never recover — the field would read blank while a courier is in fact
+      // selected. A `key` (seeding → ready) remounted the field to re-derive it — and threw the focused field away with
+      // it: a dialog whose focus started here lost it to the page. The field now reads its text again in place
+      // (ComboboxTextOnFill, below).
       //
-      // ⚠ Keyed on `seeded`, NOT on `loading`. The collection is filled by the effect above, one render
-      // AFTER loading flips — so a `loading` key remounted into a still-empty collection and hit exactly
+      // ⚠ Read again on `seeded`, NOT on `loading`. The collection is filled by the effect above, one render
+      // AFTER loading flips — so a read on `loading` would look into a still-empty collection and hit exactly
       // the blank field described above (PresetCourierShowsItsName). Not on items.length either: a search
-      // matching nothing empties the collection too, and remounting would wipe the typing.
-      key={seeded ? "ready" : "seeding"}
+      // matching nothing empties the collection too.
       // OPEN ON CLICK (#146, owner: "show few item first before search"). Without it, clicking the
       // field shows nothing until you type — reasonable for a picker over a catalogue too large to
       // display (ProductSelect searches the server and needs 2 characters), and wrong for a bounded
@@ -96,6 +98,7 @@ export function ShippingSelect({
       {...searchOnlyWhatIsTyped(filter)}
       data-testid="shipping-select"
     >
+      <ComboboxTextOnFill filled={seeded ? "ready" : null} />
       <Combobox.Control>
         <Combobox.Input placeholder={error ? t("catalog.shippingSelect.unavailable") : resolvedPlaceholder} />
         <Combobox.IndicatorGroup>

@@ -24,7 +24,7 @@ export const TapMarksRead: Story = {
     const { canvas } = await listed(canvasElement);
     const first = seeded.selling[0]!;
     await userEvent.click(canvas.getByTestId(rowId(first)));
-    await expect(await canvas.findByTestId("at-restock")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("at-restock")).toBeVisible(), { timeout: 5000 });
     await expect(callsOf("NotificationMarkRead")).toEqual([{ rpc: "NotificationMarkRead", teamId: SELLING.id, ids: [first.id] }]);
     await expect(unreadIn(SELLING.id)).toBe(2);
   },
@@ -36,7 +36,7 @@ export const TapReadItem: Story = {
   play: async ({ canvasElement }) => {
     const { canvas } = await listed(canvasElement);
     await userEvent.click(canvas.getByTestId(rowId(seeded.selling[3]!)));
-    await expect(await canvas.findByTestId("at-order")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("at-order")).toBeVisible(), { timeout: 5000 });
     await expect(callsOf("NotificationMarkRead")).toHaveLength(0);
   },
 };

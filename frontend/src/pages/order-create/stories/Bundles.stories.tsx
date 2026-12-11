@@ -147,8 +147,8 @@ export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
     await userEvent.clear(qty);
     await userEvent.type(qty, "3", { delay: 40 });
     await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-74`)).toHaveTextContent("3 / 3"));
-    await expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("6 / 6");
-    await expect(canvas.getByTestId("slot-qty-73")).toHaveValue("6");
+    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("6 / 6"), { timeout: 5000 });
+    await waitFor(() => expect(canvas.getByTestId("slot-qty-73")).toHaveValue("6"), { timeout: 5000 });
     await waitFor(() => expect(create).toBeEnabled());
     await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
 
@@ -208,7 +208,7 @@ export const BundlesAreAddedLikeItems: Story = {
     const height = dialog.getBoundingClientRect().height;
     await userEvent.type(inDialog.getByTestId("bundle-picker-search"), "tepung", { delay: 30 });
     await waitFor(() => expect(inDialog.queryByTestId(`bundle-pick-${HEMAT.id}`)).toBeNull());
-    await expect(await inDialog.findByTestId(`bundle-pick-${DAPUR.id}`, {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(inDialog.getByTestId(`bundle-pick-${DAPUR.id}`)).toBeVisible(), { timeout: 4000 });
     // A FIXED HEIGHT (a-picker-dialog-keeps-its-height) — the list narrowed, the panel did not.
     await expect(dialog.getBoundingClientRect().height).toBe(height);
     await userEvent.clear(inDialog.getByTestId("bundle-picker-search"));

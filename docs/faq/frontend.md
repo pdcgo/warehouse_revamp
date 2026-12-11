@@ -107,8 +107,10 @@ in the field (`ShopSelect`, `TeamSelect`), an unbounded one searches the server,
 ⚠ Two traps both search selects already solve — copy them with the component:
 
 - a combobox whose collection fills in **late** renders **blank** when it was prefilled (Zag derives
-  the input text at init and on `value` change only) → `key={filled ? "ready" : "loading"}` on the
-  Root, remounting once when the list lands;
+  the input text at init and on `value` change only) → `<ComboboxTextOnFill filled={…}>` inside the Root
+  (`components/pickers/ComboboxTextOnFill.tsx`) reads the text again in place once the list lands — never a
+  `key` (loading → ready) on the Root: the remount throws the field away, and with it the focus a dialog
+  started on it (#388, #394);
 - **clearing emits the "none" sentinel** (`0n` / `undefined`), never nothing — otherwise the field
   empties while the parent still filters on the old id;
 - **opened again after a pick it shows the WHOLE list**, never the one picked — spread

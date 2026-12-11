@@ -124,16 +124,25 @@ async function withALine(canvasElement: HTMLElement) {
 }
 
 // A KEY IN THE BUYER'S NAME RENDERS THE CUSTOMER CARD — not the lines, the pickers, the calendars, the money rail's
-// header or Create (still held: nothing else is filled, so its reason did not change).
+// header or Create. ⚠ Except the FIRST key: it takes *customer name* off Create's ready line
+// (a-save-button-says-what-it-waits-for, #384) — what Create waits for changed, so its card renders once for it; every
+// key after that renders the customer card alone.
 export const ABuyerNameKeyRendersOnlyTheCustomerCard: Story = {
   name: "Buyer name renders its card",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await withALine(canvasElement);
 
-    const probe = await quietLook(canvasElement);
+    const first = await quietLook(canvasElement);
     const name = canvas.getByTestId("order-create-customer-name");
-    await userEvent.type(name, "Bu Ani", { delay: 40 });
+    await userEvent.type(name, "B", { delay: 40 });
+    await waitFor(() => expect(name).toHaveValue("B"));
+    // The order ID, the courier, the shop, the sell price, the date — and no longer the name: +5 more became +4.
+    await waitFor(() => expect(canvas.getByTestId("order-create-missing-more")).toHaveTextContent("+4 more"));
+    await expect(first.rendered()).toEqual(["customer", "submit"]);
+
+    const probe = await quietLook(canvasElement);
+    await userEvent.type(name, "u Ani", { delay: 40 });
     await waitFor(() => expect(name).toHaveValue("Bu Ani"));
 
     await expect(probe.rendered()).toEqual(["customer"]);

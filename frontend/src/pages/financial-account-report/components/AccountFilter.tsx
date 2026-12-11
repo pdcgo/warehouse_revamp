@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Combobox, HStack, Span, useFilter, useListCollection } from "@chakra-ui/react";
 
 import { ProviderBadge } from "../../../features/financialAccount/badges";
+import { ComboboxTextOnFill } from "../../../components/pickers/ComboboxTextOnFill";
 import type { FinancialAccount, FinancialAccountProvider } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { searchOnlyWhatIsTyped } from "../../../lib/comboboxSearch";
 
@@ -27,7 +28,7 @@ export function AccountFilter({
   accounts: FinancialAccount[];
   value: bigint;
   onChange: (accountId: bigint) => void;
-  /** The accounts have arrived — the combobox remounts once, so a prefilled value is not left blank. */
+  /** The accounts have arrived — the field then reads a prefilled value's name (ComboboxTextOnFill), never remounting. */
   loaded: boolean;
 }) {
   const { t } = useTranslation();
@@ -47,7 +48,10 @@ export function AccountFilter({
     filter: contains,
   });
 
-  // ⚠ The ShopSelect fix: Zag derives the field's text once, so the collection fills in, then the Root remounts.
+  // ⚠ Zag derives the field's text once, so the collection fills in, then the field reads its text again in place
+  // (ComboboxTextOnFill, below) — NEVER a remount (#394, as ShopSelect and TeamSelect since #388): a `key`
+  // (loading → ready) threw the focused field away, and a dialog whose focus started here
+  // lost it to the page.
   const [filled, setFilled] = useState(false);
   useEffect(() => {
     if (!loaded) return;
@@ -57,7 +61,6 @@ export function AccountFilter({
 
   return (
     <Combobox.Root
-      key={filled ? "ready" : "loading"}
       collection={collection}
       // Only a keystroke searches; a pick, a blur or a click-to-open starts over (a-search-select-reopens-whole).
       {...searchOnlyWhatIsTyped(filter)}
@@ -66,6 +69,7 @@ export function AccountFilter({
       value={value > 0n ? [value.toString()] : []}
       onValueChange={(e) => onChange(e.value[0] ? BigInt(e.value[0]) : 0n)}
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control>
         <Combobox.Input data-testid="account-report-account" placeholder={t("financialAccounts.report.allAccounts")} />
         <Combobox.IndicatorGroup>

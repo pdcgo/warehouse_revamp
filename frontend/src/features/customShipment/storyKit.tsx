@@ -72,8 +72,8 @@ export async function typeInto(el: HTMLElement, value: string) {
   await userEvent.type(el, value, { delay: 30 });
 }
 
-// TeamSelect REMOUNTS once its list lands, and each portals its own listbox — so the option is looked up in the listbox
-// THIS field's input names, re-read until it is there (the transfer form's pickTeamIn).
+// Each TeamSelect portals its own listbox (until #388 it also REMOUNTED once its list landed) — so the option is looked
+// up in the listbox THIS field's input names, re-read until it is there (the transfer form's pickTeamIn).
 export async function pickTeamIn(field: HTMLElement, teamCode: string) {
   let input!: HTMLElement;
   let option: HTMLElement | null = null;

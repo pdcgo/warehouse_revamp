@@ -53,7 +53,7 @@ export const FromTheBar: Story = {
     await tick(canvasElement, 104n);
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-pick-list"));
 
-    await expect(await canvas.findByTestId("pick-order-page", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("pick-order-page")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("pick-details-orders")).toHaveTextContent("2");
     await expect(canvas.getByTestId("pick-order-row-103")).toBeInTheDocument();
     await expect(canvas.getByTestId("pick-order-row-104")).toBeInTheDocument();
@@ -75,7 +75,7 @@ export const FromARowsMenu: Story = {
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
 
-    await expect(await canvas.findByTestId("pick-order-page", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("pick-order-page")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("pick-details-orders")).toHaveTextContent("1");
     await expect(canvas.getByTestId("pick-order-row-103")).toBeInTheDocument();
   },

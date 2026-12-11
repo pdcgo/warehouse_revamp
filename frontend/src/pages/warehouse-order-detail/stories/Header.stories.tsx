@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { teams } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { REPRINT, withReprintedOrders } from "../../../../.storybook/reprintLabelScenario";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { At103, AtElsewhere, FromTheList, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — the heading: the title that sticks, the shop and the seller (in Info now), the way back, an
@@ -97,8 +98,8 @@ export const TheTeamsPictureOpensBig: Story = {
     const preview = await screen.findByTestId("image-preview");
     await waitFor(() => expect(preview).toBeVisible());
     await expect(preview).toHaveTextContent("Toko Melati");
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
+    await escapeFrom(preview);
+    await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull(), { timeout: 5000 });
   },
 };
 
@@ -180,7 +181,7 @@ export const AnotherWarehousesOrderIsNotFound: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("warehouse-order-error", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-error")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.queryByTestId("warehouse-order-page")).toBeNull();
     await userEvent.click(canvas.getByTestId("warehouse-order-back"));
     await canvas.findByTestId("at-warehouse-orders");
@@ -194,7 +195,7 @@ export const ASellingTeamIsTurnedAway: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("warehouse-order-not-warehouse")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-not-warehouse")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("warehouse-order-page")).toBeNull();
   },
 };

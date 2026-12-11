@@ -305,9 +305,18 @@ export async function fillOrderForm(page: Page, g: OrderGround, customer: string
   await page.getByTestId("order-marketplace-total").fill("25000");
   // The marketplace ref — required to place (an-order-ref-is-required-by-the-rpc).
   await page.getByTestId("order-external-ref-id").fill(ref);
+  // The ready line over Create (#384, a-save-button-says-what-it-waits-for): with only the courier left it names the
+  // courier and nothing else (no +N), and Create is held — the state a person met with no word by the button (the
+  // tester's 12-11 watch, the Shop then). Every other part the form needs is filled by now, from the real server.
+  await expect(page.getByTestId("order-create-missing-courier")).toBeVisible();
+  await expect(page.getByTestId("order-create-missing-more")).toHaveCount(0);
+  await expect(page.getByTestId("order-create-save")).toBeDisabled();
   await pickCourier(page);
   // No price: a line is valued at the warehouse HPP, which this fixture's product has none of.
   await expect(page.getByTestId("order-create-save")).toBeEnabled();
+  // …and once nothing is missing it says so beside the enabled button — never a missing name, never silence.
+  await expect(page.getByTestId("order-create-ready")).toBeVisible();
+  await expect(page.getByTestId("order-create-missing")).toHaveCount(0);
 
   return shopId;
 }

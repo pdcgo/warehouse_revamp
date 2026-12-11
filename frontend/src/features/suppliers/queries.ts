@@ -124,7 +124,7 @@ export function useSuppliers(args: {
 // filtered in the browser. Said plainly because it IS a cap: a team with more suppliers than this would find the surplus
 // silently unselectable. The fix that day is SupplierList's `q` driving a server-side search — not today's trade,
 // because a server-side search starts empty and the supplier an edit form holds would not be in it to resolve
-// (SupplierSelect's remount note).
+// (SupplierSelect's fill note).
 export const SUPPLIER_OPTIONS_LIMIT = 200;
 
 // THE PICKER FEED — SupplierSelect's options (#121): this team's OWN live suppliers, whole, by name. Another team's are

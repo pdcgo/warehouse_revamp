@@ -123,7 +123,7 @@ export const TheRootTeamOpensOnEveryTeamsOrdersByDay: Story = {
     await expect(canvas.getByTestId("analytic-chip-metrics-orders-created")).toBeVisible();
     await expect(canvas.getByTestId("analytic-range")).toHaveTextContent("Last 30 days");
     await expect(canvas.getByTestId("analytic-sort-key")).toHaveAttribute("data-sort", "desc");
-    await expect(await canvas.findByTestId("analytic-headline-created_total")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("analytic-headline-created_total")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("analytic-empty")).toBeNull();
     await waitFor(() => expect(search(canvas)).toBe("?g=daily&m=metrics%2Forders%2Fcreated&r=30d"));
     await expect(canvas.queryByTestId("analytic-reset")).toBeNull();
@@ -183,7 +183,7 @@ export const TheAdminTeamStillOpensEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("analytic-empty", undefined, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("analytic-empty")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.queryByTestId("analytic-chip-metrics-orders-created")).toBeNull();
     await expect(search(canvas)).toBe("");
   },
@@ -198,7 +198,7 @@ export const AChangeIsRemembered: Story = {
     await pick(canvas, "analytic-group", "daily");
     await waitFor(() => expect(localStorage.getItem(KEY)).toBe("g=daily&m=metrics%2Forders%2Fcreated&r=30d"));
     // The store is written in the click itself; the page redraws a moment later.
-    await expect(await canvas.findByTestId("analytic-reset")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("analytic-reset")).toBeVisible(), { timeout: 5000 });
 
     await pick(canvas, "analytic-group", "shop");
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());

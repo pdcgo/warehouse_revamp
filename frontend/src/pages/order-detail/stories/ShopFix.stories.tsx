@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { holdRpc } from "../../../../.storybook/holdRpc";
 import { orderShopFixScenario } from "../../../../.storybook/orderShopStub";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../../.storybook/shopStub";
+import { shopClient } from "../../../api/clients";
+import { buttonDialogGivesTheFocusBack, menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
@@ -224,6 +227,87 @@ export const SellerFixesACancelledOrdersShop: Story = {
   },
   render: () => <AtOrder />,
   play: async ({ canvasElement }) => fixToTheSecondShopee(canvasElement),
+};
+
+/**
+ * The open dialog once its picker has its shops — the options in the DOM, the list still closed, then two frames and a
+ * task — and the focus STILL on the picker's field, where the dialog started it. The picker used to draw its field
+ * afresh the moment the shops landed (ShopSelect's `key`, loading → ready), and the focused field went with it: the
+ * focus fell to the page (`<body>`), behind the open dialog (#388).
+ */
+async function keepsTheFocusOnceTheShopsLand(dialog: HTMLElement) {
+  await waitFor(() => expect(within(dialog).getAllByTestId(/^shop-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
+  await menuHearsOutside();
+  const at = document.activeElement;
+  await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(within(dialog).getByTestId("shop-select"));
+}
+
+/**
+ * UBAH TOKO'S DIALOG HOLDS THE FOCUS ON ITS FIRST OPENING (#388, the app's dialog rule: a dialog that opens holds the
+ * focus). Its focus starts on the shop picker's field, and the team's shops arrive a beat later — held back here until
+ * the field has the focus, the order a first opening has at a normal speed. Once they land the field is still there, with
+ * the focus; Esc then hands it back to Ubah Toko.
+ */
+export const UbahTokoKeepsTheFocusOnceTheShopsLand: Story = {
+  name: "Ubah Toko's dialog keeps the focus once its shops land",
+  beforeEach: () => {
+    toaster.remove();
+    asTeam(SELLER.id)();
+    withOrderStatus(106n, OrderStatus.COMPLETED)();
+    addShopForStory(SECOND_SHOPEE);
+  },
+  render: () => <AtOrder />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("order-shop-name")).toHaveTextContent("Melati Official"));
+    const button = canvas.getByTestId("order-change-shop");
+
+    // The dialog's own shop read (the writable Shopee shops) is held until its field has the focus.
+    const held = holdRpc(shopClient, "shopList");
+    try {
+      await userEvent.click(button);
+      const box = await screen.findByTestId("change-shop-dialog");
+      await waitFor(() => expect(within(box).getByTestId("shop-select")).toHaveFocus(), { timeout: 3000 });
+      await expect(within(box).queryAllByTestId(/^shop-select-option-/)).toHaveLength(0);
+
+      held.release();
+      await keepsTheFocusOnceTheShopsLand(box);
+    } finally {
+      held.restore();
+    }
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("change-shop-dialog")).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(button).toHaveFocus(), { timeout: 3000 });
+  },
+};
+
+/**
+ * …AND EVERY TIME, AT THE PAGE'S OWN SPEED: three openings, nothing held — the first reads the shops afresh, the next
+ * two from the cache — and each time, once the picker has its shops, the focus is still on its field; Esc gives it back
+ * to Ubah Toko (`buttonDialogGivesTheFocusBack`).
+ */
+export const UbahTokoHoldsTheFocusEveryTime: Story = {
+  name: "Ubah Toko's dialog holds the focus every time it opens",
+  beforeEach: () => {
+    toaster.remove();
+    asTeam(SELLER.id)();
+    withOrderStatus(106n, OrderStatus.COMPLETED)();
+    addShopForStory(SECOND_SHOPEE);
+  },
+  render: () => <AtOrder />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("order-shop-name")).toHaveTextContent("Melati Official"));
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("order-change-shop"), {
+      close: async (dialog) => {
+        await keepsTheFocusOnceTheShopsLand(dialog);
+        await userEvent.keyboard("{Escape}");
+      },
+    });
+  },
 };
 
 /** THE ADMIN TEAM MONITORING reads a pending order of the seller and is offered no fix: the gate is the writer, not the status. */

@@ -3,16 +3,23 @@ import type { Locator, Page } from "@playwright/test";
 
 // A PICKER IS USED ONLY ONCE ITS LIST HAS LANDED.
 //
-// TeamSelect and ShopSelect (like ShippingSelect, SupplierSelect …) remount ONCE, the moment their list arrives —
-// load-bearing, see components/teams/TeamSelect.tsx: Zag derives a prefilled value's text only when it initialises.
-// The remount starts the field over from its value: a code typed before the list landed is DROPPED and a list opened
-// before it CLOSES — its options stay in the DOM, hidden, and the next click waits out the test. Seen in the 3-worker
-// run of 2026-11-14: on restock_selling_wants_to_edit's moved restock, TeamList answered 388 ms after the edit form
-// mounted, after the spec had typed the code, and the field went back to the old warehouse's name. Held back on
-// purpose (a probe routing TeamList / ShopList 2 s late) it fails every time.
+// Zag derives a prefilled value's text only when the field starts and when the value changes, so a picker whose list
+// comes from the server sets its field's text again, from its value, the moment the list arrives
+// (components/pickers/ComboboxTextOnFill.tsx):
+// - Every shared search picker re-reads it IN PLACE — TeamSelect and ShopSelect since #388; ShippingSelect,
+//   ShipmentChannelSelect, SupplierSelect, SupplierStoreSelect, PersonFilterSelect, BatchSelect, AccountsFilter and
+//   the account report's AccountFilter since #394: the field and its focus stay, a code typed into an EMPTY field while
+//   the list loads is kept and a list opened during the load stays open, but a code typed into a PREFILLED field is
+//   overwritten by the value's name.
+// - The four TAG filters (order, product, restock, custom shipment) still REMOUNT right after they mount: a code typed
+//   before that is DROPPED and a list opened before it CLOSES — its options stay in the DOM, hidden, and the next click
+//   waits out the test.
+// Seen in the 3-worker run of 2026-11-14 (still a remount then): on restock_selling_wants_to_edit's moved restock,
+// TeamList answered 388 ms after the edit form mounted, after the spec had typed the code, and the field went back to
+// the old warehouse's name. Held back on purpose (a probe routing TeamList / ShopList 2 s late) it fails every time.
 //
 // A closed list keeps its items in the DOM, and they are drawn only once the list has landed (a spinner or nothing
-// before) — in the same render that remounts the field. So an option being ATTACHED means the remount is behind us.
+// before) — in the same render that re-reads (or remounts) the field. So an option being ATTACHED means it is behind us.
 export async function listLanded(options: Locator): Promise<void> {
   await expect(options.first()).toBeAttached();
 }

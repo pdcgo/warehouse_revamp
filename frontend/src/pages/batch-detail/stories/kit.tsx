@@ -2,6 +2,7 @@ import { Text } from "@chakra-ui/react";
 import { useLocation, useParams } from "react-router-dom";
 import { within } from "storybook/test";
 
+import { MID_YEAR, moveTheClock } from "../../../../.storybook/heldClock";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
@@ -55,9 +56,16 @@ export const BATCH_DETAIL_META = {
   component: At5031,
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },
+  // TODAY IS HELD (#393) — on MID_YEAR (10:00 WIB, 15 Jun 2026, `.storybook/heldClock`), ticking on from it. The stub
+  // dates the batch, its last counts and its history from the clock it reads (batchStub's `daysFromNow`), so every date
+  // on the page is this year's on any real day: on the real clock, from 1 Jan the last count three days ago read
+  // *30 Dec 2026* and the arrival six days ago *27 Dec 2026 10:00*, and Placement and Default went red.
   beforeEach: () => {
+    const realClock = moveTheClock(MID_YEAR);
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();
+
+    return realClock;
   },
 };
 

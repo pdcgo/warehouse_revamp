@@ -7,6 +7,7 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { orderClient } from "../../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";
 import { PickQueuePage } from "../index";
 
@@ -76,7 +77,10 @@ const shownIds = (canvasElement: HTMLElement) =>
     .map((el) => el.getAttribute("data-testid")!.replace(/^pick-queue-(row|block)-/, ""))
     .sort();
 
-/** The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it has come in. */
+/**
+ * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * a click outside (layerHears).
+ */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
   const menu =
     window.innerWidth < 768
@@ -84,17 +88,20 @@ async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
       : (await openRowMenu(canvas.getByTestId(`pick-queue-row-${id}`), `pick-queue-row-menu-${id}`)).menu;
   await pickRowMenuItem(menu, `pick-queue-tags-${id}`);
   const popup = await screen.findByTestId(`order-list-tag-popup-${id}`, {}, { timeout: 3000 });
-  await waitFor(() => expect(popup).toBeVisible(), { timeout: 5000 });
+  await layerHears(popup);
   return popup;
 }
 
+/** Picks the tag from the add list once it is placed, and waits until the pick has settled (the list closed, the box's focus back). */
 async function pickTag(popup: HTMLElement, tagId: bigint) {
   await userEvent.click(within(popup).getByTestId("order-tag-add-input"));
   const options = await screen.findByTestId("order-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(options).toBeVisible());
+  await comboboxListTakesAClick(options);
   const option = screen.getByTestId(`order-tag-add-option-${tagId}`);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
+  await comboboxPickSettled(options);
 }
 
 /** Runs `act` with the list's re-read HELD — what the row shows meanwhile came from the write's answer. */
@@ -130,7 +137,7 @@ export const AddFromTheRow: Story = {
     await pickRowMenuItem(menu, "pick-queue-tags-102");
 
     const dialog = await screen.findByTestId("order-list-tag-popup-102", {}, { timeout: 3000 });
-    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await layerHears(dialog);
     await expect(dialog).toHaveAttribute("role", "dialog");
     await expect(within(dialog).getByText("Tags · #102")).toBeVisible();
     await expect(within(dialog).getByTestId("order-tags-box")).toHaveTextContent("No tags on this order yet.");

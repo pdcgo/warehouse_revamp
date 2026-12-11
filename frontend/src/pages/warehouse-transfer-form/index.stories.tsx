@@ -54,9 +54,9 @@ async function pickBeras() {
 // TWO TeamSelects on one page, and each portals its own listbox — so an option's test id exists twice. The one to click
 // is in the listbox THIS field's input controls, which the input names in `aria-controls`.
 //
-// ⚠ TeamSelect REMOUNTS once its list lands (`key={filled ? "ready" : "loading"}`), so an input read before then is
-// detached and clicking it opens nothing — and the LOADING combobox has a listbox of its own, just an empty one. So the
-// input is re-read until the option itself is in the listbox it names.
+// ⚠ TeamSelect draws its options only once its list lands (until then its listbox holds a spinner), so the input and the
+// listbox it names are re-read until the option itself is in it (the field itself stays since #388 — it was remounted
+// when the list landed, and an input read before then was detached).
 async function pickTeamIn(field: HTMLElement, teamCode: string) {
   let input!: HTMLElement;
   let option: HTMLElement | null = null;

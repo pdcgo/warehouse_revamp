@@ -65,6 +65,9 @@ export interface SystemDraft {
   source?: string;
   /** The draft's label file (selling `00062`) — its ref item always carries one, an empty id = none. */
   receipt?: SystemFile;
+  /** Whose draft it is — the ref item's `author_user_id`; 7 (a colleague) when left out. The stories' signed-in person
+   *  is 61 (stubTransport's checkAccess), so a draft of 61's is the person's OWN (the-panel-fills-in-the-buyer-by-hand). */
+  authorUserId?: bigint;
 }
 
 /** What "our system" holds for a story, the reads it was asked, a gate holding their answers, and whether they fail. */
@@ -132,7 +135,7 @@ async function answerDrafts(req: OrderDraftByExternalRefsRequest) {
     list.items[0]!.d.value.mapData[d.id.toString()] = {
       draftId: d.id,
       shopId: d.shopId,
-      authorUserId: 7n,
+      authorUserId: d.authorUserId ?? 7n,
       createdAtUnix: d.at,
       receipt: d.receipt ?? { documentId: "", filename: "", mimeType: "" },
     };

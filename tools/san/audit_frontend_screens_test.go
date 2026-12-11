@@ -150,6 +150,12 @@ func TestAuditFilesReachEveryScreenThroughItsPage(t *testing.T) {
 		t.Errorf("the warehouse's order queue reaches only its screen: %v (%s)", queue.Screens, queue.How)
 	}
 
+	// Aplikasi and an app's own page (#387): the connector's screen, under pages/apps/detail, reaches the app's page.
+	connector := fx.file("frontend/src/pages/apps/detail/ConnectorAppScreen.tsx")
+	if !contains(connector.Screens, "app-detail") {
+		t.Errorf("the MCP app's page reaches the app-detail screen: %v (%s)", connector.Screens, connector.How)
+	}
+
 	handler := fx.file("backend/services/expense_service/expense_v1/expense_list.go")
 	if !contains(handler.Screens, "expenses") {
 		t.Errorf("ExpenseList's handler reaches the expenses screen: %v (%s)", handler.Screens, handler.How)
@@ -194,18 +200,19 @@ func TestAuditTemplateFingerprintTakesEverySeedFile(t *testing.T) {
 
 // Every screen's address and steps are built from the seed's own ids — none left a {placeholder} once the seed made
 // its ground — and the daily screens open the ids P4 seeded: the first order on the seller's page, the second on the
-// crew's (its save moves that order on), the second open restock on the accept form (restock-edit saves the first).
+// crew's (its save moves that order on), the second open restock on the accept form (restock-edit saves the first),
+// and the built-in MCP app the seed read back by its key (#387).
 func TestAuditPlaceholdersFillEveryScreen(t *testing.T) {
 	ids := &auditSeedIDs{WarehouseTeam: 2, SellingTeam: 3, OpenRestock: 4, Racks: map[string]uint64{"A": 1, "B": 2},
 		Users: map[string]string{"cs1": "auditcs1"}, UserIDs: map[string]uint64{"cs1": 12},
 		Products: []uint64{21, 22}, Shops: []uint64{31}, Accepted: []uint64{41}, Open: []uint64{4, 5},
 		Suppliers: []uint64{61}, Accounts: []uint64{71},
-		Daily: &auditDailyIDs{Orders: []uint64{81, 82}, Batch: 91, OpnameSession: 92}}
+		Daily: &auditDailyIDs{Orders: []uint64{81, 82}, Batch: 91, OpnameSession: 92, MCPApp: 93}}
 
 	values := auditPlaceholders(ids)
 
 	want := map[string]string{"order": "81", "warehouse_order": "82", "open_restock_2": "5", "accepted_restock": "41",
-		"supplier": "61", "account": "71", "cs1_id": "12", "batch": "91", "opname_session": "92"}
+		"supplier": "61", "account": "71", "cs1_id": "12", "batch": "91", "opname_session": "92", "mcp_app": "93"}
 
 	for k, v := range want {
 		if values[k] != v {

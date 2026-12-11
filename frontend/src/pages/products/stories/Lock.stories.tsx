@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { ownerStockSample, patchProduct } from "../../../../.storybook/productStub";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { noOwnerStockRowFor } from "../../../features/products/ownerStockStory";
 import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
@@ -27,6 +28,9 @@ async function openLock(canvas: ReturnType<typeof within>, productCode: string) 
   await pickProductAct(canvas, productCode, `edit-lock-${productCode}`);
   const panel = await screen.findByTestId(`lock-${productCode}-panel`);
   await waitFor(() => expect(panel).toBeVisible());
+  // The popover hands the focus to its first control a frame after it opens: a minimum typed before that keeps only its
+  // first digit ("Min 5" for 50 on a loaded PC, #383).
+  await layerHears(panel);
   return within(panel);
 }
 

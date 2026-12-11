@@ -42,6 +42,17 @@ export const JAKARTA_AHEAD_OF_UTC: SplitDay = { at: "2026-11-29T17:30:00Z", jaka
 /** 23:30 WIB on 29 Nov — a Makassar (WITA, UTC+8) viewer is already on the 30th (so from 23:00 WIB, every day). */
 export const JAKARTA_BEHIND_MAKASSAR: SplitDay = { at: "2026-11-29T16:30:00Z", jakartaDay: "2026-11-29" };
 
+/**
+ * 10:00 WIB on 15 Jun 2026 — a day deep inside its year, for a story whose rows sit days or months off TODAY and whose
+ * cells drop the year when it is this one (`formatUnixDateShort`, `formatUnixDateTimeShort`). Held here, a row 20 days
+ * ahead or 150, or 40 behind, is this year's on any real day; on the real clock 20 days ahead is next year's from 12 Dec,
+ * and a story pinning the day alone (`/^\d{1,2} \w{3}$/`) went red that day (#393). It holds only rows the
+ * stub dates when ASKED (batchStub's `daysFromNow`, read per request): a fixture dated when its module LOADS (fixtures.ts'
+ * `daysAgo` inside a module-level array) was dated before any `beforeEach` and stays on the real clock — there the story
+ * accepts the year instead (`( \d{4})?`).
+ */
+export const MID_YEAR = "2026-06-15T03:00:00Z";
+
 /** Both, in turn — one story fails under either viewer. */
 export const SPLIT_DAYS: SplitDay[] = [JAKARTA_AHEAD_OF_UTC, JAKARTA_BEHIND_MAKASSAR];
 

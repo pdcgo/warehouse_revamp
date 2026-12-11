@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
-import { LABEL_FILES } from "../../../../.storybook/labelFiles";
+import { labelPhoto } from "../../../../.storybook/labelFiles";
 import { orderLabelScenario, orderPrintScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { LIST_META, NEW_HERE, openMenuOf, rowOf, tick, WAREHOUSE } from "./kit";
@@ -77,8 +77,9 @@ export const CetakResiOpensThePrintPage: Story = {
 export const PrintLabelOpensThePrintPageWithItsOrder: Story = {
   beforeEach: () => {
     orderLabelScenario.labelled = [NEW_HERE[0]!.id];
-    // Its file — a synthetic label — so the print page can draw it (labelFiles/).
-    orderLabelScenario.files[`doc-${NEW_HERE[0]!.id}`] = LABEL_FILES["doc-101"]!;
+    // Its file — a synthetic label as a PHOTO (labelFiles/ `labelPhoto`), so the print page draws it in milliseconds: this
+    // story is about the page's rules, not the PDF drawing, and a PDF's cold pdf.js took up to 18.8 s on a busy PC (#386).
+    orderLabelScenario.files[`doc-${NEW_HERE[0]!.id}`] = labelPhoto(NEW_HERE[0]!.receiptCode);
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

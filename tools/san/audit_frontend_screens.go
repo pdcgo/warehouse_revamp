@@ -395,6 +395,11 @@ func auditPlaceholders(ids *auditSeedIDs) map[string]string {
 
 		m["batch"] = u(d.Batch)
 		m["opname_session"] = u(d.OpnameSession)
+
+		// The built-in MCP app (#387) — its id read back by its key, never typed in.
+		if d.MCPApp > 0 {
+			m["mcp_app"] = u(d.MCPApp)
+		}
 	}
 
 	return m

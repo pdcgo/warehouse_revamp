@@ -174,8 +174,9 @@ async function rootGet(appId: string): Promise<Json> {
 
 /** The names `token` lists in `teamId` among the apps whose name holds `q`. */
 /** The built-in Agen AI (MCP)'s id (#365, the-mcp-is-a-built-in-app): app_service's migration 00003 makes it under the key
- *  `mcp`, shown to Root · Selling · Warehouse WITHOUT a version and first in every list — until #367 draws its own row,
- *  the Aplikasi page shows it as a row with no version, so the uploaded apps' rules leave it out. */
+ *  `mcp`, shown to Root · Selling · Warehouse WITHOUT a version and first in every list. Its row is its own (#367,
+ *  the-mcp-app-prototype-is-accepted): the Bot glyph, *Built-in* where the version goes, no Unduh, Root's ⋯ Detail · Edit —
+ *  so the uploaded apps' rules leave it out and its own test checks it. Its PAGE is app_agen_ai_wants_to_connect_an_agent's. */
 let mcpId = "";
 async function mcpAppId(): Promise<string> {
   if (mcpId === "") {
@@ -483,21 +484,28 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
         // The one with a version has its Unduh.
         await expect(page.getByTestId(`apps-download-${shipped}`)).toBeVisible();
 
-        // A versionless app first: on the page, no app without a version comes after one with a version.
+        // A versionless app first: on the page, no app without a version comes after one with a version. The built-in Agen
+        // AI (MCP) heads the list with no version by design and reads *Built-in*, not *No version yet* (#367) — it is not
+        // an uploaded app, so its own test below checks its place.
+        const connector = await mcpAppId();
         const kinds = await page
           .getByTestId("apps-table")
-          .evaluate((table) =>
-            [...table.querySelectorAll('tbody tr[data-testid^="apps-row-"]')].map((tr) =>
-              tr.querySelector('[data-testid^="apps-no-version-"]') ? "none" : "versioned",
-            ),
+          .evaluate(
+            (table, skip) =>
+              [...table.querySelectorAll('tbody tr[data-testid^="apps-row-"]')]
+                .filter((tr) => tr.getAttribute("data-testid") !== `apps-row-${skip}`)
+                .map((tr) => (tr.querySelector('[data-testid^="apps-no-version-"]') ? "none" : "versioned")),
+            connector,
           );
         const firstVersioned = kinds.indexOf("versioned");
         expect(firstVersioned, `the rows' kinds ${kinds.join(",")}`).toBeGreaterThan(0);
         expect(kinds.slice(firstVersioned), "a versionless app after one with a version").not.toContain("none");
       });
 
-      await test.step("every row shows its icon (a picture, or the first letter on a coloured tile)", async () => {
+      await test.step("every row shows its icon (a picture, or the first letter on a coloured tile; the Agen AI (MCP) its Bot glyph)", async () => {
         // Each row of the page, whoever made it: one icon — a picture with an address, or the name's first letter on a tile.
+        // The built-in Agen AI (MCP) alone draws a glyph — the Bot, by its key, while it has no picture (#367).
+        const connector = await mcpAppId();
         const rows = await page.getByTestId("apps-table").evaluate((table) =>
           [...table.querySelectorAll('tbody tr[data-testid^="apps-row-"]')].map((tr) => {
             const id = tr.getAttribute("data-testid")!.slice("apps-row-".length);
@@ -517,9 +525,17 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
         );
         expect(rows.length, "rows on the page").toBeGreaterThan(0);
         const wrong = rows.filter((r) =>
-          r.icons !== 1 ? true : r.kind === "image" ? r.src === "" : r.kind === "letter" ? r.letter !== r.first || !TILE_TONE.test(r.tone) : true,
+          r.icons !== 1
+            ? true
+            : r.kind === "image"
+              ? r.src === ""
+              : r.kind === "letter"
+                ? r.letter !== r.first || !TILE_TONE.test(r.tone)
+                : r.kind === "glyph"
+                  ? r.id !== connector
+                  : true,
         );
-        expect(wrong, "rows whose icon is neither a picture nor the name's letter tile").toEqual([]);
+        expect(wrong, "rows whose icon is neither a picture nor the name's letter tile (nor the Agen AI (MCP)'s glyph)").toEqual([]);
 
         // Ours: the pictured one draws its picture, the others their letter tile.
         await expectPicture(page.getByTestId(`apps-icon-${pictured.id}`), String(pictured.iconUrl));
@@ -554,6 +570,48 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
         // Detail opens the app's page.
         await menu.getByTestId(`apps-menu-detail-${draft}`).click();
         await expectAppPage(page, draft, draftName);
+      });
+    });
+
+    test("the built-in Agen AI (MCP) heads Root's list: the Bot glyph, Built-in, no Unduh, its ⋯ Detail · Edit alone (#367)", async ({ page }) => {
+      // the-mcp-app-prototype-is-accepted, *the list row* (pictures 01–05): first; the Bot glyph on its tile; *Bawaan*
+      // (Built-in) in *Versi terbaru*; uploader —; Root's ⋯ **Detail · Ubah** — no Unggah Versi, no Hapus (the server
+      // refuses both, #365). The app is the migration's, the same in every database: this test only reads it.
+      const mcp = await mcpAppId();
+      await asRootIn(page);
+      await openApps(page);
+      const row = page.getByTestId(`apps-row-${mcp}`);
+
+      await test.step("Agen AI (MCP) is the first row of Root's list", async () => {
+        await expect(row).toBeVisible();
+        const first = page.getByTestId("apps-table").locator('tbody tr[data-testid^="apps-row-"]').first();
+        await expect(first).toHaveAttribute("data-testid", `apps-row-${mcp}`);
+        await expect(row.getByTestId(`apps-name-${mcp}`)).toHaveText("Agen AI (MCP)");
+      });
+
+      await test.step("its tile is the Bot glyph, Built-in in the version column, no Unduh, uploader —, shown to all three", async () => {
+        await expect(row.getByTestId(`apps-icon-${mcp}`)).toHaveAttribute("data-kind", "glyph");
+        await expect(row.getByTestId(`apps-built-in-${mcp}`)).toHaveText("Built-in");
+        await expect(row.getByTestId(`apps-no-version-${mcp}`)).toHaveCount(0);
+        await expect(row.getByTestId(`apps-latest-${mcp}`)).toHaveCount(0);
+        await expect(row.getByTestId(`apps-download-${mcp}`)).toHaveCount(0);
+        await expect(row.getByTestId(`apps-uploader-${mcp}`)).toHaveText("—");
+        await expect(row.getByTestId(`apps-show-${mcp}-root`)).toHaveText("Root");
+        await expect(row.getByTestId(`apps-show-${mcp}-selling`)).toHaveText("Selling");
+        await expect(row.getByTestId(`apps-show-${mcp}-warehouse`)).toHaveText("Warehouse");
+      });
+
+      await test.step("its ⋯ holds Detail · Edit only — no Upload Version, no Delete — and Detail opens its page", async () => {
+        await row.getByTestId(`apps-actions-${mcp}`).click();
+        const menu = page.getByTestId(`apps-row-menu-${mcp}`);
+        await expect(menu).toBeVisible();
+        await expect(menu.getByRole("menuitem")).toHaveText(["Detail", "Edit"]);
+        await expect(menu.getByTestId(`apps-menu-upload-${mcp}`)).toHaveCount(0);
+        await expect(menu.getByTestId(`apps-menu-delete-${mcp}`)).toHaveCount(0);
+
+        await menu.getByTestId(`apps-menu-detail-${mcp}`).click();
+        await expectAppPage(page, mcp, "Agen AI (MCP)");
+        await expect(page.getByTestId("app-detail-connect")).toBeVisible();
       });
     });
 
@@ -1330,8 +1388,8 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
 
   test.describe("the teams read and download the apps", () => {
     /** Every row of a member's page: Unduh, and Detail to the row's own page — no Riwayat, no ⋯. The built-in Agen AI
-     *  (MCP) leads the list with NO version (#365, the-mcp-is-a-built-in-app), so it has no Unduh: its own row is
-     *  #367's to draw — it is left out of the uploaded apps' rule here, and only its place, first, is checked. */
+     *  (MCP) leads the list with NO version (#365, the-mcp-is-a-built-in-app): its own row (#367) is Detail alone —
+     *  *Built-in* in the version column, no Unduh, no ⋯ (the-mcp-app-prototype-is-accepted, *the list row*). */
     async function expectMemberRows(page: Page) {
       const connector = await mcpAppId();
       const rows = await page.getByTestId("apps-table").evaluate((table) =>
@@ -1348,6 +1406,15 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
       );
       expect(rows.length, "rows on the page").toBeGreaterThan(1);
       expect(rows[0]!.id, "the built-in Agen AI (MCP) is the first row").toBe(connector);
+      expect(rows[0], "the Agen AI (MCP) row: Detail to its page, no Unduh, no Riwayat, no ⋯").toEqual({
+        id: connector,
+        download: 0,
+        detail: `/apps/${connector}`,
+        history: 0,
+        menu: 0,
+      });
+      await expect(page.getByTestId(`apps-built-in-${connector}`)).toHaveText("Built-in");
+      await expect(page.getByTestId(`apps-icon-${connector}`)).toHaveAttribute("data-kind", "glyph");
       expect(
         rows.filter((r) => r.id !== connector).filter((r) => r.download !== 1 || r.detail !== `/apps/${r.id}` || r.history !== 0 || r.menu !== 0),
         "rows without Unduh + Detail, or with Riwayat / ⋯",
@@ -1459,9 +1526,11 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
         await expect(row.getByTestId(`apps-name-${office}`)).toHaveText(officeName);
         await expect(page.getByTestId(`apps-row-${officeDraft}`)).toHaveCount(0);
         await expect(page.getByTestId(`apps-row-${field}`)).toHaveCount(0);
-        // No row of its page lacks a version — but the built-in Agen AI (MCP), which has none by design (#365).
+        // No row of its page lacks a version: the built-in Agen AI (MCP), which has none by design (#365), reads *Built-in*
+        // — never *No version yet* (#367).
         const mcp = await mcpAppId();
-        await expect(page.locator(`[data-testid^="apps-no-version-"]:not([data-testid="apps-no-version-${mcp}"])`)).toHaveCount(0);
+        await expect(page.locator('[data-testid^="apps-no-version-"]')).toHaveCount(0);
+        await expect(page.getByTestId(`apps-built-in-${mcp}`)).toHaveText("Built-in");
       });
 
       await test.step("no Tambah, no ⋯ — Unduh + Detail", async () => {

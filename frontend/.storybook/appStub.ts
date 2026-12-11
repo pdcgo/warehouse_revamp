@@ -8,6 +8,10 @@
 //   | (the Administrator, Root acting in another team)   | a version                                        |
 //   | the admin team, a monitor                          | PERMISSION_DENIED                                |
 //
+// THE BUILT-IN CONNECTORS (the-mcp-is-a-built-in-app — a seed with `kind: AppKind.CONNECTOR` and its key, e.g. the
+// connector stories' Agen AI (MCP)) are shown to their ticked types WITHOUT a version and listed FIRST; AppDelete and
+// AppVersionCreate refuse one (FAILED_PRECONDITION), as the server does. Every row carries its kind and key.
+//
 // newest version first (`latest_version_at DESC, id DESC` — a versionless one, NULL, first); an app or version not shown
 // is NOT_FOUND to AppGet, its history and its link. Each row carries its icon URL; only AppGet fills `usage` (the list
 // and the writes' answers leave it ""). The writes are Root's alone (PERMISSION_DENIED otherwise); a taken name or
@@ -22,6 +26,7 @@
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 
+import { AppKind } from "../src/gen/warehouse/app/v1/app_pb";
 import type { AppService } from "../src/gen/warehouse/app/v1/app_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
@@ -59,7 +64,14 @@ function teamTypeOf(teamId: bigint): TeamType | undefined {
 const ADMIN_TEAM_ROLES = new Set<Role>([Role.ADMIN_OWNER, Role.ADMIN_ADMINISTRATOR]);
 const denied = () => new ConnectError("permission denied", Code.PermissionDenied);
 
-/** What the scoped team sees: `all` (Root in the root team), else the apps ticked for its type that have a version. */
+/** A built-in connector — no versions, never deleted. */
+const builtIn = (app: AppSeed) => app.kind === AppKind.CONNECTOR;
+const notOnConnector = () => new ConnectError("a built-in app has no versions and is never deleted", Code.FailedPrecondition);
+
+/**
+ * What the scoped team sees: `all` (Root in the root team), else the apps ticked for its type that have a version — a
+ * built-in connector its ticked types' without one.
+ */
 function viewOf(teamId: bigint): (app: AppSeed) => boolean {
   const role = sessionScenario.role;
   const type = teamTypeOf(teamId);
@@ -67,7 +79,7 @@ function viewOf(teamId: bigint): (app: AppSeed) => boolean {
   if (type === undefined || type === TeamType.ADMIN || ADMIN_TEAM_ROLES.has(role)) throw denied();
   if (teamId === ROOT_TEAM && role === Role.ROOT) return () => true;
 
-  return (app) => app.versions.length > 0 && app.showTo.includes(type);
+  return (app) => (builtIn(app) || app.versions.length > 0) && app.showTo.includes(type);
 }
 
 function onlyRoot() {
@@ -89,6 +101,8 @@ const appOut = (app: AppSeed) => ({
   createdAtUnix: app.createdAtUnix,
   iconUrl: app.iconUrl,
   usage: "",
+  kind: app.kind ?? AppKind.DOWNLOAD,
+  key: app.key ?? "",
 });
 
 const invalid = (why: string) => new ConnectError(why, Code.InvalidArgument);
@@ -132,8 +146,9 @@ function iconFor(documentId: string, self: bigint | undefined): AppIconUpload {
   return icon;
 }
 
-/** `latest_version_at DESC, id DESC` — Postgres puts a NULL (no version) first under DESC. */
+/** The built-in connectors first, then `latest_version_at DESC, id DESC` — Postgres puts a NULL (no version) first. */
 function newestFirst(a: AppSeed, b: AppSeed): number {
+  if (builtIn(a) !== builtIn(b)) return builtIn(a) ? -1 : 1;
   const at = (app: AppSeed) => app.versions[0]?.uploadedAtUnix;
   const [x, y] = [at(a), at(b)];
   if (x === undefined && y !== undefined) return -1;
@@ -265,7 +280,9 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
 
   appDelete: (req) => {
     onlyRoot();
-    if (!appScenario.apps.some((a) => a.id === req.appId)) throw appNotFound();
+    const app = appScenario.apps.find((a) => a.id === req.appId);
+    if (!app) throw appNotFound();
+    if (builtIn(app)) throw notOnConnector();
     appScenario.apps = appScenario.apps.filter((a) => a.id !== req.appId);
 
     return {};
@@ -280,6 +297,7 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     }
     const app = appScenario.apps.find((a) => a.id === req.appId);
     if (!app) throw appNotFound();
+    if (builtIn(app)) throw notOnConnector();
     const version = req.version.trim();
     if (app.versions.some((v) => same(v.version, version))) {
       throw new ConnectError("the app already has this version", Code.AlreadyExists);

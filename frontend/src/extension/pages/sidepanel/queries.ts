@@ -13,6 +13,7 @@ import { panelPageOf } from "../../shopee/orderInfo";
 import { orderListPageOf } from "../../shopee/orderList";
 import { isShopeeOrderListUrl, isShopeeOrderUrl, shopeeOrderListTabOf } from "../../shopee/types";
 import type { PanelPage } from "../../shopee/types";
+import type { BuyerUpdate } from "./buyerEntry";
 import { usePushTeam } from "./components/TeamField";
 import { markNumbers, marksOf } from "./marks";
 import { settlementAskKey, settlementRequestOf } from "./settlement";
@@ -31,15 +32,45 @@ import { syncBatchesOf, syncStateRowsOf, syncTransactionOf } from "./walletSync"
 export function usePushOrderDraft() {
   const invalidate = useInvalidateOrderDrafts();
   const queryClient = useQueryClient();
+  const landed = () => {
+    invalidate();
+    void queryClient.invalidateQueries({ queryKey: SYSTEM_MARKS_KEY });
+  };
 
   return useMutation({
     mutationKey: ["orderDraftPush"],
-    mutationFn: (push: DraftPush) => orderDraftClient.orderDraftPush(push),
-    onSuccess: () => {
-      invalidate();
-      void queryClient.invalidateQueries({ queryKey: SYSTEM_MARKS_KEY });
+    // THE BUYER FILLED IN BY HAND (the-panel-fills-in-the-buyer-by-hand): what CS typed rides in the push, then is
+    // written as a PERSON'S edit on the draft the push answered (OrderDraftUpdate, the human path — each field it sets
+    // is marked touched), so a later push leaves it. No typed buyer → the push alone, as before.
+    mutationFn: async ({ push, buyer }: { push: DraftPush; buyer?: BuyerUpdate }) => {
+      const answer = await orderDraftClient.orderDraftPush(push);
+      const draftId = answer.draft?.id ?? 0n;
+
+      if (buyer !== undefined && draftId > 0n) {
+        try {
+          await orderDraftClient.orderDraftUpdate({ teamId: push.teamId ?? 0n, draftId, ...buyer });
+        } catch (err) {
+          throw new BuyerNotSavedError(err);
+        }
+      }
+
+      return answer;
+    },
+    onSuccess: landed,
+    // The push landed even when the buyer's write after it did not: the marks read again (the card turns Draf).
+    onError: (err) => {
+      if (err instanceof BuyerNotSavedError) landed();
     },
   });
+}
+
+/** The draft was pushed, but the typed buyer's write after it failed — `cause` is that write's error. The typed values
+ *  stay kept in the panel, so the next push (Perbarui Draf) sends and writes them again. */
+export class BuyerNotSavedError extends Error {
+  constructor(cause: unknown) {
+    super("the draft was pushed, but the typed buyer was not written to it", { cause });
+    this.name = "BuyerNotSavedError";
+  }
 }
 
 /** The prefix of every marks read — what a push invalidates. */

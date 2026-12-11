@@ -7,6 +7,7 @@ import { asAdminTeam, asPlatformOnly } from "../../../.storybook/sessionScenario
 import { callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { orderClient } from "../../api/clients";
 import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../components/chrome/layerStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OrderDetailPage } from "../order-detail";
 import { OrdersPage } from "./index";
@@ -75,7 +76,10 @@ const chipNames = (el: HTMLElement) => [...el.querySelectorAll("[data-tag-type]"
 const rowIds = (canvasElement: HTMLElement) =>
   [...canvasElement.querySelectorAll("[data-testid^='order-row-']")].map((el) => el.getAttribute("data-testid")!.replace("order-row-", "")).sort();
 
-/** The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it has come in. */
+/**
+ * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * a click outside (layerHears).
+ */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
   const menu =
     window.innerWidth < 768
@@ -83,24 +87,27 @@ async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
       : (await openRowMenu(canvas.getByTestId(`order-row-${id}`), `order-menu-${id}`)).menu;
   await pickRowMenuItem(menu, `order-editTags-${id}`);
   const popup = await screen.findByTestId(`order-list-tag-popup-${id}`, {}, { timeout: 3000 });
-  await waitFor(() => expect(popup).toBeVisible(), { timeout: 5000 });
+  await layerHears(popup);
   return popup;
 }
 
-/** The add box opened (its options are portalled) — typed into when `text` is given. */
+/** The add box opened (its options are portalled), its list placed — typed into when `text` is given. */
 async function addBox(popup: HTMLElement, text = "") {
   const input = within(popup).getByTestId("order-tag-add-input");
   await userEvent.click(input);
   if (text) await userEvent.type(input, text, { delay: 40 });
   const options = await screen.findByTestId("order-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(options).toBeVisible());
+  await comboboxListTakesAClick(options);
 }
 
+/** Picks the tag from the add list, and waits until the pick has settled (the list closed, the box's focus back). */
 async function pickTag(popup: HTMLElement, tagId: bigint) {
   await addBox(popup);
   const option = screen.getByTestId(`order-tag-add-option-${tagId}`);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
+  await comboboxPickSettled(screen.getByTestId("order-tag-add-options"));
 }
 
 /** Runs `act` with the list's re-read HELD — what the row shows meanwhile came from the write's answer. */
@@ -165,7 +172,7 @@ export const AddFromTheRow: Story = {
     await pickRowMenuItem(menu, "order-editTags-102");
 
     const dialog = await screen.findByTestId("order-list-tag-popup-102", {}, { timeout: 3000 });
-    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await layerHears(dialog);
     await expect(dialog).toHaveAttribute("role", "dialog");
     await expect(dialog).toHaveAttribute("aria-modal", "true");
     const box = await settledBox(dialog);
@@ -285,7 +292,7 @@ export const ACancelledOrderIsTaggedToo: Story = {
     await expect(rowMenuOrder(menu)).toEqual(["order-menu-107-title", "order-changeShop-107", "order-editTags-107"]);
     await pickRowMenuItem(menu, "order-editTags-107");
     const dialog = await screen.findByTestId("order-list-tag-popup-107", {}, { timeout: 3000 });
-    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await layerHears(dialog);
     await expect(within(dialog).getByText("Tags · #107")).toBeVisible();
 
     await pickTag(dialog, TAG.preOrder);

@@ -6,6 +6,7 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamTypeBadge } from "../badges/TeamTypeBadge";
 import { TeamItem } from "../entity/TeamItem";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { ComboboxTextOnFill } from "../pickers/ComboboxTextOnFill";
 
 export interface TeamSelectProps {
   value?: bigint;
@@ -136,12 +137,11 @@ export function TeamSelect({
   // ⚠ `filled` tracks whether the COLLECTION has the list, not whether the QUERY has finished, and
   // the difference is the whole point once there is a cache.
   //
-  // The remount below has to happen the moment the collection fills. With a cold fetch those were the
-  // same instant, so `query.isPending` would do. On a CACHE HIT they are not: the data is present on
-  // the very first render while the collection — filled by the effect below — is still empty. Keying
-  // on the query would leave `key` at "ready" throughout, the machine would initialise against an
-  // empty collection, and a prefilled edit form would render a BLANK REQUIRED FIELD. That is #131,
-  // reintroduced by caching.
+  // The field's text has to be read again the moment the collection fills (ComboboxTextOnFill, below). With a cold
+  // fetch those were the same instant, so `query.isPending` would do. On a CACHE HIT they are not: the data is present
+  // on the very first render while the collection — filled by the effect below — is still empty. Keying on the query
+  // would read the text before the collection held the team, and a prefilled edit form would render a BLANK REQUIRED
+  // FIELD. That is #131, reintroduced by caching.
   const [filled, setFilled] = useState(false);
 
   // The collection is the combobox's own store, so the fetched list still has to be handed to it.
@@ -184,7 +184,7 @@ export function TeamSelect({
 
   return (
     <Combobox.Root
-      // Remounted once, the moment the team list lands — this is load-bearing, not a hack.
+      // NEVER REMOUNTED when the team list lands (#388).
       //
       // Zag derives the input's DISPLAY TEXT exactly twice: once when the machine initialises, by
       // looking `value` up in `collection` (combobox.machine.js — `inputValue` is a bindable whose
@@ -198,10 +198,11 @@ export function TeamSelect({
       // to "", and never recovers, because the value never changes afterwards. The field renders
       // blank while a team is in fact selected.
       //
-      // Re-keying on `loading` re-initialises the machine against the full collection. The cost is
-      // that filter text typed during the ~100ms load is dropped; the dropdown shows a spinner for
-      // that window anyway, and a blank REQUIRED field is far worse.
-      key={loading ? "loading" : "ready"}
+      // A `key` (loading → ready) re-initialised the machine against the full collection — and threw the field away
+      // with it: a dialog whose focus had started on the field lost the focus to the page (`<body>`). The field now
+      // reads its text again IN PLACE, once the collection has filled (ComboboxTextOnFill, below) — and a search typed
+      // or a list opened during the load is no longer dropped.
+
       // OPEN ON CLICK (#146's lesson, applied here too). The teams are already loaded, so making
       // somebody type before they can see which ones exist is asking them to guess. Every picker in
       // the app now behaves this way — ProductSelect too, which opens on its catalogue's first page
@@ -230,6 +231,7 @@ export function TeamSelect({
       }}
       data-testid="team-select"
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control position="relative">
         {/* Stock control height — the selected display is one line, so it fits a normal field. */}
         <Combobox.Input

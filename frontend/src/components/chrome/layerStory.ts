@@ -41,3 +41,29 @@ export async function pickOption(trigger: HTMLElement, option: HTMLElement): Pro
   await userEvent.click(option);
   await waitFor(() => expect(trigger).toHaveFocus(), { timeout: 3000 });
 }
+
+/**
+ * A COMBOBOX'S LIST TAKES A CLICK — the add list of a Tag box (CustomShipmentTagsBox, OrderTagsBox, ProductTagsBox,
+ * RestockTagsBox …), open under its input. A combobox's list never takes the focus (it stays in the input), so
+ * `layerHears` does not fit; this waits until a click on it can land: until Floating UI has placed it (a frame after it
+ * opens) its positioner holds it off the screen with `pointer-events: none`, and inside a modal it stays `none` until its
+ * own dismissable layer arms — visible to a test meanwhile, yet a click on an option throws *Unable to perform pointer
+ * interaction as the element has pointer-events: none*. Open the list once the dialog holding it hears (`layerHears`):
+ * the dialog's own layer arming later turns the page's pointer events off again (#381).
+ */
+export async function comboboxListTakesAClick(list: HTMLElement): Promise<void> {
+  await waitFor(() => expect(getComputedStyle(list).pointerEvents).not.toBe("none"), { timeout: 5000 });
+}
+
+/**
+ * A PICK FROM A COMBOBOX'S LIST HAS SETTLED — the list has closed, and the frame in which the combobox refocuses its input
+ * has run. zag queues that refocus a frame after the list opens (`setInitialFocus`) and again a frame after a pick closes
+ * it (`setFinalFocus`); the input usually holds the focus already, so `pickOption`'s focus wait passes at once and proves
+ * nothing here. A dialog closed in between (Done or Esc straight after the pick, quicker than any person — the frame that
+ * paints the closed list runs the refocus first) gives the focus back to its opener, the queued refocus then lands in the
+ * closing dialog, and the focus falls to the page (`<body>`, #381).
+ */
+export async function comboboxPickSettled(list: HTMLElement): Promise<void> {
+  await waitFor(() => expect(list).not.toBeVisible(), { timeout: 3000 });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}

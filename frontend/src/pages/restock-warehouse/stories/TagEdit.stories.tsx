@@ -7,6 +7,7 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { holdRpc } from "../../../../.storybook/holdRpc";
 import { restockClient } from "../../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 
@@ -61,7 +62,10 @@ const shownIds = (canvasElement: HTMLElement) =>
     .map((id) => id.replace("restock-row-", ""))
     .sort();
 
-/** The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it has come in. */
+/**
+ * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * a click outside (layerHears).
+ */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
   const menu =
     window.innerWidth < 768
@@ -69,17 +73,20 @@ async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
       : (await openRowMenu(canvas.getByTestId(`restock-row-${id}`), `restock-row-menu-${id}`)).menu;
   await pickRowMenuItem(menu, `restock-action-tags-${id}`);
   const popup = await screen.findByTestId(`restock-list-tag-popup-${id}`, {}, { timeout: 3000 });
-  await waitFor(() => expect(popup).toBeVisible(), { timeout: 5000 });
+  await layerHears(popup);
   return popup;
 }
 
+/** Picks the tag from the add list once it is placed, and waits until the pick has settled (the list closed, the box's focus back). */
 async function pickTag(popup: HTMLElement, tagId: bigint) {
   await userEvent.click(within(popup).getByTestId("restock-tag-add-input"));
   const options = await screen.findByTestId("restock-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(options).toBeVisible(), { timeout: 5000 });
+  await comboboxListTakesAClick(options);
   const option = screen.getByTestId(`restock-tag-add-option-${tagId}`);
   await waitFor(() => expect(option).toBeVisible(), { timeout: 5000 });
   await userEvent.click(option);
+  await comboboxPickSettled(options);
 }
 
 /** Runs `act` with the list's re-read HELD — what the row shows meanwhile came from the write's answer. */
@@ -116,7 +123,7 @@ export const InboundAddFromTheRow: Story = {
     await pickRowMenuItem(menu, "restock-action-tags-502");
 
     const dialog = await screen.findByTestId("restock-list-tag-popup-502", {}, { timeout: 3000 });
-    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await layerHears(dialog);
     await expect(dialog).toHaveAttribute("role", "dialog");
     await expect(within(dialog).getByText("Tags · #502")).toBeVisible();
     await expect(within(dialog).queryByTestId("restock-tags-hint")).toBeNull();
@@ -210,7 +217,7 @@ export const InboundPhoneSheet: Story = {
     ]);
     await pickRowMenuItem(menu, "restock-action-tags-506");
     const sheet = await screen.findByTestId("restock-list-tag-popup-506", {}, { timeout: 3000 });
-    await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+    await layerHears(sheet);
     await expect(within(sheet).getByText("Tags · #506")).toBeVisible();
     await expect(sheet.getBoundingClientRect().width).toBeGreaterThanOrEqual(window.innerWidth - 1);
     // A sheet from the bottom — its foot on the screen's foot (a dialog stands from the top).

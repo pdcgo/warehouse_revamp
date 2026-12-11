@@ -8,6 +8,8 @@ import { OrderStatusBadge, orderStatusMeta } from "../../../../components/badges
 import { ReceiptUpload } from "../../../../components/orders/ReceiptUpload";
 import { ShopSelect } from "../../../../components/pickers/ShopSelect";
 import { TeamSelect } from "../../../../components/teams/TeamSelect";
+import { useAuth } from "../../../../features/auth/AuthContext";
+import { useOrderDraft } from "../../../../features/orderDrafts/queries";
 import { EditReceiptDialog } from "../../../../features/orders/EditReceiptDialog";
 import { useOrder } from "../../../../features/orders/queries";
 import { useShopOptions } from "../../../../features/shops/queries";
@@ -19,12 +21,13 @@ import { TeamType } from "../../../../gen/warehouse/team/v1/team_pb";
 import { draftUrl, orderUrl } from "../../../servers";
 import { draftPushOf } from "../../../shopee/draftPush";
 import type { ShopeeOrderRead } from "../../../shopee/types";
-import { tiktokBuyerHidden } from "../../../tiktok/orders";
+import { buyerIsSet, buyerKey, draftUpdateOf, hasTyped, pushReadOf, shownBuyerOf, shownDraftBuyerOf, tiktokHiddenLineDue } from "../buyerEntry";
 import { canEditReceipt, hasFile, receiptToSend, shownFile } from "../labelFile";
 import type { MarkReceipt } from "../marks";
-import { usePushOrderDraft, useRereadMarks, useSystemMarks } from "../queries";
+import { BuyerNotSavedError, usePushOrderDraft, useRereadMarks, useSystemMarks } from "../queries";
 import { shipPickOf, targetOf } from "../shipMove";
 import { useShopPick } from "../shopMemory";
+import { BuyerDialog, BuyerOpenButton, BuyerSummary, useTypedBuyer } from "./BuyerDetails";
 import { RememberedShopHint } from "./RememberedShopHint";
 import { ShipConfirm } from "./ShipConfirm";
 import { ShipResult, useShipMove } from "./ShipMove";
@@ -84,6 +87,14 @@ import { TeamField, usePushTeam } from "./TeamField";
 // panel, and refuses to show them (its 🔄 *Step 3's probe*): the push goes without them, and the send area says so in
 // ONE line (`swx-send-buyer-hidden`) so CS types them in. Sinkronkan status (step 4 — #310) is the card's as on Shopee,
 // on TikTok's own words for the order (shipMove.ts — TikTok's "Dikirim" is shipped, its "Selesai" completed).
+//
+// THE BUYER, FILLED IN BY HAND (the-panel-fills-in-the-buyer-by-hand, owner 2026-12-11) — no mark or a Draf mark, Shopee
+// and TikTok Shop alike (never under an order's mark): a *Data pembeli* field under the File resi — the compact block of
+// what is set and **Isi data pembeli** (*Ubah data pembeli* once any is set) → a dialog (./BuyerDetails.tsx; rules in
+// ../buyerEntry.ts). On one's OWN draft (the mark's author is the signed-in person) the dialog starts from the draft and
+// writes it at once; otherwise what is typed is kept per order number in chrome.storage.session and rides on the next
+// push, then is written as a person's edit (OrderDraftUpdate) on the draft the push answered — so a later push, whose
+// TikTok read is masked again, leaves it. TikTok's hidden-buyer line goes once the name, the phone and the street are set.
 export function SendCard({
   read,
   channelId,
@@ -155,6 +166,10 @@ function SendCardForTeam({
   const mark = read.orderSn !== "" ? marks.data?.[read.orderSn] : undefined;
   const order = mark !== undefined && "order" in mark ? mark.order : undefined;
   const isDraft = mark !== undefined && "draft" in mark;
+  // A draft is personal — only its author opens it: one's own Draf mark is written at once, any other as no mark.
+  const { identity } = useAuth();
+  const ownDraftId =
+    mark !== undefined && "draft" in mark && identity !== null && mark.draft.authorUserId === identity.identityId ? mark.draft.id : 0n;
   // The FIRST answer is awaited (a re-read after Kirim keeps the last mark); a failed read is no mark.
   const marking = marks.isLoading;
   // Sinkronkan status for this order — the order list's rule, on the marketplace's words for it; the button names its
@@ -175,13 +190,35 @@ function SendCardForTeam({
   const [editingReceipt, setEditingReceipt] = useState(false);
   const rereadMarks = useRereadMarks();
 
+  // The buyer typed by hand: kept per order number until a push writes it; on one's own draft, the draft's own (one read,
+  // only while such a mark shows — none otherwise).
+  const typedBuyer = useTypedBuyer(buyerKey(marketplace === Marketplace.TIKTOK ? "tiktok" : "shopee", read.orderSn));
+  const ownDraft = useOrderDraft({ teamId: ownDraftId > 0n ? teamId : undefined, draftId: ownDraftId });
+  const buyer =
+    ownDraftId > 0n && ownDraft.data
+      ? shownDraftBuyerOf(ownDraft.data, typedBuyer.typed)
+      : shownBuyerOf(read, typedBuyer.typed);
+  // What is SET: on one's own draft, whatever it holds; else what was typed here (the card above already shows the read).
+  const buyerShown = ownDraftId > 0n ? ownDraft.data !== undefined && ownDraft.data !== null && buyerIsSet(buyer) : hasTyped(typedBuyer.typed);
+  const [editingBuyer, setEditingBuyer] = useState(false);
+
   const send = () => {
     onBusy(true);
     // The panel's marketplace rides on every push — Kirim and Perbarui Draf alike (an-extension-draft-carries-its-marketplace).
     const target = { teamId, shopId, warehouseId, shipmentChannelId: channelId, marketplace };
-    push.mutate(draftPushOf(read, target, receiptToSend(receipt, draftFile)), {
-      onSettled: () => onBusy(false),
-    });
+    // The buyer typed by hand goes in place of the read one, then is written as a person's (the-panel-fills-in-the-
+    // buyer-by-hand); once written, the panel's copy goes — the draft holds it.
+    const typed = typedBuyer.typed;
+    const buyerToWrite = hasTyped(typed) ? draftUpdateOf(typed) : undefined;
+    push.mutate(
+      { push: draftPushOf(pushReadOf(read, typed), target, receiptToSend(receipt, draftFile)), buyer: buyerToWrite },
+      {
+        onSuccess: () => {
+          if (buyerToWrite !== undefined) typedBuyer.forget();
+        },
+        onSettled: () => onBusy(false),
+      },
+    );
   };
 
   const answer = push.data;
@@ -264,13 +301,45 @@ function SendCardForTeam({
                   </Box>
                 </Field.Root>
 
+                {/* THE BUYER, FILLED IN BY HAND (the-panel-fills-in-the-buyer-by-hand): what is set, and the dialog. */}
+                <Field.Root>
+                  <Field.Label>{t("swx:panel.buyer.title")}</Field.Label>
+                  <Stack
+                    gap="2"
+                    w="full"
+                    data-testid="swx-send-buyer"
+                    data-mode={ownDraftId > 0n ? "draft" : "kept"}
+                    data-set={buyerShown ? "yes" : "no"}
+                  >
+                    {buyerShown && <BuyerSummary buyer={buyer} kept={ownDraftId === 0n} />}
+                    <BuyerOpenButton
+                      set={buyerShown}
+                      disabled={busy || marking || !typedBuyer.loaded || (ownDraftId > 0n && teamId === 0n)}
+                      onClick={() => setEditingBuyer(true)}
+                    />
+                  </Stack>
+                </Field.Root>
+                {editingBuyer && (
+                  <BuyerDialog
+                    onClose={() => setEditingBuyer(false)}
+                    read={read}
+                    typed={typedBuyer.typed}
+                    target={
+                      ownDraftId > 0n
+                        ? { kind: "draft", teamId, draftId: ownDraftId, onWritten: typedBuyer.forget }
+                        : { kind: "kept", onKeep: typedBuyer.keep }
+                    }
+                  />
+                )}
+
                 <Text fontSize="xs" color="fg.muted" data-testid="swx-send-may-miss">
                   {t("swx:panel.order.draftMayMiss")}
                 </Text>
 
                 {/* TikTok hides the buyer from the panel and refuses to show it (step 3's probe): the push goes without
-                    the hidden parts — said here, once, so CS fills them in on the order form. */}
-                {marketplace === Marketplace.TIKTOK && tiktokBuyerHidden(read) && (
+                    the hidden parts — said here, once, so CS fills them in; it goes once the name, the phone and the
+                    street are set by hand (the-panel-fills-in-the-buyer-by-hand). */}
+                {marketplace === Marketplace.TIKTOK && tiktokHiddenLineDue(read, buyer) && (
                   <Text fontSize="xs" color="fg.muted" data-testid="swx-send-buyer-hidden">
                     {t("swx:panel.tiktok.send.buyerHidden")}
                   </Text>
@@ -363,12 +432,25 @@ function SendCardForTeam({
             </>
           ) : (
             <>
-              {push.isError && (
+              {push.isError && !(push.error instanceof BuyerNotSavedError) && (
                 <Alert.Root status="error" data-testid="swx-send-error">
                   <Alert.Indicator />
                   <Alert.Content>
                     <Alert.Title>{t("swx:panel.send.failed")}</Alert.Title>
                     <Alert.Description data-testid="swx-send-error-message">{rpcError(push.error)}</Alert.Description>
+                  </Alert.Content>
+                </Alert.Root>
+              )}
+              {/* The draft went, the typed buyer's write after it did not: still kept here, the next push writes it. */}
+              {push.error instanceof BuyerNotSavedError && (
+                <Alert.Root status="warning" data-testid="swx-send-buyer-failed">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Title>{t("swx:panel.send.buyerNotSaved")}</Alert.Title>
+                    <Alert.Description>
+                      <Text data-testid="swx-send-buyer-failed-message">{rpcError(push.error.cause)}</Text>
+                      <Text>{t("swx:panel.send.buyerNotSavedHint")}</Text>
+                    </Alert.Description>
                   </Alert.Content>
                 </Alert.Root>
               )}
@@ -405,8 +487,8 @@ function SendCardForTeam({
                     colorPalette="brand"
                     w="full"
                     onClick={send}
-                    loading={busy || marking}
-                    disabled={busy || marking || uploading || teamId === 0n}
+                    loading={busy || marking || !typedBuyer.loaded}
+                    disabled={busy || marking || !typedBuyer.loaded || uploading || teamId === 0n}
                     data-testid="swx-send"
                     data-mode={isDraft ? "update" : "send"}
                   >

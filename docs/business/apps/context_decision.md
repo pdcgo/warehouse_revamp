@@ -8,6 +8,7 @@ Extension) and the teams download them. **Append-only** (RULE 12).
 | [root-publishes-apps-and-the-teams-download-them](#root-publishes-apps-and-the-teams-download-them) | an **Aplikasi** menu line at the end of the menu: Root publishes apps with the team types they show to (Root · Selling · Warehouse, any mix) and uploads versions kept in the app's storage; members of those team types download them; every version stays in the history until Root deletes it |
 | [apps-get-a-detail-page-an-icon-and-a-markdown-guide](#apps-get-a-detail-page-an-icon-and-a-markdown-guide) | every app gets a detail page, an optional icon and a Cara pakai guide in formatted text (Markdown); the description shrinks to a short what-it-does |
 | [the-mcp-is-a-built-in-app](#the-mcp-is-a-built-in-app) | the MCP becomes a BUILT-IN app in Aplikasi, made by a migration on every database and shown to every team type: its page holds the URL + Salin, *Agen saya* (moved from Profile) and the guide; Settings › Agen AI stays |
+| [the-mcp-app-prototype-is-accepted](#the-mcp-app-prototype-is-accepted) | The Agen AI (MCP) prototype is accepted as drawn: first in Aplikasi, its page with Hubungkan Agen, Agen Saya and Cara Pakai, Profile without Agen AI |
 
 ---
 
@@ -113,3 +114,53 @@ is added to the frontend. The rest is my spec, as proposed in the same message a
 ⛔ **Not built — backlog #365** (the backend: the connector kind and key, the migration that makes the app, the reads that show it with no version, the refused delete and versions), **#366** (the prototype, Storybook — his accept comes first) and **#367** (the live screens — after #365's green and #366's accept).
 
 ✅ **Built 2026-12-11 — the backend (backlog #365); waits on the tester.** `App` gains `kind` (`APP_KIND_DOWNLOAD` · `APP_KIND_CONNECTOR`) and `key` (`""` for an uploaded app, `mcp` here) — ⚠ the build's names. app_service **00003** adds both columns (`apps_kind_valid`, `apps_key_valid` a plain lowercase word, `apps_key_kind` a key exactly on a connector, `apps_key_key` UNIQUE where set, `apps_connector_bare` a connector with no newest version and a count of 0) and **inserts the MCP app**: key `mcp`, *Agen AI (MCP)*, *Hubungkan ChatGPT atau Claude ke data tim — agen hanya membaca.*, ticked Root · Selling · Warehouse, no icon, `created_by_id` 0, its Cara pakai in Indonesian (2,672 characters) — the ChatGPT steps from help.openai.com 12584461 (*Plugins* › **+** › *Add custom MCP server*, OAuth, *Create as a plugin*; web, Business and Enterprise/Edu plans) and the Claude steps from support.claude.com 11175166 (*Customize › Connectors* › *+ Add* › *Add custom connector*, OAuth with *Automatic registration (DCR)*; the Team/Enterprise owner's step), both as they read on 2026-12-11, then what the agent reads (the five reads plus its team list — the server's sixth tool, `list_teams`), reads only, buyer data whole, 90 days, *Agen saya* and *Pengaturan › Agen AI*. It runs on a database that already has apps (they become `download` apps, versions kept); one where an uploaded app already holds the name stops with *rename it in Aplikasi, then migrate again*; the guide's carriage returns are taken out, so a Windows checkout stores the same text. **Reads:** `AppList` / `AppGet` show a connector to its ticked types with no version (an uploaded app with none stays Root's alone), the connectors first in every list (Root's drafts after them), with `kind` and `key` on every answer; the three team lists keep reading their own partial index, rebuilt in 00003 with the connector inside and first (same names). **Writes:** `AppDelete` of a connector and `AppVersionDelete` of a connector's version row → FAILED_PRECONDITION before any file or row is touched; `AppVersionCreate` on one → FAILED_PRECONDITION under the app row lock, its upload deleted as every refusal's; `AppUpdate` (name, description, icon, guide, ticks) as for any app, kind and key never moving. Proven by 8 rule tests and a migration test re-applying 00003 from the file (on earlier apps, from a CRLF copy, beside a name clash), 15 mutants killed (every guard, the read fragment, the order, kind/key on the answer, every CHECK, the clash, the CR strip, the index predicate), the 7 race tests under `-race`, and the perf audit at 300 apps + the connector (team page on its partial index as before, 2 statements, ~2 ms). [rpc.md](../../services/app_service/rpc.md) · [database-schema.md](../../database-schema.md#app_service).
+
+🔄 **Prototype built 2026-12-11** (backlog #366, Storybook, made-up data; the live screens unchanged) **and accepted as drawn** — [the-mcp-app-prototype-is-accepted](#the-mcp-app-prototype-is-accepted) (owner *"A"*): the connector first in Aplikasi (Bot glyph, *Bawaan*, no Unduh), its page (Hubungkan Agen — URL + Salin — in Versi Terbaru's place, Agen Saya moved from Profile, Cara Pakai), Root's Ubah alone, CS/staff's line, /profile without Agen AI, Settings' *Cara menghubungkan*; pictures `D:/hermes/profiles/revamp_dev/accepts/366/`. Built live by #367.
+
+---
+
+## the-mcp-app-prototype-is-accepted
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11), on backlog #366's Storybook prototype (pictures
+> `D:/hermes/profiles/revamp_dev/accepts/366/` — 01–33 proposed, 90–93 BEFORE, `README.md` lists them; shown 01, 10, 16,
+> 30): *"#366 Agen AI (MCP) prototype … Aplikasi list: Agen AI (MCP) comes first, with a robot tile, Bawaan in the version
+> column, and no Unduh. Root's ⋯ has only Detail · Ubah; there's no version upload and no Hapus. Its page: Hubungkan Agen
+> (the address + Salin) sits on the right, where Versi Terbaru usually is. Agen Saya is the connected-agents list, moved
+> whole from Profil with its Cabut buttons. Cara Pakai has the ChatGPT and Claude steps, what the agent can read, and the
+> limits. CS/staff, when the owner's switch is off: they see 'Pemilik tim belum mengizinkan CS dan staf menghubungkan
+> agen' instead of the address. Profil: the Agen AI section is gone, leaving Data diri, Kata sandi and Notifikasi. Under
+> Pengaturan › Agen AI, the hint ends with a Cara menghubungkan link to the app's page. **A** (recommended): accept as
+> drawn — #367 then builds it live, once #365, the server side, passes the tester; **B**: change one of these points;
+> **C**: more pictures first."*: **"A"**.
+
+**Verdict.** The prototype is accepted as drawn and is THE spec of the live build #367, on #365's backend (the
+connector kind, found by key `mcp`). #367 builds on the prototype's files and never redoes them.
+
+| point | as drawn (picture) |
+| --- | --- |
+| the list row | *Agen AI (MCP)* first; the Bot glyph tile (rose); *Bawaan* (grey) in *Versi terbaru*; uploader —; a member gets **Detail** only, no Unduh; Root's ⋯ **Detail · Ubah** — the uploaded apps keep Unggah Versi · Detail · Ubah · Hapus (01, 02, 03–05) |
+| Root's Ubah | the same dialog as any app; the icon picker speaks of the Bot symbol (*Belum ada ikon — simbol Bot yang tampil*); name, description, ticks, guide editable (06, 14, 15) |
+| the page — desktop | header as other apps; **Hubungkan Agen** at the right in Versi Terbaru's place — hint, `<API>/mcp`, **Salin**; **Agen Saya** top-left (Profile's list moved whole: each agent with the team it reads, *Semua tim*, Cabut); **Cara Pakai** under it (10) |
+| the page — phone | one column: header → Hubungkan Agen → Agen Saya → Cara Pakai (11) |
+| Root on the page | *Tampil untuk* Root · Selling · Warehouse; a plain **Ubah** button alone (the Ubah icon on a phone) — no Unggah Versi, no ⋯, no Hapus (12, 13) |
+| CS / staff | switch OFF: *Pemilik tim belum mengizinkan CS dan staf menghubungkan agen* as an info box in place of the URL and Salin, Agen Saya and the guide stay; switch ON: the URL and Salin (16, 17, 18) |
+| Agen Saya's states | empty: *Belum ada agen yang terhubung* + *Salin URL-nya dan tambahkan di ChatGPT atau Claude — agennya tampil di sini.*; a failed read: the server's words, URL and guide stay; Cabut asks first (*Cabut ChatGPT, Ani's laptop?*) (19, 20, 21, 22) |
+| Salin | the brand button under the URL; **✓ Tersalin** for 2 s only when the browser took it (23) |
+| /profile | Data diri, Kata sandi, Notifikasi — no Agen AI, no link left behind (30, 31) |
+| Settings › Agen AI | as today, the hint ending with **Cara menghubungkan**, a link to the app's page (32, 33) |
+| ⚠ the pager | Agen Saya's pager steps aside while every agent fits page 1 (`a-section-cards-pager-steps-aside-when-it-fits`) — the builder's reading |
+| ⚠ Salin refused | a browser that refuses the copy gets a line to copy by hand — the builder's reading |
+| ⚠ /profile's Notifikasi | kept: the decision names Data diri and Kata sandi, but Notifikasi is its own decision (#335); the move takes only Agen AI |
+| ⚠ the guide's text | the picture's guide is a DRAFT (from OpenAI's and Anthropic's connector guides); #365's migration writes the final text |
+| ⚠ wording that points at Profile | *Bisa dicabut kapan saja dari Profil Anda* (`agents.connect.factRevoke`) and *Nama ini tampil di Profil Anda* (`agents.connect.nameHelper`) point at the Agen AI (MCP) app instead — my spec, #367 |
+| ⚠ *download* wording | the team list's subtitle *…siap diunduh* and the ticks' hint *…melihat dan mengunduhnya* are reworded so they do not claim the connector is downloaded — my spec, #367 |
+
+**The prototype's files** (worktree `D:/pdcgo/warehouse_revamp_cards/366`, in no snapshot until #367's): new
+`frontend/src/pages/apps/connector.ts`, `pages/apps/detail/{ConnectCard,MyAgentsSection,ConnectorAppScreen}.tsx`,
+`pages/apps/stories/connector/{kit.tsx,List.stories.tsx,Detail.stories.tsx,Elsewhere.stories.tsx}`; behind optional props
+`pages/apps/index.tsx`, `pages/apps/detail/AppDetailPage.tsx`, `pages/apps/components/{AppIcon,IconPicker,AppFormDialog}.tsx`,
+`pages/profile/index.tsx`, `pages/settings/components/TeamAgentsCard.tsx`; i18n `apps.connector.*` (12 keys, en + id).
+
+⛔ **Not built live** — backlog #367 (after #365's green).
+
+✅ **Built live 2026-12-11 (backlog #367) — waits on the tester.** As drawn, on #365's `kind` and `key`: `frontend/src/features/apps/connector.ts` (shared by Aplikasi and Settings) tells a connector by `kind` CONNECTOR and finds the MCP app by its key `mcp` — never by its name or id. **Aplikasi** draws the server's order (the connector first): the Bot glyph on its tile while it has no icon (by its key), *Bawaan* in *Versi terbaru* (`apps-built-in-<id>`), no Unduh, a member's Detail, Root's ⋯ Detail · Ubah. **Its page** `/apps/<id>` is `pages/apps/detail/ConnectorAppScreen.tsx` once AppGet answers a connector — Hubungkan Agen (URL + Salin), Agen Saya, Cara Pakai, Root's Ubah alone, CS/staff's line while the switch is off — and asks no history once the list already read says it is a connector. ⚠ my spec (the build's): **`/apps/mcp`** finds the app by its key — it reads the team's first page of Aplikasi (the connectors come first) and moves to `/apps/<id>`, the address replaced; a team type Root took the tick off → *not found*. **Settings › Agen AI**'s hint ends with *Cara menghubungkan* → `/apps/mcp` (`settings-agents-connect-link`), so Settings reads nothing more. **/profile** has no Agen AI section: `AgentConnectionsCard` and its stories are deleted (Agen Saya, `MyAgentsSection.tsx`, is its list moved; Profile's speed audit: requests 3 → 2, chain 2 → 1, baseline re-taken). The prototype's optional props (`connector` on the list, `agentsMoved`, `connectHref`, the dialog's `glyph`) are gone — the live screens decide from the app; AppDetailPage keeps a `connector` slot that ConnectorAppScreen fills. The ⚠ wording rows: `agents.connect.factRevoke` / `nameHelper` point at the Agen AI (MCP) app; `apps.subtitleTeam` and `apps.form.showToHelp` no longer say *download*. Storybook's apps stub answers a connector as the server does (shown without a version, first, refused delete and version). Checks: tsc 0; stories 210/210 (apps, profile, settings, connect-agent); unit 1294/1294 (+4, `features/apps/connector.test.ts`); 8 mutants red.

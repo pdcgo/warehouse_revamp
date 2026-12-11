@@ -93,6 +93,9 @@ export const RootsMenuOnASuspendedAccount: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByTestId("users-tab-all"));
     await waitFor(() => expect(canvas.getByTestId("role-fajar")).toHaveTextContent("Root"), { timeout: 4000 });
+    // The team tab's list unmounts a frame after the switch; until then Citra, in both lists, has two rows (#378's
+    // allUsers in ../index.stories.tsx, #383).
+    await waitFor(() => expect(canvas.getAllByTestId("users-table")).toHaveLength(1));
 
     const menu = await openRowSheet(within(canvas.getByTestId("user-row-citra")).getByTestId("row-actions-citra"), "user-row-menu-citra");
     await expect(rowMenuOrder(menu)).toEqual([

@@ -5234,7 +5234,19 @@
       "title": "{{name}} is closed",
       "body": "A closed shop takes no new orders, so this draft cannot be placed. Delete the draft, or ask the team's owner or admin to reopen the shop."
     },
-    "courierRequired": "Pick the courier — an order cannot be created without one."
+    "courierRequired": "Pick the courier — an order cannot be created without one.",
+    "missing": {
+      "warehouse": "warehouse",
+      "ref": "order ID",
+      "courier": "courier",
+      "shop": "shop",
+      "sellPrice": "sell price",
+      "orderDate": "order date",
+      "products": "products",
+      "bundles": "bundles",
+      "quantity": "a quantity on every product",
+      "customerName": "customer name"
+    }
   },
   "quantityInput": {
     "increase": "Increase",
@@ -6056,7 +6068,7 @@
       "factReadOnly": "It can only read — it cannot add, change or delete anything.",
       "factBuyer": "Orders reach {{client}} whole — the buyer's name, phone and address included.",
       "factDays": "The connection lasts 90 days; after that you connect it again.",
-      "factRevoke": "You can revoke it at any time from your Profile.",
+      "factRevoke": "You can revoke it at any time from the Agen AI (MCP) app, under Apps.",
       "team": "Team",
       "teamPlaceholder": "Select the team it reads",
       "noTeamFound": "No teams found",
@@ -6067,7 +6079,7 @@
       "notAllowedHint": "Ask the owner of {{team}} to turn it on in the team's Settings.",
       "name": "Connection name",
       "namePlaceholder": "e.g. ChatGPT, Heri's laptop",
-      "nameHelper": "You will see this name in your Profile.",
+      "nameHelper": "You will see this name under My Agents, on the Agen AI (MCP) app's page.",
       "failed": "Could not connect",
       "deny": "Deny",
       "allow": "Allow",
@@ -6078,10 +6090,7 @@
     },
     "profile": {
       "hint": "Agents you connected read your data with their own credential — read-only, for 90 days. Revoking one signs you out of nothing else.",
-      "emptyTitle": "No agent connected",
-      "emptyHint": "Connect ChatGPT or Claude with the URL below.",
-      "howTitle": "Connect an Agent",
-      "howHint": "In ChatGPT or Claude, add a custom connector with this URL:"
+      "emptyTitle": "No agent connected"
     },
     "team": {
       "hint": "An agent sends what it reads — the buyers' names, phones and addresses included — to its provider. The owner and admins may connect one; CS and staff only when this is on.",
@@ -7035,7 +7044,7 @@
   "apps": {
     "title": "Apps",
     "subtitleRoot": "Publish apps for the teams — tick who sees each one, then upload its versions.",
-    "subtitleTeam": "Apps the Root team shares with your team, ready to download.",
+    "subtitleTeam": "Apps the Root team shares with your team — download one, or connect an AI agent.",
     "add": "Add App",
     "table": {
       "app": "App",
@@ -7079,7 +7088,7 @@
       "namePlaceholder": "Example: San Warehouse Extension",
       "description": "Description",
       "showTo": "Show to",
-      "showToHelp": "The team types that see it and download it — at least one.",
+      "showToHelp": "The team types that see it — at least one.",
       "create": "Add App",
       "save": "Save",
       "readyCreate": "Ready to add",
@@ -7162,6 +7171,20 @@
       "andMore": "and {{count}} more",
       "confirm": "Delete App",
       "deleted": "{{name}} deleted"
+    },
+    "connector": {
+      "builtIn": "Built-in",
+      "connectTitle": "Connect an Agent",
+      "connectHint": "In ChatGPT or Claude, add a custom connector with this URL — the steps are in How to Use.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "The browser refused the copy — select the URL and copy it by hand.",
+      "notAllowed": "The team's owner has not allowed CS and staff to connect agents yet",
+      "agentsTitle": "My Agents",
+      "agentsEmptyHint": "Copy the URL and add it in ChatGPT or Claude — the agent shows here.",
+      "iconNone": "No icon — the Bot symbol shows",
+      "iconHelp": "A square PNG, JPG or WebP picture, up to 1 MB. With none, the Bot symbol shows on its tile.",
+      "settingsLink": "How to connect"
     }
   },
   "notification": {

@@ -10,6 +10,7 @@ import type { ReadyLineItem } from "../../../components/feedback/ReadyLine";
 import { CharCount } from "../../../components/inputs/CharCount";
 import { MarkdownEditor } from "../../../components/markdown/MarkdownEditor";
 import { rpcError } from "../../../api/clients";
+import { glyphOf } from "../../../features/apps/connector";
 import { useAppGet } from "../../../features/apps/queries";
 import type { App } from "../../../gen/warehouse/app/v1/app_pb";
 import type { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
@@ -43,6 +44,10 @@ export const showToWord = (type: TeamType) => teamTypeLabel(type).toLowerCase();
 // Test ids: app-form (-close, -body: the part that scrolls, -footer), -refusal (`data-reason`), -name, -name-count,
 // -icon-field, -icon (the picker's own), -description, -description-count, -show-to(-field), -show-<type>, -usage-field,
 // -usage (the editor's own), -usage-loading, -loading, -load-failed, -ready, -save.
+//
+// UBAH OF THE BUILT-IN AGEN AI (MCP) (the-mcp-app-prototype-is-accepted, *Root's Ubah*): the same dialog — name,
+// description, icon, ticks, guide — its icon picker speaking of the Bot glyph its tile shows with no icon (glyphOf, by
+// the app's key) instead of the first letter.
 export function AppFormDialog({
   app,
   teamId,
@@ -60,6 +65,8 @@ export function AppFormDialog({
 }) {
   const { t } = useTranslation();
   const editing = app !== undefined;
+  // A built-in app's glyph (the MCP's Bot) — what its tile shows with no icon, in place of the letter.
+  const glyph = glyphOf(app);
   const [name, setName] = useState(app?.name ?? "");
   const [description, setDescription] = useState(app?.description ?? "");
   const [showTo, setShowTo] = useState<TeamType[]>(app?.showTo ?? []);
@@ -183,9 +190,10 @@ export function AppFormDialog({
               setIcon(next);
               if (refusal?.reason === "icon-refused") setRefusal(null);
             }}
+            glyph={glyph}
             testId="app-form-icon"
           />
-          <Field.HelperText>{t("apps.icon.help")}</Field.HelperText>
+          <Field.HelperText>{glyph ? t("apps.connector.iconHelp") : t("apps.icon.help")}</Field.HelperText>
         </Field.Root>
 
         <Field.Root>

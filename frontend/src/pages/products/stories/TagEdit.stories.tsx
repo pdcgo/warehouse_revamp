@@ -9,6 +9,7 @@ import { asAdminTeam, asPlatformOnly, asRole } from "../../../../.storybook/sess
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { inventoryClient, productClient } from "../../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { WarehouseStockList } from "../../../features/inventory/WarehouseStockList";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ProductDetailPage } from "../../product-detail";
@@ -95,7 +96,10 @@ const chipNames = (el: HTMLElement) => [...el.querySelectorAll("[data-tag-type]"
 const listed = (canvasElement: HTMLElement) =>
   [...canvasElement.querySelectorAll("[data-testid^='product-row-SL-']")].map((el) => el.getAttribute("data-testid")!.replace("product-row-", ""));
 
-/** The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it has come in. */
+/**
+ * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * a click outside (layerHears).
+ */
 async function openRowTags(canvas: Canvas, code: string): Promise<HTMLElement> {
   const menu =
     window.innerWidth < 768
@@ -103,24 +107,27 @@ async function openRowTags(canvas: Canvas, code: string): Promise<HTMLElement> {
       : (await openRowMenu(canvas.getByTestId(`product-row-${code}`), `product-row-menu-${code}`)).menu;
   await pickRowMenuItem(menu, `edit-tags-${code}`);
   const popup = await screen.findByTestId(`product-list-tag-popup-${code}`, {}, { timeout: 3000 });
-  await waitFor(() => expect(popup).toBeVisible(), { timeout: 5000 });
+  await layerHears(popup);
   return popup;
 }
 
-/** The add box opened (its options are portalled) — `text` pasted into it when given. */
+/** The add box opened (its options are portalled), its list placed — `text` pasted into it when given. */
 async function addBox(popup: HTMLElement, text = "") {
   const input = within(popup).getByTestId("product-tag-add-input");
   await userEvent.click(input);
   if (text) await userEvent.type(input, text, { delay: 40 });
   const options = await screen.findByTestId("product-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(options).toBeVisible());
+  await comboboxListTakesAClick(options);
 }
 
+/** Picks the tag from the add list, and waits until the pick has settled (the list closed, the box's focus back). */
 async function pickTag(popup: HTMLElement, tagId: bigint) {
   await addBox(popup);
   const option = screen.getByTestId(`product-tag-add-option-${tagId}`);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
+  await comboboxPickSettled(screen.getByTestId("product-tag-add-options"));
 }
 
 /** Runs `act` with a read HELD — what the screen shows meanwhile came from the cache the write's answer set. */
@@ -164,7 +171,7 @@ export const AddFromTheRow: Story = {
     await pickRowMenuItem(menu, "edit-tags-SL-03-ANG-002");
 
     const dialog = await screen.findByTestId("product-list-tag-popup-SL-03-ANG-002", {}, { timeout: 3000 });
-    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await layerHears(dialog);
     await expect(dialog).toHaveAttribute("role", "dialog");
     await expect(dialog).toHaveAttribute("aria-modal", "true");
     await waitFor(() => expect(backdropOf()).toBeVisible());
@@ -408,7 +415,7 @@ export const AnArchivedRowIsTaggedToo: Story = {
     ]);
     await pickRowMenuItem(menu, "edit-tags-SL-03-ANG-LAMA");
     const dialog = await screen.findByTestId("product-list-tag-popup-SL-03-ANG-LAMA", {}, { timeout: 3000 });
-    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await layerHears(dialog);
 
     await pickTag(dialog, PRODUCT_TAG.laris);
     await waitFor(() => expect(rowTags(canvas, "SL-03-ANG-LAMA")).toEqual(["Laris"]));

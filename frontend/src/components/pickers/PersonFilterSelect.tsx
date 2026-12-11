@@ -5,6 +5,7 @@ import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { personName } from "../../lib/users";
 import { UserItem } from "../entity/UserItem";
+import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
 export interface PersonFilterSelectProps {
   /**
@@ -69,7 +70,7 @@ export function PersonFilterSelect({
     },
   });
 
-  // ⚠ `filled` tracks the COLLECTION — the remount below is what makes a prefilled field show its name.
+  // ⚠ `filled` tracks the COLLECTION — once it has the people, a prefilled field reads its name (ComboboxTextOnFill).
   const [filled, setFilled] = useState(false);
 
   useEffect(() => {
@@ -83,10 +84,11 @@ export function PersonFilterSelect({
 
   return (
     <Combobox.Root
-      // REMOUNTED ONCE, THE MOMENT THE PEOPLE LAND — the same fix ShopSelect and TeamSelect carry: Zag derives the
-      // input's text at init and only again when `value` changes, so a filter restored with a person already
-      // picked would otherwise show blank.
-      key={filled ? "ready" : "loading"}
+      // NEVER REMOUNTED when the people land (#394, as ShopSelect and TeamSelect since #388): Zag derives the input's
+      // text at init and only again when `value` changes, so a filter restored with a person already picked would show
+      // blank. A `key` (loading → ready) remounted the field to re-derive it — and threw the focused field away with it:
+      // a dialog whose focus started here lost it to the page. The field now reads its text again in place
+      // (ComboboxTextOnFill, below).
       collection={collection}
       disabled={disabled}
       // SEARCH ONLY WHAT IS TYPED (a-search-select-reopens-whole) — the picked name the machine writes into the field is
@@ -102,6 +104,7 @@ export function PersonFilterSelect({
       }}
       data-testid="person-filter"
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control>
         <Combobox.Input
           placeholder={error ? t("personFilter.unavailable") : placeholder}

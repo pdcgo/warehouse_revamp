@@ -226,7 +226,22 @@
       "updatedBody": "Pesanan Shopee {{number}} sudah menjadi draf — draf itu diperbarui.",
       "openDraft": "Buka Draf",
       "again": "Kirim Lagi",
-      "failed": "Draf tidak terkirim"
+      "failed": "Draf tidak terkirim",
+      "buyerNotSaved": "Draf terkirim, tapi data pembeli belum tersimpan di draf",
+      "buyerNotSavedHint": "Data itu masih tersimpan di sini — tekan tombolnya lagi untuk menyimpannya."
+    },
+    "buyer": {
+      "title": "Data pembeli",
+      "fill": "Isi data pembeli",
+      "edit": "Ubah data pembeli",
+      "kept": "Diisi di sini — ikut terkirim dengan draf.",
+      "introKept": "Pesanan {{number}} — disimpan di panel ini sampai browser ditutup, lalu ikut terkirim dengan draf.",
+      "introDraft": "Pesanan {{number}} — langsung disimpan ke drafnya; form pesanan dari draf itu terbuka dengan data ini.",
+      "readAddress": "Di halaman: {{address}}",
+      "draftAddress": "Di draf: {{address}}",
+      "save": "Simpan",
+      "saved": "Data pembeli disimpan ke draf",
+      "readFailed": "Draf tidak terbaca"
     },
     "list": {
       "tab": {

@@ -98,12 +98,13 @@ export const Default: Story = {
 
     await expect(canvas.getByTestId("agent-connect-title")).toHaveTextContent("Connect ChatGPT");
     await expect(canvas.getByTestId("agent-connect-lead")).toHaveTextContent("ChatGPT wants to read your data.");
-    // Read-only, the buyer's details, 90 days, revocable from Profile — all four said before anything is allowed.
+    // Read-only, the buyer's details, 90 days, revocable from the Agen AI (MCP) app (it moved there from Profile —
+    // the-mcp-is-a-built-in-app) — all four said before anything is allowed.
     const facts = canvas.getByTestId("agent-connect-facts");
     await expect(facts).toHaveTextContent("It can only read");
     await expect(facts).toHaveTextContent("the buyer's name, phone and address included");
     await expect(facts).toHaveTextContent("90 days");
-    await expect(facts).toHaveTextContent("from your Profile");
+    await expect(facts).toHaveTextContent("from the Agen AI (MCP) app");
     // The name starts as the agent's own.
     await expect(canvas.getByTestId("agent-connect-name")).toHaveValue("ChatGPT");
     // Two teams to choose from, none chosen: Allow waits for a pick.

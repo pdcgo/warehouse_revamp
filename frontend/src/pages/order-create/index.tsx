@@ -69,6 +69,18 @@ import {
 } from "./components/memoCards";
 import { LockFieldset } from "./components/LockFieldset";
 import { availabilityOf, byProduct, canSubmit, lineStock, toQty, toRupiah } from "../../features/orders/lines";
+import type { ReadyLineItem } from "../../components/feedback/ReadyLine";
+import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
+import { jumpTargetOf, missingParts } from "./missingParts";
+
+// WHERE THE READY LINE LANDS (the-ready-line-jumps-to-what-it-names): a field it names keeps a little air above it, and
+// blinks once it is reached (a-nav-jump-blinks-where-it-lands, `jumpTo` sets `data-flash`). The goods' `data-jump` is a
+// wrapper round the card — the card paints its own ground, so it is the CARD that blinks.
+const JUMP_LANDING = {
+  "& [data-jump]": { scrollMarginTop: "4" },
+  "& [data-jump][data-flash]": FLASH_ON_LANDING["&[data-flash]"],
+  "& [data-jump='lines'][data-flash] > *": FLASH_ON_LANDING["&[data-flash]"],
+};
 
 // `?draft=` comes from a URL, so it is whatever somebody typed. Anything that is not a positive whole
 // number means NO DRAFT — the query is disabled at 0n and the card renders nothing, which is the right
@@ -557,6 +569,39 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
     // the server would refuse it.
     shipmentChannelId > 0n;
 
+  // WHAT CREATE STILL WAITS FOR, IN ONE LINE OVER IT (a-save-button-says-what-it-waits-for — its 🔄 of 2026-12-11 puts
+  // this form in, #384). The tester found Create held with the Shop empty and only the label's `*` to say so; now the
+  // first missing part is named over the button, `+N more` opens the rest, and each name jumps to its field. Only the
+  // parts with no voice of their own (missingParts.ts) — a short line, a closed shop, the fee's refusal, a map or a slot
+  // already say why where they stand. Keyed by the parts, so a key typed into a filled field hands the memoised card
+  // the same list (#135).
+  const missingNow = missingParts({
+    warehouseId,
+    orderRef: marketplace.orderExternalRefId,
+    shipmentChannelId,
+    shopId,
+    sellPrice,
+    orderDate,
+    contents,
+    lines,
+    bundles,
+    allLines,
+    slotsUnfilled,
+    customerName,
+  });
+  const missingKey = missingNow.join(",");
+  const readyMissing: ReadyLineItem[] = useMemo(
+    () => (missingKey === "" ? [] : missingKey.split(",")).map((id) => ({ id, label: t(`orderForm.missing.${id}`) })),
+    [missingKey, t],
+  );
+  // THE READY LINE TAKES YOU TO WHAT IT NAMES (the-ready-line-jumps-to-what-it-names) — the field scrolls into view and
+  // blinks (a-nav-jump-blinks-where-it-lands); each carries its `data-jump`.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const onSelectMissing = useCallback((id: string) => {
+    const el = pageRef.current?.querySelector<HTMLElement>(`[data-jump="${jumpTargetOf(id)}"]`);
+    if (el) jumpTo(el);
+  }, []);
+
   // How many lines the chosen warehouse cannot fill. Summarised at the top as well as marked on each
   // line: on a long order the failing line can be off screen, and "Create is disabled and I cannot see
   // why" is the state this page must never be in.
@@ -834,7 +879,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
     // No `maxW`: the page fills the content area, the way the list pages do. A two-column grid wants
     // the room — the wider the window, the more of it the lines get.
     // It arrives — a fade and a short rise (motion-is-small-quick-and-shared).
-    <Stack gap="section" animationStyle="enter" data-testid="order-create-page">
+    <Stack ref={pageRef} gap="section" animationStyle="enter" css={JUMP_LANDING} data-testid="order-create-page">
       <OrderCreateHeader
         draft={draft}
         isMobile={isMobile}
@@ -969,6 +1014,9 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
                 pill picks the card, and only that card shows. */}
             <OrderContentsField contents={contents} act={act} />
 
+            {/* `data-jump="lines"`: where the ready line's *products* / *quantity* / *bundles* take you — its card blinks
+                (JUMP_LANDING). */}
+            <Box data-jump="lines">
             {contents === "items" ? (
               <OrderItemCard
                 teamId={cardTeamId}
@@ -997,6 +1045,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
                 onFillQuantity={act.fillQuantity}
               />
             )}
+            </Box>
 
             {/* WHERE A RETURN WOULD LAND — only for goods belonging to another team, so the card is
                 empty on an ordinary own-catalogue order. */}
@@ -1088,6 +1137,8 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
               saving={saving || checkingRef}
               savingText={saving ? t("orderForm.lock.placing") : undefined}
               canSave={canSave}
+              missing={readyMissing}
+              onSelectMissing={onSelectMissing}
             />
           </Stack>
         </GridItem>

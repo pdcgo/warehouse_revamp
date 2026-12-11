@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Button, Card, Field, Flex, Icon, SimpleGrid, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
+import { ReadyLine } from "../../../components/feedback/ReadyLine";
+import type { ReadyLineItem } from "../../../components/feedback/ReadyLine";
 
 // THE LAST THING YOU WRITE, AND THE BUTTON YOU PRESS AFTER IT (owner).
 //
@@ -35,6 +37,15 @@ interface NoteAndSubmitCardProps {
   noteMark?: ReactNode;
   /** Under the buttons — on a draft, what still stands between it and an order. */
   footer?: ReactNode;
+  /**
+   * What Create still waits for that has no voice of its own, in the form's order (a-save-button-says-what-it-waits-for,
+   * #384) — the ready line over the button names the first, `+N more` the rest. Empty and `canSave`: ✓ Ready to create.
+   * Empty while Create is still held (a short line, a closed shop, the fee's refusal, a map, a slot): no line — what
+   * holds it says so where it stands, and the line must never call a held Create ready. Left out: no ready line.
+   */
+  missing?: ReadyLineItem[];
+  /** Take the person to a part the ready line names (the-ready-line-jumps-to-what-it-names). */
+  onSelectMissing?: (id: string) => void;
 }
 
 export function NoteAndSubmitCard({
@@ -48,6 +59,8 @@ export function NoteAndSubmitCard({
   savingText,
   noteMark,
   footer,
+  missing,
+  onSelectMissing,
 }: NoteAndSubmitCardProps) {
   const { t } = useTranslation();
 
@@ -76,6 +89,17 @@ export function NoteAndSubmitCard({
           </Field.Root>
 
           <Stack gap="2">
+            {/* READY, OR THE ONE THING IT WAITS FOR — one line over the button, as the restock form's
+                (a-save-button-says-what-it-waits-for, #384): Create held with the Shop empty must never be silent. */}
+            {missing !== undefined && (missing.length > 0 || canSave) && (
+              <ReadyLine
+                missing={missing}
+                readyLabel={t("readyLine.readyCreate")}
+                testId="order-create"
+                onSelect={onSelectMissing}
+              />
+            )}
+
             <SimpleGrid columns={1} gap="2">
               {/* ⚠ A SUBMIT, not a click handler: the page wraps this card in its <form>, so Enter in
                   any field places the order the same way this button does. */}

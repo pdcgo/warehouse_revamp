@@ -22,10 +22,13 @@ export interface MarkReceipt {
 }
 
 /** What one Shopee order number is in our system — absent from the map when it is in neither. A draft carries its
- *  label file (`OrderDraftRefItem.receipt`, the-panel-uploads-the-label-file), so the send area starts with it. */
+ *  label file (`OrderDraftRefItem.receipt`, the-panel-uploads-the-label-file), so the send area starts with it, and its
+ *  author (`author_user_id`): a draft is personal — only its author opens it (OrderDraftDetail / OrderDraftUpdate narrow
+ *  to the author) — so the buyer dialog (the-panel-fills-in-the-buyer-by-hand) writes a draft at once only when it is the
+ *  signed-in person's own. Unset reads as nobody's (a hand-written mark). */
 export type SystemMark =
   | { order: { id: bigint; status: OrderStatus; count: number } }
-  | { draft: { id: bigint; receipt: MarkReceipt } };
+  | { draft: { id: bigint; receipt: MarkReceipt; authorUserId?: bigint } };
 
 /** The marks, keyed by Shopee order number. */
 export type SystemMarks = Record<string, SystemMark>;
@@ -72,19 +75,19 @@ export function marksOf(
       continue;
     }
 
-    let draft: { at: bigint; id: bigint; receipt: MarkReceipt } | undefined;
+    let draft: { at: bigint; id: bigint; receipt: MarkReceipt; authorUserId: bigint } | undefined;
 
     for (const item of drafts.items[number]?.items ?? []) {
       if (item.d.case !== "draftRef") continue;
 
       for (const found of Object.values(item.d.value.mapData)) {
-        const it = { at: found.createdAtUnix, id: found.draftId, receipt: receiptOf(found.receipt) };
+        const it = { at: found.createdAtUnix, id: found.draftId, receipt: receiptOf(found.receipt), authorUserId: found.authorUserId };
         if (draft === undefined || newer(it, draft)) draft = it;
       }
     }
 
     if (draft !== undefined) {
-      marks[number] = { draft: { id: draft.id, receipt: draft.receipt } };
+      marks[number] = { draft: { id: draft.id, receipt: draft.receipt, authorUserId: draft.authorUserId } };
     }
   }
 

@@ -70,7 +70,7 @@ export const History: Story = {
     };
     await pick(MovementKind.PICK);
     await waitFor(() => expect(kindFilter).toHaveValue("Picked"));
-    await expect(await within(panel).findByTestId("batch-detail-history-empty", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(within(panel).getByTestId("batch-detail-history-empty")).toBeVisible(), { timeout: 4000 });
     await pick(MovementKind.RECEIVE);
     await waitFor(() =>
       expect(within(panel).getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2),

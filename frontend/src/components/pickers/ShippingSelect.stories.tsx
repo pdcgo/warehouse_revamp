@@ -4,7 +4,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { shipmentChannels as couriers } from "../../../.storybook/fixtures";
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
+import { shipmentChannelClient } from "../../api/clients";
 import { ShippingSelect, description } from "./ShippingSelect";
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 
 const meta = {
   title: "Components/Pickers/ShippingSelect",
@@ -114,11 +117,42 @@ export const Interactive: Story = {
   },
 };
 
-// An edit form mounting with a courier ALREADY set shows its NAME once the catalogue lands — the remount
-// must happen after the collection is seeded, or the field reads blank while a courier is selected.
+// An edit form mounting with a courier ALREADY set shows its NAME once the catalogue lands — the field's text is read
+// again once the collection is seeded, or the field reads blank while a courier is selected.
 export const PresetCourierShowsItsName: Story = {
   args: { value: couriers[0]!.code },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByRole("combobox")).toHaveValue(couriers[0]!.name));
+  },
+};
+
+// A DIALOG STARTING ON IT KEEPS THE FOCUS ONCE THE CATALOGUE LANDS (#394, the app's dialog rule — pickerDialogStory).
+// The couriers are held back until the field has the focus. The picker used to draw its field afresh when they landed
+// (a `key`, seeding → ready) and the focus fell to the page; now the field stays, keeps the focus, and still reads the
+// preset courier's name.
+let couriersHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the couriers land",
+  args: { value: couriers[0]!.code },
+  beforeEach: () => {
+    couriersHeld = holdRpc(shipmentChannelClient, "shipmentChannelList");
+    return () => couriersHeld?.restore();
+  },
+  render: (args) => (
+    <InAnOpenDialog testId="shipping-select-dialog">
+      <ShippingSelect {...args} />
+    </InAnOpenDialog>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("shipping-select-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByRole("combobox"),
+      // Portalled — the options sit in the page's body, not in the dialog.
+      options: () => screen.queryAllByTestId(/^shipping-select-option-/),
+      release: () => couriersHeld!.release(),
+    });
+    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveValue(couriers[0]!.name));
   },
 };

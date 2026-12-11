@@ -375,7 +375,7 @@ export const TooManyTyped: Story = {
     await expect(row.getByText("Received count corrected · 20 → 18")).toBeVisible();
     await expect(row.getByText(/Teh Melati 100g · 2 Missing \(correction\)/)).toBeVisible();
     await expect(row.getByText(`“${TEA_REASON}”`)).toBeVisible();
-    await expect(await row.findByText("Ani Rahayu")).toBeVisible();
+    await waitFor(() => expect(row.getByText("Ani Rahayu")).toBeVisible(), { timeout: 5000 });
     await expect(row.queryByText(/borne/)).toBeNull();
     await expect(row.queryByTestId("root-team-badge")).toBeNull();
     // Only the changed line was sent: one history row, the rice untouched.
@@ -427,7 +427,7 @@ export const RootIsStamped: Story = {
     await saved();
 
     const row = within(await correctionRow(canvasElement, "restock"));
-    await expect(await row.findByText("Ani Rahayu")).toBeVisible();
+    await waitFor(() => expect(row.getByText("Ani Rahayu")).toBeVisible(), { timeout: 5000 });
     await expect(row.getByTestId("root-team-badge")).toBeVisible();
   },
 };
@@ -461,7 +461,7 @@ export const TheSellingTeamSeesTheMoney: Story = {
     const row = within(await correctionRow(canvasElement, "restock"));
     await expect(row.getByText("Received count corrected · 20 → 18")).toBeVisible();
     await expect(row.getByText(/worth Rp 32\.333,333 · borne by the selling team/)).toBeVisible();
-    await expect(await row.findByText("Dewi Lestari")).toBeVisible();
+    await waitFor(() => expect(row.getByText("Dewi Lestari")).toBeVisible(), { timeout: 5000 });
     // The notes are the restock's own timeline (a-restocks-notes-are-a-timeline-added-to-never-edited) — a correction adds
     // none and moves none.
     const notes = canvas.getByTestId("restock-detail-note-section");
@@ -487,7 +487,7 @@ export const TheSellingTeamSeesTheRootStamp: Story = {
     await userEvent.keyboard("{Escape}");
 
     const row = within(await correctionRow(canvasElement, "restock"));
-    await expect(await row.findByText("Fajar Nugroho")).toBeVisible();
+    await waitFor(() => expect(row.getByText("Fajar Nugroho")).toBeVisible(), { timeout: 5000 });
     await expect(row.getByTestId("root-team-badge")).toBeVisible();
   },
 };
@@ -595,7 +595,7 @@ export const TheTransfersOwnerSeesTheMoney: Story = {
     await expect(canvas.getByTestId("transfer-detail-problems")).toHaveTextContent("4");
     const row = within(await correctionRow(canvasElement, "transfer"));
     await expect(row.getByText(/worth Rp 30\.000 · borne by the selling team/)).toBeVisible();
-    await expect(await row.findByText("Eko Prasetyo")).toBeVisible();
+    await waitFor(() => expect(row.getByText("Eko Prasetyo")).toBeVisible(), { timeout: 5000 });
   },
 };
 

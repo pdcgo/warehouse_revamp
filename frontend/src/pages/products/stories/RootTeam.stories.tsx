@@ -262,7 +262,7 @@ export const AProductWithNoPick: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("root-products-pick-team", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("root-products-pick-team")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("product-detail-name")).toBeNull();
     await expect(canvas.queryByTestId("product-detail-loading")).toBeNull();
     await at(canvasElement, "/products/74");
@@ -276,7 +276,7 @@ export const NotASellingTeam: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("root-products-pick-team", {}, { timeout: 8000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("root-products-pick-team")).toBeVisible(), { timeout: 8000 });
     await expect(canvas.queryByTestId("warehouse-products-page")).toBeNull();
     await expect(canvas.queryByTestId("products-page")).toBeNull();
   },

@@ -4,7 +4,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { REPRINT, reprintLabelScenario, withReprintedOrders } from "../../../../.storybook/reprintLabelScenario";
-import { LABEL_FILES } from "../../../../.storybook/labelFiles";
+import { labelPhoto } from "../../../../.storybook/labelFiles";
 import { orderLabelScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
@@ -64,8 +64,10 @@ const meta = {
   beforeEach: () => {
     asTeam(WAREHOUSE)();
     const restore = withReprintedOrders();
-    // The labels the print page draws (labelFiles/), and the browser's print dialog — answered here.
-    Object.assign(orderLabelScenario.files, LABEL_FILES);
+    // 103's label, the one the print page draws here — a PHOTO (labelFiles/ `labelPhoto`): this file is about the badge,
+    // not the PDF drawing, and a PDF's cold pdf.js took up to 18.8 s on a busy PC, past the 15 s a story may run (#386).
+    // And the browser's print dialog — answered here.
+    orderLabelScenario.files[`doc-${REPRINT.confirmed}`] = labelPhoto(resiOf(REPRINT.confirmed));
     const open = spyOn(window, "open").mockReturnValue(null);
     const print = spyOn(window, "print").mockImplementation(() => {});
 
@@ -249,7 +251,7 @@ export const PrintLabelClearsTheBadge: Story = {
       timeout: 4000,
     });
 
-    // Print waits for the label to be drawn — what prints is the drawn label.
+    // Print waits for the label to be drawn — what prints is the drawn label (a photo: drawn in milliseconds, no pdf.js).
     await waitFor(() => expect(canvas.getByTestId(`print-receipts-paper-${id}-1`)).toBeInTheDocument(), { timeout: 8000 });
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
     await waitFor(() => expect(canvas.getByTestId(`print-receipts-printed-${id}`)).toBeInTheDocument());
@@ -323,8 +325,13 @@ export const TheBarsHandoverRefusesIt: Story = {
       orderIds: [String(REPRINT.packed), "111"],
       to: OrderStatus.SHIPPING,
     });
-    await expect(
-      await screen.findByText(new RegExp(`#${REPRINT.packed}: the label changed after it was printed — print the new label first`)),
-    ).toBeVisible();
+    // The toast is found while it still enters: its visibility is waited for, never read once (#383).
+    await waitFor(
+      () =>
+        expect(
+          screen.getByText(new RegExp(`#${REPRINT.packed}: the label changed after it was printed — print the new label first`)),
+        ).toBeVisible(),
+      { timeout: 5000 },
+    );
   },
 };

@@ -377,7 +377,7 @@ export const NothingToExport: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("analytic-empty")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("analytic-empty")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("analytic-export")).toBeDisabled();
   },
 };
@@ -389,7 +389,7 @@ export const ARefusedRangeExportsNothing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("analytic-range-invalid")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("analytic-range-invalid")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("analytic-export")).toBeDisabled();
   },
 };

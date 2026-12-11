@@ -11,6 +11,7 @@ import { sellingAt, warehouseAt } from "../../../features/customShipment/storyKi
 import { SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSellingAt } from "../../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { openRowSheet, pickRowMenuItem, rightClickRow } from "../../../components/chrome/rowMenuStory";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S TAGS EDITED FROM THE ROW (backlog #202,
 // custom-shipment-tags-are-edited-in-the-row-too). For anyone who may tag the parcel (every role but a monitor, both
@@ -81,7 +82,8 @@ const rowIds = (canvasElement: HTMLElement) =>
 
 /**
  * The row's menu → *Ubah Tag* (the row's ⋯ on a desktop; the block's ⋯ on a phone) — its dialog (a sheet on a phone),
- * once it has come in. `inbound`: the selling list's inbound reshipping row.
+ * once it is live: in, holding the focus and hearing Esc and a click outside (layerHears). `inbound`: the selling
+ * list's inbound reshipping row.
  */
 async function openRowTagsPanel(canvas: Canvas, id: string, { inbound = false } = {}): Promise<HTMLElement> {
   const menuId = `custom-shipment-row-menu-${id}`;
@@ -91,7 +93,7 @@ async function openRowTagsPanel(canvas: Canvas, id: string, { inbound = false } 
       : (await rightClickRow(canvas.getByTestId(inbound ? `custom-shipment-row-in-${id}` : `custom-shipment-row-${id}`), menuId)).menu;
   await pickRowMenuItem(menu, `custom-shipment-action-edit-tags-${id}`);
   const panel = await screen.findByTestId(`custom-shipment-list-tag-popover-${id}`, {}, { timeout: 3000 });
-  await waitFor(() => expect(panel).toBeVisible(), { timeout: 5000 });
+  await layerHears(panel);
   return panel;
 }
 
@@ -128,20 +130,23 @@ const focusBackOnTheRow = (row: HTMLElement, after: string) =>
     { timeout: 3000 },
   );
 
-/** The add box opened (its options are portalled, read off `screen`) — typed into when `text` is given. */
+/** The add box opened (its options are portalled, read off `screen`), its list placed — typed into when `text` is given. */
 async function addBox(popover: Canvas, text = "") {
   const input = popover.getByTestId("custom-shipment-tag-add-input");
   await userEvent.click(input);
   if (text) await userEvent.type(input, text, { delay: 40 });
   const options = await screen.findByTestId("custom-shipment-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(options).toBeVisible());
+  await comboboxListTakesAClick(options);
 }
 
+/** Picks the tag from the add list, and waits until the pick has settled (the list closed, the box's focus back). */
 async function pickTag(popover: Canvas, tagId: bigint) {
   await addBox(popover);
   const option = screen.getByTestId(`custom-shipment-tag-add-option-${tagId}`);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
+  await comboboxPickSettled(screen.getByTestId("custom-shipment-tag-add-options"));
 }
 
 /**
@@ -282,7 +287,7 @@ export const TheTriggerDoesNotOpenTheParcel: Story = {
     const menu = await screen.findByTestId("custom-shipment-row-menu-801", {}, { timeout: 3000 });
     await pickRowMenuItem(menu, "custom-shipment-action-edit-tags-801");
     const again = await screen.findByTestId("custom-shipment-list-tag-popover-801", {}, { timeout: 3000 });
-    await waitFor(() => expect(again).toBeVisible(), { timeout: 5000 });
+    await layerHears(again);
     await userEvent.click(within(again).getByTestId("custom-shipment-list-tag-close-801"));
     await waitFor(() => expect(screen.queryByTestId("custom-shipment-list-tag-popover-801")).toBeNull());
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
@@ -312,6 +317,7 @@ export const DesktopDialogLikeEditCost: Story = {
     await pickRowMenuItem(menu, "custom-shipment-action-edit-cost-802");
     const cost = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
     const costBox = await settledBox(cost);
+    await layerHears(cost);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await focusBackOnTheRow(row, "Edit Cost");

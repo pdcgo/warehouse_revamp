@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "../../components/pickers/pickerDialogStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { SupplierChannelRecord } from "./adapt";
 import { SupplierStoreSelect, description } from "./SupplierStoreSelect";
@@ -107,5 +108,45 @@ export const NoStoreIsTheFirstOption: Story = {
     await userEvent.click(option);
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent("-1"));
     await expect(canvas.getByTestId("supplier-store-select")).toHaveValue("No store");
+  },
+};
+
+// A DIALOG STARTING ON IT KEEPS THE FOCUS ONCE THE STORES LAND (#394, the app's dialog rule — pickerDialogStory). The
+// stores are the page's, so the story hands them over late itself, once the field
+// has the focus — as the page's own read would. The picker used to draw its field afresh when they landed (a `key`,
+// loading → ready) and the focus fell to the page; now the field stays, keeps the focus, and still reads the prefilled
+// store's name.
+let landStores: (() => void) | undefined;
+
+function StoresLandLater() {
+  const [stores, setStores] = useState<SupplierChannelRecord[]>([]);
+  const [value, setValue] = useState(2n);
+
+  useEffect(() => {
+    landStores = () => setStores(STORES);
+    return () => {
+      landStores = undefined;
+    };
+  }, []);
+
+  return (
+    <InAnOpenDialog testId="supplier-store-select-dialog">
+      <SupplierStoreSelect stores={stores} value={value} onChange={setValue} placeholder="Every store" />
+    </InAnOpenDialog>
+  );
+}
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the stores land",
+  render: () => <StoresLandLater />,
+  play: async () => {
+    const dialog = await screen.findByTestId("supplier-store-select-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByTestId("supplier-store-select"),
+      options: () => within(dialog).queryAllByTestId(/^supplier-store-select-option-/),
+      release: () => landStores!(),
+    });
+    await waitFor(() => expect(within(dialog).getByTestId("supplier-store-select")).toHaveValue("Sumber Makmur Store"));
   },
 };

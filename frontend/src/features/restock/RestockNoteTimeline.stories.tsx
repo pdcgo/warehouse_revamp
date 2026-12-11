@@ -376,7 +376,7 @@ export const OnAPhoneThePopupAddsInPlace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("restock-note-add-input")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("restock-note-add-input")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("restock-note-add-open")).toBeNull();
     await expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull();
   },

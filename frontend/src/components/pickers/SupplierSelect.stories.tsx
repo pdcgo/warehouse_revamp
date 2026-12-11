@@ -5,9 +5,11 @@ import { Button, Stack, Text } from "@chakra-ui/react";
 import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { supplierFixtures } from "../../../.storybook/supplierFixtures";
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { supplierClient } from "../../api/clients";
 import { useSaveSupplier } from "../../features/suppliers/queries";
 import { SupplierSelect, description } from "./SupplierSelect";
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 
 // Team 12 is a selling team — only a selling team has suppliers (only-a-selling-team-has-suppliers). Other
 // teams' suppliers are in the fixtures too, and so is a deleted one of team 12's: neither is ever offered here.
@@ -92,13 +94,44 @@ export const ClearingEmitsZero: Story = {
 // The #131 regression, guarded: an edit form mounts this with a supplier ALREADY set while the list
 // is still in flight. Zag derives the input's display text when the machine initialises, so a
 // collection that fills in later never re-derives it — the field would read blank while a supplier
-// is in fact selected. The component re-keys on load for exactly this.
+// is in fact selected. The component reads the field's text again once the list has filled (ComboboxTextOnFill).
 export const PrefilledValueShowsItsName: Story = {
   args: { value: suppliers[1]!.id },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByDisplayValue(new RegExp(suppliers[1]!.name))).toBeInTheDocument();
+  },
+};
+
+// A DIALOG STARTING ON IT KEEPS THE FOCUS ONCE THE SUPPLIERS LAND (#394, the app's dialog rule — pickerDialogStory). The
+// suppliers are held back until the field has the focus. The picker used to draw its field afresh when they landed (a
+// `key`, loading → ready) and the focus fell to the page; now the field stays, keeps the focus, and still reads the
+// prefilled supplier's name — what the remount was there for (#131).
+let suppliersHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the suppliers land",
+  args: { value: suppliers[1]!.id, portalled: false },
+  beforeEach: () => {
+    suppliersHeld = holdRpc(supplierClient, "supplierList");
+    return () => suppliersHeld?.restore();
+  },
+  render: (args) => (
+    <InAnOpenDialog testId="supplier-select-dialog">
+      <SupplierSelect {...args} />
+    </InAnOpenDialog>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("supplier-select-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByRole("combobox"),
+      options: () => within(dialog).queryAllByTestId(/^supplier-select-option-/),
+      release: () => suppliersHeld!.release(),
+    });
+    // The prefilled supplier still reads its name.
+    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveValue(suppliers[1]!.name));
   },
 };
 

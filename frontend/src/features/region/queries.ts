@@ -122,3 +122,38 @@ export function useRegionByKodePos(args: { kodePos: string; limit: number; minCh
     },
   });
 }
+
+// FOUR NAMES IN, THE ONE PLACE THEY NAME OUT — region_service's RegionMatch (the-cs-edits-the-whole-address-before-create,
+// *Pre-filled when certain*), the rule OrderDraftDetail's `region_match` answers the order form with. San Warehouse
+// Extension's buyer dialog (the-panel-fills-in-the-buyer-by-hand) asks it for the address the panel READ off the
+// marketplace, so its picker opens where the finalize page would. Only with three levels named (a kabupaten alone is too
+// wide an area — the proto refuses fewer); the one place, or null when none or several match. Reference data: the same
+// names name the same place for everyone.
+export function useRegionMatch(args: {
+  provinsi: string;
+  kabupaten: string;
+  kecamatan: string;
+  desa: string;
+  kodePos: string;
+  enabled: boolean;
+}) {
+  const { provinsi, kabupaten, kecamatan, desa, kodePos, enabled } = args;
+  const named = provinsi.trim() !== "" && kabupaten.trim() !== "" && kecamatan.trim() !== "";
+
+  return useQuery({
+    queryKey: key.regions({ match: [provinsi, kabupaten, kecamatan, desa, kodePos].join("|") }),
+    ...referenceQuery,
+    enabled: enabled && named,
+    queryFn: async () => {
+      const res = await regionClient.regionMatch({
+        provinsiName: provinsi,
+        kabupatenName: kabupaten,
+        kecamatanName: kecamatan,
+        desaName: desa,
+        kodePos,
+      });
+
+      return res.match ?? null;
+    },
+  });
+}
