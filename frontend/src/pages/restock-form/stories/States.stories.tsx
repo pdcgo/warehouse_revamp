@@ -9,7 +9,7 @@ import { EditAccepted, EditArrived, EditOngoing, FORM_META } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/States",
+  title: "Pages/Selling/Inventories/Restock/Form/States",
   ...FORM_META,
 } satisfies Meta;
 

@@ -11,7 +11,7 @@ import { BERAS, CAHAYA, CAHAYA_STORE, EditOngoing, FORM_META, KECAP, ONGOING, TE
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/Supplier",
+  title: "Pages/Selling/Inventories/Restock/Form/Supplier",
   ...FORM_META,
 } satisfies Meta;
 

@@ -16,7 +16,7 @@ const Warehouse902 = warehouseAt("/inventories/custom-shipments/in/902");
 const AnOutboundId = sellingAt("/inventories/custom-shipments/in/801");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/Inbound",
+  title: "Pages/Selling/Inventories/Custom Shipments/Inbound",
   component: Seller901,
   ...SELLING_META,
   globals: DESKTOP,

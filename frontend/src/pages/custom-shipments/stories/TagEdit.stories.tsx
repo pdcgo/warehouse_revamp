@@ -33,7 +33,7 @@ const AtSampelVip = sellingAt(`/inventories/custom-shipments?tag=${TAG.sampelVip
 const SellingWithInbound = inboundSellingAt("/inventories/custom-shipments");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/List/TagEdit",
+  title: "Pages/Selling/Inventories/Custom Shipments/List/TagEdit",
   component: Selling,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

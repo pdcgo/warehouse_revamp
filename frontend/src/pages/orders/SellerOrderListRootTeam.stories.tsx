@@ -22,7 +22,7 @@ const AtShipping = routedPage(routes, "/orders?status=shipping");
 const AtPending = routedPage(routes, "/orders?status=pending");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/RootTeam",
+  title: "Pages/Selling/Orders/List/RootTeam",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: () => {

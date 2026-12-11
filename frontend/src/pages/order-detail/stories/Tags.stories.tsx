@@ -24,7 +24,7 @@ const At101 = Routed("/orders/101");
 const At103 = Routed("/orders/103");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Tags",
+  title: "Pages/Selling/Orders/Detail/Tags",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   globals: DESKTOP,

@@ -30,7 +30,7 @@ const AtReprint = routedPage(routes, REPRINT_LABELS_PATH);
 const TAG = PRODUCT_TAG;
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Products/Reprint Labels",
+  title: "Pages/Warehouse/Products/Reprint Labels",
   component: AtReprint,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

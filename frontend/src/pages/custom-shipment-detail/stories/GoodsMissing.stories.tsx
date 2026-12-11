@@ -27,7 +27,7 @@ const At804 = sellingAt("/inventories/custom-shipments/804");
 let seeded: Record<string, bigint> = {};
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/Detail/GoodsMissing",
+  title: "Pages/Selling/Inventories/Custom Shipments/Detail/GoodsMissing",
   component: At801,
   ...SELLING_META,
   beforeEach: () => {

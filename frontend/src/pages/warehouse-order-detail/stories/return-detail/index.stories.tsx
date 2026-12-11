@@ -15,7 +15,7 @@ import { AtReturn101, WAREHOUSE_ORDER_DETAIL_META, aWaitingReturn, loaded, navSe
 //   Address   Back to Retur's list; 103, not a return, sent to its order page
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/Detail",
+  title: "Pages/Warehouse/Inventories/Returns/Detail",
   ...WAREHOUSE_ORDER_DETAIL_META,
   component: AtReturn101,
   beforeEach: aWaitingReturn,

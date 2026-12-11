@@ -32,7 +32,7 @@ const At504 = sellingAt("/inventories/restock/504");
 const At501 = sellingAt("/inventories/restock/501");
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Detail/Resolutions",
+  title: "Pages/Selling/Inventories/Restock/Detail/Resolutions",
   component: At503,
   ...SELLING_META,
   globals: DESKTOP,

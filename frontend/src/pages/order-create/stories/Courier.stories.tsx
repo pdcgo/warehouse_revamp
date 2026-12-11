@@ -35,7 +35,7 @@ function Routed({ entry }: { entry: string }) {
 }
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/Courier",
+  title: "Pages/Selling/Orders/Form/Courier",
   component: OrderCreatePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   render: () => <Routed entry="/order-create" />,

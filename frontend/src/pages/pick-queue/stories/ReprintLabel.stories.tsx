@@ -58,7 +58,7 @@ const AtPacked = routedPage(routes, "/warehouse-orders?step=packed");
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/ReprintLabel",
+  title: "Pages/Warehouse/Orders/List/ReprintLabel",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

@@ -26,7 +26,7 @@ const At803 = warehouseAt("/inventories/custom-shipments/803");
 const At810 = warehouseAt("/inventories/custom-shipments/810");
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Custom Shipments/Pick/GoodsMissing",
+  title: "Pages/Warehouse/Inventories/Custom Shipments/Pick/GoodsMissing",
   component: At801,
   ...WAREHOUSE_META,
 } satisfies Meta;

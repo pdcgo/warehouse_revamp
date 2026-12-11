@@ -19,7 +19,7 @@ const RackA1 = routedPage(
 );
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Count/CountRow",
+  title: "Pages/Warehouse/Inventories/Stock Opname/Count/CountRow",
   component: RackA1,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

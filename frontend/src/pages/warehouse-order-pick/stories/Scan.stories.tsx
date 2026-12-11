@@ -11,7 +11,7 @@ import { PICK_META, WITH_101_CONFIRMED, loaded, scan } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Pick/Scan",
+  title: "Pages/Warehouse/Orders/Pick/Scan",
   ...PICK_META,
 } satisfies Meta;
 

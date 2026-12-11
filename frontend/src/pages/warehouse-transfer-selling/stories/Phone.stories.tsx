@@ -23,7 +23,7 @@ import { SELLING_META, loaded, openedByRoot, sellingAt } from "./kit";
 // grouped by the part of the screen they are about; what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Transfers/List/Phone",
+  title: "Pages/Selling/Inventories/Transfers/List/Phone",
   ...SELLING_META,
   globals: { viewport: { value: "phone390" } },
 } satisfies Meta;

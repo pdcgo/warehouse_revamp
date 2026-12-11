@@ -28,7 +28,7 @@ import {
 //   States    the empty tab, nothing matching, the pager, a selling team
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/List",
+  title: "Pages/Warehouse/Inventories/Returns/List",
   ...RETURNS_META,
 } satisfies Meta;
 

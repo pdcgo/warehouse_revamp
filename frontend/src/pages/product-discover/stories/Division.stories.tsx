@@ -17,7 +17,7 @@ import { AtDiscover, AtDiscoverWith, DISCOVER_PRODUCTS_META, GULA, KOPI, cards, 
 // meta makes NO team a priority team, so a story about Prioritas marks Toko Kenanga back (`withAPriorityTeam`).
 
 const meta = {
-  title: "Pages/Products/DiscoverProducts/Division",
+  title: "Pages/Selling/Products/Discover Product/List/Division",
   ...DISCOVER_PRODUCTS_META,
 } satisfies Meta;
 

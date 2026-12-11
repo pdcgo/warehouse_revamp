@@ -11,7 +11,7 @@ import { BERAS, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/Navigation",
+  title: "Pages/Selling/Inventories/Restock/Form/Navigation",
   ...FORM_META,
 } satisfies Meta;
 

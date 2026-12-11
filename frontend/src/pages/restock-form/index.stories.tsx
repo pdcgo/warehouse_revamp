@@ -17,7 +17,7 @@ import { FORM_META, loaded } from "./stories/kit";
 //   Supplier    the supplier part of the Produk card — one for all, or a line's own
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form",
+  title: "Pages/Selling/Inventories/Restock/Form",
   ...FORM_META,
 } satisfies Meta;
 

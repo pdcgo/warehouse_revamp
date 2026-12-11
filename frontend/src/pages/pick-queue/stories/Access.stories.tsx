@@ -10,7 +10,7 @@ import { LIST_META, NEW_HERE, PROCESSED_HERE, SELLER, WAREHOUSE, openMenuOf, row
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/Access",
+  title: "Pages/Warehouse/Orders/List/Access",
   ...LIST_META,
 } satisfies Meta;
 

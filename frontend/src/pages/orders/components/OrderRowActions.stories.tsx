@@ -80,7 +80,7 @@ function OneRow({
 }
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/RowActions",
+  title: "Pages/Selling/Orders/List/RowActions",
   component: OneRow,
   parameters: { signedIn: true },
   beforeEach: asTeam(12n),

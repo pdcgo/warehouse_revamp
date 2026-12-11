@@ -8,7 +8,7 @@ import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, e
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Accept/PutAway",
+  title: "Pages/Warehouse/Inventories/Restock/Accept/PutAway",
   ...ACCEPT_META,
 } satisfies Meta;
 

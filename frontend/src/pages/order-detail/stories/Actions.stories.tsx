@@ -13,7 +13,7 @@ import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Actions",
+  title: "Pages/Selling/Orders/Detail/Actions",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 

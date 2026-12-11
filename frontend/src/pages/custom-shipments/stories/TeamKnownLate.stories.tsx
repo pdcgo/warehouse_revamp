@@ -32,7 +32,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/List/TeamKnownLate",
+  title: "Pages/Warehouse/Inventories/Custom Shipments/List/TeamKnownLate",
   component: Routed,
   ...WAREHOUSE_META,
 } satisfies Meta;

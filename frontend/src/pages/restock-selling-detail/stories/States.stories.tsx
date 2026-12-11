@@ -7,7 +7,7 @@ import { At502, At503, At504, SELLING_DETAIL_META, loaded, openTab, routedAt } f
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Detail/States",
+  title: "Pages/Selling/Inventories/Restock/Detail/States",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 

@@ -37,7 +37,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/Tags",
+  title: "Pages/Selling/Orders/List/Tags",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(12n),

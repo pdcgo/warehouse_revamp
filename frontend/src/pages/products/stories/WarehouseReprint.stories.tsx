@@ -23,7 +23,7 @@ const routes = [
 const AtProducts = routedPage(routes, "/products");
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Products/List/Reprint",
+  title: "Pages/Warehouse/Products/List/Reprint",
   component: AtProducts,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

@@ -13,7 +13,7 @@ import { LIST_META, HERE, NEW_HERE, filterControls, rowOf } from "./kit";
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/Filters",
+  title: "Pages/Warehouse/Orders/List/Filters",
   ...LIST_META,
 } satisfies Meta;
 

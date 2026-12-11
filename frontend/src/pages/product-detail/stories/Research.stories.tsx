@@ -19,7 +19,7 @@ import { AtArchivedPack, PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Research",
+  title: "Pages/Selling/Products/My Product/Detail/Research",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

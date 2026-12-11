@@ -25,7 +25,7 @@ import {
 //   the header's Receive a Return → the warehouse list's dialog (features/orders/ReceiveReturnDialog)
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/List/Rows",
+  title: "Pages/Warehouse/Inventories/Returns/List/Rows",
   ...RETURNS_META,
 } satisfies Meta;
 

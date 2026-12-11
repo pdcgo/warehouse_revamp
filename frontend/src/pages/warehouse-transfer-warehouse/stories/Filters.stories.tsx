@@ -8,7 +8,7 @@ import { WAREHOUSE_META, loaded, warehouseAt } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx. The phone's are in ./Phone.stories.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/List/Filters",
+  title: "Pages/Warehouse/Inventories/Transfers/List/Filters",
   ...WAREHOUSE_META,
 } satisfies Meta;
 

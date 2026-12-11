@@ -9,7 +9,7 @@ import { At501, At503, SELLING_DETAIL_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Detail/Payment",
+  title: "Pages/Selling/Inventories/Restock/Detail/Payment",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 

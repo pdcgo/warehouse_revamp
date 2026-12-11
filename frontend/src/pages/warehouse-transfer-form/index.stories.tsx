@@ -25,7 +25,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Selling/Inbound/Transfers/Form",
+  title: "Pages/Selling/Inventories/Transfers/Form",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true, layout: "padded" },
   beforeEach: () => {

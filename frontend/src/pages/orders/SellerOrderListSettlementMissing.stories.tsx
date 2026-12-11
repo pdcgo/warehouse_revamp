@@ -34,7 +34,7 @@ const Live = routedPage(
 );
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/SettlementMissing",
+  title: "Pages/Selling/Orders/List/SettlementMissing",
   component: SellerOrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: asTeam(TEAM.id),

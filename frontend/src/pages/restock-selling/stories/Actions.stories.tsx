@@ -10,7 +10,7 @@ import { SELLING_META, closeMenu, loaded, menuOf } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/List/Actions",
+  title: "Pages/Selling/Inventories/Restock/List/Actions",
   ...SELLING_META,
 } satisfies Meta;
 

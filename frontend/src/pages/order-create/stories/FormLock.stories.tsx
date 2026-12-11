@@ -53,7 +53,7 @@ function RoutedOrderCreate() {
 }
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/FormLock",
+  title: "Pages/Selling/Orders/Form/FormLock",
   component: OrderCreatePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   render: () => <RoutedOrderCreate />,

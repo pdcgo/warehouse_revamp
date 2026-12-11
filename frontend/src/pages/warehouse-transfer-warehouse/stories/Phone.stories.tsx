@@ -19,7 +19,7 @@ import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot, warehouseAt } from ".
 // about; what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/List/Phone",
+  title: "Pages/Warehouse/Inventories/Transfers/List/Phone",
   ...WAREHOUSE_META,
   globals: { viewport: { value: "phone390" } },
 } satisfies Meta;

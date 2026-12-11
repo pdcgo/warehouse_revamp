@@ -9,7 +9,7 @@ import { At503And502, At503Probed, AtFiftyTwo, LABELS_META, printedLabels, sheet
 // screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Labels/Restocks",
+  title: "Pages/Warehouse/Inventories/Restock/Labels/Restocks",
   ...LABELS_META,
 } satisfies Meta;
 

@@ -14,7 +14,7 @@ import { At503, SELLING_DETAIL_META, loaded } from "./kit";
 // sidebar, so these stand one of its width beside the page (`besideTheOpenSidebar`).
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Detail/Layout",
+  title: "Pages/Selling/Inventories/Restock/Detail/Layout",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 

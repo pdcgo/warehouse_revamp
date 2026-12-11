@@ -77,7 +77,7 @@ const Routed = routedPage(
 
 const meta = {
   // Its own story file, in the Order group (owner: *"storynya bagian dari order, tidak masalah"*).
-  title: "Pages/Selling/Outbound/Order Drafts",
+  title: "Pages/Selling/Orders/Drafts",
   component: OrderDraftsPage,
   parameters: {
     signedIn: true,

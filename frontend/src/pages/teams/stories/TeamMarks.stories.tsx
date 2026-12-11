@@ -21,7 +21,7 @@ import { TeamsPage } from "../index";
 // Gudang Pusat (WH-01) and Gudang Cabang (WH-02) are warehouses.
 
 const meta = {
-  title: "Pages/Teams/TeamsPage/TeamMarks",
+  title: "Pages/Root/Teams/List/TeamMarks",
   component: TeamsPage,
   parameters: { signedIn: true },
   beforeEach: () => {

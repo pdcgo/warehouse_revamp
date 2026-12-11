@@ -31,7 +31,7 @@ const At608 = routedAt(608n);
 const At601 = routedAt(601n);
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/Accept",
+  title: "Pages/Warehouse/Inventories/Transfers/Accept",
   component: At608,
   parameters: { signedIn: true, dataRouter: true, layout: "padded" },
   beforeEach: () => {

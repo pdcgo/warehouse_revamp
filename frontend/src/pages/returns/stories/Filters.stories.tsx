@@ -25,7 +25,7 @@ import {
 // search fills the strip, marketplace and courier sit in the Filter panel, Reset is there from the start.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/List/Filters",
+  title: "Pages/Warehouse/Inventories/Returns/List/Filters",
   ...RETURNS_META,
 } satisfies Meta;
 

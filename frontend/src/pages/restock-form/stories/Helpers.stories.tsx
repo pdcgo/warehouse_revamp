@@ -26,7 +26,7 @@ import { BERAS, type Canvas, FORM_META, loaded, pickProducts } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/Helpers",
+  title: "Pages/Selling/Inventories/Restock/Form/Helpers",
   ...FORM_META,
   // What a return to the tab re-reads is the point here — so the app's own focus rule, not TanStack's default.
   decorators: [withTheAppsFocusRule],

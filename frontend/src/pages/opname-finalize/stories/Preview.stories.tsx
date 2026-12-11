@@ -18,7 +18,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Finalize/Preview",
+  title: "Pages/Warehouse/Inventories/Stock Opname/Finalize/Preview",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

@@ -46,7 +46,7 @@ const CARD_FLOOR_390 = 340;
 const At101 = Routed("/orders/101");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Phone",
+  title: "Pages/Selling/Orders/Detail/Phone",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: VIEWPORTS } },
   globals: PHONE,

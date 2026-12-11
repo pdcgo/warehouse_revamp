@@ -9,7 +9,7 @@ import { SELLING_META, loaded, sellingAt } from "./kit";
 // what they share is ./kit.tsx. The phone's are in ./Phone.stories.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Transfers/List/Filters",
+  title: "Pages/Selling/Inventories/Transfers/List/Filters",
   ...SELLING_META,
 } satisfies Meta;
 

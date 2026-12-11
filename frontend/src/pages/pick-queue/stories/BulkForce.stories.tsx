@@ -20,7 +20,7 @@ import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuS
 //   | AMixForcesTheDikemasOnly       | a ticked Perlu konfirmasi beside a Dikemas: forced is the Dikemas one, counted |
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/BulkForce",
+  title: "Pages/Warehouse/Orders/List/BulkForce",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: setUp,

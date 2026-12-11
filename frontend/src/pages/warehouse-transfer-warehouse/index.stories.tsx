@@ -15,7 +15,7 @@ import { WAREHOUSE_META, loaded } from "./stories/kit";
 //               (the-transfer-lists-read-as-blocks-on-a-phone)
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/List",
+  title: "Pages/Warehouse/Inventories/Transfers/List",
   ...WAREHOUSE_META,
 } satisfies Meta;
 

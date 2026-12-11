@@ -29,7 +29,7 @@ const Warehouse = warehouseAt("/inventories/custom-shipments");
 const SellingWithInbound = inboundSellingAt("/inventories/custom-shipments");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/List/RowMenu",
+  title: "Pages/Selling/Inventories/Custom Shipments/List/RowMenu",
   component: Selling,
   ...SELLING_META,
   globals: DESKTOP,

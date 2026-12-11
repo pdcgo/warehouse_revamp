@@ -7,7 +7,7 @@ import { AtElsewhere, AtNone, AtPendingOnly, AtWithPending, PICK_META, loaded, s
 // by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Pick/Summary",
+  title: "Pages/Warehouse/Orders/Pick/Summary",
   ...PICK_META,
 } satisfies Meta;
 

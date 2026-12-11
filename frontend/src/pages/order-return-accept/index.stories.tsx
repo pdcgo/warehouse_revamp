@@ -22,7 +22,7 @@ import { ACCEPT_META, KAOS, lineOf, loaded, submitButton } from "./stories/kit";
 //   FromRetur  Retur's Receive a Return opens the page, and Back is Retur again
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/Accept",
+  title: "Pages/Warehouse/Inventories/Returns/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 

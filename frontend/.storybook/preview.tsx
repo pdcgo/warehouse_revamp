@@ -544,42 +544,35 @@ const preview: Preview = {
             // because each team type has a menu of its own (menuSectionsFor, src/layouts/nav.ts), then its menu groups
             // and their lines in the sidebar's order, then a line's screens: its list, one record, then what is done
             // from it. A screen every team has is kept once, under Every Team. The warehouse's order screens stay one
-            // folder (the-warehouse-order-pages-share-one-folder), now Warehouse › Outbound › Orders.
+            // folder (the-warehouse-order-pages-share-one-folder), Warehouse › Orders.
             //
             // ⚠ Written out in full: Storybook reads this object STATICALLY from the file, so a shared constant here
             // would not be resolved. A line's screens not listed sort by their folder's path — Accept before List.
             "Warehouse",
             [
+              "Products",
+              ["List", "Detail", "Reprint Labels", "*"],
+              "Orders",
+              ["List", "Detail", "Print Labels", "Pick", "*"],
               "Inventories",
               [
-                "Products",
-                ["List", "Detail", "Reprint Labels", "*"],
+                "Restock",
+                ["List", "Detail", "Accept", "Labels", "*"],
+                "Transfers",
+                ["List", "Detail", "Accept", "*"],
+                "Custom Shipments",
+                ["List", "Pick", "*"],
+                "Returns",
+                ["List", "Detail", "Accept", "*"],
                 "Batches",
                 ["List", "Detail", "*"],
                 "Racks",
                 ["List", "Detail", "*"],
+                "Stock Opname",
+                ["List", "Detail", "Count", "Finalize", "*"],
+                "Found Stock",
                 "*",
               ],
-              "Inbound",
-              [
-                "Restock",
-                ["List", "Detail", "Accept", "Labels", "*"],
-                "Returns",
-                ["List", "Detail", "Accept", "*"],
-                "Transfers",
-                ["List", "Detail", "Accept", "*"],
-                "*",
-              ],
-              "Outbound",
-              [
-                "Orders",
-                ["List", "Detail", "Print Labels", "Pick", "*"],
-                "Custom Shipments",
-                ["List", "Pick", "*"],
-                "*",
-              ],
-              "Adjustment & Audit",
-              ["Stock Opname", ["List", "Detail", "Count", "Finalize", "*"], "Found Stock", "*"],
               "Statement",
               "*",
             ],
@@ -595,6 +588,16 @@ const preview: Preview = {
                 ["List", "Detail", "Edit", "*"],
                 "*",
               ],
+              "Inventories",
+              [
+                "Restock",
+                ["List", "Detail", "Form", "Reshipping Form", "*"],
+                "Transfers",
+                ["List", "Detail", "Form", "*"],
+                "Custom Shipments",
+                ["List", "Detail", "Form", "Inbound", "*"],
+                "*",
+              ],
               "Suppliers",
               [
                 "My Supplier",
@@ -606,23 +609,8 @@ const preview: Preview = {
               ],
               "Shops",
               ["List", "Detail", "*"],
-              "Inbound",
-              [
-                "Restock",
-                ["List", "Detail", "Form", "Reshipping Form", "*"],
-                "Transfers",
-                ["List", "Detail", "Form", "*"],
-                "*",
-              ],
-              "Outbound",
-              [
-                "Orders",
-                ["List", "Detail", "Form", "*"],
-                "Order Drafts",
-                "Custom Shipments",
-                ["List", "Detail", "Form", "Inbound", "*"],
-                "*",
-              ],
+              "Orders",
+              ["List", "Detail", "Form", "Drafts", "*"],
               "Settlement",
               [
                 "List",

@@ -35,7 +35,7 @@ const AtAll = routedPage(routes, "/inventories/restock");
 const AtPrioritas = routedPage(routes, `/inventories/restock?tag=${TAG.prioritas}`);
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/List/TagEdit",
+  title: "Pages/Selling/Inventories/Restock/List/TagEdit",
   ...SELLING_META,
   component: AtAll,
   parameters: { ...SELLING_META.parameters, viewport: { options: TAG_VIEWPORTS } },

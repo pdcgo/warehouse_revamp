@@ -34,7 +34,7 @@ const At806 = sellingAt("/inventories/custom-shipments/806");
 const PickAt801 = warehouseAt("/inventories/custom-shipments/801");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/Detail/Tags",
+  title: "Pages/Selling/Inventories/Custom Shipments/Detail/Tags",
   component: At801,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

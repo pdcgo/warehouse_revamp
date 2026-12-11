@@ -17,7 +17,7 @@ const InboundOnly = sellingAt("/inventories/custom-shipments?kind=reshipping");
 const Requested = sellingAt("/inventories/custom-shipments?status=requested");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/List/Inbound",
+  title: "Pages/Selling/Inventories/Custom Shipments/List/Inbound",
   component: AllOfThem,
   ...SELLING_META,
   globals: DESKTOP,

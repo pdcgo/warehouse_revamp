@@ -58,7 +58,7 @@ const NARROW_DESKTOP = { viewport: { value: "desktop1280" } };
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/RowActions",
+  title: "Pages/Warehouse/Orders/List/RowActions",
   component: PickQueuePage,
   parameters: {
     signedIn: true,

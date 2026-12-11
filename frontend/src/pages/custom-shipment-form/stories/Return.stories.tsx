@@ -18,7 +18,7 @@ const FromThe503 = sellingAt("/inventories/restock/503");
 const PlainForm = sellingAt("/inventories/custom-shipments/new");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/Form/Return",
+  title: "Pages/Selling/Inventories/Custom Shipments/Form/Return",
   component: FromThe503,
   ...SELLING_META,
   parameters: { ...SELLING_META.parameters, resolutionSeed: "empty" },

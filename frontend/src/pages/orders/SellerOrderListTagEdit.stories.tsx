@@ -42,7 +42,7 @@ const AtAll = routedPage(routes, "/orders");
 const AtVip = routedPage(routes, `/orders?tag=${TAG.vip}`);
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/TagEdit",
+  title: "Pages/Selling/Orders/List/TagEdit",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(12n),
