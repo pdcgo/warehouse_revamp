@@ -409,3 +409,60 @@ export const TheActiveFiltersAreALine: Story = {
     await expect(canvas.getByTestId("bar-search")).toHaveValue("");
   },
 };
+
+/** A strip with no panel, its search filling and Reset asked for — every control but the search keeps its width. */
+function FillingFilters() {
+  const [q, setQ] = useState("");
+  const [teamId, setTeamId] = useState(0n);
+
+  return (
+    <FilterBar
+      reset
+      active={q.trim() !== "" || teamId > 0n}
+      onClear={() => {
+        setQ("");
+        setTeamId(0n);
+      }}
+    >
+      <FilterSearch value={q} onChange={setQ} placeholder="Search batches" testId="bar-search" fill />
+      <FilterField testId="bar-team">
+        <TeamSelect value={teamId > 0n ? teamId : undefined} onChange={setTeamId} placeholder="All teams" />
+      </FilterField>
+    </FilterBar>
+  );
+}
+
+/**
+ * THE SEARCH FILLS, RESET ENDS THE STRIP (a-list-search-fills-the-strip-and-reset-ends-it) — with no panel to name, `reset`
+ * gives the strip the same Reset: there from the start, off while nothing narrows the list, alone at the strip's right
+ * end; the search takes everything up to the next control.
+ */
+export const TheSearchFillsAndResetEndsTheStrip: Story = {
+  render: () => <FillingFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The runner's canvas decides the shell: on a phone Reset stays in the sheet — this is the desktop's rule.
+    if (!canvas.queryByTestId("bar-team")) return;
+
+    const strip = canvas.getByTestId("filter-bar").getBoundingClientRect();
+    const reset = canvas.getByTestId("filter-bar-clear");
+    await expect(reset).toBeDisabled();
+    await expect(reset).toHaveTextContent(/^Reset$/);
+    await expect(reset.querySelector("svg.lucide-rotate-ccw")).not.toBeNull();
+    await expect(Math.abs(strip.right - reset.getBoundingClientRect().right)).toBeLessThan(2);
+
+    // The search runs up to the team field — no cap, no gap.
+    const search = canvas.getByTestId("bar-search").getBoundingClientRect();
+    await expect(search.width).toBeGreaterThan(24 * rem());
+    await expect(canvas.getByTestId("bar-team").getBoundingClientRect().left - search.right).toBeLessThan(24);
+
+    // Typing turns it on, in the same place; a click empties the strip and turns it off.
+    const before = reset.getBoundingClientRect().left;
+    await userEvent.type(canvas.getByTestId("bar-search"), "teh", { delay: 40 });
+    await waitFor(() => expect(reset).toBeEnabled());
+    await expect(reset.getBoundingClientRect().left).toBe(before);
+    await userEvent.click(reset);
+    await waitFor(() => expect(reset).toBeDisabled());
+    await expect(canvas.getByTestId("bar-search")).toHaveValue("");
+  },
+};

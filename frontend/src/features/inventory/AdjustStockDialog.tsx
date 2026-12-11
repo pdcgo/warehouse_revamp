@@ -36,11 +36,12 @@ import { useReportFound } from "./foundRequests";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 
 export const description =
-  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered. The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
+  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered. It opens on Recount unless told a reason (`initialReason` — the batch list's ⋯ opens it on the reason picked). The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
 
 // The reason drives the model (#211): a RECOUNT reconciles the whole shelf to a counted figure, DAMAGED/LOST take a
 // specific batch's units, and a FOUND is a request that waits for approval.
-type Reason = "recount" | "damaged" | "lost" | "found";
+export type AdjustReason = "recount" | "damaged" | "lost" | "found";
+type Reason = AdjustReason;
 
 // StockAdjust's reasons; a found never goes through StockAdjust (the server refuses it there).
 const REASON_ENUM: Record<Exclude<Reason, "found">, StockAdjustReason> = {
@@ -130,6 +131,7 @@ export function AdjustStockDialog({
   onOpenChange,
   places: placesRead,
   fixedBatch,
+  initialReason = "recount",
 }: {
   warehouseId: bigint;
   product: Product;
@@ -150,15 +152,22 @@ export function AdjustStockDialog({
    * a product's pages, where Damaged and Lost pick the batch. `source` is where it came from — *Restok #503*, *Retur*.
    */
   fixedBatch?: { id: bigint; ready: bigint; source: string; rackIds?: bigint[] };
+  /**
+   * The reason it opens on — the one a row's menu item named (owner, on the batch list: *"4 alasan penyesuaian jadi
+   * actionnya"*, a-batchs-row-adjusts-by-its-four-reasons). Recount when absent; the pills still switch it. Read once, as
+   * the dialog mounts — a caller opening it on another reason mounts it again.
+   */
+  initialReason?: AdjustReason;
 }) {
   const { t } = useTranslation();
-  const [reasonType, setReasonType] = useState<Reason>("recount");
+  const [reasonType, setReasonType] = useState<Reason>(initialReason);
   const [place, setPlace] = useState("");
   const [picked, setPicked] = useState("");
   // The page's batch when it gave one, read on each render — the page can change batch under a dialog that stays mounted.
   const batch = fixedBatch ? fixedBatch.id.toString() : picked;
   // One figure, read per reason: the counted on-hand for a recount, the magnitude for the others.
-  const [amount, setAmount] = useState(currentOnHand.toString());
+  // A found opens at one unit, as picking it does (below).
+  const [amount, setAmount] = useState(initialReason === "found" ? "1" : currentOnHand.toString());
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 

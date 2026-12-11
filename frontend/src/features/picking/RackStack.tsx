@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { Badge, Flex, Icon, Span } from "@chakra-ui/react";
-import { Grid3x3, TriangleAlert } from "lucide-react";
+import { Badge, Flex, Icon } from "@chakra-ui/react";
+import { TriangleAlert } from "lucide-react";
 
-import { useIsMobile } from "../../layouts/shell";
+import { RackPill } from "../inventory/RackPill";
 
 /** One rack to take from, and how many. */
 export interface RackStackEntry {
@@ -25,7 +25,7 @@ export interface RackStackEntry {
 // ON A PHONE THE CODE ALONE (owner: *"di rack tidak pakai nama saat di mobile baik di rack dan detail"*) — the name is
 // left off the pill, which is narrow there, and kept as its title. A JS breakpoint, as every phone arrangement is.
 //
-// Read by the pick page's cards and the warehouse order page's Barang.
+// Read by the pick page's cards and the warehouse order page's Barang; each rack is the shared `RackPill`.
 export function RackStack({
   racks,
   rackNames,
@@ -43,37 +43,22 @@ export function RackStack({
   noRackTestId: string;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
 
   return (
     <Flex gap="1.5" wrap="wrap" align="center">
       {racks.map((entry) => {
         const unplaced = entry.rackId === 0n;
-        const name = unplaced ? "" : (rackNames.get(entry.rackId.toString()) ?? "");
 
         return (
-          <Badge
+          <RackPill
             key={`${entry.rackId}-${entry.rackCode}`}
-            variant="surface"
-            colorPalette={unplaced ? "warning" : "gray"}
-            size="md"
-            rounded="full"
-            px="2.5"
-            gap="1.5"
-            title={name || undefined}
-            data-testid={rackTestId(entry.rackId)}
-            data-rack-code={unplaced ? "" : entry.rackCode}
-            data-quantity={entry.quantity.toString()}
-          >
-            <Icon as={Grid3x3} boxSize="3.5" />
-            <Span fontWeight="bold">{unplaced ? t("picking.table.unplaced") : entry.rackCode}</Span>
-            {name && !isMobile && (
-              <Span fontSize="xs" color="fg.muted">
-                {name}
-              </Span>
-            )}
-            <Span color="fg.muted">×{entry.quantity.toString()}</Span>
-          </Badge>
+            label={unplaced ? t("picking.table.unplaced") : entry.rackCode}
+            rackCode={unplaced ? "" : entry.rackCode}
+            name={unplaced ? "" : (rackNames.get(entry.rackId.toString()) ?? "")}
+            quantity={entry.quantity}
+            warning={unplaced}
+            testId={rackTestId(entry.rackId)}
+          />
         );
       })}
       {(racks.length === 0 || unrecorded > 0) && (
@@ -95,3 +80,4 @@ export function RackStack({
     </Flex>
   );
 }
+

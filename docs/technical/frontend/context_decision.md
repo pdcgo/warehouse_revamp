@@ -21,7 +21,7 @@ when it applies one of these.
 | [a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone) | a chosen radio and the calendar's chosen day are drawn in the main tone, rose — the form's button colour, never the default near-black | [settlement add entry](order_settlement_decision.md#the-add-entry-form-picks-with-chakra-controls) |
 | [chakra-first-whenever-it-has-the-component](#chakra-first-whenever-it-has-the-component) | when Chakra has the component, the screen uses it — its full one, not a native element dressed up | [settlement add entry](order_settlement_decision.md#the-add-entry-form-picks-with-chakra-controls) |
 | [a-money-field-shows-0-until-typed](#a-money-field-shows-0-until-typed) | every money field shows a **0** placeholder until something is typed — the placeholder, never the value | every `CurrencyInput` |
-| [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet — 🔄 on a list with the active-filters line it is Reset, outlined with its icon, in the strip after Filter, there from the start and disabled while nothing narrows ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
+| [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet — 🔄 on a list with the active-filters line it is Reset, outlined with its icon, in the strip after Filter, there from the start and disabled while nothing narrows ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) — 🔄 and on a list with no panel once it is reworked, at the strip's right end ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
 | [a-selected-tab-is-in-the-main-tone](#a-selected-tab-is-in-the-main-tone) | the picked tab's text and underline are rose, on every tab row | [financial accounts](financial_accounts_decision.md#the-accounts-type-is-a-tab-row) |
 | [a-search-select-reopens-whole](#a-search-select-reopens-whole) | a search select searches only what is typed — opened again after a pick, it shows every option | every search select |
 | [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen; 🔄 a switch that is on too | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
@@ -46,7 +46,7 @@ when it applies one of these.
 | [the-workspace-is-the-tab-bars-centre](#the-workspace-is-the-tab-bars-centre) | on a phone the workspace is a round bubble raised out of the tab bar's centre, the team's name under it; the top bar names the screen only | the phone shell |
 | [the-phone-workspace-keeps-its-size](#the-phone-workspace-keeps-its-size) | the phone's workspace drawer is always 75% of the screen, whatever a search leaves in it; a long team name is cut to one line | the phone shell |
 | [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) | every paged list uses `GrowingPager`; a screen still on `Pagination` moves when it is next touched | the supplier page's tabs |
-| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
+| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
 | [every-form-field-shows-an-example](#every-form-field-shows-an-example) | every typed field in a form shows an example as its placeholder — *Contoh: …* | [the account dialogs](financial_accounts_decision.md#an-account-note-is-a-textarea) |
 | [an-action-button-carries-its-icon](#an-action-button-carries-its-icon) | a page's and a row's action buttons carry a leading icon, as a menu item does | the order list's header actions |
 | [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
@@ -67,7 +67,7 @@ when it applies one of these.
 | [a-lists-filters-live-in-the-url](#a-lists-filters-live-in-the-url) | a list's filters, its sort and a tab that narrows it are kept in the URL — a refresh, Back, or a pasted link opens the same narrowed list | every list with filters |
 | [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon) | on a phone a header's actions are their icons; past two they all fold into ⋯ — it REPLACES "every action into ⋯, even one" of [the-phone-header-is-one-row](#the-phone-header-is-one-row) | every phone header |
 | [a-one-type-picker-shows-the-name-alone](#a-one-type-picker-shows-the-name-alone) | a team filter that offers ONE type (warehouses, selling teams) shows its pick as the name alone — no type badge | the supplier screens, the seller's orders |
-| [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) | an × and Hapus Filter fade in as they appear, the phone's Filter count pops when it changes, a chip's pick turns in 120ms — the results never fade — 🔄 Reset, on a list with the active-filters line, does not appear: it is there from the start and turns on ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) | every `FilterBar` |
+| [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) | an × and Hapus Filter fade in as they appear, the phone's Filter count pops when it changes, a chip's pick turns in 120ms — the results never fade — 🔄 Reset, on a list with the active-filters line, does not appear: it is there from the start and turns on ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) — 🔄 nor on a reworked list with no panel ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) | every `FilterBar` |
 | [motion-is-small-quick-and-shared](#motion-is-small-quick-and-shared) | motion is pure CSS from the theme: a page rises and fades in, a swap fades in place, a first load is a skeleton, one tab underline slides, a hover answers in 120ms — and a refresh moves nothing | the supplier screens first |
 | [a-picker-dialog-keeps-its-height](#a-picker-dialog-keeps-its-height) | a picker dialog has a FIXED height — `min(88dvh, 48rem)`, on a desktop and a phone alike — and only its list scrolls | the product picker, then the bundle picker |
 | [a-counted-line-is-three-columns](#a-counted-line-is-three-columns) | a screen that counts line by line gives each line Accept Delivery's frame — what it is · what you type · what it means — in a fixed shape, under a sticky header | Accept Delivery, then the stock count's Count page |
@@ -113,7 +113,7 @@ when it applies one of these.
 | [the-figure-sought-leads-and-each-says-what-it-counts](#the-figure-sought-leads-and-each-says-what-it-counts) | in a detail page's figure strip the figure somebody comes for is the first card, and every card carries a note — what its number counts, up to two lines; its small line one fact | a batch's page, 2026-11-28 |
 | [a-long-section-title-is-one-word-and-a-line](#a-long-section-title-is-one-word-and-a-line) | a section title that runs long becomes ONE word, and what it means a line under it | a batch's page, 2026-11-28 |
 | [a-section-cards-filter-spans-the-card](#a-section-cards-filter-spans-the-card) | a filter INSIDE a section card spans the card; two share the row, the main one wider — never a page's own filter strip | a batch's page, 2026-11-28 |
-| [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) | wherever a rack is listed it is its code, bold, with its NAME under it when it has one — and a search finds it by either | a batch's page, 2026-11-28 |
+| [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) | wherever a rack is listed it is its code, bold, with its NAME under it when it has one — and a search finds it by either — 🔄 a batch's page draws it as the rack's pill, the name beside the code, since [the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills) | a batch's page, 2026-11-28 |
 | [last-opname-is-a-badge](#last-opname-is-a-badge) | a rack's *Opname terakhir* is a badge — the date in green within two weeks, amber past them, *Belum pernah* grey | a batch's page, 2026-11-28 |
 | [a-stock-ledgers-kind-is-a-badge](#a-stock-ledgers-kind-is-a-badge) | in every stock ledger the kind is a badge in its colour — in green, out orange, a move blue, a correction grey — to be seen and told apart | a batch's Riwayat, 2026-11-28 |
 | [a-stock-ledger-filters-by-one-kind](#a-stock-ledger-filters-by-one-kind) | a stock ledger filters by ONE kind, from a search select of the kinds' badges; an optional filter that can be cleared has its × — the date range's too | a batch's Riwayat, 2026-11-28 |
@@ -135,7 +135,7 @@ when it applies one of these.
 | [a-lit-section-nav-item-is-a-left-line-only](#a-lit-section-nav-item-is-a-left-line-only) | the lit item of a page's left section nav is marked by a brand line on its left edge only (with the muted tint and bold) — no box round it; every page with `SectionNav` | owner, 2026-12-02 |
 | [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
 | [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) | a table with no pager under it — every row shown, or its pager stepped aside — has no line under its last row (`ENDS_BARE`) | a batch's tables 2026-11-28; the warehouse order's Barang 2026-12-01 |
-| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone | the pick page and the warehouse order's Barang, 2026-12-01 |
+| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone; 🔄 the batch list's Rak too, its codes with no units ([the-batch-lists-racks-are-pills](batches_decision.md#the-batch-lists-racks-are-pills)), and a batch's Penempatan and Riwayat, the name kept on a phone ([the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills)); the pill is `RackPill` | the pick page and the warehouse order's Barang, 2026-12-01 |
 | [ubah-tag-is-in-every-tagged-lists-row-menu](#ubah-tag-is-in-every-tagged-lists-row-menu) | every list that shows tags puts *Ubah Tag* in its row ⋯, opening a popup (a dialog; a sheet on a phone) with that list's own Tag box — as the custom-shipment lists | owner, as recommended, 2026-12-02 |
 | [a-default-story-fills-the-canvas](#a-default-story-fills-the-canvas) | a page's Default story pins no viewport — it fills Storybook's canvas; the test run draws it at 1200 × 900; a pin is for a story about a width | the print page's Default, 2026-12-02 |
 | [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle) | every dialog opens in the middle of the screen — the theme's default (`placement: "center"`), never a prop on each; a drawer keeps its edge | the print page's Konfirmasi Pesanan, 2026-12-02 |
@@ -154,6 +154,7 @@ when it applies one of these.
 | [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | a selling team's Operasional takes the warehouse's shape — **Produk ▸ · Pemasok ▸ · Toko**, then **Barang Masuk ▸** Restok · Transfer Stok and **Barang Keluar ▸** Pesanan · Draf Pesanan · Kirim Paket; no Inventaris group, no Pesanan group | the selling sidebar and More sheet, 2026-12-05 |
 | [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) | a screen's path starts with its menu group's — `/inbound` (Barang Masuk), `/outbound` (Barang Keluar), `/adjustment` (Penyesuaian & Audit), `/suppliers` (Pemasok), `/inventories` (Inventaris); an order and a product keep their own paths; every old address redirects — 🔄 the orders and a warehouse's Produk follow their groups too since [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | every screen in those groups, both team types, 2026-12-05 |
 | [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects — 🔄 2026-12-05: the return accept page is Retur's, `/inbound/returns/:orderId/accept` ([returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list)) | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
+| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11 — every other list as it is next worked on |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -3929,4 +3930,42 @@ flowchart LR
   N --> I["/inventories — a warehouse's Produk and its reprint"]
   N --> P["/products — a selling team's own Produk group, unchanged"]
   L["old /orders, /warehouse-orders, /order-drafts, /products/reprint-labels"] -->|redirect| N
+```
+
+## a-list-search-fills-the-strip-and-reset-ends-it
+
+> Owner, in chat: on the warehouse order list (2026-12-03), *"search full"*
+> ([the-search-fills-the-strip](warehouse_order_list_decision.md#the-search-fills-the-strip)); on the batch list
+> (2026-12-11), *"filter search full, reset button di kanan sendiri"* — said on a second screen, so it is every list's.
+
+```
+before — the search stops at 24rem; Hapus Filter fades in after the last control while filtering
+[⌕ Cari …          ] [Semua tim ⌄] [Semua kedaluwarsa ⌄] [📅 Tiba ⌄]                    (Hapus Filter)
+
+now — the search takes the rest; Reset ends the strip, there from the start
+[⌕ Cari …                                    ] [Semua tim ⌄] [Semua kedaluwarsa ⌄] [📅 Tiba ⌄] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| the search | `FilterSearch fill` — all the room the strip leaves, no `sm` cap |
+| Reset | the strip's last control, at its right end: outlined red with its icon, disabled while nothing narrows the list, so setting the first filter moves nothing. A strip with a Filter panel already has it (`applied`); one without asks for it with `FilterBar`'s `reset` |
+| page actions | a strip given `actions` ends at them — Reset sits just before |
+| a phone | unchanged — the search fills its row, Reset is at the sheet's foot |
+| applied | the warehouse order list, Retur, the batch list; every other list as it is next worked on — until then its search is capped at `sm` and its red *Hapus Filter* appears only while filtering |
+| pinned by | *Components/Chrome/FilterBar* — *The search fills and Reset ends the strip* · *Pages/Warehouse/Inventories/Batches/List/Filters* — *Search fills · Reset at the right* |
+
+**What it widens** (HARD RULE 11): the *applied* row of
+[the-search-fills-the-strip](warehouse_order_list_decision.md#the-search-fills-the-strip) — *"the warehouse order list only"*
+— its index row carries a 🔄; and the Reset half of
+[clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) and
+[a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes), which named only a list with the active-filters line —
+both rows carry a 🔄. Their sections are append-only and keep their words.
+
+```mermaid
+flowchart LR
+  O["the-search-fills-the-strip — the warehouse order list only"] -->|"2026-12-11, the batch list"| G["every list"]
+  G --> F["the search — FilterSearch fill"]
+  G --> R["Reset — applied, or FilterBar reset"]
+  G --> L["the other lists — as each is next worked on"]
 ```

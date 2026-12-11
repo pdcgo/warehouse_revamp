@@ -1,0 +1,249 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
+
+import { BATCHES_META, loaded } from "./kit";
+
+// BATCH LIST — a row: the SKU copies, the expiry an icon under Tiba, the row lighting up, Habis red and Tersedia
+// green, where it came from as a badge and a way there, and the row opens its batch.
+// The page's stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen);
+// what they share is ./kit.tsx.
+
+const meta = {
+  title: "Pages/Warehouse/Inventories/Batches/List/Rows",
+  ...BATCHES_META,
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+// A badge's palette is the theme's tone: its fg is that tone's fg.
+const toneOf = (badge: HTMLElement) => getComputedStyle(badge).getPropertyValue("--chakra-colors-color-palette-fg");
+const tone = (name: "error" | "success" | "warning" | "blue" | "purple") =>
+  getComputedStyle(document.documentElement).getPropertyValue(`--chakra-colors-${name}-fg`);
+// What a colour resolves to, as the browser writes a background (rgb…) — a probe that is gone again at once.
+const colourOf = (css: string) => {
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = css;
+  document.body.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+};
+
+// THE SKU COPIES (sku-is-copyable) — a click on it reports ✓ or ⚠ and does not open the batch.
+export const SkuCopies: Story = {
+  name: "SKU copies",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sku = canvas.getByTestId("batches-sku-5031");
+
+    await expect(sku).toHaveTextContent("SKU-BERAS-5K");
+    await userEvent.click(sku);
+    await waitFor(() => expect(sku.hasAttribute("data-copied") || sku.hasAttribute("data-copy-failed")).toBe(true));
+    await expect(screen.queryByTestId("location-search")).toBeNull();
+  },
+};
+
+// THE EXPIRY IS AN ICON UNDER TIBA (the-batch-expiry-is-an-icon-under-tiba) — no Kedaluwarsa column; under the
+// arrival, the hourglass where the word was and the day beside it; what it means and how long is left in its tooltip.
+// Quiet while far off, in a badge once it needs looking at — amber within 30 days, red once past; none, nothing.
+export const ExpiryCell: Story = {
+  name: "Expiry · an icon under Tiba",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const arrivedCell = (id: string) => canvas.getByTestId(`batches-row-${id}`).querySelectorAll("td")[3]!;
+
+    // Soon — the icon and the day in an amber badge, in the arrival's own cell; no word, no days left on the row.
+    const soon = canvas.getByTestId("batches-expiry-5031-mark");
+    await expect(arrivedCell("5031")).toContainElement(soon);
+    await expect(soon).toHaveAttribute("data-band", "soon");
+    await expect(soon.querySelector("svg.lucide-hourglass")).not.toBeNull();
+    await expect(soon.querySelector("svg")).toHaveAttribute("aria-label", "Expiring");
+    await expect(soon).toHaveTextContent(/^\d{1,2} \w{3}$/);
+    await expect(soon.classList.contains("chakra-badge")).toBe(true);
+    await expect(toneOf(soon)).toBe(tone("warning"));
+    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^\d{1,2} \w{3}$/);
+    await expect(getComputedStyle(canvas.getByTestId("batches-expiry-5031")).fontSize).toBe("12px");
+    await expect(canvas.queryByTestId("batches-expiry-5031-left")).toBeNull();
+    // What it means on hover — Chakra's tooltip: the word, the full day and how long is left.
+    await userEvent.hover(soon);
+    const hint = await screen.findByTestId("batches-expiry-5031-hint");
+    await waitFor(() => expect(hint).toBeVisible());
+    await expect(hint).toHaveTextContent(/^Expiring .*\d{4} · 20 days left$/);
+    await userEvent.unhover(soon);
+
+    // Past — a red badge.
+    const past = canvas.getByTestId("batches-expiry-3981-mark");
+    await expect(past).toHaveAttribute("data-band", "past");
+    await expect(toneOf(past)).toBe(tone("error"));
+
+    // Later — the icon and the day, quiet, no badge.
+    const later = canvas.getByTestId("batches-expiry-5032-mark");
+    await expect(arrivedCell("5032")).toContainElement(later);
+    await expect(later).toHaveAttribute("data-band", "later");
+    await expect(later.classList.contains("chakra-badge")).toBe(false);
+    await expect(later.querySelector("svg.lucide-hourglass")).not.toBeNull();
+    await expect(later).toHaveTextContent(/2027$/);
+
+    // None — the arrival alone.
+    await expect(canvas.queryByTestId("batches-expiry-5071-mark")).toBeNull();
+
+    // No column of its own.
+    const headers = [...canvas.getByTestId("batches-table").querySelectorAll("th")].map((h) => h.textContent);
+    await expect(headers).not.toContain("Expiring");
+  },
+};
+
+// A PHONE — the block's foot carries the icon and how long is left, no day ("time ago saja"): quiet while far off, a
+// badge in the same tone once it needs looking at; none, nothing.
+export const ExpiryOnAPhone: Story = {
+  name: "Phone · expiry as the days left",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const soon = canvas.getByTestId("batches-expiry-5031-line");
+    await expect(soon.querySelector("svg.lucide-hourglass")).not.toBeNull();
+    await expect(soon).toHaveTextContent(/^20 days left$/);
+    await expect(canvas.getByTestId("batches-expiry-3981-line")).toHaveTextContent(/^expired 3 days ago$/);
+    await expect(canvas.getByTestId("batches-expiry-5032-line")).toHaveTextContent(/^150 days left$/);
+    await expect(canvas.queryByTestId("batches-expiry-5031")).toBeNull();
+    await expect(soon.classList.contains("chakra-badge")).toBe(true);
+    await expect(toneOf(soon)).toBe(tone("warning"));
+    await expect(toneOf(canvas.getByTestId("batches-expiry-3981-line"))).toBe(tone("error"));
+    const later = canvas.getByTestId("batches-expiry-5032-line");
+    await expect(later).toHaveAttribute("data-band", "later");
+    await expect(later.classList.contains("chakra-badge")).toBe(false);
+    await expect(canvas.queryByTestId("batches-expiry-5071-line")).toBeNull();
+    await expect(canvas.queryByTestId("batches-expiry-5031-mark")).toBeNull();
+  },
+};
+
+// A ROW LIGHTS UP UNDER THE POINTER (a-batch-row-lights-up) — every cell in bg.muted. A synthetic pointer sets no CSS
+// :hover, so the story drives it with data-hover, which Chakra's _hover honours.
+export const RowLightsUp: Story = {
+  name: "Row lights up",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const row = canvas.getByTestId("batches-row-5031");
+    const cells = [...row.querySelectorAll("td")];
+    const muted = colourOf("var(--chakra-colors-bg-muted)");
+
+    await expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(muted);
+    row.setAttribute("data-hover", "");
+    await waitFor(() => {
+      for (const cell of cells) expect(getComputedStyle(cell).backgroundColor).toBe(muted);
+    });
+    // Only that row.
+    const other = canvas.getByTestId("batches-row-5032").querySelector("td")!;
+    await expect(getComputedStyle(other).backgroundColor).not.toBe(muted);
+    row.removeAttribute("data-hover");
+  },
+};
+
+// WHETHER ANYTHING IS LEFT (habis-is-red-and-tersedia-green) — every row says it under its ready count: Habis in red at
+// 0, Tersedia in green while units are left. A badge's palette is the theme's tone: its fg is that tone's fg.
+export const HabisRedTersediaGreen: Story = {
+  name: "Depleted red · Available green",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const depleted = canvas.getByTestId("batches-depleted-5071");
+    await expect(depleted).toHaveTextContent(/^Depleted$/);
+    await expect(toneOf(depleted)).toBe(tone("error"));
+    await expect(canvas.queryByTestId("batches-available-5071")).toBeNull();
+
+    for (const id of ["5031", "5032", "9101", "3982", "3981"]) {
+      const available = canvas.getByTestId(`batches-available-${id}`);
+      await expect(available).toHaveTextContent(/^Available$/);
+      await expect(toneOf(available)).toBe(tone("success"));
+      await expect(canvas.queryByTestId(`batches-depleted-${id}`)).toBeNull();
+    }
+  },
+};
+
+// The phone's block carries the same badge beside its number.
+export const HabisRedTersediaGreenOnAPhone: Story = {
+  name: "Phone · depleted red · available green",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(toneOf(canvas.getByTestId("batches-depleted-5071"))).toBe(tone("error"));
+    await expect(toneOf(canvas.getByTestId("batches-available-5031"))).toBe(tone("success"));
+    await expect(canvas.getByTestId("batches-number-5031").parentElement).toContainElement(
+      canvas.getByTestId("batches-available-5031"),
+    );
+  },
+};
+
+// WHERE IT CAME FROM IS A BADGE (the-batch-source-is-a-badge) — under the batch's number, the restock in blue with a
+// truck, a return in purple with the undo arrow: the same words, still the way there (the story below opens them).
+export const SourceIsABadge: Story = {
+  name: "Source is a badge",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const restock = canvas.getByTestId("batches-source-5031");
+    await expect(restock).toHaveTextContent(/^Restock #503$/);
+    await expect(restock.classList.contains("chakra-badge")).toBe(true);
+    await expect(restock).toHaveAttribute("data-kind", "restock");
+    await expect(restock.querySelector("svg")).not.toBeNull();
+    await expect(toneOf(restock)).toBe(tone("blue"));
+    // Under the number, in the batch's own cell.
+    await expect(canvas.getByTestId("batches-number-5031").parentElement).toContainElement(restock);
+
+    const ret = canvas.getByTestId("batches-source-9101");
+    await expect(ret).toHaveTextContent(/^Return · order #106$/);
+    await expect(ret).toHaveAttribute("data-kind", "return");
+    await expect(toneOf(ret)).toBe(tone("purple"));
+    // Two kinds, two looks.
+    await expect(toneOf(ret)).not.toBe(toneOf(restock));
+  },
+};
+
+// WHERE IT CAME FROM, AS A WAY THERE (a-batch-opens-where-it-came-from) — *Restock #503* opens the restock, not the batch;
+// a return names its order (a-returns-batch-opens-its-order), so nothing on the list is marked unbuilt any more.
+export const OpensItsSource: Story = {
+  name: "Opens its source",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("batches-source-9101")).toHaveTextContent(/^Return · order #106$/);
+    await expect(canvas.queryByTestId("not-implemented-returnLink")).toBeNull();
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
+
+    await userEvent.click(canvas.getByTestId("batches-source-5031"));
+    await canvas.findByTestId("at-restock-detail");
+    await expect(screen.queryByTestId("location-search")).toBeNull();
+  },
+};
+
+// A RETURN'S BATCH OPENS ITS ORDER (a-returns-batch-opens-its-order) — *Return · order #106* opens that order's
+// warehouse page, /outbound/warehouse-orders/106/detail (where the return was accepted), not the batch, carrying the list it was opened
+// from — filter and all — so Back returns to it.
+export const OpensAReturnsOrder: Story = {
+  name: "Opens a return's order",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("batches-source-9101"));
+
+    const at = await canvas.findByTestId("at-warehouse-order");
+    await expect(at).toHaveAttribute("data-order-id", "106");
+    await expect(at).toHaveAttribute("data-from", "/inventories/batches");
+    // The batch's own page did not open under it.
+    await expect(screen.queryByTestId("location-search")).toBeNull();
+  },
+};
+
+// A row opens the batch's page.
+export const OpensItsPage: Story = {
+  name: "Opens its page",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("batches-row-5031"));
+    await expect(await screen.findByTestId("location-search")).toBeInTheDocument();
+  },
+};

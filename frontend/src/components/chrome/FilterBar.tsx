@@ -23,7 +23,7 @@ import { useTranslation } from "react-i18next";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 
 export const description =
-  "The strip above a data list: search, then the narrowing pickers, then Clear — with page actions pushed to the right. One layout for every list screen, so the same control is in the same place on all of them. Controls WRAP rather than squeeze: only the search box flexes, each FilterField keeps its width. The search carries a search icon and, once typed in, an × that empties it. Clear is rendered ONLY while something is actually narrowing the list, and fades in when it arrives. On a phone the search stays in the row and every other control moves into a bottom sheet behind a Filter button, full width, whose count pops when it changes. A desktop strip may fold its lesser filters too: wrapped in `FilterMore` they sit behind one Filter button, stacked in a panel — given `onApply`, a draft with Reset and Terapkan on the right of its foot, applied only on Terapkan — and the strip keeps only what is used every visit. Given `applied` — the panel's filters — a small line under the strip names each as a chip with its own ×, and the strip's Clear is Reset: an outlined red button with its icon, there from the start and disabled while nothing narrows the list; on a phone the line scrolls sideways and Reset stays at the sheet's foot. A search given `fill` takes all the room the strip leaves.";
+  "The strip above a data list: search, then the narrowing pickers, then Clear — with page actions pushed to the right. One layout for every list screen, so the same control is in the same place on all of them. Controls WRAP rather than squeeze: only the search box flexes, each FilterField keeps its width. The search carries a search icon and, once typed in, an × that empties it. Clear is rendered ONLY while something is actually narrowing the list, and fades in when it arrives. On a phone the search stays in the row and every other control moves into a bottom sheet behind a Filter button, full width, whose count pops when it changes. A desktop strip may fold its lesser filters too: wrapped in `FilterMore` they sit behind one Filter button, stacked in a panel — given `onApply`, a draft with Reset and Terapkan on the right of its foot, applied only on Terapkan — and the strip keeps only what is used every visit. Given `applied` — the panel's filters — a small line under the strip names each as a chip with its own ×, and the strip's Clear is Reset: an outlined red button with its icon, there from the start and disabled while nothing narrows the list; on a phone the line scrolls sideways and Reset stays at the sheet's foot. A strip with no panel gets the same Reset from `reset`. A search given `fill` takes all the room the strip leaves, so Reset ends the strip at its right.";
 
 /** One filter narrowing the list, as the active-filters line names it (active-filters-are-a-line-of-chips-under-the-strip). */
 export interface AppliedFilter {
@@ -62,6 +62,12 @@ export interface FilterBarProps {
    * Empty, no line. Omitted, the strip keeps its red Clear, as on every list not yet reworked.
    */
   applied?: AppliedFilter[];
+  /**
+   * The strip's Clear as RESET — outlined with its icon, there from the start, disabled while nothing narrows the list —
+   * on a strip with no panel to name (owner, on the batch list: *"reset button di kanan sendiri"*,
+   * a-list-search-fills-the-strip-and-reset-ends-it). `applied` implies it.
+   */
+  reset?: boolean;
   testId?: string;
 }
 
@@ -106,11 +112,14 @@ export function FilterBar({
   count,
   sheetBelow = "md",
   applied,
+  reset = false,
   testId = "filter-bar",
 }: FilterBarProps) {
   const { t } = useTranslation();
   const phone = useBreakpointValue(sheetBelow === "lg" ? { base: true, lg: false } : { base: true, md: false }) ?? false;
   const [open, setOpen] = useState(false);
+  // Clear is Reset on a strip with the active-filters line, or one that asks for it.
+  const asReset = reset || applied !== undefined;
 
   if (phone) {
     // The search is found by TYPE, so a caller writes one set of children for both layouts.
@@ -178,8 +187,8 @@ export function FilterBar({
                 </Drawer.Body>
 
                 <Drawer.Footer>
-                  {onClear && applied && <ResetButton testId={testId} disabled={!active} onClick={onClear} />}
-                  {onClear && !applied && active && (
+                  {onClear && asReset && <ResetButton testId={testId} disabled={!active} onClick={onClear} />}
+                  {onClear && !asReset && active && (
                     <Button
                       variant="ghost"
                       colorPalette="error"
@@ -237,9 +246,10 @@ export function FilterBar({
       {/* It fades in when the first filter is set, rather than jumping into the row (`a-filter-answers-as-it-changes`).
           With `applied`, it is Reset — outlined, red, with its icon — right after the Filter button, never in the
           active-filters line, and there from the start: disabled while nothing narrows the list, so it never moves the strip
-          (active-filters-are-a-line-of-chips-under-the-strip). */}
-      {applied && onClear && <ResetButton testId={testId} disabled={!active} onClick={onClear} />}
-      {!applied && onClear && active && (
+          (active-filters-are-a-line-of-chips-under-the-strip). Given `reset` with no panel, the same Reset ends the strip
+          (a-list-search-fills-the-strip-and-reset-ends-it). */}
+      {asReset && onClear && <ResetButton testId={testId} disabled={!active} onClick={onClear} />}
+      {!asReset && onClear && active && (
         <Button
           variant="ghost"
           colorPalette="error"
