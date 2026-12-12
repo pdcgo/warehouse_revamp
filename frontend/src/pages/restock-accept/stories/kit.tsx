@@ -4,6 +4,7 @@ import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { resetRestockStub } from "../../../../.storybook/restockStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { pickOption } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockAcceptPage } from "../index";
 
@@ -76,10 +77,11 @@ export async function lineOf(canvasElement: HTMLElement, productId: bigint) {
   return within(await canvas.findByTestId(`accept-line-${productId}`, {}, { timeout: 4000 }));
 }
 
-// A controlled field drops characters at machine speed — type with a delay.
+// A controlled field drops characters at machine speed — type with a delay. 20 ms a key, as the other pages' stories:
+// at 40 *Counts the box in* (30 keys) ran 12.6–15.3 s beside a loaded run, past vitest's 15 s cap (#408).
 export async function typeInto(el: HTMLElement, value: string) {
   await userEvent.clear(el);
-  if (value !== "") await userEvent.type(el, value, { delay: 40 });
+  if (value !== "") await userEvent.type(el, value, { delay: 20 });
 }
 
 export async function count(canvasElement: HTMLElement, productId: bigint, received: string, broken?: string) {
@@ -93,10 +95,12 @@ export async function place(canvasElement: HTMLElement, productId: bigint, index
   const line = await lineOf(canvasElement, productId);
   const field = within(line.getByTestId(`accept-placement-${productId}-${index}`));
 
-  await userEvent.click(field.getByTestId("rack-select"));
+  const trigger = field.getByTestId("rack-select");
+  await userEvent.click(trigger);
   const option = await field.findByTestId(`rack-select-option-${placementId}`);
   await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  // The list takes the click once its layer has armed, and hands the focus back to its trigger a frame later (#408).
+  await pickOption(trigger, option);
   await waitFor(() => expect(field.getByTestId("rack-select")).not.toHaveTextContent(/select a placement/i));
 }
 

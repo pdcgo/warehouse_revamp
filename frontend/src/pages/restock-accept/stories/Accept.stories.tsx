@@ -5,6 +5,7 @@ import { restockRequestService } from "../../../../.storybook/restockStub";
 import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
 import { holdUploads, refuseUploads } from "../../../../.storybook/uploadScenario";
 import { RestockProblemType, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import {
   A_01_1,
@@ -66,7 +67,10 @@ export const TheReadyLineNamesWhatIsMissing: Story = {
     await expect(within(detail).getByTestId(`accept-ready-line-missing-detail-line-${RICE.productId}`)).toHaveTextContent(
       "received · Beras Pandan Wangi 5kg",
     );
-    await userEvent.keyboard("{Escape}");
+    // The popover hears the Esc once its layer has armed; an Esc before that leaves it open, and countWhole's rack
+    // pick next was not taken (#408).
+    await escapeFrom(detail);
+    await waitFor(() => expect(detail).not.toBeVisible());
 
     await countWhole(canvasElement, COFFEE.productId, A_01_1);
     await expect(canvas.getByTestId(`accept-ready-line-missing-line-${RICE.productId}`)).toBeVisible();
@@ -134,7 +138,8 @@ export const TheConfirmSaysTheCount: Story = {
     await expect(within(summary).getByTestId("accept-confirm-missing")).toHaveAttribute("data-tone", "warning");
     await expect(within(summary).getByTestId("accept-confirm-charge")).toHaveTextContent("No COD charge paid by the warehouse.");
 
-    await userEvent.keyboard("{Escape}");
+    // The confirm dialog hears the Esc once its layer has armed; an Esc before that leaves it open (#408).
+    await escapeFrom(summary);
     await waitFor(() => expect(screen.queryByTestId("accept-confirm-summary")).toBeNull());
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
   },

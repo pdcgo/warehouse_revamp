@@ -359,7 +359,7 @@ export const OrderUploadsALabel: Story = {
     await expect(system.receiptEdits[0]?.receiptCode).toBeUndefined();
     await expect(system.receiptEdits[0]?.receipt?.documentId).toMatch(/^stub-upload-/);
 
-    // The marks read again, and the order now holds a file: Replace Label.
+    // The marks read again, and the order now holds a file: Replace Receipt.
     await waitFor(() => expect(system.orderAsks).toHaveLength(2), { timeout: 5000 });
     await waitFor(() => expect(canvas.getByTestId("swx-card-receipt")).toHaveAttribute("data-file", "attached"), { timeout: 5000 });
     await expect(canvas.getByTestId("swx-card-receipt")).toHaveTextContent(i18n.t("swx:panel.send.replaceReceipt", { lng: "en" }));

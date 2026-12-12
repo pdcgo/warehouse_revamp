@@ -32,6 +32,18 @@ export async function escapeFrom(el: HTMLElement): Promise<void> {
 }
 
 /**
+ * Esc on a select's open list once the LIST hears it (`escapeFrom` on `inList`, any element inside the list), then waits
+ * until the list has shut and zag has handed the focus back to its `trigger` (a frame later). An Esc pressed before the
+ * list's own layer has armed is not the list's: a dialog under it takes it and closes — New Account's type pills and the
+ * Adjust dialog's amount were then *Unable to find* (#408) — or nothing hears it and the list stays open.
+ */
+export async function escapeList(trigger: HTMLElement, inList: HTMLElement): Promise<void> {
+  await escapeFrom(inList);
+  await waitFor(() => expect(inList).not.toBeVisible(), { timeout: 3000 });
+  await waitFor(() => expect(trigger).toHaveFocus(), { timeout: 3000 });
+}
+
+/**
  * Picks `option` from a select's open list once it takes the click (`layerHears`), then waits until the closed list has
  * handed the focus back to its `trigger` — zag does that a frame later (`focusTriggerEl`), so a field typed into before
  * loses its keys to the trigger (#382).

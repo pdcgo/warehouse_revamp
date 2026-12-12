@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { account, expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiahNumber } from "../../../lib/money";
 import { FinancialAccountsPage } from "../index";
@@ -54,10 +55,12 @@ export async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
+/** Opens a row's ⋯ menu and waits until it hears what comes next — an item's click, Esc (layerHears, #408). */
 export async function openMenu(canvas: ReturnType<typeof within>, id: bigint) {
   await userEvent.click(canvas.getByTestId(`account-actions-${id}`));
   const first = await screen.findAllByRole("menuitem");
   await waitFor(() => expect(first[0]).toBeVisible());
+  await layerHears(first[0]!);
 }
 
 /** The rows on screen, in order, by id. */

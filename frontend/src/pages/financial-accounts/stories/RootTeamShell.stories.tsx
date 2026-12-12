@@ -7,6 +7,7 @@ import { routedPage } from "../../../../.storybook/pageStory";
 import { CURRENT_MONTH, type ExpenseFixture } from "../../../../.storybook/expenseFixtures";
 import { addExpensesForStory, expenseByForStory } from "../../../../.storybook/expenseStub";
 import { accountLogByForStory } from "../../../../.storybook/financialAccountStub";
+import { layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { DesktopLayout } from "../../../layouts/desktop/DesktopLayout";
 import { MobileLayout } from "../../../layouts/mobile/MobileLayout";
@@ -138,10 +139,14 @@ export const DesktopMelatiRecordsIklan: Story = {
   play: async ({ canvasElement }) => {
     await drawn(canvasElement, "expense-row-503", true);
     await userEvent.click(within(canvasElement).getByTestId("open-record-cost"));
-    await userEvent.click(await screen.findByTestId("expense-type-select"));
+    const type = await screen.findByTestId("expense-type-select");
+    // The dialog, then the type list, take a click once their layers have armed — before, the click lands on
+    // `pointer-events: none` (layerHears, pickOption, #408).
+    await layerHears(type);
+    await userEvent.click(type);
     const iklan = await screen.findByTestId("expense-type-select-adsMarketplace");
     await waitFor(() => expect(iklan).toBeVisible());
-    await userEvent.click(iklan);
+    await pickOption(type, iklan);
     const shop = await screen.findByTestId("expense-shop-field");
     await userEvent.click(within(shop).getByRole("combobox"));
     await waitFor(() => expect(within(shop).getByTestId("shop-select-option-21")).toBeVisible(), { timeout: 5000 });

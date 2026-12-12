@@ -128,9 +128,14 @@ test.describe("selling:owner wants to see their drafts", () => {
     const group = page.getByTestId("nav-group-toggle-nav.orders");
     const item = page.getByTestId("nav-group-nav.orders").locator('a[href="/order-drafts"]');
     await expect(item).toHaveCount(1);
-    if (!(await item.isVisible())) await group.click();
-    await item.click();
-    await expect(page).toHaveURL(/\/order-drafts/);
+    // The group opens with an animation, and a click on its item while it is still opening can land before the item is
+    // drawn and go nowhere (gate full run 20261212-150641: clicked 250 ms after the toggle, the URL stayed at /). Open,
+    // click and read the URL as one step, retried — batch_warehouse_wants_to_find_a_batch's shape.
+    await expect(async () => {
+      if (!(await item.isVisible())) await group.click();
+      await item.click();
+      await expect(page).toHaveURL(/\/order-drafts/, { timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(page.getByTestId("team-switcher")).toContainText(`E2E Df Seller ${SUFFIX}`);
     await expect(page.getByTestId("order-drafts-table")).toBeVisible();
 

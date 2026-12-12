@@ -260,9 +260,15 @@ export function OrderDraftsPage() {
         )}
       </Flex>
 
+      {/* Under the title, as the order list keeps its summary — and, like it, controlling nothing. The cards come FIRST,
+          the filter bar after them (owner, 2026-12-12: "change filter group after stat"). */}
+      {!warehouse && !loading && (
+        <DraftSummary total={totalItems} oldest={oldest.data} ready={query.data?.readyCount ?? 0} />
+      )}
+
       {/* THE ORDER LIST'S FILTER BAR (the-drafts-list-searches-and-filters-by-shop) — its search box first, then its shop
-          picker, both reused, never copied. Above the summary as the order list's sits above its statistics: what it
-          narrows is the whole screen, the cards included. A warehouse never has a draft, so it gets no bar. On a phone the
+          picker, both reused, never copied. Below the summary cards (the owner's order, 2026-12-12), right above the rows
+          it narrows; the cards follow it all the same. A warehouse never has a draft, so it gets no bar. On a phone the
           search stays in the row and the shop moves into the bar's sheet behind Filter. */}
       {filterable && (
         <FilterBar active={filterCount > 0} count={filterCount} testId="order-drafts-filters" onClear={clearFilters}>
@@ -285,11 +291,6 @@ export function OrderDraftsPage() {
             />
           </FilterField>
         </FilterBar>
-      )}
-
-      {/* Under the title, as the order list keeps its summary — and, like it, controlling nothing. */}
-      {!warehouse && !loading && (
-        <DraftSummary total={totalItems} oldest={oldest.data} ready={query.data?.readyCount ?? 0} />
       )}
 
       {error && (

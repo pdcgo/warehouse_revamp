@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { escapeList } from "../../../components/chrome/layerStory";
 import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, typeInto } from "./kit";
 
 // RESTOCK ACCEPT — a line's third column: the good units onto placements, adding up to exactly what is good.
@@ -70,9 +71,11 @@ export const GoodUnitsMustBeFullyPlaced: Story = {
     const field = within(line.getByTestId(`accept-placement-${id}-0`));
     await userEvent.click(field.getByTestId("rack-select"));
     // The real options render first, so the unplaced pile's absence is not just the list still loading.
-    await field.findByTestId(`rack-select-option-${A_01_1}`);
+    const real = await field.findByTestId(`rack-select-option-${A_01_1}`);
     await expect(field.queryByTestId("rack-select-option-unplaced")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    // The list hears the Esc once its own layer has armed; an Esc before that leaves it open, and place()'s pick
+    // next was not taken (#408).
+    await escapeList(field.getByTestId("rack-select"), real);
 
     // 6 onto A-01-1 — 4 still to place.
     await place(canvasElement, id, 0, A_01_1);
@@ -88,7 +91,7 @@ export const GoodUnitsMustBeFullyPlaced: Story = {
     const held = await second.findByTestId(`rack-select-option-${A_01_1}`);
     await waitFor(() => expect(held).toBeVisible());
     await expect(held).toHaveAttribute("data-disabled");
-    await userEvent.keyboard("{Escape}");
+    await escapeList(second.getByTestId("rack-select"), held);
     await place(canvasElement, id, 1, B_02_1);
     await typeInto(line.getByTestId(`accept-placement-qty-${id}-1`), "4");
     await waitFor(() => expect(line.getByTestId(`accept-balanced-${id}`)).toBeInTheDocument());

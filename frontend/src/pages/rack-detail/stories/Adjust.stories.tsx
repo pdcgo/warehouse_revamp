@@ -5,6 +5,7 @@ import { productPlacesForStory } from "../../../../.storybook/batchStub";
 import { rackShelf, rackStubScenario } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { inventoryClient } from "../../../api/clients";
+import { escapeFrom, escapeList } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RACK_DETAIL_META, loaded, stock, type } from "./kit";
 
@@ -80,7 +81,8 @@ export const TheOwnerAdjustsFromARow: Story = {
     await waitFor(() => expect(within(root).getByTestId("rack-select-option-41")).toBeVisible());
     await expect(within(root).queryByTestId("rack-select-option-42")).toBeNull();
     await expect(within(root).queryByTestId("rack-select-option-43")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    // The list hears the Esc once its own layer has armed; an Esc before that is the dialog's, which closes (#408).
+    await escapeList(trigger, within(root).getByTestId("rack-select-option-41"));
 
     // A recount opens at what A-01-1 holds: 8 before, 8 counted, unchanged.
     await expect(screen.getByTestId("adjust-amount")).toHaveValue("8");
@@ -105,7 +107,8 @@ export const TheAdminHasItToo: Story = {
       await userEvent.click(await canvas.findByTestId(`rack-row-actions-${productId}`));
       const menu = await screen.findByTestId(`rack-row-menu-${productId}`);
       await expect(within(menu).getByTestId(`rack-action-adjust-${productId}`)).toHaveTextContent("Adjust Stock");
-      await userEvent.keyboard("{Escape}");
+      // The menu hears Esc a frame after it takes the focus; an Esc before that leaves it open (#408).
+      await escapeFrom(menu);
       await waitFor(() => expect(screen.queryByTestId(`rack-row-menu-${productId}`)).toBeNull());
     }
   },

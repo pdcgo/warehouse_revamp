@@ -4,6 +4,7 @@ import { expect, screen, spyOn, userEvent, waitFor } from "storybook/test";
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storybook/heldClock";
 import { financialAccountClient } from "../../../api/clients";
+import { escapeList, layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { FinancialAccountProvider, FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { ACCOUNTS_META, loaded, rp } from "./kit";
 
@@ -91,7 +92,10 @@ export const TheTypeDecidesTheProvider: Story = {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("open-create-account"));
-    await userEvent.click(await screen.findByTestId("account-provider"));
+    const provider = await screen.findByTestId("account-provider");
+    // A click inside the dialog lands once its layer has armed (layerHears).
+    await layerHears(provider);
+    await userEvent.click(provider);
     await waitFor(() => expect(screen.getByTestId("account-provider-option-2")).toBeVisible());
     // A bank account: the banks only, Other bank last.
     await expect(screen.queryByTestId("account-provider-option-5")).toBeNull();
@@ -99,10 +103,12 @@ export const TheTypeDecidesTheProvider: Story = {
     await expect(screen.queryByTestId(`account-provider-option-${FinancialAccountProvider.OTHER_WALLET}`)).toBeNull();
     const banks = screen.getAllByTestId(/^account-provider-option-/).map((o) => o.textContent?.trim());
     await expect(banks).toEqual(["BCA", "BNI", "Jago", "Other bank"]);
-    await userEvent.keyboard("{Escape}");
+    // The list hears the Esc once its own layer has armed; an Esc before that is the dialog's, which closes with the
+    // type pills in it (escapeList, #408).
+    await escapeList(provider, screen.getByTestId("account-provider-option-2"));
 
     // A digital wallet keeps its picker, ShopeePay already picked — Other wallet after it.
-    await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.WALLET}`));
+    await userEvent.click(await screen.findByTestId(`account-type-${FinancialAccountType.WALLET}`));
     await waitFor(() => expect(screen.getByTestId("account-provider")).toHaveTextContent("ShopeePay"));
     await userEvent.click(screen.getByTestId("account-provider"));
     await waitFor(() =>
@@ -111,16 +117,17 @@ export const TheTypeDecidesTheProvider: Story = {
     await expect(screen.queryByTestId(`account-provider-option-${FinancialAccountProvider.OTHER_BANK}`)).toBeNull();
     const wallets = screen.getAllByTestId(/^account-provider-option-/).map((o) => o.textContent?.trim());
     await expect(wallets).toEqual(["ShopeePay", "Other wallet"]);
-    await userEvent.keyboard("{Escape}");
+    const otherWallet = screen.getByTestId(`account-provider-option-${FinancialAccountProvider.OTHER_WALLET}`);
+    await escapeList(screen.getByTestId("account-provider"), otherWallet);
 
     // Kas and Lainnya set their own provider — no field (kas-and-lainnya-ask-no-provider).
-    await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.CASH}`));
+    await userEvent.click(await screen.findByTestId(`account-type-${FinancialAccountType.CASH}`));
     await waitFor(() => expect(screen.queryByTestId("account-provider")).toBeNull());
     await expect(screen.queryByTestId("account-number")).toBeNull();
 
-    await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.UNKNOWN}`));
+    await userEvent.click(await screen.findByTestId(`account-type-${FinancialAccountType.UNKNOWN}`));
     await expect(screen.queryByTestId("account-provider")).toBeNull();
-    await expect(screen.getByTestId("account-number")).toBeVisible();
+    await waitFor(() => expect(screen.getByTestId("account-number")).toBeVisible());
     // No warning: the server opens a Lainnya account now.
     await expect(screen.queryByLabelText(/Not implemented/)).toBeNull();
   },
@@ -163,11 +170,15 @@ export const ARecordedNumberIsRefused: Story = {
     await userEvent.click(canvas.getByTestId("open-create-account"));
     const name = await screen.findByTestId("account-name");
     await waitFor(() => expect(name).toBeVisible());
+    await layerHears(name);
     await userEvent.type(name, "Jago Baru", { delay: 20 });
-    await userEvent.click(screen.getByTestId("account-provider"));
+    const provider = screen.getByTestId("account-provider");
+    await userEvent.click(provider);
     const jago = await screen.findByTestId("account-provider-option-4");
     await waitFor(() => expect(jago).toBeVisible());
-    await userEvent.click(jago);
+    // The list takes the click once its layer has armed, and hands the focus back to its trigger a frame after the
+    // pick: the number is typed only then, or its keys go to the trigger (pickOption, #408).
+    await pickOption(provider, jago);
     // Jago Kenanga's number — Toko Kenanga's account, not this team's.
     await userEvent.type(screen.getByTestId("account-number"), "1029384756", { delay: 20 });
     await userEvent.click(screen.getByTestId("account-form-save"));
@@ -193,10 +204,13 @@ export const ABankOutsideTheListIsAnOtherBank: Story = {
       await waitFor(() => expect(name).toBeVisible());
       await expect(name).toHaveAttribute("placeholder", "e.g. BCA Operasional");
 
-      await userEvent.click(screen.getByTestId("account-provider"));
+      const provider = screen.getByTestId("account-provider");
+      await layerHears(provider);
+      await userEvent.click(provider);
       const other = await screen.findByTestId(`account-provider-option-${FinancialAccountProvider.OTHER_BANK}`);
       await waitFor(() => expect(other).toBeVisible());
-      await userEvent.click(other);
+      // The name and number are typed once the picked list has handed the focus back (pickOption, #408).
+      await pickOption(provider, other);
       await waitFor(() => expect(screen.getByTestId("account-provider")).toHaveTextContent("Other bank"));
       await expect(name).toHaveAttribute("placeholder", "e.g. Mandiri Operasional");
 
@@ -236,13 +250,16 @@ export const AWalletOutsideTheListIsAnOtherWallet: Story = {
       await userEvent.click(canvas.getByTestId("open-create-account"));
       const name = await screen.findByTestId("account-name");
       await waitFor(() => expect(name).toBeVisible());
+      await layerHears(name);
       await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.WALLET}`));
       await waitFor(() => expect(screen.getByTestId("account-provider")).toHaveTextContent("ShopeePay"));
 
-      await userEvent.click(screen.getByTestId("account-provider"));
+      const provider = screen.getByTestId("account-provider");
+      await userEvent.click(provider);
       const other = await screen.findByTestId(`account-provider-option-${FinancialAccountProvider.OTHER_WALLET}`);
       await waitFor(() => expect(other).toBeVisible());
-      await userEvent.click(other);
+      // The name and number are typed once the picked list has handed the focus back (pickOption, #408).
+      await pickOption(provider, other);
       await waitFor(() => expect(screen.getByTestId("account-provider")).toHaveTextContent("Other wallet"));
       await expect(name).toHaveAttribute("placeholder", "e.g. GoPay Operasional");
 
