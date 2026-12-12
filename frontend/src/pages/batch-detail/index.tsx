@@ -27,6 +27,7 @@ import { isExpiringSoon } from "../../lib/expiry";
 import { formatRupiah } from "../../lib/money";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { MovementTable } from "../../features/inventory/MovementTable";
+import { RackPill } from "../../features/inventory/RackPill";
 import { BatchSource } from "../../features/inventory/BatchSource";
 import { ExpiryCell } from "../../features/inventory/ExpiryCell";
 import { useBatchDetail, useBatchHistory, useBatchPlacements } from "../../features/inventory/queries";
@@ -590,16 +591,15 @@ export function BatchDetailPage() {
             <Table.Body>
               {filteredShelves.map((s) => (
                 <Table.Row key={s.rackId.toString()} data-testid={`batch-detail-shelf-${s.rackId}`}>
-                  {/* The code painted on the shelf, its name under it — one rack, read twice. */}
+                  {/* A RACK IS A PILL (owner: *"rak badge"*, then *"iya sekalian"*, the-batch-pages-racks-are-pills) — the code
+                      painted on the shelf and its name beside it, on a phone too (a-placement-names-its-rack). */}
                   <Table.Cell data-testid={`batch-detail-shelf-place-${s.rackId}`}>
-                    <Stack gap="0">
-                      <Span fontWeight="bold">{placeLabel(s.rackId)}</Span>
-                      {placeName(s.rackId) && (
-                        <Span fontSize="xs" color="fg.muted" data-testid={`batch-detail-shelf-name-${s.rackId}`}>
-                          {placeName(s.rackId)}
-                        </Span>
-                      )}
-                    </Stack>
+                    <RackPill
+                      label={placeLabel(s.rackId)}
+                      name={placeName(s.rackId)}
+                      keepName
+                      testId={`batch-detail-shelf-rack-${s.rackId}`}
+                    />
                   </Table.Cell>
                   <Table.Cell textAlign="end">{s.qty.toString()}</Table.Cell>
                   <Table.Cell>
@@ -730,8 +730,10 @@ export function BatchDetailPage() {
           columns={["place"]}
           rackLabel={placeLabel}
           // The rack's name under its code, as Penempatan's (owner: *"tempatnya pakai nama"*); the kind a badge in its
-          // colour (owner: *"kegiatan pakai badge"*, a-movement-kind-is-a-badge).
+          // colour (owner: *"kegiatan pakai badge"*, a-movement-kind-is-a-badge). The rack a pill, its name in it, as
+          // Penempatan's (owner: *"iya sekalian"*, the-batch-pages-racks-are-pills).
           rackName={placeName}
+          rackPill
           kindBadge
           // With no pager under it, no line under its last row (the-batch-page-hides-a-pager-that-fits).
           endsBare={historyPagerAside}

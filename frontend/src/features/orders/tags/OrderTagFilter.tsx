@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Combobox, Flex, Tag, useComboboxContext, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
+import { ComboboxTextOnFill } from "../../../components/pickers/ComboboxTextOnFill";
 import { searchOnlyWhatIsTyped } from "../../../lib/comboboxSearch";
 import { RestockTagChip } from "../../restock/RestockTagChips";
 import type { OrderTag } from "./orderTags";
@@ -39,7 +40,10 @@ export function OrderTagFilter({
     },
   });
 
-  // Flips once the list is in the collection, so picks restored from the URL show their names (ShipmentChannelSelect's fix).
+  // Flips once the list is in the collection; the picks' selection is then read again from it IN PLACE (ComboboxTextOnFill,
+  // below). NEVER a remount (#398, as the search pickers since #388 and #394): a `key` (seeding → ready) drew the field
+  // afresh right after EVERY mount and threw away a focus already on it. The chips of picks restored from the URL are
+  // drawn from `tags` (Picks), so they show once the list lands.
   const [seeded, setSeeded] = useState(false);
 
   useEffect(() => {
@@ -49,7 +53,6 @@ export function OrderTagFilter({
 
   return (
     <Combobox.Root
-      key={seeded ? "ready" : "seeding"}
       multiple
       selectionBehavior="clear"
       closeOnSelect={false}
@@ -60,6 +63,7 @@ export function OrderTagFilter({
       {...searchOnlyWhatIsTyped(filter)}
       data-testid="order-tag-filter-select"
     >
+      <ComboboxTextOnFill filled={seeded ? "ready" : null} />
       <Combobox.Control
         display="flex"
         alignItems="center"

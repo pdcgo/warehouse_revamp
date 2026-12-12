@@ -25,7 +25,7 @@ import { PickQueuePage } from "../index";
 
 const routes = [
   {
-    path: "/outbound/warehouse-orders",
+    path: "/warehouse-orders",
     element: (
       <>
         <PickQueuePage />
@@ -34,14 +34,14 @@ const routes = [
     ),
   },
   // A row opens the order's own page (the-warehouse-order-has-its-own-page).
-  { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+  { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
 ];
 
-const AtAll = routedPage(routes, "/outbound/warehouse-orders?step=all");
-const AtVip = routedPage(routes, `/outbound/warehouse-orders?step=all&tag=${TAG.vip}`);
+const AtAll = routedPage(routes, "/warehouse-orders?step=all");
+const AtVip = routedPage(routes, `/warehouse-orders?step=all&tag=${TAG.vip}`);
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/TagEdit",
+  title: "Pages/Warehouse/Orders/List/TagEdit",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(11n),
@@ -197,7 +197,7 @@ export const AMonitorHasNoEditTags: Story = {
 };
 
 /**
- * THE ORDER'S PAGE OPENS WITH THE ROW'S NEW TAG — 102's page (/outbound/warehouse-orders/:id/detail, which reads the pick page's
+ * THE ORDER'S PAGE OPENS WITH THE ROW'S NEW TAG — 102's page (/warehouse-orders/:id/detail, which reads the pick page's
  * query) was opened before (its answer cached); back on the list, VIP goes on from the row; opened again, the page's Tag
  * section shows it while the page's own re-read is still out.
  */

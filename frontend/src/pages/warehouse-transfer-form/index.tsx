@@ -78,7 +78,7 @@ export function WarehouseTransferFormPage() {
   });
   const availableOf = (id: bigint) => availability.data?.get(id.toString());
 
-  const back = () => navigate(TRANSFER_PATH.incoming);
+  const back = () => navigate(TRANSFER_PATH);
 
   // Stock is held per building: a different A makes every line a different question, so the lines start over.
   function changeFrom(id: bigint) {
@@ -133,7 +133,7 @@ export function WarehouseTransferFormPage() {
         financeAccountId: costValue > 0 ? accountId : 0n,
       });
       toaster.create({ type: "success", title: t("warehouseTransfer.toast.created") });
-      navigate(`${TRANSFER_PATH.incoming}/${res.transfer?.id ?? ""}`);
+      navigate(`${TRANSFER_PATH}/${res.transfer?.id ?? ""}`);
     } catch (err) {
       toaster.create({ type: "error", title: t("warehouseTransfer.toast.createFailed"), description: rpcError(err) });
     }

@@ -26,7 +26,7 @@ import { BERAS, type Canvas, FORM_META, loaded, pickProducts } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/Helpers",
+  title: "Pages/Selling/Inventories/Restock/Form/Helpers",
   ...FORM_META,
   // What a return to the tab re-reads is the point here — so the app's own focus rule, not TanStack's default.
   decorators: [withTheAppsFocusRule],
@@ -119,7 +119,7 @@ export const NoSupplierAnywhereLinksToCreateSupplier: Story = {
     });
     await expect(dialog.getByTestId(`${ALL}-tab-mine`)).toHaveAttribute("aria-selected", "true");
     const link = dialog.getByTestId(`${ALL}-create-supplier`);
-    await expectANewTabLink(link, "/suppliers");
+    await expectANewTabLink(link, "/inventories/suppliers");
     await expect(link).toHaveAccessibleName("Create Supplier, opens in a new tab");
     await expect(dialog.getByTestId(`${ALL}-create-supplier-help`)).toHaveTextContent("listed here when you come back");
 
@@ -143,7 +143,7 @@ export const CsGetsTheCreateSupplierLinkToo: Story = {
     const dialog = await openAllSupplier(canvas);
 
     const link = await dialog.findByTestId(`${ALL}-create-supplier`, {}, { timeout: 4000 });
-    await expectANewTabLink(link, "/suppliers");
+    await expectANewTabLink(link, "/inventories/suppliers");
   },
 };
 
@@ -169,7 +169,7 @@ export const OtherTeamsSuppliersNoHelper: Story = {
     await waitFor(() => expect(dialog.getByTestId(`${ALL}-empty`)).toHaveTextContent("Your team has no supplier yet."), {
       timeout: 4000,
     });
-    await expectANewTabLink(dialog.getByTestId(`${ALL}-create-supplier`), "/suppliers");
+    await expectANewTabLink(dialog.getByTestId(`${ALL}-create-supplier`), "/inventories/suppliers");
   },
 };
 

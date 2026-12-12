@@ -503,7 +503,7 @@ test.describe(`warehouse:all wants to see a batch (${C10})`, () => {
 
         // It is a way there: *From* opens that restock's page.
         await from.click();
-        await expect.soft(page).toHaveURL(new RegExp(`/inbound/restock/${ground.g10Restock}$`));
+        await expect.soft(page).toHaveURL(new RegExp(`/inventories/restock/${ground.g10Restock}$`));
       });
     });
   }
@@ -548,10 +548,10 @@ test.describe(`warehouse:all wants to see a batch (${C12})`, () => {
         expect.soft(detail.batch?.origin).toBe("BATCH_ORIGIN_RETURN");
         expect.soft(n(detail.batch?.returnOrderId)).toBe(ground.g12Order);
 
-        // It is a way there: *From* opens the order's own warehouse page (#252: /outbound/warehouse-orders/<id>/detail — the bare
-        // /outbound/warehouse-orders/<id> is the pick page since #238), where the return was accepted.
+        // It is a way there: *From* opens the order's own warehouse page (#252: /warehouse-orders/<id>/detail — the bare
+        // /warehouse-orders/<id> is the pick page since #238), where the return was accepted.
         await from.click();
-        await expect.soft(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${ground.g12Order}/detail$`));
+        await expect.soft(page).toHaveURL(new RegExp(`/warehouse-orders/${ground.g12Order}/detail$`));
         await expect.soft(page.getByTestId("warehouse-order-page")).toBeVisible({ timeout: 15_000 });
       });
 

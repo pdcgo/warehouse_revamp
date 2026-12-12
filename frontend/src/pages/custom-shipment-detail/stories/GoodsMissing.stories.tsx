@@ -19,15 +19,15 @@ import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 // Batalkan in the header (a-custom-shipment-is-cancelled-only-while-requested) — the team decides; its cancel is the
 // one write, and after it the notice goes while the trail keeps the note.
 
-const At801 = sellingAt("/outbound/custom-shipments/801");
-const At803 = sellingAt("/outbound/custom-shipments/803");
-const At804 = sellingAt("/outbound/custom-shipments/804");
+const At801 = sellingAt("/inventories/custom-shipments/801");
+const At803 = sellingAt("/inventories/custom-shipments/803");
+const At804 = sellingAt("/inventories/custom-shipments/804");
 
 // The notes the meta seeds, by parcel — filled in before every story.
 let seeded: Record<string, bigint> = {};
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/Detail/GoodsMissing",
+  title: "Pages/Selling/Inventories/Custom Shipments/Detail/GoodsMissing",
   component: At801,
   ...SELLING_META,
   beforeEach: () => {

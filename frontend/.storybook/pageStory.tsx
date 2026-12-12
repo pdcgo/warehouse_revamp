@@ -42,7 +42,7 @@ export function asTeam(teamId: bigint) {
  * Build a page's own router, ONCE, at module scope:
  *
  * ```ts
- * const Routed = routedPage([{ path: "/outbound/orders", element: <OrdersPage /> }, marker("/outbound/orders/:id", "at-order")], "/outbound/orders")
+ * const Routed = routedPage([{ path: "/orders", element: <OrdersPage /> }, marker("/orders/:id", "at-order")], "/orders")
  * ```
  *
  * Storybook calls `render` on every re-render, so a router built inline would be a fresh one each
@@ -68,7 +68,7 @@ export function routedPage(routes: RouteObject[], initialEntry: StoryEntry) {
 }
 
 /**
- * A destination, stubbed as a marker: `marker("/outbound/orders/:orderId", "at-order-detail")`.
+ * A destination, stubbed as a marker: `marker("/orders/:orderId", "at-order-detail")`.
  *
  * A story asserts it ARRIVED. Mounting the real destination page instead would make this a test of
  * THAT page's queries — and a failure there would be reported against this screen.

@@ -15,7 +15,7 @@ import { AtReturn101, WAREHOUSE_ORDER_DETAIL_META, loaded, withReturnRows } from
 //   Gudang Cabang  the return warehouse, never shipped it — Terima Retur, opening the accept page
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/Detail/Accept",
+  title: "Pages/Warehouse/Inventories/Returns/Detail/Accept",
   ...WAREHOUSE_ORDER_DETAIL_META,
   component: AtReturn101,
 } satisfies Meta;

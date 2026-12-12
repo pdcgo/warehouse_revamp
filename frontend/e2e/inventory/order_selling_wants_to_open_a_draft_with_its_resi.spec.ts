@@ -162,19 +162,19 @@ test.describe("regression: a draft carries its resi and pre-fills its address le
   const level = (page: Page, name: string) => page.getByTestId(`address-${name}`).getByRole("combobox");
 
   async function openForm(page: Page, draftId: string) {
-    await page.goto(`/outbound/orders/new?draft=${draftId}`);
+    await page.goto(`/orders/new?draft=${draftId}`);
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await expect(page.getByTestId("order-external-ref-id")).not.toHaveValue("", { timeout: 15_000 });
   }
 
   test("selling:owner opens a shipped Shopee draft — its resi in the Resi field, its kode pos picks the desa", async ({ page }) => {
     await signIn(page);
-    await page.goto("/outbound/order-drafts");
+    await page.goto("/order-drafts");
     await expect(page.getByTestId("team-switcher")).toContainText(SELLER);
     const row = page.getByTestId(`draft-row-${ground.draftA}`);
     await expect(row).toContainText(REF_A);
     await row.getByTestId(/^draft-updated-/).click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?draft=${ground.draftA}$`));
+    await expect(page).toHaveURL(new RegExp(`/orders/new\\?draft=${ground.draftA}$`));
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await expect(page.getByTestId("order-external-ref-id")).toHaveValue(REF_A);
 
@@ -267,7 +267,7 @@ test.describe("regression: a draft carries its resi and pre-fills its address le
     page,
   }) => {
     await signIn(page);
-    await page.goto("/outbound/order-drafts");
+    await page.goto("/order-drafts");
     await expect(page.getByTestId("team-switcher")).toContainText(SELLER);
     await expect(page.getByTestId(`draft-row-${ground.draftA}`)).toContainText(REF_A, { timeout: 15_000 });
 
@@ -312,14 +312,14 @@ test.describe("regression: a draft carries its resi and pre-fills its address le
         .poll(() => resi.evaluate((el) => el.hasAttribute("data-copied") || el.hasAttribute("data-copy-failed")))
         .toBe(true);
       await page.waitForTimeout(500);
-      expect(new URL(page.url()).pathname, "copying did not open the draft").toBe("/outbound/order-drafts");
+      expect(new URL(page.url()).pathname, "copying did not open the draft").toBe("/order-drafts");
     });
 
     await test.step("regression: the ↗ opens the courier's page in a new tab and leaves the list where it was (#304)", async () => {
       const [tab] = await Promise.all([page.context().waitForEvent("page"), cellD.getByTestId("order-receipt-track").click()]);
       await tab.close();
       await page.waitForTimeout(500);
-      expect(new URL(page.url()).pathname, "the ↗ did not open the draft").toBe("/outbound/order-drafts");
+      expect(new URL(page.url()).pathname, "the ↗ did not open the draft").toBe("/order-drafts");
     });
   });
 });

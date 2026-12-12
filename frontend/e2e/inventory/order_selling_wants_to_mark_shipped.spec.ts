@@ -185,7 +185,7 @@ async function orderOf(page: Page, orderId: string, teamId = ground.team): Promi
 // The seller's Orders on one status tab, narrowed by the order's Order ID — the list has drawn its answer (rows or the
 // empty state) once this returns.
 async function openOrdersTab(page: Page, status: "shipping" | "shipped", ref: string) {
-  await page.goto(`/outbound/orders?status=${status}&q=${ref}`);
+  await page.goto(`/orders?status=${status}&q=${ref}`);
   await expect(page.getByTestId(`orders-tab-${status}`)).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
@@ -362,7 +362,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     });
 
     await test.step("then: shipped recorded in order timeline", async () => {
-      await page.goto(`/outbound/orders/${orderId}`);
+      await page.goto(`/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       const step = page.getByTestId("section-timeline").getByTestId("order-timeline-shipped");
       await expect.soft(step).toHaveCount(1);
@@ -378,7 +378,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     const wh = await crewPage(browser);
     try {
       await test.step("then: warehouse sees order shipped", async () => {
-        await wh.goto(`/outbound/orders/${orderId}`);
+        await wh.goto(`/orders/${orderId}`);
         const detail = wh.getByTestId("order-detail-page");
         await expect(detail).toBeVisible({ timeout: 15_000 });
         await expect.soft(detail.getByTestId("order-status-7").first()).toBeVisible();
@@ -388,7 +388,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
         await expect.soft(wh.getByTestId("order-timeline-shipped-by")).toContainText(userOf(OWNER.key));
 
         // Its Orders: no longer on Sudah diserahkan; on Semua, with the Shipped badge.
-        await wh.goto(`/outbound/warehouse-orders?step=handover&q=${ref}`);
+        await wh.goto(`/warehouse-orders?step=handover&q=${ref}`);
         await expect(wh.getByTestId("pick-tab-handover")).toHaveAttribute("aria-selected", "true");
         await expect(wh.getByTestId("pick-queue-table")).toBeVisible({ timeout: 15_000 });
         await expect.soft(wh.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
@@ -409,7 +409,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     await test.step("then: parcel tracking shown on order", async () => {
       // NOW a link to the courier's own page for this parcel (an-orders-resi-links-to-the-couriers-tracking-page): ↗
       // beside the resi in the Info reference and in Pengiriman's leg, opening in a new tab.
-      await page.goto(`/outbound/orders/${orderId}`);
+      await page.goto(`/orders/${orderId}`);
       await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipped", { timeout: 15_000 });
       const href = trackOf(resiOf(OWNER.key));
       await expect.soft(page.getByTestId("order-reference-receipt")).toContainText(resiOf(OWNER.key));
@@ -434,7 +434,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     });
 
     await test.step("then: order can be completed", async () => {
-      await page.goto(`/outbound/orders/${orderId}`);
+      await page.goto(`/orders/${orderId}`);
       await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipped", { timeout: 15_000 });
       const complete = page.getByTestId("order-action-complete");
       await expect(complete).toBeVisible();
@@ -487,7 +487,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
 
     // Still the list — the button never opened the order.
     await page.waitForTimeout(500);
-    expect.soft(new URL(page.url()).pathname, "the step button did not open the order").toBe("/outbound/orders");
+    expect.soft(new URL(page.url()).pathname, "the step button did not open the order").toBe("/orders");
     await expect.soft(page.getByTestId("order-detail-page")).toHaveCount(0);
     expect((await orderOf(page, orderId)).status).toBe("ORDER_STATUS_SHIPPED");
 

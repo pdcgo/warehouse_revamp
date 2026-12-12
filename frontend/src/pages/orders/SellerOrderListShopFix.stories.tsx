@@ -37,7 +37,7 @@ const CANCELLED_ROW = 107n;
 
 const routes = [
   {
-    path: "/outbound/orders",
+    path: "/orders",
     element: (
       <>
         <OrdersPage />
@@ -45,13 +45,13 @@ const routes = [
       </>
     ),
   },
-  marker("/outbound/orders/:orderId", "at-order-detail"),
+  marker("/orders/:orderId", "at-order-detail"),
 ];
 
-const Routed = routedPage(routes, "/outbound/orders");
+const Routed = routedPage(routes, "/orders");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/ShopFix",
+  title: "Pages/Selling/Orders/List/ShopFix",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

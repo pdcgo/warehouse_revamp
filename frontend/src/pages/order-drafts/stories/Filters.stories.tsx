@@ -38,7 +38,7 @@ const at = (entry: StoryEntry) =>
   routedPage(
     [
       {
-        path: "/outbound/order-drafts",
+        path: "/order-drafts",
         element: (
           <>
             <OrderDraftsPage />
@@ -46,15 +46,15 @@ const at = (entry: StoryEntry) =>
           </>
         ),
       },
-      { path: "/outbound/orders/new", element: <Text data-testid="at-order-form">order form</Text> },
+      { path: "/orders/new", element: <Text data-testid="at-order-form">order form</Text> },
     ],
     entry,
   );
 
-const AtTheList = at("/outbound/order-drafts");
+const AtTheList = at("/order-drafts");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Order Drafts/Filters",
+  title: "Pages/Selling/Orders/Drafts/Filters",
   component: OrderDraftsPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: asTeam(SELLER.id),
@@ -222,7 +222,7 @@ export const AShopNarrowsTheList: Story = {
   },
 };
 
-const AtANarrowedAddress = at({ pathname: "/outbound/order-drafts", search: "?q=mel-9002&shop=22" });
+const AtANarrowedAddress = at({ pathname: "/order-drafts", search: "?q=mel-9002&shop=22" });
 
 /** A REFRESH, OR BACK FROM A DRAFT, OPENS THE SAME NARROWED LIST — both controls are read from the address. */
 export const TheAddressOpensNarrowed: Story = {
@@ -348,7 +348,7 @@ export const TheSummaryFollowsTheFilters: Story = {
 
 // ── Who gets the bar, and the phone ─────────────────────────────────────────────────────────────
 
-const WarehouseAtANarrowedAddress = at({ pathname: "/outbound/order-drafts", search: "?q=MEL&shop=22" });
+const WarehouseAtANarrowedAddress = at({ pathname: "/order-drafts", search: "?q=MEL&shop=22" });
 
 /**
  * A WAREHOUSE GETS NO BAR — it never has a draft, and already gets no summary. Nor may an address it was handed narrow

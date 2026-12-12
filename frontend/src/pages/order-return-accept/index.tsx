@@ -80,7 +80,7 @@ export const description =
 // A PAGE, DRAWN AS ACCEPT DELIVERY IS (owner: *"buat mirip dengan restock accept"*, the-return-accept-is-accept-deliverys):
 // the lines on the left, the order's info and the courier's ask on the right from `xl`; Back its icon alone; how far the
 // crew has got as Accept Delivery's pcs and ready line; the confirm says the count. At
-// `/inbound/returns/:orderId/accept` (the-return-accept-page-is-accepted) — Retur's, since the returns are handled there
+// `/inventories/returns/:orderId/accept` (the-return-accept-page-is-accepted) — Retur's, since the returns are handled there
 // (returns-are-handled-by-retur-not-the-order-list). Retur's rows and its Terima Retur open it, and the warehouse order's
 // own page (features/orders/returnAccept.ts).
 //
@@ -160,7 +160,7 @@ export function OrderReturnAcceptPage() {
   // Back to the screen that opened the page (Retur — its rows and its Receive a Return —, the order's page) — else the order's page,
   // which is its detail now that the pick page is a walk of products (the-pick-page-takes-any-number-of-orders).
   const from = (location.state as ReturnAcceptEntryState | null)?.from;
-  const orderPage = `/outbound/warehouse-orders/${rawId ?? ""}/detail`;
+  const orderPage = `/warehouse-orders/${rawId ?? ""}/detail`;
   const goBack = () => navigate(from ?? orderPage);
   const openOrder = () => navigate(orderPage);
 

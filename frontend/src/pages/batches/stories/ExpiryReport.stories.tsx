@@ -2,18 +2,19 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
 import { expect, waitFor, within } from "storybook/test";
 
-import { productPlacesForStory } from "../../../.storybook/batchStub";
-import { LocationProbe, asTeam, besideTheOpenSidebar, routedPage } from "../../../.storybook/pageStory";
-import { asRole } from "../../../.storybook/sessionScenario";
-import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
-import { BatchesPage } from "./index";
+import { productPlacesForStory } from "../../../../.storybook/batchStub";
+import { LocationProbe, asTeam, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
+import { asRole } from "../../../../.storybook/sessionScenario";
+import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { BatchesPage } from "../index";
 
 // THE EXPIRY REPORT IS THE BATCH LIST (owner: *"A"*, the-expiry-report-is-the-batch-list; accepted as shown,
 // the-expiry-prototypes-are-accepted): no new screen. The crew filters the Batch list *Kedaluwarsa ≤ 30 hari* and each
 // row names the racks its PRODUCT sits on in this warehouse — where the product is now (product_placements: a rack
 // counts per product, never per batch), carried by the list's own read (`StockBatch.rack_codes`). A desktop row's last
-// column, *Rak*: its first two racks and how many more (all on its hover); a phone's block a line naming every rack. A
-// batch with nothing left (Habis) names none — there is nothing of it to find.
+// column, *Rak*: its first two racks and how many more (all on its hover); a phone's block a line naming every rack. Each
+// rack is a pill, the pick page's (the-batch-lists-racks-are-pills). A batch with nothing left (Habis) names none — there
+// is nothing of it to find.
 //
 // Gudang Pusat (11), where the products sit as this story sets it (batchStub `productPlacesForStory`):
 //
@@ -43,7 +44,7 @@ const PLACES_NOW = {
 const routes = [
   { path: "/inventories/batches", element: <BatchesPage /> },
   { path: "/inventories/batches/:batchId", element: <LocationProbe /> },
-  { path: "/inbound/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
+  { path: "/inventories/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
 ];
 // Built ONCE, at module scope (pageStory.tsx): the whole list, and the list opened on Kedaluwarsa ≤ 30 hari (`expiry=1`).
 const All = routedPage(routes, "/inventories/batches");
@@ -74,6 +75,11 @@ async function loaded(canvasElement: HTMLElement, firstRow = "batches-row-5031")
   return canvas;
 }
 
+/** The racks a cell names, in order — one pill each (the-batch-lists-racks-are-pills). */
+function pillCodes(cell: HTMLElement) {
+  return [...cell.querySelectorAll<HTMLElement>("[data-rack-code]")].map((pill) => pill.dataset.rackCode);
+}
+
 /** The three expiring batches — the soon two and the expired one; nothing that expires later, nothing emptied. */
 async function expectTheExpiringRows(canvas: ReturnType<typeof within>) {
   await waitFor(() => expect(canvas.queryByTestId("batches-row-5032")).toBeNull());
@@ -96,41 +102,53 @@ export const ExpiringWithRacks: Story = {
     await expect(window.innerWidth).toBe(1440);
     await expectTheExpiringRows(canvas);
 
-    // Rak is the last column, after Kedaluwarsa.
+    // Rak is the last named column — the row's ⋯ alone after it, unnamed (a-batchs-row-adjusts-by-its-four-reasons);
+    // there is no Kedaluwarsa column, the expiry is an icon under Tiba (the-batch-expiry-is-an-icon-under-tiba).
     const headers = within(canvas.getByTestId("batches-table"))
       .getAllByRole("columnheader")
-      .map((h) => h.textContent);
+      .map((h) => h.textContent)
+      .filter((text) => text !== "");
     await expect(headers.at(-1)).toBe("Racks");
-    await expect(headers.at(-2)).toBe("Expiring");
+    await expect(headers).not.toContain("Expiring");
 
-    // The PRODUCT's racks, in pick-walk order — two named, the rest counted, every one on its hover.
-    await waitFor(() => expect(canvas.getByTestId("batches-racks-5031")).toHaveTextContent("A-01-1, B-02-1"));
+    // The PRODUCT's racks, in pick-walk order — two pills, the rest counted, every one on its hover; one line.
+    await waitFor(() => expect(pillCodes(canvas.getByTestId("batches-racks-5031"))).toEqual(["A-01-1", "B-02-1"]));
     const kopi = canvas.getByTestId("batches-racks-3982");
-    await expect(kopi).toHaveTextContent("A-01-1, A-01-2+1");
+    await expect(pillCodes(kopi)).toEqual(["A-01-1", "A-01-2"]);
+    await expect(kopi).toHaveTextContent(/\+1$/);
     await expect(kopi).toHaveAttribute("title", "A-01-1, A-01-2, B-02-1");
-    await expect(canvas.getByTestId("batches-racks-3981")).toHaveTextContent("B-02-1");
-    // Beside how long is left.
-    await expect(canvas.getByTestId("batches-expiry-5031-left")).toHaveAttribute("data-band", "soon");
-    await expect(canvas.getByTestId("batches-expiry-3981-left")).toHaveAttribute("data-band", "past");
+    await expect(pillCodes(canvas.getByTestId("batches-racks-3981"))).toEqual(["B-02-1"]);
+    // A PILL (the-batch-lists-racks-are-pills) — the racks menu's icon and the code bold, rounded at both ends, no units.
+    const pill = canvas.getByTestId("batches-rack-3982-A-01-1");
+    await expect(pill.querySelector("svg.lucide-grid3x3, svg.lucide-grid-3x3")).not.toBeNull();
+    await expect(pill).toHaveTextContent(/^A-01-1$/);
+    await expect(getComputedStyle(pill.lastElementChild as HTMLElement).fontWeight).toBe("700");
+    const [first, second] = kopi.querySelectorAll("[data-rack-code]");
+    await expect(Math.abs(first!.getBoundingClientRect().top - second!.getBoundingClientRect().top)).toBeLessThan(2);
+    // Each expiring row's icon, under its arrival — amber, then red.
+    await expect(canvas.getByTestId("batches-expiry-5031-mark")).toHaveAttribute("data-band", "soon");
+    await expect(canvas.getByTestId("batches-expiry-3981-mark")).toHaveAttribute("data-band", "past");
 
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
 
-/** A PHONE — each block names every rack its product sits on, on a line of its own; nothing runs past the edge. */
+/**
+ * A PHONE — the same three expiring batches, each block short (a-phone-batch-block-is-short): no racks on it — where to
+ * go for the goods is on the batch's page — and its expiry a badge at its foot; nothing runs past the edge.
+ */
 export const Phone: Story = {
-  name: "Phone · each block names its racks",
+  name: "Phone · the expiring blocks, no racks",
   globals: { viewport: { value: "phone390" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
     await expectTheExpiringRows(canvas);
 
-    const kopi = canvas.getByTestId("batches-row-3982");
-    await waitFor(() => expect(within(kopi).getByTestId("batches-racks-3982")).toHaveTextContent("Racks A-01-1, A-01-2, B-02-1"));
-    await expect(within(canvas.getByTestId("batches-row-3981")).getByTestId("batches-racks-3981")).toHaveTextContent(
-      "Racks B-02-1",
-    );
+    for (const id of ["5031", "3982", "3981"]) {
+      await expect(canvas.queryByTestId(`batches-racks-${id}`)).toBeNull();
+      await expect(canvas.getByTestId(`batches-expiry-${id}-line`).classList.contains("chakra-badge")).toBe(true);
+    }
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
@@ -157,7 +175,7 @@ export const AProductOnNoRack: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("batches-racks-3982")).toHaveTextContent("A-01-1, A-01-2+1"));
+    await waitFor(() => expect(pillCodes(canvas.getByTestId("batches-racks-3982"))).toEqual(["A-01-1", "A-01-2"]));
     await expect(canvas.getByTestId("batches-racks-5031")).toHaveTextContent("—");
   },
 };

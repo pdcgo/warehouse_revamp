@@ -10,7 +10,7 @@ import { PAGE_META, PageUnread, everythingRead, rowsOf, seeded } from "./kit";
 // Semua with nothing yet, and Belum dibaca with nothing unread — never a bare line.
 
 const meta = {
-  title: "Pages/Notifications/Empty",
+  title: "Pages/Every Team/Notifications/Empty",
   ...PAGE_META,
 } satisfies Meta<typeof NotificationsPage>;
 

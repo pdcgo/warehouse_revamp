@@ -23,7 +23,7 @@ import { SELLING_META, loaded, openedByRoot, sellingAt } from "./kit";
 // grouped by the part of the screen they are about; what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Transfers/List/Phone",
+  title: "Pages/Selling/Inventories/Transfers/List/Phone",
   ...SELLING_META,
   globals: { viewport: { value: "phone390" } },
 } satisfies Meta;
@@ -170,7 +170,7 @@ export const NothingYet: Story = {
 };
 
 // NOTHING MATCHES: the hint's Clear Filters is the strip's Clear — the search goes, from the URL too, and the rows return.
-const AtNoMatch = sellingAt("/inbound/transfer?q=zzz");
+const AtNoMatch = sellingAt("/inventories/transfer?q=zzz");
 
 export const NothingMatches: Story = {
   name: "Empty: nothing matches",

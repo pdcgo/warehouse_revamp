@@ -96,7 +96,7 @@ export function orderRowActs(
     },
     ...(acts.onTags ? [{ id: "tags", label: t("orders.tags.editItem"), icon: Tag, testId: `pick-queue-tags-${id}`, onSelect: acts.onTags }] : []),
     // AMBIL PESANAN — the one pick page with this order (the-pick-page-takes-any-number-of-orders): the row's click
-    // opens the order's own page now (/outbound/warehouse-orders/:id/detail), so picking it is this item, the bar's Ambil Pesanan,
+    // opens the order's own page now (/warehouse-orders/:id/detail), so picking it is this item, the bar's Ambil Pesanan,
     // or a scanned label.
     ...(acts.onOpen
       ? [{ id: "open", label: t("warehouseOrders.row.open"), icon: ClipboardList, testId: `pick-queue-open-${id}`, onSelect: acts.onOpen }]

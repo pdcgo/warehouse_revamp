@@ -35,10 +35,12 @@ const fake = {
   },
 };
 
+// 60 s, not vitest's 10 s hook limit: the first import loads the worker's whole route graph, which a loaded PC has taken
+// past 10 s cold (~2 s warm).
 beforeAll(async () => {
   vi.stubGlobal("chrome", fake);
   await import("./main");
-});
+}, 60_000);
 
 afterAll(() => {
   vi.unstubAllGlobals();

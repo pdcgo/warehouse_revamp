@@ -331,7 +331,7 @@ test.describe("the settlement import detail on a phone (#94)", () => {
             const b = onOrder[0];
             expect.soft(b?.amount).toBe(`Rp ${PAYOUT.toLocaleString("id-ID")}`);
             expect.soft(b?.reason).toBe(POSTED_TO_ORDER);
-            expect.soft(b?.order).toBe(`/outbound/orders/${state.orderId}`);
+            expect.soft(b?.order).toBe(`/orders/${state.orderId}`);
             expect.soft(b?.orderText).toBe(`#${state.orderId}`);
             expect.soft(b?.type).toContain(SHOPEE_INCOME);
             expect.soft(b?.type).toContain("Payout");
@@ -376,7 +376,7 @@ test.describe("the settlement import detail on a phone (#94)", () => {
 
       // Its order link opens the order.
       await page.getByTestId(`line-order-${id}`).tap();
-      await expect(page).toHaveURL(new RegExp(`/outbound/orders/${state.orderId}$`));
+      await expect(page).toHaveURL(new RegExp(`/orders/${state.orderId}$`));
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 10_000 });
       await settled(page);
     });

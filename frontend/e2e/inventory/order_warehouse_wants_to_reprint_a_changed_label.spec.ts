@@ -17,7 +17,7 @@ import { API_URL } from "../env";
 //   on the order's row in the warehouse's order list and on its pick page, until the label is printed again. A change
 //   before any print shows nothing — the first print takes the new label anyway.
 //   🔄 #238 (hfrada's page retirement): the one-order pick page is gone; the reprint line (`pick-reprint-label-line`,
-//   its Cetak Resi `pick-reprint-label-print`) is on the ORDER'S PAGE, /outbound/warehouse-orders/:id/detail — the one pick page
+//   its Cetak Resi `pick-reprint-label-print`) is on the ORDER'S PAGE, /warehouse-orders/:id/detail — the one pick page
 //   carries no *Cetak ulang label* and no order action (warehouse_order_pick_decision.md,
 //   the-pick-page-takes-any-number-of-orders: *"nothing else … the order's page and the list hold them"*).
 // - a-parcel-marked-for-reprint-is-not-handed-over (same file): a marked order is not handed over until its label is
@@ -249,7 +249,7 @@ async function changeLabel(page: Page, slot: string, change: { file?: string; co
 // THE SELLER'S EDIT RESI on the order's page — the number typed over and/or a new label file picked, then Save. `hint`:
 // whether the dialog says the warehouse already printed the label (saving asks it to print again).
 async function editResi(page: Page, orderId: string, was: string, change: { code?: string; file?: string }, hint: boolean) {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("order-reference-receipt")).toBeVisible();
 
@@ -286,7 +286,7 @@ async function editResi(page: Page, orderId: string, was: string, change: { code
 
 // The crew's Orders on a tab, narrowed by `q` — the rows drawn.
 async function openTab(wh: Page, step: "confirm" | "packed", q: string, extra = "") {
-  await wh.goto(`/outbound/warehouse-orders?step=${step}&q=${q}${extra}`);
+  await wh.goto(`/warehouse-orders?step=${step}&q=${q}${extra}`);
   await expect(wh.getByTestId(`pick-tab-${step}`)).toHaveAttribute("aria-selected", "true");
   await expect(wh.getByTestId("pick-queue-table")).toBeVisible({ timeout: 15_000 });
 }
@@ -303,10 +303,10 @@ async function expectRowMark(wh: Page, step: "confirm" | "packed", slot: string,
   }
 }
 
-// The order's own page (/outbound/warehouse-orders/<id>/detail), its step drawn — where the reprint line lives since the one-order
-// pick page was retired (#238; /outbound/warehouse-orders/<id> is now the one pick page, which carries no Cetak ulang label).
+// The order's own page (/warehouse-orders/<id>/detail), its step drawn — where the reprint line lives since the one-order
+// pick page was retired (#238; /warehouse-orders/<id> is now the one pick page, which carries no Cetak ulang label).
 async function openOrderPage(wh: Page, slot: string, step = 5) {
-  await wh.goto(`/outbound/warehouse-orders/${idOf(slot)}/detail`);
+  await wh.goto(`/warehouse-orders/${idOf(slot)}/detail`);
   await expect(wh.getByTestId("warehouse-order-page")).toBeVisible({ timeout: 15_000 });
   await expect(wh.getByTestId(`order-status-${step}`).first()).toBeVisible({ timeout: 15_000 });
 }
@@ -502,7 +502,7 @@ test("A label changed after its print is marked on the list, the pick page and t
     });
 
     await test.step("nothing is drawn on the seller's own order page", async () => {
-      await page.goto(`/outbound/orders/${orderId}`);
+      await page.goto(`/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible();
       await expect(page.getByTestId("order-reference-receipt")).toBeVisible();
       await expect.soft(page.getByText("Reprint label")).toHaveCount(0);
@@ -516,7 +516,7 @@ test("A label changed after its print is marked on the list, the pick page and t
       await expect.soft(line.getByTestId("pick-reprint-label")).toHaveText("Reprint label");
       await expect.soft(line).toContainText("changed this order's tracking number or label after it was printed");
       await line.getByTestId("pick-reprint-label-print").click();
-      await expect(wh).toHaveURL(new RegExp(`/outbound/warehouse-orders/print\\?ids=${orderId}$`));
+      await expect(wh).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${orderId}$`));
       await expect(wh.getByTestId(`print-receipts-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
     });
 
@@ -622,7 +622,7 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
     });
 
     await test.step("the handover scan refuses the marked parcel — Reprint the label first, the wrong sound, nothing sent", async () => {
-      await wh.goto("/outbound/warehouse-orders");
+      await wh.goto("/warehouse-orders");
       await wh.getByTestId("warehouse-orders-handover").click();
       await expect(wh.getByTestId("handover-dialog")).toBeVisible();
       const field = wh.getByTestId("handover-scan");
@@ -682,7 +682,7 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
     await test.step("printed again from the pick page's line, the parcel is handed over", async () => {
       await openOrderPage(wh, "HOLD");
       await wh.getByTestId("pick-reprint-label-print").click();
-      await expect(wh).toHaveURL(new RegExp(`/outbound/warehouse-orders/print\\?ids=${hold}$`));
+      await expect(wh).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${hold}$`));
       await expect(wh.getByTestId(`print-receipts-reprint-${hold}`)).toBeVisible({ timeout: 15_000 });
       const printed = await printNow(wh);
       expect.soft(printed.answer.results).toEqual([{ orderId: hold, included: true }]);
@@ -759,7 +759,7 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
       }
       await expect(wh.getByTestId("pick-queue-bulk-count")).toContainText("2 selected");
       await wh.getByTestId("pick-queue-bulk-pick-list").click();
-      await expect(wh).toHaveURL(/\/outbound\/warehouse-orders\/pick\?/);
+      await expect(wh).toHaveURL(/\/warehouse-orders\/pick\?/);
       await expect(wh.getByTestId("pick-order-page")).toBeVisible({ timeout: 15_000 });
       await wh.getByTestId("pick-view-awb").click();
       await expect(wh.getByTestId("pick-view-awb")).toHaveAttribute("data-state", "checked");
@@ -781,7 +781,7 @@ test("Viewing the label on the order page is no print — a change after it mark
   const wh = await crewPage(browser);
   try {
     await test.step("the order page's label viewer asks for the label without recording a print", async () => {
-      await wh.goto(`/outbound/orders/${orderId}`);
+      await wh.goto(`/orders/${orderId}`);
       await expect(wh.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       await expect(wh.getByTestId("order-detail-receipt")).toContainText(oldFileOf(slot));
       const [answer] = await Promise.all([

@@ -148,11 +148,11 @@ export interface OrderPick {
 export const BULK_PICK_MAX = 50;
 
 /**
- * The pick page's address for these orders: `/outbound/warehouse-orders/pick?ids=103,104`, read back as its orders, in that order.
- * One order may also be opened at `/outbound/warehouse-orders/103` — the same page, the address Scan Label has always opened.
+ * The pick page's address for these orders: `/warehouse-orders/pick?ids=103,104`, read back as its orders, in that order.
+ * One order may also be opened at `/warehouse-orders/103` — the same page, the address Scan Label has always opened.
  */
 export function pickPath(ids: bigint[]): string {
-  return `/outbound/warehouse-orders/pick?ids=${ids.join(",")}`;
+  return `/warehouse-orders/pick?ids=${ids.join(",")}`;
 }
 
 /** The address's ids: every whole number once, in order, at most BULK_PICK_MAX. */

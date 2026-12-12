@@ -23,7 +23,7 @@ import { SettlementListRoute } from "../SettlementListRoute";
 const TEAM_ID = 12n;
 
 const Routed = routedPage(
-  [{ path: "/settlement", element: <SettlementListRoute /> }, marker("/outbound/orders/:orderId", "at-order-detail")],
+  [{ path: "/settlement", element: <SettlementListRoute /> }, marker("/orders/:orderId", "at-order-detail")],
   "/settlement",
 );
 

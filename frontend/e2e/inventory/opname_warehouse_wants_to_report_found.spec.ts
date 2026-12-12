@@ -203,9 +203,9 @@ async function deciderSees(browser: Browser, b: Ground, who: Person, id: string)
   const p: Page = await browser.newPage();
   try {
     await signInAs(p, who.user, PASSWORD, b.warehouse);
-    await p.goto("/adjustment/found-stock");
+    await p.goto("/inventories/found-stock");
     await expect(p.getByTestId("found-requests-page")).toBeVisible();
-    await expect(p.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
+    await expect(p.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
     const row = p.getByTestId(`found-request-${id}`);
     await expect(row).toBeVisible();
     await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
@@ -311,7 +311,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         expect(listed.get(id)?.note).toBe(note);
 
         // On Found Stock — the Waiting tab it opens on — and its Rincian reads the note.
-        await page.goto("/adjustment/found-stock");
+        await page.goto("/inventories/found-stock");
         await expect(page.getByTestId("found-requests-page")).toBeVisible();
         await expect(page.getByTestId("found-requests-tab-waiting")).toHaveAttribute("aria-selected", "true");
         const row = page.getByTestId(`found-request-${id}`);
@@ -335,7 +335,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
 
         // The reporter decides nothing on their own report. #208: a blocked row draws no Approve at all (the reason
         // stays); Withdraw is in the row's ⋯ (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
-        await page.goto("/adjustment/found-stock");
+        await page.goto("/inventories/found-stock");
         await expect(page.getByTestId(`found-request-${id}`)).toBeVisible();
         await expect(page.getByTestId(`found-request-approve-${id}`)).toHaveCount(0);
         if (r.decides) await expect(page.getByTestId(`found-request-block-${id}`)).toContainText("You reported it");

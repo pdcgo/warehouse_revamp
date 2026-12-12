@@ -37,7 +37,7 @@ test("Label: the warehouse's staff opens the seller's label from the order detai
   await login(page, staff, PASSWORD);
   await workIn(page, g.warehouseId);
 
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
   await expect(page.getByTestId("order-detail-receipt")).toContainText("resi-jne.pdf");
 

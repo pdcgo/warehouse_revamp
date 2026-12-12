@@ -18,7 +18,7 @@ import { BERAS, type Canvas, FORM_META, loaded } from "./kit";
 // part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/RootTeam",
+  title: "Pages/Selling/Inventories/Restock/Form/RootTeam",
   ...FORM_META,
 } satisfies Meta;
 
@@ -31,7 +31,7 @@ const BCA_OPS = 1301n; // Toko Melati's BCA Operasional
 
 const routes = [
   {
-    path: "/inbound/restock/new",
+    path: "/inventories/restock/new",
     element: (
       <>
         <RestockFormPage key="create" />
@@ -43,10 +43,10 @@ const routes = [
   markerWithSearch("/products/:productId", "at-product-page"),
 ];
 
-const AtTheForm = routedPage(routes, "/inbound/restock/new");
+const AtTheForm = routedPage(routes, "/inventories/restock/new");
 // Beras's page in the root team's Produk scope, on Toko Melati, opened the form — Gudang Pusat and 3 picked there.
 const FromAScopedProductPage = routedPage(routes, {
-  pathname: "/inbound/restock/new",
+  pathname: "/inventories/restock/new",
   search: `?product=${BERAS}&warehouse=11&qty=3&team=${MELATI}`,
   state: { from: `/products/${BERAS}?team=${MELATI}` },
 });

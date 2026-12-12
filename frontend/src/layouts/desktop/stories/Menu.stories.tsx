@@ -28,28 +28,28 @@ export const AWarehouseGetsTheWarehousesMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Its things (the-warehouse-menu-is-three-groups). Products is a plain child here — the My Product / Discover Product
-    // split is a selling team's.
+    // Products and Orders are lines of their own — the catalogue, and the orders shipping from this building. Products is
+    // a plain link here — the My Product / Discover Product split is a selling team's.
+    await waitFor(() => expect(canvas.getByRole("link", { name: "Products" })).toHaveAttribute("href", "/products"));
+    await expect(canvas.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/warehouse-orders");
+    // Every stock job is in Inventaris (the-menu-is-back-to-inventaris-and-pesanan): a restock, the transfers — one line,
+    // its directions tabs on the page (the-warehouses-transfers-are-one-line-with-two-tabs) — a custom shipment right after
+    // it, a return, the batches above the racks (owner), the count and what it finds — Found
+    // Stock's name may carry its count (found-stock-sits-after-stock-opname-with-its-count).
     await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.inventories", {}, { timeout: 4000 }));
-    await waitFor(() => expect(canvas.getByRole("link", { name: "Products" })).toBeVisible());
-    // Batch above Rak (owner).
-    const things = [...canvas.getByTestId("nav-group-nav.inventories").querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    await expect(things).toEqual(["/inventories/products", "/inventories/batches", "/inventories/racks"]);
-    // What comes in: a restock, a return, a transfer from another warehouse.
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inbound"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "Restock" })).toBeVisible());
-    await expect(canvas.getByRole("link", { name: "Returns" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Incoming Transfer" })).toHaveAttribute("href", "/inbound/transfer");
-    // What goes out: the orders — shipping from this building — a transfer, and a custom shipment right after it.
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.outbound"));
-    await waitFor(() => expect(canvas.getByRole("link", { name: "Orders" })).toBeVisible());
-    await expect(canvas.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/outbound/warehouse-orders");
-    await expect(canvas.getByRole("link", { name: "Outgoing Transfer" })).toHaveAttribute("href", "/outbound/transfer");
-    await expect(canvas.getByRole("link", { name: "Custom Shipments" })).toBeVisible();
-    // The count and what it finds — Found Stock's name may carry its count
-    // (found-stock-sits-after-stock-opname-with-its-count).
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.adjustmentAudit"));
-    await waitFor(() => expect(canvas.getByRole("link", { name: "Stock Opname" })).toBeVisible());
+    const lines = [...canvas.getByTestId("nav-group-nav.inventories").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    await expect(lines).toEqual([
+      "/inventories/restock",
+      "/inventories/transfer",
+      "/inventories/custom-shipments",
+      "/inventories/returns",
+      "/inventories/batches",
+      "/inventories/racks",
+      "/inventories/opname/sessions",
+      "/inventories/found-stock",
+    ]);
+    await expect(canvas.getByRole("link", { name: "Transfers" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: /^Found Stock/ })).toBeVisible();
 
     // …and none of the selling side's.
@@ -72,13 +72,12 @@ export const ASellingTeamGetsTheSellingMenu: Story = {
 
     await waitFor(() => expect(canvas.getByRole("link", { name: "Shops" })).toBeInTheDocument());
 
-    // What goes out: the orders, their drafts — each under its full name, the heading no longer says Orders
-    // (the-selling-menu-has-barang-masuk-and-barang-keluar) — and the parcel it asks a warehouse to send.
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.outbound"));
-    await waitFor(() => expect(canvas.getByRole("link", { name: "Orders" })).toBeVisible());
-    await expect(canvas.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/outbound/orders");
-    await expect(canvas.getByRole("link", { name: "Order Drafts" })).toHaveAttribute("href", "/outbound/order-drafts");
-    await expect(canvas.getByRole("link", { name: "Custom Shipments" })).toBeVisible();
+    // Orders is a group with its drafts, each named by its screen only — Pesanan ▸ Daftar · Draf
+    // (the-drafts-are-a-list-of-their-own).
+    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.orders"));
+    await waitFor(() => expect(canvas.getByRole("link", { name: "List" })).toBeVisible());
+    await expect(canvas.getByRole("link", { name: "List" })).toHaveAttribute("href", "/orders");
+    await expect(canvas.getByRole("link", { name: "Drafts" })).toHaveAttribute("href", "/order-drafts");
 
     // Products is a GROUP here, so there is no link by that name — its children carry the routes.
     await expect(canvas.queryByRole("link", { name: "Products" })).toBeNull();
@@ -88,27 +87,28 @@ export const ASellingTeamGetsTheSellingMenu: Story = {
     // …and the team's bundles — picking recipes, a catalogue thing (docs/business/product/product_bundle.md).
     await expect(canvas.getByRole("link", { name: "Bundles" })).toHaveAttribute("href", "/products/bundles");
 
-    // What comes in: the restock it asks for and the transfer it opens. A rack belongs to the building that holds it, not
-    // to the team that raises the restock — so a selling team gets no placement screen at all
-    // (the-racks-page-is-the-placement-list).
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inbound"));
+    // Its Inventaris: the restock it asks for, the transfer it opens, the parcel it asks a warehouse to send. A rack belongs
+    // to the building that holds it, not to the team that raises the restock — so a selling team gets no placement screen
+    // at all (the-racks-page-is-the-placement-list).
+    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inventories"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "Restock" })).toBeVisible());
-    await expect(canvas.getByRole("link", { name: "Transfers" })).toHaveAttribute("href", "/inbound/transfer");
+    const stock = [...canvas.getByTestId("nav-group-nav.inventories").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    await expect(stock).toEqual(["/inventories/restock", "/inventories/transfer", "/inventories/custom-shipments"]);
+    await expect(canvas.getByRole("link", { name: "Transfers" })).toBeVisible();
     await expect(canvas.queryByRole("link", { name: "Racks" })).toBeNull();
     await expect(canvas.queryByRole("link", { name: "Placements" })).toBeNull();
-    await expect(canvas.queryByTestId("nav-group-toggle-nav.inventories")).toBeNull();
 
     // Suppliers is a group of its own, shaped like Products: My Supplier, Discover Supplier, Supplier Report.
     await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.suppliers"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "My Supplier" })).toBeVisible());
     await expect(canvas.getByRole("link", { name: "Discover Supplier" })).toHaveAttribute(
       "href",
-      "/suppliers/discover",
+      "/inventories/suppliers/discover",
     );
     // …and the report that ranks them (the-figures-are-a-statistics-tab-and-a-supplier-report).
     await expect(canvas.getByRole("link", { name: "Supplier Report" })).toHaveAttribute(
       "href",
-      "/suppliers/report",
+      "/inventories/suppliers/report",
     );
   },
 };
@@ -151,11 +151,10 @@ export const TheMenuIsInSections: Story = {
   },
 };
 
-// THE WAREHOUSE MENU IS GROUPS (owner, the-warehouse-menu-is-three-groups, opname-and-found-stock-are-adjustment-and-audit):
-// Inventaris, Barang Masuk, Barang Keluar, Penyesuaian & Audit — its things, what arrives, what leaves, the count and
-// what it finds — all in Operasional.
-export const AWarehousesWorkIsFourGroups: Story = {
-  name: "Warehouse: four groups",
+// THE MENU IS BACK TO INVENTARIS AND PESANAN (owner, the-menu-is-back-to-inventaris-and-pesanan): a warehouse's Operasional
+// is Produk, Pesanan and Inventaris — no Barang Masuk, Barang Keluar or Penyesuaian & Audit.
+export const AWarehousesWorkIsProductsOrdersAndInventories: Story = {
+  name: "Warehouse: Produk, Pesanan, Inventaris",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("nav-group-toggle-nav.inventories", {}, { timeout: 4000 });
@@ -171,29 +170,28 @@ export const AWarehousesWorkIsFourGroups: Story = {
     ]);
 
     await expect(linesOf(canvasElement, "nav-section-nav.sectionOperations")).toEqual([
+      "/products",
+      "/warehouse-orders",
       "nav-group-nav.inventories",
-      "nav-group-nav.inbound",
-      "nav-group-nav.outbound",
-      "nav-group-nav.adjustmentAudit",
     ]);
   },
 };
 
-// THE SELLING MENU HAS BARANG MASUK AND BARANG KELUAR (owner, the-selling-menu-has-barang-masuk-and-barang-keluar) — the
-// warehouse's shape: what the team keeps — Produk, Pemasok, Toko — then what comes in and what goes out. No Inventaris.
-export const ASellingTeamsWorkIsThingsThenInAndOut: Story = {
-  name: "Selling: things, then in and out",
+// …and a selling team's is Produk, Inventaris, Pemasok, Toko, Pesanan (the-menu-is-back-to-inventaris-and-pesanan) — no
+// Barang Masuk or Barang Keluar.
+export const ASellingTeamsWorkIsAsItWas: Story = {
+  name: "Selling: Produk, Inventaris, Pemasok, Toko, Pesanan",
   beforeEach: asTeam(SELLING.id),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("nav-group-toggle-nav.inbound", {}, { timeout: 4000 });
+    await canvas.findByTestId("nav-group-toggle-nav.inventories", {}, { timeout: 4000 });
 
     await expect(linesOf(canvasElement, "nav-section-nav.sectionOperations")).toEqual([
       "nav-group-nav.products",
+      "nav-group-nav.inventories",
       "nav-group-nav.suppliers",
       "/shops",
-      "nav-group-nav.inbound",
-      "nav-group-nav.outbound",
+      "nav-group-nav.orders",
     ]);
   },
 };

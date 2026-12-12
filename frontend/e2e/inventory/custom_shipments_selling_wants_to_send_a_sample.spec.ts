@@ -8,8 +8,8 @@ import { pickTeam } from "../shared/pickers";
 // CUSTOM SHIPMENTS — THE SAMPLE, END TO END, with the courier paid by the warehouse (*Gudang bayar*). Regression spec:
 // no acceptance rows exist for custom shipments yet. Business rules (docs/business/custom_shipments/context_decision.md):
 //
-//   custom-shipments-sit-in-inventories-after-transfer 🔄 the-selling-menu-has-barang-masuk-and-barang-keluar — the menu
-//     line ends Barang Keluar on both sides;
+//   custom-shipments-sit-in-inventories-after-transfer (holds again since the-menu-is-back-to-inventaris-and-pesanan) —
+//     the menu line sits in Inventaris right after Transfer Stok, on both sides;
 //   the-selling-team-asks-the-warehouse-ships — the owning selling team asks on the form, the warehouse picks and hands over;
 //   the-custom-shipments-prototype-is-accepted (*as drawn*) — a sample's units leave stock AT CREATE, oldest batch first,
 //     from racks the system picks, valued at the batch value the team sees; *Gudang bayar* picked first; the warehouse
@@ -118,7 +118,7 @@ async function racks(wh: Page): Promise<Record<string, number>> {
 
 // The racks the warehouse's pick page names for the product — the system's choice, each with its count.
 async function pickedRacks(wh: Page, id: string): Promise<Record<string, number>> {
-  await wh.goto(`/outbound/custom-shipments/${id}`);
+  await wh.goto(`/inventories/custom-shipments/${id}`);
   await expect(wh.getByTestId("custom-shipment-pick-page")).toBeVisible();
   const rows = wh.locator(`[data-testid^="custom-shipment-rack-${g.product}-"]`);
   await expect(rows.first()).toBeVisible();
@@ -216,32 +216,31 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await root.close();
   });
 
-  // 🔄 the-selling-menu-has-barang-masuk-and-barang-keluar (hfrada, 8fa28d5f, docs/technical/frontend/context_decision.md):
-  // Kirim Paket is the LAST line of Barang Keluar on both sides — after Draf Pesanan for a selling team, after Transfer
-  // Keluar for a warehouse (the-warehouse-menu-is-three-groups) — so on the warehouse side it still follows a transfer line.
-  test("custom-shipments-sit-in-inventories-after-transfer 🔄 the-selling-menu-has-barang-masuk-and-barang-keluar — the menu line ends Barang Keluar: after Draf Pesanan on the selling side, after Transfer Keluar on the warehouse side", async ({
+  // 🔄 the-menu-is-back-to-inventaris-and-pesanan (hfrada, a1c33f44, docs/technical/frontend/context_decision.md): the
+  // Barang Masuk / Barang Keluar groups are gone and Kirim Paket is back in Inventaris right after Transfer Stok, on both
+  // sides — the business rule custom-shipments-sit-in-inventories-after-transfer holds again as written. A warehouse's
+  // transfers are ONE line, Transfer Stok, at /inventories/transfer (the-warehouses-transfers-are-one-line-with-two-tabs).
+  test("custom-shipments-sit-in-inventories-after-transfer — the menu line sits in Inventaris right after Transfer Stok, on the selling side and on the warehouse side", async ({
     browser,
     page,
   }) => {
     const sits = async (p: Page, side: "selling" | "warehouse") => {
       await p.goto("/");
-      const group = p.getByTestId("nav-group-nav.outbound");
-      const link = group.locator('a[href="/outbound/custom-shipments"]');
+      const group = p.getByTestId("nav-group-nav.inventories");
+      const link = group.locator('a[href="/inventories/custom-shipments"]');
       await expect(link).toHaveCount(1);
       await expect(link).toHaveText("Custom Shipments");
-      // The line before it in the group: the drafts on the selling side, the outgoing transfers on the warehouse side.
-      expect(await link.evaluate((el) => el.previousElementSibling?.getAttribute("href"))).toBe(
-        side === "selling" ? "/outbound/order-drafts" : "/outbound/transfer",
-      );
+      // The line before it in the group: Transfer Stok, on both sides.
+      expect(await link.evaluate((el) => el.previousElementSibling?.getAttribute("href"))).toBe("/inventories/transfer");
 
       // Under load the first click can land while the home page's load is still settling and leave the address on `/`
       // (full run 20261202-114609, passing alone): wait for the load, then retry the click until the address moves —
       // the group is opened only while the link is hidden, so a retry never closes it.
       await p.waitForLoadState("networkidle");
       await expect(async () => {
-        if (!(await link.isVisible())) await p.getByTestId("nav-group-toggle-nav.outbound").click();
+        if (!(await link.isVisible())) await p.getByTestId("nav-group-toggle-nav.inventories").click();
         await link.click();
-        await expect(p).toHaveURL(/\/outbound\/custom-shipments$/, { timeout: 5_000 });
+        await expect(p).toHaveURL(/\/inventories\/custom-shipments$/, { timeout: 5_000 });
       }).toPass({ timeout: 30_000 });
       await expect(p.getByTestId(`custom-shipments-${side}`)).toBeVisible();
     };
@@ -258,9 +257,9 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     page,
   }) => {
     await as(page, OWNER, g.seller);
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await page.getByTestId("open-create-custom-shipment").click();
-    await expect(page).toHaveURL(/\/outbound\/custom-shipments\/new$/);
+    await expect(page).toHaveURL(/\/inventories\/custom-shipments\/new$/);
     await expect(page.getByTestId("custom-shipment-form")).toBeVisible();
 
     // A sample is the kind the form starts on; Gudang bayar is the first way to pay, and picked — no account asked.
@@ -299,11 +298,11 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     expect(Number(sent.financeAccountId ?? 0)).toBe(0);
     expect(Number(sent.shippingCost ?? 0)).toBe(0);
 
-    await expect(page).toHaveURL(/\/outbound\/custom-shipments\/\d+$/);
-    g.first = /\/outbound\/custom-shipments\/(\d+)$/.exec(page.url())![1]!;
+    await expect(page).toHaveURL(/\/inventories\/custom-shipments\/\d+$/);
+    g.first = /\/inventories\/custom-shipments\/(\d+)$/.exec(page.url())![1]!;
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
 
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     const row = page.getByTestId(`custom-shipment-row-${g.first}`);
     await expect(row.getByTestId("custom-shipment-status-requested")).toBeVisible();
     await expect(row.getByTestId("custom-shipment-kind-sample")).toBeVisible();
@@ -331,16 +330,16 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
 
     // The team reads the value at the OLDER batch's price — 2 × Rp 10.000, never the newer batch's Rp 20.000.
     await as(page, OWNER, g.seller);
-    await page.goto(`/outbound/custom-shipments/${g.first}`);
+    await page.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(page.getByTestId("custom-shipment-detail-page")).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-qty-${g.product}`)).toHaveText(String(SENT));
     await expect(page.getByTestId(`custom-shipment-value-${g.product}`)).toHaveText(rp(SENT * 10_000));
     await expect(page.getByTestId("custom-shipment-total")).toHaveText(rp(SENT * 10_000));
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId(`custom-shipment-value-${g.first}`)).toHaveText(rp(SENT * 10_000));
 
     // …and its own form reads the stock that is left at that warehouse.
-    await page.goto("/outbound/custom-shipments/new");
+    await page.goto("/inventories/custom-shipments/new");
     await pickTeam(page, page.getByTestId("custom-shipment-form-warehouse"), g.whCode);
     await page.getByTestId("custom-shipment-form-pick").click();
     await page.getByTestId(`product-picker-option-${g.product}`).locator('[data-part="control"]').click();
@@ -356,7 +355,7 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     // The queue: the parcel is there, with no value column and no value in the rows it received.
     const [listed] = await Promise.all([
       wh.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentList`)),
-      wh.goto("/outbound/custom-shipments"),
+      wh.goto("/inventories/custom-shipments"),
     ]);
     await expect(wh.getByTestId("custom-shipments-warehouse")).toBeVisible();
     await expect(wh.getByTestId(`custom-shipment-row-${g.first}`).getByTestId("custom-shipment-status-requested")).toBeVisible();
@@ -372,7 +371,7 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     // The pick page: the lines and their racks, no value, no total, the ongkir only as words.
     const [detail] = await Promise.all([
       wh.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentDetail`)),
-      wh.goto(`/outbound/custom-shipments/${g.first}`),
+      wh.goto(`/inventories/custom-shipments/${g.first}`),
     ]);
     await expect(wh.getByTestId("custom-shipment-pick-page")).toBeVisible();
     await expect(wh.getByTestId(`custom-shipment-qty-${g.product}`)).toHaveText(String(SENT));
@@ -393,14 +392,14 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     page,
   }) => {
     await as(page, OWNER, g.other);
-    await page.goto(`/outbound/custom-shipments/${g.first}`);
+    await page.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(page.getByTestId("custom-shipment-not-found")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-detail-page")).toHaveCount(0);
     await expect(api(page, `${SVC}/CustomShipmentDetail`, { teamId: g.other, id: g.first })).rejects.toThrow(/: 404 /);
 
     const wh = await browser.newPage();
     await as(wh, KEEPER, g.wh2);
-    await wh.goto(`/outbound/custom-shipments/${g.first}`);
+    await wh.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(wh.getByTestId("custom-shipment-not-found")).toBeVisible();
     await expect(wh.getByTestId("custom-shipment-pick-page")).toHaveCount(0);
     await expect(api(wh, `${SVC}/CustomShipmentDetail`, { teamId: g.wh2, id: g.first })).rejects.toThrow(/: 404 /);
@@ -413,16 +412,16 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
   }) => {
     // While Diminta the team's cancel is on the list's ⋯ and on the detail's header.
     await as(page, OWNER, g.seller);
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await page.getByTestId(`custom-shipment-actions-${g.first}`).click();
     await expect(page.getByTestId(`custom-shipment-action-cancel-${g.first}`)).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.goto(`/outbound/custom-shipments/${g.first}`);
+    await page.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(page.getByTestId(`custom-shipment-action-cancel-${g.first}`)).toBeVisible();
 
     // The warehouse scans every unit by its product code, then marks it picked.
     const wh = await keeper(browser);
-    await wh.goto(`/outbound/custom-shipments/${g.first}`);
+    await wh.goto(`/inventories/custom-shipments/${g.first}`);
     const scan = wh.getByTestId("pick-scan-input");
     await expect(scan).toBeVisible();
     await expect(wh.getByTestId("pick-order-set-picked")).toBeDisabled();
@@ -440,13 +439,13 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     // Picked: no cancel on the list — the ⋯ offers Ubah Tag alone (tags are edited from the row in every status since
     // #202/#208: docs/business/custom_shipments/context_decision.md#custom-shipment-tags-are-edited-in-the-row-too) — nor on
     // the detail.
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId(`custom-shipment-row-${g.first}`).getByTestId("custom-shipment-status-picked")).toBeVisible();
     await page.getByTestId(`custom-shipment-actions-${g.first}`).click();
     await expect(page.getByTestId(`custom-shipment-action-edit-tags-${g.first}`)).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-action-cancel-${g.first}`)).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await page.goto(`/outbound/custom-shipments/${g.first}`);
+    await page.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-picked")).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-action-cancel-${g.first}`)).toHaveCount(0);
 
@@ -461,7 +460,7 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     page,
   }) => {
     const wh = await keeper(browser);
-    await wh.goto(`/outbound/custom-shipments/${g.first}`);
+    await wh.goto(`/inventories/custom-shipments/${g.first}`);
     await wh.getByTestId("custom-shipment-handover-open").click();
     const dialog = wh.getByTestId("custom-shipment-handover");
     await expect(dialog).toBeVisible();
@@ -484,7 +483,7 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
 
     // The team reads it handed over; the trail holds the create and both steps, the handover's row the cost and the resi.
     await as(page, OWNER, g.seller);
-    await page.goto(`/outbound/custom-shipments/${g.first}`);
+    await page.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-handed_over")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-detail-ongkir")).toContainText(rp(COURIER));
     const trail = page.getByTestId("custom-shipment-timeline");
@@ -562,7 +561,7 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     for (const rackId of [g.rackX, g.rackY]) expect(during[rackId]).toBe(before[rackId]! - (taken[rackId] ?? 0));
 
     // Cancelled from the list's ⋯, confirmed.
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId(`custom-shipment-row-${g.second}`).getByTestId("custom-shipment-status-requested")).toBeVisible();
     await page.getByTestId(`custom-shipment-actions-${g.second}`).click();
     await page.getByTestId(`custom-shipment-action-cancel-${g.second}`).click();

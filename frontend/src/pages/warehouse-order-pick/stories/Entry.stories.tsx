@@ -11,16 +11,16 @@ import { PICK_META } from "./kit";
 // The list and the pick page are mounted for real.
 
 const routes = () => [
-  { path: "/outbound/warehouse-orders", element: <><PickQueuePage /><LocationProbe hidden /></> },
-  { path: "/outbound/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
-  { path: "/outbound/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
+  { path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe hidden /></> },
+  { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+  { path: "/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
 ];
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-const AtConfirmedTab = routedPage(routes(), "/outbound/warehouse-orders?step=confirm");
+const AtConfirmedTab = routedPage(routes(), "/warehouse-orders?step=confirm");
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Pick/Entry",
+  title: "Pages/Warehouse/Orders/Pick/Entry",
   ...PICK_META,
   beforeEach: asTeam(11n),
   render: () => <AtConfirmedTab />,

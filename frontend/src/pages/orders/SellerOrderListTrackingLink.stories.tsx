@@ -20,7 +20,7 @@ import { OrdersPage } from "./index";
 const Routed = routedPage(
   [
     {
-      path: "/outbound/orders",
+      path: "/orders",
       element: (
         <>
           <OrdersPage />
@@ -28,13 +28,13 @@ const Routed = routedPage(
         </>
       ),
     },
-    marker("/outbound/orders/:orderId", "at-order-detail"),
+    marker("/orders/:orderId", "at-order-detail"),
   ],
-  "/outbound/orders",
+  "/orders",
 );
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/Tracking link",
+  title: "Pages/Selling/Orders/List/Tracking link",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: [asTeam(12n), () => trackingLinksForStory()],

@@ -7,7 +7,7 @@ import { asRoot, call, login, root, rupiah, signInAs, today } from "../shared/me
 // warehouse:all wants to count a transfer in — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
 // section *receive*, givens 17–21 (when *accept transfer*). One test per role the given names — warehouse:owner,
 // warehouse:admin, warehouse:staff — each signed in as a person of that role in warehouse B, counting the box in as a
-// person does: the transfer's page › Accept › the count page (/inbound/transfer/<id>/accept: what arrived, how many
+// person does: the transfer's page › Accept › the count page (/inventories/transfer/<id>/accept: what arrived, how many
 // are broken, the notes, the rack the good units go on, the courier's charge) › Accept › the confirm's Accept.
 // transfer_warehouse_wants_to_arrive.spec.ts is the step before; transfer_wants_to_move_stock.spec.ts the transfer's end-to-end regression.
 //
@@ -364,7 +364,7 @@ test.beforeAll(async () => {
 // ── the WHEN ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function openTransfer(page: Page, transfer: string, status: string) {
-  await page.goto(`/inbound/transfer/${transfer}`);
+  await page.goto(`/inventories/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
   await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
   await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);
@@ -385,7 +385,7 @@ type Count = {
 // WarehouseTransferAccept answer must be a 200, and the page goes back to the transfer.
 async function acceptIt(page: Page, g: Leg, c: Count) {
   await page.getByTestId(`transfer-action-accept-${g.transfer}`).click();
-  await expect(page).toHaveURL(new RegExp(`/inbound/transfer/${g.transfer}/accept$`));
+  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${g.transfer}/accept$`));
   await expect(page.getByTestId("accept-page")).toBeVisible();
   await expect(page.getByTestId("accept-title")).toHaveText(`Accept Transfer #${g.transfer}`);
   await expect(page.getByTestId(`accept-line-${g.item}-sent`)).toContainText(String(c.sent));
@@ -419,7 +419,7 @@ async function acceptIt(page: Page, g: Leg, c: Count) {
   await dialog.getByTestId("confirm-action").click();
   const res = await answer;
   expect(res.ok(), `WarehouseTransferAccept: ${res.status()} ${await res.text()}`).toBe(true);
-  await expect(page).toHaveURL(new RegExp(`/inbound/transfer/${g.transfer}$`));
+  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${g.transfer}$`));
   await expect(page.getByTestId("transfer-detail-status")).toHaveText("Accepted");
 }
 

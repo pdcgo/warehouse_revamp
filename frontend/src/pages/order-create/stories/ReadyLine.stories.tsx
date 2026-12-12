@@ -20,7 +20,7 @@ import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderD
 //   | AShortLineIsNotCalledReady| a line past the shelf: the alert at the top speaks, the line shows nothing        |
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/ReadyLine",
+  title: "Pages/Selling/Orders/Form/ReadyLine",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

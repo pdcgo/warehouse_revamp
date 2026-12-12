@@ -7,7 +7,7 @@ import { AtReturn101, AtReturn103, WAREHOUSE_ORDER_DETAIL_META, aWaitingReturn, 
 // order that is not a return.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/Detail/Address",
+  title: "Pages/Warehouse/Inventories/Returns/Detail/Address",
   ...WAREHOUSE_ORDER_DETAIL_META,
   component: AtReturn101,
   beforeEach: aWaitingReturn,
@@ -27,7 +27,7 @@ export const BackGoesToRetur: Story = {
   },
 };
 
-/** NOT A RETURN, AT A RETURN'S ADDRESS — `/inbound/returns/103` lands on its order page, *Order #103*, no Retur. */
+/** NOT A RETURN, AT A RETURN'S ADDRESS — `/inventories/returns/103` lands on its order page, *Order #103*, no Retur. */
 export const NotAReturnIsItsOrder: Story = {
   name: "Not a return is its order",
   render: () => <AtReturn103 />,

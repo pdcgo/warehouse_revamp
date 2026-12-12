@@ -26,7 +26,9 @@ import type { Plugin } from "vite";
 //   - watch mode (`vitest` without `run`): a changed file must reach the next re-run, so the headers stay as they are;
 //   - a project that mocks a module (`vi.mock`, `vi.doMock`, Storybook's `sb.mock`): a mock is served under the same
 //     URL as the real module, so a cached copy would hand one file's mock — or the real module — to the next. None
-//     does today; the first file that does turns this off (a warning names it) rather than serve the wrong module;
+//     does today; the first file that does turns this off (a warning names it) rather than serve the wrong module.
+//     A plain unit test (`*.test.ts`, vitest.unit.config.ts) is not one: it runs in Node and is never served here —
+//     read as one, `pickerBadges.test.ts`'s `vi.mock` kept this OFF in every run from 2026-12-02 until #390;
 //   - Storybook's own dev server (.storybook/main.ts) and the app's (vite.config.ts): only vitest.config.ts uses this.
 const RUN_CACHE = "private, max-age=3600";
 
@@ -97,6 +99,8 @@ function mockingFile(root: string): string {
   for (const dir of [".storybook", "src"]) {
     for (const entry of readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })) {
       if (!/\.[cm]?[jt]sx?$/.test(entry)) continue;
+      // A unit test runs in Node (vitest.unit.config.ts) — its mocks never reach the browser this serves.
+      if (/\.test\.[cm]?[jt]sx?$/.test(entry)) continue;
 
       const file = join(dir, entry);
       if (MOCKS_A_MODULE.test(readFileSync(join(root, file), "utf8"))) return file;

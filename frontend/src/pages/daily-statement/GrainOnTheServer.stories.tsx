@@ -3,6 +3,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { asTeam } from "../../../.storybook/pageStory";
 import { dayKey, expenseDays, liabilityDays } from "../../../.storybook/fixtures";
+import { MID_YEAR } from "../../../.storybook/heldClock";
 import { statementCalls } from "../../../.storybook/statementScenario";
 import { LAST_MONTH } from "../../components/datetime/DateRangePicker";
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
@@ -10,7 +11,7 @@ import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { firstOfMonthBack, jakartaToday, jakartaWindowOf } from "../../lib/jakartaDay";
 import { bucketOf } from "../../lib/period";
 import { DailyStatementPage } from "./index";
-import { WAREHOUSE, expectTheYardstick, loaded, pickGrain, plantDays } from "./storyYardstick";
+import { WAREHOUSE, expectTheYardstick, holdTheClock, loaded, pickGrain, plantDays } from "./storyYardstick";
 
 // THE GRAIN IS THE SERVER'S (periods-are-grouped-on-the-server) — the warehouse's statement at Harian, Bulanan and
 // Tahunan, run as tests while the page's own story file stays `!test` (the-daily-report-is-deferred).
@@ -25,10 +26,17 @@ import { WAREHOUSE, expectTheYardstick, loaded, pickGrain, plantDays } from "./s
 // Tahunan 1 January four years back → today.
 //
 // Gudang Pusat (11) gets extra days for these stories only: the LAST day of the previous month and the FIRST of this one
-// (a month boundary inside every window), and 31 December / 1 January (a year boundary — inside the five years always,
-// inside the twelve months whenever today is not in December).
+// (a month boundary inside every window), and 31 December / 1 January (a year boundary — inside the five years and the
+// twelve months both, on the held day below).
+//
+// TODAY IS HELD — 10:00 WIB on 15 Jun 2026 (`MID_YEAR`), ticking on from it — by the meta, and every day below is
+// counted from THAT day, never the real one. On the real clock the rolling last month (the day after the same date a
+// month back → today) is the calendar month ALONE whenever today's date reaches the previous month's length — the 30th
+// after a 30-day month, every 31st, 28–31 March (29–31 in a leap year) — and the previous month's last day fell outside
+// it: the daily story went red on those days (#396). The page, the stub and `dayKey` read the held clock, so they move
+// together.
 
-const today = jakartaToday();
+const today = jakartaToday(new Date(MID_YEAR));
 const dayOfMonth = Number(today.slice(8, 10));
 const daysBack = (day: string) => Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000);
 const lastYear = Number(today.slice(0, 4)) - 1;
@@ -54,7 +62,7 @@ const EXTRA_EXPENSES: typeof expenseDays = [
 
 // The windows each grain opens on: the rolling last month; twelve calendar months, the first of them whole; five
 // calendar years, this one to date.
-const LAST_MONTH_WINDOW = jakartaWindowOf(LAST_MONTH);
+const LAST_MONTH_WINDOW = jakartaWindowOf(LAST_MONTH, new Date(MID_YEAR));
 const TWELVE_MONTHS = { from: firstOfMonthBack(today, 11), to: today };
 const FIVE_YEARS = { from: `${lastYear - 3}-01-01`, to: today };
 
@@ -62,7 +70,7 @@ const meta = {
   title: "Pages/Warehouse/Statement/Grain",
   component: DailyStatementPage,
   parameters: { signedIn: true },
-  beforeEach: [asTeam(WAREHOUSE.id), plantDays(EXTRA_FEES, EXTRA_EXPENSES)],
+  beforeEach: [holdTheClock(MID_YEAR), asTeam(WAREHOUSE.id), plantDays(EXTRA_FEES, EXTRA_EXPENSES)],
 } satisfies Meta<typeof DailyStatementPage>;
 
 export default meta;

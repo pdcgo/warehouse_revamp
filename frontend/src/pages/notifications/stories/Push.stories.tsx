@@ -11,7 +11,7 @@ import { PAGE_META, PHONE, listed } from "./kit";
 // Aktifkan when never asked, the how-to when blocked, the home-screen hint on an iPhone — gone once allowed.
 
 const meta = {
-  title: "Pages/Notifications/Push",
+  title: "Pages/Every Team/Notifications/Push",
   ...PAGE_META,
 } satisfies Meta<typeof NotificationsPage>;
 

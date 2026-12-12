@@ -86,7 +86,7 @@ const ids = (...rs: string[]) => [...rs].sort();
 async function openList(page: Page, query = "") {
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), state.team);
-  await page.goto(`/inbound/restock${query}`);
+  await page.goto(`/inventories/restock${query}`);
   await expect(page.getByTestId("restock-selling-page")).toBeVisible();
 }
 
@@ -224,7 +224,7 @@ test("Courier: JNE keeps JNE's restock, J&T its own, SiCepat says nothing matche
   await expect(page).not.toHaveURL(/courier=/);
 
   // The pick lives in the URL: opened with it, the list is already narrowed.
-  await page.goto(`/inbound/restock?courier=${state.couriers.jnt}`);
+  await page.goto(`/inventories/restock?courier=${state.couriers.jnt}`);
   await expectRows(page, [state.r1]);
   await expect(page.getByTestId("not-implemented-courier")).toHaveCount(0);
 });
@@ -236,10 +236,10 @@ test("Date: Arrived lists only the restock that arrived, Lost only the lost one 
   await openList(page, "?date=4&range=7d");
   await expectRows(page, [state.r0]);
 
-  await page.goto("/inbound/restock?date=5&range=7d");
+  await page.goto("/inventories/restock?date=5&range=7d");
   await expectRows(page, [state.r1]);
 
-  await page.goto("/inbound/restock?date=1&range=7d");
+  await page.goto("/inventories/restock?date=1&range=7d");
   await expectRows(page, [state.r0, state.r1, state.r2]);
 });
 

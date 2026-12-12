@@ -77,7 +77,7 @@ export function DiscoverSupplierDetailPage() {
       variant="ghost"
       alignSelf="flex-start"
       data-testid="discover-detail-back"
-      onClick={() => navigate("/suppliers/discover")}
+      onClick={() => navigate("/inventories/suppliers/discover")}
     >
       <Icon as={ArrowLeft} boxSize="4" />
       {t("suppliers.discover.back")}

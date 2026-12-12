@@ -24,9 +24,9 @@ import { SELLING, pickBrowser, seedMany, seedSelling, shellAt } from "./kit";
 //   |         | the logo row                                                                  |                |
 //   | phone   | the dot on ☰; *Notifikasi (N)* the More sheet's first line, opening the page   | Phone · …      |
 
-const DesktopAtSuppliers = shellAt(DesktopLayout, "/suppliers");
+const DesktopAtSuppliers = shellAt(DesktopLayout, "/inventories/suppliers");
 const DesktopAtNotifications = shellAt(DesktopLayout, "/notifications");
-const PhoneAtSuppliers = shellAt(MobileLayout, "/suppliers");
+const PhoneAtSuppliers = shellAt(MobileLayout, "/inventories/suppliers");
 const PhoneAtNotifications = shellAt(MobileLayout, "/notifications");
 
 const meta = {

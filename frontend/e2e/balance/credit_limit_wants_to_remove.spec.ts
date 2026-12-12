@@ -221,7 +221,7 @@ async function pickOrderDate(page: Page) {
 // The seller's order form, typed in up to Create: S's shop, the warehouse, 2 units of S's product there, the order date,
 // Rp 100.000 paid, a fresh Order ID, JNE.
 async function fill(page: Page, k: WKey, orderRef: string) {
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${orderRef}`);
   await listLanded(page.locator('[data-testid^="shop-select-option-"]'));

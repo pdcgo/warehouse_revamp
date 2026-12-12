@@ -25,7 +25,7 @@ import {
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/DuplicateRef",
+  title: "Pages/Selling/Orders/Form/DuplicateRef",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 
@@ -109,7 +109,7 @@ export const ALiveOrderOnTheRefWarns: Story = {
 
     const link = within(dialog).getByTestId("duplicate-ref-order-link-101");
     await expect(link).toHaveTextContent("Order #101");
-    await expect(link).toHaveAttribute("href", "/outbound/orders/101");
+    await expect(link).toHaveAttribute("href", "/orders/101");
     await expect(link).toHaveAttribute("target", "_blank");
     const row = within(dialog).getByTestId("duplicate-ref-order-101");
     await expect(row).toHaveTextContent("Pending");
@@ -173,7 +173,7 @@ export const YourOwnDraftOnTheRefLinks: Story = {
     const dialog = await warning();
     const link = within(dialog).getByTestId("duplicate-ref-draft-link-201");
     await expect(link).toHaveTextContent("Draft #201");
-    await expect(link).toHaveAttribute("href", "/outbound/orders/new?draft=201");
+    await expect(link).toHaveAttribute("href", "/orders/new?draft=201");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(within(dialog).queryByTestId("duplicate-ref-draft-colleague-201")).toBeNull();
   },

@@ -17,7 +17,7 @@ import { netReceived, type OrderSettlement } from "../model";
 //   Harga jual Rp 85.000 · Diterima Rp 0                   the row's own figures; an order with no recorded selling price
 //                                                          says so here instead, and carries no Penyesuaian
 //
-// The WHOLE block opens the order (owner: *"when order can click to order detail"*) — `/outbound/orders/<id>`, whose Settlement
+// The WHOLE block opens the order (owner: *"when order can click to order detail"*) — `/orders/<id>`, whose Settlement
 // section is the order's ledger, as the desktop row does — so it lights up under a pointer and gives under a thumb
 // (a-table-row-lights-up, PRESSABLE). It keeps the row's `settlement-row-<id>` test id (an e2e spec clicks it). Divided
 // by rules like the ledger's own blocks (OrderLedgerPanel's LedgerBlock), not boxed.

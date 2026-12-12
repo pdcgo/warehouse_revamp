@@ -8,12 +8,12 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { RETURNS_META, WAREHOUSE } from "./kit";
 
 // RETUR — Receive a Return, the header's dialog for a parcel that came back. It is Retur's: the returns are handled here,
-// in Barang Masuk, and not on the warehouse's order list (returns-are-handled-by-retur-not-the-order-list), where these
+// in Inventaris, and not on the warehouse's order list (returns-are-handled-by-retur-not-the-order-list), where these
 // stories lived until then. Retur's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/List/Receive Return",
+  title: "Pages/Warehouse/Inventories/Returns/List/Receive Return",
   ...RETURNS_META,
   // Each story reads its own orders in return (or none) — not the kit's list of returns, which would put 101 and 110 in
   // `return` under every story here.

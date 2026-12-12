@@ -10,6 +10,7 @@ import type { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb
 import { formatRfc3339DateTimeShort } from "../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { kindLabel, kindPalette, transactionLabel } from "./movementKind";
+import { RackPill } from "./RackPill";
 
 // THE stock ledger. One movement reads identically wherever it is shown — a warehouse product's
 // history, a shelf's history, a batch's history — because it is one component, not three copies.
@@ -156,6 +157,12 @@ export interface MovementTableProps {
    */
   rackName?: (rackId: bigint) => string;
   /**
+   * OPT-IN, with the `place` column: the rack is a PILL — the racks menu's icon, its code bold, its name (from `rackName`)
+   * beside it, on a phone too (owner, on a batch's page: *"iya sekalian"*, the-batch-pages-racks-are-pills). A phone's
+   * block with `placeFirst` leads with it.
+   */
+  rackPill?: boolean;
+  /**
    * OPT-IN: no line under the last row — a ledger with no pager under it (owner: *"tabel yang tidak ada paginasi, border
    * line paling bawah tidak perlu ada"*, the-batch-page-hides-a-pager-that-fits). The table's last row and a phone's last
    * block alike.
@@ -187,6 +194,7 @@ export function MovementTable({
   wording = "warehouse",
   kindBadge = false,
   rackName,
+  rackPill = false,
   endsBare = false,
   placeFirst = false,
 }: MovementTableProps) {
@@ -252,6 +260,7 @@ export function MovementTable({
         if (m.rackId === undefined || m.priceChange) return "—";
         const code = rackLabel ? rackLabel(m.rackId) : `#${m.rackId}`;
         const name = rackName?.(m.rackId) ?? "";
+        if (rackPill) return <RackPill label={code} name={name} keepName testId={`${testId}-row-${m.id}-rack`} />;
         if (!name) return code;
         if (inline) return `${code} · ${name}`;
 
@@ -355,7 +364,19 @@ export function MovementTable({
               data-testid={`${testId}-row-${m.id}`}
             >
               <HStack justify="space-between" gap="2" fontSize="sm">
-                {leadsWithPlace ? (
+                {leadsWithPlace && rackPill ? (
+                  // The rack as its pill, its name in it — the kind and the day move under it.
+                  <HStack gap="1.5" minW="0" fontSize="sm" data-testid={`${testId}-row-${m.id}-place`}>
+                    <RackPill label={rackCode} name={rackNamed} keepName testId={`${testId}-row-${m.id}-rack`} />
+                    {columns
+                      .filter((c) => c !== "place")
+                      .map((c) => (
+                        <Text as="span" key={c} color="fg.muted" truncate>
+                          {cell(c, m, true)}
+                        </Text>
+                      ))}
+                  </HStack>
+                ) : leadsWithPlace ? (
                   // The rack's code in bold, its name after it — the kind and the day move under it.
                   <Text truncate minW="0" data-testid={`${testId}-row-${m.id}-place`}>
                     <Span fontWeight="bold">{rackCode}</Span>

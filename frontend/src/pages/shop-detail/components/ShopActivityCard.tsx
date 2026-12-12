@@ -10,7 +10,7 @@ import { shopSectionCard, shopSectionIcon, type ShopActivityRow } from "../secti
 //
 //   ┌ ⚡ Aktivitas Toko ───────────────────────────────────┐
 //   │ Halaman lain, dibuka langsung tersaring ke toko ini. │
-//   │ Pesanan                                    [Buka ›]  │   → /outbound/orders?shop=<id>
+//   │ Pesanan                                    [Buka ›]  │   → /orders?shop=<id>
 //   │ Pesanan toko ini                                     │
 //   │ ──────────────────────────────────────────────────── │
 //   │ Entri Toko                                 [Buka ›]  │   → /settlement/shop-entries?shop=<id>

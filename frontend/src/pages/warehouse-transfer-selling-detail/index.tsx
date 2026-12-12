@@ -34,7 +34,7 @@ export function WarehouseTransferSellingDetailPage() {
   // loaded; the section alone while it loads, fails or is not found.
   usePageTitle({ record: transfer && !query.isError ? `#${transfer.id.toString()}` : undefined });
 
-  const back = () => navigate(TRANSFER_PATH.incoming);
+  const back = () => navigate(TRANSFER_PATH);
 
   if (!current) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;

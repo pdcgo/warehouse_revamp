@@ -14,7 +14,7 @@ import { LIST_META, HERE, NEW_HERE, filterControls, rowOf } from "./kit";
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/Filters",
+  title: "Pages/Warehouse/Orders/List/Filters",
   ...LIST_META,
 } satisfies Meta;
 
@@ -48,8 +48,8 @@ export const TheFiltersAreTheCrews: Story = {
  * Terapkan applies it and closes the panel, Reset empties the panel and applies nothing.
  */
 const AtTheList = routedPage(
-  [{ path: "/outbound/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> }],
-  "/outbound/warehouse-orders",
+  [{ path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> }],
+  "/warehouse-orders",
 );
 
 export const TheSearchTheDateAndTheTeamStay: Story = {
@@ -235,8 +235,8 @@ export const ClosingThrowsTheDraftAway: Story = {
 // THE STEP AND THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab and the search
 // are its; another tab is written back beside the search.
 const AtFilteredUrl = routedPage(
-  [{ path: "/outbound/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> }],
-  "/outbound/warehouse-orders?step=all&q=melati",
+  [{ path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> }],
+  "/warehouse-orders?step=all&q=melati",
 );
 
 export const FiltersLiveInTheUrl: Story = {
@@ -291,8 +291,8 @@ export const TheSellerFilterNarrowsTheRows: Story = {
 
 // NOTHING MATCHES (an-empty-list-shows-a-hint) — opened at a search no order has.
 const AtNoMatch = routedPage(
-  [{ path: "/outbound/warehouse-orders", element: <PickQueuePage /> }],
-  "/outbound/warehouse-orders?step=all&q=zzz-no-such-order",
+  [{ path: "/warehouse-orders", element: <PickQueuePage /> }],
+  "/warehouse-orders?step=all&q=zzz-no-such-order",
 );
 
 /**

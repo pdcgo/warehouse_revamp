@@ -28,7 +28,7 @@ import { ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 // Against the real stub (.storybook/shipmentTrackingStub.ts): order 101 ships by JNE (91, Biteship code `jne`); every story
 // here turns tracking on for its own resi, except *Not configured*, which reads as every other story does.
 
-const At101 = Routed("/outbound/orders/101");
+const At101 = Routed("/orders/101");
 
 const order101 = () => orders.find((o) => o.id === 101n)!;
 const RESI = () => order101().receiptCode;
@@ -49,7 +49,7 @@ const resiOf101 = (resi: string) => () => {
 };
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Tracking",
+  title: "Pages/Selling/Orders/Detail/Tracking",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: [ORDER_DETAIL_META.beforeEach, () => trackingLinksForStory()],

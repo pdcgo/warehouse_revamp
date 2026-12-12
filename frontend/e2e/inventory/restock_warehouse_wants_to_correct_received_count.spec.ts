@@ -204,7 +204,7 @@ test("Dewi's Analytic Restock today, before: 12 accepted, nothing missing", asyn
 test("Sari, A's Staff, has no Correct Received Count — Print stays", async ({ page }) => {
   await login(page, SARI, PASSWORD);
   await useTeam(page, state.whA);
-  await page.goto(`/inbound/restock/${state.restock}`);
+  await page.goto(`/inventories/restock/${state.restock}`);
 
   await expect(page.getByTestId(`restock-action-labels-${state.restock}`)).toBeVisible();
   await expect(page.getByTestId(`restock-action-correct-count-${state.restock}`)).toHaveCount(0);
@@ -213,7 +213,7 @@ test("Sari, A's Staff, has no Correct Received Count — Print stays", async ({ 
 test("Wati corrects 12 → 10 with a reason: corrected from 12, Kurang 2 (correction), the history row", async ({ page }) => {
   await login(page, WATI, PASSWORD);
   await useTeam(page, state.whA);
-  await page.goto(`/inbound/restock/${state.restock}`);
+  await page.goto(`/inventories/restock/${state.restock}`);
 
   await page.getByTestId(`restock-action-correct-count-${state.restock}`).click();
   const form = page.getByTestId("rc-dialog");
@@ -252,7 +252,7 @@ test("Dewi reads the correction with the money she bears: Rp 20.000, in the line
 }) => {
   await login(page, DEWI, PASSWORD);
   await useTeam(page, state.seller);
-  await page.goto(`/inbound/restock/${state.restock}`);
+  await page.goto(`/inventories/restock/${state.restock}`);
 
   await expect(page.getByTestId(`restock-detail-correction-badge-${state.product}`)).toHaveText("Missing (correction) +2");
   await page.getByTestId(`restock-detail-adjustment-${state.product}`).click();
@@ -285,7 +285,9 @@ test("The batch holds 2 fewer — 10 ready, 2 lost — and its history says the 
   await expect(history.locator('[data-testid^="batch-detail-history-row-"][data-testid$="-count"]')).toHaveText("12 → 10");
   await expect(history.locator('[data-testid^="batch-detail-history-row-"][data-testid$="-reason"]')).toContainText(REASON);
   // Each row names the rack it moved on — the put-away and the correction, both on trm-a; never "Unplaced" (backlog #47).
-  const rows = history.getByTestId("batch-detail-history-table").locator('[data-testid^="batch-detail-history-row-"]');
+  // The rows alone — a row's rack is a RackPill since hfrada's 85946fe4 (the-batch-pages-racks-are-pills), its test id
+  // `batch-detail-history-row-<id>-rack` under the same prefix, its text the rack's code too.
+  const rows = history.getByTestId("batch-detail-history-table").getByTestId(/^batch-detail-history-row-\d+$/);
   await expect(rows.filter({ hasText: `trm-a-${SUFFIX}` })).toHaveCount(2);
   await expect(history).not.toContainText("Unplaced");
 });
@@ -334,7 +336,7 @@ test("A transfer typed one short at B: Wati corrects 3 → 4 — the unit goes i
 
   await login(page, WATI, PASSWORD);
   await useTeam(page, state.whB);
-  await page.goto(`/inbound/transfer/${state.transfer}`);
+  await page.goto(`/inventories/transfer/${state.transfer}`);
 
   await page.getByTestId(`transfer-action-correct-count-${state.transfer}`).click();
   const form = page.getByTestId("rc-dialog");
@@ -380,7 +382,7 @@ test("A stale form is refused: a correction lands while Wati's form is open, and
 }) => {
   await login(page, WATI, PASSWORD);
   await useTeam(page, state.whA);
-  await page.goto(`/inbound/restock/${state.restock}`);
+  await page.goto(`/inventories/restock/${state.restock}`);
 
   await page.getByTestId(`restock-action-correct-count-${state.restock}`).click();
   const form = page.getByTestId("rc-dialog");

@@ -20,10 +20,10 @@ import { WarehouseTransferAcceptPage } from "./index";
 function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inbound/transfer/:transferId/accept", element: <WarehouseTransferAcceptPage /> },
-      marker("/inbound/transfer/:transferId", "at-transfer-detail"),
+      { path: "/inventories/transfer/:transferId/accept", element: <WarehouseTransferAcceptPage /> },
+      marker("/inventories/transfer/:transferId", "at-transfer-detail"),
     ],
-    `/inbound/transfer/${id}/accept`,
+    `/inventories/transfer/${id}/accept`,
   );
 }
 
@@ -31,7 +31,7 @@ const At608 = routedAt(608n);
 const At601 = routedAt(601n);
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/Accept",
+  title: "Pages/Warehouse/Inventories/Transfers/Accept",
   component: At608,
   parameters: { signedIn: true, dataRouter: true, layout: "padded" },
   beforeEach: () => {

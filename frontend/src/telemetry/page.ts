@@ -1,5 +1,5 @@
 // WHICH PAGE A SPAN IS TAGGED WITH (the-browser-records-and-exports-its-own-spans, point 3): the route PATTERN —
-// `/outbound/orders/:orderId`, never the address itself — and one `page.param.<name>` per id in the path. The query is
+// `/orders/:orderId`, never the address itself — and one `page.param.<name>` per id in the path. The query is
 // never read here (filters and search text can hold a customer's name or phone number).
 import type { Page } from "./recorder";
 

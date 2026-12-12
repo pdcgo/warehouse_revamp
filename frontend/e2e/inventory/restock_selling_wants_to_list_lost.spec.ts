@@ -158,7 +158,7 @@ test.describe("selling:all wants to follow up lost restocks", () => {
       const rows = page.locator('[data-testid^="restock-row-"]');
 
       await signIn(page, username(r.key));
-      await page.goto("/inbound/restock");
+      await page.goto("/inventories/restock");
       await expect(page.getByTestId("restock-selling-page")).toBeVisible();
 
       // GIVEN — on All Status, the team's seven restocks, the two lost ones and the five that are not.

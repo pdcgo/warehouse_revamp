@@ -198,7 +198,7 @@ test("The page: COD paid is Rp 20.500 over 2 restocks; From narrows the list, ne
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.w);
 
-  await page.goto("/inbound/restock?status=all");
+  await page.goto("/inventories/restock?status=all");
   await expect(page.getByTestId("restock-inbound-page")).toBeVisible();
   await expect(page.getByTestId(`restock-row-${state.r.r3}`)).toBeVisible();
   await expectCard(page, "Rp 20.500", "this month · 2 restocks");
@@ -207,14 +207,14 @@ test("The page: COD paid is Rp 20.500 over 2 restocks; From narrows the list, ne
   await expect(page.getByTestId("not-implemented-cod")).toHaveCount(0);
 
   // From = seller A: B's R3 leaves the list, and the card still says what the warehouse paid this month.
-  await page.goto(`/inbound/restock?status=all&from=${state.sellerA}`);
+  await page.goto(`/inventories/restock?status=all&from=${state.sellerA}`);
   await expect(page.getByTestId(`restock-row-${state.r.r1}`)).toBeVisible();
   await expect(page.getByTestId(`restock-row-${state.r.r3}`)).toHaveCount(0);
   await expectCard(page, "Rp 20.500", "this month · 2 restocks");
 
   // The other warehouse's card is its own: R5 alone.
   await useTeam(page, state.w2);
-  await page.goto("/inbound/restock?status=all");
+  await page.goto("/inventories/restock?status=all");
   await expect(page.getByTestId(`restock-row-${state.r.r5}`)).toBeVisible();
   await expectCard(page, "Rp 99.000", "this month · 1 restock");
 });

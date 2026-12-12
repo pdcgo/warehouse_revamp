@@ -40,9 +40,9 @@ import { readyAt } from "../shared/restock_helpers";
 //
 // Run as warehouse:owner, signed in as itself. A then the selling team reads is read by selling:owner of seller A.
 //
-// The WHEN: the return warehouse's crew opens the order's page (/outbound/warehouse-orders/<id>/detail — since #238 the pick page
-// at /outbound/warehouse-orders/<id> carries no order act, the-pick-page-takes-any-number-of-orders), Accept Return
-// (`warehouse-order-accept-return`) — which opens Retur's accept page, /inbound/returns/<id>/accept, since hfrada's
+// The WHEN: the return warehouse's crew opens the order's page (/warehouse-orders/<id>/detail — since #238 the pick page
+// at /warehouse-orders/<id> carries no order act, the-pick-page-takes-any-number-of-orders), Accept Return
+// (`warehouse-order-accept-return`) — which opens Retur's accept page, /inventories/returns/<id>/accept, since hfrada's
 // 3a8d1755 (returns-are-handled-by-retur-not-the-order-list) — counts the parcel there (missing, broken, the sound units'
 // rack), Accept Return, confirmed — and the accept goes back to the order's page.
 //
@@ -183,11 +183,11 @@ type Count = { missing?: number; broken?: number; rack: string; charge?: number;
 
 // THE CREW OPENS THE ACCEPT — the order's page, Accept Return — and the accept page is on the order's line.
 async function openAccept(page: Page, orderId: string) {
-  await page.goto(`/outbound/warehouse-orders/${orderId}/detail`);
+  await page.goto(`/warehouse-orders/${orderId}/detail`);
   const accept = page.getByTestId("warehouse-order-accept-return");
   await expect(accept).toBeVisible({ timeout: 15_000 });
   await accept.click();
-  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${orderId}/accept$`));
+  await expect(page).toHaveURL(new RegExp(`/inventories/returns/${orderId}/accept$`));
   await expect(page.getByTestId(`return-accept-line-${ground.items[orderId]!}`)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -221,7 +221,7 @@ async function accepted(page: Page, orderId: string, c: Count) {
   await openAccept(page, orderId);
   const answer = await countAndAccept(page, orderId, c);
   expect(answer.status(), await answer.text()).toBe(200);
-  await expect.soft(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/detail$`));
+  await expect.soft(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
 
   return answer;
 }
@@ -422,8 +422,8 @@ test.describe("warehouse:owner wants to accept a return (status: return · Produ
 
     await test.step("then: status changed from return to return completed", async () => {
       expect.soft((await orderOf(page, orderId, ground.ret)).status).toBe("ORDER_STATUS_RETURN_COMPLETED");
-      // Retur's Accepted tab (Barang Masuk › Retur — the order list has no Retur tab since hfrada's 3a8d1755).
-      await page.goto(`/inbound/returns?state=accepted&q=${refOf(slot)}`);
+      // Retur's Accepted tab (Inventaris › Retur — the order list has no Retur tab since hfrada's 3a8d1755).
+      await page.goto(`/inventories/returns?state=accepted&q=${refOf(slot)}`);
       await expect(page.getByTestId("return-list-tab-accepted")).toHaveAttribute("aria-selected", "true");
       const row = page.getByTestId(`return-list-row-${orderId}`);
       await expect.soft(row).toBeVisible({ timeout: 15_000 });
@@ -431,7 +431,7 @@ test.describe("warehouse:owner wants to accept a return (status: return · Produ
     });
 
     await test.step("then: accept recorded in order timeline", async () => {
-      await page.goto(`/outbound/orders/${orderId}`);
+      await page.goto(`/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       await page.getByTestId("order-detail-tab-timeline").click();
       await expect(page.getByTestId("order-detail-timeline")).toBeVisible();
@@ -481,7 +481,7 @@ test.describe("warehouse:owner wants to accept a return (status: return · Produ
       });
 
       await test.step("then: selling team sees order return completed", async () => {
-        await seller.goto(`/outbound/orders/${orderId}`);
+        await seller.goto(`/orders/${orderId}`);
         const detail = seller.getByTestId("order-detail-page");
         await expect(detail).toBeVisible({ timeout: 15_000 });
         await expect.soft(seller.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "return_completed");

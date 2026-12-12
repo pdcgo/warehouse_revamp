@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
@@ -15,42 +14,25 @@ import { WarehouseTransferWarehousePage } from "../index";
 //
 // The warehouse transfer decisions (docs/business/inventory/warehouse_transfer_decision.md). Gudang Pusat (11) is A for
 // 601–607 and 609 (two owners: Toko Melati and Toko Kenanga), and B for 608, which runs the other way. Its crew reads the
-// two directions as two jobs, and sees no values — two menu lines, two paths
-// (a-warehouses-incoming-transfers-are-their-own-line), each under its group's (a-route-follows-its-menu-group):
-// Transfer Keluar at /outbound/transfer, Transfer Masuk at /inbound/transfer — and a row opens its transfer under the same
-// side's path (the inbound page's marker says so too, `at-transfer-detail-inbound`).
+// two directions as two jobs, and sees no values — one menu line, two tabs (the-warehouses-transfers-are-one-line-with-two-tabs),
+// both at /inventories/transfer, Masuk with `?direction=incoming` (the-routes-are-back-under-inventories) — and a row
+// opens its transfer at /inventories/transfer/:id, whichever side it is.
 
 /** The page at a URL, with the location under it (hidden) so a story can read what the URL carries. */
 export function warehouseAt(entry: string) {
   return routedPage(
     [
-      {
-        path: "/outbound/transfer",
-        element: <><WarehouseTransferWarehousePage direction="outgoing" /><LocationProbe hidden /></>,
-      },
-      {
-        path: "/inbound/transfer",
-        element: <><WarehouseTransferWarehousePage direction="incoming" /><LocationProbe hidden /></>,
-      },
-      marker("/outbound/transfer/:transferId", "at-transfer-detail"),
-      {
-        path: "/inbound/transfer/:transferId",
-        element: (
-          <>
-            <Text data-testid="at-transfer-detail">at-transfer-detail</Text>
-            <Text data-testid="at-transfer-detail-inbound">at-transfer-detail-inbound</Text>
-          </>
-        ),
-      },
-      marker("/inbound/transfer/:transferId/accept", "at-transfer-accept"),
+      { path: "/inventories/transfer", element: <><WarehouseTransferWarehousePage /><LocationProbe hidden /></> },
+      marker("/inventories/transfer/:transferId", "at-transfer-detail"),
+      marker("/inventories/transfer/:transferId/accept", "at-transfer-accept"),
     ],
     entry,
   );
 }
 
-export const Routed = warehouseAt("/outbound/transfer");
-/** Transfer Masuk — the transfers coming to Gudang Pusat (608). */
-export const AtIncoming = warehouseAt("/inbound/transfer");
+export const Routed = warehouseAt("/inventories/transfer");
+/** The Masuk tab — the transfers coming to Gudang Pusat (608). */
+export const AtIncoming = warehouseAt("/inventories/transfer?direction=incoming");
 
 /** Everything in a file's meta but its title. */
 export const WAREHOUSE_META = {

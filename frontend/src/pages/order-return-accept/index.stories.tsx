@@ -5,7 +5,7 @@ import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { ACCEPT_META, KAOS, lineOf, loaded, submitButton } from "./stories/kit";
 
 // THE RETURN ACCEPT WITH ITS STOCK HALF (inventory/return_decision.md the-return-accept-page-is-accepted, and
-// order/context_decision.md only-the-return-warehouse-accepts-a-return), at `/inbound/returns/:orderId/accept` — drawn as
+// order/context_decision.md only-the-return-warehouse-accepts-a-return), at `/inventories/returns/:orderId/accept` — drawn as
 // Accept Delivery is (the-return-accept-is-accept-deliverys): per line what it is (with what it comes to under *Dipesan*)
 // · what came back (missing, broken — typed; sound — worked out) · where it goes (racks, split like Accept Delivery's);
 // the order's info and the courier's ask beside the lines from `xl`; the confirm says the count.
@@ -23,7 +23,7 @@ import { ACCEPT_META, KAOS, lineOf, loaded, submitButton } from "./stories/kit";
 //   FromRetur  Retur's Receive a Return opens the page, and Back is Retur again
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/Accept",
+  title: "Pages/Warehouse/Inventories/Returns/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 

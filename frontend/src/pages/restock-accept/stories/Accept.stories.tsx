@@ -31,7 +31,7 @@ import {
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Accept/Accept",
+  title: "Pages/Warehouse/Inventories/Restock/Accept/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 
@@ -39,7 +39,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-const FromTheList = routedFrom(502n, "/inbound/restock?status=arrived");
+const FromTheList = routedFrom(502n, "/inventories/restock?status=arrived");
 
 async function confirmAccept(canvasElement: HTMLElement) {
   await userEvent.click(acceptControl(canvasElement));

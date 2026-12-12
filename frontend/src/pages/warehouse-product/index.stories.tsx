@@ -18,12 +18,12 @@ import { WarehouseProductPage } from "./index";
 // through batchStub's `productHistoryForStory`.
 
 const Routed = routedPage(
-  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
+  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
   "/inventories/products/74",
 );
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Products/Detail",
+  title: "Pages/Warehouse/Products/Detail",
   component: Routed,
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },

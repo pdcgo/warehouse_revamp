@@ -36,11 +36,12 @@ import { useReportFound } from "./foundRequests";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 
 export const description =
-  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered; opened from a rack's page (`fixedRack`), that rack already chosen and the only one offered, a Recount's figure opening at its units there. The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
+  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered; opened from a rack's page (`fixedRack`), that rack already chosen and the only one offered, a Recount's figure opening at its units there. It opens on Recount unless told a reason (`initialReason` — the batch list's ⋯ opens it on the reason picked). The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
 
 // The reason drives the model (#211): a RECOUNT reconciles the whole shelf to a counted figure, DAMAGED/LOST take a
 // specific batch's units, and a FOUND is a request that waits for approval.
-type Reason = "recount" | "damaged" | "lost" | "found";
+export type AdjustReason = "recount" | "damaged" | "lost" | "found";
+type Reason = AdjustReason;
 
 // StockAdjust's reasons; a found never goes through StockAdjust (the server refuses it there).
 const REASON_ENUM: Record<Exclude<Reason, "found">, StockAdjustReason> = {
@@ -131,6 +132,7 @@ export function AdjustStockDialog({
   places: placesRead,
   fixedBatch,
   fixedRack,
+  initialReason = "recount",
 }: {
   warehouseId: bigint;
   product: Product;
@@ -164,16 +166,25 @@ export function AdjustStockDialog({
    * Recount opens at and the preview's *before* until the dialog's own read of the product's places lands.
    */
   fixedRack?: { id: bigint; onHand: bigint };
+  /**
+   * The reason it opens on — the one a row's menu item named (owner, on the batch list: *"4 alasan penyesuaian jadi
+   * actionnya"*, a-batchs-row-adjusts-by-its-four-reasons). Recount when absent; the pills still switch it. Read once, as
+   * the dialog mounts — a caller opening it on another reason mounts it again.
+   */
+  initialReason?: AdjustReason;
 }) {
   const { t } = useTranslation();
-  const [reasonType, setReasonType] = useState<Reason>("recount");
+  const [reasonType, setReasonType] = useState<Reason>(initialReason);
   const [place, setPlace] = useState(fixedRack ? fixedRack.id.toString() : "");
   const [picked, setPicked] = useState("");
   // The page's batch when it gave one, read on each render — the page can change batch under a dialog that stays mounted.
   const batch = fixedBatch ? fixedBatch.id.toString() : picked;
   // One figure, read per reason: the counted on-hand for a recount, the magnitude for the others. Opened on a rack, a
   // recount starts at what the rack holds — the preview then reads *Tetap*, nothing changed until a figure is typed.
-  const [amount, setAmount] = useState((fixedRack?.onHand ?? currentOnHand ?? 0n).toString());
+  // A found opens at one unit, as picking it does (below).
+  const [amount, setAmount] = useState(
+    initialReason === "found" ? "1" : (fixedRack?.onHand ?? currentOnHand ?? 0n).toString(),
+  );
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 

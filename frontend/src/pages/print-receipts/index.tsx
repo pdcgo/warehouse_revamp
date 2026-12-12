@@ -38,7 +38,7 @@ import { ResiPaper } from "./components/ResiPaper";
 import { ResiSettingsCard } from "./components/ResiSettingsCard";
 import type { Zoom } from "./components/ZoomControl";
 import { ZoomControl } from "./components/ZoomControl";
-import { LabelError, labelPagesQuery } from "./labelFile";
+import { LabelError, holdLabelWorker, labelPagesQuery } from "./labelFile";
 import { printIdsOf } from "./path";
 import { PRINT_RECEIPTS_PENDING } from "./pending";
 import type { PrintedMap } from "./printedStore";
@@ -50,7 +50,7 @@ import type { Validity } from "./validity";
 import { printableOf, validityOf } from "./validity";
 
 // PRINT RECEIPTS — CETAK RESI — the warehouse's daily confirm step on ONE page (acceptance inventory/order.md:133–142),
-// routed at `/outbound/warehouse-orders/print`. The list's bulk bar opens it with the ticked orders, a row's ⋯ Print Label with
+// routed at `/warehouse-orders/print`. The list's bulk bar opens it with the ticked orders, a row's ⋯ Print Label with
 // that one order (a-rows-print-label-opens-the-print-page).
 //
 // A PREVIEW OF EVERY LABEL, NOT A LIST OF ORDERS (the-print-page-previews-each-label) — each order's label drawn as it
@@ -167,7 +167,7 @@ export function PrintReceiptsPage() {
   const [ids] = useState<bigint[]>(() => printIdsOf(location.search));
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED — the list with its tab and filters.
   const [openedFrom] = useState(() => cameFrom(location));
-  const backTo = openedFrom ?? "/outbound/warehouse-orders";
+  const backTo = openedFrom ?? "/warehouse-orders";
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const teamId = isWarehouse ? current?.teamId : undefined;
@@ -198,6 +198,8 @@ export function PrintReceiptsPage() {
   }
 
   // EACH LABEL, DRAWN (labelFile.ts) — every order with a file, a resi outside the pattern too: it can be ticked and printed.
+  // Their PDFs share ONE pdf.js worker, held while the page is open (`holdLabelWorker`) — not a worker per label.
+  useEffect(() => holdLabelWorker(), []);
   const labelReads = useQueries({
     queries: chosen.map((c) => labelPagesQuery(teamId, c.id, Boolean(c.order?.hasLabel))),
   });

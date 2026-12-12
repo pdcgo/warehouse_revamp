@@ -370,14 +370,14 @@ async function build(g: Given, r: Role): Promise<Ground> {
 // Signed in as the role, in its warehouse: Found Stock, the request waiting on it, and the menu's count.
 async function openFoundStock(page: Page, b: Ground) {
   await signInAs(page, b.me.user, PASSWORD, b.warehouse);
-  await page.goto("/adjustment/found-stock");
+  await page.goto("/inventories/found-stock");
   await expect(page.getByTestId("found-requests-page")).toBeVisible();
   const row = page.getByTestId(`found-request-${b.found}`);
   await expect(row).toBeVisible();
   await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
   await expect(page.getByTestId(`found-request-units-${b.found}`)).toContainText(`${FOUND} units`);
   await expect(page.getByTestId(`found-request-units-${b.found}`)).toContainText(b.rack.code);
-  await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
+  await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
 
   return row;
 }
@@ -551,10 +551,10 @@ test.describe(`${GIVEN} (${CASE[29]})`, () => {
         ]);
         expect((await listed(b.me.token, b.warehouse)).has(b.found)).toBe(false);
         // On Found Stock: off Waiting and off the menu's count; the Approved tab names who approved it.
-        await page.goto("/adjustment/found-stock");
+        await page.goto("/inventories/found-stock");
         await expect(page.getByTestId("found-requests-page")).toBeVisible();
         await expect(page.getByTestId(`found-request-${b.found}`)).toHaveCount(0);
-        await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveCount(0);
+        await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveCount(0);
         await page.getByTestId("found-requests-tab-approved").click();
         const row = page.getByTestId(`found-request-${b.found}`);
         await expect(row).toBeVisible();
@@ -669,7 +669,7 @@ test.describe(`${GIVEN} (${CASE[31]})`, () => {
         const m = await batchOf(b, minted[0]!);
         expect([num(m.arrived), num(m.ready), num(m.unitCost)]).toEqual([2, 2, 10000]);
         // the Rincian of the approved request names the new batch
-        await page.goto("/adjustment/found-stock?status=approved");
+        await page.goto("/inventories/found-stock?status=approved");
         await page.getByTestId(`found-request-reported-${b.found}`).click();
         await expect(page.getByTestId("found-detail").getByTestId("found-detail-lines")).toContainText(`New batch #${minted[0]}`);
         await page.goto(`/inventories/batches/${minted[0]}`);
@@ -702,7 +702,7 @@ test.describe(`${GIVEN} (${CASE[32]})`, () => {
       await test.step("then: cannot approve their own report", async () => {
         const own = "You reported it — another Owner or Admin approves it.";
         await signInAs(page, b.me.user, PASSWORD, b.warehouse);
-        await page.goto("/adjustment/found-stock");
+        await page.goto("/inventories/found-stock");
         await expect(page.getByTestId("found-requests-page")).toBeVisible();
         const row = page.getByTestId(`found-request-${b.found}`);
         await expect(row).toBeVisible();

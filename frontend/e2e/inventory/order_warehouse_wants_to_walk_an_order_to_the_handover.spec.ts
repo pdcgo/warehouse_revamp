@@ -40,16 +40,16 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
 
   // The list at 1440 wide: a row's step button shows only from there (a-rows-button-shows-only-from-1440).
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/outbound/warehouse-orders");
+  await page.goto("/warehouse-orders");
 
   // The screen opens on To Confirm — orders this building has not accepted yet (the-warehouse-tabs-are-the-processed-steps).
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${placedId}`);
   await expect(row).toBeVisible();
   // The row's "created by" cell — the first after its tick box — opens the order's own page
-  // (the-warehouse-order-has-its-own-page: a list row opens /outbound/warehouse-orders/:id/detail).
+  // (the-warehouse-order-has-its-own-page: a list row opens /warehouse-orders/:id/detail).
   await row.locator("td").nth(1).click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${placedId}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${placedId}/detail$`));
 
   // THE POINT OF THE SCREEN: the line names the rack the take drew from — the seed's, the only one holding it.
   const items = page.getByTestId("warehouse-order-items");
@@ -82,7 +82,7 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
   const step = page.getByTestId(`pick-queue-step-${placedId}`);
   await expect(step).toHaveText("Pick");
   await step.click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/pick\\?ids=${placedId}$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${placedId}$`));
 
   // The pick page's card names the same rack to walk to.
   const pickList = page.getByTestId("pick-list-table");
@@ -114,7 +114,7 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
   //
   // Read from the WAREHOUSE seat, which is also the #151 rule holding — the crew that shipped it can
   // open the order it shipped.
-  await page.goto(`/outbound/orders/${placedId}`);
+  await page.goto(`/orders/${placedId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
 
   // Info is the DEFAULT tab, so the lines — the pick list — are what the page opens on. The timeline is
@@ -147,7 +147,7 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
 test("Picking: a selling team is told the queue is a warehouse screen (#151)", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  await page.goto("/outbound/warehouse-orders");
+  await page.goto("/warehouse-orders");
 
   await expect(page.getByTestId("pick-queue-not-warehouse")).toBeVisible();
   await expect(page.getByTestId("pick-queue-table")).toBeHidden();

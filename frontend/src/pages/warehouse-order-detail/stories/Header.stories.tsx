@@ -12,7 +12,7 @@ import { At103, AtElsewhere, FromTheList, WAREHOUSE_ORDER_DETAIL_META, loaded } 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Detail/Header",
+  title: "Pages/Warehouse/Orders/Detail/Header",
   ...WAREHOUSE_ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -188,7 +188,7 @@ export const AnotherWarehousesOrderIsNotFound: Story = {
   },
 };
 
-// A SELLING TEAM IS TURNED AWAY — this is the building's page; the seller's own is /outbound/orders/:id.
+// A SELLING TEAM IS TURNED AWAY — this is the building's page; the seller's own is /orders/:id.
 export const ASellingTeamIsTurnedAway: Story = {
   name: "A selling team",
   beforeEach: asTeam(12n),

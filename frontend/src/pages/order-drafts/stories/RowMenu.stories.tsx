@@ -17,14 +17,14 @@ const READY = orderDrafts.find((d) => d.id === 202n)!;
 
 const Routed = routedPage(
   [
-    { path: "/outbound/order-drafts", element: <OrderDraftsPage /> },
-    { path: "/outbound/orders/new", element: <Text data-testid="at-order-form">order form</Text> },
+    { path: "/order-drafts", element: <OrderDraftsPage /> },
+    { path: "/orders/new", element: <Text data-testid="at-order-form">order form</Text> },
   ],
-  "/outbound/order-drafts",
+  "/order-drafts",
 );
 
 const meta = {
-  title: "Pages/Selling/Outbound/Order Drafts/RowMenu",
+  title: "Pages/Selling/Orders/Drafts/RowMenu",
   component: OrderDraftsPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: asTeam(SELLER.id),

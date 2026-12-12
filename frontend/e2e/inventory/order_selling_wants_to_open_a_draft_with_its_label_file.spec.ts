@@ -157,7 +157,7 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
   }
 
   async function openForm(page: Page, draftId: string) {
-    await page.goto(`/outbound/orders/new?draft=${draftId}`);
+    await page.goto(`/orders/new?draft=${draftId}`);
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await expect(page.getByTestId("order-external-ref-id")).not.toHaveValue("", { timeout: 15_000 });
   }
@@ -225,12 +225,12 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
     });
 
     await signIn(page);
-    await page.goto("/outbound/order-drafts");
+    await page.goto("/order-drafts");
     await expect(page.getByTestId("team-switcher")).toContainText(g.sellerName);
     const row = page.getByTestId(`draft-row-${e}`);
     await expect(row).toContainText(ground.refs.e, { timeout: 15_000 });
     await row.getByTestId(/^draft-updated-/).click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?draft=${e}$`));
+    await expect(page).toHaveURL(new RegExp(`/orders/new\\?draft=${e}$`));
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await expect(page.getByTestId("order-external-ref-id")).toHaveValue(ground.refs.e, { timeout: 15_000 });
 
@@ -353,7 +353,7 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
       await openForm(page, x);
       await expect(page.getByTestId("order-receipt-attached")).toContainText(files.x1.filename);
       await page.getByTestId("order-create-back").click();
-      await expect(page).toHaveURL(/\/outbound\/orders(\?|$)/);
+      await expect(page).toHaveURL(/\/orders(\?|$)/);
       await expect(discard).toHaveCount(0);
     });
 
@@ -366,7 +366,7 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
       await expect(discard).toBeVisible();
       await discard.getByRole("button", { name: "Cancel" }).click();
       await expect(discard).toHaveCount(0);
-      await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?draft=${x}$`));
+      await expect(page).toHaveURL(new RegExp(`/orders/new\\?draft=${x}$`));
       await expect(page.getByTestId("order-receipt-attached")).toHaveCount(0);
     });
 

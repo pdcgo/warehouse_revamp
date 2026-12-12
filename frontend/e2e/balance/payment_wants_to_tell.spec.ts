@@ -197,7 +197,7 @@ async function pickOrderDate(page: Page) {
 // The debtor's order form, typed in up to Create and sent: its shop, W, 2 units of its product there, the order date,
 // Rp 1.000.000 paid, a fresh Order ID, JNE. The OrderCreate answer it got.
 async function orderAtW(page: Page, debtor: Debtor, orderRef: string): Promise<Response> {
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${orderRef}`);
   await listLanded(page.locator('[data-testid^="shop-select-option-"]'));

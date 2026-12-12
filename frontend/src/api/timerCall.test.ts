@@ -13,10 +13,11 @@ import { TIMER_CALL, timerCall } from "./trace";
 
 let core: typeof import("@tanstack/react-query");
 
+// 60 s, not vitest's 10 s hook limit: a cold import on a loaded PC can pass 10 s.
 beforeAll(async () => {
   vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
   core = await import("@tanstack/react-query");
-});
+}, 60_000);
 
 beforeEach(() => {
   vi.useFakeTimers();

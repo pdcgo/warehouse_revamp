@@ -11,7 +11,7 @@ import { BERAS, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/Form/Navigation",
+  title: "Pages/Selling/Inventories/Restock/Form/Navigation",
   ...FORM_META,
 } satisfies Meta;
 
@@ -22,10 +22,10 @@ type Story = StoryObj<typeof meta>;
 // page in the navigation's state.
 const FromProductPage = routedPage(
   [
-    { path: "/inbound/restock/new", element: <RestockFormPage key="create" /> },
+    { path: "/inventories/restock/new", element: <RestockFormPage key="create" /> },
     marker("/products/:productId", "at-product-page"),
   ],
-  { pathname: "/inbound/restock/new", search: `?product=${BERAS}&warehouse=11`, state: { from: `/products/${BERAS}` } },
+  { pathname: "/inventories/restock/new", search: `?product=${BERAS}&warehouse=11`, state: { from: `/products/${BERAS}` } },
 );
 
 // THE PRODUCT IS THE FIRST LINE, and Back returns to the page that opened the form.
@@ -46,16 +46,16 @@ export const OpenedFromAProductPageStartsWithIt: Story = {
 function editOpenedFrom(from: string) {
   return routedPage(
     [
-      { path: "/inbound/restock/:requestId/edit", element: <RestockFormPage key="edit" /> },
-      marker("/inbound/restock/:requestId", "at-restock-detail"),
-      marker("/inbound/restock", "at-restock-list"),
+      { path: "/inventories/restock/:requestId/edit", element: <RestockFormPage key="edit" /> },
+      marker("/inventories/restock/:requestId", "at-restock-detail"),
+      marker("/inventories/restock", "at-restock-list"),
     ],
-    { pathname: `/inbound/restock/${ONGOING.id}/edit`, state: { from } },
+    { pathname: `/inventories/restock/${ONGOING.id}/edit`, state: { from } },
   );
 }
 
-const EditFromList = editOpenedFrom("/inbound/restock?status=ongoing");
-const EditFromDetail = editOpenedFrom(`/inbound/restock/${ONGOING.id}`);
+const EditFromList = editOpenedFrom("/inventories/restock?status=ongoing");
+const EditFromDetail = editOpenedFrom(`/inventories/restock/${ONGOING.id}`);
 
 // OPENED FROM THE LIST, BACK TO THE LIST (owner: *"untuk navigasi edit bukan ke detail, tapi sesuai halaman sebelumnya,
 // kalau detail ke detail, kalau list ke list"*) — Save goes back there, its filter kept.

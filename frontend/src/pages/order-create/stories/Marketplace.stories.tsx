@@ -16,7 +16,7 @@ import { ORDER_CREATE_META, RoutedFromDraft202, asMelatiWithMaps } from "./kit";
 // (Lazada), 25 Melati TikTok (TikTok Shop).
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/Marketplace",
+  title: "Pages/Selling/Orders/Form/Marketplace",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

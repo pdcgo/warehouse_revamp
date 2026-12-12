@@ -11,15 +11,15 @@ import type { Locator, Page } from "@playwright/test";
 //   the account report's AccountFilter since #394: the field and its focus stay, a code typed into an EMPTY field while
 //   the list loads is kept and a list opened during the load stays open, but a code typed into a PREFILLED field is
 //   overwritten by the value's name.
-// - The four TAG filters (order, product, restock, custom shipment) still REMOUNT right after they mount: a code typed
-//   before that is DROPPED and a list opened before it CLOSES — its options stay in the DOM, hidden, and the next click
-//   waits out the test.
+// - The four TAG filters (order, product, restock, custom shipment) re-read IN PLACE too since #398 (they REMOUNTED
+//   before: a code typed then was dropped and an open list closed) — a multi field holds no picked text, so only the
+//   picks' selection is read again. No shared picker remounts any more; waiting for the list (`listLanded`) still holds.
 // Seen in the 3-worker run of 2026-11-14 (still a remount then): on restock_selling_wants_to_edit's moved restock,
 // TeamList answered 388 ms after the edit form mounted, after the spec had typed the code, and the field went back to
 // the old warehouse's name. Held back on purpose (a probe routing TeamList / ShopList 2 s late) it fails every time.
 //
 // A closed list keeps its items in the DOM, and they are drawn only once the list has landed (a spinner or nothing
-// before) — in the same render that re-reads (or remounts) the field. So an option being ATTACHED means it is behind us.
+// before) — in the same render that re-reads the field. So an option being ATTACHED means it is behind us.
 export async function listLanded(options: Locator): Promise<void> {
   await expect(options.first()).toBeAttached();
 }

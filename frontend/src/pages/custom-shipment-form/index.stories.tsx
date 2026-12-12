@@ -29,10 +29,10 @@ import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 // broken units, those on a live reship, and those a goods-missing note named on a cancelled one
 // (the-reship-line-counts-the-units-not-found) — the not-found part only when there are some.
 
-const Routed = sellingAt("/outbound/custom-shipments/new");
+const Routed = sellingAt("/inventories/custom-shipments/new");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/Form",
+  title: "Pages/Selling/Inventories/Custom Shipments/Form",
   component: Routed,
   ...SELLING_META,
 } satisfies Meta;

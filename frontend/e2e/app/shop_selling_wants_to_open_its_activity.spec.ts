@@ -81,7 +81,7 @@ test("Aktivitas Toko: Pesanan, Entri Toko and Impor Laporan open their page narr
   await as(page, OWNER);
 
   for (const [key, path] of [
-    ["orders", "/outbound/orders"],
+    ["orders", "/orders"],
     ["entries", "/settlement/shop-entries"],
     ["imports", "/settlement/imports"],
   ] as const) {

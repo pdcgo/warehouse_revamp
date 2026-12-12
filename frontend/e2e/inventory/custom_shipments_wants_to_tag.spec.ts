@@ -13,7 +13,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //     one it ships from or, for a supplier's reshipping, comes to: owner, admin, staff) — in every status, never a
 //     monitor; a system tag made, put on or taken off, and any tag renamed or deleted (it comes off every parcel), by
 //     Root / the Administrator only; another team's parcel is NotFound;
-//   its rows *the lists* / *the parcel page* and the ✅ Built (#193) line — both lists (/outbound/custom-shipments: the
+//   its rows *the lists* / *the parcel page* and the ✅ Built (#193) line — both lists (/inventories/custom-shipments: the
 //     selling team's and the warehouse's queue) carry a Tag column right before Created (two chips + N, the system's
 //     first, locked) and a Tag filter (several tags, ANY of them, `?tag=1,2`, cleared by Hapus Filter); the selling
 //     parcel page a Tag box in its parcel card, the warehouse's pick page a Tag card, an inbound reshipping's page a Tag
@@ -131,7 +131,7 @@ async function pageAs(browser: Browser, user: string, password: string, team: st
 
 // The selling team's parcel page — the Tag box in its parcel card.
 async function sellerParcel(page: Page, id: string) {
-  await page.goto(`/outbound/custom-shipments/${id}`);
+  await page.goto(`/inventories/custom-shipments/${id}`);
   await expect(page.getByTestId("custom-shipment-detail-page")).toBeVisible();
   const box = page.getByTestId("custom-shipment-detail-tags").getByTestId("custom-shipment-tags-box");
   await expect(box).toBeVisible();
@@ -141,7 +141,7 @@ async function sellerParcel(page: Page, id: string) {
 
 // The warehouse's pick page — its Tag card.
 async function pickPage(page: Page, id: string) {
-  await page.goto(`/outbound/custom-shipments/${id}`);
+  await page.goto(`/inventories/custom-shipments/${id}`);
   await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
   const box = page.getByTestId("custom-shipment-tags-card").getByTestId("custom-shipment-tags-box");
   await expect(box).toBeVisible();
@@ -151,7 +151,7 @@ async function pickPage(page: Page, id: string) {
 
 // An inbound reshipping's page, on `side` — its Tag card.
 async function inboundPage(page: Page, id: string, side: "selling" | "warehouse") {
-  await page.goto(`/outbound/custom-shipments/in/${id}`);
+  await page.goto(`/inventories/custom-shipments/in/${id}`);
   await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", side);
   const box = page.getByTestId("custom-shipment-tags-card").getByTestId("custom-shipment-tags-box");
   await expect(box).toBeVisible();
@@ -168,7 +168,7 @@ async function typeTag(page: Page, text: string) {
 
 // The list (either side) — one parcel's row, drawn.
 async function listRow(page: Page, id: string, query = "") {
-  await page.goto(`/outbound/custom-shipments${query}`);
+  await page.goto(`/inventories/custom-shipments${query}`);
   const row = page.getByTestId(`custom-shipment-row-${id}`);
   await expect(row).toBeVisible({ timeout: 15_000 });
 
@@ -446,7 +446,7 @@ test.describe("custom shipment tags", () => {
     const staff = await pageAs(page.context().browser()!, STAFF, PASSWORD, ground.warehouse);
     await listRow(staff, f3);
     await expect.poll(() => rows(staff).count()).toBeGreaterThan(2);
-    await staff.goto(`/outbound/custom-shipments?tag=${fa},${fb}`);
+    await staff.goto(`/inventories/custom-shipments?tag=${fa},${fb}`);
     await expect(staff.getByTestId("custom-shipments-warehouse")).toBeVisible();
     await expect(staff.getByTestId(`custom-shipment-tag-filter-pick-${fa}`)).toBeVisible();
     await expect(staff.getByTestId(`custom-shipment-tag-filter-pick-${fb}`)).toBeVisible();
@@ -653,11 +653,11 @@ test.describe("custom shipment tags", () => {
 
     // The seller: the chip on its list's inbound row, and the Tag filter by the address holds that row alone.
     const owner = await pageAs(page.context().browser()!, OWNER, PASSWORD, ground.seller);
-    await owner.goto("/outbound/custom-shipments");
+    await owner.goto("/inventories/custom-shipments");
     const row = owner.getByTestId(`custom-shipment-row-in-${id}`);
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(row.getByTestId(`custom-shipment-list-tags-${id}-${tag.id}`)).toHaveText(fresh);
-    await owner.goto(`/outbound/custom-shipments?tag=${tag.id}`);
+    await owner.goto(`/inventories/custom-shipments?tag=${tag.id}`);
     await expect(owner.getByTestId(`custom-shipment-tag-filter-pick-${tag.id}`)).toBeVisible();
     await expect(rows(owner)).toHaveCount(1, { timeout: 15_000 });
     await expect(owner.getByTestId(`custom-shipment-row-in-${id}`)).toBeVisible();
@@ -684,7 +684,7 @@ test.describe("custom shipment tags", () => {
   // warehouse owner on its queue.
   test.describe("from the list row", () => {
     // The list itself, never a parcel's page.
-    const LIST = /\/outbound\/custom-shipments\/?(\?[^/]*)?$/;
+    const LIST = /\/inventories\/custom-shipments\/?(\?[^/]*)?$/;
 
     // The items of an open row menu, in the order drawn — their test ids.
     const itemIds = (menu: Locator) =>
@@ -837,7 +837,7 @@ test.describe("custom shipment tags", () => {
 
       // The row's own click still opens the parcel — its page carries the tag.
       await row.getByTestId(`custom-shipment-recipient-${id}`).click();
-      await expect(page).toHaveURL(new RegExp(`/outbound/custom-shipments/${id}$`));
+      await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/${id}$`));
       const box = page.getByTestId("custom-shipment-detail-tags").getByTestId("custom-shipment-tags-box");
       await expect(box.getByTestId(`custom-shipment-tag-${tagId}`)).toHaveText(tagName);
 

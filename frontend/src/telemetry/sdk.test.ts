@@ -100,7 +100,7 @@ describe("a record becomes an SDK span with its own ids, parent, times and event
     const sink = createSdkSink({ resource: { "service.name": "app_web" }, exporter: memory });
     attachSink(sink);
 
-    setPage({ path: "/outbound/orders/1", route: "/outbound/orders/:orderId", params: { orderId: "1" } });
+    setPage({ path: "/orders/1", route: "/orders/:orderId", params: { orderId: "1" } });
     const visit = openVisitIds()!;
     clock += 10;
     const call = startCall("warehouse.selling.v1.OrderService", "OrderCreate", false);
@@ -113,7 +113,7 @@ describe("a record becomes an SDK span with its own ids, parent, times and event
     await sink.provider.forceFlush();
 
     const spans = memory.getFinishedSpans();
-    const root = spans.find((s) => s.name === "/outbound/orders/:orderId")!;
+    const root = spans.find((s) => s.name === "/orders/:orderId")!;
     const child = spans.find((s) => s.name === "warehouse.selling.v1.OrderService/OrderCreate")!;
 
     expect(root.spanContext()).toMatchObject({ traceId: visit.traceId, spanId: visit.spanId });
@@ -123,7 +123,7 @@ describe("a record becomes an SDK span with its own ids, parent, times and event
     expect(child.kind).toBe(2); // SpanKind.CLIENT
     expect(root.kind).toBe(0); // SpanKind.INTERNAL
     expect(child.status).toEqual({ code: 2, message: "dial tcp: connection refused" });
-    expect(child.attributes).toMatchObject({ "rpc.method": "OrderCreate", "page.route": "/outbound/orders/:orderId" });
+    expect(child.attributes).toMatchObject({ "rpc.method": "OrderCreate", "page.route": "/orders/:orderId" });
 
     // Times as recorded, to the millisecond.
     const ms = (t: [number, number]) => t[0] * 1000 + t[1] / 1e6;
@@ -177,7 +177,7 @@ describe("the exporter — POST /v1/traces, OTLP/HTTP JSON, with the token", () 
     const { sink } = exportingTo(recordingFetch(posted));
     token = "tok-A";
 
-    setPage({ path: "/outbound/orders/1", route: "/outbound/orders/:orderId", params: { orderId: "1" } });
+    setPage({ path: "/orders/1", route: "/orders/:orderId", params: { orderId: "1" } });
     const visit = openVisitIds()!;
     const call = startCall("warehouse.selling.v1.OrderService", "OrderGet", false);
     clock += 5;

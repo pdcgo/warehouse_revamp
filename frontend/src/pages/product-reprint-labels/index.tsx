@@ -22,10 +22,10 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDate } from "../../lib/datetime";
 import { useElementWidth } from "../../lib/useElementWidth";
 
-/** Where the warehouse's Products list opens the reprint (router.tsx) — under the list's own path, Inventaris's. */
-export const REPRINT_LABELS_PATH = "/inventories/products/reprint-labels";
-/** The warehouse's Products, where the reprint goes back to (an-order-and-a-warehouses-product-follow-their-group-too). */
-const WAREHOUSE_PRODUCTS_PATH = "/inventories/products";
+/** Where the warehouse's Products list opens the reprint (router.tsx) — under the list's own path. */
+export const REPRINT_LABELS_PATH = "/products/reprint-labels";
+/** The warehouse's Products, where the reprint goes back to. */
+const WAREHOUSE_PRODUCTS_PATH = "/products";
 
 // CETAK ULANG KODE — the warehouse's reprint of the products whose code changed (backlog #151, live since
 // the-team-code-and-product-tags-prototype-is-accepted, row *the reprint*). Opened from the warehouse's Products list

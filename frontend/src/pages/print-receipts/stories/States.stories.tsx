@@ -8,7 +8,7 @@ import { AtNone, FromTheList, PRINT_META, page } from "./kit";
 // stories share is ./kit.tsx. Taking an order off is a tick now (Pages/Warehouse Order/Print Labels/Ticks).
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Print Labels/States",
+  title: "Pages/Warehouse/Orders/Print Labels/States",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

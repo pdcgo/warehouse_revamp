@@ -4,7 +4,7 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
 
-// #195 — the /outbound/order-drafts list: incomplete orders pushed in by a third-party app.
+// #195 — the /order-drafts list: incomplete orders pushed in by a third-party app.
 //
 // Root works in A SELLING TEAM OF THIS SPEC'S OWN, created by the first test with root as its owner — the team type
 // the screen is for. The list starts empty there, and its Ready card, select-all and empty state read the team's WHOLE
@@ -114,7 +114,7 @@ test("Order drafts: a pushed draft appears, saying exactly what it still needs (
   ).team.id;
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), team);
 
-  await page.goto("/outbound/order-drafts");
+  await page.goto("/order-drafts");
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
 
   await expect(page.getByTestId("order-drafts-table")).toBeVisible();
@@ -151,7 +151,7 @@ test("Order drafts: a pushed draft appears, saying exactly what it still needs (
 // the list faster than a person finishes one — so deleting several at once is load-bearing.
 test("Order drafts: several are selected and deleted in one action (#195)", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
-  await page.goto("/outbound/order-drafts");
+  await page.goto("/order-drafts");
 
   await pushDraft(page, `${EXTERNAL_ID}-A`);
   await pushDraft(page, `${EXTERNAL_ID}-B`);
@@ -182,7 +182,7 @@ test("Order drafts: a pushed draft opens in the order form, its scrape as text, 
   page,
 }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
-  await page.goto("/outbound/order-drafts");
+  await page.goto("/order-drafts");
 
   const ref = `${EXTERNAL_ID}-D`;
   await pushDraft(page, ref);
@@ -213,7 +213,7 @@ test("Order drafts: a pushed draft opens in the order form, its scrape as text, 
   await expect(page.getByText(`Delete draft ${ref}?`)).toBeVisible();
   await page.getByTestId("confirm-action").click();
 
-  await expect(page).toHaveURL(/\/outbound\/order-drafts$/);
+  await expect(page).toHaveURL(/\/order-drafts$/);
   await expect(page.getByTestId(/^draft-row-/).filter({ hasText: ref })).toHaveCount(0);
 });
 
@@ -238,7 +238,7 @@ test("Order drafts: a draft's address pre-fills the form when its names match on
     kodePos: "23773",
     addressLine: "Jl. Merdeka 1",
   });
-  await page.goto("/outbound/order-drafts");
+  await page.goto("/order-drafts");
   await page.getByTestId(/^draft-row-/).filter({ hasText: certain }).getByTestId(/^draft-updated-/).click();
 
   await expect(level("desa")).toHaveValue("Keude Bakongan");
@@ -258,7 +258,7 @@ test("Order drafts: a draft's address pre-fills the form when its names match on
     desaName: "Keude Bakongan",
     addressLine: "Jl. Merdeka 2",
   });
-  await page.goto("/outbound/order-drafts");
+  await page.goto("/order-drafts");
   await page.getByTestId(/^draft-row-/).filter({ hasText: unsure }).getByTestId(/^draft-updated-/).click();
 
   await expect(page.getByTestId("draft-address-text-street")).toHaveText("Jl. Merdeka 2");
@@ -268,7 +268,7 @@ test("Order drafts: a draft's address pre-fills the form when its names match on
   }
 
   // Select-all clears the team's list — the two drafts above are all it holds (the tests before left it empty).
-  await page.goto("/outbound/order-drafts");
+  await page.goto("/order-drafts");
   await page.getByTestId("select-all-drafts").click();
   await page.getByTestId("delete-selected-drafts").click();
   await page.getByTestId("confirm-action").click();

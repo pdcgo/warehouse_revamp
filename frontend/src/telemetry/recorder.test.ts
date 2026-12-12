@@ -35,9 +35,9 @@ let token: string | null = null;
 let sent: SpanRecord[] = [];
 let flushes = 0;
 
-const ORDER_1: Page = { path: "/outbound/orders/1", route: "/outbound/orders/:orderId", params: { orderId: "1" } };
-const ORDER_2: Page = { path: "/outbound/orders/2", route: "/outbound/orders/:orderId", params: { orderId: "2" } };
-const ORDERS: Page = { path: "/outbound/orders", route: "/outbound/orders", params: {} };
+const ORDER_1: Page = { path: "/orders/1", route: "/orders/:orderId", params: { orderId: "1" } };
+const ORDER_2: Page = { path: "/orders/2", route: "/orders/:orderId", params: { orderId: "2" } };
+const ORDERS: Page = { path: "/orders", route: "/orders", params: {} };
 
 function useSink() {
   attachSink({
@@ -105,18 +105,18 @@ describe("a visit — the trace's root, one per page", () => {
     expect(visits()).toHaveLength(1);
     expect(visits()[0].traceId).toBe(first.traceId);
     expect(visits()[0].end! - visits()[0].start).toBe(5_000);
-    expect(visits()[0].attributes).toEqual({ "page.route": "/outbound/orders/:orderId", "page.param.orderId": "1" });
-    expect(visits()[0].name).toBe("/outbound/orders/:orderId");
+    expect(visits()[0].attributes).toEqual({ "page.route": "/orders/:orderId", "page.param.orderId": "1" });
+    expect(visits()[0].name).toBe("/orders/:orderId");
     expect(second.traceId).not.toBe(first.traceId);
   });
 
   it("a change of only the query stays in the visit", () => {
     useSink();
     // The router hands the PATH: `?status=open` → `?status=done` leaves it as it is.
-    setPage(pageOf("/outbound/orders", [{ route: { path: "/outbound/orders" }, params: {} }]));
+    setPage(pageOf("/orders", [{ route: { path: "/orders" }, params: {} }]));
     const before = openVisitIds()!;
 
-    setPage(pageOf("/outbound/orders", [{ route: { path: "/outbound/orders" }, params: {} }]));
+    setPage(pageOf("/orders", [{ route: { path: "/orders" }, params: {} }]));
 
     expect(openVisitIds()).toEqual(before);
     expect(visits()).toHaveLength(0);
@@ -138,7 +138,7 @@ describe("a visit — the trace's root, one per page", () => {
 
     expect(again.traceId).not.toBe(first.traceId);
     expect(call.traceId).toBe(again.traceId);
-    expect(call.attributes["page.route"]).toBe("/outbound/orders/:orderId");
+    expect(call.attributes["page.route"]).toBe("/orders/:orderId");
   });
 
   it("calls made before the page was known stay in the visit, which takes the page's tags", () => {
@@ -151,8 +151,8 @@ describe("a visit — the trace's root, one per page", () => {
     expect(openVisitIds()).toEqual(visit);
     expect(early.parentSpanId).toBe(visit.spanId);
     leave();
-    expect(visits()[0].name).toBe("/outbound/orders");
-    expect(visits()[0].attributes["page.route"]).toBe("/outbound/orders");
+    expect(visits()[0].name).toBe("/orders");
+    expect(visits()[0].attributes["page.route"]).toBe("/orders");
   });
 
   it("the first visit of a tab can start when the page began to load", () => {
@@ -185,7 +185,7 @@ describe("a visit lasts at most 15 minutes from its start", () => {
 
     expect(second.traceId).not.toBe(first.traceId);
     expect(call.traceId).toBe(second.traceId);
-    expect(call.attributes["page.route"]).toBe("/outbound/orders/:orderId");
+    expect(call.attributes["page.route"]).toBe("/orders/:orderId");
     expect(call.attributes["page.param.orderId"]).toBe("1");
   });
 
@@ -228,7 +228,7 @@ describe("a timer's call is the root of its own short trace, tagged with the pag
 
     expect(tick.parentSpanId).toBeUndefined();
     expect(tick.traceId).not.toBe(visit.traceId);
-    expect(tick.attributes["page.route"]).toBe("/outbound/orders/:orderId");
+    expect(tick.attributes["page.route"]).toBe("/orders/:orderId");
     expect(tick.attributes["page.param.orderId"]).toBe("1");
     expect(openVisitIds()).toEqual(visit);
   });

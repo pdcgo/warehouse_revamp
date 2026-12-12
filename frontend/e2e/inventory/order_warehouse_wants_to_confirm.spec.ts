@@ -27,8 +27,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   (Packing, #239 the-steps-read-dikemas-then-selesai-dikemas) is processed; Mark Packed is the pick page's count
 //   (the-item-scans-live-on-the-page) — #183 renamed the status picked → packed
 //   (the-picked-status-is-renamed-packed-inside-too), so the order reads Packed (Selesai dikemas) after it.
-// - hfrada's pages (#238): a list row opens the order's own page `/outbound/warehouse-orders/<id>/detail` (a page to READ — no
-//   step move on it); the pick page `/outbound/warehouse-orders/<id>` hears a scanner without a field and marks the ticked,
+// - hfrada's pages (#238): a list row opens the order's own page `/warehouse-orders/<id>/detail` (a page to READ — no
+//   step move on it); the pick page `/warehouse-orders/<id>` hears a scanner without a field and marks the ticked,
 //   fulfilled orders packed (the-pick-page-takes-any-number-of-orders, a-product-is-fulfilled-by-scan-or-by-hand,
 //   checked-orders-are-marked-picked); a step move lives on the list — the row's ⋯
 //   (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
@@ -271,7 +271,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
 
   // On Orders: the order has left To Confirm and stands on the Packing tab (Dikemas, #239).
   async function expectOnConfirmedTab(page: Page, orderIds: string[]) {
-    await page.goto("/outbound/warehouse-orders");
+    await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("pick-queue-table")).toBeVisible();
     for (const id of orderIds) await expect.soft(page.getByTestId(`pick-queue-row-${id}`)).toHaveCount(0);
@@ -282,7 +282,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
 
   // The warehouse's order detail › Timeline: a Processed step, by the owner's user.
   async function expectConfirmInTimeline(page: Page, orderId: string) {
-    await page.goto(`/outbound/orders/${orderId}`);
+    await page.goto(`/orders/${orderId}`);
     await expect(page.getByTestId("order-detail-page")).toBeVisible();
     await page.getByTestId("order-detail-tab-timeline").click();
     await expect(page.getByTestId("order-detail-timeline")).toBeVisible();
@@ -292,7 +292,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
 
   // The seller (selling:owner) opens the order: its stepper stands on processed, its timeline shows the Processed step.
   async function expectSellerSeesProcessed(seller: Page, orderId: string) {
-    await seller.goto(`/outbound/orders/${orderId}`);
+    await seller.goto(`/orders/${orderId}`);
     await expect(seller.getByTestId("order-detail-page")).toBeVisible();
     await expect.soft(seller.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "processed");
     await expect.soft(seller.getByTestId("section-timeline").getByTestId("order-timeline-processed")).toBeVisible();
@@ -303,16 +303,16 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     const orderId = ground.orders[0]!;
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PENDING");
 
-    // WHEN — the order opened from To Confirm: its own page (#238, a row opens /outbound/warehouse-orders/<id>/detail) reads it
+    // WHEN — the order opened from To Confirm: its own page (#238, a row opens /warehouse-orders/<id>/detail) reads it
     // pending, with its goods.
-    await page.goto("/outbound/warehouse-orders");
+    await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     await page.getByTestId(`pick-queue-row-${orderId}`).locator("td").nth(1).click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/detail$`));
+    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
     await expect(page.getByTestId("warehouse-order-items")).toContainText(SKU);
     await expect(page.getByTestId("order-status-1")).toBeVisible();
     // Pending: nothing to pick yet — the pick page lists it left out, with no count and no scan (a Packing order's).
-    await page.goto(`/outbound/warehouse-orders/${orderId}`);
+    await page.goto(`/warehouse-orders/${orderId}`);
     await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toBeVisible();
     const scanBefore =
       (await page.getByTestId("pick-scan-hint").count()) + (await page.locator("[data-testid^='pick-scan-line-']").count());
@@ -320,7 +320,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     // no row button since 688b32d2 (the row's one button is its step's main action, shown only from 1440 wide —
     // the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440; the move stays in the ⋯) — then yes
     // to its confirm (3fd4427b) — the sentence names the order, from To confirm to Packing.
-    await page.goto("/outbound/warehouse-orders");
+    await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible();
     await page.getByTestId(`pick-queue-actions-${orderId}`).click();
@@ -337,7 +337,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
       expect.soft(answer.status()).toBe(200);
       await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
-      await page.goto(`/outbound/warehouse-orders/${orderId}/detail`);
+      await page.goto(`/warehouse-orders/${orderId}/detail`);
       await expect.soft(page.getByTestId("order-status-2")).toBeVisible();
       await expectOnConfirmedTab(page, [orderId]);
     });
@@ -355,7 +355,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
 
     await test.step("then: package can be validated", async () => {
       expect.soft(scanBefore, "a pending order is on no walk — no count, no scan").toBe(0);
-      await page.goto(`/outbound/warehouse-orders/${orderId}`);
+      await page.goto(`/warehouse-orders/${orderId}`);
       await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
       const cards = page.locator("[data-testid^='pick-line-'][data-total]");
       await expect(cards).toHaveCount(1);
@@ -389,7 +389,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
 
     // WHEN — both ticked on To Confirm and moved with the bulk bar's Change Status › Move to Packing (Dikemas, #239),
     // then yes to the confirm, which LISTS both orders (3fd4427b) and leaves none out.
-    await page.goto("/outbound/warehouse-orders");
+    await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     for (const id of orderIds) {
       await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible();

@@ -310,7 +310,7 @@ async function pickOrderDate(page: Page) {
 /** The other team's order, typed in up to Create: its shop, warehouse 1, the borrowed product × 1 (its map already
  * stands), the order date, Rp 50.000 paid, the Order ID, JNE. */
 async function fillOrder(page: Page, p: Seeded, ref: string) {
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E LockProd Buyer ${ref}`);
   await listLanded(page.locator('[data-testid^="shop-select-option-"]'));

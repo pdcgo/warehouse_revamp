@@ -309,7 +309,7 @@ test.describe("selling:owner wants to create an order (return map, return wareho
   // WHEN, up to Create — the form typed in on `shop`: the product (a borrowed one on the picker's Other tab), 2 units,
   // the order date, Rp 100.000 paid, the Order ID, JNE. `chooseMap` maps a borrowed product on the card on the way.
   async function fill(page: Page, o: { shop: string; code: string; cross: boolean; orderRef: string; chooseMap?: boolean }) {
-    await page.goto("/outbound/orders/new");
+    await page.goto("/orders/new");
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${OWNER.key} ${o.orderRef}`);
     await listLanded(page.locator('[data-testid^="shop-select-option-"]'));

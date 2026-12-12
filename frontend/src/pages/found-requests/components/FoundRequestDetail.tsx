@@ -254,7 +254,7 @@ function Body({
           <Alert.Description>
             <Stack gap="0.5">
               <Link asChild color="brand.fg" fontWeight="bold" data-testid="found-detail-settled-link">
-                <RouterLink to={`/adjustment/opname/sessions/${r.settledByCountingSessionId.toString()}`}>
+                <RouterLink to={`/inventories/opname/sessions/${r.settledByCountingSessionId.toString()}`}>
                   {t("foundRequest.card.settledByCount", { id: r.settledByCountingSessionId.toString() })}
                 </RouterLink>
               </Link>

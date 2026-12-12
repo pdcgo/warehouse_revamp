@@ -44,13 +44,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// A warehouse crew's sidebar: four groups — its things (Products, Batches, Racks), what comes in (Restock first), what
-// goes out (Orders first, meaning "shipping from this building"), and the count with what it finds
-// (the-warehouse-menu-is-three-groups, opname-and-found-stock-are-adjustment-and-audit).
+// A warehouse crew's sidebar: Products, Orders ("shipping from this building") and Inventaris — every stock job, from the
+// restock to the count and what it finds (the-menu-is-back-to-inventaris-and-pesanan).
 export const WarehouseTeam: Story = {};
 
-// The same component for a selling team — a different menu in the same shape: its things (Products, Suppliers, Shops),
-// what comes in (Restock, Transfers), what goes out (Orders first) (the-selling-menu-has-barang-masuk-and-barang-keluar).
+// The same component for a selling team — a different menu: Products ▸, Inventaris ▸ (Restock, Transfers, Custom
+// Shipments), Suppliers ▸, Shops, Orders ▸ (List, Drafts) (the-menu-is-back-to-inventaris-and-pesanan).
 export const SellingTeam: Story = {
   beforeEach: asTeam(SELLING.id),
 };

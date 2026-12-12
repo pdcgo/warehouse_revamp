@@ -163,7 +163,7 @@ test("Exact: the form previews the exact figures, and the order stores exactly t
   await useTeam(page, "1");
 
   // From the root team, the selling team is picked first; the form is then the seat's.
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-pick-team")).toBeVisible();
   await pickTeam(page, page.getByTestId("order-create-team-picker"), state.sellerCode);
   await expect(page).toHaveURL(new RegExp(`[?&]team=${state.seller}(&|$)`));

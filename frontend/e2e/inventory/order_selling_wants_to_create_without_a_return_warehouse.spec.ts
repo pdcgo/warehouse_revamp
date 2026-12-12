@@ -152,7 +152,7 @@ test("Return warehouse: the order form is refused naming the team, then places t
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.seller);
 
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E Return ${SUFFIX}`);
   await openShops(page);

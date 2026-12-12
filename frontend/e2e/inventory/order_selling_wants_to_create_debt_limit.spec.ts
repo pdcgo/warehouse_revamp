@@ -272,7 +272,7 @@ test.describe("selling:owner wants to create an order (debt limit)", () => {
   // WHEN, up to Create — the form typed in on the seller's shop: the product, 2 units, the order date, Rp 100.000 paid,
   // the Order ID, JNE.
   async function fill(page: Page, o: { warehouseCode: string; code: string; orderRef: string }) {
-    await page.goto("/outbound/orders/new");
+    await page.goto("/orders/new");
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${OWNER.key} ${o.orderRef}`);
     await listLanded(page.locator('[data-testid^="shop-select-option-"]'));

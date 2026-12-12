@@ -96,9 +96,9 @@ function parseId(raw: string | undefined): bigint {
   }
 }
 
-// THE WAREHOUSE'S ORDER PAGE — one order as the building reads it, at `/outbound/warehouse-orders/:orderId/detail` (owner, on the
+// THE WAREHOUSE'S ORDER PAGE — one order as the building reads it, at `/warehouse-orders/:orderId/detail` (owner, on the
 // warehouse's order screens: *"buat halaman detail ordernya"*, the-warehouse-order-has-its-own-page) — what a row of the
-// warehouse list opens. The pick page (`/outbound/warehouse-orders/pick?ids=…`, the-pick-page-takes-any-number-of-orders) is the
+// warehouse list opens. The pick page (`/warehouse-orders/pick?ids=…`, the-pick-page-takes-any-number-of-orders) is the
 // crew's WORK page — the products to walk to, the item scan, Set Picked; this is the page somebody opens to READ the
 // order: what goes in the parcel and from which racks, what was written about it, where it is going, and what has
 // happened to it and who did it.
@@ -119,11 +119,11 @@ function parseId(raw: string | undefined): bigint {
 // ⚠ NO MONEY. The building ships many sellers' orders; another team's harga beli and margin are none of its business
 // (the-two-ends-are-two-screens), so this page carries no price, no total and no settlement.
 //
-// ⚠ The old warehouse detail at `/outbound/orders/:orderId` (tabs: Info, Timeline, Settlement) is left as it was — nothing on the
+// ⚠ The old warehouse detail at `/orders/:orderId` (tabs: Info, Timeline, Settlement) is left as it was — nothing on the
 // warehouse's screens links to it any more, but tests still read it. Retiring it is the owner's call.
 //
-// A RETURN HAS ITS OWN ADDRESS (owner: *"buat routenya sendiri di /inbound/returns/:id"*, a-return-has-its-own-address):
-// `/inbound/returns/:orderId` mounts this page `as="return"` — the same order read and the same sections, but titled
+// A RETURN HAS ITS OWN ADDRESS (owner: *"buat routenya sendiri di /inventories/returns/:id"*, a-return-has-its-own-address):
+// `/inventories/returns/:orderId` mounts this page `as="return"` — the same order read and the same sections, but titled
 // *Retur #101*, Retur LEADING the sections, Back to Retur's list, and the menu still on Retur. An order that is not a
 // return, asked at that address, is sent to its order page.
 export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "return" } = {}) {
@@ -137,7 +137,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — the list with its tab and filters,
   // or the pick page; by a link, the list.
   const asReturn = as === "return";
-  const backTo = cameFrom(location) ?? (asReturn ? "/inbound/returns" : "/outbound/warehouse-orders");
+  const backTo = cameFrom(location) ?? (asReturn ? "/inventories/returns" : "/warehouse-orders");
   // The page's name — *Pesanan #101*, or on the return's own address *Retur #101*.
   const titleOf = (id: string) => t(asReturn ? "warehouseOrderDetail.returnTitle" : "orders.orderTitle", { id });
 
@@ -206,7 +206,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
 
   // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
   // loaded; the section alone while it loads, fails, is not found, or is no return at a return's address. At /detail
-  // a sub-page, so its title's own word leads (*Pesanan #101*); at a return's own address (/inbound/returns/:orderId)
+  // a sub-page, so its title's own word leads (*Pesanan #101*); at a return's own address (/inventories/returns/:orderId)
   // the menu's Retur does. Never the buyer: a tab title lands in the history.
   usePageTitle({
     heading: asReturn ? undefined : t("orders.orderTitleLabel"),
@@ -265,7 +265,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
 
   // NOT A RETURN, AT A RETURN'S ADDRESS — its order page says what it is.
   if (asReturn && !isReturn) {
-    return <Navigate to={`/outbound/warehouse-orders/${order.id}/detail`} replace state={location.state} />;
+    return <Navigate to={`/warehouse-orders/${order.id}/detail`} replace state={location.state} />;
   }
 
   const writer = canWrite(current);

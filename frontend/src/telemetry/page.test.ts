@@ -7,13 +7,13 @@ import { UNMATCHED_ROUTE, extensionPage, pageOf } from "./page";
 
 describe("the page of an address", () => {
   it("is the matched routes' paths joined into the pattern, with the path's ids", () => {
-    const page = pageOf("/outbound/orders/42", [
+    const page = pageOf("/orders/42", [
       { route: { path: "/" }, params: { orderId: "42" } },
       { route: {}, params: { orderId: "42" } }, // a pathless layout route
-      { route: { path: "outbound/orders/:orderId" }, params: { orderId: "42" } },
+      { route: { path: "orders/:orderId" }, params: { orderId: "42" } },
     ]);
 
-    expect(page).toEqual({ path: "/outbound/orders/42", route: "/outbound/orders/:orderId", params: { orderId: "42" } });
+    expect(page).toEqual({ path: "/orders/42", route: "/orders/:orderId", params: { orderId: "42" } });
   });
 
   it("an index route is its parent's path", () => {

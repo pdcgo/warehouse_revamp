@@ -148,7 +148,7 @@ async function racks(wh: Page): Promise<Record<string, number>> {
 
 // The racks the pick page names for P — the system's choice, each with its code and count.
 async function pickedRacks(wh: Page, id: string): Promise<Record<string, { qty: number; code: string }>> {
-  await wh.goto(`/outbound/custom-shipments/${id}`);
+  await wh.goto(`/inventories/custom-shipments/${id}`);
   await expect(wh.getByTestId("custom-shipment-pick-page")).toBeVisible();
   const rows = wh.locator(`[data-testid^="custom-shipment-rack-${g.p}-"]`);
   await expect(rows.first()).toBeVisible();
@@ -212,7 +212,7 @@ async function reshipLine(ani: Page): Promise<{ broken: number; alreadySent: num
 
 // The reship form as Ani: kind *Kirim balik ke supplier*, the restock list open — its option for Q's restock returned.
 async function openReshipForm(page: Page): Promise<Locator> {
-  await page.goto("/outbound/custom-shipments/new");
+  await page.goto("/inventories/custom-shipments/new");
   await expect(page.getByTestId("custom-shipment-form")).toBeVisible();
   await page.getByTestId("custom-shipment-form-kind-reship").click();
   await expect(page.getByTestId("custom-shipment-form-reship")).toBeVisible();
@@ -369,7 +369,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     const afterCreate = await racks(page);
 
     // THE CONTROL AND ITS DIALOG — one row per rack the take used, each prefilled with its rack and its own most.
-    await page.goto(`/outbound/custom-shipments/${id}`);
+    await page.goto(`/inventories/custom-shipments/${id}`);
     await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-rack-${g.p}-${r1}`)).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-notice")).toHaveCount(0);
@@ -436,7 +436,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     // The warehouse queue carries the badge — and the row it was sent carries the open note, no seller money.
     const [listed] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentList`)),
-      page.goto("/outbound/custom-shipments"),
+      page.goto("/inventories/custom-shipments"),
     ]);
     await expect(page.getByTestId("custom-shipments-warehouse")).toBeVisible();
     const queueRow = page.getByTestId(`custom-shipment-row-${id}`);
@@ -448,12 +448,12 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     expect(moneyKeys(mine, SAMPLE_MONEY), JSON.stringify(mine)).toEqual([]);
 
     // THE TEAM: the badge beside the status on its list, the notice on the detail, the trail row, Batalkan still there.
-    await ani.goto("/outbound/custom-shipments");
+    await ani.goto("/inventories/custom-shipments");
     const teamRow = ani.getByTestId(`custom-shipment-row-${id}`);
     await expect(teamRow.getByTestId("custom-shipment-status-requested")).toBeVisible();
     await expect(teamRow.getByTestId(`custom-shipment-goods-missing-${id}`)).toBeVisible();
     await expect(teamRow.getByTestId(`custom-shipment-goods-missing-${id}`)).toHaveAttribute("title", /^1 unit the warehouse cannot find/);
-    await ani.goto(`/outbound/custom-shipments/${id}`);
+    await ani.goto(`/inventories/custom-shipments/${id}`);
     await expect(ani.getByTestId("custom-shipment-detail-page")).toBeVisible();
     const notice = ani.getByTestId("custom-shipment-goods-missing-notice");
     await expect(notice).toHaveAttribute("data-side", "selling");
@@ -466,7 +466,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(ani.getByTestId(`custom-shipment-action-cancel-${id}`)).toBeVisible();
 
     // RECORDED AGAIN while Diminta (the prototype's default) — the latest is the open one.
-    await page.goto(`/outbound/custom-shipments/${id}`);
+    await page.goto(`/inventories/custom-shipments/${id}`);
     await expect(page.getByTestId(`custom-shipment-rack-${g.p}-${r2}`)).toBeVisible();
     const second = await record(page, { [`${g.p}-${r2}`]: 1 }, NOTE2);
     const report2 = String(second.body.customShipment.goodsMissing.logId);
@@ -477,7 +477,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE2);
     expect(await racks(page)).toEqual(afterCreate);
 
-    await ani.goto(`/outbound/custom-shipments/${id}`);
+    await ani.goto(`/inventories/custom-shipments/${id}`);
     await expect(notice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r2}`)).toBeVisible();
     await expect(notice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r1}`)).toHaveCount(0);
     await expect(notice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE2);
@@ -489,14 +489,14 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(notice).toHaveCount(0);
     await expect(ani.getByTestId(`custom-shipment-timeline-missing-${report1}`)).toBeVisible();
     await expect(ani.getByTestId(`custom-shipment-timeline-missing-${report2}`)).toBeVisible();
-    await ani.goto("/outbound/custom-shipments");
+    await ani.goto("/inventories/custom-shipments");
     await expect(teamRow.getByTestId("custom-shipment-status-cancelled")).toBeVisible();
     await expect(teamRow.getByTestId(`custom-shipment-goods-missing-${id}`)).toHaveCount(0);
 
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await expect(queueRow.getByTestId("custom-shipment-status-cancelled")).toBeVisible();
     await expect(queueRow.getByTestId(`custom-shipment-goods-missing-${id}`)).toHaveCount(0);
-    await page.goto(`/outbound/custom-shipments/${id}`);
+    await page.goto(`/inventories/custom-shipments/${id}`);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-cancelled")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-notice")).toHaveCount(0);
     await expect(page.getByTestId("custom-shipment-goods-missing-open")).toHaveCount(0);
@@ -538,7 +538,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await api(page, `${SVC}/CustomShipmentPicked`, { teamId: g.wh, id: b });
     const picked = await call(page, `${SVC}/CustomShipmentMissingReport`, note(b, itemB, rackB));
     expect(picked.body.code, JSON.stringify(picked.body)).toBe("failed_precondition");
-    await page.goto(`/outbound/custom-shipments/${b}`);
+    await page.goto(`/inventories/custom-shipments/${b}`);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-picked")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-open")).toHaveCount(0);
 
@@ -552,7 +552,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await api(ani, `${SVC}/CustomShipmentCancel`, { teamId: g.seller, id: c });
     const cancelled = await call(page, `${SVC}/CustomShipmentMissingReport`, note(c, itemC, rackC));
     expect(cancelled.body.code, JSON.stringify(cancelled.body)).toBe("failed_precondition");
-    await page.goto(`/outbound/custom-shipments/${c}`);
+    await page.goto(`/inventories/custom-shipments/${c}`);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-cancelled")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-open")).toHaveCount(0);
     expect(await notes(c)).toEqual([]);
@@ -572,7 +572,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     const id = String(made.body.customShipment.id);
 
     // THE DIALOG ON A RESHIP — one row naming no rack, its most the line's 3.
-    await page.goto(`/outbound/custom-shipments/${id}`);
+    await page.goto(`/inventories/custom-shipments/${id}`);
     await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
     await page.getByTestId("custom-shipment-goods-missing-open").click();
     const dialog = page.getByTestId("custom-shipment-goods-missing-dialog");
@@ -601,7 +601,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     expect(String(seen.customShipment.goodsMissing.logId)).toBe(report);
     const [listed] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentList`)),
-      page.goto("/outbound/custom-shipments"),
+      page.goto("/inventories/custom-shipments"),
     ]);
     await expect(page.getByTestId(`custom-shipment-row-${id}`).getByTestId(`custom-shipment-goods-missing-${id}`)).toBeVisible();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -616,7 +616,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(ani.getByTestId(`custom-shipment-form-broken-left-${g.q}`)).toHaveText(`1 left · ${BROKEN} broken, 3 already on a parcel`);
 
     // The team reads the reship's notice and cancels it.
-    await ani.goto(`/outbound/custom-shipments/${id}`);
+    await ani.goto(`/inventories/custom-shipments/${id}`);
     await expect(ani.getByTestId("custom-shipment-goods-missing-notice").getByTestId("custom-shipment-goods-missing-notice-next")).toContainText("no rack stock moves");
     await ani.getByTestId(`custom-shipment-action-cancel-${id}`).click();
     await ani.getByTestId("confirm-action").click();

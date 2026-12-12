@@ -201,7 +201,7 @@ export function SuppliersPage() {
 
   const menuTitle = (supplier: ManagedSupplier) => t("suppliers.rowMenuTitle", { name: supplier.name });
 
-  const open = (supplier: ManagedSupplier) => navigate(`/suppliers/${supplier.id}`);
+  const open = (supplier: ManagedSupplier) => navigate(`/inventories/suppliers/${supplier.id}`);
 
   // Every filter back to its start — the strip's Clear and a no-match hint's, one function.
   const clearFilters = () =>

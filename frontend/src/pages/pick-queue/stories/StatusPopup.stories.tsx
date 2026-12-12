@@ -32,7 +32,7 @@ import { confirmMove } from "./moveConfirmStory";
 //   | OnAPhone                       | a block's badge opens it; the popup fits the screen                            |
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/StatusPopup",
+  title: "Pages/Warehouse/Orders/List/StatusPopup",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: setUp,

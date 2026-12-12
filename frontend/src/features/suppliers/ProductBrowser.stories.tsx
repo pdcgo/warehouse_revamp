@@ -291,7 +291,7 @@ function atUrl(search: string) {
   return routedPage(
     [
       {
-        path: "/suppliers/:supplierId",
+        path: "/inventories/suppliers/:supplierId",
         element: (
           <>
             <ProductBrowser teamId={TEAM} supplierId={SUMBER.id} channels={storesOf(SUMBER.id)} />
@@ -300,7 +300,7 @@ function atUrl(search: string) {
         ),
       },
     ],
-    `/suppliers/${SUMBER.id}${search}`,
+    `/inventories/suppliers/${SUMBER.id}${search}`,
   );
 }
 

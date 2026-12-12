@@ -11,7 +11,7 @@ import { PickQueuePage } from "../index";
 // WHAT THE PICK STATION'S STORIES SHARE (backlog #182 — ./PickStation.stories.tsx, ./StatusPopup.stories.tsx,
 // ./BulkForce.stories.tsx, ./AcceptanceOrder.stories.tsx).
 //
-// Gudang Pusat (11) on /outbound/warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Dikemas here — the fixture
+// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Dikemas here — the fixture
 // written out in full: three lines (KPH-M ×2 from A-01-1 and A-01-2 · KPP-L ×1 unplaced · TOP-01 ×1 with no recorded
 // rack), a note from each side, three tags. 103 and 104 are Dikemas with one line (KPH-M ×1, B-02-1); 102 and 110 wait
 // for a confirm; 105 and 111 are Selesai dikemas; 106 and 108 handed over. The stub KEEPS every move these stories make
@@ -38,7 +38,7 @@ export const tr = (key: string, opts?: Record<string, unknown>) => i18n.t(key, o
 
 const routes = [
   {
-    path: "/outbound/warehouse-orders",
+    path: "/warehouse-orders",
     element: (
       <>
         <PickQueuePage />
@@ -47,7 +47,7 @@ const routes = [
     ),
   },
   {
-    path: "/outbound/warehouse-orders/pick",
+    path: "/warehouse-orders/pick",
     element: (
       <>
         <WarehouseOrderPickPage />
@@ -55,13 +55,13 @@ const routes = [
       </>
     ),
   },
-  marker("/outbound/warehouse-orders/:orderId", "at-pick-order"),
+  marker("/warehouse-orders/:orderId", "at-pick-order"),
 ];
 
 /** The list as it opens (Perlu konfirmasi). */
-export const AtList = routedPage(routes, "/outbound/warehouse-orders");
+export const AtList = routedPage(routes, "/warehouse-orders");
 /** Semua — every order of the building on one page, so a row's popup is there whatever its step. */
-export const AtAll = routedPage(routes, "/outbound/warehouse-orders?step=all");
+export const AtAll = routedPage(routes, "/warehouse-orders?step=all");
 
 /** The meta's `beforeEach`: Gudang Pusat, 101 read Dikemas, the moves kept. */
 export function setUp() {

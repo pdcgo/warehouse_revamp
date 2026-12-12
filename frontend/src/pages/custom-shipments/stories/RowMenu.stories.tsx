@@ -24,12 +24,12 @@ import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 // The menu itself (the pointer, Esc, selected text, the keyboard): components/chrome/RowMenu.stories.tsx; Ubah Tag's
 // editor: TagEdit.stories.tsx.
 
-const Selling = sellingAt("/outbound/custom-shipments");
-const Warehouse = warehouseAt("/outbound/custom-shipments");
-const SellingWithInbound = inboundSellingAt("/outbound/custom-shipments");
+const Selling = sellingAt("/inventories/custom-shipments");
+const Warehouse = warehouseAt("/inventories/custom-shipments");
+const SellingWithInbound = inboundSellingAt("/inventories/custom-shipments");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/List/RowMenu",
+  title: "Pages/Selling/Inventories/Custom Shipments/List/RowMenu",
   component: Selling,
   ...SELLING_META,
   globals: DESKTOP,

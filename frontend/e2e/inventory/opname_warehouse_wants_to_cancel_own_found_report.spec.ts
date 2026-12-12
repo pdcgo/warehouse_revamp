@@ -256,7 +256,7 @@ async function build(r: Role): Promise<Ground> {
 // Signed in as `who`, in the warehouse: Found Stock on `tab`.
 async function foundStock(page: Page, b: Ground, who: Person, tab: "waiting" | "rejected") {
   await signInAs(page, who.user, PASSWORD, b.warehouse);
-  await page.goto(tab === "waiting" ? "/adjustment/found-stock" : "/adjustment/found-stock?status=rejected");
+  await page.goto(tab === "waiting" ? "/inventories/found-stock" : "/inventories/found-stock?status=rejected");
   await expect(page.getByTestId("found-requests-page")).toBeVisible();
 }
 
@@ -352,7 +352,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         await expect(theirRow).toBeVisible();
         await expect(theirRow.getByTestId("found-request-status-1")).toHaveText("Waiting");
         await expect(watcher.getByTestId(`found-request-approve-${b.found}`)).toBeEnabled();
-        await expect(watcher.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
+        await expect(watcher.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
 
         // The role's Found Stock: their own report, waiting; theirs to take back, not to approve.
         await foundStock(page, b, b.me, "waiting");
@@ -410,7 +410,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
             done.foundRequest?.rejectReason,
           ]).toEqual(["FOUND_REQUEST_STATUS_REJECTED", b.me.id, b.me.id, reason]);
           // the role's Found Stock: off Waiting; on the Rejected tab, withdrawn by them, with why
-          await page.goto("/adjustment/found-stock");
+          await page.goto("/inventories/found-stock");
           await expect(page.getByTestId("found-requests-page")).toBeVisible();
           await expect(page.getByTestId(`found-request-${b.found}`)).toHaveCount(0);
           await page.getByTestId("found-requests-tab-rejected").click();
@@ -426,10 +426,10 @@ test.describe(`${GIVEN} (${CASE})`, () => {
             reason,
           ]);
           expect((await listed(b.watcher.token, b.warehouse)).has(b.found)).toBe(false);
-          await watcher.goto("/adjustment/found-stock");
+          await watcher.goto("/inventories/found-stock");
           await expect(watcher.getByTestId("found-requests-page")).toBeVisible();
           await expect(watcher.getByTestId(`found-request-${b.found}`)).toHaveCount(0);
-          await expect(watcher.getByTestId("nav-count-/adjustment/found-stock")).toHaveCount(0);
+          await expect(watcher.getByTestId("nav-count-/inventories/found-stock")).toHaveCount(0);
           await watcher.getByTestId("found-requests-tab-rejected").click();
           await withdrawnShown(watcher, b, reason);
         });

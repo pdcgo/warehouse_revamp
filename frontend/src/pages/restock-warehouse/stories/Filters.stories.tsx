@@ -11,7 +11,7 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/List/Filters",
+  title: "Pages/Warehouse/Inventories/Restock/List/Filters",
   ...WAREHOUSE_META,
 } satisfies Meta;
 
@@ -21,8 +21,8 @@ type Story = StoryObj<typeof meta>;
 // NOTHING MATCHES — the empty hint says so and clears the filters (an-empty-list-shows-a-hint); so does the strip's red
 // Hapus Filter (clear-filters-is-red-and-bold). The status tab is not a filter, and stays.
 const AtNoMatch = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockWarehousePage /><LocationProbe /></> }],
-  "/inbound/restock?status=ongoing&q=nothing-is-called-this",
+  [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe /></> }],
+  "/inventories/restock?status=ongoing&q=nothing-is-called-this",
 );
 
 export const NothingMatchesClearsTheFilters: Story = {
@@ -57,8 +57,8 @@ export const FiveStatusTabs: Story = {
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab and the person's role are
 // its; a change is written back. The 7-day window is the default, so it is not in the URL at all.
 const AtFilteredUrl = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockWarehousePage /><LocationProbe /></> }],
-  "/inbound/restock?status=arrived&role=accepted",
+  [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe /></> }],
+  "/inventories/restock?status=arrived&role=accepted",
 );
 
 export const FiltersLiveInTheUrl: Story = {

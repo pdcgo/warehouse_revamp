@@ -29,9 +29,9 @@ export const B_02_1 = 43n;
 export const AtAccept = routedPage(
   [
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  `/inbound/returns/${ORDER.id}/accept`,
+  `/inventories/returns/${ORDER.id}/accept`,
 );
 
 // Receive a Return opens the page — Retur and the page under one router, so the navigation is real. Receive a Return is
@@ -40,11 +40,11 @@ export const AtAccept = routedPage(
 // (the-pick-page-takes-any-number-of-orders).
 export const AtReturns = routedPage(
   [
-    { path: "/inbound/returns", element: <ReturnsPage /> },
+    { path: "/inventories/returns", element: <ReturnsPage /> },
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  "/inbound/returns",
+  "/inventories/returns",
 );
 
 /** Everything in a file's meta but its title. */

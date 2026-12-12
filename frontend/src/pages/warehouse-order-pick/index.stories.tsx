@@ -14,7 +14,7 @@ import { PICK_META, loaded } from "./stories/kit";
 //   Summary    total, picked, remaining, unplaced; the details beside, titled; nothing to pick; another building's order
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Pick",
+  title: "Pages/Warehouse/Orders/Pick",
   ...PICK_META,
 } satisfies Meta;
 

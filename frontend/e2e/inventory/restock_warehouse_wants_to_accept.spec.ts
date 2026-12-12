@@ -337,7 +337,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
   }
 
   async function byProduct(page: Page, supplierId: string) {
-    await page.goto(`/suppliers/${supplierId}`);
+    await page.goto(`/inventories/suppliers/${supplierId}`);
     await page.getByTestId("supplier-tab-statistics").click();
     await page.getByTestId("statistics-view-product").click();
     return page.getByTestId("supplier-statistics");
@@ -423,7 +423,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
   // (a-restocks-broken-units-are-just-broken-for-now): the page offers NO rack for them — neither the Dibuang / Ditaruh di
   // rak choice nor a Rusak placement row — and the line is finished with the 8 good ones on the shelf alone.
   async function acceptBrokensOnPage(page: Page, restock: Raised, productId: string) {
-    await page.goto(`/inbound/restock/${restock.request.id}/accept`);
+    await page.goto(`/inventories/restock/${restock.request.id}/accept`);
     await expect(page.getByTestId(`accept-line-${productId}`)).toBeVisible();
     await page.getByTestId(`accept-all-arrived-${productId}`).click();
     await page.getByTestId(`accept-broken-${productId}`).fill(String(BROKEN));
@@ -589,7 +589,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
       });
 
       await test.step("then: brokens thrown away recorded", async () => {
-        await page.goto(`/inbound/restock/${id}`);
+        await page.goto(`/inventories/restock/${id}`);
         await page.getByTestId("section-nav-products").click();
         await page.getByTestId(`restock-detail-adjustment-${productId}`).click();
         await expect.soft(page.getByTestId(`restock-detail-adjustment-${productId}-dialog`)).toBeVisible();
@@ -638,7 +638,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
       });
 
       await test.step("then: missing items recorded", async () => {
-        await page.goto(`/inbound/restock/${id}`);
+        await page.goto(`/inventories/restock/${id}`);
         await page.getByTestId("section-nav-products").click();
         await page.getByTestId(`restock-detail-adjustment-${productId}`).click();
         await expect.soft(page.getByTestId(`restock-detail-adjustment-${productId}-dialog`)).toBeVisible();
@@ -736,7 +736,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
       await acceptWithCod(page, restock, charge);
 
       await test.step("then: COD recorded on restock", async () => {
-        await page.goto(`/inbound/restock/${id}`);
+        await page.goto(`/inventories/restock/${id}`);
         await expect.soft(page.getByTestId("restock-detail-courier-charge")).toContainText(rp(charge));
         await expect.soft(page.getByTestId("restock-detail-courier-charge-note")).toContainText(COD_NOTE);
       });
@@ -777,7 +777,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
     const productId = ground.products[caseSku("own", "bx")];
 
     await signIn(page, username("own"), ground.warehouse);
-    await page.goto(`/inbound/restock/${ground.restocks["own-bx"].request.id}/accept`);
+    await page.goto(`/inventories/restock/${ground.restocks["own-bx"].request.id}/accept`);
     await expect(page.getByTestId(`accept-line-${productId}`)).toBeVisible();
     await page.getByTestId(`accept-all-arrived-${productId}`).click();
     await page.getByTestId(`accept-broken-${productId}`).fill(String(BROKEN));
@@ -956,7 +956,7 @@ test.describe("warehouse:all wants to accept a restock in a warehouse with no ra
       const racks = await api(page, "inventory.v1.RackService/RackList", { teamId: warehouse, page: { page: 1, limit: 10 } });
       expect(racks.ids ?? []).toHaveLength(0);
 
-      await page.goto(`/inbound/restock/${id}/accept`);
+      await page.goto(`/inventories/restock/${id}/accept`);
       const acceptUrl = page.url();
       await expect(page.getByTestId(`accept-line-${x}`)).toBeVisible();
       await expect(page.getByTestId(`accept-line-${y}`)).toBeVisible();

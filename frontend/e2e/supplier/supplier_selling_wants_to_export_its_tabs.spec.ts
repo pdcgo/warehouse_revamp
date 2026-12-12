@@ -170,7 +170,7 @@ test("Supplier exports: the Toko tab's file is its two stores in the tab's colum
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.seller);
 
-  await page.goto(`/suppliers/${state.supplier}`);
+  await page.goto(`/inventories/suppliers/${state.supplier}`);
   await expect(page.getByTestId("channels-table").locator('[data-testid^="channel-row-"]')).toHaveCount(2);
 
   const file = await exportFile(page, "channels-export", /^toko-pemasok-.*\.xlsx$/);
@@ -193,7 +193,7 @@ test("Supplier exports: the Produk tab's file is its one product at its store, i
 
   // The link is supplier_service's fold of Restock Accepted — poll until the accept has been delivered.
   await expect(async () => {
-    await page.goto(`/suppliers/${state.supplier}`);
+    await page.goto(`/inventories/suppliers/${state.supplier}`);
     await page.getByTestId("supplier-tab-products").click();
     await expect(page.getByTestId("products-table").locator("tbody tr")).toHaveCount(1, { timeout: 3000 });
   }).toPass({ timeout: 45_000 });
@@ -226,7 +226,7 @@ test("Supplier exports: the Statistik tab's Per Produk file is its one product, 
 
   // The figures are supplier_service's fold of Restock Accepted — poll until the accept has been delivered.
   await expect(async () => {
-    await page.goto(`/suppliers/${state.supplier}`);
+    await page.goto(`/inventories/suppliers/${state.supplier}`);
     await page.getByTestId("supplier-tab-statistics").click();
     await page.getByTestId("statistics-view-product").click();
     await expect(page.getByTestId("statistics-products")).toContainText("Kain Katun", { timeout: 3000 });
@@ -263,7 +263,7 @@ test("Report exports: the Supplier Report's file is the whole ranking as narrowe
   // Narrowed to the seller's own restocks (the-team-filter-picks-any-selling-team) — its one supplier ranks. The
   // figures are a fold: poll until the accept has been delivered.
   await expect(async () => {
-    await page.goto(`/suppliers/report?team=${state.seller}`);
+    await page.goto(`/inventories/suppliers/report?team=${state.seller}`);
     await expect(page.getByTestId(`supplier-report-row-${state.supplier}`)).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 45_000 });
   const onScreen = await page.getByTestId("supplier-report-table").locator('[data-testid^="supplier-report-row-"]').count();

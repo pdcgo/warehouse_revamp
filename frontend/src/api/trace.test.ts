@@ -95,7 +95,7 @@ beforeEach(() => {
   resetRecorder();
   finished = [];
   attachSink({ record: (r) => finished.push(r), flush: () => undefined });
-  setPage({ path: "/outbound/orders/12", route: "/outbound/orders/:orderId", params: { orderId: "12" } });
+  setPage({ path: "/orders/12", route: "/orders/:orderId", params: { orderId: "12" } });
 });
 
 afterEach(() => {
@@ -155,7 +155,7 @@ describe("the traceparent header", () => {
     expect(call.parentSpanId).toBe(visit.spanId);
     expect(call.end).toBeGreaterThanOrEqual(call.start);
     expect(call.attributes).toEqual({
-      "page.route": "/outbound/orders/:orderId",
+      "page.route": "/orders/:orderId",
       "page.param.orderId": "12",
       "rpc.system": "connect_rpc",
       "rpc.service": "warehouse.selling.v1.OrderService",
@@ -173,7 +173,7 @@ describe("the traceparent header", () => {
     };
 
     await overFetch(fetch).orderCreate({ teamId: 1n });
-    setPage({ path: "/outbound/orders/13", route: "/outbound/orders/:orderId", params: { orderId: "13" } });
+    setPage({ path: "/orders/13", route: "/orders/:orderId", params: { orderId: "13" } });
     await overFetch(fetch).orderCreate({ teamId: 1n });
 
     expect(sent[0]).not.toBe(sent[1]);
@@ -196,7 +196,7 @@ describe("the traceparent header", () => {
     expect(call.traceId).toBe(traceId);
     expect(call.spanId).toBe(parentId);
     expect(call.parentSpanId).toBeUndefined();
-    expect(call.attributes["page.route"]).toBe("/outbound/orders/:orderId");
+    expect(call.attributes["page.route"]).toBe("/orders/:orderId");
   });
 
   it("a hidden tab ends the visit; the next call on the page opens a new visit", async () => {

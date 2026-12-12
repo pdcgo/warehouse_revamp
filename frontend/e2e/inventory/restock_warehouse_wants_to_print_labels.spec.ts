@@ -204,7 +204,7 @@ test("Cetak Label: four restocks read in one call — two print, one has no labe
     if (m) reads.push(m[1]!);
   });
 
-  await page.goto(`/inbound/restock/labels?ids=${r1},${r2},${r3},${r4}`);
+  await page.goto(`/inventories/restock/labels?ids=${r1},${r2},${r3},${r4}`);
   await expect(page.getByTestId("labels-page")).toBeVisible();
 
   // Each row of the Restocks card says what its restock gives.
@@ -249,7 +249,7 @@ test("Cetak Label: every sticker's QR is the product code alone — accepted and
   expect(batches.map((b) => b.code).sort()).toEqual([p, q].sort());
   for (const b of batches) expect(Number(b.batch), `${b.code} minted a batch`).toBeGreaterThan(0);
 
-  await page.goto(`/inbound/restock/labels?ids=${r1},${r2}`);
+  await page.goto(`/inventories/restock/labels?ids=${r1},${r2}`);
   await expect(page.getByTestId("labels-page")).toBeVisible();
   const printed = page.getByTestId("labels-print-root").locator(".print-label");
   await expect(printed).toHaveCount(9);

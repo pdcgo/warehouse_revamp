@@ -15,7 +15,7 @@ import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stor
 //   States   the restock in each other status, as it opens
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Accept",
+  title: "Pages/Warehouse/Inventories/Restock/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 

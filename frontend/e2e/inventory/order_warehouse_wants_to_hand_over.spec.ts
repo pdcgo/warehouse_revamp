@@ -83,7 +83,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //                               Status › Move to Handed over, and yes to the confirm that lists what it takes.
 //   The order's own page is no longer a given of its own — the file stopped splitting givens by entry point
 //   (acceptances d7ca84e2) — and stays here as a regression test, last. Since hfrada's pages (#238) that page is
-//   `/outbound/warehouse-orders/<id>/detail`, a page to READ with no step move: it reads the order Packed, and its next step,
+//   `/warehouse-orders/<id>/detail`, a page to READ with no step move: it reads the order Packed, and its next step,
 //   the handover, is the list row's one button — the Packed step's main action, from 1440 wide (688b32d2).
 //
 // How each then is read:
@@ -235,7 +235,7 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
   // Orders › Scan to Hand Over: the dialog — always a mass (3fd4427b, the-handover-scan-is-always-a-mass): no switch to
   // set, its one Hand Over button drawn from the start, off while nothing is ready.
   async function openHandover(page: Page) {
-    await page.goto("/outbound/warehouse-orders");
+    await page.goto("/warehouse-orders");
     await page.getByTestId("warehouse-orders-handover").click();
     await expect(page.getByTestId("handover-dialog")).toBeVisible();
     await expect(page.getByTestId("handover-scan")).toBeVisible();
@@ -296,7 +296,7 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
   // On Orders: the order has left Packed and stands on Handed over. The list is narrowed by the order's ref — a tab shows
   // 20 rows a page.
   async function expectOnHandoverTab(page: Page, orderId: string, ref: string) {
-    await page.goto(`/outbound/warehouse-orders?q=${ref}`);
+    await page.goto(`/warehouse-orders?q=${ref}`);
     await expect(page.getByTestId("pick-queue-table")).toBeVisible();
     await expect.soft(page.getByTestId("pick-tab-packed"), "the step reads Packed (#183)").toContainText("Packed");
     await page.getByTestId("pick-tab-packed").click();
@@ -310,7 +310,7 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
 
   // The warehouse's order detail › Timeline: ONE Shipping step, by this user.
   async function expectHandoverInTimeline(page: Page, orderId: string, user: string) {
-    await page.goto(`/outbound/orders/${orderId}`);
+    await page.goto(`/orders/${orderId}`);
     await expect(page.getByTestId("order-detail-page")).toBeVisible();
     await page.getByTestId("order-detail-tab-timeline").click();
     await expect(page.getByTestId("order-detail-timeline")).toBeVisible();
@@ -324,7 +324,7 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
   // orders it lists, the line on what it leaves out — are read before the yes and returned with the move's answer.
   type Ask = { lineCount: string | null; listed: string[]; skipped: string | null; sentBeforeYes: number };
   async function handOverFromList(page: Page, step: string, stem: string, ids: string[], sent: { n: number }) {
-    await page.goto(`/outbound/warehouse-orders?step=${step}&q=${stem}`);
+    await page.goto(`/warehouse-orders?step=${step}&q=${stem}`);
     await expect(page.getByTestId("pick-queue-table")).toBeVisible();
     for (const id of ids) await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible();
     for (const id of ids) {
@@ -543,7 +543,7 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     await signIn(seller, SELLER_CS, ground.seller);
 
     await test.step("then: selling team sees order shipping", async () => {
-      await seller.goto(`/outbound/orders/${orderId}`);
+      await seller.goto(`/orders/${orderId}`);
       await expect(seller.getByTestId("order-detail-page")).toBeVisible();
       await expect.soft(seller.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipping");
       await expect.soft(seller.getByTestId("section-timeline").getByTestId("order-timeline-shipping")).toBeVisible();
@@ -754,18 +754,18 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     await signIn(page, username(OWNER.key), ground.warehouse);
     const orderId = ground.orders[OWNER.key]!.page;
 
-    // WHEN — the order opened from the list's Packed tab: its own page (#238, /outbound/warehouse-orders/<id>/detail) reads it
+    // WHEN — the order opened from the list's Packed tab: its own page (#238, /warehouse-orders/<id>/detail) reads it
     // Packed; back on the list (the page's ←, to the list as it was), the row's one step — Hand Over, the Packed step's
     // main action (the-rows-button-is-its-steps-main-action) — pressed, and yes to its confirm (3fd4427b: a row's step
     // asks first, *Move to Handed over*, naming the order).
-    await page.goto(`/outbound/warehouse-orders?step=packed&q=${refOf(OWNER.key, "page")}`);
+    await page.goto(`/warehouse-orders?step=packed&q=${refOf(OWNER.key, "page")}`);
     const row = page.getByTestId(`pick-queue-row-${orderId}`);
     await expect(row).toBeVisible();
     await row.locator("td").nth(1).click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/detail$`));
+    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
     await expect(page.getByTestId("order-status-5")).toBeVisible();
     await page.getByTestId("warehouse-order-back").click();
-    await expect(page).toHaveURL(/\/outbound\/warehouse-orders\?.*step=packed/);
+    await expect(page).toHaveURL(/\/warehouse-orders\?.*step=packed/);
     const advance = page.getByTestId(`pick-queue-step-${orderId}`);
     await expect(advance).toHaveText("Hand Over");
     const sent = watchMoves(page);
@@ -784,7 +784,7 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
       expect.soft(answer.status()).toBe(200);
       await expect.soft(row).toHaveCount(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_SHIPPING");
-      await page.goto(`/outbound/warehouse-orders/${orderId}/detail`);
+      await page.goto(`/warehouse-orders/${orderId}/detail`);
       await expect.soft(page.getByTestId("order-status-6")).toBeVisible();
       await expectOnHandoverTab(page, orderId, refOf(OWNER.key, "page"));
     });

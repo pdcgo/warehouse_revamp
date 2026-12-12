@@ -3,12 +3,12 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { WAREHOUSE_META, loaded, warehouseAt } from "./kit";
 
-// TRANSFER WAREHOUSE — the direction, the status tabs, the filters in the URL, the empty hint and the growing pager, on a
+// TRANSFER WAREHOUSE — the direction tabs, the status tabs, the filters in the URL, the empty hint and the growing pager, on a
 // DESKTOP. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx. The phone's are in ./Phone.stories.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/List/Filters",
+  title: "Pages/Warehouse/Inventories/Transfers/List/Filters",
   ...WAREHOUSE_META,
 } satisfies Meta;
 
@@ -16,9 +16,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab is its; a change is written
-// back. The direction is the PATH's — the menu line's (a-warehouses-incoming-transfers-are-their-own-line) — so the page
-// has no switch for it.
-const AtFilteredUrl = warehouseAt("/inbound/transfer?status=shipped");
+// back. The direction is in it too — its tab is lit by it (the-warehouses-transfers-are-one-line-with-two-tabs).
+const AtFilteredUrl = warehouseAt("/inventories/transfer?direction=incoming&status=shipped");
 
 export const FiltersLiveInTheUrl: Story = {
   name: "Filters live in the URL",
@@ -28,20 +27,57 @@ export const FiltersLiveInTheUrl: Story = {
     await canvas.findByTestId("transfer-row-608", {}, { timeout: 4000 });
     const location = canvas.getByTestId("location-search");
 
-    await expect(canvas.queryByTestId("transfer-direction")).toBeNull();
+    await expect(canvas.getByTestId("transfer-direction-incoming")).toHaveAttribute("aria-selected", "true");
     await expect(canvas.getByTestId("transfer-tab-shipped")).toHaveAttribute("aria-selected", "true");
     await expect(canvas.queryByTestId("transfer-row-601")).toBeNull();
 
     await userEvent.type(canvas.getByTestId("transfer-search"), "SCP", { delay: 40 });
     await waitFor(() => expect(location).toHaveTextContent("q=SCP"));
     await expect(location).toHaveTextContent("status=shipped");
+    await expect(location).toHaveTextContent("direction=incoming");
     await expect(canvas.getByTestId("transfer-row-608")).toBeInTheDocument();
+  },
+};
+
+// KELUAR · MASUK ARE TABS (owner, the-warehouses-transfers-are-one-line-with-two-tabs) — one menu line, the two directions
+// tabs at the page's top, the tab in the address (`?direction=incoming`). The search, the selling team and the status
+// come along; the other warehouse does not — "going to" on Keluar would read "coming from" on Masuk.
+const AtOutgoingFiltered = warehouseAt("/inventories/transfer?status=all&q=SCP&owner=21&warehouse=12");
+
+export const TheDirectionIsATab: Story = {
+  name: "Keluar · Masuk are tabs",
+  render: () => <AtOutgoingFiltered />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const outgoing = await canvas.findByTestId("transfer-direction-outgoing", {}, { timeout: 4000 });
+    const incoming = canvas.getByTestId("transfer-direction-incoming");
+
+    await expect(outgoing).toHaveAttribute("aria-selected", "true");
+    await expect(outgoing).toHaveTextContent("Outgoing");
+    await expect(incoming).toHaveTextContent("Incoming");
+    // Above the filters and the status tabs — the page's first row.
+    const top = canvas.getByTestId("transfer-direction").getBoundingClientRect().top;
+    await expect(top).toBeLessThan(canvas.getByTestId("transfer-filters").getBoundingClientRect().top);
+
+    await userEvent.click(incoming);
+    await waitFor(() => expect(canvas.getByTestId("transfer-direction-incoming")).toHaveAttribute("aria-selected", "true"));
+    const location = canvas.getByTestId("location-search");
+    await waitFor(() => expect(location).toHaveTextContent("direction=incoming"));
+    await expect(location).toHaveTextContent("q=SCP");
+    await expect(location).toHaveTextContent("owner=21");
+    await expect(location).toHaveTextContent("status=all");
+    await expect(location).not.toHaveTextContent("warehouse=");
+
+    // …and back.
+    await userEvent.click(canvas.getByTestId("transfer-direction-outgoing"));
+    await waitFor(() => expect(canvas.getByTestId("transfer-direction-outgoing")).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(location).not.toHaveTextContent("direction="));
   },
 };
 
 // NOTHING MATCHES, ON ALL TOO (an-empty-list-shows-a-hint): a search that finds nothing says so — never "Nothing is
 // leaving this warehouse", which would read as an idle building — and its Clear Filters is the strip's Clear.
-const AtNoMatch = warehouseAt("/outbound/transfer?q=zzz");
+const AtNoMatch = warehouseAt("/inventories/transfer?q=zzz");
 
 export const NothingMatches: Story = {
   name: "Empty: nothing matches",
@@ -63,7 +99,7 @@ export const NothingMatches: Story = {
 };
 
 // AN EMPTY TAB says which status has none; no Clear Filters — nothing is filtered.
-const AtEmptyTab = warehouseAt("/inbound/transfer?status=cancelled");
+const AtEmptyTab = warehouseAt("/inventories/transfer?direction=incoming&status=cancelled");
 
 export const AnEmptyTab: Story = {
   name: "Empty: a status with none",

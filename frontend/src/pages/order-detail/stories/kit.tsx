@@ -55,18 +55,18 @@ export const CANCELLED = orders.find((o) => o.id === 107n)!;
 export const Routed = (path: string) =>
   routedPage(
     [
-      { path: "/outbound/orders/:orderId", element: <OrderDetailPage /> },
-      marker("/outbound/orders", "at-order-list"),
+      { path: "/orders/:orderId", element: <OrderDetailPage /> },
+      marker("/orders", "at-order-list"),
       // The return accept page (the-return-accept-page-is-accepted) — the warehouse order detail is one of its ways in.
-      marker("/inbound/returns/:orderId/accept", "at-return-accept"),
+      marker("/inventories/returns/:orderId/accept", "at-return-accept"),
     ],
     path,
   );
 
-const AtFullOrder = Routed(`/outbound/orders/${FULL.id}`);
+const AtFullOrder = Routed(`/orders/${FULL.id}`);
 
 // The CANCELLED order's page — read by the Actions, Shipping and Notes stories.
-export const AtCancelled = Routed(`/outbound/orders/${CANCELLED.id}`);
+export const AtCancelled = Routed(`/orders/${CANCELLED.id}`);
 
 /** Everything in a file's meta but its title. */
 export const ORDER_DETAIL_META = {

@@ -167,13 +167,15 @@ const fake = fakeChrome();
 const saved = { create: hubTransport.create, backoff: { ...hubBackoff } };
 const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
 
+// 60 s, not vitest's 10 s hook limit: the first import loads the worker's whole route graph (dev.ts imports main.ts),
+// which a loaded PC has taken past 10 s cold.
 beforeAll(async () => {
   vi.stubGlobal("chrome", fake.api);
   hubTransport.create = (server) => hub.transport(server);
   hubBackoff.firstMs = 5;
   await import("./dev");
   await vi.waitFor(() => expect(hub.attaches).toHaveLength(1));
-});
+}, 60_000);
 
 afterAll(() => {
   hubTransport.create = saved.create;

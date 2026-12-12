@@ -143,7 +143,7 @@ test("Order form: a CS granted shop A sees A, and never B", async ({ page }) => 
   await login(page, CS_USERNAME, CS_PASSWORD);
   await useGateTeam(page);
 
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
 
   await openShops(page);

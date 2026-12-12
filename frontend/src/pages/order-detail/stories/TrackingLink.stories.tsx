@@ -20,8 +20,8 @@ import { ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 //   seller's detail   the Info section's resi (the reference at the top) AND the Pengiriman section's resi
 //   warehouse detail  the Info tab's RESI beside the courier, with the link
 
-const At101 = Routed("/outbound/orders/101");
-const At102 = Routed("/outbound/orders/102");
+const At101 = Routed("/orders/101");
+const At102 = Routed("/orders/102");
 
 const JNE_LINK = channelTrackingUrls.find((c) => c.code === "jne")!.trackingUrl;
 const POS_LINK = channelTrackingUrls.find((c) => c.code === "pos")!.trackingUrl;
@@ -51,7 +51,7 @@ const courierOf101 = (channelId: bigint) => () => {
 };
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Tracking link",
+  title: "Pages/Selling/Orders/Detail/Tracking link",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: [ORDER_DETAIL_META.beforeEach, () => trackingLinksForStory()],

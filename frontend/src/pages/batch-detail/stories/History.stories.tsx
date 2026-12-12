@@ -18,7 +18,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // ITS HISTORY — the put-away on each rack, at the accept; the reworked ledger. A line under the title saying what it
-// holds, the date filter the section's width, each kind a badge in its colour and each rack named (riwayat-reads-as-penempatan).
+// holds, the date filter the section's width, each kind a badge in its colour and each rack a named pill
+// (riwayat-reads-as-penempatan, the-batch-pages-racks-are-pills).
 export const History: Story = {
   name: "History",
   play: async ({ canvasElement }) => {
@@ -57,8 +58,12 @@ export const History: Story = {
     const received = [...kinds].find((el) => el.textContent === "Received")!;
     await expect(received.className).toMatch(/badge/);
 
-    // Each rack named under its code.
+    // Each rack a pill, as Penempatan's — its code bold and its name beside it (the-batch-pages-racks-are-pills).
     await expect(within(table).getAllByText("Aisle A bawah").length).toBeGreaterThan(0);
+    const pills = table.querySelectorAll<HTMLElement>("[data-rack-code]");
+    await expect(pills.length).toBeGreaterThan(0);
+    await expect(pills[0]!.querySelector("svg.lucide-grid3x3, svg.lucide-grid-3x3")).not.toBeNull();
+    await expect(pills[0]!.dataset.testid).toMatch(/^batch-detail-history-row-\d+-rack$/);
 
     // ONE KIND AT A TIME, read from the server — 5031 was put away and nothing has been picked from it: Picked is empty,
     // Received its two put-away rows.

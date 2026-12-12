@@ -17,8 +17,9 @@ import { signIn } from "../session";
 //     opens the same page (and is lit there), the dot on ☰ stays, the phone's own list sheet is gone;
 //   · the-bell-is-a-teams-notification-feed — what it still rules: read/unread is per PERSON; the figure is read again
 //     every 60 s and when the window regains focus (*freshness*); its ⚠ *live bell's details* table: the sentence and
-//     the page per kind (a restock → /inbound/restock/<id>; a transfer → /inbound/transfer/<id>, which moves a sending
-//     warehouse to /outbound/transfer/<id>; the record line *Transfer #57 · with <the other warehouse>*);
+//     the page per kind (a restock → /inventories/restock/<id>; a transfer → /inventories/transfer/<id>, ONE path for
+//     both warehouses again since the-routes-are-back-under-inventories; the record line *Transfer #57 · with <the
+//     other warehouse>*);
 //   · the admin team MONITORS read-only — no figure, every row read, nothing unread, Mark All refused (so: disabled);
 //   · push is live since #335 — the page's top row while THIS browser has no push (here: Playwright's headless Chromium
 //     shell answers Notification.permission "denied", so the row is the blocked how-to; a headed run is never asked →
@@ -308,7 +309,7 @@ test.describe("the Notifications menu item and page: the current team's notifica
     expect(await topOf(pushRow), "the push row above the list").toBeLessThan(await topOf(page.getByTestId("notifications-list")));
 
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${ground.r1.id}(\\?|$)`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${ground.r1.id}(\\?|$)`));
     await expect(page.getByTestId("notifications-page")).toHaveCount(0);
     await expect(menuCount(page)).toHaveCount(0);
     expect(await unread(p.aStaff, ground.whA), "A's staff's count on the server").toBe(0);
@@ -329,7 +330,7 @@ test.describe("the Notifications menu item and page: the current team's notifica
     await pushRowWhileNoPush(page);
 
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${ground.r1.id}(\\?|$)`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${ground.r1.id}(\\?|$)`));
     await expect(page.getByTestId("notifications-page")).toHaveCount(0);
     await expect(menuCount(page)).toHaveCount(0);
 
@@ -499,11 +500,11 @@ test.describe("the Notifications menu item and page: the current team's notifica
     await expect(row.getByTestId("notification-row-text")).toHaveText(`${ground.whAName} received your restock`);
 
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${ground.r2.id}(\\?|$)`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${ground.r2.id}(\\?|$)`));
     await expect(page.getByTestId("bottom-nav-more-dot")).toHaveCount(0);
   });
 
-  test("S's transfer A → B: B's owner, nothing yet (All's empty state), app left open, sees the figure when the window is shown again (no reload) — 'Transfer #T · with A' opens /inbound/transfer/T; A's owner's 'with B' opens /outbound/transfer/T", async ({ page, browser }) => {
+  test("S's transfer A → B: B's owner, nothing yet (All's empty state), app left open, sees the figure when the window is shown again (no reload) — 'Transfer #T · with A' opens /inventories/transfer/T; A's owner's 'with B' opens the same /inventories/transfer/T", async ({ page, browser }) => {
     const p = ground.people;
 
     // B's owner is already in the app — nothing for B yet: no figure, and the page's All says so.
@@ -537,10 +538,11 @@ test.describe("the Notifications menu item and page: the current team's notifica
     await expect(row.getByTestId("notification-row-text")).toHaveText(`${ground.sellerName} sent a stock transfer`);
     await expect(row).toContainText(`Transfer #${ground.transfer} · with ${ground.whAName}`);
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/inbound/transfer/${ground.transfer}(\\?|$)`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${ground.transfer}(\\?|$)`));
     await expect(menuCount(page)).toHaveCount(0);
 
-    // A — the warehouse the goods leave: its item names B, and its page moves itself to A's outgoing side.
+    // A — the warehouse the goods leave: its item names B, and opens the transfer's one path (the-routes-are-back-under-
+    // inventories: the warehouse's page no longer moves itself to its side's path).
     const aItem = await itemOf(p.aOwner, ground.whA, TRANSFER, ground.transfer);
     const a = await another(browser);
     await home(a, p.aOwner, ground.whA);
@@ -551,7 +553,7 @@ test.describe("the Notifications menu item and page: the current team's notifica
     await expect(row.getByTestId("notification-row-text")).toHaveText(`${ground.sellerName} sent a stock transfer`);
     await expect(row).toContainText(`Transfer #${ground.transfer} · with ${ground.whBName}`);
     await row.click();
-    await expect(a).toHaveURL(new RegExp(`/outbound/transfer/${ground.transfer}(\\?|$)`));
+    await expect(a).toHaveURL(new RegExp(`/inventories/transfer/${ground.transfer}(\\?|$)`));
     await expect(menuCount(a)).toHaveText("2");
     await a.context().close();
   });

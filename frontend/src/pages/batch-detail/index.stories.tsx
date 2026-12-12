@@ -112,14 +112,18 @@ export const Mobile: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId("batch-detail-date-panel")).toBeNull());
 
-    // RIWAYAT'S BLOCK LEADS WITH THE RACK (riwayat-on-a-phone-leads-with-the-rack) — its code in bold and its name on top,
-    // the kind's badge and the day under them.
+    // RIWAYAT'S BLOCK LEADS WITH THE RACK (riwayat-on-a-phone-leads-with-the-rack) — its pill on top, the code bold and
+    // the name in it on a phone too (the-batch-pages-racks-are-pills), the kind's badge and the day under them.
     const block = (
       await within(canvas.getByTestId("batch-history-panel")).findAllByTestId(/^batch-detail-history-row-\d+$/, {}, { timeout: 4000 })
     )[0]!;
     const place = within(block).getByTestId(/-place$/);
-    await expect(place).toHaveTextContent(/^[AB]-0\d-1 · Aisle [AB] bawah$/);
-    await expect(getComputedStyle(place.firstElementChild as HTMLElement).fontWeight).toBe("700");
+    const pill = within(place).getByTestId(/-rack$/);
+    await expect(pill).toHaveTextContent(/^[AB]-0\d-1Aisle [AB] bawah$/);
+    await expect(pill).toHaveAttribute("data-rack-code", expect.stringMatching(/^[AB]-0\d-1$/));
+    await expect(getComputedStyle(pill.querySelector("span") as HTMLElement).fontWeight).toBe("700");
+    // Penempatan's pills keep their names on a phone too.
+    await expect(canvas.getByTestId("batch-detail-shelf-rack-41-name")).toHaveTextContent("Aisle A bawah");
     const kind = within(block).getByTestId(/-kind$/);
     await expect(kind).toHaveTextContent("Received");
     await expect(kind.getBoundingClientRect().top).toBeGreaterThan(place.getBoundingClientRect().bottom - 1);

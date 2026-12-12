@@ -20,7 +20,7 @@ import { ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/ShopFix",
+  title: "Pages/Selling/Orders/Detail/ShopFix",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 
 // Order #106 sits in Melati Official (Shopee). The fixtures hold one shop per marketplace, so the story adds a second
 // Shopee shop to fix it to, and a third granted to nobody but person 61.
-const AtOrder = Routed("/outbound/orders/106");
+const AtOrder = Routed("/orders/106");
 
 const SECOND_SHOPEE = { id: 26n, teamId: SELLER.id, name: "Melati Shopee Kedua", shopCode: "MEL-SH2", marketplace: Marketplace.SHOPEE };
 const ONLY_61 = { id: 27n, teamId: SELLER.id, name: "Melati Shopee Grosir", shopCode: "MEL-SH3", marketplace: Marketplace.SHOPEE };

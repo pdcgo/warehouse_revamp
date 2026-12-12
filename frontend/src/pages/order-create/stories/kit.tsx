@@ -30,11 +30,11 @@ export const routes = [
   { path: "/order-create", element: <OrderCreatePage /> },
   // The three destinations, stubbed as markers. A story asserts it ARRIVED — pulling in the real
   // orders list would make this a test of that page's queries instead.
-  { path: "/outbound/orders", element: <Text data-testid="at-orders">Orders</Text> },
+  { path: "/orders", element: <Text data-testid="at-orders">Orders</Text> },
   // Carries the id it was opened for, so a story can tell a promoted draft (902) from a new order (900).
-  { path: "/outbound/orders/:orderId", element: <OrderDetailMarker /> },
+  { path: "/orders/:orderId", element: <OrderDetailMarker /> },
   // Where a saved draft, and a deleted one, go: the drafts list (the-draft-opens-in-the-order-form).
-  { path: "/outbound/order-drafts", element: <Text data-testid="at-drafts">Drafts</Text> },
+  { path: "/order-drafts", element: <Text data-testid="at-drafts">Drafts</Text> },
 ];
 
 function OrderDetailMarker() {

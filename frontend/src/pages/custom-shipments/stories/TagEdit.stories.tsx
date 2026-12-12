@@ -28,13 +28,13 @@ import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../
 // admin's *Cek Gudang*, 804 Sampel VIP, 805 Bungkus Ulang, 803 none; Toko Kenanga's 807 *Kirim Pagi*. Gudang Pusat ships
 // every one but 806.
 
-const Selling = sellingAt("/outbound/custom-shipments");
-const Warehouse = warehouseAt("/outbound/custom-shipments");
-const AtSampelVip = sellingAt(`/outbound/custom-shipments?tag=${TAG.sampelVip}`);
-const SellingWithInbound = inboundSellingAt("/outbound/custom-shipments");
+const Selling = sellingAt("/inventories/custom-shipments");
+const Warehouse = warehouseAt("/inventories/custom-shipments");
+const AtSampelVip = sellingAt(`/inventories/custom-shipments?tag=${TAG.sampelVip}`);
+const SellingWithInbound = inboundSellingAt("/inventories/custom-shipments");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Custom Shipments/List/TagEdit",
+  title: "Pages/Selling/Inventories/Custom Shipments/List/TagEdit",
   component: Selling,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

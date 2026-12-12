@@ -12,7 +12,7 @@ import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 // A page story draws no sidebar, so these stand one of its width beside the page (`besideTheOpenSidebar`).
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Detail/Layout",
+  title: "Pages/Warehouse/Inventories/Restock/Detail/Layout",
   ...WAREHOUSE_DETAIL_META,
 } satisfies Meta;
 

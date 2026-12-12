@@ -16,7 +16,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // PENEMPATAN (placement-is-one-word-its-meaning-a-line, a-placement-names-its-rack) — one word for a title and what it
-// means as the line under it; each rack its code with its name under it, found by either; the search the section's width.
+// means as the line under it; each rack a pill (the-batch-pages-racks-are-pills), its code bold and its name beside it,
+// found by either; the search the section's width.
 export const ThePlacement: Story = {
   name: "Placement",
   play: async ({ canvasElement }) => {
@@ -29,8 +30,14 @@ export const ThePlacement: Story = {
     );
     await expect(canvas.getByTestId("section-nav-placements")).toHaveTextContent("Placement");
 
-    await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-name-41")).toHaveTextContent("Aisle A bawah"));
-    await expect(canvas.getByTestId("batch-detail-shelf-place-41")).toHaveTextContent("A-01-1");
+    await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-rack-41-name")).toHaveTextContent("Aisle A bawah"));
+    const pill = canvas.getByTestId("batch-detail-shelf-rack-41");
+    await expect(pill).toHaveAttribute("data-rack-code", "A-01-1");
+    await expect(pill.querySelector("svg.lucide-grid3x3, svg.lucide-grid-3x3")).not.toBeNull();
+    await expect(getComputedStyle(pill.querySelector("span") as HTMLElement).fontWeight).toBe("700");
+    // The name BESIDE the code, on the pill's one line.
+    const name = canvas.getByTestId("batch-detail-shelf-rack-41-name").getBoundingClientRect();
+    await expect(Math.abs(name.top - (pill.querySelector("span") as HTMLElement).getBoundingClientRect().top)).toBeLessThan(4);
 
     // THE LAST COUNT IS A BADGE (last-count-is-a-badge) — A-01-1 counted 3 days ago (success), B-02-1 30 days ago, past the
     // two weeks (warning); the colour is the state, the date its words, the whole date its hover.

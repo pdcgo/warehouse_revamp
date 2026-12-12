@@ -27,7 +27,7 @@ import {
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/RootTeam",
+  title: "Pages/Selling/Orders/Form/RootTeam",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 
@@ -180,7 +180,7 @@ export const RootTeamsDraftLinkCarriesThePickedTeam: Story = {
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(within(dialog).getByTestId("duplicate-ref-draft-link-201")).toHaveAttribute(
       "href",
-      "/outbound/orders/new?draft=201&team=12",
+      "/orders/new?draft=201&team=12",
     );
   },
 };
@@ -200,7 +200,7 @@ export const SellingTeamsDraftLinkHasNoTeam: Story = {
 
     const dialog = await screen.findByTestId("duplicate-ref-dialog", {}, { timeout: 5000 });
     await waitFor(() => expect(dialog).toBeVisible());
-    await expect(within(dialog).getByTestId("duplicate-ref-draft-link-201")).toHaveAttribute("href", "/outbound/orders/new?draft=201");
+    await expect(within(dialog).getByTestId("duplicate-ref-draft-link-201")).toHaveAttribute("href", "/orders/new?draft=201");
   },
 };
 

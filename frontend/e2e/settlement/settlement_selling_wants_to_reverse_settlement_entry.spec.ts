@@ -91,7 +91,7 @@ async function account(page: Page, orderId: string): Promise<{ lastBalance: numb
 
 // The order's page, its ledger loaded (the sale's row drawn).
 async function openLedger(page: Page, orderId: string): Promise<Locator> {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   const panel = page.getByTestId("order-ledger-panel");
   await expect(panel).toBeVisible({ timeout: 10_000 });
   await expect(entriesOfType(panel, "Estimate").first()).toBeVisible({ timeout: 10_000 });

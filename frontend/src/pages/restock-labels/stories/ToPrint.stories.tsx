@@ -9,7 +9,7 @@ import { At503And502, LABELS_META, printedLabels, sheet, typeMeasure } from "./k
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Labels/ToPrint",
+  title: "Pages/Warehouse/Inventories/Restock/Labels/ToPrint",
   ...LABELS_META,
 } satisfies Meta;
 

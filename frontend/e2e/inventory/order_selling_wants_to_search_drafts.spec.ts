@@ -7,7 +7,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // ── selling:owner searches its drafts and filters them by shop (#376) — a regression, no acceptance row ──────────────
 //
 // Business rule: docs/technical/frontend/order_draft_decision.md#the-drafts-list-searches-and-filters-by-shop (owner B,
-// 2026-12-11). /outbound/order-drafts gets the order list's search box and shop picker:
+// 2026-12-11). /order-drafts gets the order list's search box and shop picker:
 // - the search matches the marketplace's order number, the buyer's name, phone and Shopee username, the resi — and the
 //   product titles on the draft's lines; any letter case, any part of the text (⚠ my spec rows of that decision);
 // - a draft matching on two of its lines is ONE row and one in the total;
@@ -195,7 +195,7 @@ test.describe("selling:owner wants to search its drafts and filter them by shop 
 
     // GIVEN — the owner's list, unfiltered: its three drafts, none of the colleague's.
     await signIn(page);
-    await page.goto("/outbound/order-drafts");
+    await page.goto("/order-drafts");
     await expect(page.getByTestId("order-drafts-filters")).toBeVisible();
     await listed([ground.d1, ground.d2, ground.d3]);
     await expect(page.getByTestId(`draft-row-${ground.c1}`)).toHaveCount(0);

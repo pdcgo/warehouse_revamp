@@ -13,12 +13,12 @@ import { OpnameFinalizePage } from "../index";
 // Count #21 at Gudang Cabang (14), every row counted by Budi and Eko — here each at its book (opnameAllMatch).
 
 const Routed = routedPage(
-  [{ path: "/adjustment/opname/sessions/:sessionId/finalize", element: <OpnameFinalizePage /> }],
-  "/adjustment/opname/sessions/21/finalize",
+  [{ path: "/inventories/opname/sessions/:sessionId/finalize", element: <OpnameFinalizePage /> }],
+  "/inventories/opname/sessions/21/finalize",
 );
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Finalize/Preview",
+  title: "Pages/Warehouse/Inventories/Stock Opname/Finalize/Preview",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

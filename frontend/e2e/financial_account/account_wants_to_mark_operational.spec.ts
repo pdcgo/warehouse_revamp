@@ -273,9 +273,9 @@ function watchSets(page: Page): Request[] {
 
 // The restock form, opened from the Restock page's own door; its Paid from picker.
 async function openRestockForm(page: Page) {
-  await page.goto("/inbound/restock");
+  await page.goto("/inventories/restock");
   await page.getByTestId("open-create-restock").or(page.getByTestId("open-create-restock-empty")).first().click();
-  await expect(page).toHaveURL(/\/inbound\/restock\/new$/);
+  await expect(page).toHaveURL(/\/inventories\/restock\/new$/);
   await expect(page.getByTestId("restock-finance-account")).toBeVisible();
 }
 

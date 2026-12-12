@@ -637,7 +637,7 @@ A key the browser starts sending that is not on the list arrives dropped — add
 a key carrying a query, a body or screen text.
 
 **What the browser sends** (#357, [`frontend/src/telemetry/`](../../frontend/src/telemetry/)): one trace per page
-VISIT — its root span named by the route pattern (`/outbound/orders/:orderId`), each call of the page a child span
+VISIT — its root span named by the route pattern (`/orders/:orderId`), each call of the page a child span
 (`warehouse.<pkg>.v1.<Service>/<Method>`, with the server's spans under it), a click a `click` moment on the visit
 (`click.test_id`), a browser error an `exception` moment. A visit ends when the path changes, the tab is hidden or
 closed (sent then), or 15 minutes after it began; a refresh of a polled read (the bell's count every 60 s, a running
@@ -827,8 +827,8 @@ affected — 22 changed files (modified since 2026-11-13 15:38, no green baselin
 
   3 affected specs:
     orders.spec.ts
-        opens /inbound/restock/:requestId (page restock-selling-detail) ← sideBySide.ts, ProductsPanel.tsx, index.tsx
-        opens /inbound/restock/:requestId (page restock-warehouse-detail) ← sideBySide.ts, LinesCard.tsx, index.tsx
+        opens /inventories/restock/:requestId (page restock-selling-detail) ← sideBySide.ts, ProductsPanel.tsx, index.tsx
+        opens /inventories/restock/:requestId (page restock-warehouse-detail) ← sideBySide.ts, LinesCard.tsx, index.tsx
         uses test id restock-detail-page ← index.tsx, index.tsx
     restock.spec.ts
         …
@@ -1358,7 +1358,9 @@ the file loaded — is **never** re-run; the same file failing to load again is 
 Vite dependency cache; measured 2026-11-14 (`DEBUG=vite:deps`), the cold copy pre-bundles once at startup and never
 re-bundles. The real cause was the test browser refusing requests — Chromium's `net::ERR_INSUFFICIENT_RESOURCES`, when
 every story file's new iframe re-requested its whole module graph (~86,000 requests a run, 78,000 of them 304s); since
-then `frontend/.storybook/runCachePlugin.ts` lets the browser cache modules for one `vitest run` (~8,000 requests).
+then `frontend/.storybook/runCachePlugin.ts` lets the browser cache modules for one `vitest run` (~8,000 requests). A unit test's `vi.mock` does not
+turn it off — it runs in Node, never in the browser; read as one, `pickerBadges.test.ts` kept it off from 2026-12-02
+until #390.
 
 Failures are sorted **per file**, conservatively — only these exact signatures make a load failure; anything else,
 an unknown message, a failure no file can be named for, or a file with one load failure and one failed check, is red:
@@ -1867,13 +1869,13 @@ over the app's own attributes (the date picker's `[data-today]` cell, the receip
 
 **P4 — the daily screens** (`tools/san/audit_frontend_screens_daily.go`, backlog #126): the main lists and the other
 screens a person works on every day, one role each — the one whose daily work it is (`layouts/nav.ts`'s menu per team
-type and role). **54 screens in all** (`--dry-run` lists them):
+type and role). **55 screens in all** (`--dry-run` lists them):
 
 | role | screens |
 | --- | --- |
-| seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` · `notifications` (the Notifikasi page, #353 — 30 items, all unread; audited since #362) · `apps` (Aplikasi — the built-in Agen AI (MCP) app its one row, AppList answering every row in one read; audited since #387) · `app-detail` (that app's own page, `/apps/{id}` — the id the seed reads back by its key `mcp`; usable on `app-detail-page` shown with its connector grid, never its loading or not-found state; Agen saya empty; #387) |
+| seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` · `notifications` (the Notifikasi page, #353 — 30 items, all unread; audited since #362) · `apps` (Aplikasi — two rows, the built-in Agen AI (MCP) app and the seed's uploaded app (#392), AppList answering every row in one read; audited since #387) · `app-detail` (the MCP app's own page, `/apps/{id}` — the id the seed reads back by its key `mcp`; usable on `app-detail-page` shown with its connector grid, never its loading or not-found state; Agen saya empty; #387) · `app-detail-upload` (the uploaded app's page — the download page, `/apps/{id}` with AppCreate's own answer as the id; usable on `app-detail-page` shown holding Unduh (`app-detail-download`) and the history's rows (`apps-history-list`), never its loading or not-found state nor the connector's page; no save — Unduh asks its link on the click; #392) |
 | the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) · `warehouse-order-detail` (the same order's own page, `/warehouse-orders/{id}/detail`, `pages/warehouse-order-detail`, usable on its root `warehouse-order-page`; save: a note the warehouse writes as itself, OrderNoteCreate — #255) |
-| the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/inventories/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
+| the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
 | root | `teams` · `inventory` (`?warehouse=` the audit's) |
 
 A save is a cheap, repeatable write of the screen's daily work; a list whose writes are creates in a dialog measures
@@ -1883,9 +1885,9 @@ none. Usable waits on the page's root test id, or — a page with none of its ow
 line, or the shell's `main` (the lazy page's spinner, a list's skeleton and any request in flight hold it unusable).
 
 **Routes not audited, each for a reason:** `/login` (the audit signs in by token) · `/connect-agent` (an OAuth
-hand-off) · `outbound/warehouse-orders/print`, `inbound/restock/labels` (print pages — a PDF built in the browser) ·
+hand-off) · `warehouse-orders/print`, `inventories/restock/labels` (print pages — a PDF built in the browser) ·
 `products/archived` (the products page with its archive flag) · `products/new` (product-edit's create mode) ·
-`inventories/stock` (a forwarder to `/inventories/products` or `/inventory`) · every loader redirect · the setup screens
+`inventories/stock` (a forwarder to `/products` or `/inventory`) · every loader redirect · the setup screens
 (`categories`, `shipping`, `settings`, the bundles) · the cross-team discover pages and the reports read now and then
 (supplier report, account report, shop entries) · the screens needing a state the seed does not make (a transfer
 between two warehouses, a parcel, a return, an import file, a count in progress, a restock resolution).
@@ -1966,11 +1968,15 @@ on), 25 order drafts (OrderDraftPush — pushed as the **seller**, not root: a d
 screen opens as the seller, #314 — each with a courier and a resi), a capital deposit and 24 running costs on the first account, 3 found reports on
 rack C, one open count of rack J (last: an open count locks its rack's stock), the newest batch's id read back, and
 the built-in Agen AI (MCP) app's id read back — AppList as the selling team, found by its key `mcp` (app_service's
-migration 00003 makes the app; the seed makes none — the `apps` and `app-detail` screens, #387).
+migration 00003 makes the app — the `apps` and `app-detail` screens, #387), and one uploaded app published as root on
+Aplikasi (#392): AppCreate (shown to the warehouse and selling teams, a Cara pakai guide, no icon), then two versions
+(1.0.0, 1.1.0), each file a ~48 KiB `.zip` uploaded as the root team's APP_FILE (RequestUpload → PUT to the audit API's
+local storage → ConfirmUpload) and named by AppVersionCreate — its id is AppCreate's own answer (the
+`app-detail-upload` screen).
 Its events settle before the template's API stops — the ledger's 55 entries (30 courier charges + 25 order fees), a
 settlement account per order, the first account's log, the selling team's 30 notifications (one per accepted restock —
 the Notifikasi screen's items, #362) — and the order metrics' fold, which no list reads back, gets
-3 s after them. **265 API calls (264 before #387's AppList read-back, 266 before #248); the template rebuild 22 s (the seed 11 s)**. The only SQL is what
+3 s after them. **272 API calls (265 before #392's uploaded app, 264 before #387's AppList read-back, 266 before #248); the template rebuild 22 s (the seed 11 s)**. The only SQL is what
 `db reset-test`, `migrate up-all`, `region load-seed --replace` (its own five-row chain in place of the country region_service's
 `00003` seeds), `seed root` (its own password) and
 `seed categories` already do — run in process, the same commands.

@@ -136,7 +136,7 @@ test("Setup: a warehouse and a selling team of its own, a rack, a restock of Sus
 
 test("The warehouse counts it in: Susu with an expiry 20 days out, Sabun with none — the confirm lists both", async ({ page }) => {
   await asTeam(page, state.warehouse);
-  await page.goto(`/inbound/restock/${state.restock}/accept`);
+  await page.goto(`/inventories/restock/${state.restock}/accept`);
   await expect(page.getByTestId(`accept-line-${state.susu}`)).toBeVisible();
 
   await countWhole(page, state.susu);
@@ -158,7 +158,7 @@ test("The warehouse counts it in: Susu with an expiry 20 days out, Sabun with no
   const accepted = page.waitForResponse((r) => r.url().endsWith("/RestockRequestAccept") && r.status() === 200);
   await page.getByTestId("confirm-action").click();
   await accepted;
-  await expect(page).toHaveURL(new RegExp(`/inbound/restock/${state.restock}$`));
+  await expect(page).toHaveURL(new RegExp(`/inventories/restock/${state.restock}$`));
 
   // The two batches the accept minted, by product — the readings below are on screen.
   const batchOf = async (productId: string) =>
@@ -181,14 +181,17 @@ test("The warehouse's Batch list, Kedaluwarsa ≤ 30 hari: Susu's batch with its
   await page.goto("/inventories/batches?expiry=1");
   const row = page.getByTestId(`batches-row-${state.susuBatch}`);
   await expect(row).toBeVisible();
-  await expect(row.getByTestId(`batches-expiry-${state.susuBatch}-left`)).toHaveText("20 hari lagi");
+  // The days left are the hourglass mark's tooltip on the list (the-batch-expiry-is-an-icon-under-tiba, hfrada's 85946fe4).
+  await row.getByTestId(`batches-expiry-${state.susuBatch}-mark`).hover();
+  await expect(page.getByTestId(`batches-expiry-${state.susuBatch}-hint`)).toContainText("20 hari lagi");
   await expect(row.getByTestId(`batches-racks-${state.susuBatch}`)).toHaveText(RACK_CODE);
   await expect(page.getByTestId(`batches-row-${state.sabunBatch}`)).toHaveCount(0);
 
   await page.goto("/inventories/batches");
   const sabun = page.getByTestId(`batches-row-${state.sabunBatch}`);
   await expect(sabun).toBeVisible();
-  await expect(sabun.getByTestId(`batches-expiry-${state.sabunBatch}`)).toHaveText("—");
+  // No expiry draws nothing under Tiba — no mark, no dash.
+  await expect(sabun.getByTestId(`batches-expiry-${state.sabunBatch}-mark`)).toHaveCount(0);
   // Sabun sits on the rack too — the Rak column names it on every row, not only under the filter.
   await expect(sabun.getByTestId(`batches-racks-${state.sabunBatch}`)).toHaveText(RACK_CODE);
 });

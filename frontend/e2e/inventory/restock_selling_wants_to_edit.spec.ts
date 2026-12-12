@@ -297,7 +297,7 @@ test.describe("selling:all wants to edit a restock", () => {
   // The restock's Riwayat: its ONE edit row, and under it the change line `change` (`warehouse`, `note`, `line-<id>`, …)
   // holding every one of `texts`.
   async function trailSays(page: Page, id: string, change: string, texts: (string | RegExp)[], field?: string) {
-    await page.goto(`/inbound/restock/${id}`);
+    await page.goto(`/inventories/restock/${id}`);
     const edits = page.locator("[data-testid^='restock-timeline-'][data-kind='edit']");
     await expect.soft(edits).toHaveCount(1);
     const line = edits.first().locator(`[data-testid$='-change-${change}']`);
@@ -309,7 +309,7 @@ test.describe("selling:all wants to edit a restock", () => {
   // change made, then saved.
   async function edit(page: Page, role: string, key: Key, id: string) {
     const arrived = key === "aa" || key === "ap";
-    await page.goto(`/inbound/restock/${id}`);
+    await page.goto(`/inventories/restock/${id}`);
     await page.getByTestId(arrived ? `restock-action-edit-lines-${id}` : `restock-action-edit-${id}`).click();
     await expect(page.getByTestId("restock-edit-page")).toBeVisible();
     await expect(page.getByTestId("restock-line-0")).toContainText(code(role, key, "P"));
@@ -398,7 +398,7 @@ test.describe("selling:all wants to edit a restock", () => {
 
     await expect(page.getByTestId("restock-form-ready")).toBeVisible();
     await page.getByTestId("submit-restock").click();
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
 
     // (change restock note) — the new note is ADDED from the Catatan box of the page the save lands on (#210).
     if (key === "nt") {
@@ -586,7 +586,7 @@ test.describe("selling:all wants to edit a restock", () => {
             // The edit's one row, with no note change under it: the form sent the stored note back, and an added note
             // writes no trail row — the notes timeline is its own history (#210).
             await test.step("then: edit recorded in restock timeline", async () => {
-              await page.goto(`/inbound/restock/${id}`);
+              await page.goto(`/inventories/restock/${id}`);
               const edits = page.locator("[data-testid^='restock-timeline-'][data-kind='edit']");
               await expect.soft(edits).toHaveCount(1);
               await expect.soft(edits.first().locator("[data-testid$='-change-note']")).toHaveCount(0);
@@ -648,7 +648,7 @@ test.describe("selling:all wants to edit a restock", () => {
           case "tr":
             await signIn(page, W1_USER, ground.w1);
             await test.step("then: target warehouse sees new courier and tracking", async () => {
-              await page.goto(`/inbound/restock/${id}`);
+              await page.goto(`/inventories/restock/${id}`);
               await expect.soft(page.getByTestId("restock-detail-courier")).toContainText("SiCepat");
               await expect.soft(page.getByTestId("restock-detail-tracking")).toContainText(RECEIPT2(r.key));
             });
@@ -656,7 +656,7 @@ test.describe("selling:all wants to edit a restock", () => {
           case "nt":
             await signIn(page, W1_USER, ground.w1);
             await test.step("then: target warehouse sees new note", async () => {
-              await page.goto(`/inbound/restock/${id}`);
+              await page.goto(`/inventories/restock/${id}`);
               await expect.soft(noteTexts(page)).toHaveText([NOTE2, NOTE1]);
             });
             break;

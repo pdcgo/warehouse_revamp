@@ -97,12 +97,12 @@ async function reshipByApi(page: Page, key: Key, count: number, price: number): 
 }
 
 async function openRestock(page: Page, id: string) {
-  await page.goto(`/inbound/restock/${id}`);
+  await page.goto(`/inventories/restock/${id}`);
   await expect(page.getByTestId("restock-detail-page")).toBeVisible();
 }
 
 async function openParcel(page: Page, id: string, side: "selling" | "warehouse") {
-  await page.goto(`/outbound/custom-shipments/in/${id}`);
+  await page.goto(`/inventories/custom-shipments/in/${id}`);
   await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", side);
 }
 
@@ -157,7 +157,7 @@ async function parcelFees(page: Page, parcel: string) {
 // TERIMA from the warehouse's Restok Masuk (Tiba's tab): `received` of what was sent, the good ones onto `rack`.
 async function countIn(door: Page, parcel: string, received: number, rack: string, shortLine: string) {
   const pid = ground.product;
-  await door.goto("/inbound/restock?status=arrived");
+  await door.goto("/inventories/restock?status=arrived");
   const row = door.getByTestId(`inbound-row-${parcel}`);
   await expect(row.getByTestId("inbound-status-arrived")).toBeVisible();
   await row.getByTestId(`inbound-action-receive-${parcel}`).click();
@@ -303,7 +303,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await expect(section.getByTestId("resolution-empty")).toBeVisible();
     await section.getByTestId("resolution-record").click();
     await page.getByTestId("resolution-record-reshipping").click();
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}/reshipping$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}/reshipping$`));
     await expect(page.getByTestId("reshipping-form")).toBeVisible();
 
     // Opened on the problem units: one line, the product, its 2 broken units at the line's Rp 10.000; the warehouse
@@ -340,7 +340,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     ground.parcel = parcel;
 
     // ── Back on the restock: the reshipping row, linking its parcel, on its way ───────────────────────────────────────
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
     const row = resolutionRows(page, "RESHIPPING");
     await expect(row).toHaveCount(1);
     await expect(row.locator('[data-testid$="-parcel-link"]')).toHaveText(`Reshipping #${parcel}`);
@@ -352,7 +352,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     // answer is checked for below, so that check cannot pass on a renamed field). Reloaded: the link's page may draw
     // from the restock page's cached read. ─────────────────────────────────────────────────────────────────────────────
     await row.locator('[data-testid$="-parcel-link"]').click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/custom-shipments/in/${parcel}$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${parcel}$`));
     const answer = page.waitForResponse((r) => r.url().endsWith(`/warehouse.${PARCELS}/CustomShipmentDetail`));
     await page.reload();
     await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "selling");
@@ -403,7 +403,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await as(page, WAWAN, ground.warehouse);
 
     // ── Restok Masuk, Ongoing: the parcel's row above the restock on its way ──────────────────────────────────────────
-    await page.goto("/inbound/restock?status=ongoing");
+    await page.goto("/inventories/restock?status=ongoing");
     await expect(page.getByTestId("restock-inbound-page")).toBeVisible();
     const table = page.getByTestId("restock-inbound-table");
     const row = page.getByTestId(`inbound-row-${parcel}`);
@@ -421,7 +421,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await expect(row).not.toContainText("Rp");
 
     // A restock-only filter (From) leaves the parcels out rather than show ones it did not narrow.
-    await page.goto(`/inbound/restock?status=ongoing&from=${ground.seller}`);
+    await page.goto(`/inventories/restock?status=ongoing&from=${ground.seller}`);
     await expect(page.getByTestId(`restock-row-${ground.restocks.ongoing}`)).toBeVisible();
     await expect(row).toHaveCount(0);
 
@@ -439,7 +439,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await expect(page.getByTestId(`inbound-action-sign-${parcel}`)).toBeVisible();
 
     // ── Tandai Tiba from its Restok Masuk row, the courier's door charge noted ────────────────────────────────────────
-    await page.goto("/inbound/restock?status=ongoing");
+    await page.goto("/inventories/restock?status=ongoing");
     await row.getByTestId(`inbound-action-sign-${parcel}`).click();
     await page.getByTestId("inbound-sign-courier-asked-yes").click();
     await page.getByTestId("inbound-sign-courier-charge").fill("8000");
@@ -455,7 +455,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await expect(row).toHaveCount(0);
 
     // It moved to the Arrived tab, Terima on its row.
-    await page.goto("/inbound/restock?status=arrived");
+    await page.goto("/inventories/restock?status=arrived");
     await expect(row.getByTestId("inbound-status-arrived")).toBeVisible();
     await expect(row.getByTestId(`inbound-action-receive-${parcel}`)).toBeVisible();
 
@@ -488,7 +488,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await as(page, WAWAN, ground.warehouse);
 
     // ── Terima: both units good, onto the empty rack; the door charge opens with Tiba's ───────────────────────────────
-    await page.goto("/inbound/restock?status=arrived");
+    await page.goto("/inventories/restock?status=arrived");
     await page.getByTestId(`inbound-action-receive-${parcel}`).click();
     await expect(page.getByTestId("inbound-receive-dialog").getByTestId(`inbound-count-${pid}`)).toContainText("Sent 2 pcs");
     await expect(page.getByTestId("inbound-receive-courier-charge")).toHaveValue("8.000");
@@ -500,7 +500,7 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     expect(Number(sent.doorCharge)).toBe(8_000);
 
     // Received: the Accepted tab holds it now; its page counts 2 good, 0 short, on the rack (the warehouse's column).
-    await page.goto("/inbound/restock?status=accepted");
+    await page.goto("/inventories/restock?status=accepted");
     await expect(page.getByTestId(`inbound-row-${parcel}`).getByTestId("inbound-status-received")).toBeVisible();
     await openParcel(page, parcel, "warehouse");
     await expect(page.getByTestId("inbound-status-received")).toBeVisible();
@@ -632,9 +632,9 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     await expect(resolutionRows(page, "RESHIPPING").getByTestId("inbound-status-lost")).toBeVisible();
 
     const door = await pageAs(browser, WAWAN, ground.warehouse);
-    await door.goto("/inbound/restock?status=lost");
+    await door.goto("/inventories/restock?status=lost");
     await expect(door.getByTestId(`inbound-row-${parcel}`).getByTestId("inbound-status-lost")).toBeVisible();
-    await door.goto("/inbound/restock?status=ongoing");
+    await door.goto("/inventories/restock?status=ongoing");
     await expect(door.getByTestId("restock-inbound-page")).toBeVisible();
     await expect(door.getByTestId(`restock-row-${ground.restocks.ongoing}`)).toBeVisible();
     await expect(door.getByTestId(`inbound-row-${parcel}`)).toHaveCount(0);
@@ -650,7 +650,7 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     await openRestock(page, id);
     await page.getByTestId("resolution-record").click();
     await page.getByTestId("resolution-record-return").click();
-    await expect(page).toHaveURL(/\/outbound\/custom-shipments\/new$/);
+    await expect(page).toHaveURL(/\/inventories\/custom-shipments\/new$/);
     await expect(page.getByTestId("custom-shipment-form-return")).toContainText(`Return for restock #${id}`);
     await expect(page.getByTestId("custom-shipment-form-reship")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-form-restock-facts")).toBeVisible();
@@ -674,7 +674,7 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     const out = String((await res.json()).customShipment.id);
 
     // Back on the restock: the return row, its parcel linked, Diminta.
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
     const row = resolutionRows(page, "RETURN");
     await expect(row).toHaveCount(1);
     await expect(row.locator('[data-testid$="-parcel-link"]')).toHaveText(`Parcel #${out}`);
@@ -682,7 +682,7 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     await expect(row.locator('[data-testid$="-note"]')).toHaveText(NOTE);
 
     await row.locator('[data-testid$="-parcel-link"]').click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/custom-shipments/${out}$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/${out}$`));
     await expect(page.getByTestId("custom-shipment-detail-kind").getByTestId("custom-shipment-kind-reship")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-restock")).toContainText(`#${id}`);
   });
@@ -711,7 +711,7 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     );
 
     // ── Semua: both ways ──────────────────────────────────────────────────────────────────────────────────────────────
-    await page.goto("/outbound/custom-shipments");
+    await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId("custom-shipments-selling")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-tab-all")).toHaveAttribute("aria-selected", "true");
     const inRow = page.getByTestId(`custom-shipment-row-in-${inbound}`);
@@ -739,13 +739,13 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     await expect(inRow).toHaveCount(0);
 
     // The inbound row opens its page.
-    await page.goto("/outbound/custom-shipments?kind=reshipping");
+    await page.goto("/inventories/custom-shipments?kind=reshipping");
     await inRow.getByTestId("custom-shipment-kind-reshipping").click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/custom-shipments/in/${inbound}$`));
+    await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${inbound}$`));
 
     // ── The warehouse's Kirim Paket queue: what it ships — the inbound parcel left out, and no third Kind ─────────────
     const door = await pageAs(browser, WAWAN, ground.warehouse);
-    await door.goto("/outbound/custom-shipments");
+    await door.goto("/inventories/custom-shipments");
     await expect(door.getByTestId("custom-shipments-warehouse")).toBeVisible();
     await expect(door.getByTestId(`custom-shipment-row-${out}`)).toBeVisible();
     await expect(door.getByTestId(`custom-shipment-row-in-${inbound}`)).toHaveCount(0);

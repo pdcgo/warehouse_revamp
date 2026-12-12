@@ -26,7 +26,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   print the order's `receipt_file`, and the order is set Processed.
 // - docs/technical/frontend/warehouse_order_list_decision.md:
 //   · the-print-page-and-the-courier-count-prototype-is-accepted — the list's Cetak Resi opens the print page
-//     (/outbound/warehouse-orders/print) with the ticked orders, in the list's order; "Konfirmasi setelah dicetak" is ON each time
+//     (/warehouse-orders/print) with the ticked orders, in the list's order; "Konfirmasi setelah dicetak" is ON each time
 //     the page opens; an order left out (no label) keeps its step;
 //   · the-print-page-previews-each-label (#238b, hfrada's page) — a PREVIEW of every label: each order's marker and
 //     papers (`print-receipts-row-<id>`), the orders listed by their AWB (`print-receipts-nav-<id>`: its tick, its status
@@ -59,7 +59,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // (headless opens no dialog), so what printed and what opened are counted.
 //
 // How each then is read:
-// - `print page shows chosen orders` — opened at /outbound/warehouse-orders/print?ids=<the ticked, in the list's order>, the page
+// - `print page shows chosen orders` — opened at /warehouse-orders/print?ids=<the ticked, in the list's order>, the page
 //   shows exactly them in that order, on the preview and in the AWB list (each by its resi, its step To Confirm, its
 //   label attached, ticked), and not the order left unticked; the summary counts them. Read before Print.
 // - `labels printed in one session` — ONE recording OrderLabels for the warehouse carrying every chosen id in that order,
@@ -329,7 +329,7 @@ const printedPapers = (page: Page) =>
 // WHEN, the list's door — the given's orders on To Confirm (narrowed by their Order ID), `ticked` ticked, the bulk bar's
 // Cetak Resi. The print page opens with them in the list's order, which is returned.
 async function openFromBulkBar(page: Page, term: string, ticked: string[]): Promise<string[]> {
-  await page.goto(`/outbound/warehouse-orders?q=${term}`);
+  await page.goto(`/warehouse-orders?q=${term}`);
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   for (const id of ticked) {
     await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible();
@@ -340,7 +340,7 @@ async function openFromBulkBar(page: Page, term: string, ticked: string[]): Prom
   expect(inListOrder).toHaveLength(ticked.length);
 
   await page.getByTestId("pick-queue-bulk-print").click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/print\\?ids=${inListOrder.join("(,|%2C)")}$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${inListOrder.join("(,|%2C)")}$`));
   await expect(page.getByTestId("print-receipts-orders")).toBeVisible();
   for (const id of inListOrder) await expect(page.getByTestId(`print-receipts-step-${id}`)).toBeVisible();
 
@@ -411,7 +411,7 @@ async function expectOneSession(page: Page, sent: Sent, printed: Printed, chosen
 // On Orders (narrowed by the term): the orders are not on the `away` tab and stand on `here`.
 async function expectOnTab(page: Page, term: string, ids: string[], here: "toConfirm" | "confirm") {
   const away = here === "toConfirm" ? "confirm" : "toConfirm";
-  await page.goto(`/outbound/warehouse-orders?step=${away}&q=${term}`);
+  await page.goto(`/warehouse-orders?step=${away}&q=${term}`);
   await expect(page.getByTestId(`pick-tab-${away}`)).toHaveAttribute("aria-selected", "true");
   // An empty tab draws its table's header and the empty hint below it — either says the list has loaded.
   await expect(page.getByTestId("pick-queue-table").or(page.getByTestId("pick-queue-empty")).first()).toBeVisible();

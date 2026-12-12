@@ -16,13 +16,13 @@ import { OrdersPage } from "./index";
 //
 // The scene: Root, a member of the root team only; Toko Melati's 106 (shipping) and Toko Kenanga's 110 (pending).
 
-const routes = [{ path: "/outbound/orders", element: <OrdersPage /> }, marker("/outbound/orders/:orderId", "at-order-detail")];
+const routes = [{ path: "/orders", element: <OrdersPage /> }, marker("/orders/:orderId", "at-order-detail")];
 
-const AtShipping = routedPage(routes, "/outbound/orders?status=shipping");
-const AtPending = routedPage(routes, "/outbound/orders?status=pending");
+const AtShipping = routedPage(routes, "/orders?status=shipping");
+const AtPending = routedPage(routes, "/orders?status=pending");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/RootTeam",
+  title: "Pages/Selling/Orders/List/RootTeam",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: () => {

@@ -52,7 +52,7 @@ async function useSellingTeam(page: Page) {
 }
 
 async function gotoSuppliers(page: Page) {
-  await page.goto("/suppliers");
+  await page.goto("/inventories/suppliers");
   // The PAGE, not the table: an empty list says so in a sentence, and draws no table (the-suppliers-list-follows-the-screen-rules).
   await expect(page.getByTestId("suppliers-page")).toBeVisible();
 }
@@ -242,7 +242,7 @@ test("regression (#160): on a supplier's page customer service reads the stores 
 
   // The CS on the supplier's page — everything to read is there …
   await signInAs(page, cs.username, cs.password, team);
-  await page.goto(`/suppliers/${supplier}`);
+  await page.goto(`/inventories/suppliers/${supplier}`);
   await expect(page.getByTestId("supplier-detail-name")).toHaveText(NAME_160);
   await expect(page.getByTestId(`channel-row-${store}`)).toBeVisible();
   await expect(page.getByTestId(`channel-sold-${store}`)).toBeVisible();
@@ -260,7 +260,7 @@ test("regression (#160): on a supplier's page customer service reads the stores 
   await expect(page.getByTestId("supplier-tab-statistics")).toHaveAttribute("aria-selected", "true");
 
   // A supplier with no store yet: the empty list offers the CS no Add Store either.
-  await page.goto(`/suppliers/${bare}`);
+  await page.goto(`/inventories/suppliers/${bare}`);
   await expect(page.getByTestId("supplier-detail-name")).toHaveText(`E2E Supplier Page bare ${SUFFIX}`);
   await expect(page.getByTestId("channels-empty")).toBeVisible();
   await expect(page.getByTestId("add-channel-empty")).toHaveCount(0);
@@ -278,21 +278,21 @@ test("regression (#160): on a supplier's page customer service reads the stores 
     (e: Error) => e.message,
   );
   expect(refused).toMatch(/permission_denied/);
-  await page.goto(`/suppliers/${supplier}`);
+  await page.goto(`/inventories/suppliers/${supplier}`);
   await expect(page.getByTestId(`channel-row-${store}`)).toBeVisible();
   await expect(page.locator('[data-testid^="channel-row-"]')).toHaveCount(1);
 
   // The positive control — the Admin of the same team, on the same two pages, keeps every write.
   const adminPage = await browser.newPage();
   await signInAs(adminPage, admin.username, admin.password, team);
-  await adminPage.goto(`/suppliers/${supplier}`);
+  await adminPage.goto(`/inventories/suppliers/${supplier}`);
   await expect(adminPage.getByTestId(`channel-row-${store}`)).toBeVisible();
   await expect(adminPage.getByTestId("supplier-detail-edit")).toBeVisible();
   await expect(adminPage.getByTestId("supplier-detail-delete")).toBeVisible();
   await expect(adminPage.getByTestId("add-channel")).toBeVisible();
   await expect(adminPage.getByTestId(`edit-channel-${store}`)).toBeVisible();
   await expect(adminPage.getByTestId(`delete-channel-${store}`)).toBeVisible();
-  await adminPage.goto(`/suppliers/${bare}`);
+  await adminPage.goto(`/inventories/suppliers/${bare}`);
   await expect(adminPage.getByTestId("add-channel-empty")).toBeVisible();
   await adminPage.close();
 });

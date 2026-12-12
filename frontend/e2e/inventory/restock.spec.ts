@@ -24,7 +24,7 @@ import { pickTeam } from "../shared/pickers";
 test("Restock requests page renders for root", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  await page.goto("/inbound/restock");
+  await page.goto("/inventories/restock");
 
   // Once loaded the list renders its table, or — for a fresh e2e DB — its empty hint
   // (an-empty-list-shows-a-hint). Either proves the page mounts, the client is wired, and the list RPC
@@ -63,7 +63,7 @@ test("Restock list: raised-by and accepted-by offer who did it, and narrow to th
 
   const requestId = String(created.request.id);
 
-  await page.goto("/inbound/restock");
+  await page.goto("/inventories/restock");
   await expect(page.getByTestId(`restock-row-${requestId}`)).toBeVisible();
 
   for (const filter of ["restock-created-by-filter", "restock-accepted-by-filter"]) {
@@ -85,7 +85,7 @@ test("Restock create: tick two products in the picker and save (#165)", async ({
   const { whCode, skuA, skuB, accountId, supplierId, supplierName } = await seed(page, "S", seller);
   await standIn(page, seller);
 
-  await page.goto("/inbound/restock/new");
+  await page.goto("/inventories/restock/new");
 
   // Nothing picked yet, and the form SAYS so rather than showing an empty line pretending to be one.
   // The old form opened with a blank row that could not be removed; there is no such thing now.
@@ -175,7 +175,7 @@ test("Restock create: tick two products in the picker and save (#165)", async ({
   // A successful create returns to the LIST — there was no row to come from, so there is none to go
   // back to. The new request is on it, found by the first product the picker put there — the list
   // names its warehouse by ID, not by the name this test chose.
-  await expect(page).toHaveURL(/\/inbound\/restock$/);
+  await expect(page).toHaveURL(/\/inventories\/restock$/);
 
   const row = page
     .getByTestId("restock-requests-table")
@@ -228,7 +228,7 @@ test("Restock create: tick two products in the picker and save (#165)", async ({
   // On a FRESH create form, with NO destination warehouse chosen — which is the point of totalling
   // ongoing across every warehouse. Ready needs a building to be about and shows nothing here; "have I
   // already bought this?" is a question about the purchase, so it answers straight away.
-  await page.goto("/inbound/restock/new");
+  await page.goto("/inventories/restock/new");
   await page.getByTestId("restock-pick-products").click();
   await page.getByTestId("product-picker-search").fill(skuA);
 
@@ -278,7 +278,7 @@ test("Restock create: reopening the picker keeps what was already typed (#165)",
   const { skuA, skuB } = await seed(page, "R", seller);
   await standIn(page, seller);
 
-  await page.goto("/inbound/restock/new");
+  await page.goto("/inventories/restock/new");
 
   // One product, with a quantity typed against it.
   await page.getByTestId("restock-pick-products").click();
@@ -348,7 +348,7 @@ test("Restock detail: broken and missing show with the warehouse's notes (#154)"
 
   const productId = ground.productId;
 
-  await page.goto(`/inbound/restock/${created.request.id}`);
+  await page.goto(`/inventories/restock/${created.request.id}`);
   await page.getByTestId("section-nav-products").click();
 
   // The count is ONE column, Penyesuaian, and its figures open in a dialog (the-count-is-one-adjustment-column).
@@ -385,7 +385,7 @@ test("Restock detail: broken and missing show with the warehouse's notes (#154)"
     items: [{ productId, productCode: ground.skuA, name: `E2E ${ground.skuA}`, count: 4, total: 100000 }],
   });
 
-  await page.goto(`/inbound/restock/${pending.request.id}`);
+  await page.goto(`/inventories/restock/${pending.request.id}`);
   await page.getByTestId("section-nav-products").click();
   await expect(page.getByTestId(`restock-detail-adjustment-${productId}`)).toHaveText("—");
 });
@@ -424,7 +424,7 @@ test("Restock detail: the courier's charge shows on its own and stays out of the
     ],
   });
 
-  await page.goto(`/inbound/restock/${created.request.id}`);
+  await page.goto(`/inventories/restock/${created.request.id}`);
 
   // ── THE MONEY ────────────────────────────────────────────────────────────────────────────────
   // Listed on its own, with its note: the charge is the selling team's debt to the warehouse, and a total that merely
@@ -486,7 +486,7 @@ test("Restock detail: the label photo opens through a signed link (#18)", async 
     items: [{ productId: ground.productId, productCode: ground.skuA, name: `E2E ${ground.skuA}`, count: 2, total: 20000 }],
   });
 
-  await page.goto(`/inbound/restock/${created.request.id}`);
+  await page.goto(`/inventories/restock/${created.request.id}`);
 
   const button = page.getByTestId("restock-detail-receipt-photo-open");
   await expect(button).toBeVisible();
@@ -559,7 +559,7 @@ test("Restock detail: the warehouse's staff opens the seller's label photo", asy
   await login(page, STAFF, PASSWORD);
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.warehouseId);
 
-  await page.goto(`/inbound/restock/${restockId}`);
+  await page.goto(`/inventories/restock/${restockId}`);
   await expect(page.getByTestId("restock-detail-page")).toBeVisible();
   await expect(page.getByText("only the selling team can open it")).toHaveCount(0);
 

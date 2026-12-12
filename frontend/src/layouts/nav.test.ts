@@ -4,10 +4,9 @@ import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
 import { activeRoute, bottomBarFor, flattenMenu, isMenuGroup, menuFor, menuSectionsFor } from "./nav";
 
-// KIRIM PAKET IS THE LAST OF BARANG KELUAR, ON BOTH SIDES — right after a warehouse's Transfer Keluar (owner,
-// custom-shipments-sit-in-inventories-after-transfer), after a selling team's order drafts
-// (the-selling-menu-has-barang-masuk-and-barang-keluar). nav.ts builds both shells' menus (the sidebar and the phone's
-// menu sheet), so the one place to pin the line's place is here.
+// THE MENU IS BACK TO INVENTARIS AND PESANAN (owner, the-menu-is-back-to-inventaris-and-pesanan) — as it was before
+// Barang Masuk and Barang Keluar, and every path with it (the-routes-are-back-under-inventories).
+// nav.ts builds both shells' menus (the sidebar and the phone's menu sheet), so the one place to pin it is here.
 
 function groupOf(teamType: TeamType, role: Role, label: string) {
   const group = menuFor(teamType, role).find((entry) => isMenuGroup(entry) && entry.label === label);
@@ -16,36 +15,37 @@ function groupOf(teamType: TeamType, role: Role, label: string) {
   return group.children.map((item) => item.to);
 }
 
+// KIRIM PAKET RIGHT AFTER TRANSFER, ON BOTH SIDES (owner, custom-shipments-sit-in-inventories-after-transfer) — a
+// warehouse's Transfer Stok opens its outgoing tab, a selling team's its one list.
 describe("the custom shipments menu line", () => {
   it.each([
-    ["a selling team", TeamType.SELLING, Role.SELLING_OWNER, "/outbound/order-drafts"],
-    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS, "/outbound/order-drafts"],
-    ["a warehouse", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/outbound/transfer"],
-    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "/outbound/transfer"],
-  ])("is the last of Barang Keluar for %s", (_who, teamType, role, before) => {
-    const links = groupOf(teamType, role, "nav.outbound");
+    ["a selling team", TeamType.SELLING, Role.SELLING_OWNER, "/inventories/transfer"],
+    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS, "/inventories/transfer"],
+    ["a warehouse", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/inventories/transfer"],
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "/inventories/transfer"],
+  ])("sits in Inventaris right after the transfers for %s", (_who, teamType, role, before) => {
+    const links = groupOf(teamType, role, "nav.inventories");
+    const at = links.indexOf("/inventories/custom-shipments");
 
-    expect(links[links.length - 1]).toBe("/outbound/custom-shipments");
-    expect(links[links.length - 2]).toBe(before);
+    expect(at).toBeGreaterThan(0);
+    expect(links[at - 1]).toBe(before);
   });
 
   it("stays lit on a parcel's page and on the create form (the longest prefix)", () => {
     const menu = menuFor(TeamType.SELLING, Role.SELLING_OWNER);
 
-    expect(activeRoute(menu, "/outbound/custom-shipments/new")).toBe("/outbound/custom-shipments");
-    expect(activeRoute(menu, "/outbound/custom-shipments/804")).toBe("/outbound/custom-shipments");
+    expect(activeRoute(menu, "/inventories/custom-shipments/new")).toBe("/inventories/custom-shipments");
+    expect(activeRoute(menu, "/inventories/custom-shipments/804")).toBe("/inventories/custom-shipments");
   });
 });
 
-// A WAREHOUSE'S MENU IS THREE GROUPS (owner, the-warehouse-menu-is-three-groups) — its things, what arrives, what leaves —
-// and its incoming transfers are a line of their own in Barang Masuk (a-warehouses-incoming-transfers-are-their-own-line).
 const sectionOf = (teamType: TeamType, role: Role, label: string) =>
   menuSectionsFor(teamType, role)
     .find((section) => section.label === label)
     ?.entries.map((entry) => (isMenuGroup(entry) ? entry.label : entry.to));
 
 describe("a warehouse's menu", () => {
-  it("is four groups, in Operasional", () => {
+  it("is Produk, Pesanan and Inventaris, in Operasional", () => {
     expect(menuSectionsFor(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN).map((section) => section.label)).toEqual([
       undefined,
       "nav.sectionOperations",
@@ -55,119 +55,110 @@ describe("a warehouse's menu", () => {
       undefined,
     ]);
     expect(sectionOf(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "nav.sectionOperations")).toEqual([
+      "/products",
+      "/warehouse-orders",
       "nav.inventories",
-      "nav.inbound",
-      "nav.outbound",
-      "nav.adjustmentAudit",
     ]);
-    expect(groupOf(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "nav.inventories")).toEqual([
-      "/inventories/products",
+  });
+
+  it("keeps every stock job in Inventaris, Stok Ditemukan right after Stok Opname, for whoever may see it", () => {
+    const lines = [
+      "/inventories/restock",
+      "/inventories/transfer",
+      "/inventories/custom-shipments",
+      "/inventories/returns",
       "/inventories/batches",
       "/inventories/racks",
-    ]);
+      "/inventories/opname/sessions",
+    ];
+
+    expect(groupOf(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "nav.inventories")).toEqual([...lines, "/inventories/found-stock"]);
+    expect(groupOf(TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "nav.inventories")).toEqual([...lines, "/inventories/found-stock"]);
   });
 
-  it.each([
-    ["an admin", Role.WAREHOUSE_ADMIN],
-    ["a staff member", Role.WAREHOUSE_STAFF],
-  ])("brings in, sends out, counts and finds, for %s", (_who, role) => {
-    expect(groupOf(TeamType.WAREHOUSE, role, "nav.inbound")).toEqual([
-      "/inbound/restock",
-      "/inbound/returns",
-      "/inbound/transfer",
-    ]);
-    expect(groupOf(TeamType.WAREHOUSE, role, "nav.adjustmentAudit")).toEqual([
-      "/adjustment/opname/sessions",
-      "/adjustment/found-stock",
-    ]);
-    expect(groupOf(TeamType.WAREHOUSE, role, "nav.outbound")).toEqual([
-      "/outbound/warehouse-orders",
-      "/outbound/transfer",
-      "/outbound/custom-shipments",
-    ]);
+  it("has no Barang Masuk, Barang Keluar or Penyesuaian & Audit group", () => {
+    const groups = menuFor(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN)
+      .filter(isMenuGroup)
+      .map((group) => group.label);
+
+    expect(groups).not.toContain("nav.inbound");
+    expect(groups).not.toContain("nav.outbound");
+    expect(groups).not.toContain("nav.adjustmentAudit");
   });
 
-  // THE PATH FOLLOWS THE GROUP (a-route-follows-its-menu-group) — a transfer's own page and its accept page are under their
-  // side's path, so the prefix alone lights the right line.
-  it("lights Transfer Masuk under /inbound and Transfer Keluar under /outbound — the list, a transfer, its accept page", () => {
+  // ONE TRANSFER LINE, ITS DIRECTIONS TABS (the-warehouses-transfers-are-one-line-with-two-tabs) — both tabs, a transfer
+  // and its accept page are under the line's path (the-routes-are-back-under-inventories), so it is lit on every one.
+  it("lights Transfer Stok on both tabs — the list, a transfer, its accept page", () => {
     const menu = menuFor(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN);
 
-    expect(activeRoute(menu, "/inbound/transfer")).toBe("/inbound/transfer");
-    expect(activeRoute(menu, "/inbound/transfer/608")).toBe("/inbound/transfer");
-    expect(activeRoute(menu, "/inbound/transfer/608/accept")).toBe("/inbound/transfer");
-    expect(activeRoute(menu, "/outbound/transfer")).toBe("/outbound/transfer");
-    expect(activeRoute(menu, "/outbound/transfer/601")).toBe("/outbound/transfer");
+    for (const path of [
+      "/inventories/transfer",
+      "/inventories/transfer/601",
+      "/inventories/transfer/608",
+      "/inventories/transfer/608/accept",
+    ]) {
+      expect(activeRoute(menu, path)).toBe("/inventories/transfer");
+    }
+    expect(flattenMenu(menu).filter((item) => item.label === "nav.warehouseTransfer")).toHaveLength(1);
   });
 
-  it("puts every line of a group under the group's path", () => {
-    // With no exception since an-order-and-a-warehouses-product-follow-their-group-too — the orders and a warehouse's Produk too.
-    const prefix: Record<string, string> = {
-      "nav.inventories": "/inventories/",
-      "nav.inbound": "/inbound/",
-      "nav.outbound": "/outbound/",
-      "nav.adjustmentAudit": "/adjustment/",
-    };
-    for (const [label, start] of Object.entries(prefix)) {
-      const lines = groupOf(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, label);
-      expect(lines.length).toBeGreaterThan(0);
-      expect(lines.filter((to) => !to.startsWith(start))).toEqual([]);
-    }
-    for (const label of ["nav.inbound", "nav.outbound"]) {
-      const lines = groupOf(TeamType.SELLING, Role.SELLING_OWNER, label);
-      expect(lines.filter((to) => !to.startsWith(label === "nav.inbound" ? "/inbound/" : "/outbound/"))).toEqual([]);
-    }
+  it("lights Produk on a product's own page, /inventories/products/:id", () => {
+    expect(activeRoute(menuFor(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN), "/inventories/products/7")).toBe("/products");
   });
 
-  it("keeps its phone bar — Orders and Restock, from inside their groups", () => {
+  it("keeps its phone bar — Orders and Restock", () => {
     expect(bottomBarFor(TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF).map((item) => item.to)).toEqual([
       "/",
-      "/outbound/warehouse-orders",
-      "/inbound/restock",
+      "/warehouse-orders",
+      "/inventories/restock",
     ]);
   });
-
 });
 
-// A SELLING TEAM'S MENU HAS BARANG MASUK AND BARANG KELUAR (owner, the-selling-menu-has-barang-masuk-and-barang-keluar) —
-// the warehouse's shape: its things, then what comes in, then what goes out. Its Inventaris group is gone.
 describe("a selling team's menu", () => {
-  it("is its things, then Barang Masuk and Barang Keluar, in Operasional", () => {
+  it("is Produk, Inventaris, Pemasok, Toko and Pesanan, in Operasional", () => {
     expect(sectionOf(TeamType.SELLING, Role.SELLING_OWNER, "nav.sectionOperations")).toEqual([
       "nav.products",
+      "nav.inventories",
       "nav.suppliers",
       "/shops",
-      "nav.inbound",
-      "nav.outbound",
+      "nav.orders",
     ]);
-    expect(
-      menuFor(TeamType.SELLING, Role.SELLING_OWNER).some((entry) => isMenuGroup(entry) && entry.label === "nav.inventories"),
-    ).toBe(false);
   });
 
   it.each([
     ["an owner", Role.SELLING_OWNER],
     ["a CS", Role.SELLING_CS],
-  ])("brings in and sends out, for %s", (_who, role) => {
-    expect(groupOf(TeamType.SELLING, role, "nav.inbound")).toEqual(["/inbound/restock", "/inbound/transfer"]);
-    expect(groupOf(TeamType.SELLING, role, "nav.outbound")).toEqual([
-      "/outbound/orders",
-      "/outbound/order-drafts",
-      "/outbound/custom-shipments",
+  ])("keeps its stock jobs in Inventaris and its orders with their drafts, for %s", (_who, role) => {
+    expect(groupOf(TeamType.SELLING, role, "nav.inventories")).toEqual([
+      "/inventories/restock",
+      "/inventories/transfer",
+      "/inventories/custom-shipments",
+    ]);
+    expect(groupOf(TeamType.SELLING, role, "nav.orders")).toEqual(["/orders", "/order-drafts"]);
+  });
+
+  it("names the orders' two lines by their screen only — Daftar · Draf", () => {
+    const group = menuFor(TeamType.SELLING, Role.SELLING_OWNER).find((entry) => isMenuGroup(entry) && entry.label === "nav.orders");
+
+    expect(group && isMenuGroup(group) ? group.children.map((item) => item.label) : []).toEqual([
+      "nav.ordersList",
+      "nav.orderDraftsShort",
     ]);
   });
 
   it("lights the drafts on their own list, and the transfer line on a transfer's page", () => {
     const menu = menuFor(TeamType.SELLING, Role.SELLING_OWNER);
 
-    expect(activeRoute(menu, "/outbound/order-drafts")).toBe("/outbound/order-drafts");
-    expect(activeRoute(menu, "/outbound/orders/41")).toBe("/outbound/orders");
-    expect(activeRoute(menu, "/inbound/transfer/3101")).toBe("/inbound/transfer");
-    expect(activeRoute(menu, "/suppliers/31")).toBe("/suppliers");
-    expect(activeRoute(menu, "/suppliers/discover/7")).toBe("/suppliers/discover");
+    expect(activeRoute(menu, "/order-drafts")).toBe("/order-drafts");
+    expect(activeRoute(menu, "/orders/41")).toBe("/orders");
+    expect(activeRoute(menu, "/inventories/transfer/3101")).toBe("/inventories/transfer");
+    expect(activeRoute(menu, "/inventories/suppliers/31")).toBe("/inventories/suppliers");
+    expect(activeRoute(menu, "/inventories/suppliers/discover/7")).toBe("/inventories/suppliers/discover");
   });
 
-  it("keeps its phone bar — Orders and Products, from inside their groups", () => {
-    expect(bottomBarFor(TeamType.SELLING, Role.SELLING_CS).map((item) => item.to)).toEqual(["/", "/outbound/orders", "/products"]);
+  it("keeps its phone bar — Orders and Products", () => {
+    expect(bottomBarFor(TeamType.SELLING, Role.SELLING_CS).map((item) => item.to)).toEqual(["/", "/orders", "/products"]);
   });
 });
 
@@ -297,9 +288,8 @@ describe("the root team's Produk", () => {
   it.each([
     ["a selling owner", TeamType.SELLING, Role.SELLING_OWNER, "/products"],
     ["Root inside a selling team", TeamType.SELLING, Role.ROOT, "/products"],
-    // A warehouse's Produk is a line of its Inventaris, under that group's path
-    // (an-order-and-a-warehouses-product-follow-their-group-too).
-    ["a warehouse admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/inventories/products"],
+    // A warehouse's Produk is /products too (the-routes-are-back-under-inventories).
+    ["a warehouse admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/products"],
   ])("is each team's own Products for %s — no second entry", (_who, teamType, role, path) => {
     const routes = routesOf(teamType, role);
     expect(routes.filter((to) => to === path)).toHaveLength(1);

@@ -142,7 +142,7 @@ test("Create: place an order through the form; money computes; the detail opens"
 
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  await page.goto("/outbound/orders");
+  await page.goto("/orders");
   await page.getByTestId("open-create-order").click();
 
   // From the root team the form waits for its selling team (root-manages-every-teams-orders-from-the-root-team).
@@ -351,7 +351,7 @@ test("Duplicate ref: a second order on a used ref is warned about, and can still
   await expect(dialog.getByTestId("duplicate-ref-lead")).toContainText(ref);
   const link = dialog.getByTestId(`duplicate-ref-order-link-${firstId}`);
   await expect(link).toHaveText(`Order #${firstId}`);
-  await expect(link).toHaveAttribute("href", `/outbound/orders/${firstId}`);
+  await expect(link).toHaveAttribute("href", `/orders/${firstId}`);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(dialog.getByTestId(`duplicate-ref-order-${firstId}`)).toContainText("Pending");
   // Typed in today — the short WIB day, off the lookup itself (OrderRefItem.created_at_unix), no detail read.
@@ -366,7 +366,7 @@ test("Duplicate ref: a second order on a used ref is warned about, and can still
   // GO BACK keeps the form exactly as typed, and places nothing.
   await dialog.getByTestId("duplicate-ref-go-back").click();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?team=${g.sellerId}$`));
+  await expect(page).toHaveURL(new RegExp(`/orders/new\\?team=${g.sellerId}$`));
   await expect(page.getByTestId("order-create-customer-name")).toHaveValue(customer);
   await expect(page.getByTestId("order-external-ref-id")).toHaveValue(ref);
   await expect(page.getByTestId("order-line-0")).toContainText(g.sku);
@@ -377,7 +377,7 @@ test("Duplicate ref: a second order on a used ref is warned about, and can still
   await dialog.getByTestId("duplicate-ref-create-anyway").click();
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
   await expect(page).toHaveURL(/\/orders\/\d+$/);
-  expect(page.url()).not.toMatch(new RegExp(`/outbound/orders/${firstId}$`));
+  expect(page.url()).not.toMatch(new RegExp(`/orders/${firstId}$`));
   await expect(page.getByTestId("order-reference-mp")).toContainText(ref);
 
   // A DRAFT ON THE SHOP + REF IS NAMED TOO — pushed the way the external app pushes one, into this shop (the seat's).
@@ -401,7 +401,7 @@ test("Duplicate ref: a second order on a used ref is warned about, and can still
   await expect(draftLink).toHaveText(`Draft #${draftId}`);
   // From the root team (this test's seat: New Order with `?team=` picked) the link carries the picked selling team,
   // so the new tab opens that team's form seeded from the draft (#186, root-manages-every-teams-orders-from-the-root-team).
-  await expect(draftLink).toHaveAttribute("href", `/outbound/orders/new?draft=${draftId}&team=${g.sellerId}`);
+  await expect(draftLink).toHaveAttribute("href", `/orders/new?draft=${draftId}&team=${g.sellerId}`);
   await expect(dialog.getByTestId(`duplicate-ref-draft-${draftId}`)).toContainText(`created ${today}`);
   await expect(dialog.locator('[data-testid^="duplicate-ref-order-"]')).toHaveCount(0);
   await dialog.getByTestId("duplicate-ref-go-back").click();

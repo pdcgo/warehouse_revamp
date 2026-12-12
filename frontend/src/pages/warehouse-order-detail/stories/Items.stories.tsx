@@ -8,7 +8,7 @@ import { At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 // share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Detail/Items",
+  title: "Pages/Warehouse/Orders/Detail/Items",
   ...WAREHOUSE_ORDER_DETAIL_META,
 } satisfies Meta;
 

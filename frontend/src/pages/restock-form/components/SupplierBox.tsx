@@ -46,7 +46,7 @@ export interface SupplierBoxProps {
 //
 // Every box's popup, with nothing to list, links to the suppliers page — where Tambah Pemasok is — in a new tab
 // (the-supplier-popup-points-to-create-supplier-when-none-exists, a-helper-link-opens-a-new-tab).
-const SUPPLIERS_PAGE = "/suppliers";
+const SUPPLIERS_PAGE = "/inventories/suppliers";
 
 export function SupplierBox({
   teamId,

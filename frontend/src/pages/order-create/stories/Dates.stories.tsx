@@ -27,7 +27,7 @@ import {
 // 22:00 (the order carried 22:00 WIB), and a CS in Makassar's 15:00 went out as 14:00 WIB.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/Dates",
+  title: "Pages/Selling/Orders/Form/Dates",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

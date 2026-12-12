@@ -7,7 +7,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 // path, since the returns are handled there and not on the order list (returns-are-handled-by-retur-not-the-order-list).
 // It is opened by Retur's rows, Retur's Terima Retur (its found order), and the warehouse order's own page.
 
-export const RETURN_ACCEPT_PATH = "/inbound/returns/:orderId/accept";
+export const RETURN_ACCEPT_PATH = "/inventories/returns/:orderId/accept";
 
 /**
  * WHETHER THIS WAREHOUSE IS OFFERED TERIMA FOR A RETURN (only-the-return-warehouse-accepts-a-return): a writer of the
@@ -26,7 +26,7 @@ export function acceptsReturnHere(
 }
 
 export function returnAcceptPath(orderId: bigint): string {
-  return `/inbound/returns/${orderId}/accept`;
+  return `/inventories/returns/${orderId}/accept`;
 }
 
 /** What the page goes back to — the screen that opened it, carried in the navigation's state. */

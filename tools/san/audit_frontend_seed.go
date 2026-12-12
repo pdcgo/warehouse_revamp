@@ -233,12 +233,14 @@ func seedAudit(ctx context.Context, api string, out io.Writer) (*auditSeedIDs, m
 		"expenses":           ids.Daily.Expenses,
 		"found_requests":     len(ids.Daily.Found),
 		"opname_sessions":    1,
+		"app_versions":       ids.Daily.AppVersions,
 	}
 
 	fmt.Fprintf(out, "  seed: %d API calls — %d products, %d racks (rack A %d lines), %d restocks accepted + %d open, "+
-		"%d liability entries, %d shops, %d orders, %d drafts, %d expenses, %d found, 1 count\n", s.calls,
+		"%d liability entries, %d shops, %d orders, %d drafts, %d expenses, %d found, 1 count, 1 uploaded app "+
+		"(%d versions)\n", s.calls,
 		len(ids.Products), len(ids.Racks), auditRackALines, len(ids.Accepted), len(ids.Open), entries, len(ids.Shops),
-		len(ids.Daily.Orders), ids.Daily.Drafts, ids.Daily.Expenses, len(ids.Daily.Found))
+		len(ids.Daily.Orders), ids.Daily.Drafts, ids.Daily.Expenses, len(ids.Daily.Found), ids.Daily.AppVersions)
 
 	return ids, counts, nil
 }

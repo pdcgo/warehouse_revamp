@@ -11,7 +11,7 @@ import { RestockSellingDetailPage } from "../../restock-selling-detail";
 import { RestockWarehouseDetailPage } from "../index";
 import { WAREHOUSE_DETAIL_META, loaded } from "./kit";
 
-// RESTOCK WAREHOUSE DETAIL — THE TEAM KNOWN LATE (#351): /inbound/restock/:requestId is two screens chosen by the
+// RESTOCK WAREHOUSE DETAIL — THE TEAM KNOWN LATE (#351): /inventories/restock/:requestId is two screens chosen by the
 // current team's type (router.tsx, RestockDetailRoute — the same ByTeamType over the same two pages, mounted here as the
 // route mounts them). Until the memberships answer there is no team, and "no team" read as "not a warehouse": the
 // buying side's page mounted for a beat under a warehouse and said "pick a team" before the receiving page replaced it.
@@ -20,17 +20,17 @@ import { WAREHOUSE_DETAIL_META, loaded } from "./kit";
 const Routed = routedPage(
   [
     {
-      path: "/inbound/restock/:requestId",
+      path: "/inventories/restock/:requestId",
       element: <ByTeamType warehouse={<RestockWarehouseDetailPage />} other={<RestockSellingDetailPage />} />,
     },
-    marker("/inbound/restock/:requestId/accept", "at-restock-accept"),
-    marker("/inbound/restock", "at-restock-list"),
+    marker("/inventories/restock/:requestId/accept", "at-restock-accept"),
+    marker("/inventories/restock", "at-restock-list"),
   ],
-  "/inbound/restock/503",
+  "/inventories/restock/503",
 );
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouseDetail/TeamKnownLate",
+  title: "Pages/Warehouse/Inventories/Restock/Detail/TeamKnownLate",
   ...WAREHOUSE_DETAIL_META,
   component: Routed,
 } satisfies Meta;

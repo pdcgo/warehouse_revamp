@@ -227,7 +227,7 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
     const r = await raise(page, g, 1);
 
     // ── TERIMA, as the warehouse's staff ─────────────────────────────────────────────────────────────────────────────
-    await door.goto(`/inbound/restock/${r.id}/accept`);
+    await door.goto(`/inventories/restock/${r.id}/accept`);
     await expect(door.getByTestId(`accept-line-${g.a.id}`)).toBeVisible();
 
     // A: 10 arrived, 2 broken. B: 4 arrived, none broken — so B has no broken block and no photo to take.
@@ -276,7 +276,7 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
     await submit.click();
     await door.getByTestId("confirm-action").click();
     expect((await accepted).status()).toBe(200);
-    await expect(door).toHaveURL(new RegExp(`/inbound/restock/${r.id}$`));
+    await expect(door).toHaveURL(new RegExp(`/inventories/restock/${r.id}$`));
 
     // ── KEPT: the slip on the restock beside its charge, the photo on A's broken row, none for B ────────────────────
     const kept = await detail(door, g.warehouse, r.id);
@@ -297,7 +297,7 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
     await opensWhole(door, "restock-detail-courier-photo");
 
     // ── THE SELLING TEAM'S PAGE (Sari): the slip in the courier's card; A's photo in its Penyesuaian, under the broken row.
-    await page.goto(`/inbound/restock/${r.id}`);
+    await page.goto(`/inventories/restock/${r.id}`);
     await expect(page.getByTestId("restock-detail-page")).toBeVisible();
     const card = page.getByTestId("restock-detail-courier-charge-card");
     await expect(card.getByTestId("restock-detail-courier-charge")).toContainText("8.000");
@@ -357,7 +357,7 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
 
     // Neither page shows a photo — and neither asks for one.
     const warehouseCalls = doorPhotoCalls(door);
-    await door.goto(`/inbound/restock/${r1.id}`);
+    await door.goto(`/inventories/restock/${r1.id}`);
     await expect(door.getByTestId(`restock-detail-broken-${g.a.id}`)).toBeVisible();
     await expect(door.getByTestId("restock-detail-courier-charge-none")).toBeVisible();
     await door.waitForLoadState("networkidle");
@@ -366,7 +366,7 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
     expect(warehouseCalls).toEqual([]);
 
     const sellerCalls = doorPhotoCalls(page);
-    await page.goto(`/inbound/restock/${r1.id}`);
+    await page.goto(`/inventories/restock/${r1.id}`);
     await expect(page.getByTestId("restock-detail-courier-charge-card").getByTestId("restock-detail-courier-charge-none")).toBeVisible();
     await page.getByTestId(`restock-detail-adjustment-${g.a.id}`).click();
     const adjust1 = page.getByTestId(`restock-detail-adjustment-${g.a.id}-dialog`);
@@ -398,7 +398,7 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
     expect(two.slip).toMatch(/^https?:\/\//);
     expect(two.broken).toEqual({});
 
-    await page.goto(`/inbound/restock/${r2.id}`);
+    await page.goto(`/inventories/restock/${r2.id}`);
     const card = page.getByTestId("restock-detail-courier-charge-card");
     await expect(card.getByTestId("restock-detail-courier-photo")).toBeVisible();
     await opensWhole(page, "restock-detail-courier-photo");

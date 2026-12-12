@@ -21,11 +21,11 @@ import { AtCancelled, CANCELLED, ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } 
 // 101 (pending, Toko Melati's, shipped by Gudang Pusat) carries Kemasan Ulang (the warehouse's) + Kirim Pagi + VIP; 103
 // carries an admin's *Audit Admin*. There are no app-owned order tags, so nothing is locked for an admin.
 
-const At101 = Routed("/outbound/orders/101");
-const At103 = Routed("/outbound/orders/103");
+const At101 = Routed("/orders/101");
+const At103 = Routed("/orders/103");
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Tags",
+  title: "Pages/Selling/Orders/Detail/Tags",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   globals: DESKTOP,

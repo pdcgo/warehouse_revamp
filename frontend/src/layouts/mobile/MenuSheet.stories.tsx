@@ -37,7 +37,7 @@ const at = (path: string, open = true) => {
 };
 
 const AtHome = at("/");
-const AtRestock = at("/inbound/restock");
+const AtRestock = at("/inventories/restock");
 
 const meta = {
   title: "Layouts/Mobile/MenuSheet",
@@ -74,9 +74,10 @@ export const SellingTeam: Story = {
 // navigation — the opposite of the trade the accordion was making.
 export const EveryGroupIsOpenAtOnce: Story = {
   play: async () => {
-    // The children of both of a warehouse's groups — what comes in, what goes out — are reachable with no click anywhere…
+    // The children of both of a warehouse's groups — its Inventaris, its accounts — are reachable with no click anywhere…
     await waitFor(() => expect(screen.getByRole("link", { name: "Returns" })).toBeVisible());
-    await expect(screen.getByRole("link", { name: "Outgoing Transfer" })).toBeVisible();
+    await expect(screen.getByRole("link", { name: "Transfers" })).toBeVisible();
+    await expect(screen.getByRole("link", { name: "Account Report" })).toBeVisible();
     // …and so is a top-level item that is not in any group, on the same screen.
     await expect(screen.getByRole("link", { name: "Home" })).toBeVisible();
     // Profile is not a line of the menu any more — Edit Profile in the profile view is its door
@@ -176,7 +177,7 @@ export const TheSearchFindsAScreenByItsGroup: Story = {
     await expect(within(results).getAllByRole("link")).toHaveLength(1);
 
     await userEvent.clear(search);
-    await userEvent.type(search, "inbound", { delay: 30 });
+    await userEvent.type(search, "inventor", { delay: 30 });
     await waitFor(() => expect(within(screen.getByTestId("menu-sheet-results")).getAllByRole("link").length).toBeGreaterThan(2));
 
     await userEvent.clear(search);

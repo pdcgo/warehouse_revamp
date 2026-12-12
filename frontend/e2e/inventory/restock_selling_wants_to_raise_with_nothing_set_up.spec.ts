@@ -214,9 +214,9 @@ async function helpWithdrawal(page: Page, eventId: string, teamId: string, shopI
 
 // The form, from the list's own door, with the given's one product (3 pcs for Rp 30.000) and its warehouse.
 async function helpForm(page: Page, t: HelpTeam, whCode: string) {
-  await page.goto("/inbound/restock");
+  await page.goto("/inventories/restock");
   await page.getByTestId("open-create-restock").or(page.getByTestId("open-create-restock-empty")).first().click();
-  await expect(page).toHaveURL(/\/inbound\/restock\/new$/);
+  await expect(page).toHaveURL(/\/inventories\/restock\/new$/);
 
   await page.getByTestId("restock-pick-products").click();
   await tick(page, t.product);
@@ -245,7 +245,7 @@ async function followHelper(page: Page, link: Locator, path: RegExp): Promise<Pa
   const tab = await opened;
   await tab.waitForLoadState();
   await expect(tab).toHaveURL(path);
-  await expect(page).toHaveURL(/\/inbound\/restock\/new$/);
+  await expect(page).toHaveURL(/\/inventories\/restock\/new$/);
 
   return tab;
 }
@@ -325,7 +325,7 @@ async function mineLinksToCreateSupplier(page: Page, p: string) {
   await expect(page.getByTestId(`${p}-create-supplier-help`)).toBeVisible();
   const link = page.getByTestId(`${p}-create-supplier`);
   await expect(link).toHaveText("Create Supplier");
-  await expect(link).toHaveAttribute("href", "/suppliers");
+  await expect(link).toHaveAttribute("href", "/inventories/suppliers");
   await expect(link).toHaveAttribute("target", "_blank");
 }
 
@@ -446,7 +446,7 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
         const tab = await followHelper(
           page,
           page.getByTestId("restock-all-supplier-picker-create-supplier"),
-          /\/suppliers$/,
+          /\/inventories\/suppliers$/,
         );
         const supplierId = await makeSupplier(browser, tab, r, t, supplierName);
 
@@ -505,7 +505,7 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
         expect(sent.items).toHaveLength(1);
         expect(String(sent.items[0]!.supplierId ?? "0")).toBe("0");
         const restockId = String((await res.json()).request.id);
-        await expect(page).toHaveURL(/\/inbound\/restock$/);
+        await expect(page).toHaveURL(/\/inventories\/restock$/);
 
         // Read back as the role: its one line, no supplier…
         const detail = (
@@ -516,7 +516,7 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
         expect(String(detail.items[0]!.supplierId ?? "0")).toBe("0");
 
         // …and on the restock's own page: connected to no supplier.
-        await page.goto(`/inbound/restock/${restockId}`);
+        await page.goto(`/inventories/restock/${restockId}`);
         await page.getByTestId("section-nav-products").click();
         await expect(page.getByTestId(`restock-detail-supplier-${t.productId}`)).toHaveText("Not connected to a supplier");
       });
@@ -614,7 +614,7 @@ test.describe(`selling:all wants to restock (${C16})`, () => {
 
         // Followed: the supplier made in the new tab is listed on My Supplier on return; Other Supplier is not read
         // again.
-        const tab = await followHelper(page, page.getByTestId(`${p}-create-supplier`), /\/suppliers$/);
+        const tab = await followHelper(page, page.getByTestId(`${p}-create-supplier`), /\/inventories\/suppliers$/);
         const supplierId = await makeSupplier(browser, tab, r, t, `E2E RS144 Own Supplier B${r.letter} ${SUFFIX}`);
         const reads = supplierReads(page);
         await backOnTheForm(page, tab, "SupplierService/SupplierList");
@@ -790,7 +790,7 @@ test.describe("regression: four accounts nobody marked — all offered, no accou
         expect(res.status(), await res.text()).toBe(200);
         expect(String((res.request().postDataJSON() as { financeAccountId?: string }).financeAccountId)).toBe(paying.id);
         const restockId = String((await res.json()).request.id);
-        await expect(page).toHaveURL(/\/inbound\/restock$/);
+        await expect(page).toHaveURL(/\/inventories\/restock$/);
 
         // Read back as the role: the restock names the account that paid.
         const detail = (

@@ -15,12 +15,12 @@ import { WarehouseProductPage } from "../index";
 // StockHistory answers for each case (batchStub's `productHistoryForStory`), newest first.
 
 const Routed = routedPage(
-  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
+  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
   "/inventories/products/74",
 );
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Products/Detail/History",
+  title: "Pages/Warehouse/Products/Detail/History",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

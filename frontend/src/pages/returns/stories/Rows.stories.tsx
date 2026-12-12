@@ -16,8 +16,8 @@ import {
 
 // INVENTARIS › RETUR — what a ROW opens, and who may act on it (the-retur-list-prototype-is-accepted):
 //
-//   a row     → the return's own page, `/inbound/returns/:id`, waiting or accepted (owner: *"klik di tabel buka detail,
-//               terima cuma dari button"*, *"buat routenya sendiri di /inbound/returns/:id"* —
+//   a row     → the return's own page, `/inventories/returns/:id`, waiting or accepted (owner: *"klik di tabel buka detail,
+//               terima cuma dari button"*, *"buat routenya sendiri di /inventories/returns/:id"* —
 //               a-retur-row-opens-the-order-terima-is-its-button, a-return-has-its-own-address)
 //   Terima    → the accept page, carrying the list's address back — the only way there from a row; only on a return
 //               addressed HERE (only-the-return-warehouse-accepts-a-return), a return going elsewhere carries a badge
@@ -25,7 +25,7 @@ import {
 //   the header's Receive a Return → the warehouse list's dialog (features/orders/ReceiveReturnDialog)
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/List/Rows",
+  title: "Pages/Warehouse/Inventories/Returns/List/Rows",
   ...RETURNS_META,
 } satisfies Meta;
 
@@ -34,8 +34,8 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * A WAITING ROW OPENS ITS RETURN PAGE, NOT THE ACCEPT PAGE (owner: *"klik di tabel buka detail, terima cuma dari button"*,
- * *"buat routenya sendiri di /inbound/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
- * a-return-has-its-own-address) — `/inbound/returns/:id`, the list's address riding along. Terima, its button, is what
+ * *"buat routenya sendiri di /inventories/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
+ * a-return-has-its-own-address) — `/inventories/returns/:id`, the list's address riding along. Terima, its button, is what
  * opens the accept page.
  */
 export const AWaitingRowOpensItsReturnPage: Story = {
@@ -44,8 +44,8 @@ export const AWaitingRowOpensItsReturnPage: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await rowOf(canvasElement, 102n));
 
-    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/102$/));
-    await expect(canvas.getByTestId("at-return-from")).toHaveTextContent(/^\/inbound\/returns$/);
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inventories\/returns\/102$/));
+    await expect(canvas.getByTestId("at-return-from")).toHaveTextContent(/^\/inventories\/returns$/);
     await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
   },
 };
@@ -58,8 +58,8 @@ export const TerimaOpensTheAcceptPage: Story = {
     await rowOf(canvasElement, 102n);
 
     await userEvent.click(canvas.getByTestId("return-list-accept-102"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/102/accept"));
-    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inventories/returns/102/accept"));
+    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inventories\/returns$/);
     await expect(canvas.queryByTestId("at-return")).toBeNull();
   },
 };
@@ -93,8 +93,8 @@ export const OnlyAReturnAddressedHereHasTerima: Story = {
     }
 
     await userEvent.click(canvas.getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/109/accept"));
-    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inventories/returns/109/accept"));
+    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inventories\/returns$/);
   },
 };
 
@@ -168,7 +168,7 @@ export const AnAcceptedRowOpensItsReturnPage: Story = {
     await expect(canvas.queryAllByTestId(/^return-list-accept-\d+$/)).toHaveLength(0);
 
     await userEvent.click(canvas.getByTestId("return-list-row-103"));
-    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/103$/));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inventories\/returns\/103$/));
     await expect(canvas.getByTestId("at-return-from")).toHaveTextContent("state=accepted");
   },
 };
@@ -187,7 +187,7 @@ export const SemuaOpensEveryRowsReturnPage: Story = {
     await expect(canvas.queryByTestId("return-list-accepted-105")).toBeNull();
 
     await userEvent.click(canvas.getByTestId("return-list-row-104"));
-    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/104$/));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inventories\/returns\/104$/));
   },
 };
 
@@ -202,7 +202,7 @@ export const SemuaAWaitingRowOpensItsReturnPage: Story = {
     await rowOf(canvasElement, 104n);
 
     await userEvent.click(canvas.getByTestId("return-list-row-101"));
-    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/101$/));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inventories\/returns\/101$/));
     await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
   },
 };
@@ -225,7 +225,7 @@ export const AMonitorReadsOnly: Story = {
     await expect(canvas.queryAllByTestId(/^return-list-accept-\d+$/)).toHaveLength(0);
 
     await userEvent.click(canvas.getByTestId("return-list-row-101"));
-    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/101$/));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inventories\/returns\/101$/));
     await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
   },
 };

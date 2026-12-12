@@ -14,12 +14,12 @@ import { OpnameCountPage } from "../index";
 // seed's `Product 1` on `Rack 1`. Counted 4 it is 2 short, the shape of the given's 5 in system, counted 3.
 
 const RackA1 = routedPage(
-  [{ path: "/adjustment/opname/sessions/:sessionId/count", element: <OpnameCountPage /> }],
-  "/adjustment/opname/sessions/15/count?rack=41",
+  [{ path: "/inventories/opname/sessions/:sessionId/count", element: <OpnameCountPage /> }],
+  "/inventories/opname/sessions/15/count?rack=41",
 );
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Count/CountRow",
+  title: "Pages/Warehouse/Inventories/Stock Opname/Count/CountRow",
   component: RackA1,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

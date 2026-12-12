@@ -34,9 +34,9 @@ async function tIn(lng: "en" | "id"): Promise<Translate> {
 
 describe("a section's page", () => {
   it.each([
-    ["a selling team's orders", TeamType.SELLING, Role.SELLING_OWNER, "/outbound/orders", "Orders · PDC Warehouse"],
+    ["a selling team's orders", TeamType.SELLING, Role.SELLING_OWNER, "/orders", "Orders · PDC Warehouse"],
     ["a warehouse's batches", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/inventories/batches", "Batches · PDC Warehouse"],
-    ["a warehouse's orders", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "/outbound/warehouse-orders", "Orders · PDC Warehouse"],
+    ["a warehouse's orders", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "/warehouse-orders", "Orders · PDC Warehouse"],
     ["the longest prefix wins", TeamType.SELLING, Role.SELLING_OWNER, "/products/discover", "Discover Product · PDC Warehouse"],
     ["home", TeamType.SELLING, Role.SELLING_CS, "/", "Home · PDC Warehouse"],
     ["root's teams", TeamType.ROOT, Role.ROOT, "/teams", "Teams · PDC Warehouse"],
@@ -92,7 +92,7 @@ describe("a section's page", () => {
 
 describe("a detail page", () => {
   const at = (t: Translate, record?: string) =>
-    shellPageTitle(t, TeamType.SELLING, Role.SELLING_OWNER, "/outbound/orders/41", { record });
+    shellPageTitle(t, TeamType.SELLING, Role.SELLING_OWNER, "/orders/41", { record });
 
   it("reads its section alone while its record loads, fails or is not found", async () => {
     const t = await tIn("en");
@@ -113,7 +113,7 @@ describe("a detail page", () => {
     const t = await tIn("en");
 
     expect(
-      shellPageTitle(t, TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/inbound/restock/42/accept", {
+      shellPageTitle(t, TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN, "/inventories/restock/42/accept", {
         heading: "Accept Restock",
         record: "RS-0042",
       }),
@@ -121,10 +121,10 @@ describe("a detail page", () => {
   });
 
   it("an address no menu item owns still names its record", async () => {
-    // A warehouse opening a selling team's order page (/outbound/orders/:id is shared; its menu owns
-    // /outbound/warehouse-orders): no section, the record alone.
+    // A warehouse opening a selling team's order page (/orders/:id is shared; its menu owns
+    // /warehouse-orders): no section, the record alone.
     expect(
-      shellPageTitle(await tIn("en"), TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "/outbound/orders/41", { record: "ORD-41" }),
+      shellPageTitle(await tIn("en"), TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF, "/orders/41", { record: "ORD-41" }),
     ).toBe("ORD-41 · PDC Warehouse");
   });
 });
@@ -149,7 +149,7 @@ describe("a page outside the menu", () => {
     // A selling team on a warehouse's screen — its menu has no such item.
     expect(shellPageTitle(t, TeamType.SELLING, Role.SELLING_OWNER, "/statement")).toBe(APP_TITLE);
     // Before the team is known the menu is Home and Profile alone.
-    expect(shellPageTitle(t, undefined, undefined, "/outbound/orders")).toBe(APP_TITLE);
+    expect(shellPageTitle(t, undefined, undefined, "/orders")).toBe(APP_TITLE);
     expect(composePageTitle({})).toBe(APP_TITLE);
     expect(composePageTitle({ section: "  ", heading: "", record: undefined })).toBe(APP_TITLE);
   });
@@ -169,7 +169,7 @@ describe("the language", () => {
   it("the section follows the app's language, and changes when it is switched", async () => {
     const i18n = await translator("en");
     const t: Translate = (key) => i18n.t(key);
-    const orders = () => shellPageTitle(t, TeamType.SELLING, Role.SELLING_OWNER, "/outbound/orders/41", { record: "ORD-41" });
+    const orders = () => shellPageTitle(t, TeamType.SELLING, Role.SELLING_OWNER, "/orders/41", { record: "ORD-41" });
 
     expect(orders()).toBe("Orders ORD-41 · PDC Warehouse");
     await i18n.changeLanguage("id");

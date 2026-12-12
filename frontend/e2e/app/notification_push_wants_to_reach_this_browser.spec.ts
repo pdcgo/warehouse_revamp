@@ -597,13 +597,13 @@ test.describe("the live push in this browser: the row, the switch, the worker, t
     await signIn(page, p.dual.username, PASSWORD);
     await switchTo(page, ground.whB, ground.whBName);
     await page.goto(`/notifications/open?push=${encodeURIComponent(ground.pushR2)}`);
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${ground.r2}(\\?|$)`), { timeout: 20_000 });
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${ground.r2}(\\?|$)`), { timeout: 20_000 });
     await expect(page.getByTestId("team-switcher")).toContainText(ground.whAName);
     await expect.poll(() => unread(p.dual, ground.whA), { message: "R2 read" }).toBe(1);
 
     // On A, a push for A: the record opened in place of the page, the item read.
     await page.goto(`/notifications/open?push=${encodeURIComponent(ground.pushR1)}`);
-    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${ground.r1}(\\?|$)`), { timeout: 20_000 });
+    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${ground.r1}(\\?|$)`), { timeout: 20_000 });
     await expect(page.getByTestId("team-switcher")).toContainText(ground.whAName);
     await expect.poll(() => unread(p.dual, ground.whA), { message: "R1 read" }).toBe(0);
 

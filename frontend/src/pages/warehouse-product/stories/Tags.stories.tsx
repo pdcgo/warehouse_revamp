@@ -18,14 +18,14 @@ const GUDANG_PUSAT = 11n;
 
 const Routed = (id: number) =>
   routedPage(
-    [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
+    [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
     `/inventories/products/${id}`,
   );
 const AtMinyak = Routed(700);
 const AtGula = Routed(73);
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Products/Detail/Tags",
+  title: "Pages/Warehouse/Products/Detail/Tags",
   component: AtMinyak,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

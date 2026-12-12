@@ -57,7 +57,7 @@ test("Orders: the orders screen is reachable and starts empty", async ({ page })
   // Work in it: the active team is per tab, in sessionStorage (TeamContext).
   await workIn(page, team);
 
-  await page.goto("/outbound/orders");
+  await page.goto("/orders");
   await expect(page.getByTestId("team-switcher")).toContainText(name);
 
   await expect(page.getByTestId("orders-table")).toBeVisible();
@@ -72,7 +72,7 @@ test("Orders: the orders screen is reachable and starts empty", async ({ page })
 test("Orders: the summary counts each stage and the tabs filter by it", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  await page.goto("/outbound/orders");
+  await page.goto("/orders");
   await expect(page.getByTestId("orders-table")).toBeVisible();
   await showOwnOrders(page, g);
 
@@ -119,7 +119,7 @@ test("Orders: the summary counts each stage and the tabs filter by it", async ({
 test("Orders: the filter bar narrows the table AND the counts together", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  await page.goto("/outbound/orders");
+  await page.goto("/orders");
   await expect(page.getByTestId("orders-table")).toBeVisible();
   await showOwnOrders(page, g);
   await expect(page.getByTestId(/^order-row-/)).toHaveCount(2);
@@ -172,7 +172,7 @@ test("Orders: the filter bar narrows the table AND the counts together", async (
   // seat's list holds only this spec's orders. Picking the shop keeps both orders (they were placed on it), which proves
   // the id is being sent correctly — a wrong id would empty the table.
   await workIn(page, g.sellerId);
-  await page.goto("/outbound/orders");
+  await page.goto("/orders");
   await expect(page.getByTestId("team-switcher")).toContainText(g.sellerName);
   await expect(page.getByTestId(/^order-row-/)).toHaveCount(2);
   await page.getByTestId("order-summary-toggle").click();
@@ -189,7 +189,7 @@ test("Orders: the filter bar narrows the table AND the counts together", async (
 test("Orders: clicking a row opens that order's detail", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  await page.goto("/outbound/orders");
+  await page.goto("/orders");
   await expect(page.getByTestId("orders-table")).toBeVisible();
 
   // The CREATED cell, deliberately — not the id one. The id text was once the only live target on the

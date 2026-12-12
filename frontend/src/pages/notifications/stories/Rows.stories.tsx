@@ -10,7 +10,7 @@ import { PAGE_META, listed, seeded } from "./kit";
 // Dibaca in the header marks every row (notifications-open-from-a-menu-item-and-their-page).
 
 const meta = {
-  title: "Pages/Notifications/Rows",
+  title: "Pages/Every Team/Notifications/Rows",
   ...PAGE_META,
 } satisfies Meta<typeof NotificationsPage>;
 

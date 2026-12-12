@@ -37,7 +37,7 @@ export const description =
 
 /** Where one of the caller's drafts opens: the order form seeded from it — with the picked team from the root team. */
 export function draftHref(draftId: bigint, pickedTeamId?: bigint): string {
-  return pickedTeamId === undefined ? `/outbound/orders/new?draft=${draftId}` : `/outbound/orders/new?draft=${draftId}&team=${pickedTeamId}`;
+  return pickedTeamId === undefined ? `/orders/new?draft=${draftId}` : `/orders/new?draft=${draftId}&team=${pickedTeamId}`;
 }
 
 export function DuplicateRefDialog({
@@ -106,7 +106,7 @@ export function DuplicateRefDialog({
                       </Text>
                       <Link asChild colorPalette="brand" fontSize="sm" fontWeight="bold">
                         <RouterLink
-                          to="/outbound/orders"
+                          to="/orders"
                           target="_blank"
                           rel="noopener"
                           data-testid="duplicate-ref-check-orders"
@@ -139,7 +139,7 @@ export function DuplicateRefDialog({
                       >
                         <Link asChild colorPalette="brand" fontSize="sm" fontWeight="bold">
                           <RouterLink
-                            to={`/outbound/orders/${order.id}`}
+                            to={`/orders/${order.id}`}
                             target="_blank"
                             rel="noopener"
                             data-testid={`duplicate-ref-order-link-${order.id}`}

@@ -29,7 +29,7 @@ const routes = [
   marker("/financial-accounts", "at-accounts"),
   marker("/financial-accounts/:accountId", "at-account"),
   // Aktivitas Toko's three pages (the-shop-page-has-the-order-pages-section-nav) — each says the query it was opened with.
-  markerWithSearch("/outbound/orders", "at-orders"),
+  markerWithSearch("/orders", "at-orders"),
   markerWithSearch("/settlement/shop-entries", "at-shop-entries"),
   markerWithSearch("/settlement/imports", "at-imports"),
 ];

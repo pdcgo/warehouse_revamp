@@ -576,6 +576,11 @@ func auditFacts(root string, build *auditBuild, state *auditTemplateState, count
 			c["order_drafts"], c["expenses"], c["found_requests"], c["opname_sessions"])
 	}
 
+	// The uploaded app (#392) — absent from a template built before it.
+	if c["app_versions"] > 0 {
+		facts.Seed += fmt.Sprintf(" · 1 uploaded app (%d versions)", c["app_versions"])
+	}
+
 	return facts
 }
 

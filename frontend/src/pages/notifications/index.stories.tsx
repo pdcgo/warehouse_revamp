@@ -15,7 +15,7 @@ import { PAGE_META, PHONE, PageUnread, listed, rowsOf, seeded } from "./stories/
 // state), stories/Push (the push row at the top). The menu item and the phone's line: Features/Notifications/Shell.
 
 const meta = {
-  title: "Pages/Notifications",
+  title: "Pages/Every Team/Notifications",
   ...PAGE_META,
 } satisfies Meta<typeof NotificationsPage>;
 

@@ -15,14 +15,14 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 // `all` count lists it anyway.
 
 const routed = (entry: string) =>
-  routedPage([{ path: "/adjustment/opname/sessions/:sessionId/count", element: <OpnameCountPage /> }], entry);
+  routedPage([{ path: "/inventories/opname/sessions/:sessionId/count", element: <OpnameCountPage /> }], entry);
 
-const Racks = routed("/adjustment/opname/sessions/15/count");
-const RackA1 = routed("/adjustment/opname/sessions/15/count?rack=41");
-const RackB1 = routed("/adjustment/opname/sessions/15/count?rack=43");
+const Racks = routed("/inventories/opname/sessions/15/count");
+const RackA1 = routed("/inventories/opname/sessions/15/count?rack=41");
+const RackB1 = routed("/inventories/opname/sessions/15/count?rack=43");
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Count",
+  title: "Pages/Warehouse/Inventories/Stock Opname/Count",
   component: Racks,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

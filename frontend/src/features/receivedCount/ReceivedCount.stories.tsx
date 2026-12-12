@@ -30,38 +30,34 @@ import { noteTexts } from "../restock/storyNotes";
 const WAREHOUSE_PAGE = (id: bigint) =>
   routedPage(
     [
-      { path: "/inbound/restock/:requestId", element: <RestockWarehouseDetailPage /> },
-      marker("/inbound/restock", "at-restock-list"),
+      { path: "/inventories/restock/:requestId", element: <RestockWarehouseDetailPage /> },
+      marker("/inventories/restock", "at-restock-list"),
     ],
-    `/inbound/restock/${id}`,
+    `/inventories/restock/${id}`,
   );
 const SELLING_PAGE = (id: bigint) =>
   routedPage(
     [
-      { path: "/inbound/restock/:requestId", element: <RestockSellingDetailPage /> },
-      marker("/inbound/restock", "at-restock-list"),
+      { path: "/inventories/restock/:requestId", element: <RestockSellingDetailPage /> },
+      marker("/inventories/restock", "at-restock-list"),
     ],
-    `/inbound/restock/${id}`,
+    `/inventories/restock/${id}`,
   );
 const TRANSFER_WAREHOUSE_PAGE = (id: bigint) =>
   routedPage(
     [
-      // Opened under /outbound — Gudang Pusat's side; the page moves itself to /inbound for the receiver
-      // (a-route-follows-its-menu-group).
-      { path: "/outbound/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
-      { path: "/inbound/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
-      marker("/outbound/transfer", "at-transfer-list"),
-      marker("/inbound/transfer", "at-transfer-list"),
+      { path: "/inventories/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
+      marker("/inventories/transfer", "at-transfer-list"),
     ],
-    `/outbound/transfer/${id}`,
+    `/inventories/transfer/${id}`,
   );
 const TRANSFER_SELLING_PAGE = (id: bigint) =>
   routedPage(
     [
-      { path: "/inbound/transfer/:transferId", element: <WarehouseTransferSellingDetailPage /> },
-      marker("/inbound/transfer", "at-transfer-list"),
+      { path: "/inventories/transfer/:transferId", element: <WarehouseTransferSellingDetailPage /> },
+      marker("/inventories/transfer", "at-transfer-list"),
     ],
-    `/inbound/transfer/${id}`,
+    `/inventories/transfer/${id}`,
   );
 
 // Built ONCE, at module scope (pageStory.tsx).

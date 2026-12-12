@@ -194,6 +194,81 @@
       }
     ]
   },
+  "app-detail-upload": {
+    "screen": "app-detail-upload",
+    "date": "2026-12-12",
+    "role": "seller",
+    "url": "http://localhost:5251/apps/2",
+    "requests_shell": 3,
+    "requests_screen": 3,
+    "by_method": {
+      "AppService/AppGet": 1,
+      "AppService/AppVersionList": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "AppService/AppVersionList"
+    ],
+    "chains": [
+      [
+        "AppService/AppGet"
+      ],
+      [
+        "AppService/AppVersionList"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "AppService/AppGet": [
+        1
+      ],
+      "AppService/AppVersionList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 763.2,
+      "min": 691.5,
+      "max": 1133.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1438.7,
+    "cold_requests": 6,
+    "cold_preflights": 6,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-12",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 763.2,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
   "apps": {
     "screen": "apps",
     "date": "2026-12-12",

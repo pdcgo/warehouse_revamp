@@ -85,7 +85,7 @@ export const AWarehouseGetsTheWarehousesTabs: Story = {
     // from the other end), so only the href tells the two bars apart.
     await expect(canvas.getByRole("link", { name: "Orders" })).toHaveAttribute(
       "href",
-      "/outbound/warehouse-orders",
+      "/warehouse-orders",
     );
     await expect(canvas.getByRole("link", { name: "Restock" })).toBeInTheDocument();
     await expect(canvas.getByTestId("bottom-nav-more")).toBeInTheDocument();
@@ -100,7 +100,7 @@ export const ASellingTeamGetsTheSellingTabs: Story = {
     const canvas = within(canvasElement);
 
     await waitFor(() =>
-      expect(canvas.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/outbound/orders"),
+      expect(canvas.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders"),
     );
     // "Products", not the menu's "My Product" — the bar labels its own tabs, because the group child's
     // name reads as a narrower screen than the one it opens.

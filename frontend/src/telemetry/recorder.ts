@@ -13,7 +13,7 @@
 // the same page tag (⚠ my spec: a click or an error reopens it too, not only a call). A TIMER's call (a polled read's
 // refresh — api/trace.ts `timerCall`) is NOT in the visit: it is the root of its own short trace, tagged with the page.
 //
-// WHAT A SPAN CARRIES (point 3): `page.route` — the route PATTERN (/outbound/orders/:orderId) — and one
+// WHAT A SPAN CARRIES (point 3): `page.route` — the route PATTERN (/orders/:orderId) — and one
 // `page.param.<name>` per id in the path; a call's name, status and error text; an error's message and stack; a
 // click's `click.test_id`. Never the query, a body or what is on the screen. The browser, the device kind and the
 // build version ride on every span's resource (resource.ts); WHO the person is, the server writes from the token

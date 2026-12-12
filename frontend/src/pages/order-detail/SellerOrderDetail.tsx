@@ -73,7 +73,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { personName } from "../../lib/users";
 
 // THE SELLER'S ORDER DETAIL — the owner's page of sections, approved as a preview and now routed at
-// `/outbound/orders/:orderId` for every team that is not a warehouse (the picker is `index.tsx`).
+// `/orders/:orderId` for every team that is not a warehouse (the picker is `index.tsx`).
 //
 // Sections down one page: info, notes, items (with the money derived under them), timeline, shipping,
 // recipient, settlement. The warehouse's page files its facts under three TABS; the
@@ -232,7 +232,7 @@ export function SellerOrderDetailPage() {
           variant="ghost"
           alignSelf="flex-start"
           data-testid="order-detail-back"
-          onClick={() => navigate("/outbound/orders")}
+          onClick={() => navigate("/orders")}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("orders.backToOrders")}
@@ -625,7 +625,7 @@ export function SellerOrderDetailPage() {
               size="xs"
               variant="ghost"
               data-testid="order-detail-back"
-              onClick={() => navigate("/outbound/orders")}
+              onClick={() => navigate("/orders")}
             >
               <Icon as={ArrowLeft} boxSize="4" />
               {mobile ? null : t("orders.backToOrders")}

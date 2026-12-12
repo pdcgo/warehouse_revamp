@@ -72,8 +72,8 @@ function OrderFormShop({ shopId = 0n }: { shopId?: bigint }) {
     </>
   );
 }
-const OrderForm = routedPage([{ path: "/outbound/orders/new", element: <OrderFormShop /> }], "/outbound/orders/new");
-const DraftOnClosedShop = routedPage([{ path: "/outbound/orders/new", element: <OrderFormShop shopId={22n} /> }], "/outbound/orders/new");
+const OrderForm = routedPage([{ path: "/orders/new", element: <OrderFormShop /> }], "/orders/new");
+const DraftOnClosedShop = routedPage([{ path: "/orders/new", element: <OrderFormShop shopId={22n} /> }], "/orders/new");
 
 const meta = {
   title: "Pages/Selling/Shops/List/Close Shop",

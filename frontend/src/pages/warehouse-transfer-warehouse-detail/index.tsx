@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Badge, Box, Button, Flex, Heading, Icon, IconButton, Spacer, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
 
@@ -7,7 +7,7 @@ import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useWarehouseTransfer } from "../../features/warehouseTransfer/queries";
-import { TRANSFER_PATH, directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_LIST_PATH, directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
 import { WarehouseTransferActions } from "../../features/warehouseTransfer/WarehouseTransferActions";
 import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimeline";
 import { ParcelCard, RouteCard, TransferLinesCard } from "../../features/warehouseTransfer/TransferDetailCards";
@@ -27,7 +27,6 @@ export function WarehouseTransferWarehouseDetailPage() {
   const { t } = useTranslation();
   const { transferId } = useParams();
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
   const { current } = useTeam();
   const isMobile = useIsMobile();
 
@@ -41,13 +40,13 @@ export function WarehouseTransferWarehouseDetailPage() {
   // loaded; the section alone while it loads, fails or is not found.
   usePageTitle({ record: transfer && !query.isError ? `#${transfer.id.toString()}` : undefined });
 
-  // Back to the line it belongs to — Transfer Masuk for one coming here, Transfer Keluar otherwise
-  // (a-warehouses-incoming-transfers-are-their-own-line).
+  // Back to the tab it belongs to — Masuk for one coming here, Keluar otherwise
+  // (the-warehouses-transfers-are-one-line-with-two-tabs).
   const back = () =>
     navigate(
       transfer && teamId !== undefined && directionFor(transfer, teamId) === "incoming"
-        ? TRANSFER_PATH.incoming
-        : TRANSFER_PATH.outgoing,
+        ? TRANSFER_LIST_PATH.incoming
+        : TRANSFER_LIST_PATH.outgoing,
     );
 
   if (!current) {
@@ -73,13 +72,6 @@ export function WarehouseTransferWarehouseDetailPage() {
   }
 
   const side = directionFor(transfer, teamId);
-
-  // THE PAGE STANDS ON ITS SIDE'S PATH (a-route-follows-its-menu-group) — /inbound/transfer/608 for one coming here,
-  // /outbound/transfer/601 for one leaving. Reached by an address that says the other side (an old link forwarded without
-  // knowing the side, LegacyTransferForward; a hand-typed one), it moves itself there, so the menu lights its line.
-  if (side !== "none" && !pathname.startsWith(`${TRANSFER_PATH[side]}/`)) {
-    return <Navigate to={`${TRANSFER_PATH[side]}/${id}${search}`} replace />;
-  }
 
   const showPicks = side === "outgoing" && (transfer.status === S.CREATED || transfer.status === S.PROCESS);
 

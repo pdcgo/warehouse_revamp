@@ -29,7 +29,7 @@ const TABS = [
 // come here to find the ONE active count and start counting (one-active-count-per-warehouse), so that count stands at the
 // top, above the history, with its own Count button.
 //
-// Built on OpnameService (inventory_v1/opname_*.go, accepted 2026-11-02 — the-count-prototype-is-accepted). It replaced the one-rack count page; /adjustment/opname redirects here.
+// Built on OpnameService (inventory_v1/opname_*.go, accepted 2026-11-02 — the-count-prototype-is-accepted). It replaced the one-rack count page; /inventories/opname redirects here.
 export function OpnameSessionsPage() {
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -67,8 +67,8 @@ export function OpnameSessionsPage() {
 
   // A manager opens the watch page; staff can only count, and only the active one.
   const open = (s: OpnameSession) => {
-    if (manager) navigate(`/adjustment/opname/sessions/${s.id}`);
-    else if (s.status === OpnameSessionStatus.ACTIVE) navigate(`/adjustment/opname/sessions/${s.id}/count`);
+    if (manager) navigate(`/inventories/opname/sessions/${s.id}`);
+    else if (s.status === OpnameSessionStatus.ACTIVE) navigate(`/inventories/opname/sessions/${s.id}/count`);
   };
 
   return (
@@ -126,7 +126,7 @@ export function OpnameSessionsPage() {
                 <Button
                   size="xs"
                   colorPalette="brand"
-                  onClick={() => navigate(`/adjustment/opname/sessions/${activeSession.id}/count`)}
+                  onClick={() => navigate(`/inventories/opname/sessions/${activeSession.id}/count`)}
                   data-testid="opname-active-count"
                 >
                   <Icon as={ClipboardList} boxSize="4" />
@@ -137,7 +137,7 @@ export function OpnameSessionsPage() {
                 <Button
                   size="xs"
                   variant="outline"
-                  onClick={() => navigate(`/adjustment/opname/sessions/${activeSession.id}`)}
+                  onClick={() => navigate(`/inventories/opname/sessions/${activeSession.id}`)}
                   data-testid="opname-active-open"
                 >
                   <Icon as={Eye} boxSize="4" />
@@ -299,7 +299,7 @@ export function OpnameSessionsPage() {
           warehouseId={teamId}
           open={creating}
           onOpenChange={setCreating}
-          onCreated={(id) => navigate(`/adjustment/opname/sessions/${id}`)}
+          onCreated={(id) => navigate(`/inventories/opname/sessions/${id}`)}
         />
       )}
     </Stack>

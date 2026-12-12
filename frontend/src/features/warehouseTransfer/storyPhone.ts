@@ -29,7 +29,13 @@ export async function fitsTheScreen(canvasElement: HTMLElement) {
 // and slides sideways instead, with no bar drawn under it (a tab never shrinks — `flexShrink={0}`; without it the last
 // check fails).
 export async function tabsDoNotOverlap(canvasElement: HTMLElement) {
-  const row = within(canvasElement).getByRole("tablist");
+  // Every row of tabs — a warehouse's page has two: Keluar · Masuk, then the statuses.
+  for (const row of within(canvasElement).getAllByRole("tablist")) {
+    await tabsInARowDoNotOverlap(row);
+  }
+}
+
+async function tabsInARowDoNotOverlap(row: HTMLElement) {
   const tabs = within(row).getAllByRole("tab");
   const height = tabs[0]!.getBoundingClientRect().height;
 
@@ -44,6 +50,11 @@ export async function tabsDoNotOverlap(canvasElement: HTMLElement) {
     );
   }
   await expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+  // A row that slides (the statuses) slides with no bar drawn; a row that fits (Keluar · Masuk) does not slide.
+  if (getComputedStyle(row).overflowX !== "auto") {
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    return;
+  }
   await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
   await expect(getComputedStyle(row).getPropertyValue("scrollbar-width")).toBe("none");
 }

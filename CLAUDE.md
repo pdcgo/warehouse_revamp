@@ -1120,9 +1120,11 @@ list, because searching seven options you can already see in full is a keystroke
   nothing typed and typing narrows it on the server (owner, on a shop's access panel).
 - ⚠ **A combobox whose collection fills in LATE renders BLANK when it was prefilled.** Zag derives the
   input's text at machine init and thereafter only when `value` changes — so a value already set while
-  the list is still in flight resolves against an empty collection and never recovers. Both search
-  selects fix it the same way: `key={filled ? "ready" : "loading"}` on the Root, remounting once when
-  the list lands. Copy that with the list, not the day it breaks.
+  the list is still in flight resolves against an empty collection and never recovers. Every search
+  select fixes it the same way: `<ComboboxTextOnFill filled={…}>` inside the Root
+  ([components/pickers/ComboboxTextOnFill.tsx](frontend/src/components/pickers/ComboboxTextOnFill.tsx)) reads the text
+  again in place once the list has filled. Never a `key` (loading → ready) on the Root: the remount throws the field
+  away, and with it the focus a dialog started on it (#388, #394, #398). Copy that with the list, not the day it breaks.
 - ⚠ **A search select searches ONLY what is typed** — spread `searchOnlyWhatIsTyped(filter)`
   ([lib/comboboxSearch.ts](frontend/src/lib/comboboxSearch.ts)) on the Root. Filtering on every `onInputValueChange`
   also filters on the picked label the machine writes into the field, so the panel reopens with one option

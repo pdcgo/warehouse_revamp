@@ -170,7 +170,7 @@ var auditFirstScreens = []auditScreenDef{
 			"(features/racks/queries.ts, #120); a write refreshes them by invalidating `racks`, each read once.",
 	},
 	{
-		Name: "restock-edit", Page: "restock-form", Route: "/inbound/restock/{open_restock}/edit", Role: "seller",
+		Name: "restock-edit", Page: "restock-form", Route: "/inventories/restock/{open_restock}/edit", Role: "seller",
 		Ready: `[data-testid="restock-edit-page"]`, Rows: "#121 #122",
 		Save: &auditInteraction{
 			// The edit form has no restock-level note since #210 (a-restocks-notes-are-a-timeline-added-to-never-edited):
@@ -190,7 +190,7 @@ var auditFirstScreens = []auditScreenDef{
 			"(pages/restock-form/index.tsx) — #122. The pickers run their own effects — #121.",
 	},
 	{
-		Name: "restock-new", Page: "restock-form", Route: "/inbound/restock/new", Role: "seller",
+		Name: "restock-new", Page: "restock-form", Route: "/inventories/restock/new", Role: "seller",
 		Ready: `[data-testid="restock-create-page"]`, Rows: "#121",
 		Probes: []auditInteraction{
 			{Name: "open ProductPicker", Steps: []auditStep{stepClick("restock-pick-products"), stepWait("product-picker-list"), stepEscape()}},
@@ -257,7 +257,7 @@ var auditFirstScreens = []auditScreenDef{
 		Note: "ShopUsersSection's ShopUserList + UserByIDs are a useEffect read (components/ShopUsersSection.tsx) — #122.",
 	},
 	{
-		Name: "order-create", Page: "order-create", Route: "/outbound/orders/new", Role: "seller", Rows: "#121 #122 #123",
+		Name: "order-create", Page: "order-create", Route: "/orders/new", Role: "seller", Rows: "#121 #122 #123",
 		// WarehouseClosedNote's WarehouseReceivingStatus read after the warehouse TeamList: measured in four 2026-11-21
 		// runs, absent in a fifth (the P1 baseline's, depth 1) — docs/tools/san.md, audit frontend.
 		UnstableLinks: [][2]string{{"TeamService/TeamList", "WarehouseInfoService/WarehouseReceivingStatus"}},
@@ -399,6 +399,11 @@ func auditPlaceholders(ids *auditSeedIDs) map[string]string {
 		// The built-in MCP app (#387) — its id read back by its key, never typed in.
 		if d.MCPApp > 0 {
 			m["mcp_app"] = u(d.MCPApp)
+		}
+
+		// The uploaded app (#392) — AppCreate's own answer.
+		if d.UploadApp > 0 {
+			m["upload_app"] = u(d.UploadApp)
 		}
 	}
 

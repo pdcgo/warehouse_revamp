@@ -44,7 +44,7 @@ export function WarehouseTransferAcceptPage() {
     if (transfer && lines.length === 0) setLines(transfer.items.map(emptyCount));
   }, [transfer, lines.length]);
 
-  const toDetail = () => navigate(`${TRANSFER_PATH.incoming}/${id}`);
+  const toDetail = () => navigate(`${TRANSFER_PATH}/${id}`);
 
   // What this page counts: a transfer coming HERE, shipped or arrived — anything else is refused below, with no transfer
   // drawn.

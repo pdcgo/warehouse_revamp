@@ -14,15 +14,15 @@ import { OpnameSessionsPage } from "./index";
 
 const Routed = routedPage(
   [
-    { path: "/adjustment/opname/sessions", element: <OpnameSessionsPage /> },
-    marker("/adjustment/opname/sessions/:sessionId", "at-session-detail"),
-    marker("/adjustment/opname/sessions/:sessionId/count", "at-session-count"),
+    { path: "/inventories/opname/sessions", element: <OpnameSessionsPage /> },
+    marker("/inventories/opname/sessions/:sessionId", "at-session-detail"),
+    marker("/inventories/opname/sessions/:sessionId/count", "at-session-count"),
   ],
-  "/adjustment/opname/sessions",
+  "/inventories/opname/sessions",
 );
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/List",
+  title: "Pages/Warehouse/Inventories/Stock Opname/List",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

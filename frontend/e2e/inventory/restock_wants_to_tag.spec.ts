@@ -117,7 +117,7 @@ async function pageAs(browser: Browser, user: string, password: string, team: st
 
 // A restock's own page, its Tag box drawn.
 async function openDetail(page: Page, requestId: string) {
-  await page.goto(`/inbound/restock/${requestId}`);
+  await page.goto(`/inventories/restock/${requestId}`);
   const box = page.getByTestId("restock-tags-box");
   await expect(box).toBeVisible();
 
@@ -126,7 +126,7 @@ async function openDetail(page: Page, requestId: string) {
 
 // The seller's list, searched for one restock's resi — its row.
 async function sellerRow(page: Page, key: string) {
-  await page.goto(`/inbound/restock?q=${encodeURIComponent(resiOf(key))}`);
+  await page.goto(`/inventories/restock?q=${encodeURIComponent(resiOf(key))}`);
   await expect(page.getByTestId("restock-selling-page")).toBeVisible();
   const row = page.getByTestId(`restock-row-${ground.r[key]!.id}`);
   await expect(row).toBeVisible();
@@ -136,7 +136,7 @@ async function sellerRow(page: Page, key: string) {
 
 // The warehouse's inbound list, every status, searched for the resi — its row.
 async function inboundRow(page: Page, key: string) {
-  await page.goto(`/inbound/restock?status=all&q=${encodeURIComponent(resiOf(key))}`);
+  await page.goto(`/inventories/restock?status=all&q=${encodeURIComponent(resiOf(key))}`);
   const row = page.getByTestId(`restock-row-${ground.r[key]!.id}`);
   await expect(row).toBeVisible();
 
@@ -628,7 +628,7 @@ test.describe("restock tags", () => {
     const fa = (await tagCalled(page, ground.seller, nameA)).id;
     const fb = (await tagCalled(page, ground.seller, nameB)).id;
 
-    await page.goto("/inbound/restock");
+    await page.goto("/inventories/restock");
     await expect(page.getByTestId(`restock-row-${f4}`)).toBeVisible();
 
     await pickTag(page, fa, nameA);
@@ -675,11 +675,11 @@ test.describe("restock tags", () => {
     expect(Number(byA.pageInfo?.totalItems ?? 0)).toBe(2);
 
     // Past three picks the field says +N.
-    await page.goto(`/inbound/restock?tag=${ground.kurang},${ground.rusak},${fa},${fb}`);
+    await page.goto(`/inventories/restock?tag=${ground.kurang},${ground.rusak},${fa},${fb}`);
     await expect(page.getByTestId("restock-tag-filter-more")).toHaveText("+1");
 
     // × takes every pick back: the whole list again, f4 in it with its Tag cell drawn empty.
-    await page.goto(`/inbound/restock?tag=${fa},${fb}`);
+    await page.goto(`/inventories/restock?tag=${fa},${fb}`);
     await expect(rows).toHaveCount(3);
     await page.getByTestId("restock-tag-filter-clear").click();
     await expect.poll(() => tagParam(page) ?? "").toBe("");
@@ -756,7 +756,7 @@ test.describe("restock tags", () => {
   // to W (one accepted, one cancelled) and Mona, the owner of an admin team M — a MONITOR of S and W.
   test.describe("Ubah Tag from the restock lists' row menu (#234)", () => {
     const MONITOR = `e2etgmon${SUFFIX}`;
-    const onList = /\/inbound\/restock(\?[^/]*)?$/;
+    const onList = /\/inventories\/restock(\?[^/]*)?$/;
     let monRead = "";
 
     // The menu's items, in order, by test id.
@@ -993,7 +993,7 @@ test.describe("restock tags", () => {
       await api(page, `${SERVICE}/RestockRequestTagAdd`, { teamId: ground.seller, requestId: id, tagId });
 
       // The list filtered by that tag: the one restock.
-      await page.goto(`/inbound/restock?tag=${tagId}`);
+      await page.goto(`/inventories/restock?tag=${tagId}`);
       const row = page.getByTestId(`restock-row-${id}`);
       await expect(row).toBeVisible();
       await expect(page.locator('[data-testid^="restock-row-"]')).toHaveCount(1);

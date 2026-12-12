@@ -30,7 +30,7 @@ import { API_URL } from "../env";
 //   team, `warehouse` when it is the order's warehouse), who wrote it and when. Either end adds one from the order's
 //   detail (Catatan › Add Note); a note is never edited and never deleted; any other team reads NotFound. The detail's
 //   Catatan lists the note rows, newest first, each with its side, its writer and its time; the warehouse's own order
-//   page (/outbound/warehouse-orders/<id>/detail) lists them too — the pick page no longer does (#238).
+//   page (/warehouse-orders/<id>/detail) lists them too — the pick page no longer does (#238).
 // - the-two-note-limits-stay-different: a note added later is 1 to 500 characters, trimmed — the box counts to 500 and
 //   stops there.
 // - docs/business/order/context.md §Table That Must Have — order_timeline_logs carries note, from and actor_id.
@@ -46,7 +46,7 @@ import { API_URL } from "../env";
 //   it: "Seller"), names the owner's own person as its writer, and the record's row has that `from` and that person's id
 //   as its actor.
 // - `warehouse sees note` — the crew, in the warehouse, opens the same order: its detail's Catatan has it, marked
-//   as from the seller, and so does its own order page's Catatan (/outbound/warehouse-orders/<id>/detail, what the warehouse
+//   as from the seller, and so does its own order page's Catatan (/warehouse-orders/<id>/detail, what the warehouse
 //   list's row opens — the pick page lists no notes since #238); the order read as the warehouse carries it.
 //
 // Regression beside them (no then): the box is held while empty or blank and stops at 500 characters; the server refuses
@@ -155,7 +155,7 @@ function notesIn(order: OrderRecord): Log[] {
 
 // The order's page, drawn.
 async function openOrder(page: Page, orderId: string) {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
 }
 
@@ -341,9 +341,9 @@ test.describe("selling:owner wants to leave a note on an order (status: pending 
       await expect.soft(row).toHaveAttribute("data-from", "selling");
       await expect.soft(row.getByTestId("order-note-meta")).toContainText("Seller");
 
-      // The warehouse's own order page (/outbound/warehouse-orders/<id>/detail — what its list's row opens): Catatan has it. Since
-      // #238 the pick page at /outbound/warehouse-orders/<id> lists no notes (the-pick-page-takes-any-number-of-orders).
-      await wh.goto(`/outbound/warehouse-orders/${orderId}/detail`);
+      // The warehouse's own order page (/warehouse-orders/<id>/detail — what its list's row opens): Catatan has it. Since
+      // #238 the pick page at /warehouse-orders/<id> lists no notes (the-pick-page-takes-any-number-of-orders).
+      await wh.goto(`/warehouse-orders/${orderId}/detail`);
       const ownPage = wh.getByTestId("warehouse-order-notes-panel");
       await expect.soft(ownPage.getByTestId("order-note-text").filter({ hasText: note })).toHaveCount(1, { timeout: 15_000 });
       await expect.soft(noteRow(ownPage, note)).toHaveAttribute("data-from", "selling");

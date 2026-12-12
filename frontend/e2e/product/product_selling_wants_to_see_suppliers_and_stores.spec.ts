@@ -483,7 +483,7 @@ test("Owner's page: Pemasok lists each supplier × store — Kiriman, Unit, Moda
     await expect(s1.getByTestId(`supplier-open-${state.s1}`)).toHaveText(names.s1);
     await expect(s1.getByTestId(`supplier-open-${state.s1}`)).toHaveAttribute(
       "href",
-      `/suppliers/discover/${state.s1}`,
+      `/inventories/suppliers/discover/${state.s1}`,
     );
     await expect(s1).toContainText(`E2E YS Owner ${SUFFIX}`);
 

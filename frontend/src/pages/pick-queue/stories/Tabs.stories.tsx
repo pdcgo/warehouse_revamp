@@ -12,13 +12,13 @@ import { PickQueuePage } from "../index";
 import { LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, noRowOf, openMenuOf, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — the tabs: the warehouse's steps, counted, then Semua. No Retur: the returns are handled by
-// Retur in Barang Masuk (returns-are-handled-by-retur-not-the-order-list) — an order in return is found under Semua.
+// Retur in Inventaris (returns-are-handled-by-retur-not-the-order-list) — an order in return is found under Semua.
 // The list's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen,
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/Tabs",
+  title: "Pages/Warehouse/Orders/List/Tabs",
   ...LIST_META,
 } satisfies Meta;
 
@@ -103,10 +103,10 @@ const RETURNED_ROW = orders.find((o) => o.id === 110n)!;
 
 const AtOldReturnsTab = routedPage(
   [
-    { path: "/outbound/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
-    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
+    { path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  "/outbound/warehouse-orders?step=return",
+  "/warehouse-orders?step=return",
 );
 
 /**
@@ -204,7 +204,7 @@ function HoldTheCommit({ children }: { children: ReactNode }) {
 const HeldList = routedPage(
   [
     {
-      path: "/outbound/warehouse-orders",
+      path: "/warehouse-orders",
       element: (
         <Suspense fallback={null}>
           <HoldTheCommit>
@@ -214,9 +214,9 @@ const HeldList = routedPage(
         </Suspense>
       ),
     },
-    { path: "/outbound/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+    { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
   ],
-  "/outbound/warehouse-orders",
+  "/warehouse-orders",
 );
 
 /**

@@ -132,7 +132,7 @@ function dateTypeStage(type: OrderDateType) {
 //   • three header actions, each with an icon (New Order was already here)
 //   • four more filters — warehouse, the person who created the order, marketplace, shop
 //
-// ⚠ IT IS A SECOND FILE ON PURPOSE, and a temporary one. The live list at `/outbound/orders` is untouched
+// ⚠ IT IS A SECOND FILE ON PURPOSE, and a temporary one. The live list at `/orders` is untouched
 // while this is looked at; when it is accepted this page replaces it, exactly as `order-create-next`
 // became the order form. Nothing here is routed — it is reached from Storybook.
 //
@@ -457,7 +457,7 @@ export function SellerOrdersPage() {
             actions={[
               { id: "export", label: t("orders.export.action"), icon: Download, testId: "orders-export", onClick: () => teamId !== undefined && void exporter.start({ teamId, filters, status: listStatus, view: OrderExportView.SELLER }) },
               { id: "import", label: t("orders.import.action"), icon: Upload, mark: <NotImplemented list={ORDERS_LIST_PENDING} id="import" />, testId: "orders-import", onClick: () => setImporting(true) },
-              { id: "create", label: t("orders.newOrder"), icon: Plus, primary: true, testId: "open-create-order", onClick: () => navigate("/outbound/orders/new") },
+              { id: "create", label: t("orders.newOrder"), icon: Plus, primary: true, testId: "open-create-order", onClick: () => navigate("/orders/new") },
             ]}
           />
         ) : (
@@ -500,7 +500,7 @@ export function SellerOrdersPage() {
             size="xs"
             colorPalette="brand"
             data-testid="open-create-order"
-            onClick={() => navigate("/outbound/orders/new")}
+            onClick={() => navigate("/orders/new")}
           >
             <Icon as={Plus} boxSize="4" />
             {t("orders.newOrder")}
@@ -810,7 +810,7 @@ export function SellerOrdersPage() {
                                 bg={overdue ? "error.subtle" : undefined}
                                 data-testid={`order-row-${o.id}`}
                                 data-overdue={overdue ? "true" : undefined}
-                                onClick={() => navigate(`/outbound/orders/${o.id}`)}
+                                onClick={() => navigate(`/orders/${o.id}`)}
                               >
                                 {/* ⚠ The STAGE, not the proto status — otherwise the tab says "Diproses"
                                   and the row says "Packed" about the same order. */}

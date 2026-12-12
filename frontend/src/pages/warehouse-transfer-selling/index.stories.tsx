@@ -14,7 +14,7 @@ import { SELLING_META, loaded } from "./stories/kit";
 //   Phone       a block per transfer at 390 and 320px (the-transfer-lists-read-as-blocks-on-a-phone)
 
 const meta = {
-  title: "Pages/Selling/Inbound/Transfers/List",
+  title: "Pages/Selling/Inventories/Transfers/List",
   ...SELLING_META,
 } satisfies Meta;
 

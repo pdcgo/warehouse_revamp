@@ -182,7 +182,7 @@ export async function importThroughDialog(page: Page, shop: string, file: Buffer
 
 /** The order's settlement ledger (its own page), once loaded: every entry row. */
 export async function ledgerOf(page: Page, orderId: string): Promise<Locator> {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   const panel = page.getByTestId("order-ledger-panel");
   await expect(panel).toBeVisible({ timeout: 5_000 });
   // The sale's own row is posted when the order is placed — a ledger showing it has loaded.

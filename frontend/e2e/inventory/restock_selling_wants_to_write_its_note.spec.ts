@@ -196,7 +196,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     expect(first).toMatchObject({ note: N1, side: SELLING, createdByUserId: g.sari });
 
     // The page's Catatan section reads it: one note under the Selling badge, Sari's name, its WIB time, its words.
-    await page.goto(`/inbound/restock/${id}`);
+    await page.goto(`/inventories/restock/${id}`);
     const timeline = page.getByTestId("restock-note-timeline");
     const n1 = noteOn(timeline, first.id);
     await expect(n1.item).toHaveAttribute("data-side", "selling");
@@ -270,7 +270,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     // notes under the Selling badge, her name. It has the box too — it adds on its OWN side
     // (restock_warehouse_wants_to_write_its_note.spec.ts) — and nothing of the seller's is editable from there.
     await asTeam(g.root, g.warehouse);
-    await g.root.goto(`/inbound/restock/${id}`);
+    await g.root.goto(`/inventories/restock/${id}`);
     const read = g.root.getByTestId("restock-note-timeline");
     await expect(texts(read)).toHaveText([N2, N1]);
     const seen = noteOn(read, added.id);
@@ -307,7 +307,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
 
     // THEN — Sari's list, the row's ⋯ › Catatan: the restock's notes, root's on top, its writer carrying the
     // "by Root team" badge and not Sari's name.
-    await page.goto("/inbound/restock");
+    await page.goto("/inventories/restock");
     await page.getByTestId(`restock-actions-${id}`).click();
     await page.getByTestId(`restock-action-notes-${id}`).click();
     const dialog = page.getByTestId("restock-notes-dialog");
@@ -365,7 +365,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
 
     await test.step("cancelled: the page reads No notes yet. and still offers the box; Sari's note becomes the first", async () => {
       await api(page, `${SERVICE}/RestockRequestCancel`, { teamId: g.seller, requestId: id1, moneyReturned: false });
-      await page.goto(`/inbound/restock/${id1}`);
+      await page.goto(`/inventories/restock/${id1}`);
       const timeline = page.getByTestId("restock-note-timeline");
       await expect(timeline.getByTestId("restock-note-empty")).toHaveText("No notes yet.");
       await expect(timeline.getByTestId("restock-note-list")).toHaveCount(0);
@@ -424,7 +424,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
 
     await test.step("exactly 5 notes: the restock's page shows all five, newest on top, and draws no pager", async () => {
       expect((await notesOf(page, g.seller, id)).map((n) => n.note)).toEqual(newestFirst(5));
-      await page.goto(`/inbound/restock/${id}`);
+      await page.goto(`/inventories/restock/${id}`);
       const timeline = page.getByTestId("restock-note-timeline");
       await expect(texts(timeline)).toHaveText(newestFirst(5));
       await expect(timeline.getByTestId("restock-note-pager")).toHaveCount(0);
@@ -454,7 +454,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     });
 
     await test.step("the list's ⋯ Catatan: the same newest 5 under ONE number ‹ [1] › — › shows [2] and the other 2, ‹ comes back", async () => {
-      await page.goto("/inbound/restock");
+      await page.goto("/inventories/restock");
       await page.getByTestId(`restock-actions-${id}`).click();
       await page.getByTestId(`restock-action-notes-${id}`).click();
       const dialog = page.getByTestId("restock-notes-dialog");

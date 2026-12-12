@@ -193,7 +193,7 @@ test.describe(`selling:owner wants to fix a product's details (${C10})`, () => {
       expect.soft((after.images ?? []).map((i: { url: string }) => i.url)).toEqual([PURPLE, GREEN]);
 
       // Choosing it for a restock.
-      await page.goto("/inbound/restock/new");
+      await page.goto("/inventories/restock/new");
       await page.getByTestId("restock-pick-products").click();
       const restockRow = await pickerRow(page, p.code);
       await expect.soft(restockRow).toContainText(newName);
@@ -201,7 +201,7 @@ test.describe(`selling:owner wants to fix a product's details (${C10})`, () => {
       await drawsPicture(restockRow, PURPLE);
 
       // Choosing it for an order (My Product, a warehouse picked).
-      await page.goto("/outbound/orders/new");
+      await page.goto("/orders/new");
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
       await page.getByTestId("order-create-add-line").click();

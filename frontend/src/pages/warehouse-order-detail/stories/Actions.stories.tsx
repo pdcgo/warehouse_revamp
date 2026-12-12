@@ -13,7 +13,7 @@ import { At101, At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 // part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/Detail/Actions",
+  title: "Pages/Warehouse/Orders/Detail/Actions",
   ...WAREHOUSE_ORDER_DETAIL_META,
 } satisfies Meta;
 

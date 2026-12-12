@@ -11,7 +11,7 @@ import { At501, At502, AtTheOldAddress, LABELS_META, printedLabels, sheet } from
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Labels/States",
+  title: "Pages/Warehouse/Inventories/Restock/Labels/States",
   ...LABELS_META,
 } satisfies Meta;
 
@@ -67,7 +67,7 @@ export const ASellingTeamCannotPrint: Story = {
 };
 
 // ONE ADDRESS (owner: *"pakai 1 alamat saja"*, the-labels-have-one-address) — the old `/inventories/restock/503/labels`
-// lands on `/inbound/restock/labels?ids=503`, 503's labels.
+// lands on `/inventories/restock/labels?ids=503`, 503's labels.
 export const TheOldAddressRedirects: Story = {
   name: "Old address redirects",
   render: () => <AtTheOldAddress />,

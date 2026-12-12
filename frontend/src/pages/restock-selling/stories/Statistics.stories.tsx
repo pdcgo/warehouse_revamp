@@ -14,7 +14,7 @@ import { SELLING_META, digits, loaded, openStatistics } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/List/Statistics",
+  title: "Pages/Selling/Inventories/Restock/List/Statistics",
   ...SELLING_META,
 } satisfies Meta;
 
@@ -99,8 +99,8 @@ export const AStatusTabShowsItsFigures: Story = {
 // courier's restocks (501, 504, 507) as the rows do; a search laid over it narrows both again (501 and 507 carry Teh
 // Melati), and the census was asked each filter.
 const AtCourier91 = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
-  "/inbound/restock?courier=91",
+  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
+  "/inventories/restock?courier=91",
 );
 
 export const TheCardsFollowAFilter: Story = {

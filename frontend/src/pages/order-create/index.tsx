@@ -186,7 +186,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
   // ── A DRAFT IS FINISHED HERE (owner: *"order draft detail page itu dilebur dengan order create"*,
   // `the-draft-opens-in-the-order-form`) ─────────────────────────────────────────────────────────────
   //
-  // `/outbound/orders/new?draft=201` is the draft's page: this form, SEEDED from what the app pushed (the shop, its order id,
+  // `/orders/new?draft=201` is the draft's page: this form, SEEDED from what the app pushed (the shop, its order id,
   // the warehouse, the buyer, the address, the courier, the price it read), with the scraped lines as a text list above
   // the products — read while our products are picked. Create places the order and deletes the draft; the draft can
   // also be deleted from the header. Without the id the parameter is absent, the query never runs, and the form is
@@ -775,7 +775,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
 
       const id = answer.value.order?.id;
       // Back to the product's page it was opened from (a-product-page-opens-the-order-and-restock-forms); else the order.
-      void navigate(openedFrom ?? (id ? `/outbound/orders/${id}` : "/outbound/orders"));
+      void navigate(openedFrom ?? (id ? `/orders/${id}` : "/orders"));
       return;
     }
 
@@ -833,7 +833,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
       await deleteDrafts.mutateAsync({ teamId, draftIds: [externalDraftId] });
       toaster.create({ type: "success", title: t("orderForm.draft.deleted") });
       savedRef.current = true;
-      void navigate("/outbound/order-drafts");
+      void navigate("/order-drafts");
     } catch (err) {
       toaster.create({ type: "error", title: t("orderForm.draft.deleteFailed"), description: rpcError(err) });
     }

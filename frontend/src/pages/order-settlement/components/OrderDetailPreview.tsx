@@ -23,7 +23,7 @@ import type { OrderSettlement, PostingRole } from "../model";
 //
 // ⚠ THIS IS A COPY OF THE ORDER DETAIL SHELL, NOT AN EDIT OF IT — and that is deliberate.
 //
-// `pages/order-detail/index.tsx` is a SHIPPED page on a live route (`/outbound/orders/:orderId`), reading a
+// `pages/order-detail/index.tsx` is a SHIPPED page on a live route (`/orders/:orderId`), reading a
 // real order from a real server. Adding a Settlement tab to it before `design_accept` would put a
 // fixture-fed prototype in front of anybody who opens a real order — a ledger showing money that does
 // not exist, on a page that is otherwise true. The gate exists precisely so that a rejected design

@@ -161,9 +161,9 @@ test.describe("selling:all wants to restock", () => {
   async function raise(page: Page, key: string, c: (typeof CASES)[number], account: string) {
     const lines = Array.from({ length: c.products }, (_, line) => code(key, c.key, line));
 
-    await page.goto("/inbound/restock");
+    await page.goto("/inventories/restock");
     await page.getByTestId("open-create-restock").or(page.getByTestId("open-create-restock-empty")).first().click();
-    await expect(page).toHaveURL(/\/inbound\/restock\/new$/);
+    await expect(page).toHaveURL(/\/inventories\/restock\/new$/);
 
     await page.getByTestId("restock-pick-products").click();
     for (const line of lines) {
@@ -205,7 +205,7 @@ test.describe("selling:all wants to restock", () => {
 
     await expect(page.getByTestId("restock-form-ready")).toBeVisible();
     await page.getByTestId("submit-restock").click();
-    await expect(page).toHaveURL(/\/inbound\/restock$/);
+    await expect(page).toHaveURL(/\/inventories\/restock$/);
 
     // The restock just made: the ongoing row carrying this case's first product.
     const made = page
@@ -237,7 +237,7 @@ test.describe("selling:all wants to restock", () => {
         await test.step(`then: ${c.created}`, async () => {
           await expect.soft(made).toContainText(size);
           if (c.shipping > 0) {
-            await page.goto(`/inbound/restock/${restockId}`);
+            await page.goto(`/inventories/restock/${restockId}`);
             await expect.soft(page.getByTestId("restock-detail-shipping")).toContainText(c.shipping.toLocaleString("id-ID"));
           }
         });

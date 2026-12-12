@@ -4,17 +4,20 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
 
-// AN OLD ADDRESS LANDS ON ITS NEW ONE — regression spec, no acceptance row. Business rules
-// (docs/technical/frontend/context_decision.md, hfrada's 8fa28d5f merged 2026-12-08):
+// AN OLD ADDRESS LANDS ON ITS PATH NOW — regression spec, no acceptance row. Business rules
+// (docs/technical/frontend/context_decision.md, hfrada's a1c33f44 merged by #389, 2026-12-12):
 //
-//   a-route-follows-its-menu-group — every screen's path starts with its menu group's: Barang Masuk under /inbound,
-//     Barang Keluar under /outbound, Penyesuaian & Audit under /adjustment, Pemasok under /suppliers — and every OLD
-//     address (a bookmark, a link in a message, the history) lands on the same screen at its new one, its search kept;
-//   an-order-and-a-warehouses-product-follow-their-group-too — the orders under /outbound, a warehouse's Produk under
-//     /inventories/products, a selling team's Produk still /products; each products path lands the other team type on
-//     its own;
-//   a-warehouses-incoming-transfers-are-their-own-line — the old /inventories/transfer is a selling team's Transfer Stok
-//     (/inbound) and a warehouse's Transfer Keluar (/outbound); its old ?direction=incoming is Transfer Masuk (/inbound).
+//   the-routes-are-back-under-inventories — every path is back where it was before 2026-12-05 (/inventories/restock,
+//     transfer, custom-shipments, returns, opname/sessions, found-stock, suppliers; /orders, /order-drafts,
+//     /warehouse-orders; /products for every team), and every address of 12-05 … 12-11 (/inbound, /outbound,
+//     /adjustment, /suppliers, a warehouse's /inventories/products) lands on the same screen at its path now, its tail
+//     and search kept (a loader redirect); the older redirects (/inventories/picking, /inventories/opname) point at the
+//     paths of now;
+//   the-warehouses-transfers-are-one-line-with-two-tabs — /inbound/transfer was a selling team's Transfer Stok AND a
+//     warehouse's Transfer Masuk, so it lands by the team: a selling team on /inventories/transfer, a warehouse on its
+//     Masuk tab, /inventories/transfer?direction=incoming; /outbound/transfer is a warehouse's Keluar tab, the path.
+//   (Reverses this spec's earlier rules a-route-follows-its-menu-group and
+//   an-order-and-a-warehouses-product-follow-their-group-too, which sent the old addresses the other way.)
 //
 // Each case opens the OLD address by typing it, as a bookmark does, and reads where the browser ends up — the path, and
 // the search where the case carries one. The screen itself is each area's own spec's.
@@ -49,37 +52,41 @@ const ground = { seller: "", warehouse: "" };
 type Case = [string, string, string];
 
 const SELLING: Case[] = [
-  ["/orders", "/outbound/orders", ""],
-  ["/orders/new", "/outbound/orders/new", ""],
-  ["/order-drafts", "/outbound/order-drafts", ""],
-  ["/inventories/restock", "/inbound/restock", ""],
-  ["/inventories/restock/new", "/inbound/restock/new", ""],
-  ["/inventories/transfer", "/inbound/transfer", ""],
-  ["/inventories/transfer/new", "/inbound/transfer/new", ""],
-  ["/inventories/custom-shipments", "/outbound/custom-shipments", ""],
-  ["/inventories/suppliers", "/suppliers", ""],
-  ["/inventories/suppliers/discover", "/suppliers/discover", ""],
-  ["/inventories/suppliers/report", "/suppliers/report", ""],
-  // a warehouse's Produk address lands a selling team on its own catalogue
+  ["/outbound/orders", "/orders", ""],
+  ["/outbound/orders/new", "/orders/new", ""],
+  ["/outbound/order-drafts", "/order-drafts", ""],
+  ["/inbound/restock", "/inventories/restock", ""],
+  ["/inbound/restock/new", "/inventories/restock/new", ""],
+  // a selling team's transfers: the list, no direction
+  ["/inbound/transfer", "/inventories/transfer", ""],
+  ["/inbound/transfer/new", "/inventories/transfer/new", ""],
+  ["/outbound/custom-shipments", "/inventories/custom-shipments", ""],
+  ["/suppliers", "/inventories/suppliers", ""],
+  ["/suppliers/discover", "/inventories/suppliers/discover", ""],
+  ["/suppliers/report", "/inventories/suppliers/report", ""],
+  // a warehouse's Produk address of those days lands a selling team on /products too — every team's
   ["/inventories/products", "/products", ""],
 ];
 
 const WAREHOUSE: Case[] = [
-  ["/warehouse-orders", "/outbound/warehouse-orders", ""],
-  ["/warehouse-orders/pick", "/outbound/warehouse-orders/pick", ""],
-  ["/inventories/picking", "/outbound/warehouse-orders", ""],
-  ["/inventories/restock", "/inbound/restock", ""],
-  ["/inventories/returns", "/inbound/returns", ""],
-  ["/inventories/transfer", "/outbound/transfer", ""],
-  ["/inventories/transfer?direction=incoming", "/inbound/transfer", ""],
-  ["/inventories/transfer/incoming", "/inbound/transfer", ""],
-  ["/inventories/custom-shipments", "/outbound/custom-shipments", ""],
-  ["/inventories/opname", "/adjustment/opname/sessions", ""],
-  ["/inventories/opname/sessions", "/adjustment/opname/sessions", ""],
-  ["/inventories/found-stock", "/adjustment/found-stock", ""],
-  // a selling team's Produk address lands a warehouse on its own, under Inventaris
-  ["/products", "/inventories/products", ""],
-  ["/products/reprint-labels", "/inventories/products/reprint-labels", ""],
+  ["/outbound/warehouse-orders", "/warehouse-orders", ""],
+  ["/outbound/warehouse-orders/pick", "/warehouse-orders/pick", ""],
+  // an older one (Inventories ▸ Picking) points at the path of now
+  ["/inventories/picking", "/warehouse-orders", ""],
+  ["/inbound/restock", "/inventories/restock", ""],
+  ["/inbound/returns", "/inventories/returns", ""],
+  // Transfer Keluar's address is the Keluar tab, the path; Transfer Masuk's is the Masuk tab
+  ["/outbound/transfer", "/inventories/transfer", ""],
+  ["/inbound/transfer", "/inventories/transfer", "?direction=incoming"],
+  ["/outbound/custom-shipments", "/inventories/custom-shipments", ""],
+  ["/adjustment/opname", "/inventories/opname/sessions", ""],
+  ["/adjustment/opname/sessions", "/inventories/opname/sessions", ""],
+  // an older one (the retired one-rack count) points at the counts of now
+  ["/inventories/opname", "/inventories/opname/sessions", ""],
+  ["/adjustment/found-stock", "/inventories/found-stock", ""],
+  // a warehouse's Produk is /products again, as every team's; its reprint page with it
+  ["/inventories/products", "/products", ""],
+  ["/inventories/products/reprint-labels", "/products/reprint-labels", ""],
 ];
 
 async function lands(page: Page, [from, to, search]: Case) {
@@ -94,7 +101,7 @@ async function lands(page: Page, [from, to, search]: Case) {
 
 test.describe.configure({ mode: "serial" });
 
-test.describe("regression: an old address lands on its new one (a-route-follows-its-menu-group)", () => {
+test.describe("regression: an old address lands on its path now (the-routes-are-back-under-inventories)", () => {
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
     await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
@@ -114,7 +121,7 @@ test.describe("regression: an old address lands on its new one (a-route-follows-
     await page.close();
   });
 
-  test("selling team — every old address of its screens lands under its menu group's path", async ({ page }) => {
+  test("selling team — every 12-05 address of its screens lands on its path now", async ({ page }) => {
     await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
     await useTeam(page, ground.seller);
     for (const c of SELLING) {
@@ -124,7 +131,7 @@ test.describe("regression: an old address lands on its new one (a-route-follows-
     }
   });
 
-  test("warehouse — every old address of its screens lands under its menu group's path, the transfer by its side", async ({
+  test("warehouse — every 12-05 address of its screens lands on its path now, the incoming transfers on the Masuk tab", async ({
     page,
   }) => {
     await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
@@ -136,14 +143,19 @@ test.describe("regression: an old address lands on its new one (a-route-follows-
     }
   });
 
-  test("the search rides along — an old address's query is kept on the new one", async ({ page }) => {
+  test("the search rides along — an old address's query is kept on its path now", async ({ page }) => {
     await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
     await useTeam(page, ground.seller);
-    await test.step("regression: /inventories/suppliers?e2e=kept → /suppliers?e2e=kept", async () => {
-      await lands(page, ["/inventories/suppliers?e2e=kept", "/suppliers", "?e2e=kept"]);
+    await test.step("regression: /suppliers?e2e=kept → /inventories/suppliers?e2e=kept", async () => {
+      await lands(page, ["/suppliers?e2e=kept", "/inventories/suppliers", "?e2e=kept"]);
     });
-    await test.step("regression: /order-drafts?e2e=kept → /outbound/order-drafts?e2e=kept", async () => {
-      await lands(page, ["/order-drafts?e2e=kept", "/outbound/order-drafts", "?e2e=kept"]);
+    await test.step("regression: /outbound/order-drafts?e2e=kept → /order-drafts?e2e=kept", async () => {
+      await lands(page, ["/outbound/order-drafts?e2e=kept", "/order-drafts", "?e2e=kept"]);
+    });
+    // A warehouse's /inbound/transfer keeps its search and gains the Masuk tab's direction.
+    await useTeam(page, ground.warehouse);
+    await test.step("regression: a warehouse's /inbound/transfer?e2e=kept → /inventories/transfer?e2e=kept&direction=incoming", async () => {
+      await lands(page, ["/inbound/transfer?e2e=kept", "/inventories/transfer", "?e2e=kept&direction=incoming"]);
     });
   });
 });

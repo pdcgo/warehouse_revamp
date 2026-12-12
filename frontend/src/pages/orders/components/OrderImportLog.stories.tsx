@@ -9,7 +9,7 @@ import { OrderImportLog, type OrderImportLine, type OrderImportResult } from "./
 // not-applied reason is one of the-import-moves-only-after-handover's.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/List/OrderImportLog",
+  title: "Pages/Selling/Orders/List/OrderImportLog",
   component: OrderImportLog,
 } satisfies Meta<typeof OrderImportLog>;
 

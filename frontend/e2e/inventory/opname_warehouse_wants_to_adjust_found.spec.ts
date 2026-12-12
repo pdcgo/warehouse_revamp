@@ -193,11 +193,11 @@ async function deciderSees(browser: Browser, b: Ground, who: Person, id: string)
   const p: Page = await browser.newPage();
   try {
     await signInAs(p, who.user, PASSWORD, b.warehouse);
-    await p.goto("/adjustment/found-stock");
+    await p.goto("/inventories/found-stock");
     // A fresh page's first load (sign-in, then the route's module and its reads): under a 6-worker full run it ran past
     // the 10 s default once (20261205-184359, the heading drawn, the list still loading) and passed alone — wait longer.
     await expect(p.getByTestId("found-requests-page")).toBeVisible({ timeout: 30_000 });
-    await expect(p.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
+    await expect(p.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
     const row = p.getByTestId(`found-request-${id}`);
     await expect(row).toBeVisible();
     await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
@@ -223,7 +223,7 @@ async function approveOnScreen(browser: Browser, b: Ground, who: Person, id: str
   const p: Page = await browser.newPage();
   try {
     await signInAs(p, who.user, PASSWORD, b.warehouse);
-    await p.goto("/adjustment/found-stock");
+    await p.goto("/inventories/found-stock");
     const approve = p.getByTestId(`found-request-approve-${id}`);
     await expect(approve).toBeEnabled();
     await expect(p.getByTestId(`found-request-minted-${id}`)).toContainText("Rp 20.000");
@@ -233,7 +233,7 @@ async function approveOnScreen(browser: Browser, b: Ground, who: Person, id: str
     expect((await answer).ok()).toBe(true);
     // Off the waiting list, and off the menu's count — a 0 is never drawn.
     await expect(p.getByTestId(`found-request-${id}`)).toHaveCount(0);
-    await expect(p.getByTestId("nav-count-/adjustment/found-stock")).toHaveCount(0);
+    await expect(p.getByTestId("nav-count-/inventories/found-stock")).toHaveCount(0);
   } finally {
     await p.close();
   }
@@ -323,7 +323,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
 
       await test.step("then: waits to be approved by another owner or admin, not the one who sent it", async () => {
         // The sender decides nothing on what they sent: no Approve for them, on screen or on the server.
-        await page.goto("/adjustment/found-stock");
+        await page.goto("/inventories/found-stock");
         await expect(page.getByTestId("found-requests-page")).toBeVisible();
         await expect(page.getByTestId(`found-request-${id}`)).toBeVisible();
         // #208: a blocked row draws no Approve at all, the reason stays; Withdraw is in the row's ⋯
@@ -364,7 +364,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
           const mine = await listed(b.me.token, b.warehouse);
           expect([...mine.keys()]).toEqual([id]);
           expect(mine.get(id)?.note).toBe(note);
-          await page.goto("/adjustment/found-stock");
+          await page.goto("/inventories/found-stock");
           const row = page.getByTestId(`found-request-${id}`);
           await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
           await expect(page.getByTestId(`found-request-units-${id}`)).toContainText("2 units");

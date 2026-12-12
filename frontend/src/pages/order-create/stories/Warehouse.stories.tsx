@@ -9,7 +9,7 @@ import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderD
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/Warehouse",
+  title: "Pages/Selling/Orders/Form/Warehouse",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

@@ -16,7 +16,7 @@ import { At503, WAREHOUSE_DETAIL_META, loaded } from "./stories/kit";
 //   Timeline    the selling team's edit in the warehouse's trail
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/Detail",
+  title: "Pages/Warehouse/Inventories/Restock/Detail",
   ...WAREHOUSE_DETAIL_META,
 } satisfies Meta;
 

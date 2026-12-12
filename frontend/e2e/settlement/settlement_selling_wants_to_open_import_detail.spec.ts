@@ -277,7 +277,7 @@ test.describe("selling:owner wants to check what an import did — open import d
         expect.soft(rows, `row ${ref(OWNER, "then", i)} on Posted — views read: ${read}`).toHaveLength(1);
         const row = rows[0];
         expect.soft(row?.result, `row ${ref(OWNER, "then", i)}'s result`).toBe(POSTED_TO_ORDER);
-        expect.soft(row?.order, `row ${ref(OWNER, "then", i)} links its order`).toBe(`/outbound/orders/${orders[i - 1]}`);
+        expect.soft(row?.order, `row ${ref(OWNER, "then", i)} links its order`).toBe(`/orders/${orders[i - 1]}`);
         expect.soft(row?.orderTestId).toBe(`line-order-${row?.id}`);
         expect.soft(row?.text).toContain(n(payout));
         expect.soft(row?.text).toContain("Payout");
@@ -338,7 +338,7 @@ test.describe("selling:owner wants to check what an import did — open import d
     const first = withRef(posted, onOrder);
     expect.soft(first).toHaveLength(1);
     expect.soft(first[0]?.result).toBe(POSTED_TO_ORDER);
-    expect.soft(first[0]?.order).toBe(`/outbound/orders/${orderId}`);
+    expect.soft(first[0]?.order).toBe(`/orders/${orderId}`);
     const withdrawal = posted.lines.filter((l) => l.text.includes(SHOPEE_WITHDRAWAL));
     expect.soft(withdrawal).toHaveLength(1);
     expect.soft(withdrawal[0]?.result).toBe(POSTED_TO_SHOP);
@@ -364,7 +364,7 @@ test.describe("selling:owner wants to check what an import did — open import d
     expect.soft(again.lines.filter((l) => l.result !== EXISTING).map((l) => `${l.text} → ${l.result}`)).toEqual([]);
     const linked = again.lines.filter((l) => l.order !== null);
     expect.soft(linked.map((l) => hasRef(l, onOrder)), "only the order's row links an order").toEqual([true]);
-    expect.soft(linked[0]?.order).toBe(`/outbound/orders/${orderId}`);
+    expect.soft(linked[0]?.order).toBe(`/orders/${orderId}`);
     expect.soft(linked[0]?.orderTestId).toBe(`line-order-${linked[0]?.id}`);
 
     const none = await readView(page, "posted");
@@ -377,7 +377,7 @@ test.describe("selling:owner wants to check what an import did — open import d
     const link = page.getByTestId(`line-order-${linked[0]?.id}`);
     await expect(link).toBeVisible();
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/outbound/orders/${orderId}$`));
+    await expect(page).toHaveURL(new RegExp(`/orders/${orderId}$`));
     await expect(page.getByTestId("order-ledger-panel")).toBeVisible({ timeout: 10_000 });
     await settled(page);
   });

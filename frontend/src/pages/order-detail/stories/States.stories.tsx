@@ -11,7 +11,7 @@ import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/States",
+  title: "Pages/Selling/Orders/Detail/States",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -34,7 +34,7 @@ export const WithoutTheMarks: Story = {
  * job they are picking, so `team_id` matching the WAREHOUSE is enough. ⚠ Tightening this to an owner
  * check is the change this story exists to catch.
  */
-const AtOtherTeamsOrder = Routed(`/outbound/orders/${OTHER_TEAMS.id}`);
+const AtOtherTeamsOrder = Routed(`/orders/${OTHER_TEAMS.id}`);
 
 // ⚠ AND IT READS THE OLD PAGE. A warehouse gets `WarehouseOrderDetail` — the seller's rebuilt detail
 // shows harga beli and margin, which a building fulfilling many sellers has no business reading
@@ -67,7 +67,7 @@ export const WarehouseReadsAnotherTeamsOrder: Story = {
  * the error and keeps the way back — a dead end with no back button is how somebody gets stuck on a
  * URL they mistyped.
  */
-const AtForbidden = Routed("/outbound/orders/110");
+const AtForbidden = Routed("/orders/110");
 
 export const NotFound: Story = {
   name: "Not found",
@@ -87,7 +87,7 @@ export const NotFound: Story = {
  * request produced — which is also why this cannot be folded into `NotFound`: one is a refusal, the
  * other never asked.
  */
-const AtGarbageId = Routed("/outbound/orders/not-a-number");
+const AtGarbageId = Routed("/orders/not-a-number");
 
 export const InvalidId: Story = {
   name: "Invalid id",

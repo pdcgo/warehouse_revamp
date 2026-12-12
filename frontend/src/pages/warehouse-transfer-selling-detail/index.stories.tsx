@@ -15,10 +15,10 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inbound/transfer/:transferId", element: <WarehouseTransferSellingDetailPage /> },
-      marker("/inbound/transfer", "at-transfer-list"),
+      { path: "/inventories/transfer/:transferId", element: <WarehouseTransferSellingDetailPage /> },
+      marker("/inventories/transfer", "at-transfer-list"),
     ],
-    `/inbound/transfer/${id}`,
+    `/inventories/transfer/${id}`,
   );
 }
 
@@ -29,7 +29,7 @@ const At605 = routedAt(605n);
 const At609 = routedAt(609n);
 
 const meta = {
-  title: "Pages/Selling/Inbound/Transfers/Detail",
+  title: "Pages/Selling/Inventories/Transfers/Detail",
   component: At601,
   parameters: { signedIn: true, dataRouter: true, layout: "padded" },
   beforeEach: () => {

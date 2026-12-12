@@ -12,9 +12,9 @@ package main
 // creates in a dialog measures none.
 //
 // Skipped routes, each for a reason (docs/tools/san.md, audit frontend): /login (the audit signs in by token) and
-// /connect-agent (an OAuth hand-off); outbound/warehouse-orders/print and inbound/restock/labels (print pages: a PDF
+// /connect-agent (an OAuth hand-off); warehouse-orders/print and inventories/restock/labels (print pages: a PDF
 // built in the browser); products/archived (the products page with its archive flag), products/new (product-edit's
-// create mode) and inventories/stock (a forwarder to /inventories/products or /inventory); every loader redirect; the setup screens
+// create mode) and inventories/stock (a forwarder to /products or /inventory); every loader redirect; the setup screens
 // (categories, shipping, settings, bundles), the cross-team discover pages and the reports read now and then
 // (supplier report, account report, shop entries); and the screens that need a state the seed does not make (a
 // transfer between two warehouses, a parcel, a return, an import file, a count in progress).
@@ -41,13 +41,13 @@ var auditDailyScreens = []auditScreenDef{
 	{Name: "product-detail", Page: "product-detail", Route: "/products/{product}", Role: "seller", Rows: "#126",
 		Phase: "P4"},
 	{
-		Name: "orders", Page: "orders", Route: "/outbound/orders", Role: "seller", Ready: `[data-testid="orders-table"]`,
+		Name: "orders", Page: "orders", Route: "/orders", Role: "seller", Ready: `[data-testid="orders-table"]`,
 		Rows: "#126", Phase: "P4",
 		Note: "The selling team's orders (SellerOrders, 25 seeded + any the order form placed); usable waits on its " +
 			"table (`orders-table`).",
 	},
 	{
-		Name: "order-detail", Page: "order-detail", Route: "/outbound/orders/{order}", Role: "seller", Rows: "#126", Phase: "P4",
+		Name: "order-detail", Page: "order-detail", Route: "/orders/{order}", Role: "seller", Rows: "#126", Phase: "P4",
 		Save: &auditInteraction{
 			Name:  "OrderNoteCreate (a note on the order)",
 			Steps: []auditStep{stepFill("notes-input", "audit catatan"), stepClick("notes-add")},
@@ -55,18 +55,18 @@ var auditDailyScreens = []auditScreenDef{
 		},
 	},
 	{
-		Name: "order-drafts", Page: "order-drafts", Route: "/outbound/order-drafts", Role: "seller",
+		Name: "order-drafts", Page: "order-drafts", Route: "/order-drafts", Role: "seller",
 		Ready: `[data-testid="order-drafts-table"]`, Rows: "#126", Phase: "P4",
 		Note: "25 seeded drafts; usable waits on the table (`order-drafts-table`) — the page has no root test id.",
 	},
-	{Name: "restock-selling", Page: "restock-selling", Route: "/inbound/restock", Role: "seller", Rows: "#126",
+	{Name: "restock-selling", Page: "restock-selling", Route: "/inventories/restock", Role: "seller", Rows: "#126",
 		Phase: "P4"},
 	{
-		Name: "restock-selling-detail", Page: "restock-selling-detail", Route: "/inbound/restock/{accepted_restock}",
+		Name: "restock-selling-detail", Page: "restock-selling-detail", Route: "/inventories/restock/{accepted_restock}",
 		Role: "seller", Ready: `[data-testid="restock-detail-page"]`, Rows: "#126", Phase: "P4",
 	},
-	{Name: "suppliers", Page: "suppliers", Route: "/suppliers", Role: "seller", Rows: "#126", Phase: "P4"},
-	{Name: "supplier-detail", Page: "supplier-detail", Route: "/suppliers/{supplier}", Role: "seller",
+	{Name: "suppliers", Page: "suppliers", Route: "/inventories/suppliers", Role: "seller", Rows: "#126", Phase: "P4"},
+	{Name: "supplier-detail", Page: "supplier-detail", Route: "/inventories/suppliers/{supplier}", Role: "seller",
 		Rows: "#126", Phase: "P4"},
 	{Name: "shops", Page: "shops", Route: "/shops", Role: "seller", Rows: "#126", Phase: "P4"},
 	{Name: "financial-accounts", Page: "financial-accounts", Route: "/financial-accounts", Role: "seller",
@@ -107,12 +107,12 @@ var auditDailyScreens = []auditScreenDef{
 	},
 	{Name: "user-detail", Page: "user-detail", Route: "/users/{cs1_id}", Role: "seller", Rows: "#126", Phase: "P4"},
 	{
-		Name: "transfers-selling", Page: "warehouse-transfer-selling", Route: "/inbound/transfer", Role: "seller",
+		Name: "transfers-selling", Page: "warehouse-transfer-selling", Route: "/inventories/transfer", Role: "seller",
 		Ready: auditMainReady, Rows: "#126", Phase: "P4",
 		Note: "No transfer seeded (one needs a second warehouse): the empty list's reads. " + auditNoRootID,
 	},
 	{
-		Name: "custom-shipments-selling", Page: "custom-shipments", Route: "/outbound/custom-shipments",
+		Name: "custom-shipments-selling", Page: "custom-shipments", Route: "/inventories/custom-shipments",
 		Role: "seller", Ready: auditMainReady, Rows: "#126", Phase: "P4",
 		Note: "No parcel seeded: the empty list's reads. " + auditNoRootID,
 	},
@@ -125,10 +125,10 @@ var auditDailyScreens = []auditScreenDef{
 	},
 	{
 		Name: "apps", Page: "apps", Route: "/apps", Role: "seller", Rows: "#126", Phase: "P4",
-		Note: "Aplikasi (root-publishes-apps-and-the-teams-download-them), audited since #387. The seed makes no app: " +
-			"the list holds the built-in Agen AI (MCP) app alone (app_service's migration 00003, the-mcp-is-a-built-in-app) " +
-			"— AppList answers every row in one read, so more rows would add no request. No write measured: a member " +
-			"only downloads (the link is asked on the click).",
+		Note: "Aplikasi (root-publishes-apps-and-the-teams-download-them), audited since #387. Two rows: the built-in " +
+			"Agen AI (MCP) app (app_service's migration 00003, the-mcp-is-a-built-in-app) and, since #392, the seed's one " +
+			"uploaded app (two versions) — AppList answers every row in one read, so more rows add no request. No write " +
+			"measured: a member only downloads (the link is asked on the click).",
 	},
 	{
 		Name: "app-detail", Page: "apps", Route: "/apps/{mcp_app}", Role: "seller",
@@ -142,16 +142,29 @@ var auditDailyScreens = []auditScreenDef{
 			"its loading or not-found state. No write measured: Salin copies in the browser; a member's one write is " +
 			"revoking an agent it does not have.",
 	},
+	{
+		Name: "app-detail-upload", Page: "apps", Route: "/apps/{upload_app}", Role: "seller",
+		Ready: `[data-testid="app-detail-page"][data-state="shown"]:has([data-testid="app-detail-download"])` +
+			`:has([data-testid="apps-history-list"])`,
+		Rows: "#126", Phase: "P4",
+		Note: "An uploaded app's own page — the download page (apps-get-a-detail-page-an-icon-and-a-markdown-guide: " +
+			"Versi Terbaru with Unduh, Cara pakai, Riwayat Versi), audited since #392. The seed publishes the app as Root " +
+			"(AppCreate, shown to the warehouse and selling teams, a guide, no icon) with two versions, each file uploaded " +
+			"as the root team's APP_FILE; its id is AppCreate's answer. Usable waits on the download page drawn — " +
+			"`data-state=\"shown\"` holding Unduh (`app-detail-download`, from AppGet's newest version) and the history's " +
+			"rows (`apps-history-list`, AppVersionList) — never its loading or not-found state, nor the connector's page. " +
+			"No write measured: Unduh asks its link on the click, and a member only downloads.",
+	},
 
 	// ── the warehouse (its owner; the crew for the order queue) ─────────────────────────────────
 	{
-		Name: "warehouse-orders", Page: "pick-queue", Route: "/outbound/warehouse-orders", Role: "wh_staff",
+		Name: "warehouse-orders", Page: "pick-queue", Route: "/warehouse-orders", Role: "wh_staff",
 		Ready: `[data-testid="pick-queue-table"]`, Rows: "#126", Phase: "P4",
 		Note: "The crew's order queue (25 seeded orders shipping from this warehouse); usable waits on the table " +
 			"(`pick-queue-table`) — the page has no root test id.",
 	},
 	{
-		Name: "warehouse-order", Page: "warehouse-order-pick", Route: "/outbound/warehouse-orders/{warehouse_order}",
+		Name: "warehouse-order", Page: "warehouse-order-pick", Route: "/warehouse-orders/{warehouse_order}",
 		Role: "wh_staff", Ready: `[data-testid="pick-order-page"]`, Rows: "#126", Phase: "P4",
 		Note: "One seeded order's pick page (the-pick-page-takes-any-number-of-orders: one order at its own address, what " +
 			"Scan Label opens); usable waits on its root (`pick-order-page`). No write measured: the seeded order is " +
@@ -160,7 +173,7 @@ var auditDailyScreens = []auditScreenDef{
 	},
 	{
 		Name: "warehouse-order-detail", Page: "warehouse-order-detail",
-		Route: "/outbound/warehouse-orders/{warehouse_order}/detail", Role: "wh_staff", Ready: `[data-testid="warehouse-order-page"]`,
+		Route: "/warehouse-orders/{warehouse_order}/detail", Role: "wh_staff", Ready: `[data-testid="warehouse-order-page"]`,
 		Rows: "#126", Phase: "P4",
 		Note: "The same seeded order's own page, as the crew reads it (the-warehouse-order-has-its-own-page: its lines " +
 			"and racks, notes, timeline, shipping — no money); usable waits on its root (`warehouse-order-page`). Its " +
@@ -173,16 +186,16 @@ var auditDailyScreens = []auditScreenDef{
 		},
 	},
 	{
-		Name: "restock-warehouse", Page: "restock-warehouse", Route: "/inbound/restock", Role: "wh_owner",
+		Name: "restock-warehouse", Page: "restock-warehouse", Route: "/inventories/restock", Role: "wh_owner",
 		Ready: `[data-testid="restock-inbound-page"]`, Rows: "#126", Phase: "P4",
 	},
 	{
 		Name: "restock-warehouse-detail", Page: "restock-warehouse-detail",
-		Route: "/inbound/restock/{accepted_restock}", Role: "wh_owner", Ready: `[data-testid="restock-detail-page"]`,
+		Route: "/inventories/restock/{accepted_restock}", Role: "wh_owner", Ready: `[data-testid="restock-detail-page"]`,
 		Rows: "#126", Phase: "P4",
 	},
 	{
-		Name: "restock-accept", Page: "restock-accept", Route: "/inbound/restock/{open_restock_2}/accept",
+		Name: "restock-accept", Page: "restock-accept", Route: "/inventories/restock/{open_restock_2}/accept",
 		Role: "wh_owner", Rows: "#126", Phase: "P4",
 		Note: "An open restock's accept form (the second open one — restock-edit's is the first). No write measured: " +
 			"the accept is the restock's one-way step.",
@@ -192,28 +205,28 @@ var auditDailyScreens = []auditScreenDef{
 	{Name: "batch-detail", Page: "batch-detail", Route: "/inventories/batches/{batch}", Role: "wh_owner",
 		Rows: "#126", Phase: "P4"},
 	{
-		Name: "warehouse-products", Page: "products", Route: "/inventories/products", Role: "wh_owner", Rows: "#126",
+		Name: "warehouse-products", Page: "products", Route: "/products", Role: "wh_owner", Rows: "#126",
 		Phase: "P4",
 		Note: "A warehouse's Products is what it holds (a-warehouses-products-is-what-it-holds) — the same page as the " +
 			"selling team's, its warehouse branch, under its Inventaris's path.",
 	},
 	{Name: "warehouse-product", Page: "warehouse-product", Route: "/inventories/products/{product}", Role: "wh_owner",
 		Rows: "#126", Phase: "P4"},
-	{Name: "opname-sessions", Page: "opname-sessions", Route: "/adjustment/opname/sessions", Role: "wh_owner",
+	{Name: "opname-sessions", Page: "opname-sessions", Route: "/inventories/opname/sessions", Role: "wh_owner",
 		Rows: "#126", Phase: "P4"},
 	{
 		Name: "opname-session-detail", Page: "opname-session-detail",
-		Route: "/adjustment/opname/sessions/{opname_session}", Role: "wh_owner",
+		Route: "/inventories/opname/sessions/{opname_session}", Role: "wh_owner",
 		Ready: `[data-testid="opname-detail-page"]`, Rows: "#126", Phase: "P4",
 		Note: "The seeded count of rack J (open, nothing counted yet).",
 	},
 	{
-		Name: "found-stock", Page: "found-requests", Route: "/adjustment/found-stock", Role: "wh_owner",
+		Name: "found-stock", Page: "found-requests", Route: "/inventories/found-stock", Role: "wh_owner",
 		Ready: `[data-testid="found-requests-page"]`, Rows: "#126", Phase: "P4",
 		Note: "Three seeded found reports waiting for the owner. No write measured: deciding opens the report first.",
 	},
 	{
-		Name: "returns", Page: "returns", Route: "/inbound/returns", Role: "wh_owner",
+		Name: "returns", Page: "returns", Route: "/inventories/returns", Role: "wh_owner",
 		Ready: `[data-testid="return-list-page"]`, Rows: "#126", Phase: "P4",
 		Note: "No return seeded: the empty list's reads.",
 	},

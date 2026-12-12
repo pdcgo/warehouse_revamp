@@ -2,8 +2,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Flex, Heading, Spinner, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { ArrowLeftRight, SearchX } from "lucide-react";
+import { Box, Button, Flex, Heading, Icon, Spinner, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, SearchX } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import {
@@ -45,7 +45,8 @@ const DIRECTION: Record<Direction, WarehouseTransferDirection> = {
   incoming: WarehouseTransferDirection.INCOMING,
 };
 
-// The status tab as the URL carries it — only what this list offers is read back.
+// The direction and the status tab as the URL carries them — only what this list offers is read back.
+const DIRECTION_CODEC = oneOfCodec<Direction>(["outgoing", "incoming"]);
 const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 
 // WarehouseTransferWarehousePage — A WAREHOUSE'S TRANSFER QUEUE. A warehouse is A for the transfers leaving it and B
@@ -56,14 +57,14 @@ const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 //   Incoming — what is coming, or at the door: Sign, then Accept. B sees a transfer from the moment it is opened, so it
 //              can plan rack space for it.
 //
-// THE DIRECTION IS THE MENU'S (owner, a-warehouses-incoming-transfers-are-their-own-line): *Transfer Keluar* in
-// Barang Keluar opens the outgoing queue at /outbound/transfer, *Transfer Masuk* in Barang Masuk the incoming one at
-// /inbound/transfer (a-route-follows-its-menu-group), and a row opens its transfer under the same side's path. The page no
-// longer switches between them — the switch it had is gone.
+// THE DIRECTION IS A TAB (owner, the-warehouses-transfers-are-one-line-with-two-tabs): one menu line, *Transfer Stok*, and
+// two tabs at the top of the page — *Keluar*, the outgoing queue, and *Masuk*, the incoming one, both at
+// /inventories/transfer, the tab in the address as `?direction=incoming` (the-routes-are-back-under-inventories). A row
+// opens its transfer at /inventories/transfer/:id, whichever side it is.
 //
 // The goods belong to a selling team, so the crew sees NO values here — counting is its job, prices are not its
 // business. The row's buttons are the next act this side can do (WarehouseTransferActions holds the matrix).
-export function WarehouseTransferWarehousePage({ direction = "outgoing" }: { direction?: Direction }) {
+export function WarehouseTransferWarehousePage() {
   const { current } = useTeam();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -71,8 +72,9 @@ export function WarehouseTransferWarehousePage({ direction = "outgoing" }: { dir
   // CSS hiding: the title, the tabs on one sliding row, a block per transfer with its next act named at its foot.
   const phone = useIsMobile();
 
-  // THE FILTERS AND THE STATUS TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a
-  // transfer, opens the same queue; the direction is the path's. The page number stays on screen only.
+  // THE DIRECTION, THE FILTERS AND THE STATUS TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back
+  // from a transfer, opens the same queue. The page number stays on screen only.
+  const [direction, setDirection] = useUrlState<Direction>("direction", "outgoing", DIRECTION_CODEC);
   const [tab, setTab] = useUrlState("status", "all", STATUS_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -109,6 +111,16 @@ export function WarehouseTransferWarehousePage({ direction = "outgoing" }: { dir
   function refilter(apply: () => void) {
     apply();
     setPage(1);
+  }
+
+  // THE OTHER TAB — the search, the selling team and the status tab come along; the other warehouse does not, because it
+  // flips meaning (going to ↔ coming from).
+  function openDirection(next: Direction) {
+    if (next === direction) return;
+    refilter(() => {
+      setDirection(next);
+      setOtherFilter(0n);
+    });
   }
 
   // Who opened it — under the owning team on both shells (the-transfer-lists-read-as-blocks-on-a-phone, as the restock
@@ -192,12 +204,33 @@ export function WarehouseTransferWarehousePage({ direction = "outgoing" }: { dir
   return (
     <Stack gap="section">
 
-      {/* ON A PHONE THE PAGE NAMES ITSELF (the-phone-shell-has-no-top-bar, every-phone-title-is-20px). */}
+      {/* ON A PHONE THE PAGE NAMES ITSELF (the-phone-shell-has-no-top-bar, every-phone-title-is-20px) — by its menu line. */}
       {phone && (
         <Heading size="md" data-layout="phone">
-          {t(direction === "outgoing" ? "nav.transferOut" : "nav.transferIn")}
+          {t("nav.warehouseTransfer")}
         </Heading>
       )}
+
+      {/* KELUAR · MASUK — the two directions, the page's first row (the-warehouses-transfers-are-one-line-with-two-tabs).
+          Enclosed, so it does not read as one more status tab under it; full width on a phone. */}
+      <Tabs.Root
+        value={direction}
+        onValueChange={(e) => openDirection(e.value as Direction)}
+        variant="enclosed"
+        fitted={phone}
+        data-testid="transfer-direction"
+      >
+        <Tabs.List>
+          <Tabs.Trigger value="outgoing" data-testid="transfer-direction-outgoing">
+            <Icon as={ArrowUpFromLine} boxSize="4" />
+            {t("warehouseTransfer.direction.outgoing")}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="incoming" data-testid="transfer-direction-incoming">
+            <Icon as={ArrowDownToLine} boxSize="4" />
+            {t("warehouseTransfer.direction.incoming")}
+          </Tabs.Trigger>
+        </Tabs.List>
+      </Tabs.Root>
 
       <FilterBar
         active={filterCount > 0}
@@ -288,7 +321,7 @@ export function WarehouseTransferWarehousePage({ direction = "outgoing" }: { dir
                       otherName={nameOf(direction === "outgoing" ? transfer.toWarehouseId : transfer.fromWarehouseId)}
                       createdBy={actorLabel(transfer.createdByUserId)}
                       courier={couriers.data?.get(transfer.shipmentId.toString())}
-                      onOpen={() => navigate(`${TRANSFER_PATH[direction]}/${transfer.id}`)}
+                      onOpen={() => navigate(`${TRANSFER_PATH}/${transfer.id}`)}
                     />
                   ))}
                 </Stack>
@@ -320,7 +353,7 @@ export function WarehouseTransferWarehousePage({ direction = "outgoing" }: { dir
                           <Table.Row
                             data-testid={`transfer-row-${transfer.id}`}
                             cursor="pointer"
-                            onClick={() => navigate(`${TRANSFER_PATH[direction]}/${transfer.id}`)}
+                            onClick={() => navigate(`${TRANSFER_PATH}/${transfer.id}`)}
                           >
                             <Table.Cell>
                               <Stack gap="0">

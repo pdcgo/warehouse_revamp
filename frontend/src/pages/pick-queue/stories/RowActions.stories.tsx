@@ -21,7 +21,7 @@ import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 // label, the full name in its tooltip — then
 // a ⋯ opening every action (owner, 2026-12-01: *"three dot in right is better than right click"*; a right-click on the
 // row opens the same menu as a shortcut); on a phone the block keeps the button and its ⋯ opens the same menu as a bottom
-// sheet. The row's own click opens the order's page (/outbound/warehouse-orders/:id/detail), so Ambil Pesanan — the one pick
+// sheet. The row's own click opens the order's page (/warehouse-orders/:id/detail), so Ambil Pesanan — the one pick
 // page with this order (the-pick-page-takes-any-number-of-orders) — closes the menu's plain items.
 //
 //   Gudang Pusat (11), tab Semua      the button          the menu
@@ -38,7 +38,7 @@ import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 const Routed = routedPage(
   [
     {
-      path: "/outbound/warehouse-orders",
+      path: "/warehouse-orders",
       element: (
         <>
           <PickQueuePage />
@@ -46,11 +46,11 @@ const Routed = routedPage(
         </>
       ),
     },
-    marker("/outbound/warehouse-orders/print", "at-print-page"),
-    markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
-    marker("/outbound/warehouse-orders/:orderId", "at-pick-order"),
+    marker("/warehouse-orders/print", "at-print-page"),
+    markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
+    marker("/warehouse-orders/:orderId", "at-pick-order"),
   ],
-  "/outbound/warehouse-orders?step=all",
+  "/warehouse-orders?step=all",
 );
 
 const DESKTOP = { viewport: { value: "desktop1440" } };
@@ -58,7 +58,7 @@ const NARROW_DESKTOP = { viewport: { value: "desktop1280" } };
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/RowActions",
+  title: "Pages/Warehouse/Orders/List/RowActions",
   component: PickQueuePage,
   parameters: {
     signedIn: true,

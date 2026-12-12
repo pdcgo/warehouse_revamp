@@ -375,7 +375,7 @@ test.describe("selling:cs wants to sync TikTok statement rows — the extension'
       expect.soft(onOrder, "R1's fund and its commission").toHaveLength(2);
       for (const line of onOrder) {
         expect.soft(line.result).toBe(POSTED_TO_ORDER);
-        expect.soft(line.order).toBe(`/outbound/orders/${ground.orderA}`);
+        expect.soft(line.order).toBe(`/orders/${ground.orderA}`);
       }
       const fund = onOrder.filter((l) => l.text.includes(PAYOUT));
       expect.soft(fund).toHaveLength(1);

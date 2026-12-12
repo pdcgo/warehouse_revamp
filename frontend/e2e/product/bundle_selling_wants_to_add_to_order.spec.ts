@@ -216,7 +216,7 @@ async function pickOrderDate(page: Page) {
 async function addBundle(page: Page, r: Role, given: string, lines: string): Promise<string> {
   const id = ground.bundles[given]!;
 
-  await page.goto("/outbound/orders/new");
+  await page.goto("/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E BundleOrder Buyer ${given} ${r.key}`);
   await openShops(page);
@@ -270,7 +270,7 @@ async function create(page: Page, ref: string): Promise<{ sent: any; orderId: st
 
 // An order's lines on its page: exactly these products at these quantities (the qty is the row's 4th cell).
 async function expectOrderLines(page: Page, orderId: string, want: [string, string][]) {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
   const lines = page.getByTestId("section-items").locator('[data-testid^="order-item-"]');
   await expect(lines).toHaveCount(want.length);

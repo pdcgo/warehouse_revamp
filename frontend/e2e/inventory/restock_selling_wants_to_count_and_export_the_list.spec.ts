@@ -171,7 +171,7 @@ async function useTeam(page: Page, teamId: string) {
 async function openList(page: Page, username: string, password: string) {
   await signIn(page, username, password);
   await useTeam(page, state.team);
-  await page.goto("/inbound/restock");
+  await page.goto("/inventories/restock");
   await expect(page.getByTestId("restock-selling-page")).toBeVisible();
 }
 

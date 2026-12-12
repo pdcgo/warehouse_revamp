@@ -9,7 +9,7 @@ import { SELLING, pageAt, pickBrowser, seedSelling } from "../../../features/not
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { NotificationsPage } from "../index";
 
-// What the Notifikasi page's story files share (Pages/Notifications and its parts). Each file writes its own `title`
+// What the Notifikasi page's story files share (Pages/Every Team/Notifications and its parts). Each file writes its own `title`
 // (Storybook reads it statically) and spreads PAGE_META for the rest. The feed and the seed are the notification
 // stories' own (features/notifications/stories/kit.tsx).
 

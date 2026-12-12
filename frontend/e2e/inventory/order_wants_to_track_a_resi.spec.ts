@@ -129,14 +129,14 @@ async function stubCourierSites(page: Page) {
 
 // The seller's order page, drawn — its references and its Pengiriman.
 async function openSellerOrder(page: Page, orderId: string) {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("order-reference-receipt")).toBeVisible();
 }
 
 // The warehouse's order page, drawn — its Info tab is the default.
 async function openWarehouseOrder(wh: Page, orderId: string) {
-  await wh.goto(`/outbound/orders/${orderId}`);
+  await wh.goto(`/orders/${orderId}`);
   await expect(wh.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   await expect(wh.getByTestId("order-detail-tab-info")).toHaveAttribute("aria-selected", "true");
 }
@@ -332,10 +332,10 @@ test.describe("The seller's order and list link the resi to the courier's page",
       await tab.waitForLoadState();
       expect.soft(tab.url()).toBe(href);
       await tab.close();
-      expect.soft(new URL(page.url()).pathname).toBe(`/outbound/orders/${orderId}`);
+      expect.soft(new URL(page.url()).pathname).toBe(`/orders/${orderId}`);
 
       // The list: the ↗ alone on the resi's line — its click opens the courier's page, never the order.
-      await page.goto(`/outbound/orders?q=${ref(r.key)}`);
+      await page.goto(`/orders?q=${ref(r.key)}`);
       const row = page.getByTestId(`order-row-${orderId}`);
       await expect(row).toBeVisible({ timeout: 15_000 });
       await expect.soft(row.getByTestId("order-receipt")).toContainText(resi);
@@ -347,7 +347,7 @@ test.describe("The seller's order and list link the resi to the courier's page",
       expect.soft(listTab.url()).toBe(href);
       await listTab.close();
       await page.waitForTimeout(500);
-      expect.soft(new URL(page.url()).pathname, "the ↗ did not open the order").toBe("/outbound/orders");
+      expect.soft(new URL(page.url()).pathname, "the ↗ did not open the order").toBe("/orders");
     });
   }
 });
@@ -384,7 +384,7 @@ test("A courier with no link — no ↗ anywhere, the resi still shown", async (
   await expect(page.getByTestId("section-shipping").getByTestId("shipment-outbound")).toContainText(PLAIN_RESI);
   await expect(page.getByTestId("shipment-outbound-track")).toHaveCount(0);
 
-  await page.goto(`/outbound/orders?q=${ref("plain")}`);
+  await page.goto(`/orders?q=${ref("plain")}`);
   const row = page.getByTestId(`order-row-${orderId}`);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await settled(page);

@@ -12,9 +12,9 @@ import { useComboboxContext } from "@chakra-ui/react";
 //
 // Zag has a call for exactly this: `syncSelectedItems()` reads the selection again from the collection and, under
 // `selectionBehavior="replace"` (every single picker's), writes its label into the field. The field, and the focus on
-// it, stay where they are. (A multi picker — AccountsFilter, under `clear` — holds no picked text in its field; the call
-// then refreshes the selected items it reports and leaves the field empty, as `clear` does.) The shared search pickers
-// carry it since #388 and #394.
+// it, stay where they are. (A multi picker — AccountsFilter, the four tag filters, under `clear` — holds no picked text
+// in its field; the call then refreshes the selected items it reports and leaves the field empty, as `clear` does.) The
+// shared search pickers carry it since #388 and #394, the tag filters since #398.
 
 /**
  * Rendered INSIDE a `Combobox.Root`. `filled` names the fill: `null` while the list is loading, then a string that

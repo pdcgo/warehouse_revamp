@@ -166,7 +166,9 @@ async function openBatches(page: Page) {
 }
 
 const row = (page: Page, id: string) => page.getByTestId(`batches-row-${id}`);
-// The desktop row's cells: Batch · Product · Team · Arrived · Ready · Cost/pc · Ready value · Expiring · Racks.
+// The desktop row's cells: Batch · Product · Team · Arrived · Ready · Cost/pc · Ready value · Racks — no Expiring column
+// since hfrada's 85946fe4 (the-batch-expiry-is-an-icon-under-tiba): the expiry is an hourglass and its day under the
+// Arrived date, the words and the days left in Chakra's tooltip on its hover.
 const cell = (page: Page, id: string, n: number) => row(page, id).locator("td").nth(n);
 
 // The BatchList the screen sends once a filter is set, waited for by the pieces its JSON body must carry — so a narrowed
@@ -447,7 +449,7 @@ test.describe(`warehouse:all wants to find a batch (${C1})`, () => {
 
         // It is a way there: the link opens that restock's page (and its click does not open the batch).
         await source.click();
-        await expect.soft(page).toHaveURL(new RegExp(`/inbound/restock/${ground.g1Restock}$`));
+        await expect.soft(page).toHaveURL(new RegExp(`/inventories/restock/${ground.g1Restock}$`));
         await page.goBack();
         await expect(row(page, id)).toBeVisible();
       });
@@ -469,11 +471,14 @@ test.describe(`warehouse:all wants to find a batch (${C1})`, () => {
       await test.step("then: expires 27 Nov, with the days left", async () => {
         const left = daysTo(G1_EXPIRES);
         await expect.soft(page.getByTestId(`batches-expiry-${id}`)).toHaveText(shortDay(G1_EXPIRES));
-        await expect.soft(page.getByTestId(`batches-expiry-${id}-left`)).toHaveText(`${left} day${left === 1 ? "" : "s"} left`);
-        // Within 30 days, so it is drawn in the soon band (amber).
-        await expect.soft(page.getByTestId(`batches-expiry-${id}-left`)).toHaveAttribute("data-band", "soon");
-        // Both in the Expiring cell of the batch's own row.
-        await expect.soft(cell(page, id, 7).getByTestId(`batches-expiry-${id}`)).toHaveCount(1);
+        // Within 30 days, so the mark is drawn in the soon band (an amber badge).
+        const mark = page.getByTestId(`batches-expiry-${id}-mark`);
+        await expect.soft(mark).toHaveAttribute("data-band", "soon");
+        // The days left are the mark's tooltip, on its hover (the-batch-expiry-is-an-icon-under-tiba).
+        await mark.hover();
+        await expect.soft(page.getByTestId(`batches-expiry-${id}-hint`)).toContainText(`${left} day${left === 1 ? "" : "s"} left`);
+        // The day under the Arrived date of the batch's own row.
+        await expect.soft(cell(page, id, 3).getByTestId(`batches-expiry-${id}`)).toHaveCount(1);
       });
     });
   }
@@ -516,11 +521,12 @@ test.describe(`warehouse:all wants to find a batch (${C3})`, () => {
         await expect.soft(page.getByTestId("batches-stat-expiring-card")).toContainText("Expiring ≤ 30 days");
         await expect.soft(page.getByTestId("batches-stat-expiring")).toHaveText("2");
 
-        // Which two: the 10- and 25-day ones in the soon band; the 60-day one later; the undated one none.
-        await expect.soft(page.getByTestId(`batches-expiry-${g.soon10}-left`)).toHaveAttribute("data-band", "soon");
-        await expect.soft(page.getByTestId(`batches-expiry-${g.soon25}-left`)).toHaveAttribute("data-band", "soon");
-        await expect.soft(page.getByTestId(`batches-expiry-${g.later60}-left`)).toHaveAttribute("data-band", "later");
-        await expect.soft(page.getByTestId(`batches-expiry-${g.none}`)).toHaveText("—");
+        // Which two: the 10- and 25-day ones in the soon band; the 60-day one later; the undated one draws no mark at all
+        // (the-batch-expiry-is-an-icon-under-tiba: no expiry draws nothing).
+        await expect.soft(page.getByTestId(`batches-expiry-${g.soon10}-mark`)).toHaveAttribute("data-band", "soon");
+        await expect.soft(page.getByTestId(`batches-expiry-${g.soon25}-mark`)).toHaveAttribute("data-band", "soon");
+        await expect.soft(page.getByTestId(`batches-expiry-${g.later60}-mark`)).toHaveAttribute("data-band", "later");
+        await expect.soft(page.getByTestId(`batches-expiry-${g.none}-mark`)).toHaveCount(0);
 
         // The contract, under the role's own token.
         const res = await send(page, "inventory.v1.InventoryService/BatchList", {
@@ -624,7 +630,7 @@ test.describe(`warehouse:all wants to find a batch (${C6})`, () => {
         // The 10- and 25-day batches, each drawn in the soon band; the 60-day one and the undated one gone.
         for (const id of [g.soon10, g.soon25]) {
           await expect.soft(row(page, id)).toBeVisible();
-          await expect.soft(page.getByTestId(`batches-expiry-${id}-left`)).toHaveAttribute("data-band", "soon");
+          await expect.soft(page.getByTestId(`batches-expiry-${id}-mark`)).toHaveAttribute("data-band", "soon");
         }
         for (const id of [g.later60, g.none]) await expect.soft(row(page, id)).toHaveCount(0);
 

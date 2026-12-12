@@ -62,7 +62,7 @@ test.skip("Revenue: cancelling an order stops it counting, but the row stays vis
   const before = await page.getByTestId("revenue-total-revenue").innerText();
 
   // Cancel it — the goods are still in the building, so this is allowed (#150).
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await page.getByTestId("order-action-cancel").click();
   await page.getByTestId("confirm-action").click();
   await expect(page.getByTestId("order-detail-page")).toContainText("Cancelled");

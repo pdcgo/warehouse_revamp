@@ -20,7 +20,7 @@ import { SELLING_META, loaded, openStatistics } from "./kit";
 // a-restock-problem-is-a-system-tag: one per kind, put on by Terima, the restock still Diterima.
 
 const meta = {
-  title: "Pages/Selling/Inbound/Restock/List/Tags",
+  title: "Pages/Selling/Inventories/Restock/List/Tags",
   ...SELLING_META,
   parameters: { ...SELLING_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {
@@ -86,8 +86,8 @@ export const ChipsOnEveryRow: Story = {
  * rows, 503 carrying both. The picks are kept in the address (`tag=1,2`) and counted by Clear filters.
  */
 const ProblemList = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  "/inbound/restock",
+  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  "/inventories/restock",
 );
 
 export const TheProblemList: Story = {
@@ -130,8 +130,8 @@ export const TheProblemList: Story = {
 
 /** *Barang rusak* alone, opened from the address: only 503 — 507 was short, never broken. */
 const AtBroken = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  `/inbound/restock?tag=${TAG.broken}`,
+  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  `/inventories/restock?tag=${TAG.broken}`,
 );
 
 export const OneTagFromTheAddress: Story = {
@@ -177,8 +177,8 @@ export const TheFilterOffersTheAppWideList: Story = {
  * and Clear filters takes the tag away with the rest.
  */
 const AtPromo = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  `/inbound/restock?tag=${TAG.promo}`,
+  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  `/inventories/restock?tag=${TAG.promo}`,
 );
 
 export const NothingCarriesTheTag: Story = {
@@ -201,8 +201,8 @@ export const NothingCarriesTheTag: Story = {
  * the problem tags the census is asked with them, and Ekspor sends them.
  */
 const AtProblems = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  `/inbound/restock?tag=${TAG.missing},${TAG.broken}`,
+  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  `/inventories/restock?tag=${TAG.missing},${TAG.broken}`,
 );
 
 export const TheStatisticsAndExportFollow: Story = {

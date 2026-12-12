@@ -1,8 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowDownToLine,
   ArrowLeftRight,
-  ArrowUpFromLine,
   Bell,
   Boxes,
   Building2,
@@ -150,23 +148,36 @@ export const NOTIFICATIONS: MenuItem = { to: "/notifications", label: "nav.notif
 const TEAMS: MenuItem = { to: "/teams", label: "nav.teams", icon: Building2 };
 const CATEGORIES: MenuItem = { to: "/categories", label: "nav.categories", icon: FolderTree };
 const SHIPPING: MenuItem = { to: "/shipping", label: "nav.shipping", icon: Truck };
-// The catalogue of a team that OWNS products — the root team's picked selling team. A warehouse's own Produk is
-// WAREHOUSE_PRODUCTS, under its Inventaris's path.
+// A team's Produk — a warehouse's held list and the root team's picked selling team's catalogue; a selling team's is the
+// PRODUCTS_GROUP below. One page draws both (ProductsPage, by team type).
 const PRODUCTS: MenuItem = { to: "/products", label: "nav.products", icon: Package };
 const SHOPS: MenuItem = { to: "/shops", label: "nav.shops", icon: Store };
 // The selling team's Orders. The phone's bottom bar carries it as one tab.
-const ORDERS: MenuItem = { to: "/outbound/orders", label: "nav.orders", icon: ShoppingCart };
-const ORDER_DRAFTS: MenuItem = { to: "/outbound/order-drafts", label: "nav.orderDrafts", icon: FilePen };
+const ORDERS: MenuItem = { to: "/orders", label: "nav.orders", icon: ShoppingCart };
+const ORDER_DRAFTS: MenuItem = { to: "/order-drafts", label: "nav.orderDrafts", icon: FilePen };
 // The phone's Orders tab CLAIMS the drafts (`alsoMatches`): the bar has no Drafts tab — the list is reached from More —
 // and with no top bar the lit tab is the shell's one statement of where you are, so standing on Drafts lights the tab of
 // the group it belongs to. The sidebar does not need it: Drafts is an item of its own there.
 const ORDERS_TAB: MenuItem = { ...ORDERS, alsoMatches: [ORDER_DRAFTS.to] };
 
-// ORDERS AND ITS DRAFTS, SIDE BY SIDE (owner: *"draft perlu dipisahkan dari list pesanan, dia jadi list sendiri"*,
+// ORDERS AND ITS DRAFTS, ONE SUB-MENU (owner: *"draft perlu dipisahkan dari list pesanan, dia jadi list sendiri"*,
 // `the-drafts-are-a-list-of-their-own`). The drafts were a TAB of the order list; now they are a list of their own, and
-// a list of its own needs a way in. They were one group, Pesanan ▸ Daftar · Draf; since
-// the-selling-menu-has-barang-masuk-and-barang-keluar both are children of Barang Keluar, each under its FULL name —
-// Pesanan · Draf Pesanan — because the heading over them no longer says "Pesanan".
+// a list of its own needs a way in. Beside Orders as a second top-level item would repeat "Pesanan" and lengthen the
+// sidebar (`the-sidebar-stays-short`), so the two are one group whose children name only their screen:
+//
+//   Pesanan ▸  Daftar · Draf
+//
+// For a few days (the-selling-menu-has-barang-masuk-and-barang-keluar) the two were children of Barang Keluar; the menu
+// went back to this (the-menu-is-back-to-inventaris-and-pesanan).
+const ORDERS_GROUP: MenuGroup = {
+  label: "nav.orders",
+  icon: ShoppingCart,
+  children: [
+    // Each keeps its full name for the browser tab, which has no group heading over it (`fullLabel`).
+    { ...ORDERS, label: "nav.ordersList", fullLabel: ORDERS.label },
+    { ...ORDER_DRAFTS, label: "nav.orderDraftsShort", fullLabel: ORDER_DRAFTS.label },
+  ],
+};
 
 // The WAREHOUSE's Orders — the orders shipping FROM this building (#151), which is the work its crew
 // walks, boxes and hands to a courier.
@@ -176,12 +187,11 @@ const ORDERS_TAB: MenuItem = { ...ORDERS, alsoMatches: [ORDER_DRAFTS.to] };
 // passing its own team id is asking the warehouse's half of the same question — and calling the menu
 // item anything else would make the crew learn a second word for the thing in front of them.
 //
-// A DIFFERENT ROUTE, though, because it is a different screen: /outbound/orders is the selling team's list, with
-// its shops, its money and its New Order button, none of which a warehouse has. /outbound/orders/:orderId stays
-// shared — the crew that shipped an order can open it and read what it was. Both under Barang Keluar's path
-// (an-order-and-a-warehouses-product-follow-their-group-too), as separate names.
+// A DIFFERENT ROUTE, though, because it is a different screen: /orders is the selling team's list, with
+// its shops, its money and its New Order button, none of which a warehouse has. /orders/:orderId stays
+// shared — the crew that shipped an order can open it and read what it was.
 const WAREHOUSE_ORDERS: MenuItem = {
-  to: "/outbound/warehouse-orders",
+  to: "/warehouse-orders",
   label: "nav.orders",
   icon: ShoppingCart,
 };
@@ -332,79 +342,34 @@ const PRODUCTS_GROUP: MenuGroup = {
 // (the-figures-are-a-statistics-tab-and-a-supplier-report). It used to be three children of Inventories, where it
 // read as a kind of stock; a supplier is who the stock comes FROM.
 //
-// Its routes are /suppliers — the group's own path, as every group's is since a-route-follows-its-menu-group.
+// ⚠ The routes stay under /inventories/suppliers — only the menu moved. "Where am I" matches the longest prefix, so
+// these three still win over Inventories' own children.
 const SUPPLIERS_GROUP: MenuGroup = {
   label: "nav.suppliers",
   icon: Factory,
   children: [
-    { to: "/suppliers", label: "nav.mySupplier", icon: Factory },
-    { to: "/suppliers/discover", label: "nav.discoverSupplier", icon: Compass },
-    { to: "/suppliers/report", label: "nav.supplierReport", icon: ChartColumn },
+    { to: "/inventories/suppliers", label: "nav.mySupplier", icon: Factory },
+    { to: "/inventories/suppliers/discover", label: "nav.discoverSupplier", icon: Compass },
+    { to: "/inventories/suppliers/report", label: "nav.supplierReport", icon: ChartColumn },
   ],
 };
 
+// Inventories is a sub-menu (#95).
+//
 // "Restock" is ONE entry (#122): there used to be a Restock that was really the stock list (a
 // leftover of the superseded "pick a warehouse and receive there" design) plus a separate Restock
 // Requests. They were the same job, so Restock is now the request flow itself, and it reads
 // differently depending on who you are: a SELLING team creates requests, a WAREHOUSE team accepts
 // them. The on-hand list survives under the name it actually deserves — "Stock".
-const RESTOCK: MenuItem = { to: "/inbound/restock", label: "nav.restock", icon: ClipboardList };
-// Custom shipments — *Kirim Paket* — the last of Barang Keluar on both sides: right after a warehouse's Transfer Keluar
-// (custom-shipments-sit-in-inventories-after-transfer), after a selling team's order drafts
-// (the-selling-menu-has-barang-masuk-and-barang-keluar). The selling team asks for a parcel that is not an order, the
+const RESTOCK: MenuItem = { to: "/inventories/restock", label: "nav.restock", icon: ClipboardList };
+// Custom shipments — *Kirim Paket* — RIGHT AFTER Transfer, on both sides (owner,
+// custom-shipments-sit-in-inventories-after-transfer): the selling team asks for a parcel that is not an order, the
 // warehouse picks, packs and hands it over (the-selling-team-asks-the-warehouse-ships).
-const CUSTOM_SHIPMENTS: MenuItem = { to: "/outbound/custom-shipments", label: "nav.customShipments", icon: Send };
+const CUSTOM_SHIPMENTS: MenuItem = { to: "/inventories/custom-shipments", label: "nav.customShipments", icon: Send };
 
-// ── A selling team's menu: its THINGS, then IN and OUT ─────────────────────────────────────────────
-//
-// THE SELLING MENU HAS BARANG MASUK AND BARANG KELUAR (owner, the-selling-menu-has-barang-masuk-and-barang-keluar) — the
-// warehouse's shape (the-warehouse-menu-is-three-groups): what the team keeps, then what comes in, then what goes out.
-//
-//   OPERASIONAL   Produk ▸         Produk Saya · Temukan Produk · Bundel
-//                 Pemasok ▸        Pemasok Saya · Temukan Pemasok · Laporan Pemasok
-//                 Toko
-//                 Barang Masuk ▸   Restok · Transfer Stok
-//                 Barang Keluar ▸  Pesanan · Draf Pesanan · Kirim Paket
-//
-// Its Inventaris group (#95) is gone: the restock it asks for and the transfer it opens are the two ways its stock
-// reaches a warehouse — from a supplier, from another warehouse (the-team-opens-the-sender-ships-the-receiver-accepts) —
-// and its orders and the parcel it asks a warehouse to send are the two ways stock leaves.
-const SELLING_INBOUND: MenuGroup = {
-  label: "nav.inbound",
-  icon: ArrowDownToLine,
-  children: [RESTOCK, { to: "/inbound/transfer", label: "nav.warehouseTransfer", icon: ArrowLeftRight }],
-};
-
-const SELLING_OUTBOUND: MenuGroup = {
-  label: "nav.outbound",
-  icon: ArrowUpFromLine,
-  children: [ORDERS, ORDER_DRAFTS, CUSTOM_SHIPMENTS],
-};
-
-// ── A warehouse's menu: FOUR GROUPS ────────────────────────────────────────────────────────────────
-//
-// THE WAREHOUSE MENU IS THREE GROUPS (owner, the-warehouse-menu-is-three-groups — it folded the Inventaris section of
-// the-warehouse-menu-parts-things-from-work into a group, *"kepanjangan"*): its things, what arrives, what leaves — and a
-// fourth since, the count and what it finds (opname-and-found-stock-are-adjustment-and-audit):
-//
-//   OPERASIONAL   Inventaris ▸           Produk · Batch · Rak
-//                 Barang Masuk ▸         Restok · Retur · Transfer Masuk
-//                 Barang Keluar ▸        Pesanan · Transfer Keluar · Kirim Paket
-//                 Penyesuaian & Audit ▸  Stok Opname · Stok Ditemukan
-//
-// ⚠ The warehouse's ORDER QUEUE was briefly a child of Inventories, as "Picking", and that was wrong on both counts
-// (owner): the screen is a list of ORDERS, so it says Orders, and orders are not a kind of inventory. It is a kind of
-// OUTBOUND — goods leaving the building — so Barang Keluar is where it is now, and it leads that group.
-//
-// THE PATH FOLLOWS THE GROUP (owner, a-route-follows-its-menu-group), on both team types: Barang Masuk's lines are under
-// /inbound, Barang Keluar's under /outbound, Penyesuaian & Audit's under /adjustment, Inventaris's under /inventories —
-// and, with no exception (an-order-and-a-warehouses-product-follow-their-group-too), the orders under /outbound and a
-// warehouse's Produk under /inventories. A selling team's Produk group is its own path, /products, as Pemasok's is
-// /suppliers.
-
-// A WAREHOUSE'S PRODUK — the catalogue it holds, read for its stock (the warehouse view of ProductsPage); a line of its
-// Inventaris, so under that group's path, beside a product's own page (/inventories/products/:id).
-const WAREHOUSE_PRODUCTS: MenuItem = { to: "/inventories/products", label: "nav.products", icon: Package };
+// A WAREHOUSE'S PRODUK — the catalogue it holds, read for its stock (the warehouse view of ProductsPage). It CLAIMS a
+// product's own page, /inventories/products/:id (`alsoMatches`), which a row of it opens.
+const WAREHOUSE_PRODUCTS: MenuItem = { ...PRODUCTS, alsoMatches: ["/inventories/products"] };
 
 // Racks are the WAREHOUSE's own registry of its shelves (#129). It IS the placement list
 // (the-racks-page-is-the-placement-list): a selling team never reads a rack, so it has no placement screen at all.
@@ -412,59 +377,59 @@ const RACKS: MenuItem = { to: "/inventories/racks", label: "nav.racks", icon: Gr
 // Batches — the deliveries of stock as cost layers (#209), a warehouse's own view of its inventory.
 const BATCHES: MenuItem = { to: "/inventories/batches", label: "nav.batches", icon: Layers };
 // Opname — a physical stock count reconciled against the system (stock-take). A warehouse's own job.
-const OPNAME: MenuItem = { to: "/adjustment/opname/sessions", label: "nav.opname", icon: ClipboardCheck };
+const OPNAME: MenuItem = { to: "/inventories/opname/sessions", label: "nav.opname", icon: ClipboardCheck };
 // Returns — a restock's mirror image (#163), goods arriving to be counted, placed, and partly written off.
-const RETURNS: MenuItem = { to: "/inbound/returns", label: "nav.returns", icon: Undo2 };
+const RETURNS: MenuItem = { to: "/inventories/returns", label: "nav.returns", icon: Undo2 };
 
 // Found Stock — the found requests a found at the shelf waits in (an-adjust-found-waits-for-the-owner-or-admin). Exported
 // for the sidebar, whose count rides this item.
-export const FOUND_STOCK: MenuItem = { to: "/adjustment/found-stock", label: "nav.foundStock", icon: PackageSearch };
+export const FOUND_STOCK: MenuItem = { to: "/inventories/found-stock", label: "nav.foundStock", icon: PackageSearch };
 
-// A WAREHOUSE'S TWO TRANSFER LINES (owner, a-warehouses-incoming-transfers-are-their-own-line): the transfers leaving it —
-// *Transfer Keluar*, to pick and send — and those coming to it — *Transfer Masuk*, to sign for and count. One page, its
-// direction set by the line (WarehouseTransferWarehousePage). Each is under its group's path
-// (a-route-follows-its-menu-group), and so is every transfer's own page and accept page — so the prefix alone lights the
-// right line, a transfer coming here and its accept page Transfer Masuk.
-export const TRANSFER_OUT: MenuItem = { to: "/outbound/transfer", label: "nav.transferOut", icon: ArrowLeftRight };
-export const TRANSFER_IN: MenuItem = { to: "/inbound/transfer", label: "nav.transferIn", icon: ArrowLeftRight };
+// A WAREHOUSE'S TRANSFERS ARE ONE LINE, ITS TWO DIRECTIONS TABS (owner, the-warehouses-transfers-are-one-line-with-two-tabs):
+// *Transfer Stok* opens the transfers leaving it — to pick and send — and the page's *Masuk* tab those coming to it — to
+// sign for and count (WarehouseTransferWarehousePage) — both at /inventories/transfer, Masuk with `?direction=incoming`.
+// Every transfer's own page and its accept page are under the line's path, so the longest prefix keeps it lit on every
+// one of them. A selling team's line is the same path: every transfer it opens.
+const TRANSFER: MenuItem = { to: "/inventories/transfer", label: "nav.warehouseTransfer", icon: ArrowLeftRight };
 
-// INVENTARIS — what is in the building: the catalogue it holds, the deliveries as cost layers, the shelves — Batch
-// above Rak (owner).
-const WAREHOUSE_INVENTORIES: MenuGroup = {
-  label: "nav.inventories",
-  icon: Boxes,
-  children: [WAREHOUSE_PRODUCTS, BATCHES, RACKS],
-};
-
-// BARANG MASUK — what arrives: a restock first, a return under it — a return is a restock's mirror image (#163) — and a
-// transfer from another warehouse.
-const WAREHOUSE_INBOUND: MenuGroup = {
-  label: "nav.inbound",
-  icon: ArrowDownToLine,
-  children: [RESTOCK, RETURNS, TRANSFER_IN],
-};
-
-// BARANG KELUAR — what leaves: the orders first — the crew's day — a transfer to another warehouse, and *Kirim Paket*
-// right after it (custom-shipments-sit-in-inventories-after-transfer — after the transfer still, now in this group).
-const WAREHOUSE_OUTBOUND: MenuGroup = {
-  label: "nav.outbound",
-  icon: ArrowUpFromLine,
-  children: [WAREHOUSE_ORDERS, TRANSFER_OUT, CUSTOM_SHIPMENTS],
-};
-
-// PENYESUAIAN & AUDIT — the count and what it finds (owner, opname-and-found-stock-are-adjustment-and-audit): a count
-// corrects the stock both ways, so it is neither in nor out, and Found Stock sits right after it
-// (found-stock-sits-after-stock-opname-with-its-count). Found Stock is the Owner's and Admin's to decide and Staff's to
-// report (the-reporter-may-withdraw-their-found); the admin team's monitor reads it as the warehouse Owner. Its count of
-// the waiting requests is the sidebar's (Sidebar.tsx), for the deciders only — on the group's line while shut.
+// ── THE MENU IS BACK TO INVENTARIS AND PESANAN (owner, the-menu-is-back-to-inventaris-and-pesanan) ───────────────
 //
-// A role that may not see Found Stock gets Stok Opname as a line — a group of one is a heading over a single link.
-function warehouseAdjustment(role: Role | undefined): MenuEntry {
-  if (!canReportFound(role)) {
-    return OPNAME;
+// The menu as it was before Barang Masuk and Barang Keluar, which it had from 2026-12-04 to 12-11:
+//
+//   a warehouse   Produk · Pesanan · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Retur · Batch · Rak ·
+//                                                 Stok Opname · Stok Ditemukan
+//   a selling     Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf
+//
+// THE PATHS WENT BACK TOO (owner, the-routes-are-back-under-inventories): every Inventaris line is under /inventories, the
+// orders /orders, /order-drafts and /warehouse-orders, a warehouse's Produk /products — as on 2026-12-02. The addresses
+// of 12-05 … 12-11 (/inbound, /outbound, /adjustment, /suppliers) redirect here (router.tsx).
+//
+// The group is BUILT PER TEAM TYPE rather than being a fixed const, because the children are not
+// common to both: Returns, Batches, Racks, Opname and Found Stock are a warehouse's own, and a warehouse's Transfer Stok
+// opens its own queue. Only Restock and Kirim Paket are shared.
+//
+// ⚠ The warehouse's ORDER QUEUE is NOT in here. It was briefly, as "Picking", and that was wrong on
+// both counts (owner): the screen is a list of ORDERS, so it says Orders, and orders are not a kind
+// of inventory — they are the work that consumes it. It is a TOP-LEVEL item, see menuSectionsFor below.
+function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
+  if (teamType !== TeamType.WAREHOUSE) {
+    return { label: "nav.inventories", icon: Boxes, children: [RESTOCK, TRANSFER, CUSTOM_SHIPMENTS] };
   }
 
-  return { label: "nav.adjustmentAudit", icon: ClipboardCheck, children: [OPNAME, FOUND_STOCK] };
+  // Kirim Paket right after Transfer (custom-shipments-sit-in-inventories-after-transfer); Returns under it — a
+  // restock's mirror image, a warehouse's own; then the deliveries as cost layers and the shelves — Batch above Rak
+  // (owner); then the count.
+  const children: MenuItem[] = [RESTOCK, TRANSFER, CUSTOM_SHIPMENTS, RETURNS, BATCHES, RACKS, OPNAME];
+
+  // FOUND STOCK sits right after the stock count (owner, `found-stock-sits-after-stock-opname-with-its-count`): the
+  // Owner and Admin decide there, Staff read and withdraw their own reports (the-reporter-may-withdraw-their-found). The
+  // admin team's monitor reads it as it reads Stock Opname — its screen role is the warehouse Owner. Its count of the
+  // waiting requests is the sidebar's (Sidebar.tsx), for the deciders only — on the group's line while shut.
+  if (canReportFound(role)) {
+    children.push(FOUND_STOCK);
+  }
+
+  return { label: "nav.inventories", icon: Boxes, children };
 }
 
 // THE MENU IS IN SECTIONS (owner, `the-sidebar-is-in-sections`) — the team's work, its money, its people — each
@@ -514,21 +479,30 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     operations.push(INVENTORY);
   }
 
-  // A warehouse team's Products is a child of its Inventaris; a selling team gets the Products sub-menu — My
+  // A warehouse team gets a flat Products list; a selling team gets the Products sub-menu — My
   // Product + Discover Product (#106). Root/admin teams have no products of their own.
-  //
-  // A WAREHOUSE'S OPERATIONS ARE FOUR GROUPS (the-warehouse-menu-is-three-groups,
-  // opname-and-found-stock-are-adjustment-and-audit, drawn above WAREHOUSE_INVENTORIES): its things, what arrives, what
-  // leaves, and the count with what it finds.
   if (teamType === TeamType.WAREHOUSE) {
-    operations.push(WAREHOUSE_INVENTORIES, WAREHOUSE_INBOUND, WAREHOUSE_OUTBOUND, warehouseAdjustment(role));
+    operations.push(WAREHOUSE_PRODUCTS);
+    // Orders sits HIGH and TOP-LEVEL for a warehouse, because it is the day's work rather than a
+    // reference screen: the crew opens it first and returns to it after every order. Below Products
+    // so the catalogue still reads as the subject and the orders as what is happening to it.
+    operations.push(WAREHOUSE_ORDERS);
+    // Inventories — restock, transfers, returns, batches, racks, opname (#95) — closes the warehouse's operations.
+    operations.push(inventoriesFor(teamType, role));
   }
-  // A SELLING TEAM'S OPERATIONS ARE ITS THINGS, THEN IN AND OUT (the-selling-menu-has-barang-masuk-and-barang-keluar, drawn
-  // above SELLING_INBOUND): Products, Suppliers — a selling team's alone, a warehouse does not own the suppliers a selling
-  // team orders from (#212) — and Shops (#66), then Barang Masuk and Barang Keluar, its orders (#68) leading the latter.
   if (teamType === TeamType.SELLING) {
-    operations.push(PRODUCTS_GROUP, SUPPLIERS_GROUP, SHOPS);
-    operations.push(SELLING_INBOUND, SELLING_OUTBOUND);
+    operations.push(PRODUCTS_GROUP);
+    // Inventories sits DIRECTLY under Products for a selling team, because for that team the two are
+    // one subject read in one sitting: the product list shows the stock behind each row (ready,
+    // ongoing, oldest batch), and every answer to "why is this empty" — the restock, the transfer,
+    // the supplier — is in this menu.
+    operations.push(inventoriesFor(teamType, role));
+    // Suppliers right under it — who the restocks in Inventories come from. A selling team's alone: a warehouse
+    // does not own the suppliers a selling team orders from (#212).
+    operations.push(SUPPLIERS_GROUP);
+    // Shops and orders are SELLING-team concepts (#66/#68). Orders is a group with its drafts.
+    operations.push(SHOPS);
+    operations.push(ORDERS_GROUP);
 
     // ⚠ NO Revenue, Profit or Statement item for a selling team any more. All three were made
     // ENTIRELY of `revenue_service`'s expected margin, and that service has been removed with its

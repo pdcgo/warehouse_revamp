@@ -209,7 +209,7 @@ test.beforeAll(async () => {
 // ── the WHEN ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function openTransfer(page: Page, transfer: string) {
-  await page.goto(`/inbound/transfer/${transfer}`);
+  await page.goto(`/inventories/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
   await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
   await expect(page.getByTestId("transfer-detail-status")).toHaveText("Accepted");

@@ -12,7 +12,7 @@ import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Timeline",
+  title: "Pages/Selling/Orders/Detail/Timeline",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -57,7 +57,7 @@ export const Timeline: Story = {
  * happened — while the page stays silent about who took it. Inventing a name there would be worse
  * than the gap, and hiding the step would be worse still.
  */
-const AtBackfilled = Routed("/outbound/orders/108");
+const AtBackfilled = Routed("/orders/108");
 
 export const UnrecordedActor: Story = {
   name: "Unrecorded actor",
@@ -83,7 +83,7 @@ export const UnrecordedActor: Story = {
  * THE TIMELINE IS THE STATUS ROWS. A note row is not a step — it is in Catatan, and only there — while a STATUS row's
  * own reason (102 went back to pending because Rak A was empty) stays under the step it explains.
  */
-const AtHandedBack = Routed(`/outbound/orders/${HANDED_BACK.id}`);
+const AtHandedBack = Routed(`/orders/${HANDED_BACK.id}`);
 
 export const TheTimelineKeepsStatusRowsOnly: Story = {
   name: "Status rows only",
@@ -123,7 +123,7 @@ export const WarehouseTimelineKeepsStatusRowsOnly: Story = {
 // 101 forced to packed by Budi (62) — its history line reads *Dikemas · dipaksa, tanpa scan · oleh <who>*, on both
 // ends' order pages. The mark rides the timeline row (`forced`), as OrderDetail serves it.
 const FORCER = users.find((u) => u.id === 62n)!;
-const AtForced = Routed("/outbound/orders/101");
+const AtForced = Routed("/orders/101");
 
 /** THE SELLER'S ORDER PAGE: the forced packed step says so, with who. */
 export const AForcedPackReadsForced: Story = {

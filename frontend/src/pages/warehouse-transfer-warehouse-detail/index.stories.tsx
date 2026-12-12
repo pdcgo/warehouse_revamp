@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Text } from "@chakra-ui/react";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, marker, markerWithSearch, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -12,27 +11,17 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 
 // ⚠ PROTOTYPE for implementation_analysis — the warehouse transfer decisions
 // (docs/business/inventory/warehouse_transfer_decision.md). One transfer as a WAREHOUSE reads it: Gudang Pusat (11) is
-// A for 601–607, Gudang Cabang (14) is their B. Each story opens the transfer under /outbound — A's side — and the page
-// moves itself to /inbound for B (a-route-follows-its-menu-group); the inbound route says so (`detail-on-inbound`).
+// A for 601–607, Gudang Cabang (14) is their B. Each story opens the transfer at /inventories/transfer/:id — the one
+// path of a transfer, whichever side reads it (the-routes-are-back-under-inventories).
 
 function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/outbound/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
-      {
-        path: "/inbound/transfer/:transferId",
-        element: (
-          <>
-            <WarehouseTransferWarehouseDetailPage />
-            <Text data-testid="detail-on-inbound" srOnly />
-          </>
-        ),
-      },
-      marker("/outbound/transfer", "at-transfer-list"),
-      marker("/inbound/transfer", "at-transfer-list"),
-      marker("/inbound/transfer/:transferId/accept", "at-transfer-accept"),
+      { path: "/inventories/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
+      markerWithSearch("/inventories/transfer", "at-transfer-list"),
+      marker("/inventories/transfer/:transferId/accept", "at-transfer-accept"),
     ],
-    `/outbound/transfer/${id}`,
+    `/inventories/transfer/${id}`,
   );
 }
 
@@ -42,7 +31,7 @@ const At604 = routedAt(604n);
 const At605 = routedAt(605n);
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Transfers/Detail",
+  title: "Pages/Warehouse/Inventories/Transfers/Detail",
   component: At601,
   parameters: { signedIn: true, dataRouter: true, layout: "padded" },
   beforeEach: () => {
@@ -128,8 +117,7 @@ export const ReceiverOpensTheLabelPhoto: Story = {
   },
 };
 
-// B's view of a box at its door: Accept opens the count. Opened under /outbound, the page has moved itself to B's side's
-// path, /inbound (a-route-follows-its-menu-group) — so the menu lights Transfer Masuk on it.
+// B's view of a box at its door: Accept opens the count.
 export const ReceiverAccepts: Story = {
   render: () => <At604 />,
   beforeEach: () => {
@@ -139,9 +127,26 @@ export const ReceiverAccepts: Story = {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByTestId("transfer-detail-side")).toHaveTextContent(/incoming/i);
-    await expect(canvas.getByTestId("detail-on-inbound")).toBeInTheDocument();
     await userEvent.click(canvas.getByTestId("transfer-action-accept-604"));
     await canvas.findByTestId("at-transfer-accept");
+  },
+};
+
+// BACK GOES TO ITS TAB (the-warehouses-transfers-are-one-line-with-two-tabs) — B's Back lands on Masuk,
+// `?direction=incoming`; A's on Keluar, the list's own path.
+export const BackGoesToItsTab: Story = {
+  name: "Back goes to its tab",
+  render: () => <At604 />,
+  beforeEach: () => {
+    asTeam(14n)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findByTestId("transfer-detail-side")).toHaveTextContent(/incoming/i);
+    await userEvent.click(canvas.getAllByTestId("transfer-detail-back")[0]!);
+    await canvas.findByTestId("at-transfer-list");
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?direction=incoming");
   },
 };
 

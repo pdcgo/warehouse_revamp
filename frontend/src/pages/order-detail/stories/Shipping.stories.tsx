@@ -12,7 +12,7 @@ import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Shipping",
+  title: "Pages/Selling/Orders/Detail/Shipping",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -49,7 +49,7 @@ export const NoBuyersUsernameShowsNothing: Story = {
  * Pengiriman draws no return leg and Info no return resi. 108 is the fixture that once carried an
  * invented return, so it is the one that would show it if it came back.
  */
-const AtOnceReturned = Routed("/outbound/orders/108");
+const AtOnceReturned = Routed("/orders/108");
 
 export const OnlyTheOrderLegIsShown: Story = {
   name: "Order leg only",

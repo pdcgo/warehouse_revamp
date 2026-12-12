@@ -10,7 +10,7 @@ import { CANCELLED, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Detail/Money",
+  title: "Pages/Selling/Orders/Detail/Money",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -88,7 +88,7 @@ export const SettlementLedger: Story = {
 };
 
 // 107 is CANCELLED and has no settlement account in the stub — the "never settled" case.
-const AtCancelledOrder = Routed(`/outbound/orders/${CANCELLED.id}`);
+const AtCancelledOrder = Routed(`/orders/${CANCELLED.id}`);
 
 /**
  * ⚠ NEVER SETTLED IS NOT SETTLED TO ZERO.

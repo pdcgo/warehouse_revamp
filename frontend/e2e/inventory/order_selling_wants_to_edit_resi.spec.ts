@@ -56,7 +56,7 @@ import { API_URL } from "../env";
 //   Info tab, `order-detail-resi`) shows the NEW number, not the old one.
 // - `receipt scan finds order by new resi` — Orders › Kemas Pesanan (the crew's door since #182): the OLD number finds
 //   nothing any more ("none"), the NEW one finds the order — pending, so the station shows it with its status and Buka —
-//   and Buka opens the order's own page (/outbound/warehouse-orders/<id>).
+//   and Buka opens the order's own page (/warehouse-orders/<id>).
 // - `warehouse prints new label` — the crew's print page for the order: its preview draws ONE paper (the new 1-page
 //   Shopee label, not the old 2-page Lazada one); Print: ONE recording OrderLabels, the order included, ONE browser print
 //   of one paper and no PDF opened — and the file that print recorded is the NEW label: its page count is the new file's.
@@ -210,7 +210,7 @@ async function orderOf(page: Page, orderId: string, teamId = ground.team): Promi
 
 // The order's page, its references drawn.
 async function openOrder(page: Page, orderId: string) {
-  await page.goto(`/outbound/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("order-reference-receipt")).toBeVisible();
 }
@@ -450,7 +450,7 @@ test.describe("selling:owner wants to fix an order's resi (status: pending · ne
     const wh = await crewPage(browser);
     try {
       await test.step("then: warehouse sees new resi", async () => {
-        await wh.goto(`/outbound/warehouse-orders?q=${refOf(slot)}`);
+        await wh.goto(`/warehouse-orders?q=${refOf(slot)}`);
         await expect(wh.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
         const row = wh.getByTestId(`pick-queue-row-${orderId}`);
         await expect.soft(row).toBeVisible({ timeout: 15_000 });
@@ -458,7 +458,7 @@ test.describe("selling:owner wants to fix an order's resi (status: pending · ne
         expect.soft((await orderOf(wh, orderId, ground.warehouse)).receiptCode, "the order as the warehouse reads it").toBe(now);
         // …and the warehouse's own order page: its Info tab shows the resi since #103
         // (the-tracking-link-prototype-is-accepted) — the NEW number, the old one gone.
-        await wh.goto(`/outbound/orders/${orderId}`);
+        await wh.goto(`/orders/${orderId}`);
         await expect(wh.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
         const resi = wh.getByTestId("order-detail-resi");
         await expect.soft(resi).toContainText(now);
@@ -467,7 +467,7 @@ test.describe("selling:owner wants to fix an order's resi (status: pending · ne
 
       await test.step("then: receipt scan finds order by new resi", async () => {
         // The crew writes, so its door is Kemas Pesanan — the pick station (#182), in Scan Label's place.
-        await wh.goto("/outbound/warehouse-orders");
+        await wh.goto("/warehouse-orders");
         await expect(wh.getByTestId("warehouse-orders-scan-label")).toHaveCount(0);
         await wh.getByTestId("warehouse-orders-pick-station").click();
         const label = wh.getByTestId("pick-station-label");
@@ -477,7 +477,7 @@ test.describe("selling:owner wants to fix an order's resi (status: pending · ne
         await label.fill(was);
         await label.press("Enter");
         await expect.soft(wh.getByTestId("pick-station-result")).toHaveAttribute("data-state", "none");
-        await expect.soft(wh).toHaveURL(/\/outbound\/warehouse-orders$/);
+        await expect.soft(wh).toHaveURL(/\/warehouse-orders$/);
 
         // The new one finds it: pending, so the station shows it with its status — and its Buka opens the order.
         await label.fill(now);
@@ -487,7 +487,7 @@ test.describe("selling:owner wants to fix an order's resi (status: pending · ne
         await expect.soft(found).toContainText(refOf(slot));
         await expect.soft(found.getByTestId("order-status-1")).toBeVisible();
         await wh.getByTestId("pick-station-elsewhere-open").click();
-        await expect(wh).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}$`), { timeout: 15_000 });
+        await expect(wh).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`), { timeout: 15_000 });
         await expect.soft(wh.getByTestId("order-status-1").first()).toBeVisible();
       });
     } finally {
@@ -531,7 +531,7 @@ test.describe("selling:owner wants to fix an order's resi (status: processed · 
         wh.on("request", (req) => {
           if (req.url().endsWith(`${RPC}/OrderLabels`)) asked.push(JSON.parse(req.postData() ?? "{}"));
         });
-        await wh.goto(`/outbound/warehouse-orders/print?ids=${orderId}`);
+        await wh.goto(`/warehouse-orders/print?ids=${orderId}`);
         await expect(wh.getByTestId(`print-receipts-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
         // The preview draws the label it reads — ONE paper: the new 1-page Shopee file, not the 2-page Lazada one.
         await expect.soft(wh.getByTestId(`print-receipts-paper-${orderId}-1`)).toBeVisible({ timeout: 30_000 });

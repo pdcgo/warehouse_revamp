@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Badge, HStack, Span, Stack, Text } from "@chakra-ui/react";
 
@@ -8,6 +9,21 @@ const SOON_DAYS = 30;
 
 // The band as a badge's palette — the same three the words are coloured by.
 const BADGE_PALETTE = { past: "error", soon: "warning", later: "gray" } as const;
+
+/** How long is left, in words — *20 hari lagi*, *hari ini*, *lewat 3 hari* — for a place that draws no span (a tooltip). */
+export function expiryLeftWords(t: TFunction, unix: bigint): string {
+  const days = daysUntilUnix(unix);
+  return days < 0
+    ? t("batches.expiry.ago", { count: -days })
+    : days === 0
+      ? t("batches.expiry.today")
+      : t("batches.expiry.left", { count: days });
+}
+
+/** How near an expiry is, by its band's name — past, soon (within the 30-day window) or later. */
+export function expiryBand(unix: bigint): "past" | "soon" | "later" {
+  return band(daysUntilUnix(unix)).key;
+}
 
 /** How near an expiry is: past, within the soon window, or later. */
 function band(days: number): { color: string; key: "past" | "soon" | "later" } {
@@ -95,14 +111,8 @@ export function ExpiryCell({
  */
 export function ExpiryLeft({ unix, asBadge = false, testId }: { unix: bigint; asBadge?: boolean; testId?: string }) {
   const { t } = useTranslation();
-  const days = daysUntilUnix(unix);
-  const { color, key } = band(days);
-  const left =
-    days < 0
-      ? t("batches.expiry.ago", { count: -days })
-      : days === 0
-        ? t("batches.expiry.today")
-        : t("batches.expiry.left", { count: days });
+  const { color, key } = band(daysUntilUnix(unix));
+  const left = expiryLeftWords(t, unix);
 
   // AS A BADGE (the-expiry-left-is-a-badge) — a status, so its colour is the band's ROLE: red past, amber soon, grey later.
   if (asBadge) {

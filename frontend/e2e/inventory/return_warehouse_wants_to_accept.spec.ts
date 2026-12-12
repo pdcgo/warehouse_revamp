@@ -16,7 +16,7 @@ import { API_URL } from "../env";
 //     (a-short-return-is-missing-at-the-door, a-broken-returned-unit-is-thrown-away-at-the-door,
 //     a-return-door-row-carries-an-optional-note);
 //   · the batch the return minted names its order — *Return · order #<id>* on the return warehouse's Batch list and on
-//     the batch's page — and opens that order's warehouse page, /outbound/warehouse-orders/<id>, where the return was accepted
+//     the batch's page — and opens that order's warehouse page, /warehouse-orders/<id>, where the return was accepted
 //     (a-returns-batch-opens-its-order, docs/technical/frontend/batches_decision.md; backlog #62).
 //
 // A SELLING TEAM AND TWO WAREHOUSES OF ITS OWN, named to sort after orders.spec.ts and statement_wants_to_read_day_by_day.spec.ts (they assert an
@@ -195,10 +195,10 @@ test("Wrong warehouse: the shipping warehouse is told where the parcel goes, and
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.shipWarehouse);
 
-  // The OLD address (/outbound/warehouse-orders/:id/accept-return) lands on Retur's accept page, its search kept
+  // The OLD address (/warehouse-orders/:id/accept-return) lands on Retur's accept page, its search kept
   // (returns-are-handled-by-retur-not-the-order-list, hfrada's 3a8d1755, #359).
-  await page.goto(`/outbound/warehouse-orders/${state.order}/accept-return?from=old`);
-  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.order}/accept\\?from=old$`));
+  await page.goto(`/warehouse-orders/${state.order}/accept-return?from=old`);
+  await expect(page).toHaveURL(new RegExp(`/inventories/returns/${state.order}/accept\\?from=old$`));
   await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${RETURN_WAREHOUSE_NAME}`);
   await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
 
@@ -217,9 +217,9 @@ test("Accept: 1 broken with a note, 1 missing, the 2 sound back on the return wa
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.returnWarehouse);
 
-  // Retur's accept page (/inbound/returns/:id/accept since hfrada's 3a8d1755) — the line reads Ordered and its pcs mark
+  // Retur's accept page (/inventories/returns/:id/accept since hfrada's 3a8d1755) — the line reads Ordered and its pcs mark
   // (the-return-accept-is-accept-deliverys: *Dipesan [N pcs]*).
-  await page.goto(`/inbound/returns/${state.order}/accept`);
+  await page.goto(`/inventories/returns/${state.order}/accept`);
   const line = page.getByTestId(`return-accept-line-${state.item}`);
   await expect(line).toBeVisible();
   await expect(page.getByTestId(`return-accept-ordered-${state.item}`)).toContainText("Ordered");
@@ -238,9 +238,9 @@ test("Accept: 1 broken with a note, 1 missing, the 2 sound back on the return wa
 
   await page.getByTestId("return-accept-submit").click();
   await page.getByTestId("confirm-action").click();
-  // Opened by its address, the accept goes back to the order's page — since #238 /outbound/warehouse-orders/<id>/detail
+  // Opened by its address, the accept goes back to the order's page — since #238 /warehouse-orders/<id>/detail
   // (warehouse_order_detail_decision.md: Accept Return's way back lands on the order's page).
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.order}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
 
   // THE SOUND UNITS ARE ON THE RACK — 2 of the 4; the broken one thrown away, the missing one never here.
   await page.goto(`/inventories/racks/${state.returnRack}`);
@@ -271,7 +271,7 @@ test("Note: the order's warehouse note names the missing and the broken unit, wi
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.seller);
 
-  await page.goto(`/outbound/orders/${state.order}`);
+  await page.goto(`/orders/${state.order}`);
   const notes = page.getByTestId("section-notes");
   await expect(notes).toContainText("Missing from the returned parcel: 1 ×");
   await expect(notes).toContainText(`Broken, thrown away: 1 ×`);
@@ -282,7 +282,7 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   page,
 }) => {
   // Parked as an app bug from the #238 merge until #252 (features/inventory/BatchSource.tsx now links the order's own page
-  // /outbound/warehouse-orders/:id/detail — /outbound/warehouse-orders/:id is the pick page).
+  // /warehouse-orders/:id/detail — /warehouse-orders/:id is the pick page).
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.returnWarehouse);
 
@@ -307,7 +307,7 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   await expect(source).toHaveText(`Return · order #${state.order}`);
   await expect(source).toHaveAttribute("data-order-id", state.order);
   await source.click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.order}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 
   // The browser's Back returns to the list it was opened from (the page's own Back button is not this slice's).
@@ -321,6 +321,6 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   await expect(from).toHaveText(`Return · order #${state.order}`);
   await expect(from).toHaveAttribute("data-order-id", state.order);
   await from.click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.order}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 });

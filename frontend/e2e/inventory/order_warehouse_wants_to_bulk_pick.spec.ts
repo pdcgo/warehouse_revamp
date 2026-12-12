@@ -24,7 +24,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   (Pick List) on the Dikonfirmasi tab's bulk bar opens the ticked orders' pick list; Per Produk (first) gives each
 //   product's total and each rack's quantity, Per Pesanan each order's products with the racks ITS take used — 🔄 folded
 //   into ONE pick page (docs/technical/frontend/warehouse_order_pick_decision.md, the-pick-page-takes-any-number-of-orders,
-//   #238): /outbound/warehouse-orders/pick?ids=… (`pick-order-page`), its view switch Produk (`pick-view-product`, first) | Per
+//   #238): /warehouse-orders/pick?ids=… (`pick-order-page`), its view switch Produk (`pick-view-product`, first) | Per
 //   AWB (`pick-view-awb`); a product card `pick-line-<p>` (data-total, its count `pick-scan-line-<p>` *0 / N*, *for N
 //   orders*, a pill per rack `pick-shelf-<p>-<rack>`). The page moves an order only by its box and Mark N Orders Packed
 //   (checked-orders-are-marked-picked) — opening and reading it moves nothing; the old page's *the orders stay
@@ -114,7 +114,7 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
 
   // Orders › Dikonfirmasi, narrowed to the file's orders by their ref stem.
   async function openConfirmedTab(page: Page) {
-    await page.goto(`/outbound/warehouse-orders?step=confirm&q=${STEM}`);
+    await page.goto(`/warehouse-orders?step=confirm&q=${STEM}`);
     await expect(page.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("pick-queue-table")).toBeVisible();
   }
@@ -127,7 +127,7 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
     for (const id of ids) await page.getByTestId(`pick-queue-select-${id}`).click();
     await expect(page.getByTestId("pick-queue-bulk-count")).toContainText(`${ids.length} selected`);
     await page.getByTestId("pick-queue-bulk-pick-list").click();
-    await expect(page).toHaveURL(/\/outbound\/warehouse-orders\/pick\?/);
+    await expect(page).toHaveURL(/\/warehouse-orders\/pick\?/);
     await expect(page.getByTestId("pick-order-page")).toBeVisible({ timeout: 15_000 });
     // The page's one address names exactly the ticked orders.
     const asked = (new URL(page.url()).searchParams.get("ids") ?? "").split(",").filter(Boolean);
@@ -141,7 +141,10 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
   async function expectRacks(page: Page, productId: string, racks: Rack[], what: string) {
     const card = page.getByTestId(`pick-line-${productId}`);
     const prefix = `pick-shelf-${productId}`;
-    await expect.soft(card.locator(`[data-testid^='${prefix}-']`), `${what}: its racks, no more`).toHaveCount(racks.length);
+    // Only the pills: each RackPill's rack name carries `<its id>-name` under the same prefix (hfrada's 85946fe4).
+    await expect
+      .soft(card.locator(`[data-testid^='${prefix}-']:not([data-testid$='-name'])`), `${what}: its racks, no more`)
+      .toHaveCount(racks.length);
     await expect.soft(page.getByTestId(`pick-line-noshelf-${productId}`), `${what}: nothing unrecorded`).toHaveCount(0);
     for (const rack of racks) {
       const cell = page.getByTestId(`${prefix}-${rack.id}`);

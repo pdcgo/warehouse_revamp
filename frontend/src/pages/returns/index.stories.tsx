@@ -28,7 +28,7 @@ import {
 //   States    the empty tab, nothing matching, the pager, a selling team
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Returns/List",
+  title: "Pages/Warehouse/Inventories/Returns/List",
   ...RETURNS_META,
 } satisfies Meta;
 
@@ -118,8 +118,8 @@ export const MobileTerimaOpensTheAcceptPage: Story = {
     const block = await rowOf(canvasElement, 109n);
 
     await userEvent.click(within(block).getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/109/accept"));
-    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inventories/returns/109/accept"));
+    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inventories\/returns$/);
   },
 };
 

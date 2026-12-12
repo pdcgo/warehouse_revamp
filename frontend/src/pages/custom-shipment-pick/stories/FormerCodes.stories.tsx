@@ -13,10 +13,10 @@ import { WAREHOUSE_META, warehouseAt } from "../../../features/customShipment/st
 //
 //   801  sample, Diminta, Gudang Pusat (11) — 3 Beras Pandan Wangi 5kg, its line written as SKU-BERAS-5K (product 74)
 
-const At801 = warehouseAt("/outbound/custom-shipments/801");
+const At801 = warehouseAt("/inventories/custom-shipments/801");
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Custom Shipments/Pick/FormerCodes",
+  title: "Pages/Warehouse/Inventories/Custom Shipments/Pick/FormerCodes",
   component: At801,
   ...WAREHOUSE_META,
 } satisfies Meta;

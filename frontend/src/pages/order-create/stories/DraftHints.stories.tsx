@@ -24,7 +24,7 @@ const LONG =
   "French Press, Espresso dan Tubruk, Kemasan Valve Kedap Udara Gratis Stiker";
 
 const meta = {
-  title: "Pages/Selling/Outbound/Orders/Form/DraftHints",
+  title: "Pages/Selling/Orders/Form/DraftHints",
   component: DraftProductHints,
   args: { items: pushed, source: "shopee-ext" },
 } satisfies Meta<typeof DraftProductHints>;

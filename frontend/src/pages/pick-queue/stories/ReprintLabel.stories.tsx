@@ -16,7 +16,7 @@ import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 // CETAK ULANG LABEL on the WAREHOUSE'S ORDER LIST (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in
 // the-reprint-label-prototype-is-accepted) — live: the badge is the server's `Order.reprint_label`, read by the real list
 // against the stub (.storybook/reprintLabelScenario.ts keeps the two stamps and the server's rule). Gudang Pusat (11) on
-// /outbound/warehouse-orders: 103 (Dikonfirmasi — printed 3 h ago, resi and label replaced 1 h ago) and 105 (Dikemas —
+// /warehouse-orders: 103 (Dikonfirmasi — printed 3 h ago, resi and label replaced 1 h ago) and 105 (Dikemas —
 // printed 5 h ago, label replaced 40 min ago) are marked; 104 (changed BEFORE its print), 101 (changed, never printed) and
 // 110 (printed, never changed) are not.
 //
@@ -37,7 +37,7 @@ const resiOf = (id: bigint) => orders.find((o) => o.id === id)!.receiptCode;
 
 const routes = [
   {
-    path: "/outbound/warehouse-orders",
+    path: "/warehouse-orders",
     element: (
       <>
         <PickQueuePage />
@@ -47,18 +47,18 @@ const routes = [
   },
   // A row's Print Label opens the print page (Pages/Warehouse Order/Print Labels) — mounted for real, so its Print records the
   // print the list reads on the way back.
-  { path: "/outbound/warehouse-orders/print", element: <PrintReceiptsPage /> },
-  marker("/outbound/warehouse-orders/:orderId", "at-pick-order"),
+  { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
+  marker("/warehouse-orders/:orderId", "at-pick-order"),
 ];
 
-const AtAll = routedPage(routes, "/outbound/warehouse-orders?step=all");
-const AtAllFiltered = routedPage(routes, "/outbound/warehouse-orders?step=all&reprint=1");
-const AtPacked = routedPage(routes, "/outbound/warehouse-orders?step=packed");
+const AtAll = routedPage(routes, "/warehouse-orders?step=all");
+const AtAllFiltered = routedPage(routes, "/warehouse-orders?step=all&reprint=1");
+const AtPacked = routedPage(routes, "/warehouse-orders?step=packed");
 
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse/Outbound/Orders/List/ReprintLabel",
+  title: "Pages/Warehouse/Orders/List/ReprintLabel",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {
@@ -267,6 +267,9 @@ export const PrintLabelClearsTheBadge: Story = {
 // THE HANDOVER SCAN KEEPS A MARKED PARCEL BACK (a-parcel-marked-for-reprint-is-not-handed-over): 105 is Dikemas but
 // its label changed after the print — *Reprint the label first*, the wrong sound, no move asked; 111, packed and
 // unmarked, is ready and handed over by the dialog's one button, 105 not with it (the-handover-scan-is-always-a-mass).
+// Each resi goes in as the scanner sends it — one burst of keys and Enter, no pause between keys (`delay: null`): typed
+// at 10 ms a key, every key waited on a timer, which a busy PC stretched until the story ran past the 15 s a story may
+// run (21.5 s); a timed-out play is not stopped, and the next story went red with it (#399).
 export const HandoverRefusesAMarkedParcel: Story = {
   name: "Handover scan refuses a marked parcel",
   play: async ({ canvasElement }) => {
@@ -274,7 +277,7 @@ export const HandoverRefusesAMarkedParcel: Story = {
     await headerAction(canvasElement, "warehouse-orders-handover");
     const dialog = within(await screen.findByTestId("handover-dialog"));
 
-    await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(REPRINT.packed)}{Enter}`, { delay: 10 });
+    await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(REPRINT.packed)}{Enter}`, { delay: null });
     const entry = await dialog.findByTestId(`handover-entry-${resiOf(REPRINT.packed)}`);
     await waitFor(() => expect(entry).toHaveAttribute("data-state", "reprint"));
     await expect(entry).toHaveTextContent("Reprint the label first");
@@ -283,7 +286,7 @@ export const HandoverRefusesAMarkedParcel: Story = {
     );
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
-    await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(111n)}{Enter}`, { delay: 10 });
+    await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(111n)}{Enter}`, { delay: null });
     await waitFor(() => expect(dialog.getByTestId(`handover-entry-${resiOf(111n)}`)).toHaveAttribute("data-state", "ready"));
     await expect(dialog.getByTestId("handover-submit")).toHaveTextContent("Hand Over 1");
     await userEvent.click(dialog.getByTestId("handover-submit"));

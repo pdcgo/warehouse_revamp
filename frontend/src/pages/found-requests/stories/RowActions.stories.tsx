@@ -21,7 +21,7 @@ import { FoundRequestsPage } from "../index";
 const Routed = routedPage(
   [
     {
-      path: "/adjustment/found-stock",
+      path: "/inventories/found-stock",
       element: (
         <>
           <FoundRequestsPage />
@@ -30,11 +30,11 @@ const Routed = routedPage(
       ),
     },
   ],
-  "/adjustment/found-stock",
+  "/inventories/found-stock",
 );
 
 const meta = {
-  title: "Pages/Warehouse/Adjustment & Audit/Found Stock/RowActions",
+  title: "Pages/Warehouse/Inventories/Found Stock/RowActions",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

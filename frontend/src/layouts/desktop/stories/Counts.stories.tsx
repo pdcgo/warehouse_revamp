@@ -46,25 +46,25 @@ export const LiabilityCountsWhatAwaitsConfirmation: Story = {
 
 // THE COUNT ON FOUND STOCK (owner, `found-stock-sits-after-stock-opname-with-its-count`) — the warehouse's found requests
 // waiting for approval. Gudang Pusat has three (foundRequestFixtures.ts: #301, #302, #303). Found Stock sits right after
-// Stok Opname in Penyesuaian & Audit (opname-and-found-stock-are-adjustment-and-audit); shut, that group carries the
-// count, as the accounts group carries Kewajiban's.
+// Stok Opname, the last of Inventaris (the-menu-is-back-to-inventaris-and-pesanan); shut, that group carries the count,
+// as the accounts group carries Kewajiban's.
 export const FoundStockCountsWhatWaits: Story = {
   name: "Found stock waiting",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const groupCount = await canvas.findByTestId("nav-group-count-nav.adjustmentAudit", {}, { timeout: 4000 });
+    const groupCount = await canvas.findByTestId("nav-group-count-nav.inventories", {}, { timeout: 4000 });
     await expect(groupCount).toHaveTextContent("3");
 
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.adjustmentAudit"));
-    await waitFor(() => expect(canvas.getByTestId("nav-count-/adjustment/found-stock")).toBeVisible());
-    await expect(canvas.getByTestId("nav-count-/adjustment/found-stock")).toHaveTextContent("3");
-    await expect(canvas.queryByTestId("nav-group-count-nav.adjustmentAudit")).toBeNull();
+    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inventories"));
+    await waitFor(() => expect(canvas.getByTestId("nav-count-/inventories/found-stock")).toBeVisible());
+    await expect(canvas.getByTestId("nav-count-/inventories/found-stock")).toHaveTextContent("3");
+    await expect(canvas.queryByTestId("nav-group-count-nav.inventories")).toBeNull();
 
-    // Right after Stock Opname.
-    const links = [...canvas.getByTestId("nav-group-nav.adjustmentAudit").querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    await expect(links).toEqual(["/adjustment/opname/sessions", "/adjustment/found-stock"]);
-    await expect(linkTo(canvasElement, "/adjustment/found-stock")).toHaveTextContent("Found Stock");
+    // Right after Stock Opname, the last of the group.
+    const links = [...canvas.getByTestId("nav-group-nav.inventories").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    await expect(links.slice(-2)).toEqual(["/inventories/opname/sessions", "/inventories/found-stock"]);
+    await expect(linkTo(canvasElement, "/inventories/found-stock")).toHaveTextContent("Found Stock");
   },
 };
 
@@ -75,12 +75,12 @@ export const TheFoundCountIsAskedAgainOnNavigation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("nav-group-count-nav.adjustmentAudit", {}, { timeout: 4000 })).toHaveTextContent("3");
+    await expect(await canvas.findByTestId("nav-group-count-nav.inventories", {}, { timeout: 4000 })).toHaveTextContent("3");
 
     foundRequestsNoneWaiting();
     await userEvent.click(canvas.getByRole("link", { name: "Analytic" }));
 
-    await waitFor(() => expect(canvas.queryByTestId("nav-group-count-nav.adjustmentAudit")).toBeNull());
+    await waitFor(() => expect(canvas.queryByTestId("nav-group-count-nav.inventories")).toBeNull());
   },
 };
 
@@ -93,12 +93,12 @@ export const NothingWaitingCarriesNoFoundCount: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.adjustmentAudit"));
+    await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.inventories"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "Found Stock" })).toBeVisible());
     // Kewajiban's count still arrives — so the reads have answered — and Found Stock's never does.
     await canvas.findByTestId("nav-group-count-nav.financialAccounts", {}, { timeout: 4000 });
-    await expect(canvas.queryByTestId("nav-count-/adjustment/found-stock")).toBeNull();
-    await expect(canvas.queryByTestId("nav-group-count-nav.adjustmentAudit")).toBeNull();
+    await expect(canvas.queryByTestId("nav-count-/inventories/found-stock")).toBeNull();
+    await expect(canvas.queryByTestId("nav-group-count-nav.inventories")).toBeNull();
   },
 };
 
@@ -113,11 +113,11 @@ export const StaffSeeFoundStockWithoutACount: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.adjustmentAudit"));
+    await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.inventories"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "Found Stock" })).toBeVisible());
     await new Promise((r) => setTimeout(r, 300));
-    await expect(canvas.queryByTestId("nav-count-/adjustment/found-stock")).toBeNull();
-    await expect(canvas.queryByTestId("nav-group-count-nav.adjustmentAudit")).toBeNull();
+    await expect(canvas.queryByTestId("nav-count-/inventories/found-stock")).toBeNull();
+    await expect(canvas.queryByTestId("nav-group-count-nav.inventories")).toBeNull();
   },
 };
 
@@ -129,6 +129,6 @@ export const ASellingTeamHasNoFoundStock: Story = {
     const canvas = within(canvasElement);
 
     await waitFor(() => expect(canvas.getByRole("link", { name: "Shops" })).toBeInTheDocument());
-    await expect(linkTo(canvasElement, "/adjustment/found-stock")).toBeNull();
+    await expect(linkTo(canvasElement, "/inventories/found-stock")).toBeNull();
   },
 };

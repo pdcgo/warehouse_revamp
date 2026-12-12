@@ -3,8 +3,11 @@ import { expect, screen, userEvent, waitFor } from "storybook/test";
 
 import { accountReportExportScenario } from "../../../../.storybook/financialAccountExportScenario";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
+import { LAST_MONTH } from "../../../components/datetime/DateRangePicker";
 import { GroupType, SortType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { FinancialAccountReportView } from "../../../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
+import { jakartaWindowOf } from "../../../lib/jakartaDay";
+import { bucketSpine } from "../../../lib/period";
 import { BCA_OPS, REPORT_META, loaded, pickAccount } from "./kit";
 
 // ACCOUNT REPORT — the title's row — the screen rules, Export (the view as a file, none while monitoring), and the Periode / Rincian switch. The page's stories are grouped by the part of the screen they are about
@@ -82,8 +85,12 @@ export const ExportsThePeriodeView: Story = {
     await expect(call.groupBy).toBe(GroupType.MONTHLY);
     await expect(call.sortType).toBe(SortType.ASC);
     await expect(call.filters.map((f) => f.f.case)).toEqual(["dateRangeFilter"]);
-    // Every month of the window — the quiet ones too.
-    await expect(call.rows).toBeGreaterThanOrEqual(2);
+    // Every month of the window — the quiet ones too: a row per calendar month the default last month touches, read off
+    // today's calendar. Two on most days, but ONE whenever today's date reaches the previous month's length (the 30th
+    // after a 30-day month, every 31st, 28–31 March — 29–31 in a leap year), where a fixed `>= 2` went red (#396) — the
+    // stub's rows are dated on the real clock when the preview's beforeEach seeds them, so no held clock reaches them here.
+    const lastMonth = jakartaWindowOf(LAST_MONTH);
+    await expect(call.rows).toBe(bucketSpine(lastMonth.from, lastMonth.to, "month").length);
     await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
   },
 };

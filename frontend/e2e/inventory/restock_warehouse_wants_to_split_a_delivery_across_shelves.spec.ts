@@ -74,7 +74,7 @@ test("Accept: a delivery is counted, split across shelves, and its breakage writ
   const [first, second] = seeded.shelves;
 
   await switchToWarehouse(page, g);
-  await page.goto(`/inbound/restock/${seeded.requestId}/accept`);
+  await page.goto(`/inventories/restock/${seeded.requestId}/accept`);
 
   const line = page.getByTestId(`accept-line-${pid}`);
   await expect(line).toBeVisible();
@@ -141,7 +141,7 @@ test("Accept: a delivery is counted, split across shelves, and its breakage writ
   // #207 — once accepted, the warehouse prints the shelf labels for exactly what entered stock.
   // The OLD address — it lands on the labels' one address with this restock on it (the-labels-have-one-address).
   await page.goto(`/inventories/restock/${seeded.requestId}/labels`);
-  await expect(page).toHaveURL(new RegExp(`/inbound/restock/labels\\?ids=${seeded.requestId}$`));
+  await expect(page).toHaveURL(new RegExp(`/inventories/restock/labels\\?ids=${seeded.requestId}$`));
   await expect(page.getByTestId("labels-sheet")).toBeVisible();
 
   // Yang Dicetak lists each label once — the two shelves — with its count (the-print-list-is-each-label-and-its-count).
@@ -157,6 +157,6 @@ test("Accept: a delivery is counted, split across shelves, and its breakage writ
 
   // THERE IS NO STRUK (there-is-no-struk) — the receipt's old address lands on the restock itself.
   await page.goto(`/inventories/restock/${seeded.requestId}/receipt`);
-  await expect(page).toHaveURL(new RegExp(`/inbound/restock/${seeded.requestId}$`));
+  await expect(page).toHaveURL(new RegExp(`/inventories/restock/${seeded.requestId}$`));
   await expect(page.getByTestId("restock-detail-page")).toBeVisible();
 });

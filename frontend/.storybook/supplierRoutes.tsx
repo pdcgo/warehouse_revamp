@@ -12,9 +12,9 @@ import { SupplierReportPage } from "../src/pages/supplier-report";
 //
 // The static paths (`discover`, `report`) outrank `:supplierId` — React Router ranks by specificity, not by order.
 export const SUPPLIER_ROUTES: RouteObject[] = [
-  { path: "suppliers", element: <SuppliersPage /> },
-  { path: "suppliers/:supplierId", element: <SupplierDetailPage /> },
-  { path: "suppliers/discover", element: <DiscoverSuppliersPage /> },
-  { path: "suppliers/discover/:supplierId", element: <DiscoverSupplierDetailPage /> },
-  { path: "suppliers/report", element: <SupplierReportPage /> },
+  { path: "inventories/suppliers", element: <SuppliersPage /> },
+  { path: "inventories/suppliers/:supplierId", element: <SupplierDetailPage /> },
+  { path: "inventories/suppliers/discover", element: <DiscoverSuppliersPage /> },
+  { path: "inventories/suppliers/discover/:supplierId", element: <DiscoverSupplierDetailPage /> },
+  { path: "inventories/suppliers/report", element: <SupplierReportPage /> },
 ];

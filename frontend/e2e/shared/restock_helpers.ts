@@ -267,7 +267,7 @@ export async function tick(page: Page, productCode: string, ticked = true) {
 
 // A product's Ongoing figure, as the seller's product picker shows it.
 export async function ongoingOf(page: Page, productCode: string) {
-  await page.goto("/inbound/restock/new");
+  await page.goto("/inventories/restock/new");
   await page.getByTestId("restock-pick-products").click();
   await page.getByTestId("product-picker-search").fill(productCode);
   const row = page
@@ -281,7 +281,7 @@ export async function ongoingOf(page: Page, productCode: string) {
 // A row of a warehouse's inbound list, every status shown — searched for `q` (its product code, say) when the warehouse
 // holds more restocks than the first page shows, newest first.
 export async function inboundRow(page: Page, restockId: string, q = "") {
-  await page.goto(`/inbound/restock?status=all${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+  await page.goto(`/inventories/restock?status=all${q ? `&q=${encodeURIComponent(q)}` : ""}`);
   await expect(page.getByTestId("restock-inbound-table").or(page.getByTestId("restock-inbound-empty"))).toBeVisible();
   return page.getByTestId(`restock-row-${restockId}`);
 }
@@ -292,7 +292,7 @@ export async function inboundRow(page: Page, restockId: string, q = "") {
 // ⚠ The warehouse is typed only once the teams have loaded (pickTeam): typed before, the select remounts when they land
 // (a combobox whose collection fills late), drops the code and closes, leaving the option in the DOM but hidden.
 export async function readyAt(page: Page, warehouseCode: string, productCode: string) {
-  await page.goto("/inbound/restock/new");
+  await page.goto("/inventories/restock/new");
   await pickTeam(page, page.getByTestId("restock-warehouse"), warehouseCode);
   await page.getByTestId("restock-pick-products").click();
   await page.getByTestId("product-picker-search").fill(productCode);

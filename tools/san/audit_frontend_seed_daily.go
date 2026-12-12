@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -10,6 +13,8 @@ import (
 	appv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1/appv1connect"
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
+	documentv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/document/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/document/v1/documentv1connect"
 	expensev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1/expensev1connect"
 	financial_accountv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
@@ -21,6 +26,8 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1/sellingv1connect"
 	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1/settlementv1connect"
+	teamv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 )
 
 // THE SEED'S DAILY GROUND (backlog #126, P4) — what the main lists and the other daily screens need to draw real rows,
@@ -36,8 +43,11 @@ import (
 //	            there, and no order takes product 54 (rack J's only line)
 //	batch       the newest batch's id, read back (BatchList) — a batch's page
 //	mcp app     the built-in Agen AI (MCP) app's id, read back (AppList, by its key `mcp`, as the selling team sees
-//	            it) — Aplikasi and the app's own page (#387). app_service's migration 00003 makes it; the seed makes
-//	            no app, so Aplikasi lists that one row (AppList answers every row in one read)
+//	            it) — Aplikasi and the app's own page (#387). app_service's migration 00003 makes it
+//	upload app  one uploaded (download) app shown to the warehouse and selling teams, with auditAppVersions versions
+//	            — each file uploaded as Root's APP_FILE (RequestUpload → PUT → ConfirmUpload), then AppVersionCreate
+//	            — the download page of an app (#392: its newest version with Unduh, the history). Aplikasi lists two
+//	            rows with it (AppList answers every row in one read)
 //
 // Its events settle before the template's API stops: the ledger's entries (the courier charges and each order's
 // warehouse fee), one settlement account per order and the first account's log, and the selling team's notifications
@@ -85,6 +95,10 @@ type auditDailyIDs struct {
 	Batch         uint64   `json:"batch"`
 	// MCPApp is the built-in MCP app's id (mcpApp) — the app-detail screen's address.
 	MCPApp uint64 `json:"mcp_app"`
+	// UploadApp is the uploaded app's id (uploadApp, AppCreate's answer) — the app-detail-upload screen's address.
+	UploadApp uint64 `json:"upload_app"`
+	// AppVersions is how many versions the uploaded app holds.
+	AppVersions int `json:"app_versions"`
 }
 
 // auditDailyClients are the clients the daily ground calls, as root (the drafts are the seller's own — drafts()).
@@ -97,6 +111,7 @@ type auditDailyClients struct {
 	settlement   settlementv1connect.SettlementServiceClient
 	notification notificationv1connect.NotificationServiceClient
 	app          appv1connect.AppServiceClient
+	document     documentv1connect.DocumentServiceClient
 }
 
 func (s *auditSeeder) daily() auditDailyClients {
@@ -112,6 +127,7 @@ func (s *auditSeeder) daily() auditDailyClients {
 		settlement:   settlementv1connect.NewSettlementServiceClient(h, s.api, opts),
 		notification: notificationv1connect.NewNotificationServiceClient(h, s.api, opts),
 		app:          appv1connect.NewAppServiceClient(h, s.api, opts),
+		document:     documentv1connect.NewDocumentServiceClient(h, s.api, opts),
 	}
 }
 
@@ -162,6 +178,11 @@ func (s *auditSeeder) seedDaily(ctx context.Context, ids *auditSeedIDs) error {
 	d.Batch = batches.Msg.GetIds()[0]
 
 	d.MCPApp, err = s.mcpApp(ctx, c, ids)
+	if err != nil {
+		return err
+	}
+
+	err = s.uploadApp(ctx, c, d)
 	if err != nil {
 		return err
 	}
@@ -379,6 +400,109 @@ func (s *auditSeeder) mcpApp(ctx context.Context, c auditDailyClients, ids *audi
 
 // auditMCPAppKey is the built-in MCP app's key (app_service_models.AppKeyMCP).
 const auditMCPAppKey = "mcp"
+
+// The uploaded app (#392): its name, and its versions oldest first — the last is the newest, Versi Terbaru's.
+const (
+	auditAppName      = "Audit Ekstensi Gudang"
+	auditAppFileBytes = 48 << 10
+)
+
+var auditAppVersions = []string{"1.0.0", "1.1.0"}
+
+// uploadApp publishes one DOWNLOAD app as Root would on Aplikasi (root-publishes-apps-and-the-teams-download-them):
+// AppCreate (shown to the warehouse and selling teams, a Cara pakai guide, no icon), then each of auditAppVersions —
+// its file uploaded as the root team's APP_FILE, then AppVersionCreate naming it. The id is AppCreate's own answer.
+// The files land in the template API's document store only; the page's reads (AppGet, AppVersionList) never open
+// them — Unduh asks a link on the click, which the audit does not make.
+func (s *auditSeeder) uploadApp(ctx context.Context, c auditDailyClients, d *auditDailyIDs) error {
+	created, err := c.app.AppCreate(ctx, connect.NewRequest(&appv1.AppCreateRequest{
+		Name:        auditAppName,
+		Description: "Ekstensi Chrome untuk menarik pesanan dari toko ke gudang.",
+		ShowTo:      []teamv1.TeamType{teamv1.TeamType_TEAM_TYPE_WAREHOUSE, teamv1.TeamType_TEAM_TYPE_SELLING},
+		Usage: "## Cara pasang\n\n1. Unduh versi terbaru.\n2. Buka `chrome://extensions`, nyalakan *Developer mode*.\n" +
+			"3. Pilih **Load unpacked** dan arahkan ke folder hasil ekstrak.\n",
+	}))
+	if err != nil {
+		return fmt.Errorf("AppCreate: %w", err)
+	}
+
+	s.calls++
+	d.UploadApp = created.Msg.GetApp().GetId()
+
+	for _, version := range auditAppVersions {
+		document, err := s.uploadAppFile(ctx, c, fmt.Sprintf("audit-ekstensi-%s.zip", version))
+		if err != nil {
+			return err
+		}
+
+		_, err = c.app.AppVersionCreate(ctx, connect.NewRequest(&appv1.AppVersionCreateRequest{
+			AppId:      d.UploadApp,
+			Version:    version,
+			Note:       fmt.Sprintf("audit versi %s", version),
+			DocumentId: document,
+		}))
+		if err != nil {
+			return fmt.Errorf("AppVersionCreate %s: %w", version, err)
+		}
+
+		s.calls++
+		d.AppVersions++
+	}
+
+	return nil
+}
+
+// uploadAppFile stores one app file as the root team's APP_FILE — RequestUpload → PUT → ConfirmUpload, the two-phase
+// upload Aplikasi's Unggah Versi runs — and returns the document's id. Two API calls; the PUT goes to the document
+// store, not counted.
+func (s *auditSeeder) uploadAppFile(ctx context.Context, c auditDailyClients, filename string) (string, error) {
+	content := bytes.Repeat([]byte(filename+"\n"), auditAppFileBytes/(len(filename)+1))
+
+	upload, err := c.document.RequestUpload(ctx, connect.NewRequest(&documentv1.RequestUploadRequest{
+		TeamId:       san_auth.RootTeamID, // the one team an app file is uploaded to
+		ResourceType: documentv1.DocumentResourceType_DOCUMENT_RESOURCE_TYPE_APP_FILE,
+		ContentType:  "application/zip",
+		SizeBytes:    int64(len(content)),
+		Filename:     filename,
+	}))
+	if err != nil {
+		return "", fmt.Errorf("RequestUpload %s: %w", filename, err)
+	}
+
+	s.calls++
+
+	put, err := http.NewRequestWithContext(ctx, upload.Msg.GetMethod(), upload.Msg.GetUploadUrl(), bytes.NewReader(content))
+	if err != nil {
+		return "", err
+	}
+
+	for name, value := range upload.Msg.GetHeaders() {
+		put.Header.Set(name, value)
+	}
+
+	res, err := s.httpClient.Do(put)
+	if err != nil {
+		return "", fmt.Errorf("uploading %s: %w", filename, err)
+	}
+
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close()
+
+	if res.StatusCode/100 != 2 {
+		return "", fmt.Errorf("uploading %s: the store answered %s", filename, res.Status)
+	}
+
+	confirmed, err := c.document.ConfirmUpload(ctx, connect.NewRequest(&documentv1.ConfirmUploadRequest{
+		UploadToken: upload.Msg.GetUploadToken(),
+	}))
+	if err != nil {
+		return "", fmt.Errorf("ConfirmUpload %s: %w", filename, err)
+	}
+
+	s.calls++
+
+	return confirmed.Msg.GetDocument().GetId(), nil
+}
 
 // settlementCount is how many settlement accounts the selling team holds (one opens per placed order).
 func (s *auditSeeder) settlementCount(ctx context.Context, c auditDailyClients, ids *auditSeedIDs) (int, error) {

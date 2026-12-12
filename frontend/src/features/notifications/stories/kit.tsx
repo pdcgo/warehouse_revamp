@@ -37,11 +37,11 @@ export function StoryFeed({ children }: { children: ReactNode }) {
 
 /** Where a tap lands — the record pages, stubbed as markers. */
 const RECORD_ROUTES: RouteObject[] = [
-  marker("/inbound/restock/:id", "at-restock"),
-  marker("/inbound/transfer/:id", "at-transfer"),
-  marker("/outbound/custom-shipments/in/:id", "at-inbound-parcel"),
-  marker("/outbound/custom-shipments/:id", "at-parcel"),
-  marker("/outbound/orders/:id", "at-order"),
+  marker("/inventories/restock/:id", "at-restock"),
+  marker("/inventories/transfer/:id", "at-transfer"),
+  marker("/inventories/custom-shipments/in/:id", "at-inbound-parcel"),
+  marker("/inventories/custom-shipments/:id", "at-parcel"),
+  marker("/orders/:id", "at-order"),
   marker("/liability/:id", "at-liability"),
 ];
 

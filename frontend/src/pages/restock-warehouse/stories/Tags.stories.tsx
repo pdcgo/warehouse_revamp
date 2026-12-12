@@ -18,7 +18,7 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // Kenanga's 506 (Barang Promo). Over all dates, 503 carries the app's Barang kurang + Barang rusak.
 
 const meta = {
-  title: "Pages/Warehouse/Inbound/Restock/List/Tags",
+  title: "Pages/Warehouse/Inventories/Restock/List/Tags",
   ...WAREHOUSE_META,
   parameters: { ...WAREHOUSE_META.parameters, viewport: { options: TAG_VIEWPORTS } },
 } satisfies Meta;
@@ -64,8 +64,8 @@ export const ChipsOnTheInboundRows: Story = {
  * *Barang Promo* picked too reads ANY of them — 506 joins. The picks are in the address.
  */
 const AllDates = routedPage(
-  [{ path: "/inbound/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> }],
-  "/inbound/restock?range=all",
+  [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> }],
+  "/inventories/restock?range=all",
 );
 
 export const TheProblemListAtTheWarehouse: Story = {
