@@ -5,6 +5,7 @@ import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
 import { restockCorrectedForStory } from "../../../.storybook/restockStub";
 import { transferCorrectedForStory } from "../../../.storybook/warehouseTransferStub";
+import { layerHears, pickOption } from "../../components/chrome/layerStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { RestockWarehouseDetailPage } from "../../pages/restock-warehouse-detail";
 import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
@@ -110,21 +111,41 @@ async function openForm(canvas: Canvas, prefix: "restock" | "transfer", id: stri
   await userEvent.click(direct);
   if (direct.dataset.testid !== testId) await userEvent.click(await screen.findByTestId(testId));
 
-  return within(await screen.findByTestId("rc-dialog"));
+  // The dialog's focus trap starts a frame after it opens: it moves the focus to the first line's real count and SELECTS
+  // what that box holds, so a count typed before that frame can lose its first keys (#410).
+  const dialog = await screen.findByTestId("rc-dialog");
+  await layerHears(dialog);
+
+  return within(dialog);
 }
 
+/** A frame has run — the one in which zag's NumberInput writes the last change back into its box (syncInputElement's raf). */
+const aFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/**
+ * Types the real count a key at a time, the box settled after each: zag's NumberInput writes every change back into its
+ * <input> a frame later and puts the cursor back where it recorded it, so a key typed before that frame lands at the box's
+ * start — "01" for 10 (below the broken units: no *1 into batch*), "81" for 18 (over what the batch holds) on a loaded PC
+ * (#410).
+ */
 async function typeCount(form: Canvas, lineId: bigint, value: string) {
   const input = form.getByTestId(`rc-line-${lineId}-real`);
   await userEvent.clear(input);
-  await userEvent.type(input, value);
+  await aFrame();
+  for (let i = 1; i <= value.length; i += 1) {
+    await userEvent.type(input, value[i - 1]);
+    await aFrame();
+    await waitFor(() => expect(input).toHaveValue(value.slice(0, i)));
+  }
 }
 
 async function pickToRack(form: Canvas, lineId: bigint, rackId: bigint) {
   const field = within(form.getByTestId(`rc-line-${lineId}`));
-  await userEvent.click(field.getByTestId(`rc-line-${lineId}-to`));
-  const option = await field.findByTestId(`rack-select-option-${rackId}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  const trigger = field.getByTestId(`rc-line-${lineId}-to`);
+  await userEvent.click(trigger);
+  // The list hands the focus back to its trigger a frame after the pick: a reason typed before that goes to the trigger,
+  // Save stays off and the confirm never opens (*Transfer — too few typed* on a loaded PC, #410).
+  await pickOption(trigger, await field.findByTestId(`rack-select-option-${rackId}`));
 }
 
 /** Save, then the ConfirmDialog's confirm (it is never rolled back, so it asks). */
@@ -305,8 +326,9 @@ export const NotMoreThanTheRackHolds: Story = {
     await expect(form.getByTestId("rc-line-5031-effect")).toHaveTextContent("3 Missing (correction)");
     const line = within(form.getByTestId("rc-line-5031"));
     await waitFor(() => expect(line.getByTestId("rc-line-5031-from")).toHaveTextContent("A-01-1 · holds 5"));
-    await userEvent.click(line.getByTestId("rc-line-5031-from"));
-    await userEvent.click(await line.findByTestId("rc-line-5031-from-option-43"));
+    const from = line.getByTestId("rc-line-5031-from");
+    await userEvent.click(from);
+    await pickOption(from, await line.findByTestId("rc-line-5031-from-option-43"));
     await expect(form.getByTestId("rc-line-5031-error")).toHaveTextContent("B-02-1 holds only 2");
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
   },

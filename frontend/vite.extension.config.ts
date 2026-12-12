@@ -11,8 +11,10 @@ import { backgroundEntry, builtManifestText, contentScriptsOf, isDevCopy } from 
 // (docs/technical/frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend).
 //
 // The same project, theme, components, query hooks, i18n, login and generated code as the web app; its own entries:
-//   extension/popup.html      the toolbar popup — who is signed in, the team, the API address, and Open
-//   extension/sidepanel.html  Chrome's side panel — the working surface (the Shopee order, Send as Draft)
+//   extension/sidepanel.html  Chrome's side panel — the working surface (the Shopee order, Send as Draft); the toolbar
+//       icon opens it on its tab (no popup — the-icon-opens-the-panel-and-settings-is-the-extensions-page)
+//   extension/options.html    the extension's settings page (manifest `options_ui`, in a tab) — who is signed in and Sign
+//       Out, the team, the server addresses; Chrome's right-click ▸ Opsi on the icon, and the panel's ⚙
 //   src/extension/entries/background  the service worker, under a FIXED name the manifest names — the CS build's
 //       main.ts; the DEV copy's dev.ts = main.ts + San Remote's attach loop (the-dev-copy-carries-san-remote)
 //   src/extension/entries/content     the content scripts: in BOTH copies the wallet page's pair (Penyelesaian follows
@@ -24,7 +26,7 @@ import { backgroundEntry, builtManifestText, contentScriptsOf, isDevCopy } from 
 //       the STAGING copy (owner: "build/extension/san_warehouse_extension/ is for staging") — a watch never writes it
 //   npm run dev   → ALSO rebuilds the DEV copy on every save (`--mode development --watch`, started by vite.config.ts)
 //       into frontend/dist-extension/, named "San Warehouse Extension (dev)" — load that folder unpacked once, then
-//       reopen the popup/panel after a rebuild (↻ on chrome://extensions only for manifest/background changes)
+//       reopen the panel/settings page after a rebuild (↻ on chrome://extensions only for manifest/background changes)
 //
 // ⚠ The web app's vite.config.ts and its dist/ are untouched: this file is the whole difference. Plain Vite, no
 // extension plugin (the recorded ⚠ my spec). A content script needs its own one-file IIFE build — Chrome cannot load a
@@ -128,13 +130,13 @@ export default defineConfig(({ mode }) => {
     // (sanRemote/hubLink.ts, from entries/background/dev.ts). `dedupe` again: its bare imports of Connect and protobuf
     // resolve here, never to a node_modules inside the submodule.
     resolve: extensionResolve,
-    // THE EXTENSION'S SWITCH in the app's shared code — src/api/apiBase.ts lets the API address saved in the panel's
-    // Settings win only when this is "1". The web app's build, Storybook and vitest never define it.
+    // THE EXTENSION'S SWITCH in the app's shared code — src/api/apiBase.ts lets the API address saved on the settings
+    // page win only when this is "1". The web app's build, Storybook and vitest never define it.
     define: { "import.meta.env.VITE_SWX": JSON.stringify("1") },
     // The HTML pages live in frontend/extension/, so that is the build's root: their output paths are then
-    // `popup.html` and `sidepanel.html` at the top of the folder, as the manifest names them.
+    // `options.html` and `sidepanel.html` at the top of the folder, as the manifest names them.
     root: here("./extension"),
-    // RELATIVE asset paths — a page opens as chrome-extension://<id>/popup.html, so an absolute `/assets/…` would
+    // RELATIVE asset paths — a page opens as chrome-extension://<id>/options.html, so an absolute `/assets/…` would
     // resolve against the extension's root by luck at best.
     base: "./",
     // Its OWN public folder: manifest.json and the icon. Never the web app's public/.
@@ -154,7 +156,7 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 2500,
       rollupOptions: {
         input: {
-          popup: here("./extension/popup.html"),
+          options: here("./extension/options.html"),
           sidepanel: here("./extension/sidepanel.html"),
           // The CS build's main.ts, or the dev copy's dev.ts (backgroundEntry) — one service worker either way.
           background: here(`./${backgroundEntry(dev)}`),

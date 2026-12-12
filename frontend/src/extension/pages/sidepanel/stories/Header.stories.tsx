@@ -5,7 +5,9 @@ import { Box } from "@chakra-ui/react";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { callsOf } from "../../../../../.storybook/holdRpc";
 import i18n from "../../../../i18n/config";
+import { extensionPlatform } from "../../../platform";
 import type { BackgroundTabs } from "../../../platform";
 import { servedRoutes } from "../../../services/routes";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
@@ -94,8 +96,13 @@ const meta = {
     extensionSession(true);
     serviceWorker();
     const warn = spyOn(console, "warn").mockImplementation(() => {});
+    // The ⚙ — outside the extension it opens nothing; the spy records the click.
+    const settingsPage = spyOn(extensionPlatform, "openSettingsPage");
 
-    return () => warn.mockRestore();
+    return () => {
+      warn.mockRestore();
+      settingsPage.mockRestore();
+    };
   },
 } satisfies Meta<typeof SidePanelForTab>;
 
@@ -325,23 +332,23 @@ export const RereadKeepsTheName: Story = {
   },
 };
 
-// ── Settings, and the login ─────────────────────────────────────────────────────────────────────────────────────────
+// ── The ⚙, and the login ────────────────────────────────────────────────────────────────────────────────────────────
 
-export const SettingsKeepsItsTitle: Story = {
-  name: "Settings keeps its own title",
+// The ⚙ opens the extension's settings page in a tab (the-icon-opens-the-panel-and-settings-is-the-extensions-page):
+// the panel itself stays as it was — its header names the shop, nothing replaces its content, nothing is read again.
+export const SettingsOpensThePage: Story = {
+  name: "The ⚙ opens the settings page — the panel stays",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await names(canvas, "toko.contoh", "Toko Contoh Official");
     await userEvent.click(canvas.getByTestId("swx-panel-settings"));
 
-    await waitFor(() => expect(canvas.getByTestId("swx-settings-title")).toHaveTextContent(i18n.t("swx:settings.title")), { timeout: 5000 });
-    await expect(canvas.queryByTestId("swx-panel-title")).toBeNull();
-    await expect(canvas.getByTestId("swx-panel-header")).not.toHaveTextContent("toko.contoh");
-
-    // Back: the shop's username again, not read again.
-    await userEvent.click(canvas.getByTestId("swx-settings-back"));
-    await names(canvas, "toko.contoh", "Toko Contoh Official");
+    await waitFor(() => expect(callsOf(extensionPlatform.openSettingsPage)).toHaveLength(1), { timeout: 5000 });
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent("toko.contoh");
+    await expect(canvas.getByTestId("swx-panel-not-order")).toBeVisible();
+    await expect(canvas.getByTestId("swx-panel-settings")).toBeVisible();
+    await expect(canvas.queryByTestId("swx-settings")).toBeNull();
     await expect(shopReads()).toBe(1);
   },
 };
@@ -357,5 +364,10 @@ export const SignedOutOfTheWarehouse: Story = {
     // The login under the header; the shop is Seller Centre's, read with or without a warehouse sign-in.
     await waitFor(() => expect(canvas.getByTestId("swx-panel-signed-out")).toBeVisible(), { timeout: 5000 });
     await names(canvas, "toko.contoh", "Toko Contoh Official");
+
+    // The ⚙ is there signed out too — the server is set on the settings page before signing in to another one.
+    await userEvent.click(canvas.getByTestId("swx-panel-settings"));
+    await waitFor(() => expect(callsOf(extensionPlatform.openSettingsPage)).toHaveLength(1), { timeout: 5000 });
+    await expect(canvas.getByTestId("swx-panel-signed-out")).toBeVisible();
   },
 };

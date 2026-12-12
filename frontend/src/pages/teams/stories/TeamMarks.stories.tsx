@@ -5,6 +5,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 import { asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
 import { teamMarkScenario } from "../../../../.storybook/teamMarkStub";
 import { rpcError, teamClient } from "../../../api/clients";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
@@ -42,7 +43,9 @@ async function openMenu(canvasElement: HTMLElement, code: string) {
 }
 
 async function closeMenu(code: string) {
-  await userEvent.keyboard("{Escape}");
+  // Esc once the menu hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the menu
+  // stayed open — red under the batched late-frame probe (#409).
+  await escapeFrom(screen.getByTestId(`detail-team-${code}`));
   await waitFor(() => expect(screen.queryByTestId(`detail-team-${code}`)).toBeNull());
 }
 

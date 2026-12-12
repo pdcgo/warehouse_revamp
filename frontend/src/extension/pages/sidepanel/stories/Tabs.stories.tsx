@@ -5,8 +5,10 @@ import { Box } from "@chakra-ui/react";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { callsOf } from "../../../../../.storybook/holdRpc";
 import i18n from "../../../../i18n/config";
 import type { OrderInfoRequest } from "../../../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { extensionPlatform } from "../../../platform";
 import type { BackgroundTabs } from "../../../platform";
 import { servedRoutes } from "../../../services/routes";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
@@ -267,22 +269,25 @@ export const PageChangeKeepsTheTabId: Story = {
   },
 };
 
-// ── Settings, and the narrow column ────────────────────────────────────────────────────────────────────────────────
+// ── The ⚙, and the narrow column ───────────────────────────────────────────────────────────────────────────────────
 
-export const SettingsCoversTheTabs: Story = {
-  name: "Settings replaces the tabs — back keeps the pick",
+// The ⚙ opens the extension's settings page in a tab (the-icon-opens-the-panel-and-settings-is-the-extensions-page) —
+// the panel no longer has a Settings view of its own: the tab row and the picked tab stay as they were.
+export const SettingsKeepsTheTabs: Story = {
+  name: "The ⚙ opens the settings page — the tabs stay",
+  beforeEach: () => {
+    const open = spyOn(extensionPlatform, "openSettingsPage");
+
+    return () => open.mockRestore();
+  },
   play: async ({ canvasElement }) => {
     const canvas = await onPesanan(canvasElement, "en");
 
     await onPenyelesaian(canvas, "en");
     await userEvent.click(canvas.getByTestId("swx-panel-settings"));
 
-    // Settings takes the whole panel under the header, the tab row with it.
-    await waitFor(() => expect(canvas.getByTestId("swx-settings-title")).toBeVisible(), { timeout: 5000 });
-    await expect(canvas.getByTestId("swx-tabs")).not.toBeVisible();
-
-    await userEvent.click(canvas.getByTestId("swx-settings-back"));
-    await waitFor(() => expect(canvas.getByTestId("swx-tabs")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(callsOf(extensionPlatform.openSettingsPage)).toHaveLength(1), { timeout: 5000 });
+    await expect(canvas.getByTestId("swx-tabs")).toBeVisible();
     await expect(canvas.getByTestId("swx-tab-settlement")).toHaveAttribute("aria-selected", "true");
     await expect(canvas.getByTestId("swx-panel-settlement")).toBeVisible();
   },

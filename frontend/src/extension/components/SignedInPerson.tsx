@@ -5,8 +5,9 @@ import { useTeam } from "../../features/team/TeamContext";
 import { useProfileDetail } from "../../pages/profile/queries";
 
 // WHO IS SIGNED IN, as the app shows a person (UserItem) — the profile once it answers, the session's username until
-// then; their role in the extension's current team. The popup's *Signed in* and the panel's Settings → Account both
-// draw it, so the two never disagree. Inside AuthProvider and ExtensionTeamProvider, signed in.
+// then; their role in the extension's current team. The settings page's Account card draws it (the popup's *Signed in*
+// and the panel's Settings → Account did, before the-icon-opens-the-panel-and-settings-is-the-extensions-page). Inside
+// AuthProvider and ExtensionTeamProvider, signed in.
 export function SignedInPerson() {
   const { identity } = useAuth();
   const { current } = useTeam();

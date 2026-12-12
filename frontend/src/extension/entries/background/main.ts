@@ -15,13 +15,24 @@ import { servedRoutes } from "../../services/routes";
 // listeners added while the script first ran.
 serveServiceWorker({ routes: servedRoutes() });
 
-// The panel is opened by the popup's Open action (chrome.sidePanel.open on the click), so the toolbar icon keeps
-// opening the POPUP — a default_popup and `openPanelOnActionClick: true` exclude each other, and the popup is where the
-// person sees who is signed in. The panel belongs to the TAB it was opened on
-// (the-side-panel-belongs-to-the-tab-it-was-opened-on): Open turns it on for that tab alone (platform.ts
-// `openSidePanel`), and the WINDOW-WIDE panel — the manifest's default_path — is turned off here, at install (an update
-// too) and at each browser start, so a tab never opened on shows none.
+// THE TOOLBAR ICON OPENS THE PANEL (the-icon-opens-the-panel-and-settings-is-the-extensions-page, owner C — no popup:
+// manifest.json names no `action.default_popup`, so a click on the icon is `action.onClicked` here). On the tab it was
+// clicked on, the panel opens — or, open there already, closes (platform.ts `toggleSidePanel`: Chrome's `open` called
+// inside the click's gesture, no `await` before it). `openPanelOnActionClick` stays false: true would have Chrome open
+// the window-wide panel by itself, and the click would never reach us. The settings page is the manifest's
+// `options_ui` — Chrome's right-click ▸ Opsi on the icon, and the panel's ⚙ — nothing here.
+// The panel belongs to the TAB it was opened on (the-side-panel-belongs-to-the-tab-it-was-opened-on): the click turns
+// it on for that tab alone, and the WINDOW-WIDE panel — the manifest's default_path — is turned off here, at install
+// (an update too) and at each browser start, so a tab never opened on shows none.
+// ⚠ AT THE TOP LEVEL too: a click on the icon wakes a stopped worker, and only a listener added while the script first
+// ran hears it.
 const api = (globalThis as { chrome?: typeof chrome }).chrome;
+
+api?.action.onClicked.addListener((tab) => {
+  extensionPlatform.toggleSidePanel(tab.id).catch((err: unknown) => {
+    console.warn("San Warehouse Extension: the toolbar icon could not open or close the side panel", err);
+  });
+});
 
 api?.runtime.onInstalled.addListener(() => {
   void api.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — Barang: what goes in the parcel, and every rack each line was taken from. The page's
@@ -120,7 +121,9 @@ export const ALineShowsItsPicture: Story = {
     const preview = await screen.findByTestId("image-preview");
     await waitFor(() => expect(preview).toBeVisible());
     await expect(preview).toHaveTextContent("Beras Pandan Wangi 5kg");
-    await userEvent.keyboard("{Escape}");
+    // Esc once the preview hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the preview
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(preview);
     await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
   },
 };

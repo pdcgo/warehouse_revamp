@@ -1,8 +1,9 @@
 // San Warehouse Extension's mark: the owner's storefront — a white awning and shop front with a door on a rose rounded
 // square. The same geometry as the toolbar icon (frontend/extension/icon-source/icon-toolbar.svg, whose PNGs are
-// extension/public/icon-*.png), so the popup and the side panel carry the icon the person clicked — keep the two in
-// sync. Its own colours, not currentColor: it is the extension's icon, drawn the same wherever it sits — also in front
-// of each order's mark in OUR system (SystemMark), so it never reads as Shopee's status; there it carries its own test id.
+// extension/public/icon-*.png), so the settings page and the side panel carry the icon the person clicked — keep the
+// two in sync. Its own colours, not currentColor: it is the extension's icon, drawn the same wherever it sits — also in
+// front of each order's mark in OUR system (SystemMark), so it never reads as Shopee's status; there it carries its own
+// test id.
 export function StorefrontMark({ size = 24, testId = "swx-mark" }: { size?: number; testId?: string }) {
   return (
     <svg

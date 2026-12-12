@@ -1,15 +1,5 @@
 {
   "name": "San Warehouse Extension",
-  "popup": {
-    "loading": "Memeriksa siapa yang masuk…",
-    "signedIn": "Masuk sebagai",
-    "team": "Tim",
-    "noTeam": "Belum ada tim",
-    "api": "Alamat API",
-    "signedOut": "Belum masuk — masuk di panel.",
-    "open": "Buka",
-    "openHelp": "Membuka panel samping di jendela ini."
-  },
   "panel": {
     "loading": "Memeriksa siapa yang masuk…",
     "settings": "Pengaturan",
@@ -217,6 +207,7 @@
       "isOrder": "Sudah jadi pesanan",
       "orders": "{{n}} pesanan",
       "openOrder": "Buka Pesanan",
+      "wasCancelled": "Pesanan ini sudah dibatalkan — kirim lagi untuk membuat draf baru",
       "uploadReceipt": "Unggah Resi",
       "replaceReceipt": "Ganti Resi",
       "needsTeam": "Pilih tim dulu.",
@@ -304,7 +295,6 @@
   },
   "settings": {
     "title": "Pengaturan",
-    "back": "Kembali",
     "server": {
       "title": "Server",
       "api": "Alamat API",
@@ -325,7 +315,13 @@
     "account": {
       "title": "Akun",
       "signedIn": "Masuk sebagai",
-      "signOut": "Keluar"
+      "signOut": "Keluar",
+      "loading": "Memeriksa siapa yang masuk…",
+      "signedOut": "Masuk lewat panel samping"
+    },
+    "team": {
+      "title": "Tim",
+      "none": "Belum ada tim"
     }
   }
 }

@@ -18,7 +18,9 @@ import type { SystemDraft, SystemOrder } from "./systemMarks";
 
 // THE SEND AREA FOLLOWS THE MARK (the-panel-marks-what-is-already-in-our-system, *The send area follows the mark*) —
 // the Send To card reads the order card's own mark of the order for the panel's team: none → Send as Draft; a draft →
-// the same push, labelled Update Draft; an order → no push, "Already an order" with its status and Open Order. While
+// the same push, labelled Update Draft; an order → no push, "Already an order" with its status and Open Order; only
+// cancelled orders (a-cancelled-order-can-be-sent-again-as-a-draft) → Send as Draft again, under a note naming the
+// cancelled order. While
 // the mark reads the button waits; a failed read leaves Send as Draft. "Our system" is the Marks stories' fake
 // (./systemMarks.ts); the push is a story-side fake on the app's own client answering as order_draft_push.go does —
 // create-or-update on (team, source, order number). MADE-UP orders, drafts and numbers only. 400px, English and
@@ -320,8 +322,9 @@ async function twoOrders(canvasElement: HTMLElement, lng: "en" | "id") {
   return canvas;
 }
 
+/** Two LIVE orders carry the number (a cancelled one would not be counted — a-cancelled-order-can-be-sent-again-as-a-draft). */
 const TWO_ORDERS: SystemOrder[] = [
-  { ref: ORDER_SN, id: 4302n, status: OrderStatus.CANCEL, at: AT },
+  { ref: ORDER_SN, id: 4302n, status: OrderStatus.PACKED, at: AT },
   { ref: ORDER_SN, id: 4303n, status: OrderStatus.SHIPPED, at: AT + 3600n },
 ];
 
@@ -364,6 +367,145 @@ export const RootOpensTheOrderInItsTeam: Story = {
     await expect(canvas.getByTestId("swx-send-open-order")).toHaveAttribute("href", "http://localhost:5174/orders/4301?team=12");
     await expect(canvas.getByTestId(`swx-mark-${ORDER_SN}`)).toHaveAttribute("href", "http://localhost:5174/orders/4301?team=12");
     await expect(canvas.queryByTestId("swx-send")).toBeNull();
+  },
+};
+
+// ── Only cancelled orders ────────────────────────────────────────────────────────────────────────────────────────
+// a-cancelled-order-can-be-sent-again-as-a-draft (owner 2026-12-12): customer service may cancel an order and make a new
+// one for the same number, so when EVERY order of the team on it is cancelled the panel sends it again as a draft. A
+// live order still wins (Already an order), and so does a draft (Update Draft) — ../marks.ts.
+
+const CANCELLED: SystemOrder = { ref: ORDER_SN, id: 4311n, status: OrderStatus.CANCEL, at: AT + 3600n };
+
+/** Only a cancelled order: Send as Draft as with no mark, under the note — the Batal badge and Open Order for the
+ *  cancelled one, right below the team and above everything the push takes. */
+async function cancelledReady(canvasElement: HTMLElement, lng: "en" | "id") {
+  const t = tr(lng);
+  const canvas = await sendToFilled(canvasElement);
+
+  const note = canvas.getByTestId("swx-send-was-cancelled");
+  await expect(note).toBeVisible();
+  await expect(note).toHaveTextContent(t("swx:panel.send.wasCancelled"));
+  await expect(note).toHaveAttribute("data-order-id", "4311");
+  await expect(canvas.getByTestId("swx-send-was-cancelled-status")).toHaveTextContent(t("orders.stage.cancel"));
+  await expect(canvas.queryByTestId("swx-send-was-cancelled-count")).toBeNull();
+
+  // Open Order: the CANCELLED order's page, in a new tab.
+  const open = canvas.getByTestId("swx-send-was-cancelled-open");
+  await expect(open.tagName).toBe("A");
+  await expect(open).toHaveTextContent(t("swx:panel.send.openOrder"));
+  await expect(open).toHaveAttribute("href", "http://localhost:5174/orders/4311");
+  await expect(open).toHaveAttribute("target", "_blank");
+
+  // Below the team, above the shop — the note heads what is sent.
+  const following = (a: HTMLElement, b: HTMLElement) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  await expect(following(canvas.getByTestId("swx-send-team-field"), note)).toBe(true);
+  await expect(following(note, canvas.getByTestId("swx-send-shop"))).toBe(true);
+
+  // Send as Draft, everything as with no mark: the button, the shop, the warehouse, File resi, the buyer.
+  await expect(canvas.getByTestId("swx-send")).toHaveAttribute("data-mode", "send");
+  await expect(canvas.getByTestId("swx-send")).toHaveTextContent(t("swx:panel.send.button"));
+  await expect(canvas.queryByTestId("swx-send-update-note")).toBeNull();
+  await expect(canvas.queryByTestId("swx-send-is-order")).toBeNull();
+  await expect(canvas.queryByTestId("swx-send-open-order")).toBeNull();
+  await expect(canvas.getByTestId("swx-send-receipt")).toHaveAttribute("data-file", "none");
+  await expect(canvas.getByTestId("swx-send-buyer")).toHaveAttribute("data-mode", "kept");
+  await expect(canvas.getByTestId("swx-send-may-miss")).toBeVisible();
+
+  // No Unggah / Ganti Resi and no Sinkronkan status on a cancelled order — as before.
+  await expect(canvas.queryByTestId("swx-card-receipt")).toBeNull();
+  await expect(canvas.queryByTestId("swx-card-ship")).toBeNull();
+
+  // The card's mark says the same: Batal, the cancelled order — from the same ONE read each.
+  await expect(canvas.getByTestId(`swx-mark-${ORDER_SN}`)).toHaveAttribute("data-state", "order");
+  await expect(canvas.getByTestId(`swx-mark-${ORDER_SN}`)).toHaveAttribute("data-status", "cancel");
+  await expect(canvas.getByTestId(`swx-mark-${ORDER_SN}`)).toHaveAttribute("href", "http://localhost:5174/orders/4311");
+  await expect(system.orderAsks).toEqual([{ teamId: 12n, refs: [ORDER_SN] }]);
+
+  return canvas;
+}
+
+export const Cancelled: Story = {
+  name: "Only cancelled — Send as Draft again",
+  beforeEach: holdingAndPushing([CANCELLED], []),
+  play: async ({ canvasElement }) => {
+    await cancelledReady(canvasElement, "en");
+  },
+};
+
+export const CancelledId: Story = {
+  name: "Only cancelled — Kirim sebagai Draf lagi (id)",
+  beforeEach: holdingAndPushing([CANCELLED], []),
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = await cancelledReady(canvasElement, "id");
+
+    await expect(canvas.getByTestId("swx-send-was-cancelled")).toHaveTextContent(
+      "Pesanan ini sudah dibatalkan — kirim lagi untuk membuat draf baru",
+    );
+    await expect(canvas.getByTestId("swx-send")).toHaveTextContent("Kirim sebagai Draf");
+    await expect(canvas.getByTestId("swx-send-was-cancelled-open")).toHaveTextContent("Buka Pesanan");
+  },
+};
+
+export const CancelledSends: Story = {
+  name: "Only cancelled, pressed — a new draft; the card turns Draf",
+  beforeEach: holdingAndPushing([CANCELLED], []),
+  play: async ({ canvasElement }) => {
+    const canvas = await cancelledReady(canvasElement, "en");
+
+    await userEvent.click(canvas.getByTestId("swx-send"));
+    await waitFor(() => expect(canvas.getByTestId("swx-send-created")).toHaveTextContent(i18n.t("swx:panel.send.created", { lng: "en" })), {
+      timeout: 5000,
+    });
+    // The SAME request as with no mark — the push never reads orders.
+    await expect(pushes()).toHaveLength(1);
+    await expect(pushes()[0]).toEqual(SAME_PUSH);
+
+    // The marks read again: the new draft wins over the cancelled order — the card turns Draf and the note goes.
+    await waitFor(() => expect(canvas.getByTestId(`swx-mark-${ORDER_SN}`)).toHaveAttribute("data-state", "draft"), { timeout: 5000 });
+    await expect(canvas.queryByTestId("swx-send-was-cancelled")).toBeNull();
+  },
+};
+
+export const TwoCancelled: Story = {
+  name: "Two cancelled — the newest, the count, and Send as Draft",
+  beforeEach: holdingAndPushing([{ ref: ORDER_SN, id: 4312n, status: OrderStatus.CANCEL, at: AT }, CANCELLED], []),
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = await sendToFilled(canvasElement);
+
+    await expect(canvas.getByTestId("swx-send-was-cancelled")).toHaveAttribute("data-order-id", "4311");
+    await expect(canvas.getByTestId("swx-send-was-cancelled-count")).toHaveTextContent("2 pesanan");
+    await expect(canvas.getByTestId("swx-send-was-cancelled-count")).toHaveAttribute(
+      "title",
+      i18n.t("swx:panel.mark.several", { lng: "id", n: 2 }),
+    );
+    await expect(canvas.getByTestId("swx-send-was-cancelled-open")).toHaveAttribute("href", "http://localhost:5174/orders/4311");
+    await expect(canvas.getByTestId("swx-send")).toHaveAttribute("data-mode", "send");
+  },
+};
+
+export const CancelledAndLive: Story = {
+  name: "Cancelled + a live order — Already an order, the live one",
+  // The cancelled order is the NEWER one: the live order still wins, counted alone.
+  beforeEach: holdingAndPushing([ORDER, CANCELLED], []),
+  play: async ({ canvasElement }) => {
+    const canvas = await orderShown(canvasElement, "en");
+
+    await expect(canvas.queryByTestId("swx-send-was-cancelled")).toBeNull();
+    await expect(pushes()).toHaveLength(0);
+  },
+};
+
+export const CancelledAndDraft: Story = {
+  name: "Cancelled + a draft — Update Draft",
+  // The draft sent after the cancel: it wins over the cancelled order, so Kirim updates it.
+  beforeEach: holdingAndPushing([CANCELLED], [DRAFT]),
+  play: async ({ canvasElement }) => {
+    const canvas = await draftUpdated(canvasElement, "en");
+
+    await expect(canvas.queryByTestId("swx-send-was-cancelled")).toBeNull();
   },
 };
 

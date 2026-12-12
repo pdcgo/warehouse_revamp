@@ -73,6 +73,8 @@ function fakeChrome() {
         getManifest: () => ({ version: "0.1.0" }),
       },
       sidePanel: { setPanelBehavior: async () => undefined, setOptions: async () => undefined },
+      // The toolbar icon main.ts listens to (no popup — the-icon-opens-the-panel-and-settings-is-the-extensions-page).
+      action: { onClicked: new FakeEvent<Listener>() },
       storage: {
         local: storageArea(),
         session: storageArea(),

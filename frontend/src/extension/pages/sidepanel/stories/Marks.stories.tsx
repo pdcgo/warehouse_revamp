@@ -64,11 +64,14 @@ const listPage: PanelPage = {
   list: { kind: "listed", list: { tab: "toship", total: 5, orders: [1, 2, 3, 4, 5].map(row) } },
 };
 
-/** Row 1: two orders — the newest Dikirim, an older one cancelled. Row 2: one order, pending. Row 3: a draft (in a shop
- *  the panel never names — the read asks every shop). Row 4: nothing. Row 5: an order AND a draft — the order wins. */
+/** Row 1: three orders — the newest Dikirim, an older one Dikemas, and an older one cancelled (not counted: a cancelled
+ *  order no longer holds the number — a-cancelled-order-can-be-sent-again-as-a-draft). Row 2: one order, pending. Row 3:
+ *  a draft (in a shop the panel never names — the read asks every shop). Row 4: nothing. Row 5: an order AND a draft —
+ *  the order wins. */
 const listHolds = holding(
   [
     { ref: sn(1), id: 4101n, status: OrderStatus.CANCEL, at: AT },
+    { ref: sn(1), id: 4106n, status: OrderStatus.PACKED, at: AT + 1800n },
     { ref: sn(1), id: 4102n, status: OrderStatus.SHIPPED, at: AT + 3600n },
     { ref: sn(2), id: 4103n, status: OrderStatus.PENDING, at: AT },
     { ref: sn(5), id: 4105n, status: OrderStatus.COMPLETED, at: AT },
@@ -90,7 +93,7 @@ async function listMarked(canvasElement: HTMLElement, lng: "en" | "id") {
 
   await waitFor(() => expect(mark(canvas, 1)).toBeVisible(), { timeout: 5000 });
 
-  // Row 1: the NEWEST order's status, and "2" — two orders carry the number.
+  // Row 1: the NEWEST order's status, and "2" — two LIVE orders carry the number (the cancelled third is not counted).
   await expect(mark(canvas, 1)).toHaveAttribute("data-state", "order");
   await expect(mark(canvas, 1)).toHaveAttribute("data-status", "shipped");
   await expect(mark(canvas, 1)).toHaveTextContent(tr("orders.stage.shipped"));

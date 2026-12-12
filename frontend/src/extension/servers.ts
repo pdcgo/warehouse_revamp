@@ -2,11 +2,12 @@ import { BUILD_API_URL, EXTENSION_API_KEY } from "../api/apiBase";
 import { apiHostPattern } from "./buildManifest";
 
 // THE EXTENSION'S SERVERS — the API it talks to, and the web app *Open the Draft* opens. The ONE place for their rule
-// (san_warehouse_extension_decision.md, *The panel's sign-out button becomes Settings*), read by the popup's API line,
-// the panel's Settings, the draft link — and, through its key, by src/api/apiBase.ts, which hands the API address to
+// (san_warehouse_extension_decision.md, *The panel's sign-out button becomes Settings*), read by the settings page's
+// Server card, the draft link — and, through its key, by src/api/apiBase.ts, which hands the API address to
 // the app's transport:
-//   - each is the BUILD's address (`san extension build --api/--web`) unless the person saved one in Settings — kept in
-//     the extension's localStorage, which the popup and the panel share;
+//   - each is the BUILD's address (`san extension build --api/--web`) unless the person saved one on the settings page
+//     (options.html — the-icon-opens-the-panel-and-settings-is-the-extensions-page) — kept in the extension's
+//     localStorage, which the settings page and the panels share (a save there reaches the open panels: sharedStore.ts);
 //   - a saved address is http(s) with a host, its trailing "/" trimmed — `san extension build`'s own check
 //     (tools/san/extension.go, checkExtensionServers); empty = none saved;
 //   - the web app FOLLOWS the API: no web address saved → the saved API address when one is set, else the build's —

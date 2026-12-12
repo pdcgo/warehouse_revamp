@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 import { Box, Button, Flex, HStack, Icon, IconButton, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
 import { ArrowLeft, FileSearch, Settings, ShoppingBag } from "lucide-react";
@@ -13,7 +13,8 @@ import { LanguageSwitch } from "../../../layouts/PreferenceSwitches";
 import { LoginPage } from "../../../pages/login";
 import { marketplaceOfUrl } from "../../marketplace";
 import type { Marketplace } from "../../marketplace";
-import { EXTENSION_SOURCE } from "../../platform";
+import { EXTENSION_SOURCE, extensionPlatform } from "../../platform";
+import { useSharedStoreChanges } from "../../sharedStore";
 import { matchChannel } from "../../shopee/courier";
 import { lineTitle } from "../../shopee/draftPush";
 import { panelPageOf } from "../../shopee/orderInfo";
@@ -24,7 +25,6 @@ import { ExtensionTeamProvider } from "../../team";
 import { OrderCard } from "./components/OrderCard";
 import { OrderList } from "./components/OrderList";
 import { SendCard } from "./components/SendCard";
-import { SettingsView } from "./components/SettingsView";
 import { SettlementList } from "./components/SettlementList";
 import { ShopTitle } from "./components/ShopTitle";
 import { TiktokPanelBody } from "./components/TiktokOrders";
@@ -38,9 +38,10 @@ import { useTiktokPanelPage } from "./tiktokOrders";
 import { useTiktokShop } from "./tiktokShop";
 import type { TiktokPanelShop } from "./tiktokShop";
 
-// CHROME'S SIDE PANEL — the extension's working surface (it-works-in-chromes-side-panel-opened-from-the-popup), laid
-// out for 400px and holding at 360. One panel per TAB — the tab the popup's Open was pressed on, the only tab showing
-// it (the-side-panel-belongs-to-the-tab-it-was-opened-on) — following what that tab loads:
+// CHROME'S SIDE PANEL — the extension's working surface, laid out for 400px and holding at 360. One panel per TAB — the
+// tab the toolbar icon was clicked on, the only tab showing it (the-side-panel-belongs-to-the-tab-it-was-opened-on; the
+// icon again closes it there — the-icon-opens-the-panel-and-settings-is-the-extensions-page) — following what that tab
+// loads:
 //   signed out            → the app's own login page (the same AuthService.Login, the same token storage)
 //   not a Shopee order    → asks to open one
 //   a Shopee order, read  → the order, its lines, and Send To with Send as Draft
@@ -48,17 +49,20 @@ import type { TiktokPanelShop } from "./tiktokShop";
 //                           the List" (the-panel-lists-the-shopee-order-list)
 // `page` is what the active tab is — the live entry derives it from the tab's address; the stories hand it in.
 //
-// The HEADER is on every state, signed out and loading too: its ⚙ opens Settings (the server's address, Sign Out —
-// *The panel's sign-out button becomes Settings*), and the address must be reachable before signing in to another
-// server. Settings takes the panel's place (no dialog over a 400px column) and the header's back ← returns; the
-// panel's work stays mounted under it, so a half-filled Send To is still there on the way back. Its title is the shop
-// signed in to Seller Centre — `shop`, its Shopee username (*The side panel's title is the shop's Shopee username*;
-// the live entry's `SidePanelForTab` reads it, shopUsername.ts) — and the extension's name while that is not known
-// (components/ShopTitle.tsx); Settings keeps its own.
+// The HEADER is on every state, signed out and loading too: its ⚙ opens the extension's SETTINGS PAGE in a tab
+// (options.html — who is signed in and Sign Out, the team, the server's address: the-icon-opens-the-panel-and-settings-
+// is-the-extensions-page; it replaced the panel's own Settings view), so the address can be set before signing in to
+// another server. Its title is the shop signed in to Seller Centre — `shop`, its Shopee username (*The side panel's
+// title is the shop's Shopee username*; the live entry's `SidePanelForTab` reads it, shopUsername.ts) — and the
+// extension's name while that is not known (components/ShopTitle.tsx).
+//
+// THE PANEL FOLLOWS THE SETTINGS PAGE (sharedStore.ts, ⚠ *the open panels follow*): signed out there, or a new API
+// address saved there → this panel reloads — no token, so the login form; its transport on the new server. A new web
+// app address → the panel draws again, so Buka Draf / Buka Pesanan open it from the next click.
 //
 // UNDER THE HEADER, TWO TABS (the-panel-has-two-tabs-pesanan-and-penyelesaian): Pesanan holds every state above, as it
 // was; Penyelesaian lists Seller Centre's income — Pending and Sudah Dilepas (penyelesaian-lists-shopees-income,
-// components/SettlementList.tsx), read only once its tab is picked. Settings covers the tabs too.
+// components/SettlementList.tsx), read only once its tab is picked.
 //
 // THE MARKETPLACE PICKS THE VIEW (the-panel-also-reads-tiktok-shop): `marketplace` is the active tab's (marketplace.ts
 // `marketplaceOfUrl`). A Shopee tab — and any other page — is the panel above, exactly as before; a TikTok Shop tab names
@@ -88,30 +92,28 @@ export function SidePanel({
   marketplace?: Marketplace;
 }) {
   const { identity } = useAuth();
-  const [settings, setSettings] = useState(false);
   // THE PICKED TAB — Pesanan each time the panel opens (a new page, so a new state), and kept while it stays open. Held
   // HERE, above everything the page decides: the active Shopee tab changing (`page`) never resets it, nor does signing
   // in (the team provider then wraps the panel, which mounts it again).
   const [tab, setTab] = useState<PanelTab>("order");
   const tiktok = marketplace === "tiktok";
   const detectedTiktok = detectedTiktokShopOf(tiktokShop);
+  // Each new web app address saved on the settings page: the panel draws again — every draft and order link reads the
+  // address IN USE when it is drawn (servers.ts).
+  const [, webSaved] = useReducer((n: number) => n + 1, 0);
+
+  useSharedStoreChanges((change) => {
+    if (change === "signed-out" || change === "api") {
+      extensionPlatform.reloadPage();
+    } else if (change === "web") {
+      webSaved();
+    }
+  });
 
   const panel = (
     <Stack gap="0" minH="100dvh" data-testid="swx-panel" data-marketplace={tiktok ? "tiktok" : "shopee"}>
-      <PanelHeader
-        settings={settings}
-        shop={shop}
-        tiktokShop={tiktokShop}
-        marketplace={marketplace}
-        onOpen={() => setSettings(true)}
-        onBack={() => setSettings(false)}
-      />
-      {settings && (
-        <Box p="card" flex="1">
-          <SettingsView onSignedOut={() => setSettings(false)} />
-        </Box>
-      )}
-      <Flex direction="column" flex="1" display={settings ? "none" : "flex"} data-testid="swx-panel-main">
+      <PanelHeader shop={shop} tiktokShop={tiktokShop} marketplace={marketplace} />
+      <Flex direction="column" flex="1" data-testid="swx-panel-main">
         <PanelTabs tab={tab} onTab={setTab} tiktok={tiktok} tiktokDetected={detectedTiktok}>
           {tiktok ? (
             <DetectedShopProvider shop={detectedTiktok}>
@@ -259,9 +261,10 @@ function PanelMain({ children }: { children: ReactNode }) {
     );
   }
 
-  // SIGNED OUT: the web app's login page as it is — its form fits the column, and signing in here signs the popup in
-  // too ("remember me", on by default, keeps the token in the extension's localStorage). The page centres its card in
-  // a whole screen (min-height 100dvh); under the header it fills what is left instead, so the panel does not scroll.
+  // SIGNED OUT: the web app's login page as it is — its form fits the column, and signing in here signs the settings
+  // page in too ("remember me", on by default, keeps the token in the extension's localStorage). The page centres its
+  // card in a whole screen (min-height 100dvh); under the header it fills what is left instead, so the panel does not
+  // scroll.
   if (!identity) {
     return (
       <Flex direction="column" flex="1" css={{ "& > div": { minHeight: "0", flex: "1" } }} data-testid="swx-panel-signed-out">
@@ -278,19 +281,13 @@ function PanelMain({ children }: { children: ReactNode }) {
 }
 
 function PanelHeader({
-  settings,
   shop,
   tiktokShop,
   marketplace,
-  onOpen,
-  onBack,
 }: {
-  settings: boolean;
   shop: PanelShop | undefined;
   tiktokShop: TiktokPanelShop | undefined;
   marketplace: Marketplace | undefined;
-  onOpen: () => void;
-  onBack: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -304,39 +301,20 @@ function PanelHeader({
       borderColor="border"
       data-testid="swx-panel-header"
     >
-      {settings ? (
-        <HStack gap="1" minW="0">
-          <IconButton
-            aria-label={t("swx:settings.back")}
-            title={t("swx:settings.back")}
-            variant="ghost"
-            size="xs"
-            onClick={onBack}
-            data-testid="swx-settings-back"
-          >
-            <Icon as={ArrowLeft} boxSize="4" />
-          </IconButton>
-          <Text fontSize="sm" fontWeight="bold" truncate data-testid="swx-settings-title">
-            {t("swx:settings.title")}
-          </Text>
-        </HStack>
-      ) : (
-        <ShopTitle shop={shop} tiktokShop={tiktokShop} marketplace={marketplace} />
-      )}
+      <ShopTitle shop={shop} tiktokShop={tiktokShop} marketplace={marketplace} />
       <HStack gap="2" flexShrink={0}>
         <LanguageSwitch size="md" />
-        {!settings && (
-          <IconButton
-            aria-label={t("swx:panel.settings")}
-            title={t("swx:panel.settings")}
-            variant="ghost"
-            size="xs"
-            onClick={onOpen}
-            data-testid="swx-panel-settings"
-          >
-            <Icon as={Settings} boxSize="4" />
-          </IconButton>
-        )}
+        {/* The extension's settings page, in a tab — an open one comes to the front (platform.ts openSettingsPage). */}
+        <IconButton
+          aria-label={t("swx:panel.settings")}
+          title={t("swx:panel.settings")}
+          variant="ghost"
+          size="xs"
+          onClick={() => void extensionPlatform.openSettingsPage()}
+          data-testid="swx-panel-settings"
+        >
+          <Icon as={Settings} boxSize="4" />
+        </IconButton>
       </HStack>
     </HStack>
   );

@@ -17,12 +17,12 @@ const configured = import.meta.env.VITE_API_URL;
 export const BUILD_API_URL: string =
   configured === "same-origin" ? window.location.origin : (configured ?? "http://localhost:8080");
 
-// SAN WAREHOUSE EXTENSION ONLY — the panel's Settings can point the extension at another server
+// SAN WAREHOUSE EXTENSION ONLY — its settings page can point the extension at another server
 // (san_warehouse_extension_decision.md, *The panel's sign-out button becomes Settings*). Its build
 // (vite.extension.config.ts) defines `VITE_SWX = "1"`; the web app's build, Storybook and vitest never do, so for them
 // nothing below is read and the address is the build's, as always. In the extension, the API address saved in its
-// localStorage (shared by the popup and the panel) wins. src/extension/servers.ts is the only writer and checks it
-// first; the KEY lives here so the web app never imports src/extension/.
+// localStorage (shared by the settings page and the panels) wins. src/extension/servers.ts is the only writer and
+// checks it first; the KEY lives here so the web app never imports src/extension/.
 export const EXTENSION_API_KEY = "san_warehouse_extension.api";
 
 const saved = import.meta.env.VITE_SWX === "1" ? window.localStorage.getItem(EXTENSION_API_KEY) : null;

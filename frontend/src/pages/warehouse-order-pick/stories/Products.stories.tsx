@@ -5,6 +5,7 @@ import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
 import { withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { inventoryClient, orderClient, productClient, shopClient } from "../../../api/clients";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { At106, PICK_META, loaded } from "./kit";
 
@@ -130,7 +131,9 @@ export const AProductShowsItsPicture: Story = {
     const preview = await screen.findByTestId("image-preview");
     await waitFor(() => expect(preview).toBeVisible());
     await expect(preview).toHaveTextContent("Beras Pandan Wangi 5kg");
-    await userEvent.keyboard("{Escape}");
+    // Esc once the preview hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the preview
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(preview);
     await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
   },
 };

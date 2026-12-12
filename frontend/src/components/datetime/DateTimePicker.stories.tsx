@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Field, Stack, Text } from "@chakra-ui/react";
 import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { escapeFrom, layerHears } from "../chrome/layerStory";
 import {
   DateTimePicker,
   dateTimeInputToUnix,
@@ -111,12 +112,14 @@ export const ATypedClockIsWib: Story = {
 
     await userEvent.click(canvas.getByTestId("datetime"));
     const content = await screen.findByTestId("datetime-content");
-    await waitFor(() => expect(content).toBeVisible());
+    // Typed once the popover hears (layerHears): the focus it moves in a frame after it opens took keys from the time
+    // row, and an Esc before its layer armed went to the page — red under the batched late-frame probe (#409).
+    await layerHears(content);
 
     const time = within(content).getByTestId<HTMLInputElement>("datetime-time");
     await userEvent.type(time, "15:00", { initialSelectionStart: 0, initialSelectionEnd: time.value.length });
     await waitFor(() => expect(time).toHaveValue("15:00"));
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(content);
 
     // SHOWN: 15:00, read back in WIB. SENT: 15:00 WIB's second.
     await waitFor(() => expect(canvas.getByTestId("datetime")).toHaveTextContent(formatUnixDateTime(AT_15_WIB)));

@@ -41,8 +41,8 @@ export function pageOf(pathname: string, matches: readonly RouteMatchLike[] | nu
   return { path: pathname, route: `/${parts.join("/")}`, params };
 }
 
-/** San Warehouse Extension's pages: the toolbar popup and Chrome's side panel. */
-export type ExtensionPageName = "popup" | "sidepanel";
+/** San Warehouse Extension's pages: its settings page (options.html) and Chrome's side panel. */
+export type ExtensionPageName = "options" | "sidepanel";
 
 /**
  * An extension page — its visit is the page opened (⚠ my reading, in the decision): the page's name, then its

@@ -22,7 +22,8 @@ describe("devManifest", () => {
     manifest_version: 3,
     name: "San Warehouse Extension",
     short_name: "San Warehouse",
-    action: { default_title: "San Warehouse Extension", default_popup: "popup.html" },
+    action: { default_title: "San Warehouse Extension" },
+    options_ui: { page: "options.html", open_in_tab: true },
   };
 
   it("suffixes every name Chrome shows, and keeps the rest", () => {
@@ -30,7 +31,7 @@ describe("devManifest", () => {
     expect(dev.name).toBe("San Warehouse Extension (dev)");
     expect(dev.short_name).toBe("San Warehouse (dev)");
     expect(dev.action.default_title).toBe("San Warehouse Extension (dev)");
-    expect(dev.action.default_popup).toBe("popup.html");
+    expect(dev.options_ui).toEqual({ page: "options.html", open_in_tab: true });
     expect(dev.manifest_version).toBe(3);
   });
 
@@ -198,6 +199,26 @@ describe("the CS build and the dev copy", () => {
     expect(files(false)).toEqual(["wallet-filter-main.js", "wallet-filter-bridge.js"]);
     expect(files(true)).toEqual(["wallet-filter-main.js", "wallet-filter-bridge.js", "service-clients-main.js", "service-clients-bridge.js"]);
     for (const dev of [false, true]) expect(listed(dev), `dev ${dev}`).toEqual(files(dev));
+  });
+
+  // the-icon-opens-the-panel-and-settings-is-the-extensions-page (owner C): no popup — the icon's click reaches the
+  // service worker (action.onClicked), which opens the panel — and the settings are the extension's own page, in a tab.
+  it("the toolbar icon has no popup, the settings page opens in a tab, and every page the manifest names is a page the build makes", () => {
+    const action = cs.action as { default_popup?: string; default_title: string };
+    const pages = Object.keys(import.meta.glob("../../extension/*.html")).map((p) => p.replace("../../extension/", ""));
+
+    expect(action).not.toHaveProperty("default_popup");
+    expect(cs.options_ui).toEqual({ page: "options.html", open_in_tab: true });
+    expect((cs.side_panel as { default_path: string }).default_path).toBe("sidepanel.html");
+    expect(pages.sort()).toEqual(["options.html", "sidepanel.html"]);
+    // No new permission: an options page and the icon's click need none.
+    expect(cs.permissions).toEqual(["sidePanel", "storage", "scripting"]);
+    // Both copies keep it so.
+    for (const dev of [false, true]) {
+      const built = parse(builtManifestText(publicText, { dev, apiUrl: undefined }));
+      expect(built.action, `dev ${dev}`).not.toHaveProperty("default_popup");
+      expect(built.options_ui, `dev ${dev}`).toEqual({ page: "options.html", open_in_tab: true });
+    }
   });
 
   it("only --mode development is the dev copy", () => {

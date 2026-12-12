@@ -6,7 +6,7 @@ import { extensionPlatform } from "../../platform";
 import { ServiceWorkerTransportProvider } from "../../services/serviceWorkerTransport";
 import { mountExtensionPage } from "../mount";
 
-// Chrome's side panel — extension/sidepanel.html, opened by the popup's Open on ONE tab as `sidepanel.html?tab=<id>`
+// Chrome's side panel — extension/sidepanel.html, opened by the toolbar icon on ONE tab as `sidepanel.html?tab=<id>`
 // (the-side-panel-belongs-to-the-tab-it-was-opened-on): it shows only on that tab and reads THAT tab — what it loads
 // next too — never the window's active tab (platform.ts `watchPanelTabUrl`).
 //

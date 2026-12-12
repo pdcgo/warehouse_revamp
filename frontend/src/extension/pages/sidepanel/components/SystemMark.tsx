@@ -12,7 +12,9 @@ import { usePushTeam } from "./TeamField";
 // list and on the order card, OUR ICON first (the extension's StorefrontMark — owner, A: on a row Shopee's status sits
 // right above ours, and the icon says which one is ours), then:
 //   an order  the web app's own OrderStatusBadge (the status's name and colour, as every app screen draws it), and the
-//             count beside it when several orders carry the number (the newest's status is the one shown)
+//             count beside it when several orders carry the number (the newest's status is the one shown) — a LIVE
+//             order first, counting only the live ones; Batal only when every order on the number is cancelled and no
+//             draft holds it (../marks.ts, a-cancelled-order-can-be-sent-again-as-a-draft)
 //   a draft   a neutral "Draf" badge — the web app's word for a draft
 //   neither   nothing (not in the system yet); while the marks read, nothing either — no spinner per row
 // A LINK opening that order (its detail page) or draft (the order form it seeds) in the web app, in a NEW tab — the

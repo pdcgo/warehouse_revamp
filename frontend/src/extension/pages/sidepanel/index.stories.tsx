@@ -91,8 +91,8 @@ export const SignedOut: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // The web app's own login page, as it is — under the panel's header, whose ⚙ (Settings) sets the server before
-    // signing in; nothing of the order.
+    // The web app's own login page, as it is — under the panel's header, whose ⚙ opens the settings page (the server is
+    // set there before signing in); nothing of the order.
     await waitFor(() => expect(canvas.getByTestId("swx-panel-signed-out")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByRole("button", { name: i18n.t("account.signIn") })).toBeEnabled();
     // No shop handed in (the live entry reads it — stories/Header.stories.tsx): the title is the extension's name.
@@ -121,7 +121,7 @@ export const SigningIn: Story = {
     await userEvent.type(canvas.getByLabelText(i18n.t("account.password")), "hunter22", { delay: 20 });
     await userEvent.click(canvas.getByRole("button", { name: i18n.t("account.signIn") }));
 
-    // Signing in moves the panel on — with the token in the extension's localStorage, which the popup reads too.
+    // Signing in moves the panel on — with the token in the extension's localStorage, which the settings page reads too.
     await waitFor(() => expect(canvas.getByTestId("swx-panel-not-order")).toBeVisible(), { timeout: 5000 });
     await expect(window.localStorage.getItem("warehouse_revamp.token")).toBe("storybook-token");
   },
@@ -139,7 +139,7 @@ export const NotAnOrderPage: Story = {
     await expect(canvas.queryByTestId("swx-order-card")).toBeNull();
     await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(i18n.t("swx:name"));
     await expect(canvas.getByTestId("swx-panel-title")).toHaveAttribute("data-shop", "unknown");
-    // The header's right end: the language switch and Settings (⚙) — the sign-out icon moved into Settings.
+    // The header's right end: the language switch and Settings (⚙ — the settings page; Sign Out lives there).
     await expect(canvas.getByTestId("swx-panel-settings")).toHaveAttribute("title", i18n.t("swx:panel.settings"));
     await expect(within(canvas.getByTestId("swx-panel-header")).getByTestId("lang-switch")).toBeVisible();
     await expect(canvas.queryByTestId("swx-settings-sign-out")).toBeNull();
@@ -371,7 +371,7 @@ export const CourierNotMatched: Story = {
 // ── Another team ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // A CS in two selling teams picks the other one: the shop and warehouse start over for it, the push goes there, and the
-// pick is remembered for the popup (the extension's localStorage).
+// pick is remembered for the settings page (the extension's localStorage).
 export const AnotherTeam: Story = {
   name: "Another team",
   beforeEach: spyPush(),

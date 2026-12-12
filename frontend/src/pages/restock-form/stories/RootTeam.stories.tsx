@@ -5,6 +5,7 @@ import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { LocationProbe, asTeam, markerWithSearch, pickTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { restockClient } from "../../../api/clients";
+import { comboboxPickSettled, escapeFrom, pickOption } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockFormPage } from "../index";
 import { BERAS, type Canvas, FORM_META, loaded } from "./kit";
@@ -77,7 +78,9 @@ async function pickerOffers(canvas: Canvas, present: bigint, absent: bigint) {
   const row = await screen.findByTestId(`product-picker-option-${present}`, {}, { timeout: 5000 });
   await waitFor(() => expect(row).toBeVisible());
   await expect(screen.queryByTestId(`product-picker-option-${absent}`)).toBeNull();
-  await userEvent.keyboard("{Escape}");
+  // Esc once the picker hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the picker
+  // stayed open — red under the batched late-frame probe (#409).
+  await escapeFrom(screen.getByTestId("product-picker-dialog"));
   await waitFor(() => expect(screen.queryByTestId("product-picker-dialog")).toBeNull());
 }
 
@@ -169,17 +172,24 @@ export const RootTeamRaisesForThePickedTeam: Story = {
     await userEvent.type(canvas.getByTestId("restock-total-price-0"), "650000", { delay: 20 });
     await pickTeam(canvas.getByTestId("restock-warehouse"), "WH-01");
 
-    await userEvent.click(canvas.getByTestId("restock-finance-account"));
+    // Each pick settled before the next field (pickOption, comboboxPickSettled): a list hands the focus back to its
+    // field a frame after the pick, and the resi typed meanwhile lost keys to it — the restock then carried another
+    // resi, red under the late-frame probes (#409).
+    const accountField = canvas.getByTestId("restock-finance-account");
+    await userEvent.click(accountField);
     const account = await canvas.findByTestId(`restock-finance-account-option-${BCA_OPS}`, {}, { timeout: 4000 });
-    await waitFor(() => expect(account).toBeVisible());
-    await userEvent.click(account);
+    await pickOption(accountField, account);
 
     await userEvent.click(within(canvas.getByTestId("restock-courier")).getByRole("combobox"));
     const courier = await screen.findByTestId("shipment-channel-option-jne", {}, { timeout: 4000 });
     await waitFor(() => expect(courier).toBeVisible());
+    const couriers = courier.closest<HTMLElement>('[data-part="content"]') ?? courier;
     await userEvent.click(courier);
+    await comboboxPickSettled(couriers);
 
-    await userEvent.type(canvas.getByTestId("restock-receipt"), resi, { delay: 20 });
+    const receipt = canvas.getByTestId("restock-receipt");
+    await userEvent.type(receipt, resi, { delay: 20 });
+    await waitFor(() => expect(receipt).toHaveValue(resi));
     await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 5000 });
     await userEvent.click(canvas.getByTestId("submit-restock"));
 

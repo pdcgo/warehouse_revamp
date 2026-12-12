@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { At404, BATCH_DETAIL_META, FromTheList, loaded } from "./kit";
 
 // BATCH DETAIL — the heading: the title that sticks, the product as one card, the way back, a batch that is not there.
@@ -59,7 +60,9 @@ export const TheProductIsOneCard: Story = {
     await waitFor(() => expect(preview).toBeVisible());
     await expect(preview).toHaveTextContent("Beras Pandan Wangi 5kg");
     await expect(preview).toHaveTextContent("SKU-BERAS-5K");
-    await userEvent.keyboard("{Escape}");
+    // Esc once the preview hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the preview
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(preview);
     await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
   },
 };

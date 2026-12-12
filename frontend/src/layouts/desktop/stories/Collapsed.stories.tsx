@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { escapeFrom, layerHears } from "../../../components/chrome/layerStory";
 import { Sidebar } from "../Sidebar";
 import { SELLING, SIDEBAR_META, sidebarWidth } from "./kit";
 
@@ -71,11 +72,15 @@ export const CtrlBTogglesTheSidebar: Story = {
     await userEvent.keyboard("{Control>}b{/Control}");
     await waitFor(() => expect(sidebarWidth(canvas)).toBe(258));
 
-    // In the team switcher's search box, Ctrl+B is the field's.
+    // In the team switcher's search box, Ctrl+B is the field's — typed once the panel hears (layerHears) and the box
+    // holds the focus: the focus the panel moves in a frame after it opens otherwise landed after the click into the
+    // box, and Ctrl+B went to the page — red under the late-frame probes (#409).
     await userEvent.click(canvas.getByTestId("team-switcher"));
+    await layerHears(await screen.findByTestId("team-switcher-panel"));
     await userEvent.click(await screen.findByTestId("team-search-mine"));
     const search = await screen.findByTestId("team-search");
     await userEvent.click(search);
+    await waitFor(() => expect(search).toHaveFocus());
     await userEvent.keyboard("{Control>}b{/Control}");
     await expect(sidebarWidth(canvas)).toBe(258);
   },
@@ -99,7 +104,9 @@ export const ACollapsedGroupOpensAFlyout: Story = {
     const mine = within(flyout).getByRole("link", { name: "My Product" });
     await expect(mine.querySelector("svg")).toBeNull();
 
-    await userEvent.keyboard("{Escape}");
+    // Esc once the flyout hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the flyout
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(flyout);
     await waitFor(() => expect(screen.queryByTestId("nav-flyout-nav.products")).toBeNull());
 
     // Going somewhere from it closes it.

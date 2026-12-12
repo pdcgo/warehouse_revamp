@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { At502, At503, SELLING_DETAIL_META, loaded, openTab, routedAt } from "./kit";
 import { withoutDoorPhotosForStory } from "../../../../.storybook/restockStub";
 import { doorPhotoScenario } from "../../../../.storybook/doorPhotoScenario";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 
 // RESTOCK SELLING DETAIL — the lines — the adjustment column and its dialog, the broken units' photo, where each was bought, and
 // on a phone a block per line.
@@ -83,9 +84,11 @@ export const TheBrokenRowShowsItsPhoto: Story = {
     await userEvent.click(within(photo).getByTestId("restock-detail-broken-photo-74-open"));
     const whole = await screen.findByTestId("restock-detail-broken-photo-74-dialog");
     await waitFor(() => expect(whole).toBeVisible());
-    await userEvent.keyboard("{Escape}");
+    // Each Esc once its dialog hears it (escapeFrom): pressed before the photo's layer armed, the Esc went to the page
+    // and the photo stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(whole);
     await waitFor(() => expect(screen.queryByTestId("restock-detail-broken-photo-74-dialog")).toBeNull());
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(dialog);
     await waitFor(() => expect(screen.queryByTestId("restock-detail-adjustment-74-dialog")).toBeNull());
 
     // The tea came as ordered — its cell opens nothing, and there is no photo for it anywhere.

@@ -47,6 +47,20 @@ declare namespace chrome {
     // One-off messages — the wallet page's bridge (a content script) tells the side panel each new filter of the page,
     // and answers the panel's ask (walletFilter/, through platform.ts). Rejects when nothing listens.
     function sendMessage(message: unknown): Promise<unknown>;
+    /** Opens the manifest's options page (`options_ui`, `open_in_tab`: in a tab) — one already open comes to the front,
+     *  never a second. The panel's ⚙ (the-icon-opens-the-panel-and-settings-is-the-extensions-page). */
+    function openOptionsPage(): Promise<void>;
+    /** One open page of this extension (Chrome 116+) — a side panel's `documentUrl` is the path its tab's options gave
+     *  it (`sidepanel.html?tab=<id>`), while its `tabId` reads -1. */
+    interface ExtensionContext {
+      contextType: "TAB" | "POPUP" | "BACKGROUND" | "OFFSCREEN_DOCUMENT" | "SIDE_PANEL" | "DEVELOPER_TOOLS";
+      contextId: string;
+      documentUrl?: string;
+      tabId: number;
+      windowId: number;
+    }
+    /** The extension's pages open NOW — the toolbar icon asks which side panels are (platform.ts `toggleSidePanel`). */
+    function getContexts(filter: { contextTypes?: ExtensionContext["contextType"][] }): Promise<ExtensionContext[]>;
     /** A message from this extension's content scripts (`sender.tab` set) or pages; `sendResponse` replies to a
      *  `tabs.sendMessage` / `runtime.sendMessage`. */
     const onMessage: chrome.events.Event<
@@ -63,6 +77,14 @@ declare namespace chrome {
     /** With `tabId`: that tab's own panel (its page, on or off) — kept while the tab lives, whatever it loads. Without:
      *  the window-wide panel, which every tab with no options of its own shows. */
     function setOptions(options: { tabId?: number; path?: string; enabled?: boolean }): Promise<void>;
+    /** Closes the panel — with `tabId`, that tab's own (Chrome 141+). Needs no user gesture. */
+    function close(options: { windowId?: number; tabId?: number }): Promise<void>;
+  }
+
+  // https://developer.chrome.com/docs/extensions/reference/api/action — the toolbar icon. The manifest names no
+  // `default_popup`, so a click on it is `onClicked` in the service worker, with the tab it was clicked on.
+  namespace action {
+    const onClicked: chrome.events.Event<(tab: chrome.tabs.Tab) => void>;
   }
 
   // https://developer.chrome.com/docs/extensions/reference/api/permissions — needs no permission of its own; asks only

@@ -850,7 +850,7 @@ everything else → JSON), so they cannot disagree about what a cached value loo
 ```
 frontend/
   .storybook/         the workbench: main/preview config, the stub transport, the fixtures
-  extension/          San Warehouse Extension's HTML pages (popup.html, sidepanel.html) + public/ (manifest.json, icons)
+  extension/          San Warehouse Extension's HTML pages (sidepanel.html, options.html) + public/ (manifest.json, icons)
   vite.extension.config.ts  its build → build/extension/san_warehouse_extension/ (load unpacked)
   src/
     layouts/          the shell — TWO of them, and exactly one mounts (see below)
@@ -870,11 +870,11 @@ frontend/
     api/ lib/ i18n/ gen/ theme.ts router.tsx
     telemetry/        the browser's own spans — one trace per page visit (recorder.ts, first paint) and the
                       OpenTelemetry SDK + exporter loaded after the page (sdk.ts, exporter.ts) → POST /v1/traces
-    extension/        San Warehouse Extension's code — entries/ (popup, sidepanel, background: main.ts the CS build's
+    extension/        San Warehouse Extension's code — entries/ (sidepanel, options, background: main.ts the CS build's
                       service worker, dev.ts the dev copy's = main.ts + San Remote; content/: the wallet page's
                       filter scripts — both builds — and the DEV copy's page-client scripts), pages/<screen>/,
                       shopee/, i18n/ (its own `swx` namespace), platform.ts (every chrome.* call), chrome.d.ts,
-                      servers.ts (its API / web-app addresses — the panel's Settings), services/ (the Connect services
+                      servers.ts (its API / web-app addresses — the settings page), services/ (the Connect services
                       its service worker serves — served.ts the ONE list, routes.ts their routes — and the pages' one
                       transport seam to them), sanRemote/ (the DEV copy's link to San Remote's hub), serviceClients/
                       (the DEV copy's page clients, `window.shopeeOrderServiceClient`: the clients, the bridge, their
@@ -886,12 +886,17 @@ frontend/
 ([the-san-warehouse-extension-is-a-second-build-of-the-frontend](docs/technical/frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend)).
 `src/extension/` reuses `components/`, `features/`, the login and `gen/` as they are; its screens mount main.tsx's
 providers themselves (`entries/mount.tsx`, a MemoryRouter) and keep their team in the extension's localStorage
-(`team.tsx` → TeamProvider's `teamId`). Its server addresses too: the panel's Settings (header ⚙) saves an API and a
-web-app address there (`servers.ts` — empty = the build's, the web app follows the API, as `san extension build
---api/--web`), and `src/api/apiBase.ts` lets the saved API win ONLY when the extension's build defines `VITE_SWX`
-(`vite.extension.config.ts`) — the web app, Storybook and vitest keep the build's address; its key lives in apiBase.ts
-so the web app never imports `src/extension/`. Its text is the `swx` namespace in `src/extension/i18n/{en,id}.json`, read as
-`t("swx:<key>")` — the app's `keys.test.ts` does not see those keys; `src/extension/i18n/keys.test.ts` checks them.
+(`team.tsx` → TeamProvider's `teamId`). Its server addresses too: the settings page (options.html — the panel's ⚙, the
+icon's Opsi) saves an API and a web-app address there (`servers.ts` — empty = the build's, the web app follows the API,
+as `san extension build --api/--web`), and `src/api/apiBase.ts` lets the saved API win ONLY when the extension's build
+defines `VITE_SWX` (`vite.extension.config.ts`) — the web app, Storybook and vitest keep the build's address; its key
+lives in apiBase.ts so the web app never imports `src/extension/`. The toolbar icon has no popup: a click opens the side
+panel on that tab and again closes it (`entries/background/main.ts` → `platform.ts` `toggleSidePanel`); the settings
+page signs out and saves the server, and every open panel follows through the shared localStorage's `storage` event
+(`sharedStore.ts`)
+([the-icon-opens-the-panel-and-settings-is-the-extensions-page](docs/technical/frontend/san_warehouse_extension_decision.md#the-icon-opens-the-panel-and-settings-is-the-extensions-page)).
+Its text is the `swx` namespace in `src/extension/i18n/{en,id}.json`, read as `t("swx:<key>")` — the app's
+`keys.test.ts` does not see those keys; `src/extension/i18n/keys.test.ts` checks them.
 Its parts talk through the owner's `@wargasipil/connectrpc-service-worker`
 ([its-parts-talk-through-connectrpc-service-worker](docs/technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)):
 the service worker serves Connect services (`services/`, contracts in `proto/san_warehouse_extension/` — never mounted on

@@ -52,9 +52,17 @@ import { TeamField, usePushTeam } from "./TeamField";
 //            (the mark is per team — another team may hold no order), the shop and warehouse go, and in their place
 //            "Already an order", its status (the web app's OrderStatusBadge, the count when several) and Open Order —
 //            the web app's order page in a new tab, the team carried as the mark's link carries it
+//   only cancelled orders (a-cancelled-order-can-be-sent-again-as-a-draft, owner 2026-12-12 — ../marks.ts: a live
+//            order or a draft wins over a cancelled one) — Send as Draft again, everything as with no mark, under an
+//            outline note right below the team: "Pesanan ini sudah dibatalkan — kirim lagi untuk membuat draf baru",
+//            the Batal badge (the count when several) and Open Order for the cancelled one. No Unggah / Ganti Resi and
+//            no Sinkronkan status on it (as before: both are a live order's). The push makes a new draft (the cancelled
+//            order's was deleted when it was placed) and the marks re-read: the card turns Draf
 // While the mark reads the button waits (loading — no push before the answer); a failed read leaves Send as Draft (a
 // read never blocks CS). Test ids: `swx-send` `data-mode="send|update"`, `swx-send-update-note`, `swx-send-is-order`
-// (`data-status`), `swx-send-order-status`, `swx-send-order-count`, `swx-send-open-order`.
+// (`data-status`), `swx-send-order-status`, `swx-send-order-count`, `swx-send-open-order`; under a cancelled-only mark
+// `swx-send-was-cancelled` (`data-order-id`), `swx-send-was-cancelled-status`, `swx-send-was-cancelled-count`,
+// `swx-send-was-cancelled-open`.
 //
 // SINKRONKAN STATUS ON THE CARD (the-panel-sets-dikirim-when-shopee-has-shipped, owner A; its 🔄 *One Sinkronkan status
 // for Dikirim AND Selesai*, owner A): under an order's mark, beside Open Order, when the list's rule offers this order a
@@ -164,7 +172,11 @@ function SendCardForTeam({
   // The order's mark for this team — the order card's read (no order number, no read and no mark, as the card).
   const marks = useSystemMarks([read.orderSn]);
   const mark = read.orderSn !== "" ? marks.data?.[read.orderSn] : undefined;
-  const order = mark !== undefined && "order" in mark ? mark.order : undefined;
+  const markedOrder = mark !== undefined && "order" in mark ? mark.order : undefined;
+  // A LIVE order stops the push; a cancelled one (only cancelled orders on the number — a draft or a live order would
+  // have won the mark) sends again, under its note.
+  const order = markedOrder !== undefined && markedOrder.status !== OrderStatus.CANCEL ? markedOrder : undefined;
+  const cancelled = markedOrder !== undefined && markedOrder.status === OrderStatus.CANCEL ? markedOrder : undefined;
   const isDraft = mark !== undefined && "draft" in mark;
   // A draft is personal — only its author opens it: one's own Draf mark is written at once, any other as no mark.
   const { identity } = useAuth();
@@ -249,6 +261,44 @@ function SendCardForTeam({
           {/* An order: no shop or warehouse to pick — nothing is sent (the team above stays: another team may hold none). */}
           {!order && (
             <>
+                {/* Only cancelled orders on the number (a-cancelled-order-can-be-sent-again-as-a-draft): it is sent again
+                    — said here, above everything the push takes, with the cancelled order's badge and its page. Outline,
+                    as Already an order, so the Batal badge keeps its own colour. */}
+                {cancelled !== undefined && (
+                  <Alert.Root
+                    status="info"
+                    variant="outline"
+                    data-testid="swx-send-was-cancelled"
+                    data-order-id={cancelled.id.toString()}
+                  >
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <HStack gap="2" wrap="wrap">
+                        <Alert.Title>{t("swx:panel.send.wasCancelled")}</Alert.Title>
+                        <OrderStatusBadge status={cancelled.status} testId="swx-send-was-cancelled-status" />
+                        {cancelled.count > 1 && (
+                          <Badge
+                            variant="outline"
+                            colorPalette="gray"
+                            title={t("swx:panel.mark.several", { n: cancelled.count })}
+                            data-testid="swx-send-was-cancelled-count"
+                          >
+                            {t("swx:panel.send.orders", { n: cancelled.count })}
+                          </Badge>
+                        )}
+                      </HStack>
+                      <HStack gap="2" mt="2" wrap="wrap">
+                        <Button asChild size="xs" variant="outline" data-testid="swx-send-was-cancelled-open">
+                          <Link href={orderUrl(cancelled.id, linkTeam)} target="_blank" rel="noreferrer">
+                            <Icon as={ExternalLink} boxSize="3.5" />
+                            {t("swx:panel.send.openOrder")}
+                          </Link>
+                        </Button>
+                      </HStack>
+                    </Alert.Content>
+                  </Alert.Root>
+                )}
+
                 <Field.Root>
                   <Field.Label>{t("swx:panel.send.shop")}</Field.Label>
                   <Box w="full" data-testid="swx-send-shop">

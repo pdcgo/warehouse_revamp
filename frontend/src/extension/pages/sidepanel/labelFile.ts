@@ -42,7 +42,8 @@ export function receiptToSend(shown: MarkReceipt, draftFile: MarkReceipt | undef
 
 /**
  * Whether the card offers Unggah Resi / Ganti Resi on this mark: ONE order holds the number (several → whose label?, as
- * Sinkronkan status) and its status is one the web app's Edit Resi is offered in — the order list's own table
+ * Sinkronkan status; a cancelled one holds it no longer and is not counted — marks.ts) and its status is one the web
+ * app's Edit Resi is offered in — the order list's own table
  * (features/orders/rowActions.ts, the selling side: pending, processed, picked —
  * the-seller-edits-the-resi-until-handover), never a second copy of it.
  */

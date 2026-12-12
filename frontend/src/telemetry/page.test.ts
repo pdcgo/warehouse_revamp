@@ -42,7 +42,7 @@ describe("the page of an address", () => {
 
 describe("an extension page", () => {
   it("is its name, then its MemoryRouter path when that ever leaves the start", () => {
-    expect(extensionPage("popup", "/")).toEqual({ path: "/", route: "/popup", params: {} });
+    expect(extensionPage("options", "/")).toEqual({ path: "/", route: "/options", params: {} });
     expect(extensionPage("sidepanel", "/")).toEqual({ path: "/", route: "/sidepanel", params: {} });
     expect(extensionPage("sidepanel", "/settings")).toEqual({ path: "/settings", route: "/sidepanel/settings", params: {} });
   });

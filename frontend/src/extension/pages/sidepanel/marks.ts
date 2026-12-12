@@ -1,5 +1,6 @@
 import type { OrderDraftByExternalRefsResponse } from "../../../gen/warehouse/selling/v1/order_draft_pb";
-import type { OrderByExternalRefsResponse, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import type { OrderByExternalRefsResponse } from "../../../gen/warehouse/selling/v1/order_pb";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 
 // WHERE EACH SHOPEE ORDER STANDS IN OUR SYSTEM — the side panel's marks
 // (the-panel-marks-what-is-already-in-our-system, docs/technical/frontend/san_warehouse_extension_decision.md): for each
@@ -12,6 +13,13 @@ import type { OrderByExternalRefsResponse, OrderStatus } from "../../../gen/ware
 //                                             never a `manual` one — the server leaves those out
 // ⚠ my spec, as the decision writes it: an order WINS over a draft; several orders on one number → the NEWEST by
 // `created_at_unix` (a tie: the higher id, the later typed) and how many there are, for the mark's "2".
+//
+// A CANCELLED ORDER (a-cancelled-order-can-be-sent-again-as-a-draft, owner 2026-12-12 — ⚠ my spec, every row): customer
+// service may cancel an order and make a new one for the same number, so a cancelled order no longer holds it. The
+// precedence is: a LIVE order (any status but cancel) — the newest live one, and how many LIVE ones (a cancelled one is
+// not counted: it is nobody's label and no move's) — else the team's draft, else the NEWEST cancelled order (and how
+// many cancelled ones). So a draft sent after the cancel shows as Draf, and once that draft is placed the new live order
+// wins; a number whose orders are all cancelled reads as cancel, and the send area offers Kirim sebagai Draf again.
 
 /** A label file as the order and the draft carry it (warehouse.selling.v1.OrderReceipt) — the web app's
  *  `ReceiptValue`; an empty `documentId` = none. */
@@ -48,7 +56,25 @@ function newer(a: { at: bigint; id: bigint }, b: { at: bigint; id: bigint }): bo
   return a.at !== b.at ? a.at > b.at : a.id > b.id;
 }
 
-/** Each asked number's mark: the newest order on it (with the count), else the newest draft, else none. */
+/** The newest of one kind of order on a number, and how many of that kind there are. */
+interface Newest {
+  at: bigint;
+  id: bigint;
+  status: OrderStatus;
+  count: number;
+}
+
+/** `found` counted in, and kept when it is newer than what was kept. */
+function keep(kept: Newest | undefined, found: { at: bigint; id: bigint; status: OrderStatus }): Newest {
+  if (kept === undefined) {
+    return { ...found, count: 1 };
+  }
+
+  return newer(found, kept) ? { ...found, count: kept.count + 1 } : { ...kept, count: kept.count + 1 };
+}
+
+/** Each asked number's mark: the newest LIVE order on it (with the live count), else the newest draft, else the newest
+ *  cancelled order (with the cancelled count), else none. */
 export function marksOf(
   numbers: readonly string[],
   orders: OrderByExternalRefsResponse,
@@ -57,21 +83,24 @@ export function marksOf(
   const marks: SystemMarks = {};
 
   for (const number of numbers) {
-    let count = 0;
-    let newest: { at: bigint; id: bigint; status: OrderStatus } | undefined;
+    let live: Newest | undefined;
+    let cancelled: Newest | undefined;
 
     for (const item of orders.items[number]?.items ?? []) {
       if (item.d.case !== "orderRef") continue;
 
       for (const order of Object.values(item.d.value.mapData)) {
-        count++;
         const it = { at: order.createdAtUnix, id: order.orderId, status: order.status };
-        if (newest === undefined || newer(it, newest)) newest = it;
+        if (order.status === OrderStatus.CANCEL) {
+          cancelled = keep(cancelled, it);
+        } else {
+          live = keep(live, it);
+        }
       }
     }
 
-    if (newest !== undefined) {
-      marks[number] = { order: { id: newest.id, status: newest.status, count } };
+    if (live !== undefined) {
+      marks[number] = { order: { id: live.id, status: live.status, count: live.count } };
       continue;
     }
 
@@ -88,6 +117,11 @@ export function marksOf(
 
     if (draft !== undefined) {
       marks[number] = { draft: { id: draft.id, receipt: draft.receipt, authorUserId: draft.authorUserId } };
+      continue;
+    }
+
+    if (cancelled !== undefined) {
+      marks[number] = { order: { id: cancelled.id, status: cancelled.status, count: cancelled.count } };
     }
   }
 

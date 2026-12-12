@@ -83,13 +83,13 @@ describe("marksOf — where each Shopee order stands in our system", () => {
     expect(marks["SN-A"]).toEqual({ order: { id: 101n, status: OrderStatus.PENDING, count: 1 } });
   });
 
-  it("several orders → the NEWEST by created_at_unix, and how many — whatever the ids' order", () => {
+  it("several live orders → the NEWEST by created_at_unix, and how many LIVE ones — whatever the ids' order", () => {
     const marks = marksOf(
       ["SN-A"],
       ordersAnswer(
-        { ref: "SN-A", id: 300n, status: OrderStatus.CANCEL, at: 1_000n },
+        { ref: "SN-A", id: 300n, status: OrderStatus.PROCESSED, at: 1_000n },
         { ref: "SN-A", id: 120n, status: OrderStatus.PACKED, at: 5_000n },
-        { ref: "SN-A", id: 250n, status: OrderStatus.PROCESSED, at: 2_000n },
+        { ref: "SN-A", id: 250n, status: OrderStatus.PENDING, at: 2_000n },
       ),
       draftsAnswer(),
     );
@@ -101,13 +101,13 @@ describe("marksOf — where each Shopee order stands in our system", () => {
     const marks = marksOf(
       ["SN-A"],
       ordersAnswer(
+        { ref: "SN-A", id: 141n, status: OrderStatus.SHIPPED, at: 7_000n },
         { ref: "SN-A", id: 140n, status: OrderStatus.COMPLETED, at: 7_000n },
-        { ref: "SN-A", id: 141n, status: OrderStatus.CANCEL, at: 7_000n },
       ),
       draftsAnswer(),
     );
 
-    expect(marks["SN-A"]).toEqual({ order: { id: 141n, status: OrderStatus.CANCEL, count: 2 } });
+    expect(marks["SN-A"]).toEqual({ order: { id: 141n, status: OrderStatus.SHIPPED, count: 2 } });
   });
 
   it("several drafts (two apps pushed it) → the newest draft", () => {
@@ -166,6 +166,122 @@ describe("marksOf — where each Shopee order stands in our system", () => {
     );
 
     expect(marks).toEqual({});
+  });
+});
+
+// A CANCELLED ORDER (a-cancelled-order-can-be-sent-again-as-a-draft, owner 2026-12-12): a live order wins, else the
+// team's draft, else the newest cancelled order — so a number whose orders are all cancelled can be sent again.
+describe("marksOf — a cancelled order no longer holds the number", () => {
+  it("a LIVE order beats a NEWER cancelled one — its status, and only the live ones counted", () => {
+    const marks = marksOf(
+      ["SN-A"],
+      ordersAnswer(
+        { ref: "SN-A", id: 101n, status: OrderStatus.PENDING, at: 1_000n },
+        { ref: "SN-A", id: 102n, status: OrderStatus.CANCEL, at: 9_000n },
+      ),
+      draftsAnswer(),
+    );
+
+    expect(marks["SN-A"]).toEqual({ order: { id: 101n, status: OrderStatus.PENDING, count: 1 } });
+  });
+
+  it("a live order beats a draft AND a cancelled order", () => {
+    const marks = marksOf(
+      ["SN-A"],
+      ordersAnswer(
+        { ref: "SN-A", id: 102n, status: OrderStatus.CANCEL, at: 1_000n },
+        { ref: "SN-A", id: 103n, status: OrderStatus.PROCESSED, at: 5_000n },
+      ),
+      draftsAnswer({ ref: "SN-A", id: 201n, at: 9_000n }),
+    );
+
+    expect(marks["SN-A"]).toEqual({ order: { id: 103n, status: OrderStatus.PROCESSED, count: 1 } });
+  });
+
+  it("a draft beats a cancelled order — the draft sent again after the cancel shows as Draf", () => {
+    const marks = marksOf(
+      ["SN-A"],
+      ordersAnswer({ ref: "SN-A", id: 102n, status: OrderStatus.CANCEL, at: 1_000n }),
+      draftsAnswer({ ref: "SN-A", id: 201n, at: 5_000n, author: 61n }),
+    );
+
+    expect(marks["SN-A"]).toEqual({ draft: { id: 201n, receipt: NO_FILE, authorUserId: 61n } });
+  });
+
+  it("a draft beats a cancelled order even when the cancel is newer", () => {
+    const marks = marksOf(
+      ["SN-A"],
+      ordersAnswer({ ref: "SN-A", id: 102n, status: OrderStatus.CANCEL, at: 9_000n }),
+      draftsAnswer({ ref: "SN-A", id: 201n, at: 1_000n }),
+    );
+
+    expect(marks["SN-A"]).toEqual({ draft: { id: 201n, receipt: NO_FILE, authorUserId: 7n } });
+  });
+
+  it("cancelled only → the cancelled order (count 1), so the send area offers Kirim sebagai Draf again", () => {
+    const marks = marksOf(
+      ["SN-A", "SN-B"],
+      ordersAnswer({ ref: "SN-A", id: 102n, status: OrderStatus.CANCEL, at: 1_000n }),
+      draftsAnswer({ ref: "SN-B", id: 201n, at: 1_000n }),
+    );
+
+    expect(marks).toEqual({
+      "SN-A": { order: { id: 102n, status: OrderStatus.CANCEL, count: 1 } },
+      "SN-B": { draft: { id: 201n, receipt: NO_FILE, authorUserId: 7n } },
+    });
+  });
+
+  it("several cancelled orders → the NEWEST by created_at_unix, and how many — whatever the ids' order", () => {
+    const marks = marksOf(
+      ["SN-A"],
+      ordersAnswer(
+        { ref: "SN-A", id: 300n, status: OrderStatus.CANCEL, at: 1_000n },
+        { ref: "SN-A", id: 120n, status: OrderStatus.CANCEL, at: 2_000n },
+        { ref: "SN-A", id: 250n, status: OrderStatus.CANCEL, at: 5_000n },
+      ),
+      draftsAnswer(),
+    );
+
+    // The newest is neither the lowest id nor the highest — not the first read, not the last.
+    expect(marks["SN-A"]).toEqual({ order: { id: 250n, status: OrderStatus.CANCEL, count: 3 } });
+  });
+
+  it("two cancelled orders typed in the same second → the higher id", () => {
+    const marks = marksOf(
+      ["SN-A"],
+      ordersAnswer(
+        { ref: "SN-A", id: 141n, status: OrderStatus.CANCEL, at: 7_000n },
+        { ref: "SN-A", id: 140n, status: OrderStatus.CANCEL, at: 7_000n },
+      ),
+      draftsAnswer(),
+    );
+
+    expect(marks["SN-A"]).toEqual({ order: { id: 141n, status: OrderStatus.CANCEL, count: 2 } });
+  });
+
+  it("every other status is live — only cancel steps aside", () => {
+    const live = [
+      OrderStatus.PENDING,
+      OrderStatus.PROCESSED,
+      OrderStatus.PACKED,
+      OrderStatus.SHIPPING,
+      OrderStatus.SHIPPED,
+      OrderStatus.COMPLETED,
+      OrderStatus.PROBLEM,
+      OrderStatus.LOST,
+      OrderStatus.RETURN,
+      OrderStatus.RETURN_COMPLETED,
+    ];
+
+    for (const status of live) {
+      const marks = marksOf(
+        ["SN-A"],
+        ordersAnswer({ ref: "SN-A", id: 101n, status, at: 1_000n }),
+        draftsAnswer({ ref: "SN-A", id: 201n, at: 9_000n }),
+      );
+
+      expect(marks["SN-A"], OrderStatus[status]).toEqual({ order: { id: 101n, status, count: 1 } });
+    }
   });
 });
 

@@ -6,11 +6,11 @@ import { TeamProvider } from "../features/team/TeamContext";
 // THE EXTENSION'S CURRENT TEAM — the app's own TeamProvider, told which team by id.
 //
 // The web app keeps its team per TAB (sessionStorage, CURRENT_TEAM_KEY), and its switcher reloads the page at "/".
-// Neither fits an extension: the popup and the side panel are two pages with a sessionStorage each, and an extension
-// page has no "/" to reload to. So the extension keeps the team the person picked in ITS OWN localStorage (shared by
-// the popup and the panel, as the sign-in token is), and hands it to TeamProvider's `teamId` — the same door the root
-// team's scope uses (RootTeamScope) — which resolves it against the memberships, or by id for Root and the
-// Administrator, exactly as the app does. Nothing picked yet → the app's default, the person's first team.
+// Neither fits an extension: the settings page and the side panel are two pages with a sessionStorage each, and an
+// extension page has no "/" to reload to. So the extension keeps the team the person picked in ITS OWN localStorage
+// (shared by the settings page and the panels, as the sign-in token is), and hands it to TeamProvider's `teamId` — the
+// same door the root team's scope uses (RootTeamScope) — which resolves it against the memberships, or by id for Root
+// and the Administrator, exactly as the app does. Nothing picked yet → the app's default, the person's first team.
 export const EXTENSION_TEAM_KEY = "san_warehouse_extension.team";
 
 export function storedExtensionTeam(): bigint | undefined {
@@ -36,7 +36,7 @@ export function ExtensionTeamProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Picks the extension's team — remembered for the popup and the panel. */
+/** Picks the extension's team — remembered for the settings page and the panels. */
 export function useChooseExtensionTeam(): (teamId: bigint) => void {
   const choose = useContext(ChooseTeamContext);
 

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { expectedBalance } from "../../../../.storybook/financialAccountFixtures";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { ACCOUNT_DETAIL_META, firstRow, loaded, rp } from "./kit";
 
 // ACCOUNT DETAIL — the statement's rows — the balance explained, a row lighting up, which way in, a phone's row. The page's stories are grouped by the part of the screen they are about
@@ -57,7 +58,9 @@ export const MobileStatementRowOpensItsDetail: Story = {
     await expect(within(detail).getByTestId("account-log-detail-description")).toHaveTextContent("Reconcile — the app showed");
     await expect(within(detail).getByTestId("account-log-detail-way")).toHaveTextContent("By hand · Ani Rahayu");
     await expect(within(detail).getByTestId("account-log-detail-balance")).toHaveTextContent(rp(11_443_500));
-    await userEvent.keyboard("{Escape}");
+    // Esc once the detail hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the detail
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(detail);
     await waitFor(() => expect(screen.queryByTestId("account-log-detail")).toBeNull());
   },
 };

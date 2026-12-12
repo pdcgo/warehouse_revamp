@@ -32,9 +32,9 @@ export function standAsSellingCs(): void {
 
 /**
  * The extension's session, set before the story renders: signed in ("remember me" — the extension's localStorage,
- * which the popup and the panel share) unless `parameters.swxSignedOut`; the extension's remembered team and its
- * saved server addresses cleared (stories share localStorage across files — the build's addresses unless a story saves
- * its own). preview.tsx's own beforeEach has already cleared the token and resets `sessionScenario` after.
+ * which the settings page and the panels share) unless `parameters.swxSignedOut`; the extension's remembered team and
+ * its saved server addresses cleared (stories share localStorage across files — the build's addresses unless a story
+ * saves its own). preview.tsx's own beforeEach has already cleared the token and resets `sessionScenario` after.
  */
 export function extensionSession(signedIn: boolean): void {
   window.localStorage.removeItem(EXTENSION_TEAM_KEY);

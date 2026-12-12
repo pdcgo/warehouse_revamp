@@ -1,6 +1,6 @@
 // STARTING THE BROWSER'S TRACING — once per page: the web app (main.tsx, with its router) and each San Warehouse
-// Extension page (src/extension/entries/mount.tsx, the popup and the side panel). Storybook and the unit tests start
-// none of it: their calls still carry a `traceparent` (api/trace.ts), and nothing is exported.
+// Extension page (src/extension/entries/mount.tsx, the settings page and the side panel). Storybook and the unit tests
+// start none of it: their calls still carry a `traceparent` (api/trace.ts), and nothing is exported.
 //
 //   1. the page: the router's location (a new PATH = a new visit), the first visit starting when the page began to load
 //   2. the listeners: clicks, browser errors, the tab hidden or closed (listeners.ts)
@@ -75,7 +75,7 @@ export function startWebTelemetry(router: RouterLike): void {
   router.subscribe((state) => setPage(pageOf(state.location.pathname, state.matches)));
 }
 
-/** An extension page (the popup, the side panel): its visit is the page opened, from when it began to load. */
+/** An extension page (the settings page, the side panel): its visit is the page opened, from when it began to load. */
 export function startExtensionTelemetry(name: ExtensionPageName): void {
   if (!start("app_extension")) {
     return;

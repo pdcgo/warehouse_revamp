@@ -2,7 +2,8 @@
 //
 // Each function first checks the API is really there: a Storybook story, a vitest run or a page opened as a plain
 // tab has no extension context, and there each one answers "nothing" instead of throwing. `extensionPlatform` is an
-// exported OBJECT (not loose functions) so a story can spy on the Open action and see it called with the tab.
+// exported OBJECT (not loose functions) so a story can spy on a call — the panel's ⚙ opening the settings page, a
+// reload — and see it made.
 //
 // ⚠ IMPORTS NOTHING: the SERVICE WORKER imports this file too (`extensionTabs`), and a service worker has no `window` —
 // src/api/apiBase.ts reads `window.localStorage` when the module loads, so anything reaching it (servers.ts — where
@@ -19,18 +20,18 @@ function extensionApi(): typeof chrome | undefined {
   return g.chrome?.sidePanel !== undefined && g.chrome.runtime?.id !== undefined ? g.chrome : undefined;
 }
 
-/** The side panel's tab — the one the popup's Open was pressed on: its id, and its address when the extension may read
+/** The side panel's tab — the one the toolbar icon was clicked on: its id, and its address when the extension may read
  *  it (only the hosts in the manifest's host_permissions show theirs). */
 export interface PanelTab {
   id: number | undefined;
   url: string | undefined;
 }
 
-// THE PANEL BELONGS TO ITS TAB (the-side-panel-belongs-to-the-tab-it-was-opened-on, owner B, 2026-12-11): the popup's
-// Open turns the panel on for the tab it was pressed on ONLY (`sidePanel.setOptions({tabId, path, enabled: true})`),
-// the window-wide panel stays off (the service worker, entries/background/main.ts), so another tab shows none and
-// coming back shows it again. The panel learns WHICH tab is its own from its address: the tab rides in the path's
-// query, `sidepanel.html?tab=<id>`.
+// THE PANEL BELONGS TO ITS TAB (the-side-panel-belongs-to-the-tab-it-was-opened-on, owner B, 2026-12-11): the toolbar
+// icon (the-icon-opens-the-panel-and-settings-is-the-extensions-page, owner C, 2026-12-12 — no popup) turns the panel on
+// for the tab it was clicked on ONLY (`sidePanel.setOptions({tabId, path, enabled: true})`), the window-wide panel stays
+// off (the service worker, entries/background/main.ts), so another tab shows none and coming back shows it again. The
+// panel learns WHICH tab is its own from its address: the tab rides in the path's query, `sidepanel.html?tab=<id>`.
 
 /** The side panel's page — the manifest's side_panel.default_path. */
 export const SIDE_PANEL_PAGE = "sidepanel.html";
@@ -55,31 +56,39 @@ function ownPanelTab(): number | undefined {
   return panelTabOf(where?.search ?? "");
 }
 
-export const extensionPlatform = {
-  /** Whether this page runs inside the extension (a popup or the side panel), not in a story or a plain tab. */
-  inExtension(): boolean {
-    return extensionApi() !== undefined;
-  },
-
-  /** The tab this popup was opened on — the active tab of its window — read when the popup opens, so the Open click
-   *  needs no `await`. */
-  async currentTabId(): Promise<number | undefined> {
-    const api = extensionApi();
-
-    if (!api) {
-      return undefined;
+/** The tabs whose side panel is open, from Chrome's list of the extension's open side panels
+ *  (`runtime.getContexts`): each one's address names its tab (panelPathFor) — Chrome itself reads its `tabId` as -1. */
+export function openPanelTabs(contexts: readonly { documentUrl?: string }[]): number[] {
+  return contexts.flatMap((context) => {
+    if (context.documentUrl === undefined) {
+      return [];
     }
 
-    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    let search: string;
 
-    return tab?.id;
+    try {
+      search = new URL(context.documentUrl).search;
+    } catch {
+      return [];
+    }
+
+    const tab = panelTabOf(search);
+
+    return tab === undefined ? [] : [tab];
+  });
+}
+
+export const extensionPlatform = {
+  /** Whether this page runs inside the extension (the side panel or the settings page), not in a story or a plain tab. */
+  inExtension(): boolean {
+    return extensionApi() !== undefined;
   },
 
   /**
    * Opens the side panel on that TAB only: turns it on for the tab, its address naming the tab (`panelPathFor`), and
    * opens it — both called at once, in that order (Chrome takes them in order). ⚠ CALL IT STRAIGHT FROM THE CLICK
    * HANDLER: Chrome allows `sidePanel.open` only on a user gesture, and an `await` before it ends the gesture. The
-   * promise is returned so the popup closes itself AFTER Chrome took both calls.
+   * promise settles once Chrome took both calls.
    */
   openSidePanel(tabId: number | undefined): Promise<void> {
     const api = extensionApi();
@@ -92,6 +101,49 @@ export const extensionPlatform = {
     const opened = api.sidePanel.open({ tabId });
 
     return Promise.all([turnedOn, opened]).then(() => undefined);
+  },
+
+  /**
+   * THE TOOLBAR ICON, clicked on tab `tabId` (the service worker's `action.onClicked` —
+   * the-icon-opens-the-panel-and-settings-is-the-extensions-page): that tab's panel opens (`openSidePanel`), or, when
+   * it is open already, closes — the icon toggles the tab's panel; another tab's panel is never touched.
+   *
+   * Whether it is open is CHROME's own list of the extension's open side panels (`runtime.getContexts`, `openPanelTabs`),
+   * asked FIRST — in the same tick as the open — so it answers for the moment before this click. Not a list the worker
+   * keeps from `sidePanel.onOpened` / `onClosed`: Chrome stops an idle worker after ~30 s, such a list comes back empty,
+   * and a click on an open panel would then do nothing (seen in Chromium: the worker stopped, the click left the panel
+   * open). ⚠ CALL IT STRAIGHT FROM THE CLICK HANDLER: `open` needs the click's gesture, so it is called on EVERY click
+   * (on an open panel it does nothing) and the close — which needs no gesture — follows once Chrome answered.
+   */
+  toggleSidePanel(tabId: number | undefined): Promise<void> {
+    const api = extensionApi();
+
+    if (!api || tabId === undefined) {
+      return Promise.resolve();
+    }
+
+    const before = api.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] });
+    const opened = extensionPlatform.openSidePanel(tabId);
+
+    return Promise.all([before, opened]).then(async ([contexts]) => {
+      if (openPanelTabs(contexts).includes(tabId)) {
+        await api.sidePanel.close({ tabId });
+      }
+    });
+  },
+
+  /**
+   * Opens the extension's SETTINGS PAGE (manifest `options_ui`: options.html, in a tab) — the panel's ⚙. One already
+   * open comes to the front, never a second (Chrome's `runtime.openOptionsPage`). Outside the extension: nothing.
+   */
+  openSettingsPage(): Promise<void> {
+    const api = extensionApi();
+
+    if (!api) {
+      return Promise.resolve();
+    }
+
+    return api.runtime.openOptionsPage();
   },
 
   /**
@@ -108,18 +160,11 @@ export const extensionPlatform = {
     return api.sidePanel.setOptions({ enabled: false });
   },
 
-  /** Closes the popup (a popup is a window of its own). */
-  closeWindow(): void {
-    if (extensionApi()) {
-      window.close();
-    }
-  },
-
   /**
    * Asks Chrome for access to one site — `pattern` is `<scheme>://<host>/*`, inside the manifest's
-   * `optional_host_permissions` — so the panel reaches a server saved in Settings without CORS, as it reaches the
-   * build's. Answers whether Chrome granted it (at once, with no prompt, when it already had). ⚠ CALL IT STRAIGHT FROM
-   * THE CLICK HANDLER: Chrome shows its prompt only on a user gesture, and an `await` before it ends the gesture.
+   * `optional_host_permissions` — so the panel reaches a server saved on the settings page without CORS, as it reaches
+   * the build's. Answers whether Chrome granted it (at once, with no prompt, when it already had). ⚠ CALL IT STRAIGHT
+   * FROM THE CLICK HANDLER: Chrome shows its prompt only on a user gesture, and an `await` before it ends the gesture.
    * Outside the extension there is no Chrome to ask: granted.
    */
   requestHostAccess(pattern: string): Promise<boolean> {
@@ -132,7 +177,8 @@ export const extensionPlatform = {
     return api.permissions.request({ origins: [pattern] });
   },
 
-  /** Reloads this extension page — the panel after a new API address: its transport was made with the old one. */
+  /** Reloads this extension page — its transport and its sign-in were made at load: the settings page after it saved a
+   *  new API address, the side panel when the settings page signed out or saved one (sharedStore.ts). */
   reloadPage(): void {
     if (extensionApi()) {
       window.location.reload();

@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@chakra-ui/react";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
+import { escapeFrom } from "../chrome/layerStory";
 import { ImagePreview, type PreviewTarget, description } from "./ImagePreview";
 
 // A 2×2 checker as a data URL — a real image the browser decodes, with no network.
@@ -51,7 +52,9 @@ export const OpensAndShuts: Story = {
     await expect(dialog).toHaveTextContent("SKU-BERAS-5K");
     await expect(screen.getByTestId("image-preview-image")).toHaveAttribute("src", PICTURE);
 
-    await userEvent.keyboard("{Escape}");
+    // Esc once the preview hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the preview
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(dialog);
     await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
   },
 };

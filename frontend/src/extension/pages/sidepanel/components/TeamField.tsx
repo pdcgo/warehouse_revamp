@@ -24,7 +24,7 @@ export function usePushTeam(): bigint {
   return current && current.teamType === TeamType.SELLING && PUSH_ROLES.includes(current.role) ? current.teamId : 0n;
 }
 
-// THE TEAM PICKER of the Send To card — it picks the EXTENSION'S current team (remembered for the popup too).
+// THE TEAM PICKER of the Send To card — it picks the EXTENSION'S current team (remembered for the settings page too).
 //
 // A member picks among their own selling teams where they may push (a plain list: a person's memberships). Root and
 // the Administrator reach every selling team (the-switcher-offers-every-team), so for them it is the app's one team

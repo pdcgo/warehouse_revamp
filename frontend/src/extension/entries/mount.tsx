@@ -18,16 +18,16 @@ import { addExtensionText } from "../i18n";
 // first CheckAccess must run inside the query cache).
 //
 // The sign-in is the app's own, unchanged: AuthProvider + tokenStorage over the PAGE's storage. An extension page's
-// localStorage is the extension's — one for the popup and the side panel together — so a "remember me" sign-in in
-// the panel is the popup's too. The API is `API_BASE_URL` (src/api/apiBase.ts): the address saved in the panel's
-// Settings (src/extension/servers.ts — read at load, so a new one reloads the panel), else http://localhost:8080 unless
-// the build sets VITE_API_URL.
+// localStorage is the extension's — one for the settings page and the side panels together — so a "remember me"
+// sign-in in a panel is the settings page's too. The API is `API_BASE_URL` (src/api/apiBase.ts): the address saved on
+// the settings page (src/extension/servers.ts — read at load, so a new one reloads the page and every open panel —
+// sharedStore.ts), else http://localhost:8080 unless the build sets VITE_API_URL.
 //
 // A MemoryRouter, not the app's browser router: an extension page has no web address, and only the reused login
 // page needs a router (useNavigate / <Navigate>).
 //
 // TRACED as the web app is (the-browser-records-and-exports-its-own-spans — the decision's browser row is "the web app
-// and the extension"): the page opened is a visit, `/popup` or `/sidepanel` (its MemoryRouter path after the name, when
+// and the extension"): the page opened is a visit, `/options` or `/sidepanel` (its MemoryRouter path after the name, when
 // that path ever leaves `/`), its calls, clicks and browser errors in it, filed under `app_extension`. The extension's
 // two other transports (the service worker's Seller Centre reads, San Remote's hub link) reach no server of ours and
 // carry nothing.

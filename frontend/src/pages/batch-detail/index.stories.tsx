@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { escapeFrom } from "../../components/chrome/layerStory";
 import { BATCH_DETAIL_META, loaded } from "./stories/kit";
 
 // BATCH DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under BatchDetail. The same title also
@@ -109,7 +110,9 @@ export const Mobile: Story = {
     const datePanel = await screen.findByTestId("batch-detail-date-panel");
     await waitFor(() => expect(datePanel).toBeVisible());
     await expect(datePanel).toHaveAttribute("role", "dialog");
-    await userEvent.keyboard("{Escape}");
+    // Esc once the panel hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the panel
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(datePanel);
     await waitFor(() => expect(screen.queryByTestId("batch-detail-date-panel")).toBeNull());
 
     // RIWAYAT'S BLOCK LEADS WITH THE RACK (riwayat-on-a-phone-leads-with-the-rack) — its pill on top, the code bold and

@@ -8,20 +8,26 @@ import { useAuth } from "../../../../features/auth/AuthContext";
 import { extensionPlatform } from "../../../platform";
 import { BUILDS, checkSave, inUse, readSaved, writeSaved } from "../../../servers";
 import type { Servers } from "../../../servers";
+import { useSignOutEverywhere } from "../signOut";
 
-// SETTINGS → SERVER — which server the extension talks to, and which web app *Open the Draft* opens
-// (san_warehouse_extension_decision.md, *The panel's sign-out button becomes Settings*). The rule is servers.ts's: an
-// empty field is the build's address (its placeholder), a saved one is http(s) with a host, the web app follows the API.
+// THE SETTINGS PAGE → SERVER — which server the extension talks to, and which web app *Open the Draft* opens
+// (san_warehouse_extension_decision.md, *The panel's sign-out button becomes Settings*; moved AS IT WAS from the panel's
+// old Settings view to the extension's settings page — the-icon-opens-the-panel-and-settings-is-the-extensions-page).
+// The rule is servers.ts's: an empty field is the build's address (its placeholder), a saved one is http(s) with a
+// host, the web app follows the API.
 //
 // Saving a NEW API address (the address in use moves):
 //   1. a non-local one first asks Chrome for that site (manifest `optional_host_permissions`), on the Save click itself —
 //      refused → nothing is saved, and it says so;
-//   2. it is saved, the session ends (a sign-in belongs to one server — the app's own logout), and the panel reloads:
-//      its transport was made with the old address (src/api/apiBase.ts reads the saved one at load).
-// Saving the web app's address alone needs neither — the draft link reads it when it is drawn.
+//   2. it is saved, the session ends (a sign-in belongs to one server — the app's own logout, and the signed-out mark
+//      every open panel hears: signOut.ts), and the page reloads: its transport was made with the old address
+//      (src/api/apiBase.ts reads the saved one at load). Every open panel reloads on the new address too (sharedStore.ts).
+// Saving the web app's address alone needs neither — the draft link reads it when it is drawn, and the open panels
+// draw again when they hear it.
 export function ServerCard() {
   const { t } = useTranslation();
-  const { identity, logout } = useAuth();
+  const { identity } = useAuth();
+  const signOut = useSignOutEverywhere();
 
   const [saved, setSaved] = useState<Servers>(() => readSaved(window.localStorage));
   const [api, setApi] = useState(saved.api);
@@ -29,7 +35,7 @@ export function ServerCard() {
   const [apiInvalid, setApiInvalid] = useState(false);
   const [webInvalid, setWebInvalid] = useState(false);
   const [notice, setNotice] = useState<{ kind: "saved" } | { kind: "refused"; host: string } | null>(null);
-  // Signing out and reloading after a new API address — the panel is about to start over.
+  // Signing out and reloading after a new API address — the page is about to start over.
   const [restarting, setRestarting] = useState(false);
 
   const current = inUse(saved, BUILDS);
@@ -42,7 +48,7 @@ export function ServerCard() {
     if (apiChanged) {
       setRestarting(true);
       if (identity) {
-        await logout();
+        await signOut();
       }
       extensionPlatform.reloadPage();
 

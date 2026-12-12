@@ -8,6 +8,7 @@ import {
   type FinancialAccountLog,
   FinancialAccountLogSchema,
 } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { SourceType } from "../../../gen/warehouse/settlement/v1/settlement_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { AccountLogTable } from "../components/AccountLogTable";
@@ -193,7 +194,9 @@ async function detailOf(canvasElement: HTMLElement, log: FinancialAccountLog) {
 }
 
 async function closeDetail() {
-  await userEvent.keyboard("{Escape}");
+  // Esc once the detail hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the detail
+  // stayed open — red under the batched late-frame probe (#409).
+  await escapeFrom(screen.getByTestId("account-log-detail"));
   await waitFor(() => expect(screen.queryByTestId("account-log-detail")).toBeNull());
 }
 

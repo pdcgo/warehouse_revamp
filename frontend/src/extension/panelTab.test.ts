@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { extensionPlatform, panelPathFor, panelTabOf } from "./platform";
+import { extensionPlatform, openPanelTabs, panelPathFor, panelTabOf } from "./platform";
 import type { PanelTab } from "./platform";
 
 // THE SIDE PANEL BELONGS TO ITS TAB (the-side-panel-belongs-to-the-tab-it-was-opened-on, owner B): platform.ts's seams
-// over a fake `chrome` global, in the order Chrome sees the calls — the popup's Open turns the panel on for ITS tab and
-// opens it there (both called at once, no `await` before `open`); the service worker's window-wide panel off; the panel
-// reading its own tab from its address and following only that tab.
+// over a fake `chrome` global, in the order Chrome sees the calls — the toolbar icon (no popup since
+// the-icon-opens-the-panel-and-settings-is-the-extensions-page) turns the panel on for ITS tab and opens it there (both
+// called at once, no `await` before `open`), or closes it when Chrome lists it open; the panel's ⚙ opens the settings
+// page; the service worker's window-wide panel off; the panel reading its own tab from its address and following only
+// that tab.
 
 type Listener = (...args: never[]) => void;
 
@@ -26,12 +28,25 @@ class FakeEvent<T extends Listener> {
 type Updated = (tabId: number, change: { url?: string; status?: string; title?: string }, tab: { id: number; url?: string }) => void;
 type FakeTab = { id: number; windowId: number; active: boolean; url?: string };
 
-/** A `chrome` global as an extension page sees it: every sidePanel / tabs call logged in order. */
-function fakeChrome(tabs: Record<number, string | undefined> = {}) {
+/** A `chrome` global as an extension page sees it: every sidePanel / tabs / runtime call logged in order. `panels` — the
+ *  side panels Chrome lists as open (their addresses). */
+function fakeChrome(tabs: Record<number, string | undefined> = {}, panels: string[] = []) {
   const calls: string[] = [];
   const onUpdated = new FakeEvent<Updated>();
   const api = {
-    runtime: { id: "swx-test" },
+    runtime: {
+      id: "swx-test",
+      getContexts: (filter: object) => {
+        calls.push(`getContexts ${JSON.stringify(filter)}`);
+
+        return Promise.resolve(panels.map((documentUrl) => ({ contextType: "SIDE_PANEL", documentUrl, tabId: -1 })));
+      },
+      openOptionsPage: () => {
+        calls.push("openOptionsPage");
+
+        return Promise.resolve();
+      },
+    },
     sidePanel: {
       setOptions: (options: object) => {
         calls.push(`setOptions ${JSON.stringify(options)}`);
@@ -40,6 +55,11 @@ function fakeChrome(tabs: Record<number, string | undefined> = {}) {
       },
       open: (options: object) => {
         calls.push(`open ${JSON.stringify(options)}`);
+
+        return Promise.resolve();
+      },
+      close: (options: object) => {
+        calls.push(`close ${JSON.stringify(options)}`);
 
         return Promise.resolve();
       },
@@ -86,15 +106,7 @@ describe("the panel's address names its tab", () => {
   });
 });
 
-describe("the popup's Open — the panel for ITS tab only", () => {
-  it("reads the tab the popup was opened on: the active tab of the popup's window", async () => {
-    const chrome = fakeChrome();
-    vi.stubGlobal("chrome", chrome.api);
-
-    await expect(extensionPlatform.currentTabId()).resolves.toBe(31);
-    expect(chrome.calls).toEqual(['query {"active":true,"currentWindow":true}']);
-  });
-
+describe("openSidePanel — the panel for ONE tab", () => {
   it("turns the panel on for that tab (its address naming the tab) and opens it there — both before any await", async () => {
     const chrome = fakeChrome();
     vi.stubGlobal("chrome", chrome.api);
@@ -109,20 +121,20 @@ describe("the popup's Open — the panel for ITS tab only", () => {
     await expect(done).resolves.toBeUndefined();
   });
 
-  it("waits for BOTH calls before the popup may close", async () => {
+  it("settles only once Chrome took BOTH calls", async () => {
     const chrome = fakeChrome();
     let opened!: () => void;
     chrome.api.sidePanel.open = () => new Promise<void>((resolve) => (opened = resolve));
     vi.stubGlobal("chrome", chrome.api);
-    let closed = false;
+    let done = false;
 
-    void extensionPlatform.openSidePanel(31).then(() => (closed = true));
+    void extensionPlatform.openSidePanel(31).then(() => (done = true));
     await settle();
-    expect(closed).toBe(false);
+    expect(done).toBe(false);
 
     opened();
     await settle();
-    expect(closed).toBe(true);
+    expect(done).toBe(true);
   });
 
   it("does nothing with no tab known, or outside the extension", async () => {
@@ -134,7 +146,91 @@ describe("the popup's Open — the panel for ITS tab only", () => {
 
     vi.unstubAllGlobals();
     await expect(extensionPlatform.openSidePanel(31)).resolves.toBeUndefined();
-    await expect(extensionPlatform.currentTabId()).resolves.toBeUndefined();
+  });
+});
+
+// THE TOOLBAR ICON (the-icon-opens-the-panel-and-settings-is-the-extensions-page): Chrome's own list of the open side
+// panels — asked FIRST, in the click's tick — says whether this tab's is open; `open` is called on every click (inside
+// the gesture), the close follows only for a tab Chrome listed.
+describe("toggleSidePanel — the toolbar icon opens the tab's panel, or closes it", () => {
+  it("a tab with no panel open: asks Chrome's list, turns the panel on and opens it — all before any await — and closes nothing", async () => {
+    const chrome = fakeChrome({}, ["chrome-extension://swx/sidepanel.html?tab=8"]);
+    vi.stubGlobal("chrome", chrome.api);
+
+    const done = extensionPlatform.toggleSidePanel(31);
+
+    expect(chrome.calls).toEqual([
+      'getContexts {"contextTypes":["SIDE_PANEL"]}',
+      'setOptions {"tabId":31,"path":"sidepanel.html?tab=31","enabled":true}',
+      'open {"tabId":31}',
+    ]);
+    await done;
+    // Tab 8's panel is another tab's: left open.
+    expect(chrome.calls).toHaveLength(3);
+  });
+
+  it("a tab whose panel Chrome lists as open: closes it — that tab's only", async () => {
+    const chrome = fakeChrome({}, ["chrome-extension://swx/sidepanel.html?tab=8", "chrome-extension://swx/sidepanel.html?tab=31"]);
+    vi.stubGlobal("chrome", chrome.api);
+
+    await extensionPlatform.toggleSidePanel(31);
+
+    expect(chrome.calls.at(-1)).toBe('close {"tabId":31}');
+    expect(chrome.calls.filter((call) => call.startsWith("close"))).toEqual(['close {"tabId":31}']);
+  });
+
+  it("closes only after Chrome answered the list AND took the open", async () => {
+    const chrome = fakeChrome({}, ["chrome-extension://swx/sidepanel.html?tab=31"]);
+    let opened!: () => void;
+    chrome.api.sidePanel.open = () => new Promise<void>((resolve) => (opened = resolve));
+    vi.stubGlobal("chrome", chrome.api);
+
+    const done = extensionPlatform.toggleSidePanel(31);
+    await settle();
+    expect(chrome.calls.some((call) => call.startsWith("close"))).toBe(false);
+
+    opened();
+    await done;
+    expect(chrome.calls.at(-1)).toBe('close {"tabId":31}');
+  });
+
+  it("does nothing with no tab, or outside the extension", async () => {
+    const chrome = fakeChrome({}, ["chrome-extension://swx/sidepanel.html?tab=31"]);
+    vi.stubGlobal("chrome", chrome.api);
+
+    await extensionPlatform.toggleSidePanel(undefined);
+    expect(chrome.calls).toEqual([]);
+
+    vi.unstubAllGlobals();
+    await expect(extensionPlatform.toggleSidePanel(31)).resolves.toBeUndefined();
+  });
+
+  it("openPanelTabs reads each open panel's tab from its address — a panel naming none, or no address, is no tab", () => {
+    expect(
+      openPanelTabs([
+        { documentUrl: "chrome-extension://swx/sidepanel.html?tab=31" },
+        { documentUrl: "chrome-extension://swx/sidepanel.html" },
+        { documentUrl: "chrome-extension://swx/sidepanel.html?tab=x" },
+        {},
+        { documentUrl: "not an address" },
+        { documentUrl: `chrome-extension://swx/${panelPathFor(1692890201)}` },
+      ]),
+    ).toEqual([31, 1692890201]);
+    expect(openPanelTabs([])).toEqual([]);
+  });
+});
+
+describe("openSettingsPage — the panel's ⚙", () => {
+  it("opens the extension's settings page through Chrome (an open one comes to the front — Chrome's own rule)", async () => {
+    const chrome = fakeChrome();
+    vi.stubGlobal("chrome", chrome.api);
+
+    await extensionPlatform.openSettingsPage();
+    expect(chrome.calls).toEqual(["openOptionsPage"]);
+  });
+
+  it("does nothing outside the extension", async () => {
+    await expect(extensionPlatform.openSettingsPage()).resolves.toBeUndefined();
   });
 });
 
