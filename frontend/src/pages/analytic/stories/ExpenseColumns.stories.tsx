@@ -53,11 +53,12 @@ export const EachKindInItsOwnColumn: Story = {
     const amounts = [2_000_000, 5_000_000, 1_000_000, 500_000];
     for (const [i, field] of EXPENSE_KIND_FIELDS.entries()) await shown(canvas, field, KIND_WORDS[i]!, amounts[i]!);
 
-    // Four columns of their own, side by side after the period — never one figure for all.
+    // Four columns of their own, side by side after the period and under *Expenses* — never one figure for all.
     const headings = within(canvas.getByTestId("analytic-table"))
       .getAllByRole("columnheader")
       .map((h) => (h.textContent ?? "").replace(/\s+/g, " ").trim());
-    await expect(headings.slice(1, 5)).toEqual(KIND_WORDS);
+    await expect(headings.slice(0, 2)).toEqual(["Period", "Expenses"]);
+    await expect(headings.slice(2, 6)).toEqual(KIND_WORDS);
     await expect(canvas.getAllByTestId(new RegExp(`^analytic-cell-${TODAY}-(ads|payroll|operational|other)$`))).toHaveLength(4);
   },
 };

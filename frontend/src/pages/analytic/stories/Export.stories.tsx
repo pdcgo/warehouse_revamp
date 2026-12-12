@@ -187,7 +187,12 @@ export const EveryRowLands: Story = {
     await expect(headlines - headlinesBefore).toBe(1);
 
     const sheet = file!.sheet()!;
-    await expect(sheet.columns.map((c) => c.heading)).toEqual(["Shop", "Orders created", "Created total", "Created MP total"]);
+    // The table's two heading rows: the metric's name over its fields, the fields in its short words.
+    await expect(sheet.columns.map((c) => c.heading)).toEqual(["Shop", "Count", "Total", "MP total"]);
+    await expect(sheet.groups).toEqual([
+      { heading: null, span: 1 },
+      { heading: "Orders created", span: 3 },
+    ]);
     await expect(sheet.rows).toHaveLength(TOTAL);
     await expect(sheet.rows.map((r) => r[0])).toEqual(SHOPS.map((id) => `#${id}`));
     await expect(sheet.rows[0]).toEqual(["#1001", 1001, 1001.125, 2002.5]);
@@ -364,7 +369,8 @@ export const AWarehousesFileHasNoSellerMoney: Story = {
     await waitFor(() => expect(file!.saved()).toHaveLength(1), { timeout: 10000 });
 
     const sheet = file!.sheet()!;
-    await expect(sheet.columns.map((c) => c.heading)).toEqual(["Shop", "Orders created"]);
+    await expect(sheet.columns.map((c) => c.heading)).toEqual(["Shop", "Count"]);
+    await expect(sheet.groups?.map((g) => g.heading)).toEqual([null, "Orders created"]);
     await expect(sheet.rows.length).toBeGreaterThan(0);
     await expect(sheet.rows.every((row) => row.length === 2 && typeof row[1] === "number")).toBe(true);
   },

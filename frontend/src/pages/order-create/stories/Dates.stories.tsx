@@ -11,6 +11,8 @@ import {
   ORDER_CREATE_META,
   RoutedFromDraft202,
   asMelatiWithMaps,
+  calendarOpened,
+  closeCalendar,
   fillPlaceableOrder,
   mapDraftLines,
   passTheChecks,
@@ -76,18 +78,28 @@ function dayCell(content: HTMLElement, day: string): HTMLElement {
   return cell;
 }
 
-/** Opens a date-and-time field's calendar and hands back its popover. */
+/**
+ * Opens a date-and-time field's calendar and hands back its popover — once it has opened (kit.tsx's `calendarOpened`):
+ * zag moves the focus onto a day a frame after the calendar opens, so a time typed before that frame lost its keys to
+ * the day and the row kept 00:00 (*Order date typed in WIB*, #411).
+ */
 async function openThePicker(canvasElement: HTMLElement, testId: string): Promise<HTMLElement> {
   await userEvent.click(within(canvasElement).getByTestId(testId));
   const content = await screen.findByTestId(`${testId}-content`);
-  await waitFor(() => expect(content).toBeVisible());
+  await calendarOpened(content);
 
   return content;
 }
 
-/** Types a clock into the open picker's time row — over whatever it held — the way a person does. */
+/**
+ * Types a clock into the open picker's time row — over whatever it held — the way a person does: once the row takes
+ * keys. It is off until the field holds a day, and the day just clicked turns it on a render later; typed before that
+ * render, the keys went nowhere and the row kept 00:00 (*Deadline typed in WIB*, #411 — with React's scheduled renders
+ * 30 or 60 ms late).
+ */
 async function typeTheTime(content: HTMLElement, testId: string, time: string) {
   const field = within(content).getByTestId<HTMLInputElement>(`${testId}-time`);
+  await waitFor(() => expect(field).toBeEnabled());
   await userEvent.type(field, time, { initialSelectionStart: 0, initialSelectionEnd: field.value.length });
   await waitFor(() => expect(field).toHaveValue(time));
 }
@@ -110,7 +122,7 @@ export const TheOrderDateIsTypedInWib: Story = {
 
     const content = await openThePicker(canvasElement, "order-create-order-date");
     await typeTheTime(content, "order-create-order-date", "15:00");
-    await userEvent.keyboard("{Escape}");
+    await closeCalendar(content);
 
     // SHOWN: the typed clock, read back in WIB.
     await waitFor(() =>
@@ -135,7 +147,7 @@ export const TheDeadlineIsTypedInWib: Story = {
     const content = await openThePicker(canvasElement, "order-create-deadline");
     await userEvent.click(dayCell(content, "2026-11-21"));
     await typeTheTime(content, "order-create-deadline", "15:00");
-    await userEvent.keyboard("{Escape}");
+    await closeCalendar(content);
 
     await waitFor(() =>
       expect(canvas.getByTestId("order-create-deadline")).toHaveTextContent(formatUnixDateTime(DEADLINE_AT_15_WIB)),
@@ -180,7 +192,7 @@ export const ADraftsDatesOpenOnTheirWibClock: Story = {
       await waitFor(() => expect(canvas.getByTestId(testId)).toHaveTextContent(formatUnixDateTime(at)));
       const content = await openThePicker(canvasElement, testId);
       await expect(within(content).getByTestId(`${testId}-time`)).toHaveValue("15:00");
-      await userEvent.keyboard("{Escape}");
+      await closeCalendar(content);
     }
 
     await mapDraftLines(canvasElement);
@@ -203,7 +215,7 @@ async function expectTheLimitsOnJakartasDay(canvasElement: HTMLElement, { jakart
   const orderDate = await openThePicker(canvasElement, "order-create-order-date");
   await expect(dayCell(orderDate, jakartaDay)).not.toHaveAttribute("data-disabled");
   await expect(dayCell(orderDate, addDays(jakartaDay, 1))).toHaveAttribute("data-disabled");
-  await userEvent.keyboard("{Escape}");
+  await closeCalendar(orderDate);
 
   const deadline = await openThePicker(canvasElement, "order-create-deadline");
   await expect(dayCell(deadline, addDays(jakartaDay, -1))).toHaveAttribute("data-disabled");

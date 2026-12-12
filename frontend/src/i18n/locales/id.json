@@ -5932,6 +5932,50 @@
         "on_hand_value": "Nilai stok"
       }
     },
+    "fieldShort": {
+      "ordersCreated": {
+        "created_count": "Jumlah",
+        "created_total": "Total",
+        "mp_total": "Total MP"
+      },
+      "ordersCancelled": {
+        "cancel_count": "Jumlah",
+        "cancel_total": "Total",
+        "mp_total": "Total MP"
+      },
+      "ordersReturnCreated": {
+        "return_created_count": "Jumlah",
+        "return_created_total": "Total",
+        "return_created_mp_total": "Total MP"
+      },
+      "ordersReturnArrived": {
+        "return_arrived_count": "Jumlah",
+        "return_arrived_total": "Total",
+        "return_arrived_mp_total": "Total MP"
+      },
+      "ordersLostCreated": {
+        "lost_created_count": "Jumlah",
+        "lost_created_total": "Total",
+        "lost_created_mp_total": "Total MP"
+      },
+      "inventoryLost": {
+        "lost_count": "Unit",
+        "lost_amount": "Nilai"
+      },
+      "ads": {
+        "amount": "Jumlah"
+      },
+      "warehouseFee": {
+        "transaction_count": "Transaksi",
+        "amount": "Jumlah"
+      },
+      "expenses": {
+        "total": "Total"
+      },
+      "financialAccounts": {
+        "change": "Bersih"
+      }
+    },
     "cannotGroup": "Tidak bisa dikelompokkan per {{group}}",
     "filter": {
       "dateRange": "Tanggal",

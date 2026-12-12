@@ -19,11 +19,11 @@ import {
   count,
   countWhole,
   expectAccept,
+  fillIn,
   lineOf,
   loaded,
   place,
   routedFrom,
-  typeInto,
 } from "./kit";
 
 // RESTOCK ACCEPT — Terima itself: the one line by it saying what it waits for, what it sends — with nothing left unkept —
@@ -155,8 +155,9 @@ export const AcceptingCountsTheBoxIn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
+    // The counts are typed; the note and the charge are filled in one go (kit's fillIn: every key draws the page, #414).
     await count(canvasElement, COFFEE.productId, "12", "1");
-    await typeInto(canvas.getByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
+    await fillIn(canvas.getByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
     await place(canvasElement, COFFEE.productId, 0, A_01_1);
 
     await count(canvasElement, RICE.productId, "4");
@@ -166,8 +167,8 @@ export const AcceptingCountsTheBoxIn: Story = {
     await expect(canvas.getByTestId("accept-restock-count-pcs")).toHaveTextContent("16 of 17 pcs");
 
     await askCharge(canvasElement);
-    await typeInto(canvas.getByTestId("accept-courier-charge"), "5000");
-    await typeInto(canvas.getByTestId("accept-courier-note"), "Biaya COD");
+    await fillIn(canvas.getByTestId("accept-courier-charge"), "5000");
+    await fillIn(canvas.getByTestId("accept-courier-note"), "Biaya COD");
 
     await confirmAccept(canvasElement);
     await expect(await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 })).toBeInTheDocument();
@@ -177,6 +178,7 @@ export const AcceptingCountsTheBoxIn: Story = {
     ).request!;
     await expect(stored.status).toBe(RestockRequestStatus.ACCEPTED);
     await expect(stored.warehouseAdditionalCost).toBe(5000);
+    await expect(stored.warehouseAdditionalCostNote).toBe("Biaya COD");
 
     const coffee = stored.items!.find((l) => l.productId === COFFEE.productId)!;
     await expect(coffee.receivedCount).toBe(12n);
@@ -198,8 +200,8 @@ export const AcceptingKeepsTheDoorsPhotos: Story = {
     const pid = COFFEE.productId;
 
     await askCharge(canvasElement);
-    await typeInto(canvas.getByTestId("accept-courier-charge"), "5000");
-    await typeInto(canvas.getByTestId("accept-courier-note"), "Biaya COD");
+    await fillIn(canvas.getByTestId("accept-courier-charge"), "5000");
+    await fillIn(canvas.getByTestId("accept-courier-note"), "Biaya COD");
     const slip = within(canvas.getByTestId("accept-courier-photo"));
     await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
     await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));

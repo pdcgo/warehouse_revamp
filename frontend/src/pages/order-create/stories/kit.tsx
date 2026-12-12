@@ -7,6 +7,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
+import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { OrderCreatePage } from "../index";
 
@@ -125,17 +126,50 @@ export async function mapDraftLines(canvasElement: HTMLElement) {
 
 // THE MARKETPLACE'S ORDER DATE — required to place (platform-created-at-is-required-at-finalize). Picked off the
 // calendar the way a person picks it: the trigger opens it, today's cell sets the day (at 00:00), Escape closes it.
+// ⚠ ONCE THE CALENDAR HAS OPENED, AND UNTIL IT HAS HANDED THE FOCUS BACK (#411). zag moves the focus onto a day a frame
+// after the calendar opens, arms its Escape a frame or two later, and hands the focus back to the button a frame after
+// Escape shuts it. On a loaded PC those frames came after the story had moved on, and the sell price typed next lost
+// its keys — to the button, or to the still-open calendar's day — so Create stayed off (*Not filled in: sell price*);
+// or the focus left the duplicate-ref dialog Create had just opened, and the dialog shut.
 export async function pickOrderDate(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
 
   await userEvent.click(canvas.getByTestId("order-create-order-date"));
 
   const content = await screen.findByTestId("order-create-order-date-content");
-  await waitFor(() => expect(content).toBeVisible());
+  await calendarOpened(content);
 
   const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayWibDateInput()}"]`);
   await userEvent.click(today!);
+  await closeCalendar(content);
+}
+
+/**
+ * THE CALENDAR HAS OPENED — `content` shows, and the frames its open queued have run: zag moves the focus onto a day in
+ * the frame after the click (`focusActiveCell`) and arms its Esc a frame and a task later; `menuHearsOutside` waits
+ * those frames, in order. ⚠ FRAMES, NOT THE FOCUS. A wait for a day to hold the focus (`layerHears`) ran out once
+ * in #411's load loop (AcceptanceOrder *18*, 1 run of 11 on a PC short of memory) and no probe made it again — late
+ * frames, late timers and React's late renders all left it green. Nothing after the open needs the focus inside: a
+ * day click focuses its day, a typed time clicks its field, and the open calendar hears Esc from the document
+ * wherever the focus is.
+ */
+export async function calendarOpened(content: HTMLElement): Promise<void> {
+  await waitFor(() => expect(content).toBeVisible(), { timeout: 5000 });
+  await menuHearsOutside();
+}
+
+/**
+ * Esc on the open calendar `content` once it hears it, then until the frame in which zag hands the focus back to its
+ * button has run, and the calendar has shut. A late hand-back took the focus out of the next field (the sell price
+ * lost its keys, Create stayed off) or out of the duplicate-ref dialog Create had opened (it shut) (#411). The Esc
+ * queues the hand-back as it is heard, so its frames are what is waited for — not the focus itself (`escapeList`),
+ * for `calendarOpened`'s reason.
+ */
+export async function closeCalendar(content: HTMLElement): Promise<void> {
+  await menuHearsOutside();
   await userEvent.keyboard("{Escape}");
+  await menuHearsOutside();
+  await waitFor(() => expect(content).not.toBeVisible(), { timeout: 3000 });
 }
 
 // THE SELL PRICE — what the buyer paid on the storefront, required to place (platform-total-is-required-at-finalize).

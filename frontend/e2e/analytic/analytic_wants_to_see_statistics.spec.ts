@@ -519,11 +519,19 @@ test.describe("selling:owner wants to see statistics (group: daily · add type: 
     await test.step("then: each metric shown as its own column", async () => {
       await expect(page.getByTestId(`analytic-chip-${slugOf(ORDERS)}`)).toBeVisible();
       await expect(page.getByTestId(`analytic-chip-${slugOf(ADS)}`)).toBeVisible();
-      // Orders created's three figures and Ads expense's one, each a heading of its own beside the period.
-      const headings = (await page.getByTestId("analytic-table").locator("thead th").allTextContents()).map((h) =>
-        h.replace(/\s+/g, " ").trim(),
-      );
-      expect(headings).toEqual(["Period", "Orders created", "Created total", "Created MP total", "Ads spend"]);
+      // Each metric its own heading, over its own columns (the-analytic-table-heads-each-metric-over-its-fields, #417):
+      // row 1 names Orders created once across its three figures and Ads expense over its one; row 2 holds the figures
+      // in the short words under them. The period spans both rows.
+      expect(await headingGrid(page)).toEqual([
+        ["Period", "Orders created", "", "", "Ads expense"],
+        ["", "Count", "Total", "MP total", "Amount"],
+      ]);
+      await expect(page.getByTestId(`analytic-head-metric-${slugOf(ORDERS)}`)).toHaveText("Orders created");
+      await expect(page.getByTestId(`analytic-head-metric-${slugOf(ORDERS)}`)).toHaveAttribute("colspan", "3");
+      await expect(page.getByTestId(`analytic-head-metric-${slugOf(ADS)}`)).toHaveText("Ads expense");
+      // The sort stays on the figures' own headings.
+      await expect(page.getByTestId("analytic-sort-created_count")).toHaveText("Count");
+      await expect(page.getByTestId("analytic-sort-amount")).toHaveText("Amount");
       // Today's row carries both: the six orders and the day's ads; two days ago only the ads.
       await expect(page.getByTestId(`analytic-cell-${day}-created_count`)).toHaveText(String(ORDERS_TODAY));
       await expect(page.getByTestId(`analytic-cell-${day}-amount`)).toHaveText(rupiah(ADS_TODAY));
@@ -643,10 +651,38 @@ const EXPORT_DAYS = 300;
 const exportAddress = (metrics: string, p?: number) =>
   `/analytic?g=daily&m=${metrics}&r=${EXPORT_DAYS}d${p === undefined ? "" : `&p=${p}&n=20`}`;
 
-/** The table as drawn: its headings, and each row's cells as text — the period's label, then the figures. */
-async function drawnTable(page: Page): Promise<{ headings: string[]; rows: string[][] }> {
-  const clean = (s: string) => s.replace(/\s+/g, " ").trim();
-  const headings = (await page.getByTestId("analytic-table").locator("thead th").allTextContents()).map(clean);
+/**
+ * The table's heading as it lays out — one list per heading row, a heading at the column it starts, and the cells its
+ * spans cover "" (a metric's name across its figures, the group's column down both rows). That is the grid the export's
+ * two header rows must hold too (the-analytic-table-heads-each-metric-over-its-fields).
+ */
+async function headingGrid(page: Page): Promise<string[][]> {
+  return page
+    .getByTestId("analytic-table")
+    .locator("thead")
+    .evaluate((thead) => {
+      const grid: string[][] = [];
+      [...thead.querySelectorAll("tr")].forEach((tr, r) => {
+        const row = (grid[r] ??= []);
+        let at = 0;
+        for (const th of [...tr.querySelectorAll("th")]) {
+          while (row[at] !== undefined) at++;
+          const text = (th.textContent ?? "").replace(/\s+/g, " ").trim();
+          for (let down = 0; down < th.rowSpan; down++) {
+            for (let across = 0; across < th.colSpan; across++) {
+              (grid[r + down] ??= [])[at + across] = down === 0 && across === 0 ? text : "";
+            }
+          }
+          at += th.colSpan;
+        }
+      });
+      return grid;
+    });
+}
+
+/** The table as drawn: its heading grid (headingGrid), and each row's cells as text — the period's label, then the figures. */
+async function drawnTable(page: Page): Promise<{ headings: string[][]; rows: string[][] }> {
+  const headings = await headingGrid(page);
   const rows = await page
     .locator('[data-testid^="analytic-row-"]')
     .evaluateAll((els) => els.map((tr) => [...tr.querySelectorAll("td")].map((td) => (td.textContent ?? "").replace(/\s+/g, " ").trim())));
@@ -669,6 +705,20 @@ const fileRow = (row: string[] | undefined, width: number) =>
     return i === 0 || cell === "" ? cell : String(Math.round(Number(cell)));
   });
 
+/**
+ * The file's header rows: the table's two heading rows (#417 — each metric's name over its fields), so the day rows
+ * start on the third.
+ */
+const HEADER_ROWS = 2;
+
+/** The heading grid as the file reads back — a row ends at its last filled cell (readXlsx). */
+const asFileHeader = (grid: string[][]) =>
+  grid.map((row) => {
+    const out = [...row];
+    while (out.length > 0 && out[out.length - 1] === "") out.pop();
+    return out;
+  });
+
 /** Ekspor pressed, the download taken: its name and its sheets. */
 async function exportReport(page: Page) {
   await expect(page.getByTestId("analytic-export")).toBeEnabled();
@@ -686,36 +736,41 @@ test.describe("regression: Ekspor downloads the whole report as Excel, made in t
     await open(page, OWNER, exportAddress(metrics), `analytic-cell-${day}-created_count`, String(ORDERS_TODAY));
     await expect(page.getByTestId(`analytic-cell-${day}-amount`)).toHaveText(rupiah(ADS_TODAY), { timeout: 45_000 });
     const first = await drawnTable(page);
-    expect(first.headings).toEqual(["Period", "Orders created", "Created total", "Created MP total", "Ads spend"]);
+    expect(first.headings).toEqual([
+      ["Period", "Orders created", "", "", "Ads expense"],
+      ["", "Count", "Total", "MP total", "Amount"],
+    ]);
     expect(first.rows).toHaveLength(20);
 
     // WHEN — Ekspor.
     const { name, sheets } = await exportReport(page);
     const sheet = sheets.get("Analytic") ?? [];
-    const width = first.headings.length;
+    const width = first.headings[1]!.length;
+    // Two header rows (#417) — the day rows start on the file's third.
+    const body = sheet.slice(HEADER_ROWS);
 
     await test.step("regression: the file is named for the report and its window", async () => {
       expect(name).toBe(`analytic-daily-${addDays(day, -(EXPORT_DAYS - 1))}-${day}.xlsx`);
     });
 
-    await test.step("regression: one sheet, headed with the table's own headings", async () => {
+    await test.step("regression: one sheet, headed with the table's own two heading rows", async () => {
       expect([...sheets.keys()]).toEqual(["Analytic"]);
-      expect(sheet[0]).toEqual(first.headings);
+      // Row 1 the metrics' names, each at its first column; row 2 the figures' short words, under the period's merge.
+      expect(sheet.slice(0, HEADER_ROWS)).toEqual(asFileHeader(first.headings));
     });
 
     await test.step("regression: every day of the window — past the export's first 200-row page — once each", async () => {
-      const body = sheet.slice(1);
       expect(body).toHaveLength(EXPORT_DAYS);
       expect(new Set(body.map((r) => r[0])).size).toBe(EXPORT_DAYS);
     });
 
     await test.step("regression: the rows are the table's, in its order — its first page, page 11 across the edge, its last row", async () => {
-      // Screen page 1 = file rows 1–20.
-      expect(sheet.slice(1, 21).map((r) => fileRow(r, width))).toEqual(first.rows.map(asFileRow));
-      // Screen page 11 = rows 201–220: the export's second page starts at row 201. Polled — the page's figures land a
-      // beat after its rows.
+      // Screen page 1 = the file's first 20 day rows.
+      expect(body.slice(0, 20).map((r) => fileRow(r, width))).toEqual(first.rows.map(asFileRow));
+      // Screen page 11 = day rows 201–220: the export's second page starts at day row 201. Polled — the page's figures
+      // land a beat after its rows.
       await page.goto(exportAddress(metrics, 11));
-      const eleventh = sheet.slice(201, 221).map((r) => fileRow(r, width));
+      const eleventh = body.slice(200, 220).map((r) => fileRow(r, width));
       await expect.poll(async () => (await drawnTable(page)).rows.map(asFileRow), { timeout: 30_000 }).toEqual(eleventh);
       // Screen page 15 ends the window: its last row is the file's last.
       await page.goto(exportAddress(metrics, 15));
@@ -723,16 +778,17 @@ test.describe("regression: Ekspor downloads the whole report as Excel, made in t
         const rows = (await drawnTable(page)).rows;
         return rows.length === 20 ? asFileRow(rows[19]!) : rows.length;
       };
-      await expect.poll(lastRow, { timeout: 30_000 }).toEqual(fileRow(sheet[EXPORT_DAYS], width));
+      await expect.poll(lastRow, { timeout: 30_000 }).toEqual(fileRow(body[EXPORT_DAYS - 1], width));
     });
 
     await test.step("regression: the figures are exact numbers — today's six orders and Rp 150.000 of ads, Rp 70.000 two days ago", async () => {
-      const col = (heading: string) => first.headings.indexOf(heading);
-      // Newest first: row 1 is today, row 3 two days ago — each cell the number itself, not its rupiah text.
-      expect(Number(sheet[1]![col("Orders created")])).toBe(ORDERS_TODAY);
-      expect(Number(sheet[1]![col("Ads spend")])).toBe(ADS_TODAY);
-      expect(Number(sheet[3]![col("Ads spend")])).toBe(SHOPS.A.adsBefore);
-      expect(sheet[1]![col("Ads spend")]).toMatch(/^\d+(\.\d+)?$/);
+      // A figure's column by its heading on the field row: Orders created's Count, Ads expense's Amount.
+      const col = (heading: string) => first.headings[1]!.indexOf(heading);
+      // Newest first: day row 1 is today, day row 3 two days ago — each cell the number itself, not its rupiah text.
+      expect(Number(body[0]![col("Count")])).toBe(ORDERS_TODAY);
+      expect(Number(body[0]![col("Amount")])).toBe(ADS_TODAY);
+      expect(Number(body[2]![col("Amount")])).toBe(SHOPS.A.adsBefore);
+      expect(body[0]![col("Amount")]).toMatch(/^\d+(\.\d+)?$/);
     });
   });
 
@@ -741,19 +797,26 @@ test.describe("regression: Ekspor downloads the whole report as Excel, made in t
     // GIVEN — the warehouse's Daily × Orders created: the six orders it ships, counts only (a-warehouse-sees-no-seller-money).
     await open(page, WAREHOUSE[0], exportAddress(ORDERS), `analytic-cell-${day}-created_count`, String(ORDERS_TODAY));
     const first = await drawnTable(page);
-    expect(first.headings).toEqual(["Period", "Orders created"]);
+    expect(first.headings).toEqual([
+      ["Period", "Orders created"],
+      ["", "Count"],
+    ]);
 
     // WHEN — Ekspor.
     const { name, sheets } = await exportReport(page);
     const sheet = sheets.get("Analytic") ?? [];
+    const body = sheet.slice(HEADER_ROWS);
 
     await test.step("regression: the warehouse's file holds the screen's columns and no money", async () => {
       expect(name).toBe(`analytic-daily-${addDays(day, -(EXPORT_DAYS - 1))}-${day}.xlsx`);
-      expect(sheet[0]).toEqual(["Period", "Orders created"]);
-      expect(sheet.slice(1)).toHaveLength(EXPORT_DAYS);
-      expect(sheet.slice(1).every((r) => r.length <= 2)).toBe(true);
-      expect(sheet.slice(1, 21).map((r) => fileRow(r, 2))).toEqual(first.rows.map(asFileRow));
-      expect(Number(sheet[1]![1])).toBe(ORDERS_TODAY);
+      expect(sheet.slice(0, HEADER_ROWS)).toEqual([
+        ["Period", "Orders created"],
+        ["", "Count"],
+      ]);
+      expect(body).toHaveLength(EXPORT_DAYS);
+      expect(body.every((r) => r.length <= 2)).toBe(true);
+      expect(body.slice(0, 20).map((r) => fileRow(r, 2))).toEqual(first.rows.map(asFileRow));
+      expect(Number(body[0]![1])).toBe(ORDERS_TODAY);
     });
   });
 });

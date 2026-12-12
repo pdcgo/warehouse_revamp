@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
 import { asAdminTeam, asPlatformOnly } from "../../../../.storybook/sessionScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { At501, At503, At504, SELLING_DETAIL_META, loaded } from "./kit";
 
@@ -315,10 +316,16 @@ export const TheAdminDeletesATag: Story = {
     await userEvent.click(section.getByTestId("restock-tag-manage"));
     const dialog = within(await screen.findByTestId("restock-tag-manage-dialog", {}, { timeout: 3000 }));
 
+    // The dialog hides the rest of the page from a screen reader a frame after it opens (zag's ariaHidden, deferred a
+    // frame), and leaves alone what it hid before. A delete's confirm opened before that frame — quicker than any person,
+    // on a loaded PC where frames come late — is hidden with the page for as long as this dialog stays open, and
+    // `findByRole("alertdialog")` never finds it (#413). Visible, the focus in and its layer armed (layerHears) is past it.
+    await layerHears(dialog.getByTestId(`restock-tag-manage-delete-${TAG.prioritas}`));
     await userEvent.click(dialog.getByTestId(`restock-tag-manage-delete-${TAG.prioritas}`));
     const confirm = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
     await expect(confirm).toHaveTextContent("Delete tag “Prioritas”?");
     await expect(confirm).toHaveTextContent("It comes off the 2 restocks that carry it, for every team.");
+    await layerHears(confirm);
     await userEvent.click(within(confirm).getByTestId("confirm-action"));
 
     await waitFor(() => expect(dialog.queryByTestId(`restock-tag-manage-row-${TAG.prioritas}`)).toBeNull());

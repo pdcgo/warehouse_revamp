@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
-import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_ground";
+import { addMetric, asRoot, rupiah, signInAs, slugOf, today } from "../shared/metric_ground";
 
 // ── add analytic metric, the finance metrics — the e2e check behind docs/acceptances/analytic/finance_metric.md ─────────
 //
@@ -190,7 +190,9 @@ test.describe(`${OWNER.given} wants to see statistics (${G1.case})`, () => {
     });
     await test.step(G1.thenNet, async () => {
       await expect.soft(cell(page, d, "change")).toHaveText(money(-OUT));
-      await expect.soft(page.getByTestId("analytic-sort-change")).toHaveText("Net change");
+      // Under *Account changes* the net change reads only "Net" (the-analytic-table-heads-each-metric-over-its-fields, #417).
+      await expect.soft(page.getByTestId(`analytic-head-metric-${slugOf(CHANGES)}`)).toHaveText("Account changes");
+      await expect.soft(page.getByTestId("analytic-sort-change")).toHaveText("Net");
     });
     await test.step(G1.thenClosing, async () => {
       await expect.soft(cell(page, d, "closing_balance")).toHaveText(money(OPENING - OUT));

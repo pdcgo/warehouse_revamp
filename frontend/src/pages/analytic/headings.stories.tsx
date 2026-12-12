@@ -16,6 +16,9 @@ import { AnalyticPage } from "./index";
 // three lines, the middle dot alone on the second (*Konten / · / endorse*). The table now keeps the dot with the word
 // before it and lets a heading break at ONE place only, so a column is never narrower than the heading's longer half.
 //
+// BOTH HEADING ROWS (the-analytic-table-heads-each-metric-over-its-fields): each metric's name over its fields, the fields
+// under it in their short words — the rule holds on either row, so every `th` of the heading is measured.
+//
 // Each heading's lines are measured as its words' height over their line height. Expenses is read on the page, by day
 // (the narrowest figures — many Rp 0); every other metric on one table of EVERY live metric's columns with no figures
 // (each cell "—"), each column as narrow as the table can make it: what holds there holds for any pick of metrics.
@@ -47,24 +50,28 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 interface HeadingLines {
+  /** The heading row it is on: 0 the metrics' (and the group's, down both), 1 the fields'. */
+  row: number;
   label: string;
   lines: number;
   /** The middle dot sits on the line of the word before it (or the heading has none). */
   dotKept: boolean;
 }
 
-/** A heading's own words — the text beside a sort heading's arrow, or the plain heading's. */
+/** A heading's own words — the text beside a sort heading's arrow, a metric's name, or the plain heading's. */
 function wordsOf(th: HTMLElement): Text {
-  const holder = th.querySelector("button") ?? th;
+  const holder = th.querySelector("button") ?? th.querySelector("[data-metric-name]") ?? th;
   const text = [...holder.childNodes].find((n): n is Text => n instanceof Text && n.data.trim() !== "");
   if (!text) throw new Error(`a heading with no words: ${th.outerHTML.slice(0, 120)}`);
 
   return text;
 }
 
-/** Every heading of the table: its words' height over their line height, and whether a `·` kept its word. */
+/** Every heading of the table, row by row: its words' height over their line height, and whether a `·` kept its word. */
 function headingLines(table: HTMLElement): HeadingLines[] {
-  return [...table.querySelectorAll<HTMLElement>("th")].map((th) => {
+  const rows = [...table.querySelectorAll<HTMLTableRowElement>(":scope > thead > tr")];
+
+  return rows.flatMap((tr, row) => [...tr.querySelectorAll<HTMLElement>(":scope > th")].map((th) => {
     const text = wordsOf(th);
     const range = document.createRange();
     range.selectNodeContents(text);
@@ -84,8 +91,8 @@ function headingLines(table: HTMLElement): HeadingLines[] {
       dotKept = Math.abs(at(dot) - at(dot - 2)) < lineHeight / 2;
     }
 
-    return { label: text.data.replace(/\s+/g, " ").trim(), lines, dotKept };
-  });
+    return { row, label: text.data.replace(/\s+/g, " ").trim(), lines, dotKept };
+  }));
 }
 
 /** At most two lines each, no dot pushed off its word — the tallest printed for the record. */
@@ -96,6 +103,8 @@ async function atMostTwoLines(table: HTMLElement, expected: number) {
   console.log(`HEADINGS ${document.documentElement.lang || "?"} tallest=${tallest}`, wrapped);
 
   await expect(measured).toHaveLength(expected);
+  // Both rows are read: the metrics' names on the first, the fields under them on the second.
+  await expect([...new Set(measured.map((h) => h.row))]).toEqual([0, 1]);
   for (const h of measured) await expect(h.lines).toBeGreaterThanOrEqual(1);
   await expect(measured.filter((h) => h.lines > 2).map((h) => `${h.label}: ${h.lines} lines`)).toEqual([]);
   await expect(measured.filter((h) => !h.dotKept).map((h) => h.label)).toEqual([]);
@@ -111,8 +120,8 @@ async function expensesTable(canvasElement: HTMLElement) {
   return canvas.getByTestId("analytic-table");
 }
 
-/** The period, the four kinds, the total and the twenty-three types. */
-const EXPENSES_HEADINGS = 1 + EXPENSE_KIND_FIELDS.length + 1 + EXPENSE_TYPE_FIELDS.length;
+/** The period and *Expenses* over its figures, then the four kinds, the total and every type. */
+const EXPENSES_HEADINGS = 1 + 1 + EXPENSE_KIND_FIELDS.length + 1 + EXPENSE_TYPE_FIELDS.length;
 
 export const ExpensesInEnglish: Story = {
   name: "Expenses · at most two lines · English",
@@ -160,7 +169,8 @@ async function everyMetric(canvasElement: HTMLElement, extra = 0) {
   await expect(window.innerWidth).toBe(1440);
   await expect(COLUMNS).toBeGreaterThan(80);
 
-  return atMostTwoLines(table, 1 + COLUMNS + extra);
+  // The period, a name over each metric, and every field.
+  return atMostTwoLines(table, 1 + METRICS.length + COLUMNS + extra);
 }
 
 export const EveryMetricInEnglish: Story = {
@@ -195,14 +205,16 @@ const EXAMPLE: MetricDef = {
   fields: [{ name: "kit", kind: "money", canSort: true, warehouseHidden: false }],
 };
 const EXAMPLE_WORDS = "Perlengkapan · alat kecil";
-const EXAMPLE_COPY = { analytic: { fieldOf: { headingsExample: { kit: EXAMPLE_WORDS } } } };
+// Its metric's name is one short word, so its column is as narrow as its field's heading allows.
+const EXAMPLE_COPY = { analytic: { metric: { headingsExample: "Kit" }, fieldOf: { headingsExample: { kit: EXAMPLE_WORDS } } } };
 i18n.addResourceBundle("en", "translation", EXAMPLE_COPY, true, false);
 
 export const ADotKeepsItsWord: Story = {
   name: "A dot keeps its word wherever the break falls",
   render: () => <EveryMetricTable defs={[...METRICS, EXAMPLE]} />,
   play: async ({ canvasElement }) => {
-    const measured = await everyMetric(canvasElement, 1);
-    await expect(measured.at(-1)).toEqual({ label: EXAMPLE_WORDS, lines: 2, dotKept: true });
+    // One more metric: its name and its one field.
+    const measured = await everyMetric(canvasElement, 2);
+    await expect(measured.at(-1)).toEqual({ row: 1, label: EXAMPLE_WORDS, lines: 2, dotKept: true });
   },
 };

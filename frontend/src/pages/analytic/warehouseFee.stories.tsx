@@ -65,7 +65,9 @@ export const WarehouseFeeIsUnderExpense: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("analytic-chip-metrics-warehouse_fee")).toBeVisible());
     await waitFor(() => expect(canvas.getByTestId("analytic-sort-transaction_count")).toBeVisible());
-    await expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Fee amount");
+    // Under the metric's name *Warehouse fee*, its fields drop the word: *Transactions*, *Amount*.
+    await expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Amount");
+    await expect(canvas.getByTestId("analytic-head-metric-metrics-warehouse_fee")).toHaveTextContent("Warehouse fee");
   },
 };
 

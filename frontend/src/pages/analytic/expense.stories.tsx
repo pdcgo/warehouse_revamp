@@ -51,7 +51,8 @@ const EXPENSES = "metrics/expenses";
 const OCTOBER = "r=2026-10-01..2026-10-31";
 const QUARTER = "r=2026-08-01..2026-10-31";
 /** The typed kinds' labels, then the total's — the Expenses columns, in order. */
-const KIND_LABELS = ["Ads", "Payroll", "Operational", "Other", "Total expenses"];
+// Under *Expenses* the total drops the metric's word — *Total* (the-analytic-table-heads-each-metric-over-its-fields).
+const KIND_LABELS = ["Ads", "Payroll", "Operational", "Other", "Total"];
 
 const Nothing = at(`?g=daily&${OCTOBER}`);
 const NothingByShop = at(`?g=shop&${OCTOBER}`);
@@ -156,7 +157,8 @@ export const ExpenseHoldsAdsAndExpenses: Story = {
     await userEvent.click(ads);
     await waitFor(() => expect(canvas.getByTestId("analytic-chip-metrics-ads")).toHaveTextContent("Ads expense"));
     await expect(ads).toHaveAttribute("data-state", "checked");
-    await waitFor(() => expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Ads spend"));
+    // Under its metric's name *Ads expense*, the one field reads *Amount*.
+    await waitFor(() => expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Amount"));
 
     await userEvent.click(expenses);
     await waitFor(() => expect(canvas.getByTestId("analytic-chip-metrics-expenses")).toBeVisible());
@@ -473,7 +475,8 @@ export const EachTypeIsAColumnInBiayasWords: Story = {
     // The headings, in order: period, the kinds and total, then the types in Biaya's words.
     const headings = within(canvas.getByTestId("analytic-table")).getAllByRole("columnheader").map(headingText);
     await expect(headings.slice(-EXPENSE_TYPE_FIELDS.length).join("|")).toBe(TYPE_WORDS.join("|"));
-    await expect(headings).toHaveLength(1 + EXPENSE_KIND_FIELDS.length + 1 + TYPE_WORDS.length);
+    // …beside the period and *Expenses* over them all (the-analytic-table-heads-each-metric-over-its-fields).
+    await expect(headings).toHaveLength(1 + 1 + EXPENSE_KIND_FIELDS.length + 1 + TYPE_WORDS.length);
     for (const [i, field] of EXPENSE_TYPE_FIELDS.entries()) {
       await expect(canvas.getByTestId(`analytic-sort-${field}`)).toHaveTextContent(TYPE_WORDS[i]!);
       await expect(headline(canvas, field)).toBe(sum(column(canvas, field)));
@@ -558,7 +561,7 @@ const SHOWN_FIELDS = [...EXPENSE_KIND_FIELDS, "total", ...EXPENSE_TYPE_FIELDS];
 const AT_1440 = { viewport: { value: "desktop1440" } };
 
 /** The id words of the Expenses columns — the kinds and the total, then the types as Biaya words them. */
-const KIND_LABELS_ID = ["Iklan", "Gaji", "Operasional", "Lainnya", "Total biaya"];
+const KIND_LABELS_ID = ["Iklan", "Gaji", "Operasional", "Lainnya", "Total"];
 const TYPE_WORDS_ID = [
   "Iklan marketplace",
   "Konten · endorse",
@@ -602,10 +605,11 @@ async function onlyTheShownFigures(canvasElement: HTMLElement, words: string[]) 
   const cards = testIdsOf(canvas.getAllByTestId(/^analytic-headline-[a-z_]+-value$/), /^analytic-headline-|-value$/g);
   await expect(cards.join(",")).toBe(SHOWN_FIELDS.join(","));
 
-  // The period, then the 28 headed in the screen's words — a sort on each.
+  // The period and *Expenses* across the first heading row, then the 28 under it in the screen's words — a sort on each.
   const table = within(canvas.getByTestId("analytic-table"));
   const headings = table.getAllByRole("columnheader").map(headingText);
-  await expect(headings.slice(1).join("|")).toBe(words.join("|"));
+  await expect(headings.slice(2).join("|")).toBe(words.join("|"));
+  await expect(table.getByTestId("analytic-head-metric-metrics-expenses")).toHaveAttribute("colspan", String(words.length));
   const sorts = testIdsOf(table.getAllByTestId(/^analytic-sort-/), /^analytic-sort-/).filter((k) => k !== "key");
   await expect(sorts.join(",")).toBe(SHOWN_FIELDS.join(","));
 
@@ -793,7 +797,9 @@ export const Mobile: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Toko Maryam");
-    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Ads spend");
+    // The spend under its metric's name, a small subheading over the figure.
+    await expect(within(canvas.getByTestId("analytic-row-11")).getByTestId("analytic-sub-metric-metrics-ads")).toHaveTextContent("Ads expense");
+    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Amount");
   },
 };
 
@@ -833,7 +839,8 @@ export const TheLivePickerServesThem: Story = {
     const menu = within(await canvas.findByTestId("analytic-metric-menu"));
     await userEvent.click(menu.getByTestId("analytic-category-expense"));
     await userEvent.click(menu.getByTestId("analytic-metric-metrics-ads"));
-    await waitFor(() => expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Ads spend"));
+    await waitFor(() => expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Amount"));
+    await expect(canvas.getByTestId("analytic-head-metric-metrics-ads")).toHaveTextContent("Ads expense");
     await expect(canvas.queryByTestId("analytic-sort-ads_spend")).toBeNull();
   },
 };

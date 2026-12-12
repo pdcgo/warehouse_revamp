@@ -6,6 +6,7 @@ import {
   CHANGE_TYPE_FIELDS,
   type FieldKind,
   type MetricDef,
+  type MetricField,
   type TableGroup,
   expenseTypeOfField,
   isTimeGroup,
@@ -32,6 +33,54 @@ export function fieldLabel(t: TFunction, def: MetricDef, name: string): string {
   if (type) return typeLabel(t, type);
 
   return t(`analytic.fieldOf.${def.labelKey}.${name}`, { defaultValue: t(`analytic.field.${name}`) });
+}
+
+/** A metric's name — as the picker, its chip and the headline cards name it, and the table's top heading row. */
+export function metricLabel(t: TFunction, def: MetricDef): string {
+  return t(`analytic.metric.${def.labelKey}`);
+}
+
+/**
+ * A field's heading UNDER ITS METRIC'S (the-analytic-table-heads-each-metric-over-its-fields): the words the metric's
+ * name already says are dropped — under *Orders created*, *Count · Total · MP total*, not *Orders created · Created
+ * total · Created MP total*. The short words are `analytic.fieldShort.<metric>.<field>`; a field with none keeps its
+ * full label (fieldLabel) — a field with nothing to drop, and Expenses' types, which read Biaya's own words.
+ * Only where the metric's name stands above it: the table's headings, a phone's block, the Excel file. The headline
+ * cards, the graphs and the sort list keep the full label.
+ */
+export function shortFieldLabel(t: TFunction, def: MetricDef, name: string): string {
+  return t(`analytic.fieldShort.${def.labelKey}.${name}`, { defaultValue: fieldLabel(t, def, name) });
+}
+
+/** One metric's heading — its name over its fields, each field under its short words. */
+export interface MetricHeading {
+  def: MetricDef;
+  label: string;
+  /** How many columns the name spans — its fields. */
+  span: number;
+  fields: { field: MetricField; /** The column's sort id, `<metricId>|<field>`. */ id: string; label: string }[];
+}
+
+/**
+ * THE TABLE'S TWO HEADING ROWS (the-analytic-table-heads-each-metric-over-its-fields; owner: *"table header first
+ * metric name and the field"*): each metric once, spanning its fields, and its fields under it in their short words —
+ * in the order the metrics were picked, each one's fields in the catalogue's order. A metric left with no field (a
+ * warehouse answered none of them) heads nothing and is left out. The table, a phone's blocks and the Excel file all
+ * read their headings from here.
+ */
+export function metricHeadings(t: TFunction, defs: MetricDef[]): MetricHeading[] {
+  return defs
+    .filter((def) => def.fields.length > 0)
+    .map((def) => ({
+      def,
+      label: metricLabel(t, def),
+      span: def.fields.length,
+      fields: def.fields.map((field) => ({
+        field,
+        id: `${def.metricId}|${field.name}`,
+        label: shortFieldLabel(t, def, field.name),
+      })),
+    }));
 }
 
 /**

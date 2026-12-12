@@ -13,8 +13,10 @@ import {
   releaseSlowAnswer,
   withOrderAnswers,
 } from "../../../../.storybook/orderAnswerStub";
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { OrderCreatePage } from "../index";
+import { calendarOpened, closeCalendar } from "./kit";
 
 // THE ORDER FORM'S LOCK AND TRY AGAIN (backlog #10 slice 2) — the-form-locks-until-it-is-answered,
 // no-answer-is-only-a-lost-connection, every-submit-mints-a-new-key, a-try-again-always-warns.
@@ -77,15 +79,16 @@ async function pickProduct(canvasElement: HTMLElement, productId: bigint) {
   await userEvent.click(await screen.findByTestId("product-picker-confirm"));
 }
 
+// Once the calendar has opened, and until it has handed the focus back — kit.tsx's `pickOrderDate` says why (#411).
 async function pickOrderDate(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
 
   await userEvent.click(canvas.getByTestId("order-create-order-date"));
   const content = await screen.findByTestId("order-create-order-date-content");
-  await waitFor(() => expect(content).toBeVisible());
+  await calendarOpened(content);
   const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayWibDateInput()}"]`);
   await userEvent.click(today!);
-  await userEvent.keyboard("{Escape}");
+  await closeCalendar(content);
 }
 
 // THE COURIER — required to place (no-order-without-a-courier, the-courier-required-look-is-accepted).
@@ -200,7 +203,8 @@ export const LockedWhileWaiting: Story = {
     const title = await screen.findByText("Leave Before the Answer?", {}, { timeout: 3000 });
     await waitFor(() => expect(screen.getByText(/it may still be placed/)).toBeVisible(), { timeout: 5000 });
     await expect(title).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    // Once the question hears it: an Esc before its layer armed was nobody's, and the question stayed (#411).
+    await escapeFrom(title);
     await waitFor(() => expect(screen.queryByText("Leave Before the Answer?")).toBeNull());
     await expect(screen.queryByTestId("at-orders")).toBeNull();
     await expectLocked(canvasElement);
@@ -349,9 +353,8 @@ export const GoBackFromTryAgainUnlocks: Story = {
     await create(canvasElement);
     await noAnswer(canvasElement);
 
-    // Escape closes the warning but keeps the lock.
-    await tryAgainWarning(canvasElement);
-    await userEvent.keyboard("{Escape}");
+    // Escape closes the warning but keeps the lock — once the warning hears it (#411).
+    await escapeFrom(await tryAgainWarning(canvasElement));
     await waitFor(() => expect(screen.queryByTestId("duplicate-ref-dialog")).toBeNull());
     await expect(canvas.getByTestId("order-create-no-answer")).toBeVisible();
     await expectLocked(canvasElement);

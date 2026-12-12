@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PERCENT_FORMAT, XLSX_MIME, sheetName, writeXlsx } from "./xlsxFile";
+import { PERCENT_FORMAT, XLSX_MIME, cellRef, headerOf, sheetName, writeXlsx } from "./xlsxFile";
 
 // THE FILE AS EXCEL READS IT (the-analytic-report-downloads-as-excel) — written by writeXlsx, then opened here the way a
 // spreadsheet opens it: the zip, the sheet's XML, its shared strings and styles. What the owner's rule asks of the file:
@@ -149,5 +149,100 @@ describe("writeXlsx", () => {
     expect(sheetName("a/b:c*d?e[f]g\\h")).toBe("a b c d e f g h");
     expect(sheetName("x".repeat(40))).toHaveLength(31);
     expect(sheetName("[]")).toBe("Sheet1");
+  });
+});
+
+// TWO HEADER ROWS (the-analytic-table-heads-each-metric-over-its-fields): the file carries the screen's headings — each
+// metric's name on the first row, merged across its fields (at their start, as on screen); the fields on the second;
+// the group's heading merged down both rows.
+describe("writeXlsx — heading groups", () => {
+  const grouped = {
+    name: "Analytic",
+    columns: [
+      { heading: "Shop" },
+      { heading: "Count" },
+      { heading: "Total" },
+      { heading: "MP total" },
+      { heading: "Amount" },
+    ],
+    groups: [
+      { heading: null, span: 1 },
+      { heading: "Orders created", span: 3 },
+      { heading: "Ads expense, a long heading", span: 1 },
+    ],
+    rows: [
+      ["Toko Melati", 42, 1250000, 1300000, 100000],
+      ["Toko Satria", 0, 0, 0, null],
+    ],
+  };
+
+  /** The sheet's merged ranges, as written. */
+  const mergesOf = (files: Map<string, string>) =>
+    [...files.get("xl/worksheets/sheet1.xml")!.matchAll(/<mergeCell ref="([A-Z]+\d+:[A-Z]+\d+)"/g)].map(([, ref]) => ref);
+
+  /** The columns' widths, as written. */
+  const widthsOf = (files: Map<string, string>) =>
+    [...files.get("xl/worksheets/sheet1.xml")!.matchAll(/<col\b[^>]*\bwidth="([\d.]+)"/g)].map(([, w]) => Number(w));
+
+  it("writes each group's heading on the first row, the columns' own on the second, the rows after them", async () => {
+    const { cells } = await cellsOf(await writeXlsx(grouped));
+
+    expect(["A1", "B1", "E1"].map((r) => cells.get(r)?.value)).toEqual(["Shop", "Orders created", grouped.groups[2]!.heading]);
+    // Under a merged heading the first row is empty.
+    expect(["C1", "D1"].map((r) => cells.get(r)?.value ?? "")).toEqual(["", ""]);
+    expect(["A2", "B2", "C2", "D2", "E2"].map((r) => cells.get(r)?.value ?? "")).toEqual(["", "Count", "Total", "MP total", "Amount"]);
+    expect(["A3", "B3", "E3"].map((r) => cells.get(r)?.value)).toEqual(["Toko Melati", "42", "100000"]);
+    expect(cells.get("B3")?.type).toBeUndefined();
+    expect(["A4", "E4"].map((r) => cells.get(r)?.value)).toEqual(["Toko Satria", ""]);
+    expect(cells.has("A5")).toBe(false);
+  });
+
+  it("merges a group's heading across its columns, and a column in no group down both rows", async () => {
+    const { files } = await cellsOf(await writeXlsx(grouped));
+
+    // A one-column group needs no merge across.
+    expect(mergesOf(files)).toEqual(["A1:A2", "B1:D1"]);
+  });
+
+  it("writes a group's heading as plain text at its columns' start — no style", async () => {
+    const { cells } = await cellsOf(await writeXlsx(grouped));
+
+    for (const ref of ["A1", "B1", "E1", "B2"]) expect(cells.get(ref)?.style, ref).toBeUndefined();
+  });
+
+  it("widens a column whose group's heading is longer than it", async () => {
+    const { files } = await cellsOf(await writeXlsx(grouped));
+    const widths = widthsOf(files);
+
+    // E: *Amount* and 100000 alone would make it 10 wide; its heading is 27 characters.
+    expect(widths[4]).toBeGreaterThanOrEqual(grouped.groups[2]!.heading!.length);
+    // B–D: their own texts already hold *Orders created*.
+    expect(widths.slice(1, 4)).toEqual([10, 10, 10]);
+  });
+
+  it("refuses groups that do not cover the columns exactly", async () => {
+    await expect(writeXlsx({ ...grouped, groups: [{ heading: null, span: 1 }, { heading: "Orders", span: 3 }] })).rejects.toThrow(
+      /cover 4 columns, the sheet has 5/,
+    );
+    expect(() => headerOf({ ...grouped, groups: [...grouped.groups, { heading: "x", span: 0 }] })).toThrow();
+  });
+
+  it("writes one header row when the sheet has no groups", () => {
+    expect(headerOf({ ...grouped, groups: undefined })).toEqual({
+      rows: [["Shop", "Count", "Total", "MP total", "Amount"]],
+      merges: [],
+    });
+  });
+
+  it("names a cell as Excel does", () => {
+    expect([cellRef(0, 1), cellRef(3, 1), cellRef(25, 2), cellRef(26, 2), cellRef(27, 10), cellRef(701, 1), cellRef(702, 1)]).toEqual([
+      "A1",
+      "D1",
+      "Z2",
+      "AA2",
+      "AB10",
+      "ZZ1",
+      "AAA1",
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
-import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_ground";
+import { addMetric, asRoot, rupiah, signInAs, slugOf, today } from "../shared/metric_ground";
 
 // ── add analytic metric, the expense kinds — the e2e check behind docs/acceptances/analytic/expense_metric.md given 1 ──
 //
@@ -166,7 +166,9 @@ test.describe(`${OWNER.given} wants to see statistics (${G1.case})`, () => {
     await when(page);
 
     await test.step(G1.thenColumns, async () => {
-      // Each typed kind is its own column, headed by its words, and today's cell reads that kind's amount alone.
+      // Each typed kind is its own column, headed by its words, and today's cell reads that kind's amount alone — every
+      // column under the one *Expenses* heading (the-analytic-table-heads-each-metric-over-its-fields, #417).
+      await expect.soft(page.getByTestId(`analytic-head-metric-${slugOf(EXPENSES)}`)).toHaveText("Expenses");
       for (const k of KINDS) {
         await expect.soft(page.getByTestId(`analytic-sort-${k.field}`)).toHaveText(k.label);
         await expect.soft(page.getByTestId(`analytic-cell-${d}-${k.field}`)).toHaveText(money(k.amount));
@@ -175,7 +177,8 @@ test.describe(`${OWNER.given} wants to see statistics (${G1.case})`, () => {
 
     await test.step(G1.thenTotal, async () => {
       await expect.soft(page.getByTestId(`analytic-cell-${d}-total`)).toHaveText(money(G1_TOTAL));
-      await expect.soft(page.getByTestId("analytic-sort-total")).toHaveText("Total expenses");
+      // Under *Expenses* the total reads only "Total" (#417).
+      await expect.soft(page.getByTestId("analytic-sort-total")).toHaveText("Total");
       // Nothing else in the window: the headline is today's total.
       await expect.soft(page.getByTestId("analytic-headline-total-value")).toHaveText(money(G1_TOTAL));
     });

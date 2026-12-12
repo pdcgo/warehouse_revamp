@@ -62,7 +62,8 @@ async function sumsToHeadline(canvas: ReturnType<typeof within>) {
   );
 }
 
-// THE PICKER — Lost stock is a leaf of Inventory, its two fields Lost units and Lost amount.
+// THE PICKER — Lost stock is a leaf of Inventory, its two fields Lost units and Lost amount — headed *Units* and *Amount*
+// under the metric's name *Lost stock* (the-analytic-table-heads-each-metric-over-its-fields).
 export const LostIsUnderInventory: Story = {
   render: () => <Nothing />,
   play: async ({ canvasElement }) => {
@@ -80,8 +81,9 @@ export const LostIsUnderInventory: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("analytic-chip-metrics-inventory-lost")).toHaveTextContent("Lost stock"));
     await expect(lost).toHaveAttribute("data-state", "checked");
-    await waitFor(() => expect(canvas.getByTestId("analytic-sort-lost_count")).toHaveTextContent("Lost units"));
-    await expect(canvas.getByTestId("analytic-sort-lost_amount")).toHaveTextContent("Lost amount");
+    await waitFor(() => expect(canvas.getByTestId("analytic-sort-lost_count")).toHaveTextContent("Units"));
+    await expect(canvas.getByTestId("analytic-sort-lost_amount")).toHaveTextContent("Amount");
+    await expect(canvas.getByTestId("analytic-head-metric-metrics-inventory-lost")).toHaveTextContent("Lost stock");
     await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(1));
   },
 };
@@ -216,7 +218,8 @@ export const Mobile: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Gudang Pusat"));
-    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Lost amount");
+    await expect(within(canvas.getByTestId("analytic-row-11")).getByTestId("analytic-sub-metric-metrics-inventory-lost")).toHaveTextContent("Lost stock");
+    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Amount");
   },
 };
 

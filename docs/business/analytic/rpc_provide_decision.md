@@ -2439,3 +2439,50 @@ No build — this is what #176 shipped. ⚠ No test names a root-team expense ye
 | a row that moves across a page's edge while it reads | written once, where it was first read |
 
 Pinned by unit tests (`features/analytic/export.test.ts`, `pages/analytic/exportSheet.test.ts`, `pages/analytic/format.test.ts`, `lib/xlsxFile.test.ts` — the file opened back from its zip) and *Pages/Every Team/Analytic/Export* (450 shops over three pages, every row in the file; progress and Batal; a failed read; a warehouse; a phone).
+
+🔄 *(2026-12-12)* **The file's headings become two rows** with the screen's — each metric's name merged over its fields: [the-analytic-table-heads-each-metric-over-its-fields](#the-analytic-table-heads-each-metric-over-its-fields) (backlog #417).
+
+---
+
+## the-analytic-table-heads-each-metric-over-its-fields
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-12): *"we need refine easy view table in metric context, each metric bring the field, so in table we have table header first metric name and the field"*, with his example:
+>
+> ```
+> | 	restock 		| 	ready stock		|
+> | ongoing | accepted | broken 	| unit on hand | stock value 	|
+> ```
+>
+> His own instruction — no options asked.
+
+**The verdict.** The Analytic table's heading is **two rows**: the first names each **metric** once, across its fields; the second names each **field** under it.
+
+| point | rule |
+| --- | --- |
+| the two rows | owner: the metric's name on top, spanning its fields; the fields under it |
+| the group column | ⚠ my spec: *Periode* / *Toko* / … spans both rows |
+| a field's heading | ⚠ my spec: under its metric it drops the words the metric already says — *Orders created*: *Count · Total · MP total*, not *Orders created · Created total · Created MP total*; a field with nothing to drop keeps today's words |
+| two lines at most | each heading, on either row, as [one-context-per-column-and-never-three-lines](../../technical/frontend/context_decision.md#one-context-per-column-and-never-three-lines) |
+| sorting | ⚠ my spec: unchanged — on the field headings |
+| between metrics | ⚠ my spec: a thin rule between one metric's columns and the next |
+| a phone | ⚠ my spec: each row's block groups its figures under the metric's name, a small muted subheading, with the short field names |
+| the Excel | ⚠ my spec: the same two heading rows — the metric's name merged across its fields, the group heading merged down both — since the file carries the screen's headings ([the-analytic-report-downloads-as-excel](#the-analytic-report-downloads-as-excel)) |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #417** (card t_0cfed379).
+
+✅ **Built 2026-12-12 — #417** (card t_0cfed379; *built, e2e pending* — the tester tests it next). The Analytic table's heading is **two rows** (`pages/analytic/components/ReportTable.tsx`, read from one builder, `pages/analytic/format.ts` `metricHeadings`): each metric's name once, spanning its fields (`colSpan`; test id `analytic-head-metric-<metric slug>`), its fields under it in short words; the group's column (*Periode*, *Toko*, …) spans both rows; the sort stays on the field headings, with the same sort ids and test ids (`analytic-sort-<field>`). The Excel file carries the same two heading rows (`exportSheet.ts` → `lib/xlsxFile.ts` heading groups). The build's defaults, beside the ⚠ rows above (*Not asked — the build's defaults*):
+
+| point | built |
+| --- | --- |
+| the short words | `analytic.fieldShort.<metric>.<field>` (en + id), only for fields whose words the metric's name already says: the five order metrics *Count · Total · MP total* / *Jumlah · Total · Total MP*; Lost stock *Units · Amount* / *Unit · Nilai*; Warehouse fee *Transactions · Amount* / *Transaksi · Jumlah*; Expenses' total *Total*; Account changes' net *Net* / *Bersih*. A field whose every word the metric says reads *Amount* / *Jumlah* (Ads expense's one field, *Ads spend* / *Biaya iklan*). Every other field keeps today's words — Restock, Transfer, Returned stock, Order status moves, Settlement, Settlement by type, Change types, Expenses' kinds, and its types in Biaya's own words |
+| Ready stock | keeps *Units on hand · Stock value* under *Ready stock*, as the owner's own example draws them |
+| the metric's name | at its columns' start, beside the rule, bold like every heading, at most two lines (the same `inTwoLines` as the fields); held in view while a wide metric's columns scroll past (sticky inside its heading) — centred, Expenses' name sat off-screen over its 33 figures at 1440 and the first heading row read empty |
+| the thin rule | a 1 px line (the `border` colour) opening each metric's columns — its name, its first field, its first figure on every row; the first metric's too, so the row names stand apart from the figures |
+| a phone | each row's block: the metric's name as a small muted subheading (`xs`, semibold, `fg.muted`; test id `analytic-sub-metric-<metric slug>` inside the row's block — not `analytic-row-…`, which names the rows), its figures under it in the short words |
+| the Excel | two header rows: each metric's name on the first, merged across its fields, at their start as on screen (a one-field metric's needs no merge); the fields on the second; the group's heading merged down both; a name wider than its columns widens them evenly |
+| the headline cards, the graphs, the phone's sort list | keep the full labels — no metric's name stands above them there |
+| the width | unchanged: Account changes by account (the account and 13 figures) at 1440 beside the open sidebar measured 1380 px in a 1141 px box with one heading row and with two — it scrolls inside its own box, as before, and the page does not |
+
+Pinned by unit tests (`pages/analytic/metricHeadings.test.ts` — spans, the order picked, a one-field metric, a warehouse's fields, the fallback, both languages, every short key a real field; `exportSheet.test.ts`; `lib/xlsxFile.test.ts` — the file opened back from its zip: the two rows, the merges, the widths) and stories (*Pages/Every Team/Analytic/Two-row headings* — several metrics in both languages, a one-field metric by day, fourteen columns at 1440 beside the sidebar, a wide metric's name in view while its columns scroll, the phone in both languages; *Headings* now measures both rows at most two lines).

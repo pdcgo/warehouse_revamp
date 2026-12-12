@@ -76,11 +76,15 @@ export const AWarehouseWithNoRateRefusesTheOrder: Story = {
     await waitFor(() => expect(create).toBeEnabled());
     await expect(canvas.queryByTestId("order-warehouse-fee-refused")).toBeNull();
 
-    // Gudang Cabang never set its fee. TeamSelect portals, so its option is found on the screen.
+    // Gudang Cabang never set its fee. TeamSelect portals, so its option is found on the screen. Its code is PASTED,
+    // one change to the box: typed a key at a time, a render that came after the next key put the box back a key
+    // short — it read *WH2*, no option matched (#411, React's scheduled renders 60 ms late: red 4 of 4, before this
+    // card too).
     const input = within(canvas.getByTestId("order-warehouse")).getByRole("combobox");
     await userEvent.clear(input);
-    await userEvent.type(input, "WH-02", { delay: 40 });
-    const option = await screen.findByTestId("team-select-option-WH-02");
+    await userEvent.paste("WH-02");
+    await waitFor(() => expect(input).toHaveValue("WH-02"));
+    const option = await screen.findByTestId("team-select-option-WH-02", {}, { timeout: 4000 });
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 

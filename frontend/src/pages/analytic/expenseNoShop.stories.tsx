@@ -135,6 +135,7 @@ export const AdsByShopNoShopOnAPhone: Story = {
     const canvas = await loaded(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("analytic-row-0")).toHaveTextContent("No shop"));
-    await expect(canvas.getByTestId("analytic-row-0")).toHaveTextContent("Ads spend");
+    await expect(within(canvas.getByTestId("analytic-row-0")).getByTestId("analytic-sub-metric-metrics-ads")).toHaveTextContent("Ads expense");
+    await expect(canvas.getByTestId("analytic-row-0")).toHaveTextContent("Amount");
   },
 };

@@ -35,7 +35,7 @@ beforeAll(async () => {
 const NO_NAMES = new Map<string, string>();
 
 describe("reportSheet", () => {
-  it("writes a multi-metric report: a column per field of every metric, headed as the screen heads it", async () => {
+  it("writes a multi-metric report: a column per field of every metric, headed in the table's two rows", async () => {
     const t = await use("en");
     const report = {
       groupBy: "shop" as const,
@@ -49,14 +49,14 @@ describe("reportSheet", () => {
     const sheet = reportSheet(report, [def(CREATED), def(CANCELLED)], t, "en", new Map([["12", "Toko Melati"]]));
 
     expect(sheet.name).toBe("Analytic");
-    expect(sheet.columns.map((c) => c.heading)).toEqual([
-      "Shop",
-      "Orders created",
-      "Created total",
-      "Created MP total",
-      "Orders cancelled",
-      "Cancelled total",
-      "Cancelled MP total",
+    // The second row: the group, then each field under its metric in the screen's short words.
+    expect(sheet.columns.map((c) => c.heading)).toEqual(["Shop", "Count", "Total", "MP total", "Count", "Total", "MP total"]);
+    // The first: the group down both rows, each metric's name across its fields
+    // (the-analytic-table-heads-each-metric-over-its-fields).
+    expect(sheet.groups).toEqual([
+      { heading: null, span: 1 },
+      { heading: "Orders created", span: 3 },
+      { heading: "Orders cancelled", span: 3 },
     ]);
     expect(sheet.rows).toEqual([
       ["Toko Melati", 42, 1250000, 1300000, 2, 50000, 52000],
@@ -71,15 +71,8 @@ describe("reportSheet", () => {
     const sheet = reportSheet({ groupBy: "shop", keys: [], cells: {} }, [def(CREATED), def(CANCELLED)], t, "id", NO_NAMES);
 
     expect(sheet.name).toBe("Analitik");
-    expect(sheet.columns.map((c) => c.heading)).toEqual([
-      "Toko",
-      "Pesanan dibuat",
-      "Total dibuat",
-      "Total MP dibuat",
-      "Pesanan dibatalkan",
-      "Total dibatalkan",
-      "Total MP dibatalkan",
-    ]);
+    expect(sheet.columns.map((c) => c.heading)).toEqual(["Toko", "Jumlah", "Total", "Total MP", "Jumlah", "Total", "Total MP"]);
+    expect(sheet.groups?.map((g) => g.heading)).toEqual([null, "Pesanan dibuat", "Pesanan dibatalkan"]);
   });
 
   it("writes a time group's every period, the quiet ones included, named as the table names them", async () => {
@@ -139,12 +132,16 @@ describe("reportSheet", () => {
 
     const sheet = reportSheet(report, shown, t, "en", new Map([["11", "Gudang Pusat"]]));
 
-    expect(sheet.columns.map((c) => c.heading)).toEqual(["Warehouse", "Orders created"]);
+    expect(sheet.columns.map((c) => c.heading)).toEqual(["Warehouse", "Count"]);
+    expect(sheet.groups).toEqual([
+      { heading: null, span: 1 },
+      { heading: "Orders created", span: 1 },
+    ]);
     expect(sheet.rows).toEqual([["Gudang Pusat", 9]]);
 
     // Before any answer, a warehouse's columns already leave out what its contract never gives it.
     const unanswered = answeredFields([def(CREATED)], EMPTY_REPORT, true);
-    expect(reportSheet(report, unanswered, t, "en", NO_NAMES).columns.map((c) => c.heading)).toEqual(["Warehouse", "Orders created"]);
+    expect(reportSheet(report, unanswered, t, "en", NO_NAMES).columns.map((c) => c.heading)).toEqual(["Warehouse", "Count"]);
   });
 
   it("writes a ratio under the percent display, every other figure plain", async () => {

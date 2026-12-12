@@ -84,6 +84,15 @@ export async function typeInto(el: HTMLElement, value: string) {
   if (value !== "") await userEvent.type(el, value, { delay: 20 });
 }
 
+// A field whose typing is not what the story is about — a note, the charge's amount — is filled in ONE input event.
+// Terima draws the whole page again on every input event: ~240 ms a key in the story browser (~720 ms on a count),
+// against 20 ms of typing delay, so *Counts the box in* spent ~9 s of vitest's 15 s cap drawing its 30 typed keys
+// (#414, the JS profiler probe). A pasted value is a value a person can give the field too; the counts stay typed.
+export async function fillIn(el: HTMLElement, value: string) {
+  await userEvent.clear(el);
+  if (value !== "") await userEvent.paste(value);
+}
+
 export async function count(canvasElement: HTMLElement, productId: bigint, received: string, broken?: string) {
   const line = await lineOf(canvasElement, productId);
   await typeInto(line.getByTestId(`accept-received-${productId}`), received);

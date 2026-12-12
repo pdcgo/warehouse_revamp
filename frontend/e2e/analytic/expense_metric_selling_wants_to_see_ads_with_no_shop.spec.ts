@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
-import { addMetric, asRoot, call, login, rupiah, signInAs, today } from "../shared/metric_ground";
+import { addMetric, asRoot, call, login, rupiah, signInAs, slugOf, today } from "../shared/metric_ground";
 import { SUFFIX } from "../shared/restock_helpers";
 
 // ── the Ads expense metric shows the ads that name no shop — backlog #178 (key 0 is a group's own row) ──
@@ -133,7 +133,9 @@ async function when(page: Page, query: string, signedIn = false) {
   await page.goto(`/analytic?${query}`);
   await expect(page.getByTestId("current-user")).toHaveText(OWNER);
   await addMetric(page, "expense", ADS);
-  await expect(page.getByTestId("analytic-sort-amount")).toHaveText("Ads spend");
+  // Under its metric's name the one figure reads only "Amount" (the-analytic-table-heads-each-metric-over-its-fields, #417).
+  await expect(page.getByTestId(`analytic-head-metric-${slugOf(ADS)}`)).toHaveText("Ads expense");
+  await expect(page.getByTestId("analytic-sort-amount")).toHaveText("Amount");
 }
 
 /** Every row's Ads spend on the table, by its key. */

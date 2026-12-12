@@ -3,16 +3,18 @@ import type { TFunction } from "i18next";
 import { type MetricDef, isTimeGroup } from "../../features/analytic/catalogue";
 import type { WholeReport } from "../../features/analytic/export";
 import type { XlsxCell, XlsxSheet } from "../../lib/xlsxFile";
-import { fieldLabel, keyLabel } from "./format";
+import { keyLabel, metricHeadings } from "./format";
 
 // THE REPORT'S SHEET (the-analytic-report-downloads-as-excel) — the table as it is on screen, every row of it:
 //
-//   Toko              Pesanan dibuat   Total dibuat    …        one heading per column, the screen's own words
-//   Toko Melati       42               1250000.125     …        a row per key, in the screen's sort
-//   #1044             0                0               …        a quiet key reads 0, as on screen
+//                     Pesanan dibuat                    ← each metric's name merged across its fields
+//   Toko              Jumlah   Total          …         ← its fields in the screen's short words; the group merged down
+//   Toko Melati       42       1250000.125    …         a row per key, in the screen's sort
+//   #1044             0        0              …         a quiet key reads 0, as on screen
 //
-//   - the first column names the row as the table does (keyLabel: a shop's name, a day, the week it starts …), headed
-//     by the group — or *Periode* for a time group;
+//   - the headings are the table's two rows (the-analytic-table-heads-each-metric-over-its-fields — metricHeadings):
+//     the group's — or *Periode* for a time group — down both, each metric's name over its fields, the fields under it;
+//   - the first column names the row as the table does (keyLabel: a shop's name, a day, the week it starts …);
 //   - every figure is the NUMBER itself — exact, the screen rounds and the file does not; a ratio is the exact ratio
 //     under a percent format; a figure the screen reads "—" (unset) is an empty cell, never 0;
 //   - the columns are the fields the reader was answered (`defs` = answeredFields): a warehouse's file has no seller
@@ -33,17 +35,19 @@ export function reportSheet(
   names: Map<string, string>,
 ): XlsxSheet {
   const { groupBy, keys, cells } = report;
-  const columns = defs.flatMap((def) => def.fields.map((field) => ({ def, field })));
+  const headings = metricHeadings(t, defs);
+  const columns = headings.flatMap(({ def, fields }) => fields.map(({ field, label }) => ({ def, field, label })));
 
   return {
     name: t("analytic.title"),
     columns: [
       { heading: isTimeGroup(groupBy) ? t("analytic.period") : t(`analytic.group.${groupBy}`) },
-      ...columns.map(({ def, field }) => ({
-        heading: fieldLabel(t, def, field.name),
+      ...columns.map(({ field, label }) => ({
+        heading: label,
         format: field.kind === "ratio" ? ("percent" as const) : ("plain" as const),
       })),
     ],
+    groups: [{ heading: null, span: 1 }, ...headings.map(({ label, span }) => ({ heading: label, span }))],
     rows: keys.map((key) => [
       keyLabel(groupBy, key, t, language, names),
       ...columns.map(({ def, field }) => figure(cells[def.metricId]?.[key]?.[field.name])),

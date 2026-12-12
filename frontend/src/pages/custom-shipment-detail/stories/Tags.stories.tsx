@@ -13,6 +13,7 @@ import {
   createTag,
   customShipmentTagScenario,
 } from "../../../../.storybook/customShipmentTagScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { CustomShipmentTagType } from "../../../gen/warehouse/inventory/v1/custom_shipment_tag_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { clearToasts, sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
@@ -276,7 +277,11 @@ async function openManage(canvasElement: HTMLElement) {
   const { section } = await box(canvasElement);
   await userEvent.click(section.getByTestId("custom-shipment-tag-manage"));
   const dialog = await screen.findByTestId("custom-shipment-tag-manage-dialog", {}, { timeout: 3000 });
-  await waitFor(() => expect(dialog).toBeVisible());
+  // The dialog hides the rest of the page from a screen reader a frame after it opens (zag's ariaHidden, deferred a
+  // frame), and leaves alone what it hid before. A delete's confirm opened before that frame — quicker than any person,
+  // on a loaded PC where frames come late — is hidden with the page for as long as this dialog stays open, and
+  // `findByRole("alertdialog")` never finds it (#413). Visible, the focus in and its layer armed (layerHears) is past it.
+  await layerHears(dialog);
   return { section, dialog: within(dialog) };
 }
 
@@ -350,6 +355,7 @@ export const TheAdminDeletesATag: Story = {
     const confirm = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
     await expect(confirm).toHaveTextContent("Delete tag “Bungkus Ulang”?");
     await expect(confirm).toHaveTextContent("It comes off the 2 parcels that carry it, for every team.");
+    await layerHears(confirm);
     await userEvent.click(within(confirm).getByTestId("confirm-action"));
 
     await waitFor(() => expect(dialog.queryByTestId(`custom-shipment-tag-manage-row-${TAG.bungkusUlang}`)).toBeNull());

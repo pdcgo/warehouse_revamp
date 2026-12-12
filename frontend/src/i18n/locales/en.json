@@ -5969,6 +5969,50 @@
         "on_hand_value": "Stock value"
       }
     },
+    "fieldShort": {
+      "ordersCreated": {
+        "created_count": "Count",
+        "created_total": "Total",
+        "mp_total": "MP total"
+      },
+      "ordersCancelled": {
+        "cancel_count": "Count",
+        "cancel_total": "Total",
+        "mp_total": "MP total"
+      },
+      "ordersReturnCreated": {
+        "return_created_count": "Count",
+        "return_created_total": "Total",
+        "return_created_mp_total": "MP total"
+      },
+      "ordersReturnArrived": {
+        "return_arrived_count": "Count",
+        "return_arrived_total": "Total",
+        "return_arrived_mp_total": "MP total"
+      },
+      "ordersLostCreated": {
+        "lost_created_count": "Count",
+        "lost_created_total": "Total",
+        "lost_created_mp_total": "MP total"
+      },
+      "inventoryLost": {
+        "lost_count": "Units",
+        "lost_amount": "Amount"
+      },
+      "ads": {
+        "amount": "Amount"
+      },
+      "warehouseFee": {
+        "transaction_count": "Transactions",
+        "amount": "Amount"
+      },
+      "expenses": {
+        "total": "Total"
+      },
+      "financialAccounts": {
+        "change": "Net"
+      }
+    },
     "cannotGroup": "Cannot be grouped by {{group}}",
     "filter": {
       "dateRange": "Date",
