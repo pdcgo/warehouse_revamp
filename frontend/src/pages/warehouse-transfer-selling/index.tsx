@@ -27,7 +27,7 @@ import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseT
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { RootTeamBadge } from "../../components/entity/ActorName";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
@@ -312,7 +312,7 @@ export function WarehouseTransferSellingPage() {
                               <Table.Cell>
                                 <Stack gap="0">
                                   <Span fontWeight="medium">#{transfer.id.toString()}</Span>
-                                  <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                                  <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(transfer.createdAtUnix)}>
                                     {formatUnixDateTimeShort(transfer.createdAtUnix)}
                                   </Span>
                                   {/* Who opened it — with the "by Root team" badge when Root opened it from outside the

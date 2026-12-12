@@ -33,7 +33,7 @@ import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBad
 import { TeamItem } from "../../components/entity/TeamItem";
 import { RootTeamBadge } from "../../components/entity/ActorName";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -358,7 +358,7 @@ export function WarehouseTransferWarehousePage() {
                             <Table.Cell>
                               <Stack gap="0">
                                 <Span fontWeight="medium">#{transfer.id.toString()}</Span>
-                                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(transfer.createdAtUnix)} data-testid={`transfer-when-${transfer.id}`}>
                                   {formatUnixDateTimeShort(transfer.createdAtUnix)}
                                 </Span>
                               </Stack>

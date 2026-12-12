@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { pickTeam } from "../shared/pickers";
+import { pastHalfYear } from "../shared/table_date";
 import { API_URL } from "../env";
 
 // warehouse:all wants to find a batch — the checks behind docs/acceptances/inventory/batch.md, section *batches*, when
@@ -69,11 +70,13 @@ const username = (key: string) => `e2ebfind${key}${SUFFIX}`;
 // A Jakarta calendar day `days` from today, as the accept form sends it (yyyy-mm-dd).
 const jakartaDay = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-// How the list writes that day (formatUnixDateShort, English): "27 Nov", the year only when it is not this year's.
+// How the list writes that day (formatUnixDateShort, English): "27 Nov", the year only past the 6-month line — more
+// than 183 Jakarta days from today, either way (shared/table_date.ts, #397) — so G1's expiry 4 days out reads "1 Jan"
+// on 28 Dec too.
 function shortDay(iso: string) {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-  return `${d} ${month}${String(y) === jakartaDay(0).slice(0, 4) ? "" : ` ${y}`}`;
+  return `${d} ${month}${pastHalfYear(iso) ? ` ${y}` : ""}`;
 }
 // Days from today (Jakarta) to that day — what *N days left* counts.
 const daysTo = (iso: string) => {

@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { opnameNoActiveSession } from "../../../.storybook/opnameStub";
+import { opnameClient } from "../../api/clients";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { OpnameSessionsPage } from "./index";
 
 // The stock count (accepted 2026-11-02) — the stock count's decisions (docs/business/inventory/opname_decision.md).
@@ -63,6 +66,50 @@ export const Mobile: Story = {
     // A phone reads each count as a block, not a squeezed table.
     await expect(canvas.getByTestId("opname-sessions-blocks")).toBeInTheDocument();
     await expect(canvas.queryByTestId("opname-sessions-table")).toBeNull();
+  },
+};
+
+// A COUNT PAST THE 6-MONTH LINE drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12),
+// and its cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027. The fixtures are dated
+// when their module loads, on the real clock, so the story sets the two starts it reads itself, as the list answers
+// them: #9 was planned on 14 Jun 2026 at 09:10 WIB, past the line; #12 on 30 Dec at 10:00, inside it.
+const PLANNED_IN_JUNE = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const PLANNED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** June's count reads `14 Jun 2026`, its full moment on hover; last week's reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldCountGivesItsClockOnHover: Story = {
+  name: "A count past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    const realClock = moveTheClock("2027-01-02T03:00:00Z");
+    const real = opnameClient.opnameSessionList;
+    const spy = spyOn(opnameClient, "opnameSessionList").mockImplementation(async (req, options) => {
+      const res = await real(req, options);
+      for (const it of res.items) {
+        if (it.d.case !== "session") continue;
+        const sessions = it.d.value.mapData;
+        if (sessions["9"]) sessions["9"].createdAtUnix = PLANNED_IN_JUNE;
+        if (sessions["12"]) sessions["12"].createdAtUnix = PLANNED_LAST_WEEK;
+      }
+
+      return res;
+    });
+
+    return () => {
+      spy.mockRestore();
+      realClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("opname-session-when-9");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(PLANNED_IN_JUNE));
+    await expect(formatUnixDateTime(PLANNED_IN_JUNE)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("opname-session-when-12");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };
 

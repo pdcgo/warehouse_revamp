@@ -47,7 +47,8 @@ export const ReceiveOpensTheAcceptPage: Story = {
   render: () => <AtReturns />,
   play: async ({ canvasElement }) => {
     const input = await openReceive(canvasElement);
-    await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: 10 });
+    // A scanner's burst — no timer between keys (pick-queue kit.tsx scan's note, #402).
+    await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: null });
 
     await userEvent.click(await screen.findByTestId(`receive-return-accept-${ORDER.id}`));
 
@@ -66,7 +67,7 @@ export const ReceiveSaysWhereAnotherBuildingsGoes: Story = {
   beforeEach: withReturnWarehouse(MELATI.id, CABANG.id),
   play: async ({ canvasElement }) => {
     const input = await openReceive(canvasElement);
-    await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: 10 });
+    await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: null });
 
     const elsewhere = await screen.findByTestId(`receive-return-elsewhere-${ORDER.id}`);
     await waitFor(() => expect(elsewhere).toHaveTextContent("This return goes to Gudang Cabang"));

@@ -62,10 +62,16 @@ export default defineConfig({
   ],
   test: {
     name: "storybook",
-    // No setup file: since Storybook 10.3 the addon applies `.storybook/preview.tsx`'s decorators,
+    // No setup file for the preview: since Storybook 10.3 the addon applies `.storybook/preview.tsx`'s decorators,
     // globals and `beforeEach` to the test run itself. A hand-written `setProjectAnnotations` here
     // is not just redundant, it is IGNORED — the addon detects one and skips its own provisioning,
-    // so a stale copy would be the thing deciding what the tests render.
+    // so a stale copy would be the thing deciding what the tests render. ⚠ It looks for that call by its NAME in each
+    // setup file under `.storybook/`: a comment naming it there is enough to switch the provisioning off.
+    //
+    // The two setup files, each a file hook that does nothing for any other story file (why, in each file): the print
+    // page's story files import pdf.js and start its worker before their first story's clock starts (#400); the order
+    // list's story files draw their page once before it (#404).
+    setupFiles: ["./.storybook/warmPdfjs.ts", "./.storybook/warmPage.ts"],
     browser: {
       enabled: true,
       headless: true,

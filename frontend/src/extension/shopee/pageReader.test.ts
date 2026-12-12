@@ -122,6 +122,7 @@ function page(cookie: string, location: Partial<Location>, answers: Record<strin
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -242,13 +243,22 @@ describe("readShopeeOrderPage — Seller Centre read from inside the page, as Sa
   });
 
   it("waits for SPC_CDS with timers (a background tab gets no animation frames), then sends it", async () => {
+    // The wait runs on a fake clock stepped by hand: on real time, a loaded machine that stalls the event loop past
+    // QUICK.waitMs ends the reader's wait before the page's cookie timer runs, and the read goes out without SPC_CDS.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     const { doc, fetch } = page("", ORDER_PAGE);
     vi.stubGlobal("requestAnimationFrame", () => {
       throw new Error("a background tab gets no animation frames");
     });
     setTimeout(() => (doc.cookie = "SPC_CDS=late-1"), 20);
 
-    await readShopeeOrderPage(QUICK);
+    const reading = readShopeeOrderPage(QUICK);
+
+    await vi.advanceTimersByTimeAsync(15);
+    expect(fetch).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(5 + QUICK.everyMs);
+    await reading;
 
     expect(fetch).toHaveBeenCalledWith("/api/selleraccount/shop_info/?SPC_CDS=late-1&SPC_CDS_VER=2", expect.anything());
   });

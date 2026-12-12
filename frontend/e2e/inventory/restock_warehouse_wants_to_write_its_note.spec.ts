@@ -3,6 +3,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { SUFFIX, api } from "../shared/restock_helpers";
+import { jakartaDayOfMs, pastHalfYear } from "../shared/table_date";
 
 // THE RECEIVING WAREHOUSE WRITES ITS OWN NOTE ON A RESTOCK — end to end, on the real server and Postgres (backlog #67,
 // reshaped by #210):
@@ -168,24 +169,27 @@ async function expectNote(scope: Locator, n: Note, side: "selling" | "warehouse"
   await expect(item.getByTestId(`${tid}-text`)).toHaveText(n.note);
 }
 
-// A note's time as the timeline draws it (lib/datetime.ts shortDateTime): Jakarta time, "1 Dec 22:15", the year only
-// when it is not this year — formatted in the browser, in the page's language.
+// A note's time as the timeline draws it (lib/datetime.ts shortDateTime): Jakarta time, "1 Dec 22:15"; past the 6-month
+// line (more than 183 Jakarta days from today — shared/table_date.ts, #397) "1 Dec 2025", no clock — formatted in the
+// browser, in the page's language.
 async function atText(page: Page, unix: string): Promise<string> {
-  return page.evaluate((u) => {
-    const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZone: "Asia/Jakarta",
-    });
-    const parts = (at: Date) => Object.fromEntries(fmt.formatToParts(at).map((p) => [p.type, p.value]));
-    const p = parts(new Date(Number(u) * 1000));
-    const year = p.year !== parts(new Date()).year ? ` ${p.year}` : "";
-    return `${p.day} ${p.month}${year} ${p.hour}:${p.minute}`;
-  }, unix);
+  const past = pastHalfYear(jakartaDayOfMs(Number(unix) * 1000));
+  return page.evaluate(
+    ([u, pastLine]) => {
+      const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: "Asia/Jakarta",
+      });
+      const p = Object.fromEntries(fmt.formatToParts(new Date(Number(u) * 1000)).map((x) => [x.type, x.value]));
+      return pastLine ? `${p.day} ${p.month} ${p.year}` : `${p.day} ${p.month} ${p.hour}:${p.minute}`;
+    },
+    [unix, past] as const,
+  );
 }
 
 const nowUnix = () => Math.floor(Date.now() / 1000);

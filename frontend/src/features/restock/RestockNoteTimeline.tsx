@@ -30,7 +30,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
 import { useIsMobile } from "../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { useCanWrite } from "../team/TeamContext";
 import { RESTOCK_NOTES_PAGE, useAddRestockNote, useNoteWriters, useRestockNotes } from "./queries";
 import { CENTRED, LAST_GAP, StepLines } from "./RestockTimeline";
@@ -218,7 +218,7 @@ function NoteStep({ note, actor, first, last }: { note: RestockNote; actor?: Pub
                 ·{" "}
               </Text>
               {/* WIB, short (a-table-date-is-short-and-every-time-is-wib). */}
-              <Text as="span" data-testid={`${testId}-at`}>
+              <Text as="span" data-testid={`${testId}-at`} title={formatUnixDateTimeShortHover(note.createdAtUnix)}>
                 {formatUnixDateTimeShort(note.createdAtUnix)}
               </Text>
             </Box>

@@ -21,7 +21,7 @@ import { useTeam } from "../../features/team/TeamContext";
 import type { CurrentTeam } from "../../features/team/TeamContext";
 import type { App } from "../../gen/warehouse/app/v1/app_pb";
 import { useIsMobile } from "../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { useAppsActions } from "./actions";
 import { canManageApps } from "./appsAccess";
 import { AppFormDialog, showToWord } from "./components/AppFormDialog";
@@ -151,7 +151,7 @@ function AppsScreen({ current }: { current: CurrentTeam | null | undefined }) {
     return (
       <Stack gap="0" data-testid={`apps-latest-${app.id}`}>
         <Text fontWeight="bold">{latest.version}</Text>
-        <Text fontSize="xs" color="fg.muted" data-testid={`apps-latest-date-${app.id}`}>
+        <Text fontSize="xs" color="fg.muted" data-testid={`apps-latest-date-${app.id}`} title={formatUnixDateTimeShortHover(latest.uploadedAtUnix)}>
           {formatUnixDateTimeShort(latest.uploadedAtUnix)}
         </Text>
       </Stack>
@@ -232,7 +232,7 @@ function AppsScreen({ current }: { current: CurrentTeam | null | undefined }) {
                       <Text as="span" fontWeight="bold">
                         {app.latestVersion.version}
                       </Text>
-                      <Text as="span" fontSize="xs" color="fg.muted" data-testid={`apps-latest-date-${app.id}`}>
+                      <Text as="span" fontSize="xs" color="fg.muted" data-testid={`apps-latest-date-${app.id}`} title={formatUnixDateTimeShortHover(app.latestVersion.uploadedAtUnix)}>
                         {" · "}
                         {formatUnixDateTimeShort(app.latestVersion.uploadedAtUnix)}
                       </Text>

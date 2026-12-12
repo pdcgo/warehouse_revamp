@@ -224,7 +224,8 @@ export const AnEmptyViewSaysSo: Story = {
 };
 
 // A ROW'S DAY IS SHORT (a-table-date-is-short-and-every-time-is-wib) — the statement's day in a table cell reads *27 Sep*,
-// in the app's language, the year only when it is not this year; never the raw `2026-09-27`.
+// in the app's language, the year only past 6 months (from 30 Mar 2027 for this fixed day, #397); never the raw
+// `2026-09-27`.
 export const ARowsDayIsShort: Story = {
   name: "A row's day is short",
   play: async ({ canvasElement }) => {

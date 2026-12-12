@@ -196,7 +196,11 @@ export async function tick(canvasElement: HTMLElement, id: bigint) {
   await userEvent.click(within(canvas.getByTestId(`pick-queue-select-${id}`)).getByRole("checkbox", { hidden: true }));
 }
 
-/** What a handheld scanner does: types the whole code, then presses Enter. */
+/**
+ * What a handheld scanner does: types the whole code in ONE BURST, then presses Enter. `delay: null` — no timer between
+ * keys: a timer per key waits behind the run's other story files on the test browser's one thread, which pushed a
+ * story of scans past the 15 s story limit (#399, #402).
+ */
 export async function scan(input: HTMLElement, code: string) {
-  await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
+  await userEvent.type(input, `${code}{Enter}`, { delay: null });
 }

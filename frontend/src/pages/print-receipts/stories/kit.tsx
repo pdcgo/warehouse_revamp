@@ -156,10 +156,10 @@ export async function page(canvasElement: HTMLElement, ids: bigint[] = FOUR) {
 }
 
 /**
- * The page, once each of these orders' labels is drawn — its first page a paper on the preview. Up to 10 s a label: in
- * a story run on a busy PC the run's FIRST pdf.js user draws its first label in 6–7 s (pdf.js's cold import; the page's
- * one worker starts beside it — labelFile.ts), every later label in ≤ 2 s; with page() before it and the story's own
- * steps after, a story still ends well inside its 15 s (#390).
+ * The page, once each of these orders' labels is drawn — its first page a paper on the preview. Up to 10 s a label:
+ * pdf.js is imported and the page's worker running before each print story file's first story (`.storybook/warmPdfjs.ts`,
+ * #400), and on a busy PC every print story then ran in ≤ 4.5 s (the load loop, 20 runs; before it, the run's FIRST
+ * pdf.js user paid pdf.js's cold import inside its own 15 s — #390). The wait keeps the margin for a slower PC.
  */
 export async function drawn(canvasElement: HTMLElement, ids: bigint[] = [110n, 103n, 101n]) {
   const canvas = within(canvasElement);

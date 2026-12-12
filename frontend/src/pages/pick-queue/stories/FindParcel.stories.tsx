@@ -28,10 +28,11 @@ export const FindParcelSoundsAMatch: Story = {
     const dialog = await pickUntilShown(canvasElement, PACKED_HERE.id, `pick-queue-find-${PACKED_HERE.id}`, "find-parcel-dialog");
     const scan = within(dialog).getByTestId("find-parcel-scan");
 
-    await userEvent.type(scan, "NOT-THIS-ONE{Enter}", { delay: 10 });
+    // A scanner's burst — no timer between keys (kit.tsx scan's note, #402).
+    await userEvent.type(scan, "NOT-THIS-ONE{Enter}", { delay: null });
     await waitFor(() => expect(within(dialog).getByTestId("find-parcel-result")).toHaveAttribute("data-match", "false"));
 
-    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
+    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: null });
     await waitFor(() => expect(within(dialog).getByTestId("find-parcel-result")).toHaveAttribute("data-match", "true"));
   },
 };

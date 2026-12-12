@@ -19,7 +19,7 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { useIsMobile } from "../../../layouts/shell";
 import { beep } from "../../../lib/beep";
 import { fromHere } from "../../../lib/cameFrom";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 
 // PINDAI UNTUK KEMAS — A LIST OF ORDERS FOR THE PICK PAGE (owner: *"pindai sesimpel scan atau isi manual, kasih gambaran
 // list dan nanti listnya akan masuk ke daftar ambil"*, the-pick-scan-lists-orders-for-the-pick-page; a table that packed
@@ -322,7 +322,7 @@ function StationResult({ answer, onOpen }: { answer: Exclude<Answer, { at: "read
                   <Text fontWeight="bold">{refOf(order)}</Text>
                   <WarehouseStatusBadge status={order.status} />
                 </Flex>
-                <Text fontSize="sm" color="fg.muted" lineClamp={1}>
+                <Text fontSize="sm" color="fg.muted" lineClamp={1} data-testid={`pick-station-match-when-${order.id}`} title={formatUnixDateTimeShortHover(order.createdAtUnix)}>
                   {[
                     shopOf(order),
                     formatUnixDateTimeShort(order.createdAtUnix),

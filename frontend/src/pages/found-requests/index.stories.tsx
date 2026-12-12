@@ -3,13 +3,16 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
-import { foundRequestsNoneWaiting, withFoundFromLostOrder } from "../../../.storybook/foundRequestStub";
+import { foundRequestFixtures } from "../../../.storybook/foundRequestFixtures";
+import { foundRequestsNoneWaiting, resetFoundRequestStub, withFoundFromLostOrder } from "../../../.storybook/foundRequestStub";
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { productClient, teamClient, userClient } from "../../api/clients";
 import { FoundRequestStatus } from "../../gen/warehouse/inventory/v1/found_request_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { escapeFrom, layerHears } from "../../components/chrome/layerStory";
 import { pickRowMenuItem, rightClickRow } from "../../components/chrome/rowMenuStory";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { FoundRequestsPage } from "./index";
 
 // FOUND STOCK — the approval list of an-adjust-found-waits-for-the-owner-or-admin. foundRequestStub.ts plays the
@@ -465,5 +468,43 @@ export const WhatARowNamesIsReadSideBySide: Story = {
         expect.stringMatching(/^data:image/),
       ),
     );
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: #302 was
+// reported last week, inside the line; #301 in June, past it. foundRequestFixtures dates its rows when its module LOADS,
+// before any held clock — so the two are set here, absolute, and the stub re-read from them.
+const REPORTED_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const REPORTED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** Reported in June reads `14 Jun 2026`, its full moment on hover; last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldReportGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+    const reported = [301n, 302n].map((id) => foundRequestFixtures.find((r) => r.id === id)!);
+    const was = reported.map((r) => r.reportedAtUnix);
+    reported[0]!.reportedAtUnix = REPORTED_OLD;
+    reported[1]!.reportedAtUnix = REPORTED_LAST_WEEK;
+    resetFoundRequestStub();
+
+    return () => {
+      reported.forEach((r, i) => (r.reportedAtUnix = was[i]!));
+      resetFoundRequestStub();
+      restoreClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("found-request-reported-when-301");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(REPORTED_OLD));
+    await expect(formatUnixDateTime(REPORTED_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("found-request-reported-when-302");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

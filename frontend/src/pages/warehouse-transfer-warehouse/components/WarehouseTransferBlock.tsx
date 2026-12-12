@@ -10,7 +10,7 @@ import { RowMenuButton } from "../../../components/chrome/RowMenu";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { ShipmentChannelBadge } from "../../../components/badges/ShipmentChannelBadge";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { PRESSABLE } from "../../../lib/motion";
 
 // ONE TRANSFER ON A WAREHOUSE'S PHONE — the restock inbound block's shape (the-warehouse-restock-list-follows-the-
@@ -71,7 +71,7 @@ export function WarehouseTransferBlock({
           #{id}
         </Text>
         <WarehouseTransferStatusBadge status={transfer.status} />
-        <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap">
+        <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(transfer.createdAtUnix)}>
           {formatUnixDateTimeShort(transfer.createdAtUnix)}
         </Text>
       </Flex>

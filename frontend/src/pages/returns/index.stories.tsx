@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { besideTheOpenSidebar } from "../../../.storybook/pageStory";
+import { orderClient } from "../../api/clients";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import i18n from "../../i18n/config";
+import { formatUnixDateTime } from "../../lib/datetime";
 import {
   ACCEPTED_HERE,
   GOING_ELSEWHERE,
@@ -120,6 +123,52 @@ export const MobileTerimaOpensTheAcceptPage: Story = {
     await userEvent.click(within(block).getByTestId("return-list-accept-109"));
     await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inventories/returns/109/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inventories\/returns$/);
+  },
+};
+
+// A RETURN ASKED FOR PAST THE 6-MONTH LINE drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the block's line gives the full moment back on hover (#403) — the desktop's cell is the order rows'
+// own (DateAgoCell, #397's story). Today held at 10:00 WIB on 2 Jan 2027. The orders are dated when their module loads,
+// on the real clock, so the story sets the two it reads itself, as OrderList answers them: 101 was asked for on 14 Jun
+// 2026 at 09:10 WIB, past the line; 102 on 30 Dec at 10:00, inside it.
+const RETURN_ASKED_IN_JUNE = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const RETURN_ASKED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** On a phone, June's return reads `14 Jun 2026`, its full moment on hover; last week's `30 Dec 10:00`, nothing on hover. */
+export const AnOldReturnGivesItsClockOnHover: Story = {
+  name: "A return past 6 months — its year, the clock on hover",
+  globals: PHONE,
+  beforeEach: () => {
+    const realClock = moveTheClock("2027-01-02T03:00:00Z");
+    const real = orderClient.orderList;
+    const spy = spyOn(orderClient, "orderList").mockImplementation(async (req, options) => {
+      const res = await real(req, options);
+      for (const it of res.items) {
+        if (it.d.case !== "order") continue;
+        const orders = it.d.value.mapData;
+        if (orders["101"]) orders["101"].dateEnteredAtUnix = RETURN_ASKED_IN_JUNE;
+        if (orders["102"]) orders["102"].dateEnteredAtUnix = RETURN_ASKED_LAST_WEEK;
+      }
+
+      return res;
+    });
+
+    return () => {
+      spy.mockRestore();
+      realClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const old = within(await canvas.findByTestId("return-list-block-101", {}, { timeout: 4000 })).getByTestId("return-list-asked-101");
+    await expect(old).toHaveTextContent(/Waiting since 14 Jun 2026 \(/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(RETURN_ASKED_IN_JUNE));
+    await expect(formatUnixDateTime(RETURN_ASKED_IN_JUNE)).toMatch(/09:10/);
+
+    const recent = within(canvas.getByTestId("return-list-block-102")).getByTestId("return-list-asked-102");
+    await expect(recent).toHaveTextContent(/Waiting since 30 Dec 10:00 \(/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };
 

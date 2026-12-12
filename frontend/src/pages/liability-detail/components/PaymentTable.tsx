@@ -5,7 +5,7 @@ import { Ban, Check, Wallet, X } from "lucide-react";
 import { LiabilityPaymentStatus } from "../../../gen/warehouse/liability/v1/liability_pb";
 import type { LiabilityPayment } from "../../../gen/warehouse/liability/v1/liability_pb";
 import { formatRupiah } from "../../../lib/money";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ActorName } from "../../../components/entity/ActorName";
 import { useActors } from "../../../features/users/queries";
@@ -171,7 +171,7 @@ export function PaymentTable({
                 {t(statusKey(p.status))}
               </Badge>
             </Flex>
-            <Text fontSize="xs" color="fg.muted" mt="0.5" lineClamp={1}>
+            <Text fontSize="xs" color="fg.muted" mt="0.5" lineClamp={1} title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
               {formatUnixDateTimeShort(p.createdAtUnix)}
               {p.note ? ` · ${p.note}` : ""}
             </Text>
@@ -212,7 +212,9 @@ export function PaymentTable({
       <Table.Body>
         {rows.map((p) => (
           <Table.Row key={p.id.toString()} data-testid={`liability-detail-payment-${p.id}`}>
-            <Table.Cell whiteSpace="nowrap">{formatUnixDateTimeShort(p.createdAtUnix)}</Table.Cell>
+            <Table.Cell whiteSpace="nowrap" title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
+              {formatUnixDateTimeShort(p.createdAtUnix)}
+            </Table.Cell>
             <Table.Cell textAlign="end" whiteSpace="nowrap">
               {formatRupiah(p.amount)}
             </Table.Cell>

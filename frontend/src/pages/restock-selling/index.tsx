@@ -72,7 +72,7 @@ import { TeamSelect } from "../../components/teams/TeamSelect";
 import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
 import { useIsMobile } from "../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
 import { useDebounced } from "../../lib/useDebounced";
@@ -377,7 +377,7 @@ export function RestockSellingPage() {
 
     return (
       <Stack gap="0">
-        <Span fontSize="xs" whiteSpace="nowrap">
+        <Span fontSize="xs" whiteSpace="nowrap" data-testid={testId.replace("-by-", "-when-")} title={formatUnixDateTimeShortHover(unix)}>
           {formatUnixDateTimeShort(unix)}
         </Span>
         {by && (
@@ -590,6 +590,7 @@ export function RestockSellingPage() {
                     flex="1"
                     minW="0"
                     {...(request.createdByIsOverride ? { lineClamp: 2 } : { truncate: true })}
+                    title={formatUnixDateTimeShortHover(request.createdAtUnix)}
                   >
                     {formatUnixDateTimeShort(request.createdAtUnix)}
                     {by && (

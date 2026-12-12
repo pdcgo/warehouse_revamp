@@ -19,7 +19,7 @@ import { glyphOf } from "../../../features/apps/connector";
 import { APP_HISTORY_PAGE_SIZE } from "../../../features/apps/queries";
 import type { App, AppVersion } from "../../../gen/warehouse/app/v1/app_pb";
 import { useIsMobile } from "../../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { enterStep } from "../../../lib/motion";
 import { showToWord } from "../components/AppFormDialog";
 import { AppIcon } from "../components/AppIcon";
@@ -273,7 +273,7 @@ export function AppDetailPage({
                   {t("apps.history.latest")}
                 </Badge>
               </Flex>
-              <Text fontSize="xs" color="fg.muted" data-testid="app-detail-latest-meta">
+              <Text fontSize="xs" color="fg.muted" data-testid="app-detail-latest-meta" title={formatUnixDateTimeShortHover(latest.uploadedAtUnix)}>
                 {formatUnixDateTimeShort(latest.uploadedAtUnix)} · <ActorName name={latest.uploadedByName} size="xs" /> ·{" "}
                 {formatFileSize(Number(latest.sizeBytes))}
               </Text>

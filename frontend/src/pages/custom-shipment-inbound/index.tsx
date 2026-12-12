@@ -16,7 +16,7 @@ import { Fact } from "../../components/chrome/DetailSection";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { personName } from "../../lib/users";
 import { useInboundParcel } from "../../features/restockResolution/queries";
@@ -278,7 +278,7 @@ export function CustomShipmentInboundPage() {
             {trail.map((step) => (
               <Flex key={step.key} gap="2" wrap="wrap" fontSize="sm" data-testid={`inbound-trail-${step.key}`}>
                 <Text fontWeight="bold">{step.label}</Text>
-                <Text color="fg.muted">
+                <Text color="fg.muted" title={formatUnixDateTimeShortHover(step.at)}>
                   {formatUnixDateTimeShort(step.at)}
                   {who(step.by) && ` · ${who(step.by)}`}
                 </Text>

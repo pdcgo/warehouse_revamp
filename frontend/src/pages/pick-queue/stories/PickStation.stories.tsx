@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { orders } from "../../../../.storybook/fixtures";
 import { asAdminTeam, labelScanScenario, statusChangeScenario, withSharedLabel } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { formatUnixDateTime } from "../../../lib/datetime";
 import { PickQueuePage } from "../index";
 import {
   AtList,
@@ -42,6 +45,7 @@ import {
 //   | TheWholeWayToSelesaiDikemas    | scanned, picked, marked on the pick page — back on the list it is in Selesai       |
 //   |                                | dikemas, its status read so, out of Dikemas                                        |
 //   | SeveralOrdersOnOneLabel        | listed, none taken                                                                |
+//   | AnOldOrderGivesItsClockOnHover | a twin past 6 months reads its year, its full moment on hover; a recent one none  |
 //   | AnOrderNotDikemas              | shown with its status and Buka, not taken; Buka opens its page                    |
 //   | NoOrderSaysSo                  | the wrong sound's sentence                                                        |
 //   | TheStationOnAPhone             | full screen, nothing past the edge                                                |
@@ -168,7 +172,8 @@ export const AScanNeedsNoField: Story = {
     label.blur();
     await expect(label).not.toHaveFocus();
 
-    await userEvent.keyboard(`${resiOf(FULL)}{Enter}`);
+    // A scanner's burst — no timer between keys (pickStationKit's scanOnThePage note, #402).
+    await userEvent.keyboard(`${resiOf(FULL)}{Enter}`, { delay: null });
     await waitFor(() => expect(screen.getByTestId(`pick-station-order-${FULL}`)).toBeInTheDocument(), { timeout: 5000 });
     await expect(label).toHaveValue("");
     await expect(label).not.toHaveFocus();
@@ -297,6 +302,49 @@ export const SeveralOrdersOnOneLabel: Story = {
     await expect(screen.queryByTestId("pick-station-list")).toBeNull();
     await expect(screen.getByTestId("pick-station-label")).toHaveFocus();
     await expect(statusChangeScenario.calls).toHaveLength(0);
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the line gives the full moment back on hover (#403) — here the twins' line, what tells them apart.
+// Today held at 10:00 WIB on 2 Jan 2027: 104 was written down last week, inside the line; 103 in June, past it.
+// fixtures.ts dates its orders when its module LOADS, before any held clock — so the two are set here, absolute.
+const WRITTEN_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const WRITTEN_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** The twin from June reads `14 Jun 2026`, its full moment on hover; last week's reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldOrderGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: [
+    withSharedLabel("SPX-TWIN-1", 103n, 104n),
+    () => {
+      const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+      const twins = [103n, 104n].map((id) => orders.find((o) => o.id === id)!);
+      const was = twins.map((o) => o.createdAtUnix);
+      twins[0]!.createdAtUnix = WRITTEN_OLD;
+      twins[1]!.createdAtUnix = WRITTEN_LAST_WEEK;
+
+      return () => {
+        twins.forEach((o, i) => (o.createdAtUnix = was[i]!));
+        restoreClock();
+      };
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const label = await openStation(canvasElement);
+    await scan(label, "SPX-TWIN-1");
+
+    const result = await screen.findByTestId("pick-station-result");
+    await waitFor(() => expect(result).toHaveAttribute("data-state", "several"));
+    // The line holds the shop and the units too — the date between them.
+    const old = screen.getByTestId("pick-station-match-when-103");
+    await expect(old).toHaveTextContent(/ · 14 Jun 2026 · /);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(WRITTEN_OLD));
+    await expect(formatUnixDateTime(WRITTEN_OLD)).toMatch(/09:10/);
+
+    const recent = screen.getByTestId("pick-station-match-when-104");
+    await expect(recent).toHaveTextContent(/ · 30 Dec 10:00 · /);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };
 

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // The fixtures in testdata/load_retry are real:
@@ -25,6 +26,10 @@ import (
 //	                              load failures and an unhandled iframe error — re-run 7/7 green and counted green, while
 //	                              32 of its 387 files never ran (`6 failed | 348 passed | 1 skipped (387)`)
 //	stories_rerun_green.txt       accept-run's re-run of Logo.stories.tsx alone in the live tree, 2026-11-14 11:10
+//	stories_<stamp>_tail.txt      a full run's stories.log (e2e_report/runs/<stamp>) from its `Failed Tests` title to the
+//	                              end — 20261212-094553: its last 42 lines — byte for byte, coloured as the e2e PC's
+//	                              runner writes it: one shape each of a failure's message (bare error class, jest-dom's
+//	                              expected/received, a message naming its element on the next line)
 //	pw_*.json                     Playwright 1.61 JSON reports of a probe batch a_ok / b_broken / c_ok.spec.ts with
 //	                              b_broken failing to load three ways (a missing import, a syntax error, a throw while
 //	                              evaluated) — and one whose GLOBAL SETUP threw instead
@@ -210,6 +215,229 @@ func TestClassifyVitestIsConservative(t *testing.T) {
 		if len(c.Load) != tc.load || len(c.Check) != tc.check || len(c.Unattributed) != tc.unatt {
 			t.Errorf("%s: load %d check %d unattributed %d, want %d %d %d\n%+v", tc.name, len(c.Load), len(c.Check),
 				len(c.Unattributed), tc.load, tc.check, tc.unatt, c)
+		}
+	}
+}
+
+// adjustStock is the story file that failed a check in full run 20261212-094553.
+const adjustStock = "src/features/inventory/AdjustStockDialog.stories.tsx"
+
+// TestClassifyVitestAColouredRun (backlog #406): the e2e PC's runner makes vitest colour its log (it takes its output
+// for a terminal). stories_20261212-094553_tail.txt is the last 42 lines of that full run's stories.log, byte for
+// byte: AdjustStockDialog's "Found Waits For Approval" failed a check, and the summary reads `Test Files  1 failed |
+// 724 passed | 1 skipped (726)`. Its summary.md said "1 not attributable — no `Test Files` summary — the run did not
+// finish" (the summary line is dimmed, so `^\s*Test Files` missed it) and named the file `storybook (chromium)
+// src/…` (the project label is a coloured badge, not `|storybook (chromium)|`): a load failure read that way would
+// re-run a file that does not exist.
+func TestClassifyVitestAColouredRun(t *testing.T) {
+	log := fixture(t, "stories_20261212-094553_tail.txt")
+	if !strings.Contains(log, "\x1b[2m Test Files \x1b[22m") || !strings.Contains(log, "\x1b[30m\x1b[45m storybook (chromium) ") {
+		t.Fatal("the fixture changed")
+	}
+
+	// The why names the values jest-dom compared, not only its matcher (backlog #407).
+	const why = "expect(element).toHaveValue(1) — Expected the element to have value: 1 · Received: 8"
+	want := []FileFailure{{File: adjustStock, Why: why, Tests: []string{"Found Waits For Approval"}}}
+
+	// The repo's checkout turns the fixture's LF into CRLF: both must read the same.
+	for name, l := range map[string]string{"LF": strings.ReplaceAll(log, "\r\n", "\n"), "CRLF": strings.ReplaceAll(
+		strings.ReplaceAll(log, "\r\n", "\n"), "\n", "\r\n")} {
+		c := classifyVitest(l, 1, false)
+
+		if !reflect.DeepEqual(c.Check, want) || len(c.Load) != 0 || len(c.Unattributed) != 0 {
+			t.Errorf("%s: one check failure, attributed to its file\n got %+v\nwant check %+v", name, c, want)
+		}
+
+		md := failureClassMarkdown(c)
+		if !strings.Contains(md, "Per file: 0 failed to load, 1 failed a check (a-file-") ||
+			!strings.Contains(md, "- check · `"+adjustStock+"` — "+why+"\n") {
+			t.Errorf("%s: summary.md's Per file lines:\n%s", name, md)
+		}
+
+		ran, total, ok := vitestFilesRan(l)
+		if ran != 726 || total != 726 || !ok {
+			t.Errorf("%s: every file ran: %d of %d (%v)", name, ran, total, ok)
+		}
+	}
+
+	passed, failed, failures := vitestCounts(log)
+	if passed != 4974 || failed != 1 || !reflect.DeepEqual(failures,
+		[]string{"|storybook (chromium)| " + adjustStock + " > Found Waits For Approval"}) {
+		t.Errorf("the run's counts and its failure, as an uncoloured log reads: passed %d failed %d %q", passed, failed,
+			failures)
+	}
+}
+
+// TestClassifyVitestNamesTheMessage (backlog #407): a failure's why is the line that says what happened — vitest
+// prints the error's class alone on its line (`AssertionError: `, `TestingLibraryElementError: `), the message below
+// it. Each fixture is a full run's stories.log from its `Failed Tests` title to the end, byte for byte (coloured, as
+// the e2e PC writes it); before #407 the Per file line of each read the left column.
+func TestClassifyVitestNamesTheMessage(t *testing.T) {
+	type check struct{ file, test, why string }
+
+	for _, tc := range []struct {
+		fixture string
+		before  string // the why summary.md gave before #407, for the record
+		want    []check
+	}{
+		{"stories_20261207-174004_tail.txt", "AssertionError:", []check{{"src/pages/users/index.stories.tsx",
+			"An Owner Acts Only Below Themselves", "expected [ …(3) ] to have a length of +0 but got 3"}}},
+		{"stories_20261209-210313_tail.txt", "TestingLibraryElementError:", []check{{
+			"src/pages/supplier-discover/stories/Search.stories.tsx", "Not the team's name",
+			`Unable to find an element by: [data-testid="discover-suppliers-none-match"]`}}},
+		{"stories_20261208-210455_tail.txt", "AssertionError:", []check{{"src/pages/restock-form/stories/Summary.stories.tsx",
+			"Products fold", "expected 'auto' to be 'hidden' // Object.is equality"}}},
+		{"stories_20261212-010114_tail.txt", "expect(element).toHaveTextContent() · AssertionError:", []check{
+			{"src/pages/batches/index.stories.tsx", "Expiry",
+				`expect(element).toHaveTextContent() — Expected element to have text content: /^\d{1,2} \w{3}$/ · Received: 1 Jan 2027`},
+			{"src/features/notifications/stories/Profile.stories.tsx", "Push on",
+				"expected [ 'details', 'password', …(1) ] to deeply equal [ 'details', 'password', …(2) ]"}}},
+		// jest-dom's received text was empty: the DOM dump testing-library appends is not read as the value.
+		{"stories_20261128-164739_tail.txt", "expect(element).toHaveTextContent()", []check{{
+			"src/pages/products/stories/Filters.stories.tsx", "Warehouse lens",
+			"expect(element).toHaveTextContent() — Expected element to have text content: warehouse=14 · Received: (empty)"}}},
+		// A message ending in `:` names its subject on the next line: here the element the click could not reach.
+		{"stories_20261205-065037_tail.txt", "Unable to perform pointer interaction as the element has `pointer-events: none`:",
+			[]check{{"src/pages/pick-queue/stories/TagEdit.stories.tsx",
+				"Desktop — the order's page opens with the row's new tag",
+				"Unable to perform pointer interaction as the element has `pointer-events: none`: " +
+					"DIV#combobox::r93::option:tag:11(testId=order-tag-add-option-11)"}}},
+	} {
+		log := strings.ReplaceAll(fixture(t, tc.fixture), "\r\n", "\n")
+		if !strings.Contains(log, "\x1b[41m Failed Tests ") {
+			t.Fatalf("%s: the fixture changed (no coloured Failed Tests title)", tc.fixture)
+		}
+
+		for name, l := range map[string]string{"LF": log, "CRLF": strings.ReplaceAll(log, "\n", "\r\n")} {
+			c := classifyVitest(l, 1, false)
+
+			var got []check
+
+			for _, f := range c.Check {
+				got = append(got, check{f.File, strings.Join(f.Tests, " · "), f.Why})
+			}
+
+			if !reflect.DeepEqual(got, tc.want) || len(c.Load) != 0 || len(c.Unattributed) != 0 {
+				t.Errorf("%s %s: the why names the message (was %q)\n got %q\nwant %q\nload %v unattributed %v",
+					tc.fixture, name, tc.before, got, tc.want, c.Load, c.Unattributed)
+
+				continue
+			}
+
+			md := failureClassMarkdown(c)
+			for _, w := range tc.want {
+				if line := "- check · `" + w.file + "` — " + w.why + "\n"; !strings.Contains(md, line) {
+					t.Errorf("%s %s: summary.md lacks %q:\n%s", tc.fixture, name, line, md)
+				}
+			}
+		}
+	}
+}
+
+// TestJudgeBodySkipsTheErrorClass: an error class alone on its line is never the why, whatever its name; a class
+// with its message on the same line is (backlog #407).
+func TestJudgeBodySkipsTheErrorClass(t *testing.T) {
+	click := "Click to debug the error directly in Storybook: http://localhost:6006/?path=/story/a"
+
+	for _, tc := range []struct {
+		body []string
+		want string
+	}{
+		{[]string{"AssertionError: ", click, "", "expected 1 to be 2"}, "expected 1 to be 2"},
+		{[]string{"TestingLibraryElementError: ", click, "", `Unable to find an element by: [data-testid="x"]`, "",
+			"Ignored nodes: comments, script, style", "<html"}, `Unable to find an element by: [data-testid="x"]`},
+		{[]string{"RangeError:", "Invalid time value"}, "Invalid time value"},
+		{[]string{"Error: ", "Test timed out in 15000ms."}, "Test timed out in 15000ms."},
+		{[]string{"AssertionError: expected 1 to be 2"}, "AssertionError: expected 1 to be 2"},
+		{[]string{"TypeError: Cannot read properties of undefined (reading 'id')", " ❯ src/a.tsx:1:1"},
+			"TypeError: Cannot read properties of undefined (reading 'id')"},
+		{[]string{"AssertionError: ", click, ""}, "an error with no message"},
+		// A label with nothing readable under it keeps the line alone.
+		{[]string{"Error: ", "Something went wrong:", " ❯ src/a.tsx:1:1"}, "Something went wrong:"},
+		// jest-dom: a received DOM element, the label vitest prints (toBeVisible) — on one line, or over several with
+		// its closing `/>` unindented (20261121-130427, custom-shipment-pick's "A refused handover says why").
+		{[]string{"Error: ", "expect(element).toBeVisible()", "", "Received element is not visible:",
+			`  <div data-testid="x" />`, " ❯ toBeVisible src/a.stories.tsx:1:1"},
+			`expect(element).toBeVisible() — Received element is not visible: <div data-testid="x" />`},
+		{[]string{"Error: ", click, "", "expect(element).toBeVisible()", "", "Received element is not visible:", "  <div",
+			`  class="chakra-toast__description css-1tl80zq"`, `  data-part="description"`, "/>",
+			" ❯ toBeVisible src/pages/custom-shipment-pick/index.stories.tsx:243:81"},
+			`expect(element).toBeVisible() — Received element is not visible: <div ` +
+				`class="chakra-toast__description css-1tl80zq" data-part="description" />`},
+		// A sentence under the matcher line is kept; the DOM dump after it is not read.
+		{[]string{"Error: ", "expect(element).toBeInTheDocument()", "", "element could not be found in the document", "",
+			"Ignored nodes: comments, script, style", "<html"},
+			"expect(element).toBeInTheDocument() — element could not be found in the document"},
+	} {
+		if got, load := judgeBody(tc.body, true); got != tc.want || load {
+			t.Errorf("judgeBody(%q) = %q %v, want %q false", tc.body, got, load, tc.want)
+		}
+	}
+
+	if _, why, _ := judgeUnhandled([]string{"Error: ", "", "socket hang up"}); why != "unhandled: socket hang up" {
+		t.Errorf("an unhandled error's bare class is skipped too: %q", why)
+	}
+
+	// A long value is clipped on a character, never inside one (11 bytes, then two-byte characters: byte 240 falls
+	// inside one).
+	long, _ := judgeBody([]string{"AssertionError: ", "expected 'a" + strings.Repeat("é", 200) + "' to be ''"}, true)
+	if !utf8.ValidString(long) || !strings.HasSuffix(long, "é…") {
+		t.Errorf("clipped why is valid UTF-8 ending in …: %q", long)
+	}
+}
+
+// TestClassifyVitestColouredShapes: the same sorting as TestClassifyVitestIsConservative on vitest's COLOURED lines
+// (vitest 4.1.10's reporter: the FAIL badge, the project badge, the dimmed suite path and summary titles).
+func TestClassifyVitestColouredShapes(t *testing.T) {
+	head := "\x1b[41m\x1b[1m FAIL \x1b[22m\x1b[49m \x1b[30m\x1b[45m storybook (chromium) \x1b[49m\x1b[39m "
+	suites := "\x1b[31m⎯⎯⎯⎯⎯⎯\x1b[39m\x1b[1m\x1b[41m Failed Suites 1 \x1b[49m\x1b[22m\x1b[31m⎯⎯⎯⎯⎯⎯⎯\x1b[39m\n\n"
+	sep := "\x1b[31m\x1b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\x1b[22m\x1b[39m\n"
+	suite := head + "src/a/A.stories.tsx\x1b[2m [ src/a/A.stories.tsx ]\x1b[22m\n" +
+		"\x1b[31m\x1b[1mError\x1b[22m: Failed to import test file D:/x/frontend/src/a/A.stories.tsx\x1b[39m\n" + sep
+	files := func(failed, passed, total int) string {
+		return "\x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m" + strconv.Itoa(failed) + " failed\x1b[39m\x1b[22m\x1b[2m | " +
+			"\x1b[22m\x1b[1m\x1b[32m" + strconv.Itoa(passed) + " passed\x1b[39m\x1b[22m\x1b[90m (" + strconv.Itoa(total) +
+			")\x1b[39m\n"
+	}
+	errorsLine := "\x1b[2m     Errors \x1b[22m \x1b[1m\x1b[31m1 error\x1b[39m\x1b[22m\n"
+
+	// A suite that failed to import: a load failure of the REAL file — the re-run runs that path.
+	c := classifyVitest(" RUN  v4.1.10\n\n"+suites+suite+"\n\n"+files(1, 10, 11), 1, false)
+	if got := c.loadFiles(); !reflect.DeepEqual(got, []string{"src/a/A.stories.tsx"}) || !c.retriable() {
+		t.Errorf("a coloured import failure is a load failure of src/a/A.stories.tsx: %+v", c)
+	}
+
+	// More failed files counted than named: the coloured count is read — red.
+	c = classifyVitest(" RUN  v4.1.10\n\n"+suites+suite+"\n\n"+files(2, 9, 11), 1, false)
+	if len(c.Unattributed) != 1 || c.Unattributed[0] != "vitest counts 2 failed files, the log names 1" {
+		t.Errorf("2 failed files counted, 1 named: %v", c.Unattributed)
+	}
+
+	// An error counted with none shown: the coloured `Errors` line is read — red.
+	c = classifyVitest(" RUN  v4.1.10\n\n"+suites+suite+"\n\n"+files(1, 10, 11)+errorsLine, 1, false)
+	if len(c.Unattributed) != 1 || c.Unattributed[0] != "vitest counts 1 errors, the log shows 0" {
+		t.Errorf("1 error counted, none shown: %v", c.Unattributed)
+	}
+
+	// A run that never printed its summary is still caught.
+	c = classifyVitest(" RUN  v4.1.10\n\n"+suites+suite, 1, false)
+	if len(c.Unattributed) != 1 || !strings.Contains(c.Unattributed[0], "no `Test Files` summary") {
+		t.Errorf("no summary line: %v", c.Unattributed)
+	}
+}
+
+// TestPlainVitest: the project badge reads as vitest prints it uncoloured; a bold label (withLabel's RUN, FAIL in
+// watch mode) and a terminal hyperlink (Storybook's banner) lose their codes only.
+func TestPlainVitest(t *testing.T) {
+	for in, want := range map[string]string{
+		" \x1b[32m✓\x1b[39m \x1b[30m\x1b[45m storybook (chromium) \x1b[49m\x1b[39m src/a.stories.tsx":     " ✓ |storybook (chromium)| src/a.stories.tsx",
+		"\x1b[30m\x1b[43m unit \x1b[49m\x1b[39m src/x.test.ts":                                            "|unit| src/x.test.ts",
+		"\x1b[1m\x1b[30m\x1b[44m RUN \x1b[49m\x1b[39m\x1b[22m \x1b[34mv4.1.10 \x1b[39m":                   " RUN  v4.1.10 ",
+		"at \x1b]8;;https://storybook.js.org/telemetry\x07https://storybook.js.org/telemetry\x1b]8;;\x07": "at https://storybook.js.org/telemetry",
+		"\x1b[?25l\x1b[2K\x1b[1G done": " done",
+	} {
+		if got := plainVitest(in); got != want {
+			t.Errorf("plainVitest(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -31,7 +31,7 @@ import type { Team } from "../../../gen/warehouse/team/v1/team_pb";
 import { TeamItem } from "../../../components/entity/TeamItem";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { useIsMobile } from "../../../layouts/shell";
-import { formatUnixDateShort, formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateShort, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { POST, blockTextOf, decidedTextOf, isWithdrawn, orderPathOf } from "./found";
 import { FoundRequestStatusBadge } from "./FoundRequestStatusBadge";
@@ -224,11 +224,11 @@ function Body({
             <RouterLink to={orderPathOf(r)}>{t("foundRequest.card.fromOrder", { id: r.orderId.toString() })}</RouterLink>
           </Link>
         )}
-        <Text color="fg.muted" data-testid="found-detail-reported">
+        <Text color="fg.muted" data-testid="found-detail-reported" title={formatUnixDateTimeShortHover(r.reportedAtUnix)}>
           {t("foundRequest.card.reported", { name: nameOf(r.reportedById), when: formatUnixDateTimeShort(r.reportedAtUnix) })}
         </Text>
         {r.status !== FoundRequestStatus.WAITING && (
-          <Text color="fg.muted" data-testid="found-detail-decided">
+          <Text color="fg.muted" data-testid="found-detail-decided" title={formatUnixDateTimeShortHover(r.decidedAtUnix)}>
             {decidedTextOf(r, t, nameOf(r.decidedById), formatUnixDateTimeShort(r.decidedAtUnix))}
           </Text>
         )}

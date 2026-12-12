@@ -14,7 +14,7 @@ import { OpnamePlanBadge, OpnameSessionStatusBadge } from "../../features/opname
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { useIsMobile } from "../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { canManageOpname } from "../../lib/roles";
 import { NewSessionDialog } from "./components/NewSessionDialog";
 
@@ -198,7 +198,7 @@ export function OpnameSessionsPage() {
                             })}
                           </Span>
                         </HStack>
-                        <Span fontSize="xs" color="fg.muted">
+                        <Span fontSize="xs" color="fg.muted" title={formatUnixDateTimeShortHover(s.createdAtUnix)}>
                           {formatUnixDateTimeShort(s.createdAtUnix)} · {nameOf(s.createdById)}
                         </Span>
                       </Card.Body>
@@ -229,7 +229,7 @@ export function OpnameSessionsPage() {
                           <Table.Cell>
                             <Stack gap="0">
                               <Span fontWeight="medium">#{s.id.toString()}</Span>
-                              <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                              <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`opname-session-when-${s.id}`}>
                                 {formatUnixDateTimeShort(s.createdAtUnix)}
                               </Span>
                             </Stack>
@@ -261,7 +261,7 @@ export function OpnameSessionsPage() {
                             {s.finalizedById > 0n ? (
                               <Stack gap="0">
                                 <Span>{nameOf(s.finalizedById)}</Span>
-                                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.finalizedAtUnix)}>
                                   {formatUnixDateTimeShort(s.finalizedAtUnix)}
                                 </Span>
                               </Stack>

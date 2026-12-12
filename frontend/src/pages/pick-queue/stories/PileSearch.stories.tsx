@@ -52,10 +52,14 @@ const listed = () =>
 
 const figure = (id: string) => screen.getByTestId(`${id}-value`);
 
-/** What a handheld scanner does with no field to type into — a burst of keys and Enter, heard from the window. */
+/**
+ * What a handheld scanner does with no field to type into — a burst of keys and Enter, heard from the window.
+ * `delay: null` — no timer between keys: the dialog drops keys further apart than a scanner's (SCAN_GAP_MS, 100 ms),
+ * and the default 0 ms timer per key can come that late while the test browser is busy (#402).
+ */
 async function gun(code: string) {
   (document.activeElement as HTMLElement | null)?.blur();
-  await userEvent.keyboard(`${code}{Enter}`);
+  await userEvent.keyboard(`${code}{Enter}`, { delay: null });
 }
 
 /**

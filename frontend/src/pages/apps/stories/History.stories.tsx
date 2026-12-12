@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { appScenario, appSeed, withVersions } from "../../../../.storybook/appScenario";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { appScenario, appSeed, withApp, withVersions } from "../../../../.storybook/appScenario";
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../lib/datetime";
 import { formatFileSize } from "../components/fileSize";
 import { downloadName } from "../limits";
 import {
@@ -181,5 +182,35 @@ export const PhoneHistoryIsThePagesLastCard: Story = {
     await expect(Math.abs(card.getBoundingClientRect().width - latest.width)).toBeLessThan(2);
     await expect(card.getBoundingClientRect().top).toBeGreaterThan(latest.bottom);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+// PAST THE 6-MONTH LINE a date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the line gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: 1.2.0
+// went up last week, inside the line; 1.0.0 in June, past it.
+const OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000); // 14 Jun 2026 09:10 WIB
+const RECENT = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000); // 30 Dec 2026 10:00 WIB
+
+export const AnOldVersionGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    withApp(1n, (app) => {
+      app.versions.find((v) => v.id === 13n)!.uploadedAtUnix = RECENT;
+      app.versions.find((v) => v.id === 11n)!.uploadedAtUnix = OLD;
+    })();
+
+    return moveTheClock("2027-01-02T03:00:00Z");
+  },
+  play: async ({ canvasElement }) => {
+    const card = await historyCard(canvasElement);
+
+    const old = within(card).getByTestId("apps-version-meta-11");
+    await expect(old).toHaveTextContent(/^14 Jun 2026 · /);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(OLD));
+    await expect(formatUnixDateTime(OLD)).toMatch(/09:10/);
+
+    const recent = within(card).getByTestId("apps-version-meta-13");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00 · /);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

@@ -17,7 +17,7 @@ import type { RowMenuItem } from "../../../components/chrome/RowMenu";
 import { RowStepButton } from "../../../components/chrome/RowStepButton";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { useIsMobile } from "../../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTime, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { blockTextOf, decidedTextOf, isWithdrawn, orderPathOf } from "./found";
 import { FoundRequestStatusBadge } from "./FoundRequestStatusBadge";
@@ -127,7 +127,7 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
               {t("foundRequest.card.settledByCount", { id: r.settledByCountingSessionId.toString() })}
             </RouterLink>
           </Link>
-          <Span fontSize="xs" color="fg.muted">
+          <Span fontSize="xs" color="fg.muted" title={formatUnixDateTimeShortHover(r.decidedAtUnix)}>
             {formatUnixDateTimeShort(r.decidedAtUnix)}
           </Span>
         </Stack>
@@ -136,10 +136,12 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
 
     return (
       <Stack gap="0" fontSize="sm" data-testid={`found-request-decided-${r.id}`}>
-        <Span title={decidedTextOf(r, t, nameOf(r.decidedById), formatUnixDateTimeShort(r.decidedAtUnix))}>
+        {/* A hover title keeps the full form (a-table-date-is-short-and-every-time-is-wib) — past the 6-month line the
+            short one has no clock to give (#403). */}
+        <Span title={decidedTextOf(r, t, nameOf(r.decidedById), formatUnixDateTime(r.decidedAtUnix))}>
           {nameOf(r.decidedById)}
         </Span>
-        <Span fontSize="xs" color="fg.muted">
+        <Span fontSize="xs" color="fg.muted" title={formatUnixDateTimeShortHover(r.decidedAtUnix)}>
           {formatUnixDateTimeShort(r.decidedAtUnix)}
         </Span>
       </Stack>
@@ -246,14 +248,14 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
                 {order(r)}
               </Text>
             </Flex>
-            <Text fontSize="xs" color="fg.muted" data-testid={`found-request-reported-${r.id}`}>
+            <Text fontSize="xs" color="fg.muted" data-testid={`found-request-reported-${r.id}`} title={formatUnixDateTimeShortHover(r.reportedAtUnix)}>
               {t("foundRequest.card.reported", { name: nameOf(r.reportedById), when: formatUnixDateTimeShort(r.reportedAtUnix) })}
             </Text>
             {/* Decided, as a sentence — a block has the width for it; a count's close keeps its link. */}
             {r.status === FoundRequestStatus.SETTLED_BY_COUNT
               ? decided(r)
               : r.status !== FoundRequestStatus.WAITING && (
-                  <Text fontSize="xs" color="fg.muted" data-testid={`found-request-decided-${r.id}`}>
+                  <Text fontSize="xs" color="fg.muted" data-testid={`found-request-decided-${r.id}`} title={formatUnixDateTimeShortHover(r.decidedAtUnix)}>
                     {decidedTextOf(r, t, nameOf(r.decidedById), formatUnixDateTimeShort(r.decidedAtUnix))}
                   </Text>
                 )}
@@ -330,7 +332,7 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
               <Table.Cell data-testid={`found-request-reported-${r.id}`}>
                 <Stack gap="0" fontSize="sm">
                   <Span>{nameOf(r.reportedById)}</Span>
-                  <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                  <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`found-request-reported-when-${r.id}`} title={formatUnixDateTimeShortHover(r.reportedAtUnix)}>
                     {formatUnixDateTimeShort(r.reportedAtUnix)}
                   </Span>
                 </Stack>

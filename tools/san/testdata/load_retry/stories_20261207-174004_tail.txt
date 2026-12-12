@@ -1,0 +1,466 @@
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/pages/users/index.stories.tsx[2m > [22mAn Owner Acts Only Below Themselves
+[31m[1mAssertionError[22m[39m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/pages-users-users--an-owner-acts-only-below-themselves&addonPanel=storybook/interactions/panel[39m
+
+expected [ …(3) ] to have a length of +0 but got 3
+
+Ignored nodes: comments, script, style
+<html
+  lang="en"
+>
+  <head>
+    
+    
+    
+    
+    
+
+    
+    
+    
+
+    
+    <meta
+      charset="UTF-8"
+    />
+    
+    
+    <link
+      href="/__vitest__/favicon.svg"
+      rel="icon"
+      type="image/svg+xml"
+    />
+    
+    
+    <meta
+      content="width=device-width, initial-scale=1.0"
+      name="viewport"
+    />
+    
+    
+    <title>
+      Vitest Browser Tester
+    </title>
+    
+    
+    
+    
+    <link
+      crossorigin=""
+      href="/__vitest_browser__/utils-BsFW67Gk.js"
+      rel="modulepreload"
+    />
+    
+    
+    
+    
+    
+    
+    
+    
+    
+  
+    <base
+      target="_parent"
+    />
+    
+
+
+    
+
+
+    
+
+    
+
+    <link
+      href="https://fonts.googleapis.com"
+      rel="preconnect"
+    />
+    
+
+    <link
+      crossorigin=""
+      href="https://fonts.gstatic.com"
+      rel="preconnect"
+    />
+    
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&display=swap"
+      rel="stylesheet"
+    />
+    
+
+  </head>
+  
+  
+  <body>
+    <div
+      class="sb-preparing-story sb-wrapper"
+    >
+      
+  
+      <div
+        class="sb-loader"
+      />
+      
+
+    </div>
+    
+
+
+    <div
+      class="sb-preparing-docs sb-wrapper"
+    >
+      
+  
+      <div
+        class="sb-previewBlock"
+      >
+        
+    
+        <div
+          class="sb-previewBlock_header"
+        >
+          
+      
+          <div
+            class="sb-previewBlock_icon"
+          />
+          
+      
+          <div
+            class="sb-previewBlock_icon"
+          />
+          
+      
+          <div
+            class="sb-previewBlock_icon"
+          />
+          
+      
+          <div
+            class="sb-previewBlock_icon"
+          />
+          
+    
+        </div>
+        
+    
+        <div
+          class="sb-previewBlock_body"
+        >
+          
+      
+          <div
+            class="sb-loader"
+          />
+          
+    
+        </div>
+        
+  
+      </div>
+      
+  
+      <table
+        aria-hidden="true"
+        class="sb-argstableBlock"
+      >
+        
+    
+        <thead
+          class="sb-argstableBlock-head"
+        >
+          
+      
+          <tr>
+            
+        
+            <th>
+              <span>
+                Name
+              </span>
+            </th>
+            
+        
+            <th>
+              <span>
+                Description
+              </span>
+            </th>
+            
+        
+            <th>
+              <span>
+                Default
+              </span>
+            </th>
+            
+        
+            <th>
+              <span>
+                Control 
+              </span>
+            </th>
+            
+      
+          </tr>
+          
+    
+        </thead>
+        
+    
+        <tbody
+          class="sb-argstableBlock-body"
+        >
+          
+      
+          <tr>
+            
+        
+            <td>
+              <span>
+                propertyName
+              </span>
+              <span
+                title="Required"
+              >
+                *
+              </span>
+            </td>
+            
+        
+            <td>
+              
+          
+              <div>
+                <span>
+                  This is a short description
+                </span>
+              </div>
+              
+          
+              <div
+                class="sb-argstableBlock-summary"
+              >
+                
+            
+                <div>
+                  <span
+                    class="sb-argstableBlock-code"
+                  >
+                    summary
+                  </span>
+                </div>
+                
+          
+              </div>
+              
+        
+            </td>
+            
+        
+            <td>
+              
+          
+              <div>
+                <span
+                  class="sb-argstableBlock-code"
+                >
+                  defaultValue
+                </span>
+              </div>
+              
+        
+            </td>
+            
+        
+            <td>
+              <button>
+                Set string
+              </button>
+            </td>
+            
+      
+          </tr>
+          
+      
+          <tr>
+            
+        
+            <td>
+              <span>
+                propertyName
+              </span>
+              <span>
+                *
+              </span>
+            </td>
+            
+        
+            <td>
+              
+          
+              <div>
+                <span>
+                  This is a short description
+                </span>
+              </div>
+              
+          
+              <div
+                class="sb-argstableBlock-summary"
+              >
+                
+            
+                <div>
+                  <span
+                    class="sb-argstableBlock-code"
+                  >
+                    summary
+                  </span>
+                </div>
+                
+          
+              </div>
+              
+        
+            </td>
+            
+        
+            <td>
+              
+          
+              <div>
+                <span
+                  class="sb-argstableBlock-code"
+                >
+                  defaultValue
+                </span>
+              </div>
+              
+        
+            </td>
+            
+        
+            <td>
+              <button>
+                Set string
+              </button>
+            </td>
+            
+      
+          </tr>
+          
+      
+          <tr>
+            
+        
+            <td>
+              <span>
+                propertyName
+              </span>
+              <span>
+                *
+              </span>
+            </td>
+            
+        
+            <td>
+              
+          
+              <div>
+                <span>
+                  This is a short description
+                </span>
+              </div>
+              
+          
+              <div
+                class="sb-argstableBlock-summary"
+              >
+                
+            
+                <div>
+                  <span
+                    class="sb-argstableBlock-code"
+                  >
+                    summary
+                  </span>
+                </div>
+                
+          
+              </div>
+              
+        
+            </td>
+            
+        
+            <td>
+              
+          
+              <div>
+                <span
+                  class="sb-argstableBlock-code"
+                >
+                  defaultValue
+                </span>
+              </div>
+              
+        
+            </td>
+            
+        
+            <td>
+              <button>
+                Set string
+              </button>
+            </td>
+            
+      
+          </tr>
+          
+    
+        </tbody>
+        
+  
+      </table>
+      
+
+    </div>
+    
+
+
+    <div
+      class="sb-nopreview sb-wrapper"
+    >
+      
+  
+      <div
+        class="sb-nopreview_main"
+      >
+       ...
+
+Expected: [32m"0"[39m
+Received: [31m"3"[39m
+
+[36m [2m❯[22m toHaveLength src/pages/users/index.stories.tsx:[2m61:64[22m[39m
+    [90m 59|[39m   [35mconst[39m ids [33m=[39m items[33m.[39m[34mmap[39m((i) [33m=>[39m i[33m.[39m[34mgetAttribute[39m([32m"data-testid"[39m) [33m??[39m [32m""[39m)[33m;[39m
+    [90m 60|[39m   [35mawait[39m userEvent[33m.[39m[34mkeyboard[39m([32m"{Escape}"[39m)[33m;[39m
+    [90m 61|[39m   await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHave…
+    [90m   |[39m                                                                [31m^[39m
+    [90m 62|[39m
+    [90m 63|[39m   [35mreturn[39m ids[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m646 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (648)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4476 passed[39m[22m[90m (4477)[39m
+[2m   Start at [22m 10:40:59
+[2m   Duration [22m 392.00s[2m (transform 0ms, setup 766.62s, import 250.17s, tests 3430.70s, environment 0ms)[22m
+

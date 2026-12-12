@@ -5,6 +5,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { PASSWORD, ROLES, importThroughDialog, rp, sellingGround, settled, shopOf } from "../shared/settlement_import_helpers";
 import type { Ground } from "../shared/settlement_import_helpers";
 import { SHOPEE_INCOME, SHOPEE_WITHDRAWAL, shopeeStatement, today } from "../shared/settlement_statements";
+import { pastHalfYear } from "../shared/table_date";
 
 // ── selling:owner wants to see money not tied to an order — the e2e check behind docs/acceptances/settlement/
 // shop_entry.md given 1 (e2e), run as selling:owner alone (e2e-tests-one-role: who may open the page is proven by the
@@ -48,11 +49,12 @@ test.describe("selling:owner wants to see money not tied to an order (withdrawal
     rows: undefined as { g: Ground; shop: string; name: string; file: string; ads: string; ownerName: string } | undefined,
   };
 
-  // A day as the page writes it (formatDayShort): "15 Nov", the year only when it is not this year's.
+  // A day as the page writes it (formatDayShort): "15 Nov", the year only past the 6-month line — more than 183 Jakarta
+  // days from today, either way (shared/table_date.ts, #397).
   const dayShort = (iso: string) => {
     const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
     const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-    return `${d} ${month}${String(y) !== today().slice(0, 4) ? ` ${y}` : ""}`;
+    return `${d} ${month}${pastHalfYear(iso) ? ` ${y}` : ""}`;
   };
 
   // A shop-addressed row (no order), posted by hand by root — its id from the SettlementPost answer.

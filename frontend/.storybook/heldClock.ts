@@ -44,9 +44,10 @@ export const JAKARTA_BEHIND_MAKASSAR: SplitDay = { at: "2026-11-29T16:30:00Z", j
 
 /**
  * 10:00 WIB on 15 Jun 2026 — a day deep inside its year, for a story whose rows sit days or months off TODAY and whose
- * cells drop the year when it is this one (`formatUnixDateShort`, `formatUnixDateTimeShort`). Held here, a row 20 days
- * ahead or 150, or 40 behind, is this year's on any real day; on the real clock 20 days ahead is next year's from 12 Dec,
- * and a story pinning the day alone (`/^\d{1,2} \w{3}$/`) went red that day (#393). It holds only rows the
+ * cells read them short (`formatUnixDateShort`, `formatUnixDateTimeShort` — the year only past 6 months since #397).
+ * Held here, a row 20 days ahead or 150, or 40 behind, reads the same day and month on any real day; under the old year
+ * line (the year whenever it was not this one) 20 days ahead was next year's from 12 Dec, and a story pinning the day
+ * alone (`/^\d{1,2} \w{3}$/`) went red that day (#393). It holds only rows the
  * stub dates when ASKED (batchStub's `daysFromNow`, read per request): a fixture dated when its module LOADS (fixtures.ts'
  * `daysAgo` inside a module-level array) was dated before any `beforeEach` and stays on the real clock — there the story
  * accepts the year instead (`( \d{4})?`).

@@ -58,8 +58,9 @@ export const BATCH_DETAIL_META = {
   parameters: { signedIn: true, dataRouter: true },
   // TODAY IS HELD (#393) — on MID_YEAR (10:00 WIB, 15 Jun 2026, `.storybook/heldClock`), ticking on from it. The stub
   // dates the batch, its last counts and its history from the clock it reads (batchStub's `daysFromNow`), so every date
-  // on the page is this year's on any real day: on the real clock, from 1 Jan the last count three days ago read
-  // *30 Dec 2026* and the arrival six days ago *27 Dec 2026 10:00*, and Placement and Default went red.
+  // on the page reads the same on any real day: under the old year line, from 1 Jan the last count three days ago read
+  // *30 Dec 2026* and the arrival six days ago *27 Dec 2026 10:00*, and Placement and Default went red (the year only
+  // past 6 months since #397).
   beforeEach: () => {
     const realClock = moveTheClock(MID_YEAR);
     asTeam(11n)();

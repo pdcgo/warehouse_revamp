@@ -1380,6 +1380,10 @@ iframe that never loaded, a dropped browser), and the files still queued are in 
 the load-failed ones would leave those untested and call the run green. `runs/20261114-100420` (accepted) and
 `-131538` (its Storybook part counted green) left 29 and 32 files unrun; `accept-run` now refuses such a run.
 
+A **coloured** log reads as an uncoloured one (#406). The e2e PC's runner makes vitest colour its output (it takes it for a terminal): the summary titles are dimmed and the project label is a coloured badge, not `|storybook (chromium)|`. Read raw, every such run's *Per file* named its file `storybook (chromium)  src/…` and added a false *no `Test Files` summary — the run did not finish* (14 runs, 2026-11-28 to 2026-12-12; the verdict was right). `tools/san/test_retry.go` `plainVitest` turns the badge back into `|name|` and drops every other control code before any match — the per-file sort, the counts, the files-ran check and `accept-run` all read through it.
+
+The **why** on a *Per file* line is the error's first MESSAGE line (#407). Vitest prints the error's class alone on its line (`AssertionError: `, `TestingLibraryElementError: `) with the message below it; every such bare `<Name>Error:` is skipped — before, 11 of those 14 runs read just the class. A jest-dom matcher line (`expect(element).toHaveValue(1)`) adds what it compared, as jest-dom labels it: *— Expected the element to have value: 1 · Received: 8* (an empty value reads *(empty)*; testing-library's DOM dump is never read). A message ending in `:` adds the line that names its subject — the element a click could not reach after *Unable to perform pointer interaction …:*. The why is cut at 240 bytes, on a character.
+
 | | Storybook | e2e |
 | --- | --- | --- |
 | re-run | each load-failed file by itself: `vitest run --project=storybook <file>` in the copy (cap 10 min), after the full Storybook run | each load-failed spec alone, then the batch's other specs (they never ran) together — fresh batches on the same worker's database, ports and events project, before the template is dropped (`--shared-db`: on `warehouse_test`) |

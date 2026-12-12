@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { isSettled, settledForStory, settlementKindsOf } from "../../../../.storybook/restockResolutionScenario";
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { inboundById, isSettled, settledForStory, settlementKindsOf } from "../../../../.storybook/restockResolutionScenario";
 import { takeProblemTagsOff } from "../../../../.storybook/restockTagScenario";
 import { CustomShipmentDirection } from "../../../gen/warehouse/inventory/v1/custom_shipment_pb";
 import { RestockLogKind } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { DESKTOP, PHONE, WAREHOUSE_META, resolutionCalls, typeInto, warehouseAt } from "../../../features/restockResolution/storyKit";
+import { formatUnixDateTime } from "../../../lib/datetime";
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 
 // RESTOK MASUK · INBOUND RESHIPPING PARCELS (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A
@@ -192,5 +194,36 @@ export const OnAPhone: Story = {
     const canvas = await listed(canvasElement);
     await expect(canvas.getByTestId("inbound-action-sign-901")).toBeVisible();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: #902 was
+// sent last week, inside the line; #901 in June, past it. On the queue's own 7 days — a date window is a restock-only
+// filter that leaves the parcels out (`restockOnlyFilter`), and the parcels follow no window. The parcels' dates are set
+// here, absolute, on the seed the meta's `beforeEach` just laid.
+const SENT_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const SENT_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** Sent in June reads `14 Jun 2026`, its full moment on hover; sent last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldParcelGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    inboundById(901n)!.createdAtUnix = SENT_OLD;
+    inboundById(902n)!.createdAtUnix = SENT_LAST_WEEK;
+
+    return moveTheClock("2027-01-02T03:00:00Z");
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await listed(canvasElement);
+
+    const old = canvas.getByTestId("inbound-created-901");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(SENT_OLD));
+    await expect(formatUnixDateTime(SENT_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("inbound-created-902");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

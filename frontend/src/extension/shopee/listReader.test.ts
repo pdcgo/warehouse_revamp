@@ -88,6 +88,7 @@ const posted = (fetch: ReturnType<typeof page>["fetch"], path: string) =>
   fetch.mock.calls.filter((call) => call[0].startsWith(`${path}?`)).map((call) => JSON.parse(String(call[1]?.body)) as Record<string, unknown>);
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -269,13 +270,22 @@ describe("readShopeeOrderListPage — Seller Centre's order list read from insid
   });
 
   it("waits for SPC_CDS with timers (a background tab gets no animation frames), then sends it", async () => {
+    // The wait runs on a fake clock stepped by hand: on real time, a loaded machine that stalls the event loop past
+    // QUICK.waitMs ends the reader's wait before the page's cookie timer runs, and the read goes out without SPC_CDS.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     const { doc, fetch } = page("", LIST_PAGE);
     vi.stubGlobal("requestAnimationFrame", () => {
       throw new Error("a background tab gets no animation frames");
     });
     setTimeout(() => (doc.cookie = "SPC_CDS=late-1"), 20);
 
-    await readShopeeOrderListPage(QUICK);
+    const reading = readShopeeOrderListPage(QUICK);
+
+    await vi.advanceTimersByTimeAsync(15);
+    expect(fetch).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(5 + QUICK.everyMs);
+    await reading;
 
     expect(fetch).toHaveBeenCalledWith("/api/v3/order/search_order_list_index?SPC_CDS=late-1&SPC_CDS_VER=2", expect.anything());
   });

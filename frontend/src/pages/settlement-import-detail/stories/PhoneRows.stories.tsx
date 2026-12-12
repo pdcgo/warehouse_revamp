@@ -62,8 +62,8 @@ export const TheBlock: Story = {
     );
     await expect(within(block).getByTestId(`line-type-${refused!.id}`)).toHaveTextContent("Penghasilan dari Pesanan");
     await expect(within(block).getByTestId(`line-type-${refused!.id}`)).toHaveTextContent("Payout");
-    // 27 Sep 2026 is a fixed day: from 1 Jan 2027 it is last year's and carries its year (a-day-without-a-time-is-shown-
-    // alone), as Rows' *A row's day is short* allows (#393).
+    // 27 Sep 2026 is a fixed day: from 30 Mar 2027, more than 6 months on, it carries its year (a-day-without-a-time-is-
+    // shown-alone, the 6-month line since #397), as Rows' *A row's day is short* allows (#393).
     await expect(within(block).getByTestId(`line-when-${refused!.id}`)).toHaveTextContent(
       /^27 Sep( 2026)? · Rincian Transaksi$/,
     );

@@ -6,6 +6,12 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 
 import { reportScenario } from "../../../.storybook/foundRequestStub";
 import { inventoryClient } from "../../api/clients";
+import {
+  comboboxListTakesAClick,
+  comboboxPickSettled,
+  layerHears,
+  pickOption,
+} from "../../components/chrome/layerStory";
 import { type Product, ProductSchema } from "../../gen/warehouse/product/v1/product_pb";
 import { AdjustStockDialog, description } from "./AdjustStockDialog";
 
@@ -56,20 +62,39 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// The dialog portals and its RackSelect renders inline, so the option is looked up inside the picker's own root.
+// The dialog portals and its RackSelect renders inline, so the option is looked up inside the picker's own root. The
+// pick waits until the dialog hears (its focus trap moves the focus in a frame after it opens) and until the closed
+// list has handed the focus back to its trigger (a frame after the click): typed before either, the amount loses its
+// keys to the moving focus on a loaded PC (layerStory.ts, #405).
 async function pickRack(rackId: bigint) {
   const trigger = await screen.findByTestId("rack-select");
   const root = trigger.closest<HTMLElement>('[data-scope="select"][data-part="root"]')!;
+  await layerHears(trigger);
   await userEvent.click(trigger);
-  const option = await within(root).findByTestId(`rack-select-option-${rackId}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await pickOption(trigger, await within(root).findByTestId(`rack-select-option-${rackId}`));
 }
 
+// A batch picked from the Damaged/Lost search (BatchSelect, a zag combobox inline in the dialog): its option clicked
+// once the list takes a click, and the next field typed into only once the pick has settled — zag refocuses the search
+// a frame after the pick, and keys typed meanwhile go to it (layerStory.ts, #381, #405).
+async function pickBatch(batchId: number) {
+  const option = await screen.findByTestId(`adjust-batch-option-${batchId}`);
+  const list = option.closest<HTMLElement>('[data-scope="combobox"][data-part="content"]')!;
+  await comboboxListTakesAClick(list);
+  await waitFor(() => expect(option).toBeVisible());
+  await userEvent.click(option);
+  await comboboxPickSettled(list);
+}
+
+// Types the amount, then waits until the box holds it: zag's NumberInput writes each controlled value into its <input>
+// a frame later (syncInputElement's raf), so the box settles on the typed figure before the next step reads or submits
+// it — the form's own required check reads the box, not the dialog's state (#405).
 async function amount(value: string) {
   const el = screen.getByTestId("adjust-amount");
   await userEvent.clear(el);
   await userEvent.type(el, value, { delay: 40 });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await waitFor(() => expect(el).toHaveValue(value));
 }
 
 // The reason is a radio pill, every one on screen (the-adjust-reason-is-a-radio-pill): one click picks it.
@@ -97,8 +122,10 @@ export const FoundWaitsForApproval: Story = {
     await expect(notice).toHaveTextContent(/^Stock changes once another Owner or Admin of the warehouse approves it\.$/);
     await expect(notice).toHaveAttribute("title", expect.stringContaining("oldest open loss"));
 
-    // A found report starts at one unit, not at the rack's on-hand.
-    await expect(screen.getByTestId("adjust-amount")).toHaveValue("1");
+    // A found report starts at one unit, not at the rack's on-hand. Read once its box has synced: zag's NumberInput
+    // writes a new controlled value into its <input> in the NEXT frame (syncInputElement's raf), so a read straight
+    // after the pick still sees the rack's 8 on a loaded PC (#405).
+    await waitFor(() => expect(screen.getByTestId("adjust-amount")).toHaveValue("1"));
     await amount("4");
     await userEvent.type(screen.getByTestId("adjust-reason"), "Behind the cartons", { delay: 20 });
     // It has its preview too (owner: *"ditemukan ada pratinjaunya"*) — B-02-1's 2, Found +4, and the total it comes to
@@ -157,9 +184,7 @@ export const DamagedStillNamesItsBatch: Story = {
     const input = screen.getByTestId("adjust-batch");
     await userEvent.click(input);
     await userEvent.type(input, "7", { delay: 30 });
-    const option = await screen.findByTestId("adjust-batch-option-7");
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await pickBatch(7);
     await waitFor(() => expect(input).toHaveValue("#7 · 3 ready"));
     await amount("1");
     await expect(screen.getByTestId("submit-adjust")).toBeEnabled();
@@ -203,11 +228,12 @@ export const ABatchPageAdjustsItsOwnBatch: Story = {
     // Only the batch's racks (owner: *"racknya jangan tampil semua, sesuai dengan rack batchnya"*).
     const trigger = screen.getByTestId("rack-select");
     const root = trigger.closest<HTMLElement>('[data-scope="select"][data-part="root"]')!;
+    await layerHears(trigger);
     await userEvent.click(trigger);
     await waitFor(() => expect(within(root).getByTestId("rack-select-option-43")).toBeVisible());
     await expect(within(root).queryByTestId("rack-select-option-41")).toBeNull();
     await expect(within(root).queryByTestId("rack-select-option-42")).toBeNull();
-    await userEvent.click(within(root).getByTestId("rack-select-option-43"));
+    await pickOption(trigger, within(root).getByTestId("rack-select-option-43"));
 
     // Damaged opens nothing — no batch to pick.
     await pickReason("damaged");
@@ -281,9 +307,7 @@ export const ThePreviewShowsItsWorking: Story = {
     await pickReason("damaged");
     const input = screen.getByTestId("adjust-batch");
     await userEvent.click(input);
-    const option = await screen.findByTestId("adjust-batch-option-7");
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await pickBatch(7);
     await amount("1");
     await expect(preview).toHaveTextContent("Damaged");
     await expect(screen.getByTestId("adjust-delta-reason")).toHaveTextContent(/^−1$/);

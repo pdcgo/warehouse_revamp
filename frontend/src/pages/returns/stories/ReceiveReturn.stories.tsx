@@ -35,9 +35,9 @@ const SHIPPED_HERE = orders.find((o) => o.id === 106n)!; // Melati's, handed ove
 const PENDING_HERE = orders.find((o) => o.id === 101n)!; // Melati's, never left the building
 const SHIPS_ELSEWHERE = orders.find((o) => o.warehouseId !== WAREHOUSE)!; // 107, Gudang Cabang's
 
-/** A scanner's burst: the code, then Enter. */
+/** A scanner's burst: the code, then Enter — no timer between keys (pick-queue kit.tsx scan's note, #402). */
 async function scan(input: HTMLElement, code: string) {
-  await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
+  await userEvent.type(input, `${code}{Enter}`, { delay: null });
 }
 
 /** Opens Receive a Return from Retur's header — its button, or a phone's ⋯ — and answers its input, focused. */
@@ -103,7 +103,8 @@ export const AScanNeedsNoField: Story = {
     input.blur();
     await expect(input).not.toHaveFocus();
 
-    await userEvent.keyboard(`${RETURNED.receiptCode}{Enter}`);
+    // A scanner's burst — no timer between keys: the dialog drops keys more than 100 ms apart (#402).
+    await userEvent.keyboard(`${RETURNED.receiptCode}{Enter}`, { delay: null });
     await screen.findByTestId("receive-return-row-110");
     await expect(screen.getByTestId("receive-return-results")).toHaveTextContent(RETURNED.receiptCode);
     await expect(input).toHaveValue("");

@@ -7,7 +7,7 @@ import { ENDS_BARE } from "../../components/chrome/GrowingPager";
 import { ActorName, RootTeamBadge } from "../../components/entity/ActorName";
 import { useIsMobile } from "../../layouts/shell";
 import type { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import { formatRfc3339DateTimeShort } from "../../lib/datetime";
+import { formatRfc3339DateTimeShort, formatRfc3339DateTimeShortHover } from "../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { kindLabel, kindPalette, transactionLabel } from "./movementKind";
 import { RackPill } from "./RackPill";
@@ -438,12 +438,12 @@ export function MovementTable({
                   // The kind and the day, under the place.
                   <HStack gap="2" minW="0">
                     <Box flexShrink={0}>{kindShown(m, false)}</Box>
-                    <Text truncate minW="0">
+                    <Text truncate minW="0" title={formatRfc3339DateTimeShortHover(m.createdAt)}>
                       {formatRfc3339DateTimeShort(m.createdAt)}
                     </Text>
                   </HStack>
                 ) : (
-                  <Text truncate minW="0">
+                  <Text truncate minW="0" title={formatRfc3339DateTimeShortHover(m.createdAt)}>
                     {formatRfc3339DateTimeShort(m.createdAt)}
                   </Text>
                 )}
@@ -483,7 +483,9 @@ export function MovementTable({
               key={m.id.toString()}
               data-testid={`${testId}-row-${m.id}`}
             >
-              <Table.Cell>{formatRfc3339DateTimeShort(m.createdAt)}</Table.Cell>
+              <Table.Cell title={formatRfc3339DateTimeShortHover(m.createdAt)} data-testid={`${testId}-when-${m.id}`}>
+                {formatRfc3339DateTimeShort(m.createdAt)}
+              </Table.Cell>
               {/* A price correction reads two lines (one-context-per-column-and-never-three-lines): what it did — the
                   price from and to — and why, by whom. */}
               <Table.Cell>

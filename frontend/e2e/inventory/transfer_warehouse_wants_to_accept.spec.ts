@@ -3,6 +3,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, call, login, root, rupiah, signInAs, today } from "../shared/metric_ground";
+import { pastHalfYear } from "../shared/table_date";
 
 // warehouse:all wants to count a transfer in — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
 // section *receive*, givens 17–21 (when *accept transfer*). One test per role the given names — warehouse:owner,
@@ -504,7 +505,18 @@ async function batchPage(page: Page, batchId: string): Promise<Batch> {
   return read;
 }
 
-const EXPIRY_TEXT: Record<string, RegExp[]> = { [OLD.expires]: [/31/, /Mar/, /2027/], [NEW.expires]: [/30/, /Jun/, /2027/] };
+const EXPIRY_TEXT: Record<string, RegExp[]> = { [OLD.expires]: [/31/, /Mar/], [NEW.expires]: [/30/, /Jun/] };
+
+// The batch page's expiry as the app writes it (formatUnixDateShort): "31 Mar", the YEAR only past the 6-month line —
+// more than 183 Jakarta days from today, either way (shared/table_date.ts, #397): 31 Mar 2027 reads "31 Mar" from
+// October 2026 on, 30 Jun 2027 "30 Jun 2027" until the end of December.
+async function expectExpiry(page: Page, iso: string) {
+  const cell = page.getByTestId("batch-detail-expiry");
+  for (const part of EXPIRY_TEXT[iso]!) await expect(cell).toContainText(part);
+  const year = iso.slice(0, 4);
+  if (pastHalfYear(iso)) await expect(cell).toContainText(year);
+  else await expect(cell).not.toContainText(year);
+}
 
 // The minted batches: the role's BatchList of the product at B, minus what B held before the accept.
 async function minted(token: string, p: Product, before: Batch[]): Promise<Batch[]> {
@@ -602,7 +614,7 @@ test.describe(`${GIVEN} (${C17})`, () => {
 
         const read = await batchPage(page, m.id!);
         await expect(page.getByTestId("batch-detail-unit-cost")).toContainText(OLD.price.toLocaleString("id-ID"));
-        for (const part of EXPIRY_TEXT[OLD.expires]!) await expect(page.getByTestId("batch-detail-expiry")).toContainText(part);
+        await expectExpiry(page, OLD.expires);
         await expect(page.getByTestId("batch-detail-ready")).toHaveText("2");
         expect(read.supplierId, "the batch page's own answer names the source's supplier").toBe(ground.supplierX);
       });
@@ -811,7 +823,7 @@ test.describe(`${GIVEN} (${C21})`, () => {
 
           const read = await batchPage(page, c.m!.id!);
           await expect(page.getByTestId("batch-detail-unit-cost")).toContainText(c.price.toLocaleString("id-ID"));
-          for (const part of EXPIRY_TEXT[c.expires]!) await expect(page.getByTestId("batch-detail-expiry")).toContainText(part);
+          await expectExpiry(page, c.expires);
           await expect(page.getByTestId("batch-detail-ready")).toHaveText(c.units);
           expect(read.supplierId).toBe(c.supplier);
         }

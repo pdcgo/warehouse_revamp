@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { moveTheClock } from "../../../../../.storybook/heldClock";
 import i18n from "../../../../i18n/config";
-import { formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../../lib/datetime";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
 import { id, scene, serviceWorker, statementRecord, withServiceWorker } from "./tiktokKit";
@@ -303,5 +304,33 @@ export const At360: Story = {
       const el = canvas.getByTestId(testId);
       await expect(el.scrollWidth, testId).toBeLessThanOrEqual(el.clientWidth);
     }
+  },
+};
+
+// ── A date past 6 months ───────────────────────────────────────────────────────────────────────────────────────────
+
+// PAST THE 6-MONTH LINE a row's date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: last week's
+// settlement is inside the line, June's is past it. Seller Center's times are milliseconds.
+const OLD_MS = Date.parse("2026-06-14T02:10:00Z"); // 14 Jun 2026 09:10 WIB
+const RECENT_MS = Date.parse("2026-12-30T03:00:00Z"); // 30 Dec 2026 10:00 WIB
+
+export const AnOldSettlementGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
+  play: async ({ canvasElement }) => {
+    scene.statement = () =>
+      listed([statementRecord(21, { settlement_time: String(RECENT_MS) }), statementRecord(22, { settlement_time: String(OLD_MS) })]);
+    const canvas = await openPenyelesaian(canvasElement);
+    await waitFor(() => expect(row(canvas, 22)).toBeVisible(), { timeout: 5000 });
+
+    const old = row(canvas, 22, "-date");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(secondsOf(OLD_MS)));
+    await expect(formatUnixDateTime(secondsOf(OLD_MS))).toMatch(/09:10/);
+
+    const recent = row(canvas, 21, "-date");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

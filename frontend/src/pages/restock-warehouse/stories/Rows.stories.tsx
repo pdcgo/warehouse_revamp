@@ -1,8 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, waitFor, within } from "storybook/test";
 
-import { restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { routedPage } from "../../../../.storybook/pageStory";
+import { restockFixture } from "../../../../.storybook/restockFixtures";
+import { resetRestockStub, restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
 import { userClient } from "../../../api/clients";
+import { formatUnixDateTime } from "../../../lib/datetime";
+import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE — the screen's own rules and what a row shows — who and when, the courier, its products.
@@ -83,9 +88,9 @@ export const TheRowSaysWhoAndWhen: Story = {
     await expect(canvas.getByTestId("restock-open-501")).toHaveTextContent(/^#501$/);
     await expect(canvas.getByTestId("restock-from-501")).toHaveTextContent("Toko Melati");
     await waitFor(() => expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent(/^by /));
-    // The table cell's short date — the year only when it is not this year (a-table-date-is-short-and-every-time-is-wib).
+    // The table cell's short date — the year only past 6 months (a-table-date-is-short-and-every-time-is-wib, #397).
     // 501 was created two days before the fixtures LOADED (restockFixtures' `daysAgo`, dated before any beforeEach, so a
-    // held clock cannot reach it): on 1–2 Jan it is last year's and carries its year (#393).
+    // held clock cannot reach it): under the old line it carried its year on 1–2 Jan (#393), so the year stays allowed.
     await expect(canvas.getByTestId("restock-created-501")).toHaveTextContent(/^\d{1,2} \w{3}( \d{4})? \d{2}:\d{2}$/);
     await expect(canvas.getByTestId("restock-arrived-501")).toHaveTextContent("—");
     await expect(canvas.getByTestId("restock-arrived-502")).toHaveTextContent(/\d{2}:\d{2}/);
@@ -198,5 +203,46 @@ export const TheFirstRowsArriveNamed: Story = {
     // As the row is drawn — no wait.
     await expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent("by Ani Rahayu");
     await expect(canvas.getByTestId("restock-arrived-502-by")).toHaveTextContent("by Budi Santoso");
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: 502 was
+// raised last week, inside the line; 501 in June, past it — so over every date (`?range=all`), past the queue's 7 days.
+// restockFixtures dates its rows when its module LOADS, before any held clock — so the two are set here, absolute.
+const RAISED_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const RAISED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+const AllDates = routedPage([{ path: "/inventories/restock", element: <RestockWarehousePage /> }], "/inventories/restock?range=all");
+
+/** Raised in June reads `14 Jun 2026`, its full moment on hover; raised last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldRestockGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  render: () => <AllDates />,
+  beforeEach: () => {
+    const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+    const raised = [restockFixture(501n), restockFixture(502n)];
+    const was = raised.map((r) => r.createdAtUnix);
+    raised[0]!.createdAtUnix = RAISED_OLD;
+    raised[1]!.createdAtUnix = RAISED_LAST_WEEK;
+    resetRestockStub();
+
+    return () => {
+      raised.forEach((r, i) => (r.createdAtUnix = was[i]!));
+      resetRestockStub();
+      restoreClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("restock-created-501-when");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(RAISED_OLD));
+    await expect(formatUnixDateTime(RAISED_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("restock-created-502-when");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

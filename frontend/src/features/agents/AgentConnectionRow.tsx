@@ -8,7 +8,7 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import type { AgentConnection } from "../../gen/warehouse/user/v1/agent_pb";
 import { useIsMobile } from "../../layouts/shell";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTime, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 
 export const description =
   "One AI agent's connection, as its person and its team's owner read it: the name it was given at the connect page, the agent it is (ChatGPT, Claude), a context line — the team it reads on a person's own list, who connected it on a team's — and when it was connected, when it expires and when it last read anything (\"never\" when it has not). Revoke always asks first; the row toasts the outcome, so the two lists that use it say the same thing. On a phone Revoke is its icon and the dates take two lines.";
@@ -58,6 +58,15 @@ export function AgentConnectionRow({
     lastUsed:
       connection.lastUsedAtUnix > 0n ? formatUnixDateTimeShort(connection.lastUsedAtUnix) : t("agents.row.never"),
   });
+  // Past the 6-month line a date drops its clock (a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12): once any
+  // of the three did, the line's hover reads all three in the full form (#403). Nothing on hover otherwise.
+  const used = connection.lastUsedAtUnix > 0n ? connection.lastUsedAtUnix : undefined;
+  const datesHover = [connection.createdAtUnix, connection.expiresAtUnix, used].some((u) => formatUnixDateTimeShortHover(u) !== undefined)
+    ? `${t("agents.row.span", {
+        connected: formatUnixDateTime(connection.createdAtUnix),
+        expires: formatUnixDateTime(connection.expiresAtUnix),
+      })} · ${t("agents.row.lastUsed", { lastUsed: used !== undefined ? formatUnixDateTime(used) : t("agents.row.never") })}`
+    : undefined;
 
   const label = t("agents.row.revoke");
   const trigger = mobile ? (
@@ -98,7 +107,7 @@ export function AgentConnectionRow({
           {context}
         </Text>
 
-        <Text fontSize="xs" color="fg.muted" data-testid={`agent-connection-dates-${id}`}>
+        <Text fontSize="xs" color="fg.muted" title={datesHover} data-testid={`agent-connection-dates-${id}`}>
           {span}
           {mobile ? <br /> : " · "}
           {lastUsed}

@@ -38,7 +38,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { idCodec, oneOfCodec, optionalCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { useDebounced } from "../../lib/useDebounced";
@@ -450,7 +450,7 @@ function CustomShipmentTableRow({
           </Table.Cell>
           <Table.Cell>
             <Stack gap="0">
-              <Span fontSize="sm" whiteSpace="nowrap">
+              <Span fontSize="sm" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`custom-shipment-when-${s.id}`}>
                 {formatUnixDateTimeShort(s.createdAtUnix)}
               </Span>
               {by && (

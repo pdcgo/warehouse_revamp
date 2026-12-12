@@ -19,7 +19,8 @@ import { BatchesPage } from "../index";
 //
 // TODAY IS HELD (#393) — on MID_YEAR (10:00 WIB, 15 Jun 2026, `.storybook/heldClock`), ticking on from it: the stub dates
 // every batch from the clock it reads (batchStub's `daysFromNow`), so the rows and the page agree on today, and every
-// date here is this year's on any real day — on the real clock 5031's 20 days read *1 Jan 2027* from 12 Dec 2026.
+// day the stories read is the same on any real day — on the real clock 5031's 20 days read *1 Jan* from 12 Dec 2026
+// (*1 Jan 2027* under the old year line, #393 — since #397 a day carries its year only past 6 months).
 // The two *Expiry* stories of another year (./Rows.stories.tsx) hold a day of their own. Every file spreading
 // BATCHES_META holds it; *Expiry report* keeps its own meta and the real clock, as before the split.
 

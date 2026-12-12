@@ -95,6 +95,7 @@ const posted = (fetch: ReturnType<typeof page>["fetch"]) =>
     .map((call) => JSON.parse(String(call[1]?.body)) as Record<string, unknown>);
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -226,13 +227,22 @@ describe("readShopeeWalletPage — Seller Centre's wallet read from inside the p
   });
 
   it("waits for SPC_CDS with timers (a background tab gets no animation frames), then sends it", async () => {
+    // The wait runs on a fake clock stepped by hand: on real time, a loaded machine that stalls the event loop past
+    // RUN.waitMs ends the reader's wait before the page's cookie timer runs, and the read goes out without SPC_CDS.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     const { doc, fetch } = page("", WALLET_PAGE);
     vi.stubGlobal("requestAnimationFrame", () => {
       throw new Error("a background tab gets no animation frames");
     });
     setTimeout(() => (doc.cookie = "SPC_CDS=late-1"), 20);
 
-    await readShopeeWalletPage(RUN);
+    const reading = readShopeeWalletPage(RUN);
+
+    await vi.advanceTimersByTimeAsync(15);
+    expect(fetch).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(5 + RUN.everyMs);
+    await reading;
 
     expect(fetch).toHaveBeenCalledWith(`${WALLET_TRANSACTIONS_PATH}?SPC_CDS=late-1&SPC_CDS_VER=2`, expect.anything());
   });

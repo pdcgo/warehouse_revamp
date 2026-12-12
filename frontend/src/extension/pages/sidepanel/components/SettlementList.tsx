@@ -11,7 +11,7 @@ import { RefreshOverlay } from "../../../../components/feedback/RefreshOverlay";
 import { useAuth } from "../../../../features/auth/AuthContext";
 import { SettlementFlow } from "../../../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
 import type { ShopeeSettlement } from "../../../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
-import { formatUnixDateShort, formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { formatUnixDateShort, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../../../lib/money";
 import type { SettlementPeriod } from "../../../shopee/settlement";
 import type { WalletNote } from "../../../shopee/walletLabels";
@@ -352,7 +352,7 @@ function SettlementRow({ row }: { row: ShopeeSettlement }) {
         >
           <HStack justify="space-between" gap="2" align="start">
             <HStack gap="2" minW="0">
-              <Text fontSize="xs" color="fg.muted" flexShrink={0} data-testid={`${id}-date`}>
+              <Text fontSize="xs" color="fg.muted" flexShrink={0} data-testid={`${id}-date`} title={formatUnixDateTimeShortHover(row.createdAt)}>
                 {formatUnixDateTimeShort(row.createdAt)}
               </Text>
               {/* Where it stands in our settlement — none on a syncable row (its checkbox says it). */}
@@ -426,7 +426,7 @@ function SettlementDetail({
       <DetailField id={id} field="type" label={t("swx:panel.settlement.detail.type")}>
         {labelText(row, t)}
       </DetailField>
-      <DetailField id={id} field="time" label={t("swx:panel.settlement.detail.time")}>
+      <DetailField id={id} field="time" label={t("swx:panel.settlement.detail.time")} title={formatUnixDateTimeShortHover(row.createdAt)}>
         {formatUnixDateTimeShort(row.createdAt)}
       </DetailField>
       <DetailField id={id} field="amount" label={t("swx:panel.settlement.detail.amount")}>
@@ -470,13 +470,26 @@ function SettlementDetail({
 
 /** One line of the detail: its label (muted, left) and its value (right, wrapping). TikTok's detail draws the same line
  *  (TiktokSettlementList.tsx). */
-export function DetailField({ id, field, label, children }: { id: string; field: string; label: string; children: ReactNode }) {
+/** One label and its value in a row's detail; `title` is the value's hover (a date's full form past the 6-month line). */
+export function DetailField({
+  id,
+  field,
+  label,
+  title,
+  children,
+}: {
+  id: string;
+  field: string;
+  label: string;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
     <Flex justify="space-between" align="start" gap="3" data-testid={`${id}-field-${field}`}>
       <Text fontSize="xs" color="fg.muted" flexShrink={0} pt="0.5">
         {label}
       </Text>
-      <Box fontSize="sm" textAlign="end" minW="0" wordBreak="break-word">
+      <Box fontSize="sm" textAlign="end" minW="0" wordBreak="break-word" title={title}>
         {children}
       </Box>
     </Flex>

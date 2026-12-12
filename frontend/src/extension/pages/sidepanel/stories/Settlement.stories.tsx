@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { moveTheClock } from "../../../../../.storybook/heldClock";
 import i18n from "../../../../i18n/config";
-import { formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../../lib/datetime";
 import type { WalletTransaction } from "../../../shopee/settlement";
 import type { ShopeeWalletPageAnswer, ShopeeWalletPageRun } from "../../../shopee/settlementReader";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
@@ -352,5 +353,38 @@ export const ReadsOnlyWhenOpened: Story = {
     await userEvent.click(canvas.getByTestId("swx-tab-settlement"));
     await waitFor(() => expect(scene.runs).toHaveLength(2), { timeout: 5000 });
     await expect(part(canvas, "7700000000000000101")).toBeVisible();
+  },
+};
+
+// ── A date past 6 months ───────────────────────────────────────────────────────────────────────────────────────────
+
+// PAST THE 6-MONTH LINE a row's date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: last week's
+// withdrawal is inside the line, June's is past it.
+const OLD = Date.parse("2026-06-14T02:10:00Z") / 1000; // 14 Jun 2026 09:10 WIB
+const RECENT = Date.parse("2026-12-30T03:00:00Z") / 1000; // 30 Dec 2026 10:00 WIB
+
+export const AnOldTransactionGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
+  play: async ({ canvasElement }) => {
+    scene.answer = () => ({
+      signedIn: true,
+      given: true,
+      transactions: [tx("7700000000000004101", 4000, 3, -50_000, RECENT), tx("7700000000000004102", 4000, 3, -75_000, OLD)],
+      nextCursor: "",
+      hasMore: false,
+    });
+    const canvas = await openPenyelesaian(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("swx-settlement-rows")).toBeVisible(), { timeout: 5000 });
+
+    const old = part(canvas, "7700000000000004102", "-date");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(BigInt(OLD)));
+    await expect(formatUnixDateTime(BigInt(OLD))).toMatch(/09:10/);
+
+    const recent = part(canvas, "7700000000000004101", "-date");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

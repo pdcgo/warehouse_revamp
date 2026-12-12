@@ -11,7 +11,7 @@ import { SellingTransferRowDots } from "../../../features/warehouseTransfer/Sell
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { ShipmentChannelBadge } from "../../../components/badges/ShipmentChannelBadge";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { PRESSABLE } from "../../../lib/motion";
 
@@ -116,6 +116,7 @@ export function SellingTransferBlock({
         minW="0"
         {...(transfer.createdByIsOverride ? { wordBreak: "break-word" } : { truncate: true })}
         data-testid={`transfer-when-${id}`}
+        title={formatUnixDateTimeShortHover(transfer.createdAtUnix)}
       >
         {formatUnixDateTimeShort(transfer.createdAtUnix)}
         {createdBy && (

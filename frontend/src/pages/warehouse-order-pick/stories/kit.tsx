@@ -73,7 +73,11 @@ export async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** What a handheld scanner does — types the code in a burst and presses Enter — with nothing focused first. */
+/**
+ * What a handheld scanner does — types the code in a burst and presses Enter — with nothing focused first.
+ * `delay: null` — no timer between keys: the page drops keys further apart than a scanner's (useScannerEvents'
+ * SCAN_GAP_MS, 100 ms), and the default 0 ms timer per key can come that late while the test browser is busy (#402).
+ */
 export async function scan(code: string) {
-  await userEvent.keyboard(`${code}{Enter}`);
+  await userEvent.keyboard(`${code}{Enter}`, { delay: null });
 }

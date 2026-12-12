@@ -283,7 +283,8 @@ export const FoundAfterAllThePickGoesOn: Story = {
     await canvas.findByTestId("custom-shipment-goods-missing-notice");
 
     const input = canvas.getByTestId("pick-scan-input");
-    for (let i = 0; i < 3; i++) await userEvent.type(input, "SKU-BERAS-5K{Enter}", { delay: 10 });
+    // Three scans of the item, each a scanner's burst — no timer between keys (pick-queue kit.tsx scan's note, #402).
+    for (let i = 0; i < 3; i++) await userEvent.type(input, "SKU-BERAS-5K{Enter}", { delay: null });
     await waitFor(() => expect(canvas.getByTestId("pick-order-set-picked")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("pick-order-set-picked"));
 

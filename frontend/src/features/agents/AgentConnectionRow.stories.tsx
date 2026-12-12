@@ -2,7 +2,9 @@ import { create } from "@bufbuild/protobuf";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { AgentConnectionSchema } from "../../gen/warehouse/user/v1/agent_pb";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { AgentConnectionRow, description } from "./AgentConnectionRow";
 
 // One AI agent's connection — the row /profile's AI Agents and Settings' AI Agents both draw.
@@ -31,16 +33,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// TODAY IS HELD at 10:00 WIB on 10 Nov 2026, between the three fixed dates — each a few weeks off, so each reads short
+// on any real day (past 6 months a moment would drop its clock for its year: the 6-month line since #397).
 export const Used: Story = {
+  beforeEach: () => moveTheClock("2026-11-10T03:00:00Z"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByTestId("agent-connection-name-701")).toHaveTextContent("ChatGPT, Ani's laptop");
     await expect(canvas.getByText("ChatGPT")).toBeVisible();
     await expect(canvas.getByTestId("agent-connection-context-701")).toHaveTextContent("Toko Melati");
-    // Every time in WIB, the table's short form: the year only when it is not this one.
+    // Every time in WIB, the table's short form: within 6 months no year, whatever the year (21 Jan is next year's).
     await expect(canvas.getByTestId("agent-connection-dates-701")).toHaveTextContent(
-      /Connected 23 Oct(?: 2026)? 13:05 · Expires 21 Jan(?: 2027)? 13:05 · Last used 2 Nov(?: 2026)? 10:10/,
+      "Connected 23 Oct 13:05 · Expires 21 Jan 13:05 · Last used 2 Nov 10:10",
     );
   },
 };
@@ -87,5 +92,55 @@ export const RevokeAsksFirst: Story = {
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
     await waitFor(() => expect(args.revoke).toHaveBeenCalledTimes(1));
     await expect(await screen.findByText("ChatGPT, Ani's laptop revoked")).toBeInTheDocument();
+  },
+};
+
+// PAST THE 6-MONTH LINE a date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12),
+// and once ANY of a row's three did, the dates line's hover reads all three in the full form (#403). Today held at 10:00
+// WIB on 2 Jan 2027: one connection made in June, one last week.
+const OLD = at("2026-06-14T02:10:00Z"); // 14 Jun 2026 09:10 WIB
+const RECENT = at("2026-12-30T03:00:00Z"); // 30 Dec 2026 10:00 WIB
+const junesExpiry = at("2027-03-14T03:00:00Z");
+const madeInJune = create(AgentConnectionSchema, {
+  ...usedInit,
+  id: 703n,
+  createdAtUnix: OLD,
+  expiresAtUnix: junesExpiry,
+  lastUsedAtUnix: RECENT,
+});
+const madeLastWeek = create(AgentConnectionSchema, {
+  ...usedInit,
+  id: 704n,
+  name: "Claude, Budi's desk",
+  clientName: "Claude",
+  createdAtUnix: RECENT,
+  expiresAtUnix: at("2027-03-30T03:00:00Z"),
+  lastUsedAtUnix: at("2027-01-01T03:00:00Z"),
+});
+
+/** June's line reads `Connected 14 Jun 2026 · …`, all three moments in full on hover; last week's has no hover. */
+export const AnOldConnectionGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the whole line on hover",
+  beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
+  render: (args) => (
+    <>
+      <AgentConnectionRow {...args} connection={madeInJune} />
+      <AgentConnectionRow {...args} connection={madeLastWeek} />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const old = canvas.getByTestId("agent-connection-dates-703");
+    await expect(old).toHaveTextContent(/^Connected 14 Jun 2026 · Expires 14 Mar 10:00 · Last used 30 Dec 10:00$/);
+    await expect(old).toHaveAttribute(
+      "title",
+      `Connected ${formatUnixDateTime(OLD)} · Expires ${formatUnixDateTime(junesExpiry)} · Last used ${formatUnixDateTime(RECENT)}`,
+    );
+    await expect(formatUnixDateTime(OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("agent-connection-dates-704");
+    await expect(recent).toHaveTextContent(/^Connected 30 Dec 10:00 · Expires 30 Mar 10:00 · Last used 1 Jan 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

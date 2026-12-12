@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
+import { inventoryClient } from "../../../api/clients";
+import { formatUnixDateTime } from "../../../lib/datetime";
 import { BATCHES_META, loaded } from "./kit";
 
 // BATCH LIST — a row: the SKU copies, the expiry an icon under Tiba, the row lighting up, Habis red and Tersedia
@@ -48,8 +50,8 @@ export const SkuCopies: Story = {
 // THE EXPIRY IS AN ICON UNDER TIBA (the-batch-expiry-is-an-icon-under-tiba) — no Kedaluwarsa column; under the
 // arrival, the hourglass where the word was and the day beside it; what it means and how long is left in its tooltip.
 // Quiet while far off, in a badge once it needs looking at — amber within 30 days, red once past; none, nothing.
-// This year's day carries no year (a-day-without-a-time-is-shown-alone): on the held 15 Jun (kit.tsx, #393), 5031's 20
-// days are *5 Jul* and 5032's 150 are *12 Nov*.
+// A day within 6 months carries no year (a-day-without-a-time-is-shown-alone, 🔄 2026-12-12): on the held 15 Jun
+// (kit.tsx, #393), 5031's 20 days are *5 Jul* and 5032's 150 are *12 Nov*.
 export const ExpiryCell: Story = {
   name: "Expiry · an icon under Tiba",
   play: async ({ canvasElement }) => {
@@ -97,30 +99,76 @@ export const ExpiryCell: Story = {
   },
 };
 
-// AN EXPIRY IN ANOTHER YEAR CARRIES ITS YEAR (a-day-without-a-time-is-shown-alone: the year only when it is not this
-// one) — today held at 10:00 WIB on 12 Dec 2026, the day the real clock first put 5031's 20 days into the next year
-// (#393): 5031 reads *1 Jan 2027*, while 3982, nine days out, is still this year's *21 Dec*.
+// AN EXPIRY IN NEXT YEAR, WITHIN 6 MONTHS, CARRIES NO YEAR (a-day-without-a-time-is-shown-alone takes the table date's
+// 6-month line — a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12, owner A on #397) — today held at 10:00 WIB
+// on 12 Dec 2026, the day the real clock first put 5031's 20 days into the next year (#393): 5031 reads *1 Jan*, never
+// *1 Jan 2027* (the old line's year, the one that widened every row in January), and 3982, nine days out, *21 Dec*. The
+// year past 6 months, either way, is pinned in src/lib/datetime.test.ts — no batch here is that far off.
 export const ExpiryNextYear: Story = {
   name: "Expiry next year",
   beforeEach: () => moveTheClock("2026-12-12T03:00:00Z"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^1 Jan 2027$/);
+    await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^1 Jan$/);
     await expect(canvas.getByTestId("batches-expiry-3982")).toHaveTextContent(/^21 Dec$/);
   },
 };
 
-// …AND ONE LAST YEAR — today held at 10:00 WIB on 2 Jan 2027: 3981, expired three days ago, reads *30 Dec 2026*, while
-// 5031, twenty days out, is this year's *22 Jan*.
+// …AND ONE LAST YEAR — today held at 10:00 WIB on 2 Jan 2027: 3981, expired three days ago, reads *30 Dec*, not
+// *30 Dec 2026*, and 5031, twenty days out, *22 Jan*.
 export const ExpiryLastYear: Story = {
   name: "Expiry last year",
   beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("batches-expiry-3981")).toHaveTextContent(/^30 Dec 2026$/);
+    await expect(canvas.getByTestId("batches-expiry-3981")).toHaveTextContent(/^30 Dec$/);
     await expect(canvas.getByTestId("batches-expiry-5031")).toHaveTextContent(/^22 Jan$/);
+  },
+};
+
+// AN ARRIVAL PAST THE 6-MONTH LINE drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and Tiba gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027. The stub dates
+// a batch by its age in whole days, so the story sets the two arrivals it reads itself, as the list answers them:
+// 5031 came in on 14 Jun 2026 at 09:10 WIB, past the line; 5032 on 30 Dec at 10:00, inside it.
+const ARRIVED_IN_JUNE = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const ARRIVED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** June's arrival reads `14 Jun 2026`, its full moment on hover; last week's reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldArrivalGivesItsClockOnHover: Story = {
+  name: "Arrived past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    const realClock = moveTheClock("2027-01-02T03:00:00Z");
+    const real = inventoryClient.batchList;
+    const spy = spyOn(inventoryClient, "batchList").mockImplementation(async (req, options) => {
+      const res = await real(req, options);
+      for (const it of res.items) {
+        if (it.d.case !== "batch") continue;
+        const rows = it.d.value.mapData;
+        if (rows["5031"]) rows["5031"].createdAtUnix = ARRIVED_IN_JUNE;
+        if (rows["5032"]) rows["5032"].createdAtUnix = ARRIVED_LAST_WEEK;
+      }
+
+      return res;
+    });
+
+    return () => {
+      spy.mockRestore();
+      realClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("batches-when-5031");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(ARRIVED_IN_JUNE));
+    await expect(formatUnixDateTime(ARRIVED_IN_JUNE)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("batches-when-5032");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };
 

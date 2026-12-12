@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { API_URL } from "../env";
+import { jakartaDayOfMs, pastHalfYear } from "./table_date";
 
 // THE WAREHOUSE-HOURS SPECS' SHARED HELPERS (docs/acceptances/teams/warehouse_hours.md) — warehouse_hours_wants_to_set_up
 // (the set up table) and order_selling_wants_to_create_at_closed_warehouse (the order warning table). Not a spec file —
@@ -89,13 +90,15 @@ export function expectedNextOpening(open: Record<number, string>, closed: [strin
 
 /**
  * A unix instant as the app writes a short date and time (lib/datetime.ts `formatUnixDateTimeShort`: `28 Nov 08:00`, the
- * year only when it is not this year, the clock `HH:mm`, Jakarta), in the page's own language.
+ * clock `HH:mm`, Jakarta), in the page's own language. Past the 6-month line (more than 183 Jakarta days from today,
+ * either way — shared/table_date.ts, #397) the day and its YEAR with no clock: `30 Mar 2028`.
  */
 export async function appShortDateTime(page: Page, unix: number): Promise<string> {
-  return page.evaluate((u) => {
-    const lang = document.documentElement.lang || undefined;
-    const parts = (at: Date) =>
-      Object.fromEntries(
+  const past = pastHalfYear(jakartaDayOfMs(unix * 1000));
+  return page.evaluate(
+    ([u, pastLine]) => {
+      const lang = document.documentElement.lang || undefined;
+      const p = Object.fromEntries(
         new Intl.DateTimeFormat(lang, {
           day: "numeric",
           month: "short",
@@ -105,13 +108,13 @@ export async function appShortDateTime(page: Page, unix: number): Promise<string
           hourCycle: "h23",
           timeZone: "Asia/Jakarta",
         })
-          .formatToParts(at)
-          .map((p) => [p.type, p.value]),
+          .formatToParts(new Date(u * 1000))
+          .map((x) => [x.type, x.value]),
       );
-    const p = parts(new Date(u * 1000));
-    const year = p.year !== parts(new Date()).year ? ` ${p.year}` : "";
-    return `${p.day} ${p.month}${year} ${p.hour}:${p.minute}`;
-  }, unix);
+      return pastLine ? `${p.day} ${p.month} ${p.year}` : `${p.day} ${p.month} ${p.hour}:${p.minute}`;
+    },
+    [unix, past] as const,
+  );
 }
 
 /**

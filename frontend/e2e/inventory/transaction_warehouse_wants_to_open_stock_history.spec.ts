@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
+import { jakartaDayOfMs, pastHalfYear } from "../shared/table_date";
 
 // ── open stock history — the checks behind docs/acceptances/inventory/transaction.md givens 1–4 ─────────────────────
 //
@@ -957,23 +958,26 @@ const phCellsOf = (page: Page, movementId: string): Locator =>
 const WHEN_CELL = 0;
 
 /** The When cell's text for an RFC3339 instant, as the app writes it (lib/datetime.ts shortDateTime): Jakarta time,
- * "28 Nov 07:25", the year only when it is not this year — formatted in the browser, in the page's language. */
+ * "28 Nov 07:25"; past the 6-month line (more than 183 Jakarta days from today — shared/table_date.ts, #397) "28 Nov
+ * 2025", no clock — formatted in the browser, in the page's language. */
 async function whenText(page: Page, createdAt: string): Promise<string> {
-  return page.evaluate((iso) => {
-    const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZone: "Asia/Jakarta",
-    });
-    const parts = (at: Date) => Object.fromEntries(fmt.formatToParts(at).map((p) => [p.type, p.value]));
-    const p = parts(new Date(iso));
-    const year = p.year !== parts(new Date()).year ? ` ${p.year}` : "";
-    return `${p.day} ${p.month}${year} ${p.hour}:${p.minute}`;
-  }, createdAt);
+  const past = pastHalfYear(jakartaDayOfMs(Date.parse(createdAt)));
+  return page.evaluate(
+    ([iso, pastLine]) => {
+      const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: "Asia/Jakarta",
+      });
+      const p = Object.fromEntries(fmt.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+      return pastLine ? `${p.day} ${p.month} ${p.year}` : `${p.day} ${p.month} ${p.hour}:${p.minute}`;
+    },
+    [createdAt, past] as const,
+  );
 }
 
 /** THE GIVEN for `r`: product 7's ledger under r's own token holds exactly the given's four rows, and THE WHEN — its

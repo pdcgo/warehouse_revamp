@@ -23,7 +23,7 @@ import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { personName } from "../../lib/users";
 import type { InboundParcel, ResolutionType, RestockResolution } from "./resolutions";
@@ -187,7 +187,7 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Title>{t("restockResolution.settled.title")}</Alert.Title>
-            <Alert.Description>
+            <Alert.Description title={formatUnixDateTimeShortHover(settled.settledAtUnix)}>
               {t(lost ? "restockResolution.settled.bodyLost" : "restockResolution.settled.body", {
                 name: nameOf(settled.settledByUserId),
                 when: formatUnixDateTimeShort(settled.settledAtUnix),
@@ -283,7 +283,7 @@ function ResolutionRow({
           {row.note}
         </Text>
       )}
-      <Text fontSize="xs" color="fg.muted" data-testid={`${testId}-when`}>
+      <Text fontSize="xs" color="fg.muted" data-testid={`${testId}-when`} title={formatUnixDateTimeShortHover(row.createdAtUnix)}>
         {formatUnixDateTimeShort(row.createdAtUnix)}
         {by && ` · ${by}`}
       </Text>

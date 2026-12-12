@@ -58,7 +58,7 @@ export function trackingStatusLabel(t: TFunction, status: string): string {
   }
 }
 
-/** `2 Des 10.14` — the day (its year only when not this year) and the app's clock. */
+/** `2 Des 10.14` — the day (its year only past 6 months, `formatUnixDateShort`) and the app's clock. */
 export function trackingMoment(unix: bigint): string {
   return `${formatUnixDateShort(unix)} ${formatUnixTime(unix)}`;
 }

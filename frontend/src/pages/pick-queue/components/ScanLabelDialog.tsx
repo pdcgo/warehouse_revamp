@@ -11,7 +11,7 @@ import { ScanInput } from "../../../features/picking/ScanInput";
 import { useShopsByIds } from "../../../features/shops/queries";
 import { useIsMobile } from "../../../layouts/shell";
 import { beep } from "../../../lib/beep";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 export const description =
@@ -187,7 +187,7 @@ export function ScanLabelDialog({
                                 <WarehouseStatusBadge status={order.status} />
                               </Flex>
                               {/* What tells them apart: the shop, when it was written down, how many units. */}
-                              <Text fontSize="sm" color="fg.muted" lineClamp={1}>
+                              <Text fontSize="sm" color="fg.muted" lineClamp={1} title={formatUnixDateTimeShortHover(order.createdAtUnix)}>
                                 {[
                                   shops?.get(order.shopId.toString())?.name ?? "—",
                                   formatUnixDateTimeShort(order.createdAtUnix),

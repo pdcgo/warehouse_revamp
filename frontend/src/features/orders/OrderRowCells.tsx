@@ -11,7 +11,12 @@ import { TeamItem } from "../../components/entity/TeamItem";
 import { RootTeamBadge } from "../../components/entity/ActorName";
 import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { formatUnixDateTime, formatUnixDateTimeShort, formatUnixRelative } from "../../lib/datetime";
+import {
+  formatUnixDateTime,
+  formatUnixDateTimeShort,
+  formatUnixDateTimeShortHover,
+  formatUnixRelative,
+} from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import {
   formatMarginPct,
@@ -215,7 +220,7 @@ export function CreatedCell({
 
   return (
     <Stack gap="0.5" minW="0">
-      <Text whiteSpace="nowrap" data-testid="order-placed-at">
+      <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid="order-placed-at">
         {formatUnixDateTimeShort(unix)}
       </Text>
 
@@ -251,7 +256,7 @@ export function MpDateCell({ unix, deadline }: { unix?: bigint; deadline?: bigin
   return (
     <Stack gap="0.5" minW="0" align="start">
       {has ? (
-        <Text whiteSpace="nowrap" data-testid="order-placed-mp">
+        <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid="order-placed-mp">
           {formatUnixDateTimeShort(unix)}
         </Text>
       ) : (
@@ -275,7 +280,7 @@ export function DateCell({ unix, testId }: { unix?: bigint; testId?: string }) {
   }
 
   return (
-    <Text whiteSpace="nowrap" data-testid={testId}>
+    <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
       {formatUnixDateTimeShort(unix)}
     </Text>
   );
@@ -529,7 +534,7 @@ export function DateAgoCell({
   return (
     <Stack gap="0.5" minW="0" align="start">
       <Flex align="center" gap="1">
-        <Text whiteSpace="nowrap" data-testid={testId}>
+        <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
           {formatUnixDateTimeShort(unix)}
         </Text>
         {mark}

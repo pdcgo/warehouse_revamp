@@ -2,8 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
-import { restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { restockFixture } from "../../../../.storybook/restockFixtures";
+import { resetRestockStub, restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
 import { userClient } from "../../../api/clients";
+import { formatUnixDateTime } from "../../../lib/datetime";
 import { SELLING_META, loaded } from "./kit";
 
 // RESTOCK SELLING — the screen's own rules and what a row shows — its columns, its references, its value, its badges, and who raised it. The page's stories are grouped by the part of the screen they are about
@@ -271,5 +274,43 @@ export const TheFirstRowsArriveNamed: Story = {
 
     // As the row is drawn — no wait.
     await expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent("by Ani Rahayu");
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: 502 was
+// raised last week, inside the line; 501 in June, past it. restockFixtures dates its rows when its module LOADS, before
+// any held clock — so the two are set here, absolute, and the stub re-read from them.
+const RAISED_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const RAISED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** Raised in June reads `14 Jun 2026`, its full moment on hover; raised last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldRestockGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+    const raised = [restockFixture(501n), restockFixture(502n)];
+    const was = raised.map((r) => r.createdAtUnix);
+    raised[0]!.createdAtUnix = RAISED_OLD;
+    raised[1]!.createdAtUnix = RAISED_LAST_WEEK;
+    resetRestockStub();
+
+    return () => {
+      raised.forEach((r, i) => (r.createdAtUnix = was[i]!));
+      resetRestockStub();
+      restoreClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("restock-created-when-501");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(RAISED_OLD));
+    await expect(formatUnixDateTime(RAISED_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("restock-created-when-502");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

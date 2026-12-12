@@ -11,7 +11,7 @@ import { RefreshOverlay } from "../../../../components/feedback/RefreshOverlay";
 import { useAuth } from "../../../../features/auth/AuthContext";
 import { SettlementStatus } from "../../../../gen/san_warehouse_extension/tiktok/v1/tiktok_settlement_pb";
 import type { TiktokSettlement } from "../../../../gen/san_warehouse_extension/tiktok/v1/tiktok_settlement_pb";
-import { formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../../lib/datetime";
 import { formatSignedRupiah } from "../../../../lib/money";
 import type { SettlementPeriod } from "../../../shopee/settlement";
 import { TRADE_TYPE_ORDER, adjustmentWordsOf, toSettleReasonWordsOf } from "../../../tiktok/settlementLabels";
@@ -329,7 +329,7 @@ function TiktokSettlementRow({ row }: { row: TiktokSettlement }) {
         >
           <HStack justify="space-between" gap="2" align="start">
             <HStack gap="2" minW="0">
-              <Text fontSize="xs" color="fg.muted" flexShrink={0} data-testid={`${id}-date`}>
+              <Text fontSize="xs" color="fg.muted" flexShrink={0} data-testid={`${id}-date`} title={formatUnixDateTimeShortHover(tiktokRowDateOf(row))}>
                 {formatUnixDateTimeShort(tiktokRowDateOf(row) ?? 0n)}
               </Text>
               {/* Where it stands in our settlement — none on a syncable row (its checkbox says it). */}
@@ -398,17 +398,17 @@ function TiktokSettlementDetail({ row, id, reason }: { row: TiktokSettlement; id
         {type}
       </DetailField>
       {row.placedAt !== undefined && (
-        <DetailField id={id} field="placed" label={t("swx:panel.tiktokSettlement.detail.placed")}>
+        <DetailField id={id} field="placed" label={t("swx:panel.tiktokSettlement.detail.placed")} title={formatUnixDateTimeShortHover(row.placedAt)}>
           {formatUnixDateTimeShort(row.placedAt)}
         </DetailField>
       )}
       {!estimated && row.settledAt !== undefined && (
-        <DetailField id={id} field="settled" label={t("swx:panel.tiktokSettlement.detail.settled")}>
+        <DetailField id={id} field="settled" label={t("swx:panel.tiktokSettlement.detail.settled")} title={formatUnixDateTimeShortHover(row.settledAt)}>
           {formatUnixDateTimeShort(row.settledAt)}
         </DetailField>
       )}
       {estimated && row.estimatedSettleAt !== undefined && (
-        <DetailField id={id} field="estimated" label={t("swx:panel.tiktokSettlement.detail.estimated")}>
+        <DetailField id={id} field="estimated" label={t("swx:panel.tiktokSettlement.detail.estimated")} title={formatUnixDateTimeShortHover(row.estimatedSettleAt)}>
           {formatUnixDateTimeShort(row.estimatedSettleAt)}
         </DetailField>
       )}

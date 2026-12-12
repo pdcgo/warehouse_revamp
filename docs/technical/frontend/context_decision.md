@@ -72,7 +72,7 @@ when it applies one of these.
 | [a-picker-dialog-keeps-its-height](#a-picker-dialog-keeps-its-height) | a picker dialog has a FIXED height — `min(88dvh, 48rem)`, on a desktop and a phone alike — and only its list scrolls | the product picker, then the bundle picker |
 | [a-counted-line-is-three-columns](#a-counted-line-is-three-columns) | a screen that counts line by line gives each line Accept Delivery's frame — what it is · what you type · what it means — in a fixed shape, under a sticky header | Accept Delivery, then the stock count's Count page |
 | [a-chart-is-chakras-chart](#a-chart-is-chakras-chart) | every chart is Chakra's `@chakra-ui/charts` (Recharts underneath), through a shared component in `components/charts/` — never a hand-drawn SVG | [the Analytic graph](../../business/analytic/rpc_provide_decision.md#the-graph-draws-the-table) |
-| [a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib) | a table cell's date is `29 Okt 13:05`, the year only when it is not this year; every date and time on every screen is Jakarta time | the order screens |
+| [a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib) | a table cell's date is `29 Okt 13:05`; 🔄 2026-12-12: the year only when it is more than 6 months from today, and then without the time (`14 Jun 2026`); every date and time on every screen is Jakarta time | the order screens |
 | [a-date-type-is-picked-inside-the-range-panel](#a-date-type-is-picked-inside-the-range-panel) | a date filter that can mean several dates picks WHICH date as radio pills at the top of its own panel, and the trigger names it — *Sudah diserahkan · 1 bulan terakhir*; it REPLACES the field segment of [a-date-range-filter-is-the-order-lists-picker](#a-date-range-filter-is-the-order-lists-picker) | [the order list](order_list_decision.md#the-order-list-filters-by-seven-dates), then every `DateRangePicker` with `fields` |
 | [a-limited-field-shows-its-count](#a-limited-field-shows-its-count) | a text field with a limit shows how much is used — **5/64** under it, at its end — and stops at the limit | [the product form](products_decision.md#a-taken-sku-is-said-under-the-sku), then every limited field as its screen is next touched |
 | [a-narrowed-page-stays-at-the-left](#a-narrowed-page-stays-at-the-left) | a page held narrower than the canvas — a form, a detail — stays at the canvas's LEFT edge; centring it was tried on the product form and withdrawn | every narrowed page |
@@ -1722,6 +1722,36 @@ flowchart LR
 
 ✅ Built 2026-12-02 — the warehouse product page's *Last counted* stat (backlog #226): it printed the newest recount movement's raw RFC3339 `createdAt` (UTC — a count at 00:01 WIB read the day before); it is a detail page's stat, so it now reads the full form in WIB through `formatRfc3339DateTime` (`pages/warehouse-product/index.tsx`). Story `adjustment.md 2 — last counted shows today` (`warehouse-product/stories/LastCounted.stories.tsx`).
 
+🔄 *(2026-12-12)* **Amended — the year only past 6 months, and then without the time.** The owner, on #397's pictures of
+Pesanan and Order Gudang at 1440 on 2 January 2027 — every December order read `30 Des 2026 10:00`, which cut 4 shop
+names and 7 margins on Pesanan and 8 names on Order Gudang — picked A of three (B: the year past 6 months with the time
+kept, old pages still cut; C: the rule kept and the table scrolling sideways, reversing the 2026-12-02 fit). Rule 1 now
+reads: a table cell's date carries the year only when it is **more than 6 months from today**, either way, and then
+**drops the time** — `14 Jun 2026`, the full form on hover. Within 6 months it is `30 Des 10:00` whatever the year,
+since a day and a month then name exactly one date. A year-dated cell is never wider than `14 Jun 09:10`, so the 1440
+fit holds every day of the year. A day with no time
+([a-day-without-a-time-is-shown-alone](#a-day-without-a-time-is-shown-alone)) takes the same 6-month line: `5 Jan`
+read in December, `5 Jul 2027` past it. Only the short formatters in `lib/datetime.ts` change
+(`formatUnixDateTimeShort`, `formatRfc3339DateTimeShort`, `formatUnixDateShort`, `formatDayShort`); detail pages,
+timelines and dialogs keep the full form. ⚠ My spec, unasked: *more than 6 months* = more than 183 Jakarta days between
+the two days; the hover on a year-dated cell is the full form.
+
+✅ Built 2026-12-12 — the 6-month line (backlog #397). [lib/datetime.ts](../../../frontend/src/lib/datetime.ts): one
+`pastHalfYear` test (`HALF_YEAR_DAYS` = 183, Jakarta days either way) behind all four short formatters — a moment past
+it reads `14 Jun 2026` with no clock, a day `5 Jul 2027`; within it no year, whatever the year — and
+`formatUnixDateTimeShortHover`, the full form when the clock was dropped, else nothing. The hover is wired on the order
+rows' four date cells ([OrderRowCells.tsx](../../../frontend/src/features/orders/OrderRowCells.tsx): Dipesan, Tgl MP, a
+date alone, a date and how long ago — Pesanan, Order Gudang, the drafts, the returns, the settlement lists). ⚠ My spec:
+every other table's date cell has no hover yet — a gap card for the chat, to add it where a cell can be past the line.
+Pinned by `src/lib/datetime.test.ts` (the 183/184-day edges both ways, Jakarta days under other zones, both languages,
+a year-dated cell never longer than a clock-dated one; 6 mutants killed) and story *Features/Orders/OrderRowCells*
+(within / past the line, the hover; a mutant without Dipesan's hover goes red). The two *1440 beside the sidebar*
+stories (Pesanan's tags, the pick queue's tags) are green under the whole-run clock probe on 2 Jan 2027, 28 Mar 2027
+and 20 Dec, and solo on 31 Dec, and with every date forced past the line (the old-orders page); batches' *Expiry next year* /
+*Expiry last year* now read `1 Jan` / `30 Dec`, and *AgentConnectionRow · Used* holds its own day.
+
+✅ Built 2026-12-12 — the hover on every other table (backlog #403, the ⚠ gap #397 named). [lib/datetime.ts](../../../frontend/src/lib/datetime.ts) gains `formatRfc3339DateTimeShortHover`, the RFC3339 twin of `formatUnixDateTimeShortHover` (the stock movements' `created_at`). Every table cell, row line and side-panel field outside the order rows that shows `formatUnixDateTimeShort` / `formatRfc3339DateTimeShort` now carries `title=` the full form once the short one dropped its clock, and nothing within the line: the stock movements, batches (and the batch page's Tiba), restocks on both sides with their notes, the incoming parcels and the resolution rows, custom shipments and their inbound trail, transfers on both sides, stock counts, the liability ledger, its payments and the terms log, found requests (list and page), Aplikasi (the list, an app's page, its history), the AI agent connections, the pick station's and Scan Label's candidates, the pick queue's order facts, the returns blocks, and the San Warehouse Extension's Shopee and TikTok settlement lists. The found-request list's name hover, which carried the SHORT date, now carries the full one (hover titles keep the full form). ⚠ My spec: a line holding the date beside other words (`14 Jun 2026 · Budi`) carries the title on the whole line; an agent connection's dates line, once any of its three dates is past the line, reads all three in the full form on hover; the reports' *as of* stamp and the warehouse's *next opening* note get no hover — the first is always now, the second days ahead, so neither reaches the line. Pinned by `src/lib/datetime.test.ts` (the twin: the line by Jakarta's day, the fallbacks) and one story per family under a held clock (2 Jan 2027: June's row reads `14 Jun 2026` with the full moment on hover, last week's `30 Dec 10:00` with none) — the stock ledger, batches, stock counts, custom shipments, transfers, returns, restock on both sides, the incoming parcels, found requests, the pick station, the liability ledger, the agent row, an app's history and both settlement lists; a mutant without the hover goes red in each.
+
 ## a-picker-dialog-keeps-its-height
 
 > Owner, in chat (2026-10-23), on the order form's bundle picker: *"modal bundelnya heightnya fix kan seperti produk"* —
@@ -2305,6 +2335,10 @@ Tiba           Kedaluwarsa
 | side by side | a day beside a moment in one table is the same size — the two were 12px and 14px on the batch list for no reason |
 | a limit coming up | may say how long is left under the day, as the order list's ship-by deadline does — one fact read twice, so one cell ([one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines)). Counted in Jakarta calendar days (`daysUntilUnix`) |
 | applied | the batch list's *Kedaluwarsa* ([an-expiry-says-how-long-is-left](batches_decision.md#an-expiry-says-how-long-is-left)) |
+
+🔄 *(2026-12-12)* The year follows the table date's 6-month line
+([a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib), owner A on #397): `5 Jan`
+read in December, `5 Jul 2027` only past 6 months.
 
 What it replaces: a day printed the way each screen happened to — with the browser's date, or as a moment's form.
 

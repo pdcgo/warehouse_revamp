@@ -124,7 +124,12 @@ type Rerun struct {
 // ── Storybook: sorting vitest's failures per file ───────────────────────────────────────────────────
 
 var (
-	ansiRe            = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
+	// ansiRe is a terminal control code: a colour or cursor code (CSI), or a hyperlink's wrapper (OSC 8 — Storybook's
+	// banner prints one).
+	ansiRe = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]|\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)")
+	// vitestBadgeRe is vitest's project label in colour — formatProjectName: black on a background, never bold
+	// (withLabel's RUN / FAIL labels are bold). Uncoloured, vitest prints the label `|storybook (chromium)|`.
+	vitestBadgeRe     = regexp.MustCompile("(\x1b\\[1m)?\x1b\\[30m\x1b\\[(?:4[0-7]|10[0-7])m ([^\x1b\n]+?) \x1b\\[49m\x1b\\[39m")
 	vitestSectionRe   = regexp.MustCompile(`^\s*⎯+\s*(Failed Suites|Failed Tests|Unhandled Errors|Unhandled Error)(?:\s+\d+)?\s*⎯+\s*$`)
 	vitestSepRe       = regexp.MustCompile(`^\s*⎯+(?:\[\d+/\d+\]⎯*)?\s*$`)
 	vitestHeadRe      = regexp.MustCompile(`^\s*FAIL\s+(?:\|[^|]*\|\s+)?(.+?)\s*$`)
@@ -136,6 +141,15 @@ var (
 	vitestCountRe     = regexp.MustCompile(`^(\d+)\s+\S+$`)
 	failedToRunRe     = regexp.MustCompile(`Failed to run the test (.+?)\.?\s*$`)
 	dynImportOnlyRe   = regexp.MustCompile(`^(?:(?:TypeError|Error):\s*)?Failed to fetch dynamically imported module: \S+$`)
+	// bareErrorRe is an error's class printed alone on its line (`AssertionError: `, `TestingLibraryElementError: `):
+	// the message follows on a later line (backlog #407).
+	bareErrorRe = regexp.MustCompile(`^[\w$.]*Error:$`)
+	// matcherHintRe is a jest-dom matcher's first message line (`expect(element).toHaveTextContent()`): it names the
+	// matcher; what it compared follows under `<label>:` lines.
+	matcherHintRe = regexp.MustCompile(`^expect\(.*?\)\.(?:not\.)?to\w+\(`)
+	// domCloseRe closes an element jest-dom printed as a value: its first line is indented under the label, its
+	// closing `/>` or `</div>` is not (20261121-130427's toBeVisible).
+	domCloseRe = regexp.MustCompile(`^(?:/>|</|>)`)
 )
 
 const (
@@ -159,8 +173,27 @@ type failEntry struct {
 	load            bool
 }
 
+// plainVitest is a vitest log as vitest prints it uncoloured (backlog #406): the project badge back to its
+// `|name|` form, every other control code gone. The e2e PC's runner makes vitest colour its log (it takes its output
+// for a terminal): read raw, the dimmed `Test Files` line matched no `^\s*Test Files` (summary.md: "no `Test Files`
+// summary — the run did not finish") and the badge's name read as part of the story file's path. Every match on a
+// vitest log reads it through this.
+func plainVitest(log string) string {
+	log = vitestBadgeRe.ReplaceAllStringFunc(log, func(badge string) string {
+		m := vitestBadgeRe.FindStringSubmatch(badge)
+		if m[1] != "" {
+			return badge // a bold label, not a project: its codes go below
+		}
+
+		return "|" + m[2] + "|"
+	})
+
+	return ansiRe.ReplaceAllString(log, "")
+}
+
 // classifyVitest sorts a vitest run's failures per file. exit and capHit are the run's.
 func classifyVitest(log string, exit int, capHit bool) *FailureClass {
+	log = plainVitest(log)
 	c := &FailureClass{}
 
 	if capHit {
@@ -282,9 +315,10 @@ func classifyVitest(log string, exit int, capHit bool) *FailureClass {
 	return c
 }
 
-// lastSummaryLine is the `Test Files` line, or "" when the log has none.
+// lastSummaryLine is the `Test Files` line (uncoloured), or "" when the log has none.
 func lastSummaryLine(log string) string {
-	for _, line := range strings.Split(log, "\n") {
+	for _, raw := range strings.Split(log, "\n") {
+		line := strings.TrimRight(plainVitest(raw), "\r")
 		if vitestSummaryRe.MatchString(line) {
 			return line
 		}
@@ -299,7 +333,7 @@ func vitestFilesRan(log string) (ran, total int, ok bool) {
 	var m []string
 
 	for _, raw := range strings.Split(log, "\n") {
-		m = vitestFilesLineRe.FindStringSubmatch(strings.TrimRight(ansiRe.ReplaceAllString(raw, ""), "\r"))
+		m = vitestFilesLineRe.FindStringSubmatch(strings.TrimRight(plainVitest(raw), "\r"))
 		if m != nil {
 			break
 		}
@@ -348,7 +382,7 @@ func vitestBlocks(log string) []vitestBlock {
 	}
 
 	for _, raw := range strings.Split(log, "\n") {
-		line := strings.TrimRight(ansiRe.ReplaceAllString(raw, ""), "\r")
+		line := strings.TrimRight(plainVitest(raw), "\r")
 
 		if m := vitestSectionRe.FindStringSubmatch(line); m != nil {
 			flush()
@@ -425,18 +459,24 @@ func splitHead(h string) (file, test string) {
 	return normStoryPath(h), ""
 }
 
-// judgeBody says whether a FAIL block's error is a load failure, and why.
+// judgeBody says whether a FAIL block's error is a load failure, and why. The why starts at the error's first message
+// line — never at its class printed alone (`AssertionError: `, backlog #407) — and messageWhy makes it whole.
 func judgeBody(body []string, perTest bool) (string, bool) {
 	var meaningful []string
 
-	for _, l := range body {
+	first := -1
+
+	for i, l := range body {
 		t := strings.TrimSpace(l)
 
 		switch {
-		case t == "", t == "TypeError:", t == "Error:",
-			strings.HasPrefix(t, "Click to debug the error directly in Storybook"),
-			strings.HasPrefix(t, "❯ "), strings.HasPrefix(t, "at "):
+		case t == "", bareErrorRe.MatchString(t),
+			strings.HasPrefix(t, "Click to debug the error directly in Storybook"), isStackLine(t):
 			continue
+		}
+
+		if first < 0 {
+			first = i
 		}
 
 		meaningful = append(meaningful, t)
@@ -453,17 +493,119 @@ func judgeBody(body []string, perTest bool) (string, bool) {
 			}
 		}
 
-		return clip(meaningful[0], 240), false
+		return messageWhy(body, first), false
 	}
 
 	// A story: a load failure only when its error is the dynamic import's fetch failure and nothing else.
 	for _, t := range meaningful {
 		if !dynImportOnlyRe.MatchString(t) {
-			return clip(meaningful[0], 240), false
+			return messageWhy(body, first), false
 		}
 	}
 
 	return loadWhy(meaningful) + " — the story's only error", true
+}
+
+// isStackLine is a stack frame of a failure's error: vitest's `❯ <fn> <file>:<line>` or a plain `at …`.
+func isStackLine(t string) bool {
+	return strings.HasPrefix(t, "❯ ") || strings.HasPrefix(t, "at ")
+}
+
+// messageWhy is a check failure's why: body[i], the message's first line, with what that line leaves to the lines
+// under it (backlog #407). A jest-dom matcher line (`expect(element).toHaveValue(1)`) takes what the matcher compared
+// (matcherDetail); a line ending in `:` takes the line naming its subject (the element a click could not reach).
+func messageWhy(body []string, i int) string {
+	why := strings.TrimSpace(body[i])
+	rest := body[i+1:]
+
+	switch {
+	case matcherHintRe.MatchString(why):
+		if d := matcherDetail(rest); d != "" {
+			why += " — " + d
+		}
+	case strings.HasSuffix(why, ":"):
+		if s := subjectLine(rest); s != "" {
+			why += " " + s
+		}
+	}
+
+	return clip(why, 240)
+}
+
+// matcherDetail reads jest-dom's message under its matcher line: each `<label>:` line with its value indented under
+// it, as `<label> <value>` (an empty value reads "(empty)"), and any sentence between them, joined by " · ". It stops
+// at the stack, at testing-library's DOM dump (`Ignored nodes:`, `<html`) and at the block's end.
+func matcherDetail(rest []string) string {
+	var parts, value []string
+
+	label := ""
+
+	flush := func() {
+		if label == "" {
+			return
+		}
+
+		v := strings.Join(value, " ")
+		if v == "" {
+			v = "(empty)"
+		}
+
+		parts = append(parts, label+" "+v)
+		label, value = "", nil
+	}
+
+	for _, l := range rest {
+		t := strings.TrimSpace(l)
+
+		if t == "" {
+			continue
+		}
+
+		if isStackLine(t) || strings.HasPrefix(t, "Ignored nodes:") {
+			break
+		}
+
+		if label != "" && (strings.HasPrefix(l, "  ") || len(value) > 0 && domCloseRe.MatchString(t)) {
+			value = append(value, t)
+
+			continue
+		}
+
+		if strings.HasPrefix(t, "<") {
+			break
+		}
+
+		flush()
+
+		if strings.HasSuffix(t, ":") {
+			label = t
+		} else {
+			parts = append(parts, t)
+		}
+	}
+
+	flush()
+
+	return strings.Join(parts, " · ")
+}
+
+// subjectLine is the line a message ending in `:` points at — the next non-empty one, unless that is the stack or a
+// DOM dump.
+func subjectLine(rest []string) string {
+	for _, l := range rest {
+		t := strings.TrimSpace(l)
+
+		switch {
+		case t == "":
+			continue
+		case isStackLine(t), strings.HasPrefix(t, "Ignored nodes:"), strings.HasPrefix(t, "<"):
+			return ""
+		}
+
+		return t
+	}
+
+	return ""
 }
 
 var (
@@ -511,7 +653,7 @@ func judgeUnhandled(body []string) (file, why string, load bool) {
 
 	for _, l := range body {
 		t := strings.TrimSpace(l)
-		if t == "" {
+		if t == "" || bareErrorRe.MatchString(t) {
 			continue
 		}
 

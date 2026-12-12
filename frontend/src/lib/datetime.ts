@@ -9,6 +9,7 @@
 import i18next from "i18next";
 import {
   jakartaDayEndUnix,
+  jakartaDayOf,
   jakartaDayOfUnix,
   jakartaDayStartUnix,
   jakartaDaysSince,
@@ -114,9 +115,27 @@ export function todayWibDateInput(now: Date = new Date()): string {
 }
 
 /**
+ * THE 6-MONTH LINE of a table cell's date (a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12 — owner A on
+ * #397): the cell carries its YEAR only when its Jakarta day is more than 6 months from today's, either way — more than
+ * {@link HALF_YEAR_DAYS} days (⚠ my spec). Within it a day and a month name exactly one date, the nearest, so `30 Des`
+ * read on 2 January is last week's. The old line — the year whenever it was not this one — gave every December row its
+ * year from 1 January, and the wider dates cut Pesanan's shops and margins and Order Gudang's names at 1440 beside the
+ * sidebar. Past the line a MOMENT drops its clock for the year (`14 Jun 2026`, no wider than `14 Jun 09:10`, its full
+ * form on hover — {@link formatUnixDateTimeShortHover}), so a table of old rows keeps the 1440 fit too. `day` is a
+ * Jakarta `yyyy-mm-dd`; today is read per call, so a held clock moves it.
+ */
+export const HALF_YEAR_DAYS = 183;
+
+function pastHalfYear(day: string): boolean {
+  const dayNumber = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / 86_400_000;
+
+  return Math.abs(dayNumber(day) - dayNumber(todayWibDateInput())) > HALF_YEAR_DAYS;
+}
+
+/**
  * A CALENDAR DAY (`yyyy-mm-dd`, as an RPC carries a day with no clock) → the table cell's short date, “5 Nov”,
- * with the year only when it is not this year in Jakarta (“3 Des 2025”) — {@link formatUnixDateTimeShort}'s date
- * half (a-table-date-is-short-and-every-time-is-wib). The day is a LABEL, not an instant, so it is formatted as it
+ * with the year only past the 6-month line (“3 Des 2025”, {@link HALF_YEAR_DAYS}) — {@link formatUnixDateTimeShort}'s
+ * date half (a-table-date-is-short-and-every-time-is-wib). The day is a LABEL, not an instant, so it is formatted as it
  * stands — no timezone can move it. Anything malformed falls back to itself; `""` is the em dash.
  */
 export function formatDayShort(day: string): string {
@@ -130,7 +149,7 @@ export function formatDayShort(day: string): string {
       .formatToParts(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))))
       .map((part) => [part.type, part.value]),
   );
-  const year = m[1] !== todayWibDateInput().slice(0, 4) ? ` ${m[1]}` : "";
+  const year = pastHalfYear(day) ? ` ${m[1]}` : "";
 
   return `${p.day} ${p.month}${year}`;
 }
@@ -260,10 +279,12 @@ export function formatUnixDateTime(unix: bigint): string {
 }
 
 /**
- * The TABLE CELL's date and time — "29 Okt 13:05", with the year only when it is not this year ("3 Des 2025 09:10")
- * (a-table-date-is-short-and-every-time-is-wib). A filtered order row carries three dates in one cell, and three full
- * ones wrap. The clock is `HH:mm` with a colon in both languages — Indonesian's own "13.05" reads as a decimal in a
- * column of numbers. Same "never" contract: `0n` and below render as an em dash.
+ * The TABLE CELL's date and time — "29 Okt 13:05" within 6 months of today, either way, whatever the year; past that
+ * line the day and its YEAR with no clock, "14 Jun 2026" (a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12 —
+ * {@link HALF_YEAR_DAYS}). A filtered order row carries three dates in one cell, and three full ones wrap. The clock is
+ * `HH:mm` with a colon in both languages — Indonesian's own "13.05" reads as a decimal in a column of numbers. A cell
+ * gives the dropped clock back on hover with {@link formatUnixDateTimeShortHover}. Same "never" contract: `0n` and below
+ * render as an em dash.
  */
 export function formatUnixDateTimeShort(unix: bigint): string {
   if (unix <= 0n) return "—";
@@ -272,21 +293,31 @@ export function formatUnixDateTimeShort(unix: bigint): string {
 }
 
 /**
- * A table cell's DAY, no clock — `29 Okt`, the year only when it is not this year — for a date whose time means nothing
- * (an expiry). The short form of {@link formatUnixDate}, as {@link formatUnixDateTimeShort} is of the full date and time
- * (a-table-date-is-short-and-every-time-is-wib). `0n` and below render as an em dash.
+ * The HOVER of a table cell showing {@link formatUnixDateTimeShort}: the full form (`14 Jun 2026, 09.10`) when the short
+ * one dropped its clock past the 6-month line, else nothing — within it the cell already says everything
+ * (a-table-date-is-short-and-every-time-is-wib, ⚠ my spec on #397). `undefined`, `0n` and below → nothing.
+ */
+export function formatUnixDateTimeShortHover(unix: bigint | undefined): string | undefined {
+  if (unix === undefined || unix <= 0n) return undefined;
+
+  return pastHalfYear(jakartaDayOfUnix(unix)) ? formatUnixDateTime(unix) : undefined;
+}
+
+/**
+ * A table cell's DAY, no clock — `29 Okt`, the year only past the 6-month line ({@link HALF_YEAR_DAYS}) — for a date
+ * whose time means nothing (an expiry). The short form of {@link formatUnixDate}, as {@link formatUnixDateTimeShort} is
+ * of the full date and time (a-table-date-is-short-and-every-time-is-wib, a-day-without-a-time-is-shown-alone). `0n` and
+ * below render as an em dash.
  */
 export function formatUnixDateShort(unix: bigint): string {
   if (unix <= 0n) return "—";
 
-  const day = (at: Date) =>
-    Object.fromEntries(
-      new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })
-        .formatToParts(at)
-        .map((p) => [p.type, p.value]),
-    );
-  const p = day(new Date(Number(unix) * 1000));
-  const year = p.year !== day(new Date()).year ? ` ${p.year}` : "";
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })
+      .formatToParts(new Date(Number(unix) * 1000))
+      .map((part) => [part.type, part.value]),
+  );
+  const year = pastHalfYear(jakartaDayOfUnix(unix)) ? ` ${p.year}` : "";
 
   return `${p.day} ${p.month}${year}`;
 }
@@ -299,6 +330,21 @@ export function formatRfc3339DateTimeShort(rfc3339: string): string {
   if (Number.isNaN(d.getTime())) return rfc3339;
 
   return shortDateTime(d);
+}
+
+/**
+ * {@link formatUnixDateTimeShortHover} for an RFC3339 string — the HOVER of a cell showing
+ * {@link formatRfc3339DateTimeShort} (the stock movements' `created_at`): the full form ({@link formatRfc3339DateTime})
+ * when the short one dropped its clock past the 6-month line, else nothing (a-table-date-is-short-and-every-time-is-wib,
+ * backlog #403). `""`, `undefined` and an unparseable string → nothing: the cell already shows what arrived.
+ */
+export function formatRfc3339DateTimeShortHover(rfc3339: string | undefined): string | undefined {
+  if (!rfc3339) return undefined;
+
+  const d = new Date(rfc3339);
+  if (Number.isNaN(d.getTime())) return undefined;
+
+  return pastHalfYear(jakartaDayOf(d)) ? formatRfc3339DateTime(rfc3339) : undefined;
 }
 
 function shortDateTime(d: Date): string {
@@ -318,9 +364,9 @@ function shortDateTime(d: Date): string {
     );
 
   const p = parts(d);
-  const year = p.year !== parts(new Date()).year ? ` ${p.year}` : "";
+  if (pastHalfYear(jakartaDayOf(d))) return `${p.day} ${p.month} ${p.year}`;
 
-  return `${p.day} ${p.month}${year} ${p.hour}:${p.minute}`;
+  return `${p.day} ${p.month} ${p.hour}:${p.minute}`;
 }
 
 /**

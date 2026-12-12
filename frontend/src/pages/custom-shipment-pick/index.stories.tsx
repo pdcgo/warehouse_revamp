@@ -39,8 +39,9 @@ async function opened(canvasElement: HTMLElement) {
   return canvas;
 }
 
+/** A scanner's burst — the code, then Enter, no timer between keys (pick-queue kit.tsx scan's note, #402). */
 async function scan(input: HTMLElement, code: string) {
-  await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
+  await userEvent.type(input, `${code}{Enter}`, { delay: null });
 }
 
 const writes = () => customShipmentWrites().map((c) => ({ rpc: c.rpc, ...c.req }));

@@ -96,9 +96,13 @@ export async function openStation(canvasElement: HTMLElement) {
   return input;
 }
 
-/** What a handheld scanner does: types the whole code, then presses Enter. */
+/**
+ * What a handheld scanner does: types the whole code in ONE BURST, then presses Enter. `delay: null` — no timer between
+ * keys: a timer per key waits behind the run's other story files on the test browser's one thread, which pushed a
+ * story of scans past the 15 s story limit (#399, #402).
+ */
 export async function scan(input: HTMLElement, code: string) {
-  await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
+  await userEvent.type(input, `${code}{Enter}`, { delay: null });
 }
 
 /** Scans a label in the station and waits for its order in the list (the-pick-scan-lists-orders-for-the-pick-page). */
@@ -113,8 +117,12 @@ export const listedIds = () =>
     row.getAttribute("data-testid")!.replace("pick-station-order-", ""),
   );
 
-/** Scans a code as a handheld scanner does on a page with no field — a burst of keys and Enter, nothing focused. */
+/**
+ * Scans a code as a handheld scanner does on a page with no field — a burst of keys and Enter, nothing focused.
+ * `delay: null` — no timer between keys: the page drops keys further apart than a scanner's (useScannerEvents'
+ * SCAN_GAP_MS, 100 ms), and the default 0 ms timer per key can come that late while the test browser is busy (#402).
+ */
 export async function scanOnThePage(code: string) {
   (document.activeElement as HTMLElement | null)?.blur();
-  await userEvent.keyboard(`${code}{Enter}`);
+  await userEvent.keyboard(`${code}{Enter}`, { delay: null });
 }

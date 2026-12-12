@@ -152,7 +152,7 @@ export const ThisMonth: Story = {
     await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.OPERATIONAL}`)).toHaveTextContent("Rp 850.000");
     await expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 6.350.000");
 
-    // A DAY READS SHORT (a-table-date-is-short-and-every-time-is-wib): "5 Nov", the year only when it is not this one —
+    // A DAY READS SHORT (a-table-date-is-short-and-every-time-is-wib): "5 Nov", the year only past 6 months —
     // never the RPC's "2026-11-05".
     await expect(canvas.getByTestId("expense-date-502")).toHaveTextContent(/^5 [A-Z][a-z]{2,3}$/);
     await expect(canvas.getByTestId("expense-date-502")).toHaveTextContent(formatDayShort(`${CURRENT_MONTH}-05`));

@@ -410,7 +410,7 @@ function FileDetail({ teamId, file }: { teamId: bigint; file: UploadedFile }) {
                 <Table.Body>
                   {rows.map((line) => (
                     <Table.Row key={line.id.toString()} data-testid={`line-row-${line.id}`}>
-                      {/* The statement's day, short — *27 Sep*, the year only when it is not this year, in the app's
+                      {/* The statement's day, short — *27 Sep*, the year only past 6 months, in the app's
                           language (a-table-date-is-short-and-every-time-is-wib). */}
                       <Table.Cell whiteSpace="nowrap">{formatDayShort(line.occurredOn)}</Table.Cell>
                       <Table.Cell fontFamily="mono">{line.orderRef || "—"}</Table.Cell>

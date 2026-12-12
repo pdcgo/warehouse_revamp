@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pdcgo/warehouse_revamp/tools/san/proctree"
 )
@@ -332,9 +333,15 @@ func cleanupRun(frontend, lockName string, ports []int, frontends []string, kill
 	return foreign
 }
 
+// clip cuts s to at most n bytes plus "…", on a character's start — never inside a multi-byte one (backlog #407:
+// a why naming a value can hold any text).
 func clip(s string, n int) string {
 	if len(s) <= n {
 		return s
+	}
+
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
 
 	return s[:n] + "…"
@@ -923,9 +930,10 @@ var (
 )
 
 // vitestCounts reads vitest's summary: tests passed / failed, and the failing files. Its colours go first: vitest
-// colours its summary when it thinks a terminal reads it (the runner on the other PC did — "stories ✓ 0 passed").
+// colours its summary when it thinks a terminal reads it (the runner on the other PC did — "stories ✓ 0 passed"), and
+// its project label then reads `|name|` as uncoloured (plainVitest, #406).
 func vitestCounts(log string) (passed, failed int, failures []string) {
-	log = ansiRe.ReplaceAllString(log, "")
+	log = plainVitest(log)
 
 	m := vitestTestsRe.FindStringSubmatch(log)
 	if m != nil {

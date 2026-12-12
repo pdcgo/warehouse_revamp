@@ -11,7 +11,7 @@ import { useTermsHistory } from "./queries";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { formatRupiah, isZeroRupiah, type Rupiah } from "../../lib/money";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ActorName } from "../../components/entity/ActorName";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
@@ -120,7 +120,7 @@ export function ChangeLogPanel({
                     </Flex>
                     {/* The person with the shared "by Root team" badge on an override — the log's own purple mark moved
                         to it (the-override-badge-is-accepted-as-by-root-team). */}
-                    <Text fontSize="xs" color="fg.muted" mt="0.5">
+                    <Text fontSize="xs" color="fg.muted" mt="0.5" title={formatUnixDateTimeShortHover(c.changedAtUnix)}>
                       {formatUnixDateTimeShort(c.changedAtUnix)} ·{" "}
                       <ActorName
                         name={personName(actors.get(c.actorId.toString()), t("terms.userFallback", { id: c.actorId.toString() }))}
@@ -155,7 +155,7 @@ export function ChangeLogPanel({
               <Table.Body>
                 {changes.map((c) => (
                   <Table.Row key={c.id.toString()} data-testid={`terms-change-${c.id}`}>
-                    <Table.Cell whiteSpace="nowrap">
+                    <Table.Cell whiteSpace="nowrap" title={formatUnixDateTimeShortHover(c.changedAtUnix)}>
                       {formatUnixDateTimeShort(c.changedAtUnix)}
                     </Table.Cell>
                     <Table.Cell>

@@ -12,7 +12,7 @@ import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBad
 import { CopyText } from "../../components/chrome/CopyText";
 import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import { useCanWrite } from "../team/TeamContext";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
 import { personName } from "../../lib/users";
@@ -102,7 +102,7 @@ export function WarehouseInboundRows({ parcels, phone }: { parcels: InboundParce
               <Text fontWeight="bold">#{p.id.toString()}</Text>
               <InboundStatusBadge status={p.status} />
               <InboundKindBadge />
-              <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap">
+              <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
                 {formatUnixDateTimeShort(p.createdAtUnix)}
               </Text>
             </Flex>
@@ -162,14 +162,14 @@ export function WarehouseInboundRows({ parcels, phone }: { parcels: InboundParce
               <Span color="fg.muted">—</Span>
             </Table.Cell>
             <Table.Cell>
-              <Span fontSize="xs" whiteSpace="nowrap">
+              <Span fontSize="xs" whiteSpace="nowrap" data-testid={`inbound-created-${p.id}`} title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
                 {formatUnixDateTimeShort(p.createdAtUnix)}
               </Span>
             </Table.Cell>
             <Table.Cell>
               {p.arrivedAtUnix > 0n ? (
                 <Stack gap="0">
-                  <Span fontSize="xs" whiteSpace="nowrap">
+                  <Span fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(p.arrivedAtUnix)}>
                     {formatUnixDateTimeShort(p.arrivedAtUnix)}
                   </Span>
                   {by && (
@@ -282,7 +282,7 @@ export function SellingInboundRow({
             {p.resi || t("restockResolution.inbound.noResi")}
           </Span>
         </Flex>
-        <Text fontSize="xs" color="fg.muted" truncate>
+        <Text fontSize="xs" color="fg.muted" truncate title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
           {formatUnixDateTimeShort(p.createdAtUnix)}
           {by && ` · ${t("customShipment.table.by", { name: by })}`}
         </Text>
@@ -333,7 +333,7 @@ export function SellingInboundRow({
           </Table.Cell>
           <Table.Cell>
             <Stack gap="0">
-              <Span fontSize="sm" whiteSpace="nowrap">
+              <Span fontSize="sm" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
                 {formatUnixDateTimeShort(p.createdAtUnix)}
               </Span>
               {by && (

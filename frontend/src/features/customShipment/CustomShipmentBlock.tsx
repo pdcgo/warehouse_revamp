@@ -5,7 +5,7 @@ import { Flex, Span, Spacer, Stack, Text, chakra } from "@chakra-ui/react";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { RowMenuButton } from "../../components/chrome/RowMenu";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
 import type { CustomShipment } from "./customShipments";
@@ -155,7 +155,7 @@ export function CustomShipmentBlock({
         <PayLine shipment={shipment} side={side} />
       </Flex>
 
-      <Text fontSize="xs" color="fg.muted" minW="0" truncate data-testid={`custom-shipment-when-${id}`}>
+      <Text fontSize="xs" color="fg.muted" minW="0" truncate data-testid={`custom-shipment-when-${id}`} title={formatUnixDateTimeShortHover(shipment.createdAtUnix)}>
         {formatUnixDateTimeShort(shipment.createdAtUnix)}
         {createdBy && ` · ${t("customShipment.table.by", { name: createdBy })}`}
       </Text>

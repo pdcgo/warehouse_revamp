@@ -1,0 +1,414 @@
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/pages/supplier-discover/stories/Search.stories.tsx[2m > [22mNot the team's name
+[31m[1mTestingLibraryElementError[22m[39m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/pages-suppliers-discoversuppliers-search--search-does-not-reach-the-team-name&addonPanel=storybook/interactions/panel[39m
+
+Unable to find an element by: [data-testid="discover-suppliers-none-match"]
+
+Ignored nodes: comments, script, style
+<div>
+  <div
+    class="css-13sowes"
+  >
+    <div
+      class="chakra-stack css-bz879m"
+      data-testid="discover-suppliers-page"
+    >
+      <div
+        class="chakra-stack css-44c6y4"
+      >
+        <h2
+          class="chakra-heading css-wiiyf7"
+        >
+          Discover Suppliers
+        </h2>
+        <p
+          class="css-1rb706t"
+        >
+          Suppliers every selling team buys from — search them by name, address, contact or supplier store.
+        </p>
+      </div>
+      <div
+        class="chakra-stack css-16p2oxl"
+      >
+        <div
+          class="css-xa9dma"
+          data-filtering="true"
+          data-testid="discover-suppliers-filter"
+        >
+          <div
+            class="chakra-group css-m3dkd4"
+          >
+            <div
+              class="css-78gcoq"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-search chakra-icon css-1sspyei"
+                fill="none"
+                focusable="false"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="m21 21-4.34-4.34"
+                />
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="8"
+                />
+              </svg>
+            </div>
+            <input
+              class="chakra-input css-1n5f00j"
+              data-testid="discover-suppliers-search"
+              placeholder="Search supplier, address or store"
+              value="anggrek"
+            />
+            <div
+              class="css-10hetoo"
+            >
+              <button
+                aria-label="Clear search"
+                class="chakra-button css-5gmg9s"
+                data-testid="discover-suppliers-search-clear"
+                type="button"
+              >
+                <svg
+                  class="css-kqzqgg"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    clip-rule="evenodd"
+                    d="M18.7071 6.70711C19.0976 6.31658 19.0976 5.68342 18.7071 5.29289C18.3166 4.90237 17.6834 4.90237 17.2929 5.29289L12 10.5858L6.70711 5.29289C6.31658 4.90237 5.68342 4.90237 5.29289 5.29289C4.90237 5.68342 4.90237 6.31658 5.29289 6.70711L10.5858 12L5.29289 17.2929C4.90237 17.6834 4.90237 18.3166 5.29289 18.7071C5.68342 19.0976 6.31658 19.0976 6.70711 18.7071L12 13.4142L17.2929 18.7071C17.6834 19.0976 18.3166 19.0976 18.7071 18.7071C19.0976 18.3166 19.0976 17.6834 18.7071 17.2929L13.4142 12L18.7071 6.70711Z"
+                    fill-rule="evenodd"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div
+            class="css-as4ihi"
+            data-testid="supplier-warehouse-filter"
+          >
+            <div
+              class="chakra-combobox__root css-1lj41ms"
+              data-part="root"
+              data-scope="combobox"
+              data-testid="team-select"
+              dir="ltr"
+              id="combobox::r1m:"
+            >
+              <div
+                class="chakra-combobox__control css-vbg3yo"
+                data-part="control"
+                data-scope="combobox"
+                data-state="closed"
+                dir="ltr"
+                id="combobox::r1m::control"
+              >
+                <input
+                  aria-autocomplete="list"
+                  aria-controls="combobox::r1m::content"
+                  aria-expanded="false"
+                  autocapitalize="none"
+                  autocomplete="off"
+                  autocorrect="off"
+                  class="chakra-combobox__input css-1d2h30a"
+                  data-part="input"
+                  data-scope="combobox"
+                  data-state="closed"
+                  dir="ltr"
+                  id="combobox::r1m::input"
+                  placeholder="All warehouses"
+                  role="combobox"
+                  spellcheck="false"
+                  type="text"
+                  value=""
+                />
+                <div
+                  class="chakra-combobox__indicatorGroup css-19fqsky"
+                >
+                  <button
+                    aria-controls="combobox::r1m::input"
+                    aria-label="Clear value"
+                    class="chakra-combobox__clearTrigger css-1hipbd2"
+                    data-part="clear-trigger"
+                    data-scope="combobox"
+                    dir="ltr"
+                    hidden=""
+                    id="combobox::r1m::clear-btn"
+                    tabindex="-1"
+                    type="button"
+                  >
+                    <svg
+                      class="css-kqzqgg"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        clip-rule="evenodd"
+                        d="M18.7071 6.70711C19.0976 6.31658 19.0976 5.68342 18.7071 5.29289C18.3166 4.90237 17.6834 4.90237 17.2929 5.29289L12 10.5858L6.70711 5.29289C6.31658 4.90237 5.68342 4.90237 5.29289 5.29289C4.90237 5.68342 4.90237 6.31658 5.29289 6.70711L10.5858 12L5.29289 17.2929C4.90237 17.6834 4.90237 18.3166 5.29289 18.7071C5.68342 19.0976 6.31658 19.0976 6.70711 18.7071L12 13.4142L17.2929 18.7071C17.6834 19.0976 18.3166 19.0976 18.7071 18.7071C19.0976 18.3166 19.0976 17.6834 18.7071 17.2929L13.4142 12L18.7071 6.70711Z"
+                        fill-rule="evenodd"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    aria-expanded="false"
+                    aria-haspopup="listbox"
+                    aria-label="Toggle suggestions"
+                    class="chakra-combobox__trigger css-6izra7"
+                    data-part="trigger"
+                    data-scope="combobox"
+                    data-state="closed"
+                    dir="ltr"
+                    id="combobox::r1m::toggle-btn"
+                    tabindex="-1"
+                    type="button"
+                  >
+                    <svg
+                      class="css-s3mb0o"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="m6 9 6 6 6-6"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            class="css-as4ihi"
+            data-testid="discover-suppliers-team-filter"
+          >
+            <div
+              class="chakra-combobox__root css-1lj41ms"
+              data-part="root"
+              data-scope="combobox"
+              data-testid="team-select"
+              dir="ltr"
+              id="combobox::r1p:"
+            >
+              <div
+    ...
+
+Ignored nodes: comments, script, style
+<div>
+  <div
+    class="css-13sowes"
+  >
+    <div
+      class="chakra-stack css-bz879m"
+      data-testid="discover-suppliers-page"
+    >
+      <div
+        class="chakra-stack css-44c6y4"
+      >
+        <h2
+          class="chakra-heading css-wiiyf7"
+        >
+          Discover Suppliers
+        </h2>
+        <p
+          class="css-1rb706t"
+        >
+          Suppliers every selling team buys from — search them by name, address, contact or supplier store.
+        </p>
+      </div>
+      <div
+        class="chakra-stack css-16p2oxl"
+      >
+        <div
+          class="css-xa9dma"
+          data-filtering="true"
+          data-testid="discover-suppliers-filter"
+        >
+          <div
+            class="chakra-group css-m3dkd4"
+          >
+            <div
+              class="css-78gcoq"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-search chakra-icon css-1sspyei"
+                fill="none"
+                focusable="false"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="m21 21-4.34-4.34"
+                />
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="8"
+                />
+              </svg>
+            </div>
+            <input
+              class="chakra-input css-1n5f00j"
+              data-testid="discover-suppliers-search"
+              placeholder="Search supplier, address or store"
+              value="anggrek"
+            />
+            <div
+              class="css-10hetoo"
+            >
+              <button
+                aria-label="Clear search"
+                class="chakra-button css-5gmg9s"
+                data-testid="discover-suppliers-search-clear"
+                type="button"
+              >
+                <svg
+                  class="css-kqzqgg"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    clip-rule="evenodd"
+                    d="M18.7071 6.70711C19.0976 6.31658 19.0976 5.68342 18.7071 5.29289C18.3166 4.90237 17.6834 4.90237 17.2929 5.29289L12 10.5858L6.70711 5.29289C6.31658 4.90237 5.68342 4.90237 5.29289 5.29289C4.90237 5.68342 4.90237 6.31658 5.29289 6.70711L10.5858 12L5.29289 17.2929C4.90237 17.6834 4.90237 18.3166 5.29289 18.7071C5.68342 19.0976 6.31658 19.0976 6.70711 18.7071L12 13.4142L17.2929 18.7071C17.6834 19.0976 18.3166 19.0976 18.7071 18.7071C19.0976 18.3166 19.0976 17.6834 18.7071 17.2929L13.4142 12L18.7071 6.70711Z"
+                    fill-rule="evenodd"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div
+            class="css-as4ihi"
+            data-testid="supplier-warehouse-filter"
+          >
+            <div
+              class="chakra-combobox__root css-1lj41ms"
+              data-part="root"
+              data-scope="combobox"
+              data-testid="team-select"
+              dir="ltr"
+              id="combobox::r1m:"
+            >
+              <div
+                class="chakra-combobox__control css-vbg3yo"
+                data-part="control"
+                data-scope="combobox"
+                data-state="closed"
+                dir="ltr"
+                id="combobox::r1m::control"
+              >
+                <input
+                  aria-autocomplete="list"
+                  aria-controls="combobox::r1m::content"
+                  aria-expanded="false"
+                  autocapitalize="none"
+                  autocomplete="off"
+                  autocorrect="off"
+                  class="chakra-combobox__input css-1d2h30a"
+                  data-part="input"
+                  data-scope="combobox"
+                  data-state="closed"
+                  dir="ltr"
+                  id="combobox::r1m::input"
+                  placeholder="All warehouses"
+                  role="combobox"
+                  spellcheck="false"
+                  type="text"
+                  value=""
+                />
+                <div
+                  class="chakra-combobox__indicatorGroup css-19fqsky"
+                >
+                  <button
+                    aria-controls="combobox::r1m::input"
+                    aria-label="Clear value"
+                    class="chakra-combobox__clearTrigger css-1hipbd2"
+                    data-part="clear-trigger"
+                    data-scope="combobox"
+                    dir="ltr"
+                    hidden=""
+                    id="combobox::r1m::clear-btn"
+                    tabindex="-1"
+                    type="button"
+                  >
+                    <svg
+                      class="css-kqzqgg"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        clip-rule="evenodd"
+                        d="M18.7071 6.70711C19.0976 6.31658 19.0976 5.68342 18.7071 5.29289C18.3166 4.90237 17.6834 4.90237 17.2929 5.29289L12 10.5858L6.70711 5.29289C6.31658 4.90237 5.68342 4.90237 5.29289 5.29289C4.90237 5.68342 4.90237 6.31658 5.29289 6.70711L10.5858 12L5.29289 17.2929C4.90237 17.6834 4.90237 18.3166 5.29289 18.7071C5.68342 19.0976 6.31658 19.0976 6.70711 18.7071L12 13.4142L17.2929 18.7071C17.6834 19.0976 18.3166 19.0976 18.7071 18.7071C19.0976 18.3166 19.0976 17.6834 18.7071 17.2929L13.4142 12L18.7071 6.70711Z"
+                        fill-rule="evenodd"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    aria-expanded="false"
+                    aria-haspopup="listbox"
+                    aria-label="Toggle suggestions"
+                    class="chakra-combobox__trigger css-6izra7"
+                    data-part="trigger"
+                    data-scope="combobox"
+                    data-state="closed"
+                    dir="ltr"
+                    id="combobox::r1m::toggle-btn"
+                    tabindex="-1"
+                    type="button"
+                  >
+                    <svg
+                      class="css-s3mb0o"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="m6 9 6 6 6-6"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            class="css-as4ihi"
+            data-testid="discover-suppliers-team-filter"
+          >
+            <div
+              class="chakra-combobox__root css-1lj41ms"
+              data-part="root"
+              data-scope="combobox"
+              data-testid="team-select"
+              dir="ltr"
+              id="combobox::r1p:"
+            >
+              <div
+    ...
+[36m [2m❯[22m findByTestId src/pages/supplier-discover/stories/Search.stories.tsx:[2m59:17[22m[39m
+    [90m 57|[39m
+    [90m 58|[39m     [35mawait[39m [34msearch[39m(canvas[33m,[39m [32m"anggrek"[39m)[33m;[39m
+    [90m 59|[39m     [35mawait[39m canvas[33m.[39m[34mfindByTestId[39m([32m"discover-suppliers-none-match"[39m)[33m;[39m
+    [90m   |[39m                 [31m^[39m
+    [90m 60|[39m   }[33m,[39m
+    [90m 61|[39m }[33m;[39m
+[90m [2m❯[22m node_modules/.cache/storybook/10.5.8/3ed94d7925634326a1e29329addc33041c0fd5b90ab44ac7efb578dbec51c77a/sb-vitest/deps/@storybook_addon-vitest_internal_test-utils.js?v=539b0bc9:[2m137:184[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m670 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (672)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4668 passed[39m[22m[90m (4669)[39m
+[2m   Start at [22m 14:04:40
+[2m   Duration [22m 374.13s[2m (transform 0ms, setup 715.69s, import 234.80s, tests 3302.70s, environment 0ms)[22m
+

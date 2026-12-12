@@ -51,7 +51,7 @@ import { useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { cameFrom } from "../../lib/cameFrom";
 import { enterStep } from "../../lib/motion";
-import { formatUnixDateShort, formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateShort, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { dateRangeCodec, enumCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { LEDGER_KINDS, MovementKindSelect } from "../../features/inventory/MovementKindSelect";
 import { useScrollSpy } from "../../lib/useScrollSpy";
@@ -654,7 +654,7 @@ export function BatchDetailPage() {
       {/* When it arrived — the batch is minted AT acceptance, so its created_at IS the arrival. It was wedged after Tiba's
           Rp on the card (tiba-keeps-its-date-in-info). */}
       <InfoFact label={t("batchDetail.arrivedAt")}>
-        <Text as="span" data-testid="batch-detail-arrived-date">
+        <Text as="span" data-testid="batch-detail-arrived-date" title={formatUnixDateTimeShortHover(batch.createdAtUnix)}>
           {formatUnixDateTimeShort(batch.createdAtUnix)}
         </Text>
       </InfoFact>

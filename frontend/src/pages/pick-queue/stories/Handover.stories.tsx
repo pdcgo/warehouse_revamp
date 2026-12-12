@@ -48,7 +48,8 @@ export const TheScannerIsHeardWithoutTheField: Story = {
     manual.blur();
     await expect(manual).not.toHaveFocus();
 
-    await userEvent.keyboard(`${resiOf(PACKED_HERE)}{Enter}`);
+    // A scanner's burst — no timer between keys (scanParcel's note, #402).
+    await userEvent.keyboard(`${resiOf(PACKED_HERE)}{Enter}`, { delay: null });
     await waitFor(() =>
       expect(within(dialog).getByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveAttribute("data-state", "ready"),
     );
@@ -76,17 +77,18 @@ export const HandoverScanCollectsAndChecks: Story = {
     await expect(submit).toBeDisabled();
 
     const scan = within(dialog).getByTestId("handover-scan");
-    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
+    // Each label a scanner's burst — no timer between keys (scanParcel's note, #402).
+    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: null });
     await waitFor(() =>
       expect(within(dialog).getByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveAttribute("data-state", "ready"),
     );
 
     // The same label again — still one row.
-    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
+    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: null });
     await expect(within(dialog).getAllByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveLength(1);
 
     // A parcel still being picked (processed) — an error.
-    await userEvent.type(scan, `${resiOf(PROCESSED_HERE)}{Enter}`, { delay: 10 });
+    await userEvent.type(scan, `${resiOf(PROCESSED_HERE)}{Enter}`, { delay: null });
     await waitFor(() =>
       expect(within(dialog).getByTestId(`handover-entry-${resiOf(PROCESSED_HERE)}`)).toHaveAttribute("data-state", "wrongStep"),
     );
@@ -120,8 +122,13 @@ async function openHandover(canvasElement: HTMLElement) {
   return within(dialog);
 }
 
+/**
+ * A label scanned into the handover — ONE BURST of keys and Enter, as the scanner sends it. `delay: null` — no timer
+ * between keys: a timer per key waits behind the run's other story files on the test browser's one thread, which
+ * pushed a story of scans past the 15 s story limit (#399, #402).
+ */
 async function scanParcel(dialog: ReturnType<typeof within>, code: string) {
-  await userEvent.type(dialog.getByTestId("handover-scan"), `${code}{Enter}`, { delay: 10 });
+  await userEvent.type(dialog.getByTestId("handover-scan"), `${code}{Enter}`, { delay: null });
 }
 
 /** The per-courier counts, as drawn: channel id → count, in the strip's order. */
@@ -208,7 +215,7 @@ export const HandoverShowsSeveralAndHandsNone: Story = {
     await headerAction(canvasElement, "warehouse-orders-handover");
     const dialog = await screen.findByTestId("handover-dialog");
 
-    await userEvent.type(within(dialog).getByTestId("handover-scan"), "SPX-TWIN-3{Enter}", { delay: 10 });
+    await userEvent.type(within(dialog).getByTestId("handover-scan"), "SPX-TWIN-3{Enter}", { delay: null });
     await waitFor(() => expect(within(dialog).getByTestId("handover-entry-SPX-TWIN-3")).toHaveAttribute("data-state", "several"));
     await expect(within(dialog).getByTestId("handover-several-SPX-TWIN-3")).toHaveTextContent("#111, #105");
     await expect(statusChangeScenario.calls).toHaveLength(0);
@@ -223,7 +230,7 @@ export const HandoverSkipsACancelledTwin: Story = {
     await headerAction(canvasElement, "warehouse-orders-handover");
     const dialog = await screen.findByTestId("handover-dialog");
 
-    await userEvent.type(within(dialog).getByTestId("handover-scan"), "SPX-TWIN-4{Enter}", { delay: 10 });
+    await userEvent.type(within(dialog).getByTestId("handover-scan"), "SPX-TWIN-4{Enter}", { delay: null });
     await waitFor(() => expect(within(dialog).getByTestId("handover-entry-SPX-TWIN-4")).toHaveAttribute("data-state", "ready"));
     await userEvent.click(within(dialog).getByTestId("handover-submit"));
     await waitFor(() =>

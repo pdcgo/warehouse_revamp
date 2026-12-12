@@ -27,7 +27,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ALL_DATES, DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
 import { useDebounced } from "../../lib/useDebounced";
@@ -328,7 +328,7 @@ export function BatchesPage() {
                   #{b.id.toString()}
                 </Text>
                 {stockBadge(b)}
-                <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap">
+                <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(b.createdAtUnix)}>
                   {formatUnixDateTimeShort(b.createdAtUnix)}
                 </Text>
                 {/* Its ⋯ — the four reasons as a sheet from the bottom. */}
@@ -417,7 +417,7 @@ export function BatchesPage() {
                       tooltip (the-batch-expiry-is-an-icon-under-tiba): quiet, or in a badge once it needs looking at. */}
                   <Table.Cell>
                     <Stack gap="1" align="start">
-                      <Text fontSize="xs" whiteSpace="nowrap">
+                      <Text fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(b.createdAtUnix)} data-testid={`batches-when-${b.id}`}>
                         {formatUnixDateTimeShort(b.createdAtUnix)}
                       </Text>
                       <ExpiryMark unix={b.expiresOnUnix} testId={`batches-expiry-${b.id}`} />

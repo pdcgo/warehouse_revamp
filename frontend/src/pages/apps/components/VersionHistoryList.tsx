@@ -12,7 +12,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { ActorName } from "../../../components/entity/ActorName";
 import { rpcError } from "../../../api/clients";
 import type { AppVersion } from "../../../gen/warehouse/app/v1/app_pb";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { downloadName } from "../limits";
 import { formatFileSize } from "./fileSize";
 
@@ -129,7 +129,7 @@ export function VersionHistoryList({
                   <Text fontSize="sm" color={v.note ? undefined : "fg.muted"} whiteSpace="pre-line">
                     {v.note || t("apps.history.noNote")}
                   </Text>
-                  <Text fontSize="xs" color="fg.muted" data-testid={`apps-version-meta-${v.id}`}>
+                  <Text fontSize="xs" color="fg.muted" data-testid={`apps-version-meta-${v.id}`} title={formatUnixDateTimeShortHover(v.uploadedAtUnix)}>
                     {formatUnixDateTimeShort(v.uploadedAtUnix)} · <ActorName name={v.uploadedByName} size="xs" /> ·{" "}
                     {downloadName(appName, v.version, v.filename)} · {formatFileSize(Number(v.sizeBytes))}
                   </Text>

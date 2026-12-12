@@ -273,8 +273,8 @@ export const TheRowIsRealFieldsOnly: Story = {
     await expect(by).toHaveTextContent(`${author.name} via ${OPEN.source}`);
     await expect(by).toHaveAttribute("title", by.textContent ?? "");
 
-    // a-table-date-is-short-and-every-time-is-wib: a cell's date is "29 Okt 13:05" — the year only when it is not this
-    // year, and a colon clock — never the full "29 Okt 2026, 13.05".
+    // a-table-date-is-short-and-every-time-is-wib: a cell's date is "29 Okt 13:05" — the year only past 6 months (#397),
+    // and a colon clock — never the full "29 Okt 2026, 13.05".
     await expect(within(row).getByTestId("order-placed-at").textContent).toMatch(/^\d{1,2} \S+( \d{4})? \d{2}:\d{2}$/);
 
     // A `manual` draft was typed in the form, not pushed by an app — so it names no app.

@@ -69,7 +69,7 @@ import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
 import { useIsMobile } from "../../layouts/shell";
-import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort } from "../../lib/datetime";
+import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
 import { useDebounced } from "../../lib/useDebounced";
@@ -356,7 +356,7 @@ export function RestockWarehousePage() {
 
     return (
       <Stack gap="0" data-testid={testId}>
-        <Span fontSize="xs" whiteSpace="nowrap">
+        <Span fontSize="xs" whiteSpace="nowrap" data-testid={`${testId}-when`} title={formatUnixDateTimeShortHover(unix)}>
           {formatUnixDateTimeShort(unix)}
         </Span>
         {by && (
@@ -548,7 +548,7 @@ export function RestockWarehousePage() {
                 <RestockStatusBadge status={request.status} />
                 {missingBadge(request)}
                 {brokenBadge(request)}
-                <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap">
+                <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(request.createdAtUnix)}>
                   {formatUnixDateTimeShort(request.createdAtUnix)}
                 </Text>
               </Flex>
@@ -570,7 +570,7 @@ export function RestockWarehousePage() {
               {/* Its tags (#87), the system's first and locked; only when it has any. */}
               <RestockTagChips tags={tagsOfRequest(request)} max={3} wrap testId={`restock-tags-${request.id}`} />
               {request.arrivedAtUnix > 0n && (
-                <Text fontSize="xs" color="fg.muted" data-testid={`restock-arrived-${request.id}`}>
+                <Text fontSize="xs" color="fg.muted" data-testid={`restock-arrived-${request.id}`} title={formatUnixDateTimeShortHover(request.arrivedAtUnix)}>
                   {t("restock.table.arrived")} {formatUnixDateTimeShort(request.arrivedAtUnix)}
                 </Text>
               )}

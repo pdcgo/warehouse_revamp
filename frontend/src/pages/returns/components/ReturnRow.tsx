@@ -10,7 +10,7 @@ import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
 import type { ShopNames } from "../../../features/shops/queries";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
-import { formatUnixDateTimeShort, formatUnixRelative } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover, formatUnixRelative } from "../../../lib/datetime";
 
 // THE PARTS OF ONE RETURN on Inventaris › Retur (the-retur-list-prototype-is-accepted) — the state cell, the row's Terima
 // and the phone's block. Used by `pages/returns` alone.
@@ -188,11 +188,11 @@ export function ReturnBlock({
         <Text fontSize="xs" color="fg.muted" lineClamp={1} data-testid={`return-list-order-${order.id}`}>
           #{order.id.toString()} · {team} · {order.customerName || "—"}
         </Text>
-        <Text fontSize="xs" color="fg.muted" data-testid={`return-list-asked-${order.id}`}>
+        <Text fontSize="xs" color="fg.muted" data-testid={`return-list-asked-${order.id}`} title={formatUnixDateTimeShortHover(order.dateEnteredAtUnix)}>
           {t("returnList.block.asked", { when: order.dateEnteredAtUnix > 0n ? when(order.dateEnteredAtUnix) : "—" })}
         </Text>
         {order.status === OrderStatus.RETURN_COMPLETED && (
-          <Text fontSize="xs" color="fg.muted" data-testid={`return-list-accepted-${order.id}`}>
+          <Text fontSize="xs" color="fg.muted" data-testid={`return-list-accepted-${order.id}`} title={formatUnixDateTimeShortHover(order.statusAtUnix)}>
             {t("returnList.block.accepted", { when: when(order.statusAtUnix) })}
           </Text>
         )}

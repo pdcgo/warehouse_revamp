@@ -1,0 +1,28 @@
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/pages/pick-queue/stories/TagEdit.stories.tsx[2m > [22mDesktop — the order's page opens with the row's new tag
+[31m[1mError[22m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/pages-warehouse-order-list-tagedit--the-pick-page-follows&addonPanel=storybook/interactions/panel[31m
+
+Unable to perform pointer interaction as the element has `pointer-events: none`:
+
+DIV#combobox::r93::option:tag:11(testId=order-tag-add-option-11)[39m
+[90m [2m❯[22m Object.asyncWrapper node_modules/@storybook/react/dist/_browser-chunks/chunk-7HUHAOMV.js?v=da53a1e3:[2m179:23[22m[39m
+[36m [2m❯[22m pickTag src/pages/pick-queue/stories/TagEdit.stories.tsx:[2m97:2[22m[39m
+    [90m 95|[39m   [35mconst[39m option [33m=[39m screen[33m.[39m[34mgetByTestId[39m([32m`order-tag-add-option-[39m[36m${[39mtagId[36m}[39m[32m`[39m)[33m;[39m
+    [90m 96|[39m   [35mawait[39m [34mwaitFor[39m(() [33m=>[39m [34mexpect[39m(option)[33m.[39m[34mtoBeVisible[39m())[33m;[39m
+    [90m 97|[39m   [35mawait[39m userEvent[33m.[39m[34mclick[39m(option)[33m;[39m
+    [90m   |[39m  [31m^[39m
+    [90m 98|[39m }
+    [90m 99|[39m
+[90m [2m❯[22m play src/pages/pick-queue/stories/TagEdit.stories.tsx:[2m207:4[22m[39m
+[90m [2m❯[22m node_modules/.cache/storybook/10.5.8/3ed94d7925634326a1e29329addc33041c0fd5b90ab44ac7efb578dbec51c77a/sb-vitest/deps/@storybook_addon-vitest_internal_test-utils.js?v=a6ff0478:[2m137:184[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m630 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (632)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4341 passed[39m[22m[90m (4342)[39m
+[2m   Start at [22m 23:51:31
+[2m   Duration [22m 377.45s[2m (transform 0ms, setup 732.68s, import 235.05s, tests 3320.58s, environment 0ms)[22m
+
