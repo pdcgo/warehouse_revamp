@@ -3,6 +3,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { customShipmentClient } from "../../api/clients";
+import { layerHears, pickOption } from "../../components/chrome/layerStory";
+import { typeNumber } from "../../components/inputs/numberInputStory";
 import {
   CustomShipmentKind,
   CustomShipmentPayer,
@@ -49,11 +51,16 @@ async function opened(canvasElement: HTMLElement) {
 }
 
 async function pickBeras() {
-  await userEvent.click(screen.getByTestId("custom-shipment-form-pick"));
+  const pick = screen.getByTestId("custom-shipment-form-pick");
+  await userEvent.click(pick);
   const option = await screen.findByTestId("product-picker-option-74", {}, { timeout: 4000 });
-  await waitFor(() => expect(option).toBeVisible());
+  // The picker is a dialog: its focus trap starts a frame after it opens and, once started, hands the focus back to its
+  // opener a frame after it shuts. Picked and shut before the trap started, nothing hands it back; shut after, a count
+  // typed before the hand-back loses its keys to the opener (#425). So: wait for the trap, pick, wait for the hand-back.
+  await layerHears(screen.getByTestId("product-picker-dialog"));
   await userEvent.click(option);
   await userEvent.click(screen.getByTestId("product-picker-confirm"));
+  await waitFor(() => expect(pick).toHaveFocus(), { timeout: 3000 });
 }
 
 async function recipient(canvas: ReturnType<typeof within>) {
@@ -64,10 +71,11 @@ async function recipient(canvas: ReturnType<typeof within>) {
 
 async function reship(canvas: ReturnType<typeof within>, restockId: string) {
   await userEvent.click(canvas.getByTestId("custom-shipment-form-kind-reship"));
-  await userEvent.click(await canvas.findByTestId("custom-shipment-form-restock", {}, { timeout: 4000 }));
+  const restock = await canvas.findByTestId("custom-shipment-form-restock", {}, { timeout: 4000 });
+  await userEvent.click(restock);
   const option = await canvas.findByTestId(`custom-shipment-form-restock-option-${restockId}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  // The shut list hands the focus back to its trigger a frame later — a broken count typed before then loses keys (#425).
+  await pickOption(restock, option);
 }
 
 const created = () => customShipmentWrites().find((c) => c.rpc === "CustomShipmentCreate")?.req;
@@ -173,7 +181,8 @@ export const MoreThanTheShelfHoldsSettlesBack: Story = {
     await pickBeras();
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-form-available-74")).toHaveTextContent("25 on hand"));
     const count = await canvas.findByTestId("custom-shipment-form-count-74");
-    await typeInto(count, "30");
+    // A zag number box: typed at user-event speed, the 0 can land before the 3 ("03") on a loaded PC (#418's shape, #425).
+    await typeNumber(count, "30");
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-form-missing-stock")).toBeVisible());
     await expect(canvas.getByTestId("custom-shipment-form-available-74")).toHaveTextContent("25 on hand");
 

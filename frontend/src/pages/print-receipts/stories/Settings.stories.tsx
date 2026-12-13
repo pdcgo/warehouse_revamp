@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { bulkPickScenario } from "../../../../.storybook/bulkPickScenario";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { LEGACY_UNBOXING_KEY, RESI_SETTINGS_KEY } from "../settings";
 import { AtTwoPages, FOUR, PRINT_META, drawn, page, shown } from "./kit";
 
@@ -35,8 +36,9 @@ export const ThePaperFollowsItsSize: Story = {
     await expect(pageRule()).toContain("@page { size: 100mm 150mm; margin: 0; }");
 
     const width = canvas.getByTestId("print-receipts-paper-width");
-    await userEvent.clear(width);
-    await userEvent.type(width, "75", { delay: 40 });
+    // A key at a time, the box settled after each: zag's NumberInput writes each change back a frame later, and on a
+    // loaded PC the 5 landed at the box's start — "57" (#418).
+    await typeNumber(width, "75");
     await waitFor(() => expect(canvas.getByTestId("print-receipts-paper-110-1")).toHaveAttribute("data-paper", "75x150"));
     await expect(Math.round(shown(canvas.getByTestId("print-receipts-paper-110-1")).width)).toBe(283);
     await expect(pageRule()).toContain("@page { size: 75mm 150mm; margin: 0; }");
@@ -44,7 +46,8 @@ export const ThePaperFollowsItsSize: Story = {
 
     await userEvent.click(canvas.getByTestId("print-receipts-reset"));
     await waitFor(() => expect(canvas.getByTestId("print-receipts-paper-110-1")).toHaveAttribute("data-paper", "100x150"));
-    await expect(width).toHaveValue("100");
+    // The box takes the reset value a frame after the paper does (zag writes it back in a frame, #418).
+    await waitFor(() => expect(width).toHaveValue("100"));
     await expect(stored()).toBeNull();
   },
 };

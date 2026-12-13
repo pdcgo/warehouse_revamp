@@ -3,9 +3,22 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
+import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { dateInputToUnix, formatUnixDate } from "../../../lib/datetime";
 import { addDays, jakartaToday } from "../../../lib/jakartaDay";
-import { A_01_1, A_01_2, ACCEPT_META, COFFEE, RICE, acceptControl, count, countWhole, lineOf, loaded } from "./kit";
+import {
+  A_01_1,
+  A_01_2,
+  ACCEPT_META,
+  COFFEE,
+  RICE,
+  acceptControl,
+  count,
+  countWhole,
+  expectAccept,
+  lineOf,
+  loaded,
+} from "./kit";
 
 // THE WAREHOUSE TYPES THE EXPIRY AT THE ACCEPT (owner: *"A"*, the-warehouse-types-the-expiry-at-the-accept,
 // docs/business/inventory/context_decision.md; accepted as shown, the-expiry-prototypes-are-accepted). Each product line
@@ -51,38 +64,101 @@ function expiryOf(line: Scope, productId: bigint) {
   };
 }
 
-/** Pick `day` in the line's calendar — month by month to it, by the date the cell carries (DatePicker stories). */
+/** Drawn — an element of the calendar's day view, not of the hidden month and year views. */
+const visible = (el: Element) => (el as HTMLElement).offsetParent !== null;
+
+/**
+ * The month the open calendar's day grid shows, `yyyy-mm` — read off its own days: each cell carries its date, and the
+ * grid's days of its month are the ones not marked outside it. It is the month the grid's heading names, drawn in the
+ * same render, without reading a month name that follows the language.
+ */
+function monthShown(content: HTMLElement): string | undefined {
+  const inMonth = Array.from(content.querySelectorAll<HTMLElement>(`[data-part="table-cell-trigger"]`)).find(
+    (el) => visible(el) && !el.hasAttribute("data-outside-range"),
+  );
+
+  return inMonth?.dataset.value?.slice(0, 7);
+}
+
+/**
+ * Pick `day` in the line's calendar — month by month to it, then the day by the date its cell carries (DatePicker
+ * stories) — the way a person does it: each arrow once the month before it has been drawn, the day once its month shows.
+ *
+ * ⚠ AN ARROW'S MONTH IS DRAWN BY A LATER RENDER (#430). The arrow click moves the calendar on at once, but the grid is
+ * redrawn by React's next scheduled render; on a loaded PC that came after the story had read the grid again. Read too
+ * early, the OLD month's grid had no cell for the day, so the story clicked the arrow once more and stepped past it
+ * (*In 20 days* kept *Choose a date*); or it found the day in the old grid and the late render turned that same cell
+ * into the next month's day before the click (*In 90 days* picked *Apr 9* for *Mar 12*). Each arrow now waits for the
+ * grid to show its month, and the day is picked once the grid shows the day's month.
+ */
 async function pickDay(canvasElement: HTMLElement, productId: bigint, day: string) {
   const line = await lineOf(canvasElement, productId);
   await userEvent.click(expiryOf(line, productId).input);
   const content = await screen.findByTestId(`accept-expiry-${productId}-input-content`);
-  await waitFor(() => expect(content).toBeVisible());
+  await calendarOpened(content);
 
-  const visible = (el: Element) => (el as HTMLElement).offsetParent !== null;
-  for (let step = 0; step < 6; step++) {
-    const cell = Array.from(
-      content.querySelectorAll<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${day}"]`),
-    ).find((el) => visible(el) && !el.hasAttribute("data-outside-range"));
-    if (cell) {
-      await userEvent.click(cell);
-      break;
-    }
-    const towards = day > TODAY ? "next-trigger" : "prev-trigger";
+  const month = day.slice(0, 7);
+  for (let step = 0; step < 6 && monthShown(content) !== month; step++) {
+    const shown = monthShown(content);
+    await expect(shown).toBeDefined();
+    const towards = month > shown! ? "next-trigger" : "prev-trigger";
     const move = Array.from(content.querySelectorAll<HTMLElement>(`[data-part="${towards}"]`)).find(visible);
     await expect(move).toBeDefined();
     await userEvent.click(move!);
+    await waitFor(() => expect(monthShown(content)).not.toBe(shown));
   }
+  await expect(monthShown(content)).toBe(month);
+
+  const cell = Array.from(
+    content.querySelectorAll<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${day}"]`),
+  ).find((el) => visible(el) && !el.hasAttribute("data-outside-range"));
+  await expect(cell).toBeDefined();
+  await userEvent.click(cell!);
 
   await waitFor(() =>
     expect(expiryOf(line, productId).input).toHaveTextContent(formatUnixDate(dateInputToUnix(day, false))),
   );
+  await calendarShut(content);
 }
 
+/**
+ * THE CALENDAR HAS OPENED — `content` shows, and the frames its open queued have run (order-create kit.tsx's
+ * `calendarOpened`, #411): zag moves the focus onto a day in the frame after the click and arms its Esc a frame and a
+ * task later. Frames, not the focus: nothing here needs the focus inside — an arrow or a day is clicked.
+ */
+async function calendarOpened(content: HTMLElement): Promise<void> {
+  await waitFor(() => expect(content).toBeVisible(), { timeout: 5000 });
+  await menuHearsOutside();
+}
+
+/**
+ * THE PICKED DAY SHUT THE CALENDAR, AND IT HAS HANDED THE FOCUS BACK — the day click closes it (closeOnSelect) and zag
+ * gives the focus back to the field's button a frame later; the shut popover is hidden by a render. A hand-back that
+ * comes after the story moved on takes the focus out of what it does next (#411's order form: a count typed next lost
+ * its keys).
+ */
+async function calendarShut(content: HTMLElement): Promise<void> {
+  await waitFor(() => expect(content).not.toBeVisible(), { timeout: 3000 });
+  await menuHearsOutside();
+}
+
+/**
+ * Terima pressed once it is on, then Yes on its confirm. ⚠ TERIMA COMES ON A RENDER AFTER THE LAST COUNT (#430): a story
+ * that pressed it right after typing a count pressed it while it was still off — the browser sends no click to a
+ * disabled button, so no confirm opened (*Nothing received*: pressed 131 ms before its `disabled` went, under React's
+ * renders 60 ms late). A person presses it once it shows as on.
+ */
 async function confirmAccept(canvasElement: HTMLElement) {
-  await userEvent.click(acceptControl(canvasElement));
+  await pressAccept(canvasElement);
   const confirm = await screen.findByTestId("confirm-action");
   await waitFor(() => expect(confirm).toBeVisible());
   await userEvent.click(confirm);
+}
+
+/** Terima, once the page has drawn it on — `confirmAccept`'s reason. */
+async function pressAccept(canvasElement: HTMLElement) {
+  await expectAccept(canvasElement, true);
+  await userEvent.click(acceptControl(canvasElement));
 }
 
 /** How long is left reads in its band — and in a colour of its own, not the text's. */
@@ -245,7 +321,7 @@ export const Summary: Story = {
     await countWhole(canvasElement, COFFEE.productId, A_01_1);
     await countWhole(canvasElement, RICE.productId, A_01_2);
 
-    await userEvent.click(acceptControl(canvasElement));
+    await pressAccept(canvasElement);
     const summary = await screen.findByTestId("accept-confirm-summary");
     await waitFor(() => expect(summary).toBeVisible());
 
@@ -306,7 +382,7 @@ export const NothingReceivedSendsNoDate: Story = {
     await countWhole(canvasElement, COFFEE.productId, A_01_1);
     await count(canvasElement, RICE.productId, "0");
 
-    await userEvent.click(acceptControl(canvasElement));
+    await pressAccept(canvasElement);
     const summary = await screen.findByTestId("accept-confirm-summary");
     await waitFor(() => expect(summary).toBeVisible());
     const list = within(summary).getByTestId("accept-confirm-expiry");

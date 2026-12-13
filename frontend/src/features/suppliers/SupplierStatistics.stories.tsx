@@ -208,8 +208,11 @@ export const TwoViewsOverTimeFirst: Story = {
     await expect(canvas.getByTestId("statistics-grain")).toBeVisible();
 
     await openByProduct(canvas);
-    await expect(canvas.queryByTestId("statistics-series")).toBeNull();
+    // The grain is drawn by the view itself — gone in the render that switched it, so one read holds.
     await expect(canvas.queryByTestId("statistics-grain")).toBeNull();
+    // The Over Time panel leaves on its exit (unmountOnExit): a frame or more after the switch, later on a loaded PC —
+    // wait for it to go rather than read it once.
+    await waitFor(() => expect(canvas.queryByTestId("statistics-series")).toBeNull(), { timeout: 3000 });
     // The headline is the window, on both views.
     await expect(canvas.getByTestId("statistics-summary")).toBeVisible();
   },

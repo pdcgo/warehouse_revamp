@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { escapeList } from "../../../components/chrome/layerStory";
-import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, typeInto } from "./kit";
+import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, rackListOpen, typeInto } from "./kit";
 
 // RESTOCK ACCEPT — a line's third column: the good units onto placements, adding up to exactly what is good.
 // The page's stories are grouped by the part of the screen they are about
@@ -74,7 +74,8 @@ export const GoodUnitsMustBeFullyPlaced: Story = {
     const real = await field.findByTestId(`rack-select-option-${A_01_1}`);
     await expect(field.queryByTestId("rack-select-option-unplaced")).toBeNull();
     // The list hears the Esc once its own layer has armed; an Esc before that leaves it open, and place()'s pick
-    // next was not taken (#408).
+    // next was not taken (#408). It takes the focus that wait reads in a frame, which a loaded host draws late (#420).
+    await rackListOpen(real);
     await escapeList(field.getByTestId("rack-select"), real);
 
     // 6 onto A-01-1 — 4 still to place.
@@ -89,7 +90,7 @@ export const GoodUnitsMustBeFullyPlaced: Story = {
     const second = within(line.getByTestId(`accept-placement-${id}-1`));
     await userEvent.click(second.getByTestId("rack-select"));
     const held = await second.findByTestId(`rack-select-option-${A_01_1}`);
-    await waitFor(() => expect(held).toBeVisible());
+    await rackListOpen(held);
     await expect(held).toHaveAttribute("data-disabled");
     await escapeList(second.getByTestId("rack-select"), held);
     await place(canvasElement, id, 1, B_02_1);

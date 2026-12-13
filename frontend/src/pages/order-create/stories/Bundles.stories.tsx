@@ -6,6 +6,7 @@ import { shops, users } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { withProductState } from "../../../../.storybook/productScenario";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { orderClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, passTheChecks, pickCourier, pickOrderDate } from "./kit";
@@ -56,8 +57,8 @@ export const ABundlesProductsAreOrderedLikeAnyOther: Story = {
 
     // Gula Pasir (73) has TWELVE on the shelf in the fixtures.
     const qty = await canvas.findByTestId("slot-qty-73");
-    await userEvent.clear(qty);
-    await userEvent.type(qty, "20", { delay: 40 });
+    // A key at a time, the box settled after each: on a loaded PC the 0 landed at the box's start — "02" (#418).
+    await typeNumber(qty, "20");
 
     await waitFor(() => expect(canvas.getByTestId("order-create-short")).toBeInTheDocument());
     await expect(canvas.getByTestId("order-create-save")).toBeDisabled();

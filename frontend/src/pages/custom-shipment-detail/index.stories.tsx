@@ -6,6 +6,7 @@ import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { PHONE, SELLING_META, clearToasts, pickAccount, sellingAt, typeInto } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
+import { layerHears } from "../../components/chrome/layerStory";
 
 // ONE PARCEL AS ITS OWNER READS IT, Toko Melati (12), live through the stub transport (CustomShipmentDetail as the
 // owning team): the parcel, the goods with the sample's value, the team's acts in the header (CustomShipmentCostSet,
@@ -136,6 +137,8 @@ export const WePayEditsTheCostUntilHandover: Story = {
 
     await userEvent.click(canvas.getByTestId("custom-shipment-action-edit-cost-802"));
     const amount = await screen.findByTestId("custom-shipment-cost-amount");
+    // The dialog's focus trap moves the focus in a frame after it opens — the cost typed before then read "Rp 2" (#425).
+    await layerHears(amount);
     await typeInto(amount, "21000");
     await pickAccount("custom-shipment-cost-account", BCA_GAJI);
     await userEvent.click(screen.getByTestId("confirm-action"));

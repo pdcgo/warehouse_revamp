@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import type { ElementType, ReactNode } from "react";
 import { Box, Button, Card, Field, Flex, Grid, HStack, Icon, Spacer, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,8 @@ import { FLASH_ON_LANDING } from "../../../lib/useScrollSpy";
 import { formatRupiahNumber } from "../../../lib/money";
 import { PhotoPick } from "../../../features/restock/PhotoPick";
 import type { LineDraft, LineState } from "../draft";
-import { ExpiryField } from "./ExpiryField";
+// Memoised (#421): the calendar is most of what a key in this card would draw (memoFields.ts).
+import { ExpiryField } from "./memoFields";
 import { PcsMark } from "../../../components/badges/PcsMark";
 import type { LineLayout } from "../../../features/inventory/countedLineLayout";
 import { LINE_GRID } from "../../../features/inventory/countedLineLayout";
@@ -37,6 +39,7 @@ export function LineCard({
   recommendations,
   layout,
   update,
+  today,
 }: {
   item: RestockRequestItem;
   draft: LineDraft;
@@ -48,9 +51,17 @@ export function LineCard({
   /** How the three parts sit — from the lines column's width (`lineLayout`). */
   layout: LineLayout;
   update: (fn: (d: LineDraft) => LineDraft) => void;
+  /**
+   * Today in Jakarta, `yyyy-mm-dd` — the page's, read on every render. The expiry reads the clock (how long is left),
+   * and it is memoised: a new day is what renders it again (memoFields.ts).
+   */
+  today: string;
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
+  // The same function while `update` is (the page makes one per line, once) — so the memoised expiry is skipped on a
+  // key in the count or a note (#421).
+  const onExpiry = useCallback((expiresOn: string) => update((d) => ({ ...d, expiresOn })), [update]);
 
   return (
     // A JUMP FROM THE READY LINE LANDS HERE AND BLINKS (the-ready-line-jumps-to-what-it-names) — clear of the sticky
@@ -211,11 +222,7 @@ export function LineCard({
 
               {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept): typed by the person
                   counting, so under the counts, before the problem blocks. */}
-              <ExpiryField
-                productId={pid}
-                value={draft.expiresOn}
-                onChange={(expiresOn) => update((d) => ({ ...d, expiresOn }))}
-              />
+              <ExpiryField productId={pid} value={draft.expiresOn} onChange={onExpiry} today={today} />
 
               {/* BROKEN AND MISSING, EACH ITS OWN BLOCK (owner: *"pembagian rusak dan kurang perjelas, yang sekarang terasa
                   menyatu"*, the-broken-and-the-missing-are-blocks-of-their-own) — a tinted edge and a heading in its

@@ -195,10 +195,19 @@ var auditDailyScreens = []auditScreenDef{
 		Rows: "#126", Phase: "P4",
 	},
 	{
-		Name: "restock-accept", Page: "restock-accept", Route: "/inventories/restock/{open_restock_2}/accept",
+		// Since #421 the 8-line open restock (restock-edit's, never accepted by it): typing is measured on a box of
+		// several lines, where a key that redraws every line card costs what a person feels.
+		Name: "restock-accept", Page: "restock-accept", Route: "/inventories/restock/{open_restock}/accept",
 		Role: "wh_owner", Rows: "#126", Phase: "P4",
-		Note: "An open restock's accept form (the second open one — restock-edit's is the first). No write measured: " +
-			"the accept is the restock's one-way step.",
+		Typing: []auditTypingField{
+			{Name: "line count", TestID: "accept-received-{product}", Keys: auditQtyKeys},
+			// The missing units' note shows once the line is counted short: 3 of the 10 ordered.
+			{Name: "line note", TestID: "accept-missing-note-{product}", Keys: auditTextKeys,
+				Setup: []auditStep{stepFill("accept-received-{product}", "3")}},
+		},
+		Note: "An open restock's accept form — the 8-line one restock-edit also opens (#421: typing is measured on a " +
+			"box of several lines; its first line is the seed's first product). No write measured: the accept is the " +
+			"restock's one-way step.",
 	},
 	{Name: "racks", Page: "racks", Route: "/inventories/racks", Role: "wh_owner", Rows: "#126", Phase: "P4"},
 	{Name: "batches", Page: "batches", Route: "/inventories/batches", Role: "wh_owner", Rows: "#126", Phase: "P4"},

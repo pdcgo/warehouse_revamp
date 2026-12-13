@@ -9,6 +9,7 @@ import { RestockLogKind } from "../../../gen/warehouse/inventory/v1/restock_requ
 import { DESKTOP, PHONE, WAREHOUSE_META, resolutionCalls, typeInto, warehouseAt } from "../../../features/restockResolution/storyKit";
 import { formatUnixDateTime } from "../../../lib/datetime";
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 
 // RESTOK MASUK · INBOUND RESHIPPING PARCELS (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A
 // supplier's reshipping is an INBOUND custom shipment the warehouse sees in its incoming list like a restock on its way
@@ -45,6 +46,16 @@ async function pickRack(productId: bigint, rackId: bigint) {
   const option = await within(root).findByTestId(`rack-select-option-${rackId}`, {}, { timeout: 3000 });
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
+}
+
+/**
+ * The dialog `found` brings up (Tandai Tiba's confirm, Terima's count), once it hears what comes next (`layerHears`): its
+ * focus trap moves the focus to its × a frame after it opens, and a charge typed before then lost its keys there (#425).
+ */
+async function heard(found: Promise<HTMLElement>) {
+  const box = await found;
+  await layerHears(box);
+  return box;
 }
 
 /** IN THE INCOMING LIST — the two parcels on top of the restocks, their steps and acts; no seller price on the row. */
@@ -85,7 +96,7 @@ export const SignForItWithACharge: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-sign-901"));
-    const dialog = within(await screen.findByRole("alertdialog", {}, { timeout: 3000 }));
+    const dialog = within(await heard(screen.findByRole("alertdialog", {}, { timeout: 3000 })));
     await userEvent.click(dialog.getByTestId("inbound-sign-courier-asked-yes"));
     await typeInto(dialog.getByTestId("inbound-sign-courier-charge"), "5000");
     await typeInto(dialog.getByTestId("inbound-sign-courier-note"), "COD diminta kurir");
@@ -107,7 +118,7 @@ export const SetArrivedWithAChargeAndNoNote: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-sign-901"));
-    const box = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
+    const box = await heard(screen.findByRole("alertdialog", {}, { timeout: 3000 }));
     const dialog = within(box);
     await expect(box).toHaveTextContent("Set Arrived — Reshipping #901");
     await expect(dialog.getByTestId("confirm-action")).toHaveTextContent("Set Arrived");
@@ -132,7 +143,7 @@ export const CountItIn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-receive-902"));
-    const dialog = within(await screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 }));
+    const dialog = within(await heard(screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 })));
     await expect(dialog.getByTestId("inbound-receive-courier-charge")).toHaveValue("8.000");
     await expect(dialog.getByTestId("inbound-receive-confirm")).toBeDisabled();
 
@@ -171,10 +182,10 @@ export const AShortCountReopensTheRestock: Story = {
     await expect(isSettled(503n)).toBe(true);
     // Tiba first (no charge at the door), then Terima.
     await userEvent.click(canvas.getByTestId("inbound-action-sign-901"));
-    const sign = within(await screen.findByRole("alertdialog", {}, { timeout: 3000 }));
+    const sign = within(await heard(screen.findByRole("alertdialog", {}, { timeout: 3000 })));
     await userEvent.click(sign.getByTestId("confirm-action"));
     await userEvent.click(await canvas.findByTestId("inbound-action-receive-901", {}, { timeout: 3000 }));
-    const dialog = within(await screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 }));
+    const dialog = within(await heard(screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 })));
     await typeInto(dialog.getByTestId("inbound-received-74"), "1");
     await pickRack(74n, 41n);
     await waitFor(() => expect(dialog.getByTestId("inbound-receive-confirm")).toBeEnabled());

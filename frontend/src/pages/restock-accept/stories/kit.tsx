@@ -99,6 +99,27 @@ export async function count(canvasElement: HTMLElement, productId: bigint, recei
   if (broken !== undefined) await typeInto(line.getByTestId(`accept-broken-${productId}`), broken);
 }
 
+/** The next frame has been drawn — so every requestAnimationFrame asked for before this call has run. */
+function frameDrawn(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * A RACK PICKER'S LIST HAS OPENED, AND THE FRAME IT TAKES THE FOCUS IN HAS BEEN DRAWN (#420) — `inList` (an option) is
+ * visible, then one frame. zag focuses a select's list in the frame after the click that opens it (`setInitialFocus`, a
+ * requestAnimationFrame the click asks for), while the list's own waits (`layerHears`, through `pickOption` and
+ * `escapeList`) give that focus 3 s of the clock. On a loaded host the browser can draw no frame for seconds while the
+ * page's timers run on, and the wait ran out with the list open and nothing wrong (#414's load loop: *Tiba's charge,
+ * changed* and *Nothing received · the date is not sent*, once each in 20 runs; every pick reds the same way when the
+ * frame after the open is held 3.5 s). Waiting for that FRAME first, the list holds the focus however late it came
+ * (within the story's own 15 s cap). A long task is not the cause: after one, the browser draws the frame before the
+ * timers it held up.
+ */
+export async function rackListOpen(inList: HTMLElement): Promise<void> {
+  await waitFor(() => expect(inList).toBeVisible());
+  await frameDrawn();
+}
+
 // RackSelect renders inline (no portal), so its options are found inside the row.
 export async function place(canvasElement: HTMLElement, productId: bigint, index: number, placementId: bigint) {
   const line = await lineOf(canvasElement, productId);
@@ -107,7 +128,7 @@ export async function place(canvasElement: HTMLElement, productId: bigint, index
   const trigger = field.getByTestId("rack-select");
   await userEvent.click(trigger);
   const option = await field.findByTestId(`rack-select-option-${placementId}`);
-  await waitFor(() => expect(option).toBeVisible());
+  await rackListOpen(option);
   // The list takes the click once its layer has armed, and hands the focus back to its trigger a frame later (#408).
   await pickOption(trigger, option);
   await waitFor(() => expect(field.getByTestId("rack-select")).not.toHaveTextContent(/select a placement/i));

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { layerHears } from "../../../components/chrome/layerStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { At502, At503, At504, SELLING_DETAIL_META, loaded, openTab, trailRows } from "./kit";
 
@@ -144,7 +145,9 @@ export const MarkLostMovesItToLost: Story = {
     await userEvent.click(canvas.getByTestId("restock-action-mark-lost-501"));
 
     const reason = await screen.findByTestId("restock-lost-reason");
-    await waitFor(() => expect(reason).toBeVisible());
+    // Typed into once the confirm hears (layerHears): its focus trap moves the focus to its × a frame after it opens,
+    // and a key before then lands there — the space of "Kurir kehilangan" pressed it, closing the dialog unsaved (#422).
+    await layerHears(reason);
     await userEvent.type(reason, "Kurir kehilangan paket", { delay: 20 });
     await userEvent.click(screen.getByTestId("confirm-action"));
 

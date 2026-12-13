@@ -3,6 +3,7 @@ import { type LoaderFunctionArgs, redirect } from "react-router-dom";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { labelsPath } from "../../../features/restock/labelsPath";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockLabelsPage } from "../index";
@@ -94,9 +95,9 @@ export function printedLabels(): number {
   return document.querySelectorAll("[data-testid='labels-print-root'] .print-label").length;
 }
 
-// A controlled field drops characters at machine speed — type with a delay, then leave it.
+// A number box, a key at a time (typeNumber: zag's NumberInput writes each key back a frame later, and on a loaded PC a
+// typed 50 landed as "05" — clamped to the 10 mm floor, #418), then leave it.
 export async function typeMeasure(el: HTMLElement, value: string) {
-  await userEvent.clear(el);
-  await userEvent.type(el, value, { delay: 30 });
+  await typeNumber(el, value);
   await userEvent.tab();
 }

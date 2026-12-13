@@ -12,6 +12,7 @@ import {
   type ExpenseFixture,
 } from "../../../../.storybook/expenseFixtures";
 import { addExpensesForStory } from "../../../../.storybook/expenseStub";
+import { pickOption } from "../../../components/chrome/layerStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
@@ -97,7 +98,9 @@ export const RecordedByIsShown: Story = {
     await userEvent.click(await screen.findByTestId("expense-type-select"));
     const payroll = await screen.findByTestId("expense-type-select-basicSalary");
     await waitFor(() => expect(payroll).toBeVisible());
-    await userEvent.click(payroll);
+    // Picked once the type list takes a click (pickOption): until its layer arms it inherits the record dialog's
+    // `pointer-events: none`, and the amount is typed once the closed list has handed the focus back (#427).
+    await pickOption(screen.getByTestId("expense-type-select"), payroll);
     await userEvent.type(screen.getByTestId("expense-amount"), "1000000", { delay: 40 });
     await userEvent.click(screen.getByTestId("expense-paid-from"));
     const bca = await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`);

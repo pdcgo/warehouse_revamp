@@ -5,6 +5,7 @@ import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { BCA_OPERASIONAL, EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
 import { expenseScenario } from "../../../../.storybook/expenseStub";
+import { pickOption } from "../../../components/chrome/layerStory";
 import { MONTH, onTheKitsToday, withTypedExpenses } from "../../../features/expense/expenseTypesStoryKit";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
@@ -66,9 +67,12 @@ async function openPicker() {
   await waitFor(() => expect(screen.getByTestId("expense-type-select-electricity")).toBeVisible());
 }
 
+// A type is picked once the open list takes a click (pickOption): until the list's own layer arms it inherits the
+// record dialog's `pointer-events: none` — on EVERY opening of the list, a second pick in the same dialog too — and the
+// next field is typed into once the closed list has handed the focus back to its trigger (#427).
 async function pickType(key: string) {
   await openPicker();
-  await userEvent.click(screen.getByTestId(`expense-type-select-${key}`));
+  await pickOption(screen.getByTestId("expense-type-select"), screen.getByTestId(`expense-type-select-${key}`));
   await waitFor(() => expect(screen.getByTestId("expense-direction")).toBeInTheDocument());
 }
 
@@ -146,7 +150,7 @@ export const PickerInIndonesian: Story = {
       await expect(screen.getByTestId(`expense-type-select-${key}`)).toHaveTextContent(new RegExp(`^${words}$`));
     }
 
-    await userEvent.click(screen.getByTestId("expense-type-select-dailyWages"));
+    await pickOption(screen.getByTestId("expense-type-select"), screen.getByTestId("expense-type-select-dailyWages"));
     await waitFor(() => expect(screen.getByTestId("expense-type-select")).toHaveTextContent("Gaji › Upah harian · lembur"));
   },
 };

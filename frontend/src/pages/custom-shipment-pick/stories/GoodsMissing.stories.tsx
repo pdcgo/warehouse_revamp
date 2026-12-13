@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { PHONE, WAREHOUSE_META, clearToasts, typeInto, warehouseAt } from "../../../features/customShipment/storyKit";
 import { aSampleOverTwoRacks, goodsMissingSent, noteRowIds, seedGoodsMissing } from "../../../features/customShipment/goodsMissingStoryKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
@@ -44,7 +45,8 @@ async function openDialog(canvasElement: HTMLElement) {
   const canvas = await opened(canvasElement);
   await userEvent.click(await canvas.findByTestId("custom-shipment-goods-missing-open"));
   const dialog = await screen.findByTestId("custom-shipment-goods-missing-dialog");
-  await waitFor(() => expect(dialog).toBeVisible());
+  // Its focus trap moves the focus in a frame after it opens — a count typed before then went to its × (#425).
+  await layerHears(dialog);
   return { canvas, dialog: within(dialog) };
 }
 

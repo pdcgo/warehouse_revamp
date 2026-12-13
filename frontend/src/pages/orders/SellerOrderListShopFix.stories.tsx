@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { orderShopFixScenario } from "../../../.storybook/orderShopStub";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -339,6 +339,48 @@ export const OnePopoverAtATime: Story = {
     await openFix(canvasElement, 108n);
 
     await waitFor(() => expect(screen.queryByTestId("order-row-change-shop-popover-106")).not.toBeInTheDocument());
+    await expect(screen.getAllByTestId(/^order-row-change-shop-popover-/)).toHaveLength(1);
+  },
+};
+
+/**
+ * A click whose press and release both land before the next frame — a person's click on a loaded PC, its frames late:
+ * pointerdown, mousedown, pointerup, mouseup and click on `el`, at its centre, in one go.
+ */
+function clickWithinOneFrame(el: HTMLElement) {
+  const rect = el.getBoundingClientRect();
+  const at = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true };
+  fireEvent.pointerDown(el, { ...at, buttons: 1 });
+  fireEvent.mouseDown(el, { ...at, buttons: 1 });
+  fireEvent.pointerUp(el, at);
+  fireEvent.mouseUp(el, at);
+  fireEvent.click(el, at);
+}
+
+/**
+ * ONE POPOVER AT A TIME WHEN THE ⋯ IS PRESSED AND RELEASED WITHIN ONE FRAME — a person's click on a loaded PC, its next
+ * frame late (#419): 106's popover hears the press outside in the same frame as 108's menu asks to join zag's layer
+ * stack. The browser runs the microtasks after each frame callback, so the popover — closed through React — has left the
+ * stack before the menu joins it, and the menu stays open: its *Ubah Toko* opens 108's popover, and 106's is gone. (Were
+ * the popover still on the stack, zag would shut the menu above it as its child as it left — the story above went red 9
+ * of 9 that way under the batched late-frame probe, which ran a frame's callbacks without those microtasks.)
+ */
+export const OnePopoverAtATimeInOneFrame: Story = {
+  name: "One popover open at a time — the ⋯ clicked within one frame",
+  play: async ({ canvasElement }) => {
+    await openFix(canvasElement, 106n);
+    clickWithinOneFrame(screen.getByTestId("order-actions-108"));
+
+    const menu = await screen.findByTestId("order-menu-108", {}, { timeout: 3000 });
+    await waitFor(() => expect(screen.queryByTestId("order-row-change-shop-popover-106")).not.toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+    // Two frames and a task on, the menu is still open: the popover left the stack before the menu joined it.
+    await menuHearsOutside();
+    await expect(menu).toHaveAttribute("data-state", "open");
+
+    await pickRowMenuItem(menu, "order-changeShop-108");
+    const box = await screen.findByTestId("order-row-change-shop-popover-108", {}, { timeout: 3000 });
+    await waitFor(() => expect(box).toBeVisible(), { timeout: 5000 });
     await expect(screen.getAllByTestId(/^order-row-change-shop-popover-/)).toHaveLength(1);
   },
 };

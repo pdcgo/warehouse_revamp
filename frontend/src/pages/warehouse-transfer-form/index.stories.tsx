@@ -5,6 +5,7 @@ import { archiveAccountForStory } from "../../../.storybook/financialAccountStub
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { typeNumber } from "../../components/inputs/numberInputStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferFormPage } from "./index";
@@ -123,8 +124,9 @@ export const MoreThanAHoldsIsRefused: Story = {
     await pickBeras();
 
     const count = await canvas.findByTestId("transfer-form-count-74");
-    await userEvent.clear(count);
-    await userEvent.type(count, "30", { delay: 40 });
+    // A key at a time, the box settled after each: zag writes each key back a frame later — a 30 landing as "03" is no
+    // longer more than A holds (#418).
+    await typeNumber(count, "30");
 
     await waitFor(() => expect(canvas.getByTestId("transfer-form-missing")).toHaveTextContent(/stock/i));
     await expect(canvas.getByTestId("transfer-form-submit")).toBeDisabled();

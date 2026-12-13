@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { categoryService } from "../../../../.storybook/categoryStub";
 import { liveProducts } from "../../../../.storybook/productStub";
+import { layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture, retype } from "./kit";
 
 // PRODUCT FORM — Save: what it waits for, what it holds back, what it sends and where a create lands, the code the
@@ -18,15 +19,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Pick Rumah Tangga › Dapur. The form takes a LEAF only, so the parent drills instead of being picked. */
+/**
+ * Pick Rumah Tangga › Dapur. The form takes a LEAF only, so the parent drills instead of being picked. The picker is a
+ * popover: it moves the focus to its search a frame after it opens, and hands it back to its trigger a frame after the
+ * pick shuts it — the markup typed next lost its ".5" to those two moves (#425), so the pick waits for both.
+ */
 async function pickDapur(canvas: ReturnType<typeof within>) {
-  await userEvent.click(canvas.getByTestId("category-select"));
+  const trigger = canvas.getByTestId("category-select");
+  await userEvent.click(trigger);
   const parent = await canvas.findByTestId("category-node-Rumah Tangga");
-  await waitFor(() => expect(parent).toBeVisible());
+  await layerHears(parent);
   await userEvent.click(parent);
   const leaf = await canvas.findByTestId("category-node-Dapur");
-  await waitFor(() => expect(leaf).toBeVisible());
-  await userEvent.click(leaf);
+  await pickOption(trigger, leaf);
   await waitFor(() => expect(canvas.getByTestId("category-select")).toHaveTextContent("Rumah Tangga › Dapur"));
 }
 

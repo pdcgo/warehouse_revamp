@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,7 +19,8 @@ import {
 import { ArrowLeft, ArrowUpRight, PackageCheck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import type { ProductPlace } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import type { RestockRequest, RestockRequestItem } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
@@ -30,10 +31,9 @@ import { ReadyLine } from "../../components/feedback/ReadyLine";
 import type { ReadyLineItem } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
 import { cameFrom } from "../../lib/cameFrom";
-import { dateInputToUnix } from "../../lib/datetime";
+import { dateInputToUnix, todayWibDateInput } from "../../lib/datetime";
 import { useElementSize, useElementWidth } from "../../lib/useElementWidth";
 import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
-import { BoxStatCards } from "../../features/inventory/BoxStatCards";
 import { useTeamDetail } from "../../features/teams/queries";
 import { useProductsByIds } from "../../features/products/queries";
 import { useProductPlaces } from "../../features/inventory/queries";
@@ -44,10 +44,9 @@ import { restockLabel } from "../../features/restock/restockLabel";
 import { useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
-import { AcceptSummary } from "./components/AcceptSummary";
-import { ChargeSection } from "./components/ChargeSection";
 import { ConfirmSummary } from "./components/ConfirmSummary";
-import { LineCard } from "./components/LineCard";
+// The line cards, the stat cards, the summary and the charge — each memoised (#421, components/memoCards.ts).
+import { AcceptSummary, BoxStatCards, ChargeSection, LineCard } from "./components/memoCards";
 import { lineLayout } from "../../features/inventory/countedLineLayout";
 import { PcsMark } from "../../components/badges/PcsMark";
 import type { LineDraft, LineState } from "./draft";
@@ -68,6 +67,36 @@ function parseRequestId(raw: string | undefined): bigint {
 // signed for it can still be counted in.
 function acceptable(request: RestockRequest): boolean {
   return request.status === RestockRequestStatus.ONGOING || request.status === RestockRequestStatus.ARRIVED;
+}
+
+// A LINE NOBODY HAS TYPED INTO — ONE draft for every such line (#421), so an untouched line hands its memoised card the
+// same draft on every key and the card is skipped (components/memoCards.ts). Never changed in place: every update
+// makes a new draft (the page's `update`, PlacementPanel's), and lineState builds its rows anew.
+const UNTOUCHED: LineDraft = emptyLine();
+
+/** A line with no put-away suggestion — one array, so its card's `recommendations` stay the same from key to key. */
+const NO_PLACES: ProductPlace[] = [];
+
+interface WorkedLine {
+  item: RestockRequestItem;
+  draft: LineDraft;
+  landed: number;
+  st: LineState;
+}
+
+// THE LINE'S WORKED-OUT STATE, MADE AGAIN ONLY WHEN ITS ITEM, ITS DRAFT OR ITS LANDED PRICE CHANGED (#421) — so a key
+// in one line leaves every other line's `st` the very object it was, and their memoised cards are skipped. A cache of
+// a pure function (lineState) by the line: whatever a render left in it is right for any later render with the same
+// three.
+function workedOut(cache: Map<string, WorkedLine>, item: RestockRequestItem, draft: LineDraft, landed: number): LineState {
+  const id = item.id.toString();
+  const hit = cache.get(id);
+  if (hit && hit.item === item && hit.draft === draft && hit.landed === landed) return hit.st;
+
+  const st = lineState(item, draft, landed);
+  cache.set(id, { item, draft, landed, st });
+
+  return st;
 }
 
 // What still holds a line up — the FIRST of it, in the card's order: the count, then the put-away. The broken units hold
@@ -170,8 +199,12 @@ export function RestockAcceptPage() {
   }, [request]);
   // The kept slip is drawn from its signed link — the restock's door photos, read only when it keeps one.
   const doorPhotos = useRestockDoorPhotos({ teamId, request });
-  const shownChargePhoto =
-    chargePhoto && chargePhoto.file === null ? { ...chargePhoto, link: chargePhoto.link || doorPhotos.slip } : chargePhoto;
+  // Made again only when the slip or its link changes — the memoised charge section takes it (#421).
+  const shownChargePhoto = useMemo(
+    () =>
+      chargePhoto && chargePhoto.file === null ? { ...chargePhoto, link: chargePhoto.link || doorPhotos.slip } : chargePhoto,
+    [chargePhoto, doorPhotos.slip],
+  );
   const items = request?.items ?? [];
   const loading = query.isPending && teamId !== undefined && requestId !== 0n;
   const loadError = query.isError ? rpcError(query.error) : "";
@@ -184,14 +217,38 @@ export function RestockAcceptPage() {
   });
 
   const productIds = items.map((i) => i.productId);
-  // Where these products already sit, so a put-away joins the existing pile (#156). Help, never a gate.
-  const places = useProductPlaces({ warehouseId: teamId, productIds }).data ?? [];
+  // Where these products already sit, so a put-away joins the existing pile (#156). Help, never a gate. Real placements
+  // only — a pile with no placement is not somewhere to put things. Grouped once per answer, so each line's
+  // suggestions are the same array from key to key (#421).
+  const placesData = useProductPlaces({ warehouseId: teamId, productIds }).data;
+  const placesByProduct = useMemo(() => {
+    const out = new Map<string, ProductPlace[]>();
+    for (const p of placesData ?? []) {
+      if (p.rackId === 0n) continue;
+      const key = p.productId.toString();
+      out.set(key, [...(out.get(key) ?? []), p]);
+    }
+
+    return out;
+  }, [placesData]);
   // The cover pictures, in one batch — someone matching a box recognises the picture before the SKU.
   const products = useProductsByIds({ teamId, productIds }).data;
 
-  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? emptyLine();
-  const updater = (itemId: bigint) => (fn: (d: LineDraft) => LineDraft) =>
-    setDrafts((prev) => ({ ...prev, [itemId.toString()]: fn(prev[itemId.toString()] ?? emptyLine()) }));
+  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? UNTOUCHED;
+  // ONE `update` PER LINE, MADE ONCE (#421) — it only names its line and hands the change to `setDrafts`, which never
+  // changes, so the same function serves every render and a memoised card is never handed a new one.
+  const updaters = useRef(new Map<string, (fn: (d: LineDraft) => LineDraft) => void>());
+  const updater = (itemId: bigint) => {
+    const id = itemId.toString();
+    let update = updaters.current.get(id);
+    if (!update) {
+      update = (fn) => setDrafts((prev) => ({ ...prev, [id]: fn(prev[id] ?? emptyLine()) }));
+      updaters.current.set(id, update);
+    }
+
+    return update;
+  };
+  const worked = useRef(new Map<string, WorkedLine>());
 
   // On Tidak ada, there is no charge, whatever was typed before.
   const courierCharge = chargeAsked ? toRupiah(charge) : 0;
@@ -214,7 +271,7 @@ export function RestockAcceptPage() {
   const lines = items.map((item) => {
     const draft = draftOf(item.id);
     const landed = landedOf(item);
-    return { item, draft, landed, st: lineState(item, draft, landed) };
+    return { item, draft, landed, st: workedOut(worked.current, item, draft, landed) };
   });
 
   // WHAT TERIMA WAITS FOR, in the page's order — each unfinished line by its product, then the charge in the info
@@ -370,7 +427,10 @@ export function RestockAcceptPage() {
     </Stack>
   );
 
-  // EVERY LINE OF THE BOX — measured, so each card arranges its three parts by this column's width.
+  // EVERY LINE OF THE BOX — measured, so each card arranges its three parts by this column's width. `today` (Jakarta's)
+  // is read on every render: equal all day, so it re-renders no card — until the first render after midnight, when each
+  // card's expiry reads the new day (components/memoFields.ts).
+  const today = todayWibDateInput();
   const linesColumn = (
     <Stack ref={linesRef} gap="section" minW="0" data-testid="accept-lines">
       {lines.map(({ item, draft, st }) => {
@@ -385,10 +445,10 @@ export function RestockAcceptPage() {
             warehouseId={teamId ?? 0n}
             imageUrl={product?.defaultImageUrl}
             thumbnailUrl={product?.defaultImageThumbnailUrl}
-            // Real placements only — a pile with no placement is not somewhere to put things.
-            recommendations={places.filter((p) => p.productId === item.productId && p.rackId !== 0n)}
+            recommendations={placesByProduct.get(item.productId.toString()) ?? NO_PLACES}
             layout={layout}
             update={updater(item.id)}
+            today={today}
           />
         );
       })}

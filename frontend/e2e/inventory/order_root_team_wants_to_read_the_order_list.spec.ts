@@ -158,10 +158,12 @@ test("Orders: the filter bar narrows the table AND the counts together", async (
   await expect(page.getByTestId(/^order-row-/)).toHaveCount(2);
   await expect(page.getByTestId("order-summary-total")).toContainText("2 tx");
 
-  // The date window, driven by the shared Grafana-style picker. Everything here was placed today, so
-  // "Today" keeps both orders — which pins that the range is actually reaching the server.
+  // The date window, driven by the shared Grafana-style picker. Everything here was placed in the last few minutes, so
+  // "Last 7 days" keeps both orders — which pins that the range is actually reaching the server. Not "Today": the
+  // orders are placed in beforeAll, and a run crossing Jakarta's midnight between that and this step (full run
+  // 20261212-232902: placed 23:59:3x, this step at 00:00:1x WIB) rightly finds no order of today.
   await page.getByTestId("orders-date").click();
-  await page.getByTestId("orders-date-quick-1").click();
+  await page.getByTestId("orders-date-quick-7").click();
   await expect(page.getByTestId(/^order-row-/)).toHaveCount(2);
 
   await page.getByTestId("orders-filters-clear").click();

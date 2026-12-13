@@ -1310,6 +1310,7 @@ the stories too, so a story asserts on the same values the stub served.
 | Popovers/listboxes animate in | `await waitFor(() => expect(el).toBeVisible())` before clicking — until then `pointer-events: none` rejects the click |
 | Some pickers portal, some deliberately do not | `screen` for portalled (TeamSelect, RoleSelect); `within(canvasElement)` for the inline ones (RackSelect, ShopSelect, MarketplaceSelect, CategorySelect — they must work inside modal Dialogs) |
 | A controlled input needs real state | a story pinning `value` to a constant re-renders the field back after every keystroke, so typing tests nothing. `userEvent.type(el, "…", { delay: 40 })` too — at machine speed a controlled input drops characters |
+| A number box takes 2+ digits (QuantityInput, MeasureInput — zag's NumberInput) | a delay is not enough: the box writes each key back a frame later and puts the caret back, so on a loaded PC a later digit lands first ("57" for 75). Type it with `typeNumber(box, "75")` from [`numberInputStory.ts`](frontend/src/components/inputs/numberInputStory.ts) — a key at a time, the box settled after each (#410, #418) — and read a box a page reset with `waitFor`, not a one-shot `expect` |
 | Module-level caches survive between stories | the color-mode/token storage are reset in `preview.tsx`'s `beforeEach`; server data needs no reset — every story gets a fresh QueryClient (the courier catalogue is a query since #121) |
 
 [frontend/src/theme.ts](frontend/src/theme.ts) is the **only** place density, spacing and colour

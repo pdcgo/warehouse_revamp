@@ -3490,9 +3490,9 @@
   },
   "restock-accept": {
     "screen": "restock-accept",
-    "date": "2026-12-11",
+    "date": "2026-12-12",
     "role": "wh_owner",
-    "url": "http://localhost:5251/inbound/restock/32/accept",
+    "url": "http://localhost:5251/inventories/restock/31/accept",
     "requests_shell": 4,
     "requests_screen": 10,
     "by_method": {
@@ -3512,7 +3512,7 @@
     "chain_depth": 2,
     "chain": [
       "RestockRequestService/RestockRequestDetail",
-      "UserService/UserByIDs"
+      "ProductService/ProductByIds"
     ],
     "chains": [
       [
@@ -3553,7 +3553,8 @@
       2,
       2
     ],
-    "slow_reruns": 1,
+    "slow_reruns": 10,
+    "links_dropped": 68,
     "waves": {
       "InventoryService/ProductPlaces": [
         2
@@ -3593,17 +3594,209 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 1017,
-      "min": 852.7,
-      "max": 1061.4,
+      "median": 1482.8,
+      "min": 1459.4,
+      "max": 1509.4,
       "n": 5
     },
-    "cold_usable_ms": 1612.6,
+    "cold_usable_ms": 2095.9,
     "cold_requests": 14,
     "cold_preflights": 14,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
+    "typing": [
+      {
+        "field": "line count",
+        "testid": "accept-received-{product}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 835,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 835,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 835,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "RestockAcceptPage",
+            "starts": 9,
+            "renders": 7515
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1881
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 855
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 405
+          },
+          {
+            "name": "Text",
+            "renders": 342
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 342
+          },
+          {
+            "name": "Button",
+            "renders": 198
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 198
+          },
+          {
+            "name": "Flex",
+            "renders": 180
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 198
+          },
+          {
+            "name": "SummaryCard",
+            "renders": 45
+          },
+          {
+            "name": "Group",
+            "renders": 27
+          },
+          {
+            "name": "Outcome",
+            "renders": 27
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 27
+          },
+          {
+            "name": "PcsMark",
+            "renders": 18
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 9
+          },
+          {
+            "name": "BoxStatCards",
+            "renders": 9
+          }
+        ]
+      },
+      {
+        "field": "line note",
+        "testid": "accept-missing-note-{product}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 803,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 803,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 803,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "RestockAcceptPage",
+            "starts": 10,
+            "renders": 8030
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1940
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 1030
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 410
+          },
+          {
+            "name": "Text",
+            "renders": 270
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 270
+          },
+          {
+            "name": "Button",
+            "renders": 220
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 220
+          },
+          {
+            "name": "SelectItem",
+            "renders": 200
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 220
+          },
+          {
+            "name": "Group",
+            "renders": 30
+          },
+          {
+            "name": "Outcome",
+            "renders": 30
+          },
+          {
+            "name": "PcsMark",
+            "renders": 30
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 30
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 10
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 10
+          },
+          {
+            "name": "PlacementPanel",
+            "renders": 10
+          }
+        ]
+      }
+    ],
     "noisy": false,
     "history": [
       {
@@ -3642,6 +3835,16 @@
         "usable_ms": 1017,
         "after_save": -1,
         "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-12",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1482.8,
+        "after_save": -1,
+        "typing": "line count 1 · line note 1",
+        "change": "usable 1017 ms→1483 ms; typing first measured (P2)"
       }
     ]
   },

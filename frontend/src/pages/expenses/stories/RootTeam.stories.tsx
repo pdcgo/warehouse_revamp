@@ -6,6 +6,7 @@ import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { CURRENT_MONTH, type ExpenseFixture, FIRST_NEW_EXPENSE_ID } from "../../../../.storybook/expenseFixtures";
 import { addExpensesForStory, expenseScenario } from "../../../../.storybook/expenseStub";
 import { openAccountForStory } from "../../../../.storybook/financialAccountStub";
+import { pickOption } from "../../../components/chrome/layerStory";
 import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import {
@@ -155,7 +156,9 @@ export const RecordOffersNoIklan: Story = {
       );
     await expect(items(ExpenseKind.OTHER)).toEqual(["outsideDebtPaid", "outsideReceivableReceived", "otherOut", "otherIn"]);
 
-    await userEvent.click(screen.getByTestId("expense-type-select-rent"));
+    // Picked once the type list takes a click (pickOption): until its layer arms it inherits the record dialog's
+    // `pointer-events: none` (#422).
+    await pickOption(screen.getByTestId("expense-type-select"), screen.getByTestId("expense-type-select-rent"));
     await waitFor(() => expect(screen.getByTestId("expense-direction")).toBeInTheDocument());
     await expect(screen.queryByTestId("expense-shop-field")).toBeNull();
 

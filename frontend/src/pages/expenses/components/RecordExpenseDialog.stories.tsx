@@ -8,6 +8,7 @@ import { BCA_OPERASIONAL, CURRENT_MONTH, EXPENSE_TEAM, SHOPEEPAY_MELATI } from "
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { archiveAccountForStory, noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { shops } from "../../../../.storybook/fixtures";
+import { pickOption } from "../../../components/chrome/layerStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { todayWibDateInput } from "../../../lib/datetime";
@@ -105,12 +106,16 @@ async function open(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** Pick Paid from — one of the team's active accounts, in the restock form's picker. */
+/**
+ * Pick Paid from — one of the team's active accounts, in the restock form's picker. Picked once the list takes a click,
+ * and the note is typed once the closed list has handed the focus back to its trigger (pickOption) — before that frame
+ * the keys go to the trigger: the note sent as "T" for "Tokopedia ads — week 2" (#427).
+ */
 async function pickAccount(accountId: bigint) {
   await userEvent.click(screen.getByTestId("expense-paid-from"));
   const option = await screen.findByTestId(`expense-paid-from-option-${accountId}`);
   await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await pickOption(screen.getByTestId("expense-paid-from"), option);
 }
 
 /** Pick a shop — offered on Ads only. */
@@ -130,11 +135,14 @@ const TYPE_OF_KIND: Partial<Record<ExpenseKind, string>> = {
   [ExpenseKind.OTHER]: "otherOut",
 };
 
+// Picked once the type list takes a click (pickOption): until the list's own layer arms it inherits the dialog's
+// `pointer-events: none` — on every opening of the list — and the amount is typed once the closed list has handed the
+// focus back to its trigger (#427).
 async function pickKind(kind: ExpenseKind) {
   await userEvent.click(screen.getByTestId("expense-type-select"));
   const option = await screen.findByTestId(`expense-type-select-${TYPE_OF_KIND[kind]}`);
   await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await pickOption(screen.getByTestId("expense-type-select"), option);
 }
 
 // Opened: the date is today's (the day it belongs to, chosen), the kind is NOT pre-picked — filing rent as ads for

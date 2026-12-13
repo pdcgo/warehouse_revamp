@@ -1,6 +1,7 @@
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
+import { comboboxPickSettled, pickOption } from "../../components/chrome/layerStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { customShipmentScenario } from "../../../.storybook/customShipmentScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -86,7 +87,11 @@ export async function pickTeamIn(field: HTMLElement, teamCode: string) {
 
   await userEvent.click(input);
   await waitFor(() => expect(option).toBeVisible());
+  const list = document.getElementById(input.getAttribute("aria-controls") ?? "") ?? input;
   await userEvent.click(option!);
+  // A combobox puts the focus back in its input a frame after the pick: a picker opened before then lost its focus
+  // hand-back to it, and the count typed next went into the warehouse box (#425).
+  await comboboxPickSettled(list);
 }
 
 /** ShipmentChannelSelect portals — its options are on `screen`. */
@@ -94,15 +99,20 @@ export async function pickCourier(canvasElement: HTMLElement, code: string) {
   await userEvent.click(within(within(canvasElement).getByTestId("shipment-channel-select")).getByRole("combobox"));
   const option = await screen.findByTestId(`shipment-channel-option-${code}`, {}, { timeout: 4000 });
   await waitFor(() => expect(option).toBeVisible());
+  const list = option.closest<HTMLElement>('[data-part="content"]') ?? option;
   await userEvent.click(option);
+  // The courier box is a combobox: it puts the focus back in its input a frame after the pick — a field typed into
+  // before then (the form's note) loses its keys to it (#425).
+  await comboboxPickSettled(list);
 }
 
 /** A FinancialAccountSelect by its test id — its options carry `<testId>-option-<id>`. */
 export async function pickAccount(testId: string, accountId: bigint) {
-  await userEvent.click(await screen.findByTestId(testId));
+  const trigger = await screen.findByTestId(testId);
+  await userEvent.click(trigger);
   const option = await screen.findByTestId(`${testId}-option-${accountId}`, {}, { timeout: 4000 });
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  // The closed list hands the focus back to its trigger a frame later — the cost typed next lost its zeros to it (#425).
+  await pickOption(trigger, option);
 }
 
 /**

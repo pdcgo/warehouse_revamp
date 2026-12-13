@@ -5,6 +5,7 @@ import { routedPage } from "../../../../.storybook/pageStory";
 import { CURRENT_MONTH, type ExpenseFixture } from "../../../../.storybook/expenseFixtures";
 import { addExpensesForStory, expenseByForStory, expenseScenario } from "../../../../.storybook/expenseStub";
 import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
+import { comboboxListTakesAClick, comboboxPickSettled, pickOption } from "../../../components/chrome/layerStory";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import {
@@ -87,6 +88,15 @@ async function openRecord(canvasElement: HTMLElement) {
   await waitFor(() => expect(screen.getByTestId("expense-type-select-rent")).toBeVisible());
 }
 
+/**
+ * Picks a type from the record dialog's open type list once the list takes a click (pickOption): until its layer arms
+ * it inherits the dialog's `pointer-events: none`, and the amount is typed once the closed list has handed the focus
+ * back to its trigger (#427).
+ */
+async function pickType(testId: string) {
+  await pickOption(screen.getByTestId("expense-type-select"), await screen.findByTestId(testId));
+}
+
 async function choose(testId: string) {
   const option = await screen.findByTestId(testId);
   await waitFor(() => expect(option).toBeVisible());
@@ -133,12 +143,19 @@ export const ASellingTeamPicked: Story = {
     await expect(canvas.getAllByText("Toko Melati").length).toBeGreaterThan(1);
 
     await openRecord(canvasElement);
-    await choose("expense-type-select-adsMarketplace");
+    await pickType("expense-type-select-adsMarketplace");
     const shop = await screen.findByTestId("expense-shop-field");
     await userEvent.click(within(shop).getByRole("combobox"));
     await waitFor(() => expect(within(shop).getByTestId("shop-select-option-21")).toBeVisible(), { timeout: 5000 });
-    await expect(within(shop).getByTestId("shop-select-option-21")).toHaveTextContent("Melati Official");
-    await userEvent.click(within(shop).getByTestId("shop-select-option-21"));
+    const melati = within(shop).getByTestId("shop-select-option-21");
+    await expect(melati).toHaveTextContent("Melati Official");
+    // The amount is typed once the shop pick has settled (comboboxPickSettled): the shop box takes the focus back a
+    // frame after the pick, and keys typed before that frame land in it — "Melati Official250000", the amount empty and
+    // Save off (#427).
+    const shops = melati.closest<HTMLElement>('[data-scope="combobox"][data-part="content"]')!;
+    await comboboxListTakesAClick(shops);
+    await userEvent.click(melati);
+    await comboboxPickSettled(shops);
 
     await save("250000", BCA_OPERASIONAL);
 
@@ -165,7 +182,7 @@ export const AWarehousePicked: Story = {
 
     await openRecord(canvasElement);
     await expect(screen.queryByTestId("expense-type-select-adsMarketplace")).toBeNull();
-    await choose("expense-type-select-electricity");
+    await pickType("expense-type-select-electricity");
     await save("450000", KAS_GUDANG);
 
     await expect(expenseScenario.lastCreate?.teamId).toBe(GUDANG_PUSAT);
@@ -199,7 +216,7 @@ export const TheAccountsLinkKeepsThePick: Story = {
     await rowOf(canvasElement, 501n);
 
     await openRecord(canvasElement);
-    await choose("expense-type-select-rent");
+    await pickType("expense-type-select-rent");
     const link = await screen.findByTestId("expense-open-accounts", {}, { timeout: 5000 });
     await expect(link.closest("a") ?? link).toHaveAttribute("href", "/financial-accounts?team=12");
   },
@@ -215,7 +232,7 @@ export const TheAdministrator: Story = {
     await actingAs(canvasElement, "System Administrator");
 
     await openRecord(canvasElement);
-    await choose("expense-type-select-electricity");
+    await pickType("expense-type-select-electricity");
     await save("120000", KAS_GUDANG);
 
     await expect(expenseScenario.lastCreate?.teamId).toBe(GUDANG_PUSAT);

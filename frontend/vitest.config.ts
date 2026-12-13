@@ -69,8 +69,8 @@ export default defineConfig({
     // setup file under `.storybook/`: a comment naming it there is enough to switch the provisioning off.
     //
     // The two setup files, each a file hook that does nothing for any other story file (why, in each file): the print
-    // page's story files import pdf.js and start its worker before their first story's clock starts (#400); the order
-    // list's story files draw their page once before it (#404).
+    // page's story files import pdf.js, start its worker and read their label files before their first story's clock
+    // starts (#400, #426); the order list's and the order form's story files draw their page once before it (#404/#424).
     setupFiles: ["./.storybook/warmPdfjs.ts", "./.storybook/warmPage.ts"],
     browser: {
       enabled: true,

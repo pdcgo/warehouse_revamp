@@ -2,8 +2,8 @@ import { composeStory } from "storybook/preview-api";
 import { beforeAll } from "vitest";
 import { page } from "vitest/browser";
 
-// THE ORDER LIST'S STORY FILES DRAW THEIR PAGE ONCE BEFORE THEIR FIRST STORY'S CLOCK STARTS (#404) — a setup file of the
-// story run (vitest.config.ts), doing nothing for any other story file.
+// THE ORDER LIST'S AND THE ORDER FORM'S STORY FILES DRAW THEIR PAGE ONCE BEFORE THEIR FIRST STORY'S CLOCK STARTS (#404,
+// #424) — a setup file of the story run (vitest.config.ts), doing nothing for any other story file.
 //
 // WHY. Every story file runs in a new iframe, so its FIRST story draws the page for the first time in that iframe: the
 // style engine works out every style the page uses (Chakra's style props merged, sorted and hashed — later draws find
@@ -11,15 +11,32 @@ import { page } from "vitest/browser";
 // profiler): `Default`, a story with no play, took ~770 ms alone and ~340 ms once the page had been drawn before it —
 // the difference all first-draw work in the story's own frame, no file fetched, nothing awaited. On a busy PC that work
 // stretches with the load: `Default` took a median 2.0 s, 7.7 s at the 90th percentile and five times ran past the 15 s
-// every story gets (the load loops of #399/#400, 92 runs), never by a fault of its own.
+// every story gets (the load loops of #399/#400, 92 runs), never by a fault of its own. The order form's files (#424)
+// are the same shape, bigger: their first stories fill a whole order, and the form's first draw in the iframe, its
+// stubbed reads answered, sat in them — alone, FormLock's *Locked while waiting* took a median 7.6 s against its file's
+// second story's 4.1 s, and under load it once ran past the 15 s, on a load loop's cold first run (15.06 s, 8.5–9.8 s
+// in its other 19 runs — #411).
 //
 // WHAT. Once per file listed below, before its first story, the file's page is drawn as its meta draws it (its own
-// providers, team and stubs) at the 1200×900 the story run gives a story with no viewport — the size of every first story
-// these files have — then taken off the document; the first story's own start unmounts it, as every story unmounts the
-// one before. Measured on the load loop (#404: the 7 order-list story files beside 4 heavy story files, 6 workers, 16
-// busy cores): with it, 20 runs of 20 green, `Default` a median 1.0 s and at most 1.7 s, every first story of the 7
-// files at most 2.9 s; without it (8 runs interleaved with those), `Default` a median 2.2 s and up to 6.0 s, and a first
-// story up to 14.5 s.
+// providers, team and stubs) at the 1200×900 the story run gives a story with no viewport — the size of every first
+// story these files have — and left until it has stopped changing (its stubbed reads answered and drawn: nothing in it
+// changed for QUIET_MS, or SETTLE_LIMIT passed), then taken off the document; the first story's own start unmounts it,
+// as every story unmounts the one before. Measured on the load loop (#404: the 7 order-list story files beside 4 heavy
+// story files, 6 workers, 16 busy cores): with it, 20 runs of 20 green, `Default` a median 1.0 s and at most 1.7 s,
+// every first story of the 7 files at most 2.9 s; without it (8 runs interleaved with those), `Default` a median 2.2 s
+// and up to 6.0 s, and a first story up to 14.5 s.
+//
+// The wait for the page to stop changing is the order form's (#424). Taken off the document as soon as it was drawn, as
+// the order list's first was, the form left its first stories their time (alone, FormLock's first a median 7.6 s, as
+// with no warm-up); left until it stops changing, 5.2 s, and the 19 files' first stories 43 s → 29 s together. On the
+// load loop (#411's, Renders added: 10 order-form story files beside 5 heavy story files, 6 workers, 8 busy cores; the
+// first two rounds cold — the story run's deps cache moved aside): with it, 20 runs of 20 green, the 10 files' first
+// stories a median 3.1 s and at most 8.4 s (FormLock's, on a cold run); in the 6 rounds run beside the base, their
+// first stories a median 3.3 s and at most 8.4 s against 3.8 s and 9.6 s (FormLock's first 8.1 s against 9.0 s), the
+// order list's `Default` unchanged at 1.2 s, and the run no longer for it (154 s either side; the form's files, warm-up
+// included, 243 s against 250 s). The warm-up itself takes ~1 s a file alone. With it, a first story finds the form
+// drawn as its file's later stories do: alone, its Create button there in 0.26–0.66 s, as theirs, against 0.5–1.5 s
+// without it.
 //
 // It is a FILE hook (`beforeAll`), not a Storybook loader: a loader runs inside each story's test, on the story's clock.
 // The page is drawn from a second copy of the story file (a plain import, not the test run's own), which registers no
@@ -28,8 +45,11 @@ import { page } from "vitest/browser";
 // WARM_UP_LIMIT is left to end off the document while the stories start. ⚠ Never name the addon's project-annotations
 // call in this file — the addon reads every setup file under .storybook/ for it (vitest.config.ts).
 
-/** The story files whose first story drew the page near the 15 s cap — the order list's. */
-const DRAWS_ITS_PAGE_FIRST = import.meta.glob("../src/pages/orders/SellerOrderList*.stories.tsx");
+/** The story files whose first story drew the page near the 15 s cap — the order list's (#404), the order form's. */
+const DRAWS_ITS_PAGE_FIRST = import.meta.glob([
+  "../src/pages/orders/SellerOrderList*.stories.tsx",
+  "../src/pages/order-create/**/*.stories.tsx",
+]);
 
 // addon-vitest's size for a story with no `viewport` (its DEFAULT_VIEWPORT_DIMENSIONS): the first story of every file
 // above. Set before the draw — the iframe starts at vitest's own phone-wide default, where the page draws its phone
@@ -42,6 +62,29 @@ const WARM_UP_LIMIT = 45_000;
 
 type StoryFile = { default: Parameters<typeof composeStory>[1] };
 
+/** Until nothing in `element` has changed for QUIET_MS (its stubbed reads answered and drawn), or SETTLE_LIMIT. */
+const QUIET_MS = 150;
+const SETTLE_LIMIT = 5_000;
+
+function stopsChanging(element: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    let quiet: ReturnType<typeof setTimeout>;
+    const done = () => {
+      observer.disconnect();
+      clearTimeout(quiet);
+      clearTimeout(limit);
+      resolve();
+    };
+    const observer = new MutationObserver(() => {
+      clearTimeout(quiet);
+      quiet = setTimeout(done, QUIET_MS);
+    });
+    observer.observe(element, { childList: true, subtree: true, attributes: true, characterData: true });
+    quiet = setTimeout(done, QUIET_MS);
+    const limit = setTimeout(done, SETTLE_LIMIT);
+  });
+}
+
 async function drawThePage(load: () => Promise<unknown>, canvasElement: HTMLElement): Promise<void> {
   try {
     const file = (await load()) as StoryFile;
@@ -50,6 +93,7 @@ async function drawThePage(load: () => Promise<unknown>, canvasElement: HTMLElem
     const warm = composeStory({}, file.default, undefined, projectAnnotations, "WarmUp");
     await page.viewport(STORY_WIDTH, STORY_HEIGHT);
     await warm.run({ canvasElement });
+    await stopsChanging(canvasElement);
   } catch {
     // The first story draws through the same modules: it meets the fault and says what it is.
   }

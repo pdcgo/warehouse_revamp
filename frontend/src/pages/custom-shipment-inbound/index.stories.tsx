@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { layerHears } from "../../components/chrome/layerStory";
 import { DESKTOP, PHONE, SELLING_META, WAREHOUSE_META, resolutionCalls, sellingAt, typeInto, warehouseAt } from "../../features/restockResolution/storyKit";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 
@@ -33,6 +34,17 @@ async function page(canvasElement: HTMLElement) {
 }
 
 /**
+ * An act's confirm, once it hears what comes next (`layerHears`). Its focus trap moves the focus to its × a frame after
+ * it opens: a box typed into before then loses its later keys to the × — the resi saved as "JNE", the price as Rp 12 —
+ * and a space presses it, closing the dialog unsaved (#422).
+ */
+async function confirmOpened() {
+  const confirm = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
+  await layerHears(confirm);
+  return within(confirm);
+}
+
+/**
  * THE SELLER'S VIEW — #901 on its way: from the supplier to Gudang Pusat for restock #503, its line priced, its acts. The
  * browser tab names the parcel by its number, never a recipient (the-browser-tab-names-the-page-and-its-record).
  */
@@ -60,7 +72,7 @@ export const EditTheResi: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-edit-resi-901"));
-    const dialog = within(await screen.findByRole("alertdialog", {}, { timeout: 3000 }));
+    const dialog = await confirmOpened();
     await typeInto(dialog.getByTestId("inbound-resi-input"), "JNE0000111122");
     await userEvent.click(dialog.getByTestId("confirm-action"));
     await waitFor(() => expect(canvas.getByTestId("inbound-resi")).toHaveTextContent("JNE0000111122"));
@@ -75,7 +87,7 @@ export const EditThePrices: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-edit-prices-901"));
-    const dialog = within(await screen.findByRole("alertdialog", {}, { timeout: 3000 }));
+    const dialog = await confirmOpened();
     await expect(dialog.getByTestId("inbound-price-74")).toHaveValue("65.000");
     await typeInto(dialog.getByTestId("inbound-price-74"), "60000");
     await userEvent.click(dialog.getByTestId("confirm-action"));
@@ -91,7 +103,7 @@ export const MarkItLost: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-mark-lost-901"));
-    const dialog = within(await screen.findByRole("alertdialog", {}, { timeout: 3000 }));
+    const dialog = await confirmOpened();
     await typeInto(dialog.getByTestId("inbound-lost-reason"), "Kurir tidak bisa melacak paket");
     await userEvent.click(dialog.getByTestId("confirm-action"));
     await waitFor(() => expect(canvas.getByTestId("inbound-status-lost")).toBeVisible());
@@ -149,7 +161,7 @@ export const AChargeWithNoNote: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
     await userEvent.click(await canvas.findByTestId("inbound-action-sign-901"));
-    const dialog = within(await screen.findByRole("alertdialog", {}, { timeout: 3000 }));
+    const dialog = await confirmOpened();
     await userEvent.click(dialog.getByTestId("inbound-sign-courier-asked-yes"));
     await typeInto(await dialog.findByTestId("inbound-sign-courier-charge"), "5000");
     await waitFor(() => expect(dialog.getByTestId("confirm-action")).toBeEnabled());

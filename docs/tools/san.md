@@ -2046,7 +2046,9 @@ longest); the ten 6 min; all 50 about 23 min counts only. A run with 5 warm load
 ### Typing — re-renders per keystroke
 
 The scoping's P2 (backlog #125): what React draws while a person types into the forms — order-create, the restock
-form, product-edit (`Typing` in `tools/san/audit_frontend_screens.go`). Each field is typed **twice**
+form, product-edit, and since #421 Terima (`restock-accept`: a line's count and its missing units' note, on the
+seed's 8-line open restock) (`Typing` in `tools/san/audit_frontend_screens.go` and `audit_frontend_screens_daily.go`).
+Each field is typed **twice**
 (`auditTypingPasses`), each time on a **fresh load** in a browser context of its own: the render hook below walks the
 whole tree on every commit, so it never runs where loads are timed. A field's `setup` steps run first (the quantity
 needs a product picked); then it is clicked, emptied, and its ten keys (`auditTextKeys` — `audit text`; a quantity's
