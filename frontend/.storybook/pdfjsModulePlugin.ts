@@ -1,49 +1,60 @@
+import { isAbsolute, posix } from "node:path";
+
 import type { Plugin } from "vite";
 
-// The story run serves pdf.js's OWN MODULE — the dependency pre-bundled from `pdfjs-dist` — without the 4.35 MB
-// source map Vitest's browser server would inline into it (#439).
+// The story run TRANSFORMS pdf.js's own module — the dependency pre-bundled from `pdfjs-dist` — as soon as its server
+// listens, before any print story file asks for it (#440).
 //
-// WHY. pdf.js's module has dynamic imports, so Vitest's browser plugin `vitest:browser:esm-injector` rewrites them
-// (`import(…)` -> `__vitest_browser_runner__.wrapDynamicImport(() => import(…))`) and hands back a map of its edit: a
-// segment at every word boundary of the 1 MB module (431,000) and the whole module again as its source. That map
-// points the served code at the pre-bundled file itself — not at pdf.js's sources, which the file's own
-// `pdfjs-dist.js.map` names — and Vite re-encodes it as base64 into every answer: 1,039,216 bytes on disk, 5,394,179
-// on the wire, in each tab of a run (the print page's worker waits on this module, .storybook/pdfWorkerPlugin.ts).
-// Measured with #426's timeline probe, the map kept (this plugin a same-named no-op) and dropped, interleaved run by
-// run — the 8 print files beside 5 heavy story files, 6 workers, 8 busy cores, 10 runs each: the module's download
-// (first byte to last) p50 71 -> 6 ms, max 1.18 -> 0.27 s; a tab's answer once the module was transformed, p50 43 ->
-// 6 ms; the worker's cold start p50 0.30 -> 0.24 s.
+// WHY. The server transforms a module once a run, at its first request, and every tab asking meanwhile waits on that
+// transform. pdf.js's is 1 MB with dynamic imports, which Vitest's injector parses and maps
+// (.storybook/depsMapPlugin.ts): 0.4-1.0 s on a quiet machine, seconds under load — and the print page's worker
+// (.storybook/pdfWorkerPlugin.ts) starts only after it, so in #434's and #439's slowest print-file runs the worker's
+// cold start WAS that first answer.
 //
-// NOT the tail: the run's FIRST answer waits on the server's one transform of the module (0.4-1.0 s on a quiet
-// machine, the injector's parse and map about half of it), up to 6.8 s (map kept) and 8.9 s (dropped) under that
-// load — this plugin leaves that transform as it is.
+// Measured with #426's timeline probe and a server probe — this plugin as a same-named no-op vs on, interleaved run by
+// run; the 8 print files beside 5 heavy story files, 6 workers, 8 busy cores, 10 runs each: the module transformed
+// 1.4 s (p50; max 2.9 s) after the server listened and always 6.8 s or more before the run's first request for it
+// (no-op: done 1.3 s p50, up to 3.4 s, AFTER that request); its first byte, server answers, p90 1,282 -> 85 ms, max
+// 3.8 -> 0.8 s; the worker's cold start p90 1.16 -> 0.73 s; the print warm-up (.storybook/warmPdfjs.ts) p90
+// 1.39 -> 1.12 s. Not the max: the slowest cold start stayed ~4.5 s, with pdf.js's module already in the tab — a loaded
+// machine, not this module.
 //
-// WHAT. For that one module, the last transform says "no map" (`{ mappings: "" }`, Rollup's word for it), so Vite
-// sends the code alone. The code is unchanged — the dynamic imports stay wrapped, the file's own `sourceMappingURL`
-// comment stays (a browser's devtools follow it to pdf.js's real sources). A stack frame inside pdf.js reads as a
-// position in the pre-bundled file, as it did through the dropped map. Every other module keeps its map.
+// WHAT. Once the server listens (the dependency optimizer has read its cache by then), the module's URL as a page
+// imports it — `/<path under the root>?v=<browser hash>`, or `/@fs/<file>` outside it — goes to Vite's own warm-up
+// (`warmupRequest`): the transform runs in the background, and every tab's request gets its result (or joins it while
+// it runs). Not Vite's `server.warmup`: it takes FILES and requests them without the `?v=` — a module of its own, never
+// the one a page imports. Nothing when the dependency cache is cold (the first run after a dependency change): that
+// run's first request transforms it, as before. A warm-up that fails is Vite's to log; the page's request meets the
+// same fault and its story says so.
 //
 // ONLY the story run: vitest.config.ts lists it. Storybook's own server (.storybook/main.ts) and the app's
 // (vite.config.ts) never load it, and a build never runs it — the app's build is unchanged, file for file.
 //
 // The name stays when a measuring config switches it off: Vite's dependency hash reads the plugin names, so a config
 // without it re-optimises every dependency.
-const PDFJS_MODULE = /(?:^|\/)pdfjs-dist\.js$/;
+const PDFJS_DEP = "pdfjs-dist";
 
-export function servePdfjsWithoutInlineMap(): Plugin {
+export function warmPdfjsModule(): Plugin {
   return {
-    name: "warehouse:pdfjs-without-inline-map",
+    name: "warehouse:warm-pdfjs-module",
     apply: "serve",
-    transform: {
-      // After every other transform (the injector's included), so no later map is combined back on.
-      order: "post",
-      handler(code, id) {
-        const optimizer = this.environment.mode === "dev" ? this.environment.depsOptimizer : undefined;
-        if (optimizer === undefined || !optimizer.isOptimizedDepFile(id)) return null;
-        if (!PDFJS_MODULE.test(id.replace(/[?#].*$/, ""))) return null;
+    configureServer(server) {
+      server.httpServer?.once("listening", () => {
+        const environment = server.environments.client;
+        const dep = environment.depsOptimizer?.metadata.optimized[PDFJS_DEP];
+        if (dep === undefined || dep.browserHash === undefined) return;
 
-        return { code, map: { mappings: "" } };
-      },
+        void environment.warmupRequest(depUrl(server.config.root, dep.file, dep.browserHash));
+      });
     },
   };
+}
+
+// depUrl is the URL a page imports a pre-bundled dependency by, as Vite's import analysis writes it: the file's path
+// under the root (or `/@fs/<file>` outside it) with the dependency's browser hash.
+function depUrl(root: string, file: string, browserHash: string): string {
+  const rel = posix.relative(root, file);
+  const path = rel.startsWith("../") || isAbsolute(rel) ? `/@fs/${file}` : `/${rel}`;
+
+  return `${path}?v=${browserHash}`;
 }

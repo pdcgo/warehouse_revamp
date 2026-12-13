@@ -6,6 +6,7 @@ import { noAccountForStory, unlinkShopForStory } from "../../../.storybook/finan
 import { callsOf } from "../../../.storybook/holdRpc";
 import { financialAccountClient } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
+import { toastSays } from "../../components/feedback/toastStory";
 import { ShopAccountDialog } from "./ShopAccountDialog";
 
 // THE AKUN TOKO DIALOG (the-withdrawal-account-is-set-from-the-shop-side) — the shop side's door to
@@ -97,7 +98,7 @@ export const AFirstLink: Story = {
     await waitFor(() => expect(screen.getByTestId("dialog-gone")).toBeInTheDocument(), { timeout: 5000 });
     await expect(callsOf(financialAccountClient.financialAccountShopSet)).toHaveLength(1);
     await expect(callsOf(financialAccountClient.financialAccountShopSet)[0]![0]).toMatchObject({ teamId: 12n, shopId: 22n, accountId: 1301n });
-    await waitFor(() => expect(screen.getByText("Melati Store withdraws into BCA Operasional now")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Melati Store withdraws into BCA Operasional now");
   },
 };
 
@@ -116,7 +117,7 @@ export const AMoveOffTheOldAccount: Story = {
 
     await waitFor(() => expect(d.getByTestId("shop-account-save")).toBeEnabled());
     await userEvent.click(d.getByTestId("shop-account-save"));
-    await waitFor(() => expect(screen.getByText("Melati Official withdraws into BCA Gaji now")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Melati Official withdraws into BCA Gaji now");
     await expect(screen.getByTestId("dialog-gone")).toBeInTheDocument();
   },
 };

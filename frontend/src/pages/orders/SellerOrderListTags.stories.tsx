@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../.storybook/orderTagScenario";
 import { orderExportScenario, withOrderStatus } from "../../../.storybook/sessionScenario";
+import { toastSays } from "../../components/feedback/toastStory";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrdersPage } from "./index";
 
@@ -288,7 +289,7 @@ export const TheStatisticsAndEksporFollowTheTags: Story = {
     await waitFor(() => expect(orderTagScenario.statTagIds).toEqual([TAG.vip]));
 
     await userEvent.click(canvas.getByTestId("orders-export"));
-    await expect(await screen.findByText("Export ready — the file is downloading")).toBeInTheDocument();
+    await toastSays("Export ready — the file is downloading");
     await expect(orderExportScenario.last?.rows).toBe(2);
   },
 };

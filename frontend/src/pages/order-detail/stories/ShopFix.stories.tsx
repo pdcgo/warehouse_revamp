@@ -9,6 +9,7 @@ import { addShopForStory, setShopWriter } from "../../../../.storybook/shopStub"
 import { shopClient } from "../../../api/clients";
 import { buttonDialogGivesTheFocusBack, layerTakesTheFocus, menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
@@ -79,7 +80,7 @@ export const SellerFixesACompletedOrdersShop: Story = {
 
     await waitFor(() => expect(screen.queryByTestId("change-shop-dialog")).not.toBeInTheDocument());
     await expect(orderShopFixScenario.last).toMatchObject({ teamId: SELLER.id, orderId: 106n, shopId: SECOND_SHOPEE.id });
-    await expect((await screen.findAllByText("Shop changed")).length).toBeGreaterThan(0);
+    await toastSays("Shop changed");
 
     // The order reads in the new shop, and its notes name the move.
     await waitFor(() => expect(canvas.getByTestId("order-shop-name")).toHaveTextContent("Melati Shopee Kedua"));

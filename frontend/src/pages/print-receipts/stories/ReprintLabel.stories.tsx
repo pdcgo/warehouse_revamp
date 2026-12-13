@@ -6,6 +6,7 @@ import { REPRINT, reprintLabelScenario, withReprintedOrders } from "../../../../
 import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { PrintReceiptsPage } from "../index";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { clearSettings, confirmDialog, drawn, on110AsJnt, printedHere, withLabelFiles } from "./kit";
 
 // CETAK ULANG LABEL on the PRINT PAGE (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in
@@ -137,11 +138,11 @@ export const PrintClearsTheMarks: Story = {
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
     await confirmDialog();
     await userEvent.click(screen.getByTestId("confirm-action"));
-    await expect(await screen.findByText("4 labels sent to the printer")).toBeInTheDocument();
+    await toastSays("4 labels sent to the printer");
     await waitFor(() => expect(marked(canvasElement)).toEqual([]));
     await expect(canvas.getByTestId("print-receipts-summary-reprint")).toHaveTextContent("0");
     await expect(canvas.getByTestId(`print-receipts-printed-${REPRINT.packed}`)).toBeInTheDocument();
-    await expect(await screen.findByText("2 orders moved to Packing")).toBeInTheDocument();
+    await toastSays("2 orders moved to Packing");
     // ONE record, for every order that printed — the reprints and the first prints alike.
     await expect(reprintLabelScenario.recorded.map((ids) => ids.map(String).sort())).toEqual([IDS.map(String).sort()]);
   },

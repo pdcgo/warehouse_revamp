@@ -12,6 +12,7 @@ import { FoundRequestStatus } from "../../gen/warehouse/inventory/v1/found_reque
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { escapeFrom, layerHears } from "../../components/chrome/layerStory";
 import { pickRowMenuItem, rightClickRow } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { FoundRequestsPage } from "./index";
 
@@ -182,7 +183,7 @@ export const ApproveClaimsTheOldestLossFirst: Story = {
     await expect(dialog).toHaveTextContent("claimed back Rp 189.000, new stock Rp 65.000");
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("Found stock #301 approved — transaction #5100")).toBeInTheDocument();
+    await toastSays("Found stock #301 approved — transaction #5100");
     await waitFor(() => expect(canvas.queryByTestId("found-request-301")).toBeNull());
 
     // The history keeps who decided, and what it posted.
@@ -222,7 +223,7 @@ export const TheReporterCannotApproveButMayWithdraw: Story = {
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "It was Rak A's", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("Found stock #302 withdrawn")).toBeInTheDocument();
+    await toastSays("Found stock #302 withdrawn");
     await userEvent.click(canvas.getByTestId("found-requests-tab-rejected"));
     await canvas.findByTestId("found-request-302");
     const withdrawn = row(canvas, "302");
@@ -260,7 +261,7 @@ export const RejectNeedsAReason: Story = {
     await expect(within(dialog).getByTestId("confirm-action")).toBeEnabled();
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("Found stock #301 rejected")).toBeInTheDocument();
+    await toastSays("Found stock #301 rejected");
     await waitFor(() => expect(canvas.queryByTestId("found-request-301")).toBeNull());
 
     // A rejected row shows why, where an approved one shows its money — and posts nothing.

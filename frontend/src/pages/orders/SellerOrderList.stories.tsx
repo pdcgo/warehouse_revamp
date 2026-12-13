@@ -7,6 +7,7 @@ import { orders, shops, teams, users } from "../../../.storybook/fixtures";
 import { asAdminTeam, orderExportScenario, orderStatScenario } from "../../../.storybook/sessionScenario";
 import { closeShopForStory } from "../../../.storybook/shopStub";
 import { teamClient, userClient } from "../../api/clients";
+import { toastSays } from "../../components/feedback/toastStory";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrdersPage } from "./index";
@@ -657,7 +658,7 @@ export const ExportSendsTheListAsAFile: Story = {
     await waitFor(() => expect(canvas.getByTestId(`order-row-${OWN[0]!.id}`)).toBeInTheDocument());
     await userEvent.click(canvas.getByTestId("orders-export"));
 
-    await expect(await screen.findByText("Export ready — the file is downloading")).toBeInTheDocument();
+    await toastSays("Export ready — the file is downloading");
 
     const asked = orderExportScenario.last!;
     await expect(asked.view).toBe(OrderExportView.SELLER);

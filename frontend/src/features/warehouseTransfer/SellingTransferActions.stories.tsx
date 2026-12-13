@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { archiveAccountForStory } from "../../../.storybook/financialAccountStub";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { toastSays } from "../../components/feedback/toastStory";
 import { SellingTransferActions } from "./SellingTransferActions";
 import { storyTransfer } from "./storyTransfer";
 
@@ -105,13 +106,7 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeEnabled());
     await userEvent.click(screen.getByTestId("confirm-action"));
 
-    await expect(
-      await screen.findByText(
-        "ShopeePay Melati is archived — it is not one of the team's active accounts",
-        {},
-        { timeout: 4000 },
-      ),
-    ).toBeInTheDocument();
+    await toastSays("ShopeePay Melati is archived — it is not one of the team's active accounts");
     await expect(transferWire(601n).financeAccountId).toBe(0n);
     await expect(transferWire(601n).shipmentCost).toBe(0);
   },

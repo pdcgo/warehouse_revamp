@@ -9,6 +9,7 @@ import { account } from "../../../../.storybook/financialAccountFixtures";
 import { archiveAccountForStory, noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { shops } from "../../../../.storybook/fixtures";
 import { pickOption } from "../../../components/chrome/layerStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { todayWibDateInput } from "../../../lib/datetime";
@@ -200,7 +201,7 @@ export const RecordingUpdatesTheList: Story = {
     await userEvent.type(screen.getByTestId("expense-note"), "Tokopedia ads — week 2", { delay: 20 });
     await userEvent.click(screen.getByTestId("submit-cost"));
 
-    await expect((await screen.findAllByText("Expense recorded"))[0]).toBeInTheDocument();
+    await toastSays("Expense recorded");
     await waitFor(() => expect(screen.queryByTestId("submit-cost")).toBeNull());
     await waitFor(() => expect(canvas.getByTestId("probe-total")).toHaveTextContent("Rp 7.100.000"));
     await expect(canvas.getByTestId("probe-count")).toHaveTextContent("7 rows");

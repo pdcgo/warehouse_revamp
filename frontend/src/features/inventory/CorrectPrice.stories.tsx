@@ -6,6 +6,7 @@ import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/session
 import { addBatchForStory } from "../../../.storybook/batchStub";
 import { emptyBatchForStory, seedCorrectionForStory } from "../../../.storybook/batchPriceStub";
 import { batchPriceScenario } from "../../../.storybook/batchPriceScenario";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { BatchDetailPage } from "../../pages/batch-detail";
 import { AtMinyak, loaded as productLoaded, openTab, sectionOf } from "../../pages/product-detail/stories/kit";
@@ -290,8 +291,7 @@ export const SaveAsksFirstThenCorrects: Story = {
     await userEvent.click(confirm.getByTestId("confirm-action"));
 
     await waitFor(() => expect(screen.queryByTestId("correct-price-dialog")).toBeNull());
-    const toasts = await screen.findAllByText("Batch #7001: Rp 45.700 → Rp 44.500");
-    await expect(toasts.length).toBeGreaterThan(0);
+    await toastSays("Batch #7001: Rp 45.700 → Rp 44.500");
     await expect(batchPriceScenario.calls).toEqual([
       {
         batchId: 7001n,

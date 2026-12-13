@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { toastSays } from "../../components/feedback/toastStory";
 import { ReceiptPhoto } from "./ReceiptPhoto";
 
 // A RESTOCK'S LABEL PHOTO — the selling team's upload, opened two ways (the-restocks-warehouse-opens-its-label-photo):
@@ -50,7 +51,7 @@ export const AnotherWarehouseIsRefused: Story = {
 
     await userEvent.click(canvas.getByTestId("restock-detail-receipt-photo-open"));
 
-    await expect(await screen.findByText(/restock request not found/i)).toBeInTheDocument();
+    await toastSays(/restock request not found/i);
     await expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   },

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { warehouseFeeOf } from "../../../../.storybook/warehouseFeeStub";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { WarehouseFeeCard } from "./WarehouseFeeCard";
 
@@ -107,7 +108,7 @@ export const SavesARateWithNoCap: Story = {
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
 
-    await expect(await screen.findByText("Warehouse fee saved")).toBeInTheDocument();
+    await toastSays("Warehouse fee saved");
 
     const row = warehouseFeeOf(CABANG)!;
     await expect(row.feePercent).toBe(2.5);

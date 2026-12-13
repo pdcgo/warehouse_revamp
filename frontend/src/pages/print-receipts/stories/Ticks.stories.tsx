@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PRINT_META, drawn, groupOf, page, printedHere, printOnly } from "./kit";
 
 // THE PRINT PAGE — the ticks: what prints is what is ticked (a-tick-chooses-what-prints); the AWB list's groups tick
@@ -40,7 +41,7 @@ export const AnUntickedLabelDoesNotPrint: Story = {
 
     await printOnly(canvas);
     await waitFor(() => expect(orderLabelScenario.printed?.orderIds).toEqual([110n, 101n]));
-    await expect(await screen.findByText("2 labels sent to the printer")).toBeInTheDocument();
+    await toastSays("2 labels sent to the printer");
   },
 };
 
@@ -103,7 +104,7 @@ export const TheInvalidGroup: Story = {
 
     await printOnly(canvas);
     await waitFor(() => expect(orderLabelScenario.printed?.orderIds).toEqual([110n, 103n, 101n]));
-    await expect(await screen.findByText("Not printed: #102 no label")).toBeInTheDocument();
+    await toastSays("Not printed: #102 no label");
   },
 };
 

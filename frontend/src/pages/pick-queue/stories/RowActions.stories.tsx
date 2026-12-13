@@ -12,6 +12,7 @@ import {
   rowMenuOrder,
 } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
 import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
@@ -258,7 +259,7 @@ export const TheButtonMovesTheOrder: Story = {
     const dialog = await moveConfirmDialog();
     await expect(within(dialog).getByTestId("pick-queue-move-confirm-message")).toHaveTextContent("TK-88120388");
     await confirmMove();
-    await waitFor(() => expect(screen.getByText(/Moved to Handed over/)).toBeVisible(), { timeout: 5000 });
+    await toastSays(/Moved to Handed over/);
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
   },
 };

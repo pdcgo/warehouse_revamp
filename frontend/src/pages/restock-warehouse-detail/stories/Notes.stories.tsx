@@ -8,6 +8,7 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { RestockNoteSide, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 
@@ -46,7 +47,7 @@ export const TheWarehouseAddsAsGudang: Story = {
     await waitFor(() => expect(screen.queryByText("Note added")).toBeNull());
     await userEvent.click(within(section).getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(screen.getByText("Note added")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Note added");
     await expect(restockWriteScenario.writes.slice(from)).toEqual([
       { rpc: "RestockRequestNoteAdd", teamId: 11n, requestId: 501n, note: "Dus penyok di sudut" },
     ]);

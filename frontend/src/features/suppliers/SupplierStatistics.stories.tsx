@@ -6,6 +6,7 @@ import { teams } from "../../../.storybook/fixtures";
 import { dayAgo } from "../../../.storybook/supplierFigureFixtures";
 import { supplierExportScenario } from "../../../.storybook/supplierExportScenario";
 import { supplierAnalyticClient } from "../../api/clients";
+import { toastSays } from "../../components/feedback/toastStory";
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatRupiah } from "../../lib/money";
@@ -562,7 +563,7 @@ export const ExportsTheViewOnScreen: Story = {
     await expect(byPeriod.teamId).toBe(MELATI.id);
     await expect(byPeriod.filters.map((f) => f.f.case)).toEqual(["dateRangeFilter", "supplierFilter"]);
     await expect(byPeriod.filters[1]!.f.value).toMatchObject({ supplierId: 31n });
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
 
     await openByProduct(canvas);
     await userEvent.click(canvas.getByTestId("statistics-export"));

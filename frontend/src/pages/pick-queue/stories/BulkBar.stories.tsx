@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { orderExportScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { openMenuFrom } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderExportView, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { LIST_META, NEW_HERE, WAREHOUSE, headerAction, rowOf, tick } from "./kit";
 import { cancelMove, confirmMove, moveConfirmDialog } from "./moveConfirmStory";
@@ -246,7 +247,7 @@ export const ExportTakesEveryRowTheFilterHolds: Story = {
     await userEvent.click(within(canvas.getByTestId(`pick-queue-select-${order.id}`)).getByRole("checkbox", { hidden: true }));
     await headerAction(canvasElement, "pick-queue-bulk-export");
 
-    await expect(await screen.findByText("Export ready — the file is downloading")).toBeInTheDocument();
+    await toastSays("Export ready — the file is downloading");
 
     const asked = orderExportScenario.last!;
     await expect(asked.view).toBe(OrderExportView.WAREHOUSE);

@@ -5,6 +5,7 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { WAREHOUSE_META, loaded } from "./kit";
@@ -138,7 +139,7 @@ export const TheSignDialogKeepsItsCourierCharge: Story = {
 
     const row = canvas.getByTestId("restock-row-501");
     await waitFor(() => expect(within(row).getByTestId(`restock-status-${RestockRequestStatus.ARRIVED}`)).toBeVisible());
-    await expect(await screen.findByText("Restock marked as arrived")).toBeInTheDocument();
+    await toastSays("Restock marked as arrived");
     await expect(screen.queryByText(/enter it again at Accept/)).toBeNull();
 
     const stored = await storedRestockForStory(501n);

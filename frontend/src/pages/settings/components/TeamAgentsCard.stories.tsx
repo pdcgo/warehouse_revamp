@@ -8,6 +8,7 @@ import {
   refuseTeamAgentPolicySetForStory,
 } from "../../../../.storybook/agentStub";
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { TeamAgentsCard } from "./TeamAgentsCard";
 
@@ -104,7 +105,7 @@ export const TheSwitchFlips: Story = {
     await waitFor(() => expect(members).toHaveAttribute("data-state", "unchecked"));
     await userEvent.click(members);
 
-    await expect(await screen.findByText("CS and staff may now connect agents")).toBeInTheDocument();
+    await toastSays("CS and staff may now connect agents");
     await waitFor(() => expect(membersMayConnect(12n)).toBe(true));
     await waitFor(() => expect(canvas.getByTestId("settings-agents-members")).toHaveAttribute("data-state", "checked"));
   },
@@ -124,14 +125,14 @@ export const TheSwitchRefusedStaysOff: Story = {
     await expect(input).not.toBeChecked();
     await userEvent.click(members);
 
-    await expect(await screen.findByText("Could not save the setting")).toBeInTheDocument();
+    await toastSays("Could not save the setting");
     await waitFor(() => expect(input).toBeEnabled());
     await expect(membersMayConnect(12n)).toBe(false);
     await expect(members).toHaveAttribute("data-state", "unchecked");
     await expect(input).not.toBeChecked();
 
     await userEvent.click(members);
-    await expect(await screen.findByText("CS and staff may now connect agents")).toBeInTheDocument();
+    await toastSays("CS and staff may now connect agents");
     await waitFor(() => expect(membersMayConnect(12n)).toBe(true));
     await waitFor(() => expect(members).toHaveAttribute("data-state", "checked"));
     await expect(input).toBeChecked();
@@ -148,7 +149,7 @@ export const TheOwnerRevokesAMembersConnection: Story = {
     await expect(dialog).toHaveTextContent("Revoke ChatGPT, Dewi's phone?");
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("ChatGPT, Dewi's phone revoked")).toBeInTheDocument();
+    await toastSays("ChatGPT, Dewi's phone revoked");
     await waitFor(() => expect(canvas.queryByTestId("agent-connection-703")).toBeNull());
     await expect(agentConnectionExists(703n)).toBe(false);
     await expect(canvas.getByTestId("agent-connection-701")).toBeInTheDocument();

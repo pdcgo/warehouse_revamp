@@ -6,6 +6,7 @@ import { CURRENT_MONTH, type ExpenseFixture } from "../../../../.storybook/expen
 import { addExpensesForStory, expenseByForStory, expenseScenario } from "../../../../.storybook/expenseStub";
 import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { comboboxListTakesAClick, comboboxPickSettled, pickOption } from "../../../components/chrome/layerStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import {
@@ -109,7 +110,7 @@ async function save(amount: string, accountId: bigint) {
   await userEvent.click(screen.getByTestId("expense-paid-from"));
   await choose(`expense-paid-from-option-${accountId}`);
   await userEvent.click(screen.getByTestId("submit-cost"));
-  await expect((await screen.findAllByText("Expense recorded"))[0]).toBeInTheDocument();
+  await toastSays("Expense recorded");
 }
 
 /** No pick: the root team's own Biaya, as #176 built it, under the bar reading Root team — no strip. */

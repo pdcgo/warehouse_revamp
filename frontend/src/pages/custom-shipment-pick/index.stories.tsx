@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { PHONE, WAREHOUSE_META, clearToasts, moneySent, typeInto, warehouseAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 
@@ -245,7 +246,7 @@ export const ARefusedHandoverSaysWhy: Story = {
     await userEvent.click(canvas.getByTestId("custom-shipment-handover-open"));
     await userEvent.click(await screen.findByTestId("confirm-action"));
 
-    await waitFor(() => expect(screen.getByText("only a picked parcel is handed over")).toBeVisible(), { timeout: 5000 });
+    await toastSays("only a picked parcel is handed over");
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Picked"));
   },
 };

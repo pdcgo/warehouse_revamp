@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { returnAcceptScenario } from "../../../../.storybook/sessionScenario";
+import { toastSays } from "../../../components/feedback/toastStory";
 import {
   A_01_1,
   A_01_2,
@@ -72,7 +73,7 @@ export const AWholeParcelGoesOnTheShelf: Story = {
     });
 
     // Accepted, the order is `return_completed` for every live read too — and the page goes back to the order.
-    await expect((await screen.findAllByText("Return accepted")).length).toBeGreaterThan(0);
+    await toastSays("Return accepted");
     await expect(returnAcceptScenario.accepted).toContain(ORDER.id);
     await waitFor(() => expect(within(canvasElement).getByTestId("at-order-page")).toBeInTheDocument());
   },

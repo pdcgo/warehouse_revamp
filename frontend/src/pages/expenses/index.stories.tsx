@@ -15,6 +15,7 @@ import {
 } from "../../../.storybook/expenseFixtures";
 import { escapeFrom, pickOption } from "../../components/chrome/layerStory";
 import { openRowSheet } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort, todayWibDateInput } from "../../lib/datetime";
@@ -308,7 +309,7 @@ export const RecordAnExpense: Story = {
     await userEvent.type(screen.getByTestId("expense-note"), "Water bill", { delay: 20 });
     await userEvent.click(screen.getByTestId("submit-cost"));
 
-    await expect((await screen.findAllByText("Expense recorded"))[0]).toBeInTheDocument();
+    await toastSays("Expense recorded");
     const row = within(await canvas.findByTestId(`expense-row-${NEW_ID}`, {}, { timeout: 4000 }));
     await expect(row.getByText("Water bill")).toBeInTheDocument();
     await expect(row.getByTestId(`expense-amount-${NEW_ID}`)).toHaveTextContent("Rp 300.000");
@@ -334,7 +335,7 @@ export const AdjustAnExpense: Story = {
     await userEvent.type(dialog.getByTestId("adjust-note"), "Double-counted the fee", { delay: 20 });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
-    await expect((await screen.findAllByText("Adjustment recorded"))[0]).toBeInTheDocument();
+    await toastSays("Adjustment recorded");
     await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 6.300.000"));
     await expect(canvas.getByTestId("expense-amount-503")).toHaveTextContent("Rp 800.000");
     await expect(canvas.queryByTestId("expense-net-503")).toBeNull(); // back to what it was typed as: one line
@@ -358,7 +359,7 @@ export const CancelAnExpense: Story = {
     await menuClosed("503");
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect((await screen.findAllByText("Expense cancelled"))[0]).toBeInTheDocument();
+    await toastSays("Expense cancelled");
     await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 5.500.000"));
     await expect(canvas.getByTestId("expense-net-503")).toHaveTextContent("now Rp 0");
     await expect(canvas.getByTestId(`expense-amount-${NEW_ID}`)).toHaveTextContent("−Rp 850.000");
@@ -383,8 +384,8 @@ export const ACancelRefusedIsSaid: Story = {
     someoneElseAdjusts(503n, -100_000);
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect((await screen.findAllByText("Could not cancel the expense"))[0]).toBeInTheDocument();
-    await expect((await screen.findAllByText(/the correction would take the expense below 0/))[0]).toBeInTheDocument();
+    await toastSays("Could not cancel the expense");
+    await toastSays(/the correction would take the expense below 0/);
     await expect(expenseScenario.lastAdjust?.amount).toBe(-850_000);
     await expect(canvas.queryByTestId(`expense-row-${(FIRST_NEW_EXPENSE_ID + 1n).toString()}`)).toBeNull();
 

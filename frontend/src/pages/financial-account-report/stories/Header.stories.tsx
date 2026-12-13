@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { accountReportExportScenario } from "../../../../.storybook/financialAccountExportScenario";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { LAST_MONTH } from "../../../components/datetime/DateRangePicker";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { GroupType, SortType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { FinancialAccountReportView } from "../../../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
 import { jakartaWindowOf } from "../../../lib/jakartaDay";
@@ -91,7 +92,7 @@ export const ExportsThePeriodeView: Story = {
     // stub's rows are dated on the real clock when the preview's beforeEach seeds them, so no held clock reaches them here.
     const lastMonth = jakartaWindowOf(LAST_MONTH);
     await expect(call.rows).toBe(bucketSpine(lastMonth.from, lastMonth.to, "month").length);
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
   },
 };
 

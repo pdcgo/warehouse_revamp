@@ -7,6 +7,7 @@ import { settlementWindowCalls } from "../../../.storybook/settlementAnalyticStu
 import { closeShopForStory } from "../../../.storybook/shopStub";
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { orderAnalyticClient, shopClient } from "../../api/clients";
+import { toastSays } from "../../components/feedback/toastStory";
 import { GroupType as PbGroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { METRICS, catalogueMetrics, metricById, tableGroups, TABLE_GROUPS } from "../../features/analytic/catalogue";
 import { AnalyticPage } from "./index";
@@ -253,8 +254,7 @@ export const SwitchGroupToShop: Story = {
 
     await waitFor(() => expect(canvas.queryByTestId("analytic-chip-metrics-inventory-lost")).toBeNull());
     await expect(canvas.getByTestId("analytic-chip-metrics-orders-created")).toBeVisible();
-    const toast = await screen.findByText("Lost stock removed");
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays("Lost stock removed");
     await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(0));
   },
 };
@@ -314,8 +314,7 @@ export const AddingStockLostRemovesTheShopFilter: Story = {
     await userEvent.click(menu.getByTestId("analytic-metric-metrics-inventory-lost"));
 
     await waitFor(() => expect(canvas.queryByTestId("analytic-filter-shop")).toBeNull());
-    const toast = await screen.findByText("Shop filter removed");
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays("Shop filter removed");
     await expect(canvas.getByTestId("analytic-chip-metrics-inventory-lost")).toBeVisible();
   },
 };

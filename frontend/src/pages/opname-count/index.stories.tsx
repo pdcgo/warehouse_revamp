@@ -6,6 +6,7 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OpnameCountPage } from "./index";
 import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 
 // The stock count (accepted 2026-11-02) — counting at the shelf, on a phone (opname.md §How Staff Work On Session),
 // laid out like Accept Delivery: rack tiles, then one three-column card per product.
@@ -191,7 +192,7 @@ export const FoundPicksOnlyWhatWasHeldHere: Story = {
     await userEvent.click(within(dialog).getByTestId("product-select-option-SL-03-ANG-004"));
 
     await userEvent.click(within(dialog).getByTestId("opname-found-submit"));
-    await expect(await screen.findByText("Tepung Terigu Serbaguna 1kg — Karton added to A-01-1")).toBeInTheDocument();
+    await toastSays("Tepung Terigu Serbaguna 1kg — Karton added to A-01-1");
     await expect(within(dialog).queryByTestId("opname-found-never-here")).toBeNull();
   },
 };

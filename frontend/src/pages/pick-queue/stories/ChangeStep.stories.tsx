@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { LIST_META, NEW_HERE, openMenuOf, PROCESSED_HERE, pickUntilShown, rowOf, tick } from "./kit";
 import { confirmMove } from "./moveConfirmStory";
 
@@ -100,6 +101,6 @@ export const AForwardStepRunsForReal: Story = {
     // Not yet — the move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
     await confirmMove();
 
-    await expect(await screen.findByText(/Moved to Packing/)).toBeInTheDocument();
+    await toastSays(/Moved to Packing/);
   },
 };

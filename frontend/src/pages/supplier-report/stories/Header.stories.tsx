@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { supplierExportScenario } from "../../../../.storybook/supplierExportScenario";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { MELATI, SUPPLIER_REPORT_META, loaded, order, rp } from "./kit";
 
 // SUPPLIER REPORT — the title's row and its Export (a-report-export-is-the-whole-view-as-a-file), and the headline under
@@ -49,7 +50,7 @@ export const ExportsTheWholeRankingAsNarrowed: Story = {
     await expect(call.filters[1]!.f.value).toMatchObject({ q: "makmur" });
     // Every supplier the search finds, not the page on screen.
     await expect(call.rows).toBe(2);
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
   },
 };
 

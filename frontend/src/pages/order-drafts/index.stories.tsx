@@ -5,6 +5,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam, routedPage, LocationProbe } from "../../../.storybook/pageStory";
 import { orderDrafts, shops, teams, users } from "../../../.storybook/fixtures";
 import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { OrderDraftsPage } from "./index";
 
 // THE DRAFTS TAB OF THE ORDERS SCREEN — its own route (#195), drawn as the seller list's Drafts tab
@@ -373,7 +374,7 @@ export const OneDraftDeletesFromItsMenu: Story = {
     await expect(screen.getByRole("alertdialog")).toHaveTextContent(READY.externalId);
     await userEvent.click(confirm);
 
-    await expect(await screen.findByText("1 draft(s) deleted")).toBeInTheDocument();
+    await toastSays("1 draft(s) deleted");
     // The dialog stands beside the row — its clicks never opened the draft.
     await expect(canvas.queryByTestId("at-order-form")).toBeNull();
   },
@@ -404,8 +405,6 @@ export const BulkDeleteConfirmsFirst: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(confirm);
 
-    await expect(
-      await screen.findByText(`${orderDrafts.length} draft(s) deleted`),
-    ).toBeInTheDocument();
+    await toastSays(`${orderDrafts.length} draft(s) deleted`);
   },
 };

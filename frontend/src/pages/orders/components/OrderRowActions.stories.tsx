@@ -5,6 +5,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import type { OrderStageId } from "../../../features/orders/stages";
 import { OrderRowMenu } from "./OrderRowActions";
 
@@ -149,7 +150,7 @@ export const HandedOverShipsFromItsButton: Story = {
     await expect(screen.queryByText("Order moved to Shipped")).toBeNull();
 
     await userEvent.click(yes);
-    await expect((await screen.findAllByText("Order moved to Shipped")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Shipped");
     await waitFor(() => expect(screen.queryByTestId("order-move-confirm")).toBeNull(), { timeout: 5000 });
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
@@ -183,7 +184,7 @@ export const CompleteAsksFirstAndBatalSendsNothing: Story = {
     await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
     await expect(screen.queryByText("Order moved to Completed")).toBeNull();
     await userEvent.click(screen.getByTestId("confirm-action"));
-    await expect((await screen.findAllByText("Order moved to Completed")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Completed");
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
 };
@@ -217,7 +218,7 @@ export const AShippedOrderCanBeMarkedAProblem: Story = {
     await expect(screen.getByTestId("confirm-action")).toHaveTextContent("Mark as Problem");
     await expect(screen.queryByText("Order moved to Problem")).toBeNull();
     await userEvent.click(screen.getByTestId("confirm-action"));
-    await expect((await screen.findAllByText("Order moved to Problem")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Problem");
   },
 };
 
@@ -250,7 +251,7 @@ export const AProblemOrderReturnsOrIsLost: Story = {
     await expect(screen.getByTestId("confirm-action")).toHaveTextContent("Resolve Dispute");
     await expect(screen.queryByText("Order moved to Completed")).toBeNull();
     await userEvent.click(screen.getByTestId("confirm-action"));
-    await expect((await screen.findAllByText("Order moved to Completed")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Completed");
   },
 };
 
@@ -266,7 +267,7 @@ export const MarkAsLostFromAProblemConfirms: Story = {
     await userEvent.click(confirm);
 
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Lost")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Lost");
     // The dialog stands beside the row: its clicks never opened the order.
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
@@ -283,7 +284,7 @@ export const ReturnGoodsFromAProblemConfirms: Story = {
     await userEvent.click(confirm);
 
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Return")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Return");
   },
 };
 
@@ -316,7 +317,7 @@ export const ShippedOffersLost: Story = {
     await userEvent.click(confirm);
 
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Lost")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Lost");
   },
 };
 
@@ -335,7 +336,7 @@ export const CompletedOffersReturn: Story = {
     await userEvent.click(confirm);
 
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Return")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Return");
   },
 };
 

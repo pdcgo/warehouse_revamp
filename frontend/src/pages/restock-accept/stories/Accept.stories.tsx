@@ -7,6 +7,7 @@ import { holdUploads, refuseUploads } from "../../../../.storybook/uploadScenari
 import { RestockProblemType, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import {
   A_01_1,
   A_01_2,
@@ -264,7 +265,7 @@ export const AcceptingSaysWhatWasNotKept: Story = {
     await expect(await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 })).toBeInTheDocument();
     await expect(restockAcceptScenario.photos[0]?.slip).toBe("");
     // Accepted — and that is all Terima says.
-    await expect(await screen.findByText("Delivery accepted")).toBeInTheDocument();
+    await toastSays("Delivery accepted");
     await expect(screen.queryByText(/^Not kept:/)).toBeNull();
   },
 };
@@ -314,7 +315,7 @@ export const ARefusedPhotoIsSaid: Story = {
     refuseUploads();
     const line = await lineOf(canvasElement, pid);
     await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
-    await expect(await screen.findByText("The photo could not be uploaded")).toBeInTheDocument();
+    await toastSays("The photo could not be uploaded");
     await waitFor(() => expect(line.queryByTestId(`accept-broken-photo-${pid}-shown`)).toBeNull());
     await expect(line.getByTestId(`accept-broken-photo-${pid}-pick`)).toHaveTextContent("Add Photo");
     await expectAccept(canvasElement, true);

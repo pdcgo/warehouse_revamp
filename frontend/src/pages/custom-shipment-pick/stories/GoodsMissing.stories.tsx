@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE, WAREHOUSE_META, clearToasts, typeInto, warehouseAt } from "../../../features/customShipment/storyKit";
 import { aSampleOverTwoRacks, goodsMissingSent, noteRowIds, seedGoodsMissing } from "../../../features/customShipment/goodsMissingStoryKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
@@ -200,7 +201,7 @@ export const RecordingKeepsItRequested: Story = {
     await waitFor(() => expect(screen.getByTestId("custom-shipment-goods-missing-confirm")).toBeEnabled());
     await userEvent.click(screen.getByTestId("custom-shipment-goods-missing-confirm"));
 
-    await waitFor(() => expect(screen.getByText("Goods missing recorded")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Goods missing recorded");
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-goods-missing-notice")).toBeVisible());
     await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveTextContent("Goods missing recorded");
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");

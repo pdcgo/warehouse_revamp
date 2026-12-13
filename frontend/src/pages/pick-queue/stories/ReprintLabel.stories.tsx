@@ -11,6 +11,7 @@ import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTrans
 import { PrintReceiptsPage } from "../../print-receipts/index";
 import { PickQueuePage } from "../index";
 import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 
 // CETAK ULANG LABEL on the WAREHOUSE'S ORDER LIST (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in
@@ -329,12 +330,6 @@ export const TheBarsHandoverRefusesIt: Story = {
       to: OrderStatus.SHIPPING,
     });
     // The toast is found while it still enters: its visibility is waited for, never read once (#383).
-    await waitFor(
-      () =>
-        expect(
-          screen.getByText(new RegExp(`#${REPRINT.packed}: the label changed after it was printed — print the new label first`)),
-        ).toBeVisible(),
-      { timeout: 5000 },
-    );
+    await toastSays(new RegExp(`#${REPRINT.packed}: the label changed after it was printed — print the new label first`));
   },
 };

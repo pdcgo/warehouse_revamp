@@ -6,6 +6,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { BCA_OPERASIONAL, EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
 import { expenseScenario } from "../../../../.storybook/expenseStub";
 import { pickOption } from "../../../components/chrome/layerStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { MONTH, onTheKitsToday, withTypedExpenses } from "../../../features/expense/expenseTypesStoryKit";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
@@ -218,7 +219,7 @@ export const RecordADeposit: Story = {
     await waitFor(() => expect(screen.getByTestId("submit-cost")).toBeEnabled());
     await userEvent.click(screen.getByTestId("submit-cost"));
 
-    await expect((await screen.findAllByText("Expense recorded"))[0]).toBeInTheDocument();
+    await toastSays("Expense recorded");
     await waitFor(() => expect(canvas.getByTestId("expense-type-600")).toHaveTextContent("Other › Deposit · owner adds capital"));
     await expect(canvas.getByTestId("expense-amount-600")).toHaveTextContent(rp(500_000));
     await expect(canvas.getByTestId("expense-mark-600-capital")).toBeInTheDocument();

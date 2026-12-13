@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { holdUploads } from "../../../.storybook/uploadScenario";
 import { toaster } from "../../components/feedback/Toaster";
+import { toastSays } from "../../components/feedback/toastStory";
 import { storedRestockForStory, storyRestock } from "./storyRestock";
 import { WarehouseRestockActions } from "./WarehouseRestockActions";
 
@@ -85,7 +86,7 @@ export const SetArrivedNotesTheChargeWithNoNote: Story = {
     await expect(screen.queryByTestId("sign-courier-note-error")).toBeNull();
     await userEvent.click(confirm);
 
-    await expect(await screen.findByText("Restock marked as arrived")).toBeInTheDocument();
+    await toastSays("Restock marked as arrived");
     await expect(screen.queryByText(/enter it again at Accept/)).toBeNull();
 
     // KEPT on the restock — what both its pages show and Terima opens with; no slip was picked, so none.
@@ -124,7 +125,7 @@ export const SignForBoxKeepsTheSlip: Story = {
     await waitFor(() => expect(screen.getByTestId("sign-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
-    await expect(await screen.findByText("Restock marked as arrived")).toBeInTheDocument();
+    await toastSays("Restock marked as arrived");
 
     const stored = await storedRestockForStory(501n);
     await expect(stored.warehouseAdditionalCost).toBe(15000);
@@ -142,7 +143,7 @@ export const SignForBoxWithoutACharge: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(confirm);
 
-    await expect(await screen.findByText("Restock marked as arrived")).toBeInTheDocument();
+    await toastSays("Restock marked as arrived");
     await expect(screen.queryByText(/enter it again at Accept/)).toBeNull();
     await expect((await storedRestockForStory(501n)).warehouseAdditionalCost).toBe(0);
   },

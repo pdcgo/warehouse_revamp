@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../.storybook/heldClock";
+import { toastSays } from "../../components/feedback/toastStory";
 import { AgentConnectionSchema } from "../../gen/warehouse/user/v1/agent_pb";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { AgentConnectionRow, description } from "./AgentConnectionRow";
@@ -91,7 +92,7 @@ export const RevokeAsksFirst: Story = {
 
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
     await waitFor(() => expect(args.revoke).toHaveBeenCalledTimes(1));
-    await expect(await screen.findByText("ChatGPT, Ani's laptop revoked")).toBeInTheDocument();
+    await toastSays("ChatGPT, Ani's laptop revoked");
   },
 };
 

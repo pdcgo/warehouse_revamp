@@ -7,6 +7,7 @@ import { PHONE, SELLING_META, clearToasts, pickAccount, sellingAt, typeInto } fr
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 import { layerHears } from "../../components/chrome/layerStory";
+import { toastSays } from "../../components/feedback/toastStory";
 
 // ONE PARCEL AS ITS OWNER READS IT, Toko Melati (12), live through the stub transport (CustomShipmentDetail as the
 // owning team): the parcel, the goods with the sample's value, the team's acts in the header (CustomShipmentCostSet,
@@ -117,8 +118,8 @@ export const ARefusedCancelSaysWhy: Story = {
     await userEvent.click(canvas.getByTestId("custom-shipment-action-cancel-801"));
     await userEvent.click(await screen.findByTestId("confirm-action"));
 
-    await waitFor(() => expect(screen.getByText("Not allowed in this status")).toBeVisible(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText("only a requested parcel can be cancelled")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Not allowed in this status");
+    await toastSays("only a requested parcel can be cancelled");
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");
   },
 };

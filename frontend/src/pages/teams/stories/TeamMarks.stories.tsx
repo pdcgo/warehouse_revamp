@@ -262,8 +262,8 @@ export const ARefusedMarkSaysWhy: Story = {
     const canvas = within(canvasElement);
     await pick(canvasElement, "SL-01", "priority");
 
-    await waitFor(() => expect(screen.getByText(t("teams.marks.failed"))).toBeVisible(), { timeout: 5000 });
-    await expect(screen.getByText(rpcError(REFUSAL))).toBeVisible();
+    await toastSays(t("teams.marks.failed"));
+    await toastSays(rpcError(REFUSAL));
     await expect(teamClient.teamPrioritySet).toHaveBeenCalledWith(expect.objectContaining({ teamId: 12n, priority: true }));
     await expect(canvas.queryByTestId("team-priority-badge-SL-01")).toBeNull();
   },

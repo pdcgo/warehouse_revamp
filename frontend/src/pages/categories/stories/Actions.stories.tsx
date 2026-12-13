@@ -6,6 +6,7 @@ import { categoriesForStory, deleteCategoryForStory } from "../../../../.storybo
 import { fileProductsForStory } from "../../../../.storybook/productStub";
 import { menuDialogGivesTheFocusBack, nextFrame } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 
 // CATEGORIES — the row's ⋯ — Rename, Move, Delete (off while it has sub-categories or live products). The page's stories
 // are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is
@@ -313,7 +314,7 @@ export const ARefusalAfterTheReadIsAToast: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(within(confirm).getByTestId("confirm-action"));
 
-    await waitFor(() => expect(screen.getByText(/still holds products \(2\)/)).toBeVisible(), { timeout: 5000 });
+    await toastSays(/still holds products \(2\)/);
     await expect(canvas.getByTestId("category-row-86")).toBeVisible();
     await waitFor(() => expect(canvas.getByTestId("category-products-86")).toHaveTextContent("2"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

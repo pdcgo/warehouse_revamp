@@ -9,6 +9,7 @@ import {
   teamCodeTakenInBetweenForStory,
 } from "../../../../.storybook/teamCodeStub";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { SettingsPage } from "../index";
 import { forgetFolds } from "./kit";
@@ -174,7 +175,7 @@ export const SavingChangesTheCode: Story = {
     await waitFor(() => expect(c.getByTestId("settings-team-code-lead")).toHaveTextContent("ANGR-…"));
     await expect(c.getByTestId("settings-team-code")).toHaveValue("ANGR");
     await expect(c.getByTestId("save-team-code")).toBeDisabled();
-    await waitFor(() => expect(screen.getByText("The team code is ANGR now — 46 products took the new code.")).toBeVisible());
+    await toastSays("The team code is ANGR now — 46 products took the new code.");
     await waitFor(() => expect(screen.queryByTestId("team-code-confirm")).toBeNull());
   },
 };

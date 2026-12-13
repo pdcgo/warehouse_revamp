@@ -15,6 +15,7 @@ import { ShopDetailPage } from "../../shop-detail";
 import { ShopsPage } from "../index";
 import { shopMenu, shutShopMenu } from "./kit";
 import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 
 // CLOSE A SHOP — the accepted design (the-close-shop-prototype-is-accepted), now live over ShopList `status`, ShopClose
 // and ShopReopen (the stub plays the server's rules, .storybook/shopStub.ts).
@@ -111,7 +112,7 @@ async function onTab(canvasElement: HTMLElement, status: "open" | "closed" | "al
 
 // A toast may still be on screen from the story before — find at least one.
 async function toast(text: string | RegExp) {
-  await waitFor(async () => expect((await screen.findAllByText(text)).length).toBeGreaterThan(0));
+  await toastSays(text);
 }
 
 async function alertDialog() {

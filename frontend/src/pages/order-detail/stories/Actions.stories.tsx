@@ -6,6 +6,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { receiptUpdateScenario, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 
@@ -163,7 +164,7 @@ export const WarehouseReportsALostOrdersParcelFound: Story = {
     await userEvent.click(await screen.findByTestId("rack-select-option-43"));
     await userEvent.click(dialog.getByTestId("report-found-order-submit"));
 
-    await expect(await screen.findByText("1 × SKU-BERAS-5K sent for approval")).toBeInTheDocument();
+    await toastSays("1 × SKU-BERAS-5K sent for approval");
     await expect(reportScenario.last).toEqual({ productId: 74n, rackId: 43n, quantity: 1n, note: "", orderId: 106n });
 
     // THE ORDER'S NOTES NAME THE REQUEST; THE ORDER STAYS LOST.

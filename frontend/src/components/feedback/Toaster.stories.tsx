@@ -9,6 +9,7 @@ import { traceInterceptor } from "../../api/trace";
 import { OrderService } from "../../gen/warehouse/selling/v1/order_pb";
 
 import { toaster } from "./Toaster";
+import { toastSays } from "./toastStory";
 
 const meta = {
   title: "Components/Feedback/Toaster",
@@ -73,8 +74,7 @@ export const ShowsAToast: Story = {
 
     // Portalled, so it lands on document.body rather than in the story canvas — and it slides in,
     // so it is briefly present-but-invisible.
-    const toast = await screen.findByText("Order confirmed");
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays("Order confirmed");
   },
 };
 
@@ -101,9 +101,8 @@ export const ErrorCarriesTheReason: Story = {
 
     await userEvent.click(canvas.getByTestId("fire"));
 
-    const title = await screen.findByText("Could not cancel order");
-    await waitFor(() => expect(title).toBeVisible());
-    await waitFor(() => expect(screen.getByText("The order has already shipped.")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Could not cancel order");
+    await toastSays("The order has already shipped.");
   },
 };
 
@@ -186,9 +185,8 @@ async function fireAndSee(canvasElement: HTMLElement, title: string, sentence: s
 
   await userEvent.click(within(canvasElement).getByTestId("fire"));
 
-  const toast = await screen.findByText(title);
-  await waitFor(() => expect(toast).toBeVisible());
-  await waitFor(() => expect(screen.getByText(sentence)).toBeVisible(), { timeout: 5000 });
+  await toastSays(title);
+  await toastSays(sentence);
 }
 
 /** The code under the message is THIS call's trace: its first 8 characters shown, the whole id copied. */

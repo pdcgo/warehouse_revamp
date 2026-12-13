@@ -5,6 +5,7 @@ import { archiveAccountForStory } from "../../../.storybook/financialAccountStub
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { toastSays } from "../../components/feedback/toastStory";
 import { typeNumber } from "../../components/inputs/numberInputStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
@@ -168,13 +169,7 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await waitFor(() => expect(canvas.getByTestId("transfer-form-submit")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("transfer-form-submit"));
 
-    await expect(
-      await screen.findByText(
-        "BCA Operasional is archived — it is not one of the team's active accounts",
-        {},
-        { timeout: 4000 },
-      ),
-    ).toBeInTheDocument();
+    await toastSays("BCA Operasional is archived — it is not one of the team's active accounts");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
     await expect(canvas.getByTestId("transfer-form")).toBeInTheDocument();
     await expect(() => transferWire(NEW_ID)).toThrow();

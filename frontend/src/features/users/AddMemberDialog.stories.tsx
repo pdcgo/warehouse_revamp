@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { AddMemberDialog } from "./AddMemberDialog";
 
@@ -110,7 +111,7 @@ export const ANewcomerGetsSelectRole: Story = {
     await expect(within(dialog).getByTestId("submit-add-member")).toHaveTextContent("Add");
 
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
-    await expect(await screen.findByText("Member added")).toBeInTheDocument();
+    await toastSays("Member added");
   },
 };
 
@@ -154,7 +155,7 @@ export const NobodyFoundCreatesThem: Story = {
     await expect(within(dialog).getByTestId("submit-add-member")).toHaveTextContent("Create and Add");
 
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
-    await expect(await screen.findByText("hendra created")).toBeInTheDocument();
+    await toastSays("hendra created");
   },
 };
 

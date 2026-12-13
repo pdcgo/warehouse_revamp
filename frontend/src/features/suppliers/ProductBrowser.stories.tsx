@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../.storybook/sessionScenario";
 import { supplierExportScenario } from "../../../.storybook/supplierExportScenario";
 import { channelFixtures, supplierFixture } from "../../../.storybook/supplierFixtures";
+import { toastSays } from "../../components/feedback/toastStory";
 import type { SupplierChannelRecord } from "./adapt";
 import { ProductBrowser } from "./ProductBrowser";
 import { formatUnixDate } from "../../lib/datetime";
@@ -384,7 +385,7 @@ export const ExportsTheTabAsFiltered: Story = {
       noStore: false,
       rows: 2,
     });
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
   },
 };
 

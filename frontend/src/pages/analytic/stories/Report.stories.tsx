@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../../.storybook/inventoryAnalyticStub";
 import { RESTOCK_ID, workedRestocks } from "../../../../.storybook/inventoryMetricsFixtures";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { AnalyticPage } from "../index";
 
 // docs/acceptances/analytic/report.md — its `frontend` givens on the composer itself, as `selling:owner` (Toko Melati,
@@ -57,11 +58,6 @@ async function pick(canvas: Canvas, testId: string, value: string) {
   const option = await canvas.findByTestId(`${testId}-option-${value}`);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
-}
-
-/** A toast reading `text`, visible — on `screen`, since the toaster portals. */
-async function toastSays(text: RegExp) {
-  await waitFor(() => expect(screen.getByText(text)).toBeVisible(), { timeout: 5000 });
 }
 
 /**

@@ -9,6 +9,7 @@ import { liabilityPeriod } from "../../features/liability/queries";
 import { LiabilityLogDirection, LiabilityPaymentSide } from "../../gen/warehouse/liability/v1/liability_pb";
 import { teams } from "../../../.storybook/fixtures";
 import { account } from "../../../.storybook/financialAccountFixtures";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { LiabilityDetailPage } from "./index";
 
@@ -663,7 +664,7 @@ export const ThePayerCancelsAPendingPayment: Story = {
 
     toaster.remove();
     await userEvent.click(confirm);
-    await expect(await screen.findByText("Payment cancelled")).toBeInTheDocument();
+    await toastSays("Payment cancelled");
 
     // It STAYS in the history, marked — in the rejected claim's tone — and offers nothing more.
     const status = canvas.getByTestId("liability-detail-payment-status-602");

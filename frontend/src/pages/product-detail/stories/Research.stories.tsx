@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { productUpdateCalls } from "../../../../.storybook/productListScenario";
 import { liveProducts } from "../../../../.storybook/productStub";
@@ -7,6 +7,7 @@ import { asAdminTeam, asPlatformOnly, asRole } from "../../../../.storybook/sess
 import { marksForStory } from "../../../../.storybook/teamMarkStub";
 import { teamClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { AtArchivedPack, PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 
@@ -110,7 +111,7 @@ export const ItSendsResearchAlone: Story = {
       await expect(req[field]).toBe(undefined);
     }
 
-    await waitFor(() => expect(screen.getByText("Marked as a research product")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Marked as a research product");
     await waitFor(() => expect(checkedOf(canvas.getByTestId("product-detail-research-switch"))).toBe("checked"));
   },
 };
@@ -126,8 +127,8 @@ export const ItFallsBackOnARefusal: Story = {
     marksForStory(ANGGREK, { research: false });
 
     await userEvent.click(control);
-    await waitFor(() => expect(screen.getByText("Could not change the research mark")).toBeVisible(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText(/not a research team/)).toBeVisible());
+    await toastSays("Could not change the research mark");
+    await toastSays(/not a research team/);
     await waitFor(() => expect(checkedOf(canvas.getByTestId("product-detail-research-switch"))).toBe("unchecked"));
     await expect(liveProducts().find((p) => p.id === MINYAK.id)!.research ?? false).toBe(false);
   },

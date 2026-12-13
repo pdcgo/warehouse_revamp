@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { reportScenario } from "../../../../.storybook/foundRequestStub";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { At41, RACK_DETAIL_META, type } from "./kit";
 
@@ -59,7 +60,7 @@ export const StaffReportFoundHere: Story = {
     await userEvent.type(within(dialog).getByTestId("report-found-note"), "Behind the scale", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("report-found-submit"));
 
-    await expect(await screen.findByText("2 × SKU-BERAS-5K sent for approval")).toBeInTheDocument();
+    await toastSays("2 × SKU-BERAS-5K sent for approval");
     await expect(reportScenario.last).toEqual({ productId: 74n, rackId: 41n, quantity: 2n, note: "Behind the scale" });
   },
 };

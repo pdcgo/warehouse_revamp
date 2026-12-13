@@ -13,6 +13,7 @@ import { SettlementType, SourceType } from "../../../gen/warehouse/settlement/v1
 import { jakartaToday } from "../../../lib/jakartaDay";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { SettlementShopEntriesPage } from "../index";
 
 // TAMBAH ENTRI (a-shop-entry-is-added-by-hand, backlog #297) — Entri Toko's header button opens the order page's own form
@@ -209,7 +210,7 @@ export const PostingAFeeAddsAManualRowAndMovesSaldo: Story = {
     await expect(canvas.getByTestId("shop-entry-balance-9000")).toHaveTextContent(norm(formatRupiah(298_765.5)));
     // It can be reversed like any other row.
     await expect(canvas.getByTestId("shop-entry-reverse-9000")).toBeInTheDocument();
-    await expect((await screen.findAllByText("Entry posted to Melati TikTok")).length).toBeGreaterThan(0);
+    await toastSays("Entry posted to Melati TikTok");
   },
 };
 

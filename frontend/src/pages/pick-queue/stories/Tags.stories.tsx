@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
 import { orderExportScenario, orderLabelScenario } from "../../../../.storybook/sessionScenario";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PickQueuePage } from "../index";
 import { headerAction } from "./kit";
 
@@ -249,7 +250,7 @@ export const TheTabCountsAndEksporFollowTheTags: Story = {
     await waitFor(() => expect(canvas.getByTestId("pick-tab-count-all")).toHaveTextContent("3"));
 
     await headerAction(canvasElement, "pick-queue-bulk-export");
-    await expect(await screen.findByText("Export ready — the file is downloading")).toBeInTheDocument();
+    await toastSays("Export ready — the file is downloading");
     await expect(orderExportScenario.last?.rows).toBe(3);
   },
 };

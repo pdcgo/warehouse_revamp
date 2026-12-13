@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../.storybook/sessionScenario";
 import { supplierExportScenario } from "../../../.storybook/supplierExportScenario";
 import { supplierGoodsCalls } from "../../../.storybook/supplierGoodsStub";
 import { channelFixture, supplierFixture } from "../../../.storybook/supplierFixtures";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ChannelBrowser } from "./ChannelBrowser";
 
@@ -238,7 +239,7 @@ export const ExportsTheTabAsFiltered: Story = {
     await waitFor(() => expect(supplierExportScenario.stores).toHaveLength(1));
     const asked = supplierExportScenario.stores[0]!;
     await expect(asked).toMatchObject({ teamId: TEAM, supplierId: SUMBER.id, q: "tokopedia.com", rows: 1 });
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
   },
 };
 

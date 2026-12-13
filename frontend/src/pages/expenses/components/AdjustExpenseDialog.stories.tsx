@@ -7,6 +7,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { expenseScenario, someoneElseAdjusts } from "../../../../.storybook/expenseStub";
 import { CURRENT_MONTH, EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
+import { toastSays } from "../../../components/feedback/toastStory";
 import type { ExpenseRecord } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
@@ -121,7 +122,7 @@ export const ACorrectionUpdatesTheList: Story = {
     await userEvent.type(dialog.getByTestId("adjust-note"), "Late fee on the invoice", { delay: 20 });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
-    await expect((await screen.findAllByText("Adjustment recorded"))[0]).toBeInTheDocument();
+    await toastSays("Adjustment recorded");
     await expect(await canvas.findByTestId("probe-closed")).toBeInTheDocument();
     await waitFor(() => expect(canvas.getByTestId("probe-net")).toHaveTextContent("Rp 950.000"));
     await expect(canvas.getByTestId("probe-total")).toHaveTextContent("Rp 6.450.000");

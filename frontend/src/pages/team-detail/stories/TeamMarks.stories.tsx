@@ -5,6 +5,7 @@ import { routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
 import { teamMarkScenario } from "../../../../.storybook/teamMarkStub";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { TeamDetailPage } from "../index";
@@ -85,9 +86,7 @@ export const AMarkWrittenHereShowsHere: Story = {
     await waitFor(() => expect(canvas.getByTestId("team-priority-badge-SL-01")).toBeVisible(), { timeout: 5000 });
     await expect(teamMarkScenario.calls).toEqual([{ rpc: "TeamPrioritySet", teamId: 12n, on: true }]);
     await waitFor(() => expect(canvas.getByTestId("priority-team-SL-01")).toHaveTextContent(t("teams.marks.removePriority")));
-    await waitFor(() => expect(screen.getByText(t("teams.marks.priorityOn", { name: "Toko Melati" }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(t("teams.marks.priorityOn", { name: "Toko Melati" }));
   },
 };
 
@@ -105,9 +104,7 @@ export const ResearchTakenAwayHere: Story = {
     await waitFor(() => expect(canvas.queryByTestId("team-research-badge-SL-02")).toBeNull(), { timeout: 5000 });
     await expect(teamMarkScenario.calls).toEqual([{ rpc: "TeamResearchSet", teamId: 13n, on: false }]);
     await expect(canvas.getByTestId("team-priority-badge-SL-02")).toBeVisible();
-    await waitFor(() => expect(screen.getByText(t("teams.marks.researchOff", { name: "Toko Kenanga" }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(t("teams.marks.researchOff", { name: "Toko Kenanga" }));
   },
 };
 

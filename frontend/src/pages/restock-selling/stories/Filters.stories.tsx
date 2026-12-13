@@ -6,6 +6,7 @@ import { holdRestockExport, restockExportScenario } from "../../../../.storybook
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { restockClient, userClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { RestockActorRole, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockSellingPage } from "../index";
 import { SELLING_META, loaded } from "./kit";
@@ -129,8 +130,7 @@ export const ExportSendsTheListAsAFile: Story = {
     await noToasts();
     await userEvent.click(exporter);
     // The toast slides in — wait for it to land before reading it.
-    const toast = await screen.findByText(READY);
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays(READY);
 
     await expect(restockExportScenario.calls).toHaveLength(1);
     const [call] = restockExportScenario.calls;
@@ -166,8 +166,7 @@ export const ExportShowsItsProgress: Story = {
     await expect(exporter).toBeDisabled();
 
     releaseExport();
-    const toast = await screen.findByText(READY);
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays(READY);
     await waitFor(() => expect(exporter).toHaveTextContent(/^Export$/));
     await expect(exporter).toBeEnabled();
     await expect(restockExportScenario.calls.map((c) => c.rows)).toEqual([6]);
@@ -186,8 +185,7 @@ export const OnAPhoneExportIsItsIcon: Story = {
 
     await noToasts();
     await userEvent.click(exporter);
-    const toast = await screen.findByText(READY);
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays(READY);
     await expect(restockExportScenario.calls.map((c) => c.teamId)).toEqual([12n]);
   },
 };

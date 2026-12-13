@@ -6,6 +6,7 @@ import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { callsOf } from "../../../../.storybook/holdRpc";
 import { orderAnalyticClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { GroupType as PbGroupType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { type XlsxSheet, XLSX_MIME, xlsxFile } from "../../../lib/xlsxFile";
 import { AnalyticPage } from "../index";
@@ -133,11 +134,6 @@ async function loaded(canvasElement: HTMLElement) {
   await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(0), { timeout: 6000 });
 
   return canvas;
-}
-
-/** A toast reading `text`, visible — on `screen`, since the toaster portals. */
-async function toastSays(text: RegExp) {
-  await waitFor(() => expect(screen.getByText(text)).toBeVisible(), { timeout: 5000 });
 }
 
 /** The file's writing, held until the story lets it go (`CancelWhileWriting`). */

@@ -4,6 +4,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { shopClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { AtStore, SHOP_DETAIL_META, loaded } from "./kit";
 
 // SHOP DETAIL — who may work on it — the primary CS, Make Primary, the picker, removing a grant. The page's stories are grouped by the part of the screen they are about
@@ -130,7 +131,7 @@ export const MakePrimaryIsTheListsWrite: Story = {
     await waitFor(() => expect(canvas.getByTestId("shop-user-primary-budi")).toBeVisible(), { timeout: 5000 });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await expect(canvas.queryByTestId("shop-user-primary-ani")).toBeNull();
-    await waitFor(() => expect(screen.getByText("Primary CS changed")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Primary CS changed");
 
     // Nothing read twice after the save: one shop re-read, the access list kept.
     await new Promise((resolve) => setTimeout(resolve, 300));

@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderActionBar } from "./OrderActionBar";
 import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 
 // #11 — the detail page's buttons for the moves that had none (rowActions.ts): a shipped order may be marked a problem,
 // a problem order returned or written off. Forward actions first, destructive ones last (splitActions); three fit, so
@@ -51,7 +52,7 @@ export const ShippedOffersLost: Story = {
     await expect(screen.getByText(/Mark order #106 as lost\?/)).toBeInTheDocument();
     await userEvent.click(confirm);
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Lost")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Lost");
   },
 };
 
@@ -67,7 +68,7 @@ export const CompletedOffersReturn: Story = {
     await expect(screen.getByText(/Return the goods on order #106\?/)).toBeInTheDocument();
     await userEvent.click(confirm);
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Return")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Return");
   },
 };
 

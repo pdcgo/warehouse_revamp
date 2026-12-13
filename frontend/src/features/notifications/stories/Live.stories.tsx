@@ -27,6 +27,7 @@ import type { FakePushBrowser } from "../../../../.storybook/pushBrowser";
 import { seedRestockResolutionsForStory } from "../../../../.storybook/restockResolutionScenario";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { key } from "../../../api/queryClient";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { NotificationPushSchema } from "../../../gen/warehouse/notification/v1/notification_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
@@ -472,8 +473,8 @@ export const DesktopPushTokenFails: Story = {
     await shellIsUp(canvasElement);
     const page = await openPage(canvasElement);
     await userEvent.click(within(page).getByTestId("notification-push-ask"));
-    await waitFor(() => expect(screen.getByText(i18n.t("notification.push.askFailed"))).toBeVisible(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText("messaging/token-subscribe-failed")).toBeVisible(), { timeout: 5000 });
+    await toastSays(i18n.t("notification.push.askFailed"));
+    await toastSays("messaging/token-subscribe-failed");
     await expect(callsOf("NotificationDeviceRegister")).toHaveLength(0);
     await expect(callsOf("NotificationPushSettingSet")).toHaveLength(0);
   },

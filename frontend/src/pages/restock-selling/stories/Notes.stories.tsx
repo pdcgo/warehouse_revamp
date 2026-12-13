@@ -9,6 +9,7 @@ import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restoc
 import { layerHears } from "../../../components/chrome/layerStory";
 import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { SELLING_META, loaded, menuOf } from "./kit";
 
@@ -75,7 +76,7 @@ export const NotesOpenFromTheRowAndAdd: Story = {
     await waitFor(() => expect(screen.queryByText("Note added")).toBeNull());
     await userEvent.click(within(dialog).getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(screen.getByText("Note added")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Note added");
     await expect(restockWriteScenario.writes.slice(from)).toEqual([
       { rpc: "RestockRequestNoteAdd", teamId: 12n, requestId: 501n, note: "Urgent" },
     ]);

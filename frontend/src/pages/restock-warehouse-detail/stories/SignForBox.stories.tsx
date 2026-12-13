@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { At504, WAREHOUSE_DETAIL_META, actionsIn, loaded, trailRows } from "./kit";
@@ -77,7 +78,7 @@ export const TheChargeNotedAtTheDoorIsShown: Story = {
     await userEvent.click(confirm);
 
     await expectStatus(canvas, RestockRequestStatus.ARRIVED);
-    await expect(await screen.findByText("Restock marked as arrived")).toBeInTheDocument();
+    await toastSays("Restock marked as arrived");
     await expect(screen.queryByText(/enter it again at Accept/)).toBeNull();
 
     const delivery = canvas.getByTestId("restock-detail-info");

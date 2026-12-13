@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PICK_META, WITH_101_CONFIRMED, loaded, scan } from "./kit";
 
 // THE PICK PAGE — the orders: id, AWB, and fulfilled or not; a box once fulfilled; the list's button marks the ticked
@@ -92,7 +93,7 @@ export const ATickedOrderIsMarkedPicked: Story = {
 
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: 11n, orderIds: [101n], to: OrderStatus.PACKED });
-    await expect((await screen.findAllByText("1 order marked packed")).length).toBeGreaterThan(0);
+    await toastSays("1 order marked packed");
   },
 };
 

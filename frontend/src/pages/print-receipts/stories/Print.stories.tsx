@@ -4,6 +4,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { orders } from "../../../../.storybook/fixtures";
 import { asAdminTeam, orderLabelScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
+import { nextFrame } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PRINTED_KEY } from "../printedStore";
 import { AtNothingPrintable, AtReprint, PRINT_META, confirmDialog, drawn, page, printOnly } from "./kit";
@@ -95,16 +97,20 @@ export const PrintThenConfirm: Story = {
     await expect(Object.keys(JSON.parse(window.localStorage.getItem(PRINTED_KEY)!)["11"]).sort()).toEqual(["101", "103", "110"]);
 
     // The toast — no alert over the page.
-    await expect(await screen.findByText("3 labels sent to the printer")).toBeInTheDocument();
-    await expect(screen.getByText("Not printed: #102 no label")).toBeInTheDocument();
+    await toastSays("3 labels sent to the printer");
+    await toastSays("Not printed: #102 no label");
     await expect(canvas.queryByTestId("print-receipts-result")).toBeNull();
 
     // Moved with the print — the two it asked about, in one call.
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: 11n, orderIds: [110n, 101n], to: OrderStatus.PROCESSED });
-    await expect(await screen.findByText("2 orders moved to Packing")).toBeInTheDocument();
+    await toastSays("2 orders moved to Packing");
 
-    // Again — nothing is waiting to be confirmed any more: no question, the labels print at once.
+    // Again — nothing is waiting to be confirmed any more: no question, the labels print at once. The first question has
+    // left by then (zag's presence, in a frame after the answer — its frame first while it is up, then the clock): read
+    // before the second print, else a question still leaving reads as a new one (#441, held close).
+    if (dialog.isConnected) await nextFrame();
+    await waitFor(() => expect(screen.queryByTestId("print-receipts-confirm-dialog")).toBeNull());
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
     await waitFor(() => expect(window.print).toHaveBeenCalledTimes(2));
     await expect(screen.queryByTestId("print-receipts-confirm-dialog")).toBeNull();
@@ -144,7 +150,7 @@ export const PrintOnlyNothingMoves: Story = {
 
     await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
     await expect(orderLabelScenario.printed).toEqual({ teamId: 11n, orderIds: [110n, 103n, 101n] });
-    await expect(await screen.findByText("3 labels sent to the printer")).toBeInTheDocument();
+    await toastSays("3 labels sent to the printer");
     await waitFor(() => expect(screen.queryByTestId("print-receipts-confirm-dialog")).toBeNull());
     await expect(statusChangeScenario.calls).toHaveLength(0);
     await expect(screen.queryByText(/moved to Packing/)).toBeNull();
@@ -169,7 +175,7 @@ export const ConfirmAfterPrintingOff: Story = {
 
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
     await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
-    await expect(await screen.findByText("3 labels sent to the printer")).toBeInTheDocument();
+    await toastSays("3 labels sent to the printer");
     await expect(screen.queryByTestId("print-receipts-confirm-dialog")).toBeNull();
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
@@ -189,7 +195,7 @@ export const AReprintKeepsItsStep: Story = {
 
     await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
     await expect(sent()).toEqual(["103-1"]);
-    await expect(await screen.findByText("1 label sent to the printer")).toBeInTheDocument();
+    await toastSays("1 label sent to the printer");
     await expect(screen.queryByTestId("print-receipts-confirm-dialog")).toBeNull();
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },

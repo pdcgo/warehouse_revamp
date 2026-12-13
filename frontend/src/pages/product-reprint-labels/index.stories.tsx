@@ -7,6 +7,7 @@ import { PRODUCT_TAG } from "../../../.storybook/productTagScenario";
 import { allProducts } from "../../../.storybook/productStub";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
 import { toaster } from "../../components/feedback/Toaster";
+import { toastSays } from "../../components/feedback/toastStory";
 import { clearSettings, loadSettings, saveSettings } from "../../features/labels/settings";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { ProductsPage } from "../products";
@@ -150,9 +151,7 @@ export const ACodeChangedSinceTheRead: Story = {
 
     await waitFor(() => expect(productReprintScenario.records).toHaveLength(1));
     await expect(productReprintScenario.records[0].items).toContainEqual({ productId: 703n, productCode: "SL-03-ANG-004" });
-    await waitFor(() => expect(within(document.body).getByText(/code changed again since this page read it/)).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(/code changed again since this page read it/);
     await waitFor(() => expect(canvas.getByTestId("reprint-product-703-code")).toHaveTextContent("SL-09-ANG-004"), { timeout: 5000 });
     await expect(canvas.queryByTestId("reprint-product-700")).toBeNull();
     await expect(canvas.getByTestId("reprint-count")).toHaveTextContent("1 to print · 1 product");

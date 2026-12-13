@@ -5,6 +5,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { settlementScenario } from "../../../../.storybook/settlementScenario";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { FULL, ORDER_DETAIL_META, Routed, SELLER } from "./kit";
@@ -72,7 +73,7 @@ export const RootTeamMovesAsTheOrdersTeam: Story = {
 
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: SELLER.id, orderIds: [106n], to: OrderStatus.SHIPPED });
-    await waitFor(() => expect(screen.getByText("Order moved to Shipped")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Order moved to Shipped");
   },
 };
 

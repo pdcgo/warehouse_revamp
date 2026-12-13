@@ -69,16 +69,18 @@ const saidStarved = (text: string | RegExp, since: number) =>
  * A TOAST SAYS `text` — the page put up a toast with those words (its title or description), and it shows: waited for
  * by its frame first while it does not show yet, then by the clock (as the layer kits since #428). Taken as said, too,
  * when zag shut it in the last 10 s after a frame came over a second late — its time ran out while the browser drew
- * nothing; at a normal speed it must show.
+ * nothing; at a normal speed it must show. Several toasts with those words (an earlier story's may still be up): one of
+ * them shows (#441 — the stories' `findAllByText(…).length > 0` reads).
  */
 export async function toastSays(text: string | RegExp): Promise<void> {
   const since = performance.now() - 10_000;
-  const shows = () => screen.queryByText(text)?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ?? false;
-  if (!shows() && !saidStarved(text, since)) await nextFrame();
+  const shows = (el: HTMLElement) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  if (!screen.queryAllByText(text).some(shows) && !saidStarved(text, since)) await nextFrame();
   await waitFor(
     () => {
       if (saidStarved(text, since)) return;
-      expect(screen.getByText(text)).toBeVisible();
+      const said = screen.getAllByText(text);
+      expect(said.find(shows) ?? said[0]).toBeVisible();
     },
     { timeout: 5000 },
   );

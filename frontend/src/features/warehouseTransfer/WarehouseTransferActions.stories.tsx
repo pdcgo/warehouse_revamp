@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { toastSays } from "../../components/feedback/toastStory";
 import { WarehouseTransferActions } from "./WarehouseTransferActions";
 import { storyTransfer } from "./storyTransfer";
 
@@ -81,7 +82,7 @@ export const SetArrivedIsTheArrivalsName: Story = {
     await userEvent.click(confirm);
 
     await waitFor(() => expect(transferWire(603n).status).toBe(WarehouseTransferStatus.ARRIVED));
-    await waitFor(() => expect(screen.getByText("Box set arrived")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Box set arrived");
   },
 };
 

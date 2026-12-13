@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { customShipmentClient } from "../../api/clients";
 import { layerHears, pickOption } from "../../components/chrome/layerStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { typeNumber } from "../../components/inputs/numberInputStory";
 import {
   CustomShipmentKind,
@@ -203,8 +204,8 @@ export const ARefusedCreateSaysWhy: Story = {
     customShipmentScenario.refuseNext = { rpc: "CustomShipmentCreate", message: "not enough stock: SKU-BERAS-5K" };
     await userEvent.click(canvas.getByTestId("custom-shipment-form-submit"));
 
-    await waitFor(() => expect(screen.getByText("Parcel not created")).toBeVisible(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText("not enough stock: SKU-BERAS-5K")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Parcel not created");
+    await toastSays("not enough stock: SKU-BERAS-5K");
     await expect(canvas.getByTestId("custom-shipment-form")).toBeVisible();
     await expect(canvas.getByTestId("custom-shipment-form-name")).toHaveValue("Rina Kusuma");
     await expect(canvas.getByTestId("custom-shipment-form-submit")).toBeEnabled();

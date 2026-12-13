@@ -5,7 +5,8 @@ import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-import { servePdfjsWithoutInlineMap } from "./.storybook/pdfjsModulePlugin";
+import { serveDepsWithoutInlineMap } from "./.storybook/depsMapPlugin";
+import { warmPdfjsModule } from "./.storybook/pdfjsModulePlugin";
 import { servePdfWorkerAsIs } from "./.storybook/pdfWorkerPlugin";
 import { cacheModulesForTheRun } from "./.storybook/runCachePlugin";
 import { stubTransportPlugin } from "./.storybook/stubTransportPlugin";
@@ -63,9 +64,12 @@ export default defineConfig({
     // pdf.js's worker script is served as the file it is, not as a module Vite transformed (6.85 MB for a 1.27 MB
     // file) — listed after the run's cache, which then caches it too. Why: the plugin's file (#434).
     servePdfWorkerAsIs(),
-    // pdf.js's own pre-bundled module is served without the 4.35 MB map Vitest's browser server would inline into it
-    // (5.39 MB for a 1.04 MB file). Why: the plugin's file (#439).
-    servePdfjsWithoutInlineMap(),
+    // Pre-bundled dependencies are served without the map Vitest's browser server would inline into them (a tab's
+    // dependencies 17.3 -> 8.5 MB; pdf.js's module 5.39 -> 1.04 MB). Why: the plugin's file (#439, #440).
+    serveDepsWithoutInlineMap(),
+    // pdf.js's own module is transformed as the server starts, not at the first print file's request — which every
+    // tab asking meanwhile, and pdf.js's worker, waited on. Why: the plugin's file (#440).
+    warmPdfjsModule(),
     storybookTest({ configDir: ".storybook", storybookScript: "npm run storybook" }),
   ],
   test: {

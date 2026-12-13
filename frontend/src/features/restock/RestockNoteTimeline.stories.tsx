@@ -10,6 +10,7 @@ import { RestockNoteSide, RestockRequestStatus } from "../../gen/warehouse/inven
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { toaster } from "../../components/feedback/Toaster";
+import { toastSays } from "../../components/feedback/toastStory";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { RestockNoteTimeline, description } from "./RestockNoteTimeline";
 import { drawnNotes, notePart, noteTexts } from "./storyNotes";
@@ -237,7 +238,7 @@ export const AnAddLandsOnTop: Story = {
     await waitFor(() => expect(screen.queryByText("Note added")).toBeNull());
     await userEvent.click(add);
 
-    await waitFor(() => expect(screen.getByText("Note added")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Note added");
     await expect(restockWriteScenario.writes.slice(from)).toEqual([
       { rpc: "RestockRequestNoteAdd", teamId: 12n, requestId: 501n, note: "Kardus penyok di sudut" },
     ]);
@@ -327,8 +328,8 @@ export const ARefusalKeepsTheText: Story = {
     await waitFor(() => expect(screen.queryByText("Couldn't add the note")).toBeNull());
     await userEvent.click(canvas.getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(screen.getByText("Couldn't add the note")).toBeVisible(), { timeout: 5000 });
-    await expect(screen.getByText(/restock request not found/)).toBeVisible();
+    await toastSays("Couldn't add the note");
+    await toastSays(/restock request not found/);
     await expect(input).toHaveValue("Dus basah");
     await expect(noteTexts(canvasElement)).toEqual(["Untuk promo 10.10"]);
   },

@@ -6,6 +6,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RACKS_META, typeInto } from "./kit";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 
 // RACKS — a row — it opens the rack; its Edit and Delete, in the row's menu (a-rows-crucial-actions-sit-at-its-right-the-
 // rest-open-on-right-click, #208): the row's ⋯ — a dropdown on a desktop, a sheet on a phone — Ubah, a rule, Hapus in red.
@@ -92,7 +93,7 @@ export const DeleteRefusedWhileItHoldsStock: Story = {
     await pickRowMenuItem(menu, "delete-rack-A-01-1");
     await userEvent.click(await screen.findByTestId("confirm-action"));
 
-    await expect(await screen.findByText(/still holds stock/i)).toBeInTheDocument();
+    await toastSays(/still holds stock/i);
     await expect(canvas.getByTestId("rack-row-A-01-1")).toBeInTheDocument();
   },
 };

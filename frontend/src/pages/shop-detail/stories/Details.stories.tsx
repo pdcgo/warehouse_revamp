@@ -5,6 +5,7 @@ import { unlinkShopForStory } from "../../../../.storybook/financialAccountStub"
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { closeShopForStory, setShopUrlForStory } from "../../../../.storybook/shopStub";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { AtStore, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 
@@ -192,7 +193,7 @@ export const NoWithdrawalAccountLinksOneHere: Story = {
     await waitFor(() => expect(screen.queryByTestId("shop-account")).toBeNull(), { timeout: 5000 });
     await waitFor(() => expect(canvas.getByTestId("shop-withdrawal-name")).toHaveTextContent("BCA Operasional"), { timeout: 5000 });
     await expect(canvas.queryByTestId("shop-withdrawal-none")).toBeNull();
-    await waitFor(() => expect(screen.getByText("Melati Store withdraws into BCA Operasional now")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Melati Store withdraws into BCA Operasional now");
   },
 };
 
