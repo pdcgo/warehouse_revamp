@@ -12,6 +12,8 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { SettlementType, SourceType } from "../../../gen/warehouse/settlement/v1/settlement_pb";
 import { jakartaToday } from "../../../lib/jakartaDay";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHasTheFocus } from "../../../components/chrome/layerStory";
+import { layerTakesTheFocus } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { SettlementShopEntriesPage } from "../index";
@@ -65,30 +67,49 @@ async function loaded(canvasElement: HTMLElement, count = 8) {
   return canvas;
 }
 
-/** Opens Tambah Entri and waits for its form. */
+/**
+ * Opens Tambah Entri and waits until its form has the focus (layerHasTheFocus): the dialog's focus trap takes it a frame
+ * after it opens, and an amount typed before then loses its keys to that late focus (#422, #442).
+ */
 async function openForm(canvas: ReturnType<typeof within>) {
   await userEvent.click(canvas.getByTestId("shop-entries-add"));
   const dialog = await screen.findByTestId("add-entry-dialog");
   await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+  await layerHasTheFocus(dialog);
   return dialog;
 }
 
 /** The shop field's input — the picker's own `shop-select` inside the form's `entry-shop`. */
 const shopInput = () => within(screen.getByTestId("entry-shop")).getByTestId("shop-select") as HTMLInputElement;
 
-/** Picks a shop in the form, once the list has landed. */
+/**
+ * Picks a shop in the form, once the list has landed and takes a click — and returns once the pick has settled
+ * (comboboxPickSettled): the shop box takes the focus back a frame after the pick, and keys typed before that frame land
+ * in it — the amount then keeps none of its digits, or only the first (#427).
+ */
 async function pickShop(shopId: bigint) {
   const field = screen.getByTestId("entry-shop");
   await userEvent.click(within(field).getByRole("combobox"));
   await waitFor(() => expect(within(field).getByTestId(`shop-select-option-${shopId}`)).toBeVisible(), { timeout: 5000 });
-  await userEvent.click(within(field).getByTestId(`shop-select-option-${shopId}`));
+  const option = within(field).getByTestId(`shop-select-option-${shopId}`);
+  const list = option.closest<HTMLElement>('[data-scope="combobox"][data-part="content"]')!;
+  await comboboxListTakesAClick(list);
+  await userEvent.click(option);
+  await comboboxPickSettled(list);
 }
 
+/**
+ * Picks a kind, then waits for the focus back on the type's trigger (layerTakesTheFocus: its frame first while it is not
+ * back yet, then the clock — pickOption's own wait): zag hands it back a frame after the pick, and an amount typed before
+ * then loses its keys to it ("-3" for 300000, #427, #442).
+ */
 async function pickKind(word: string) {
-  await userEvent.click(screen.getByTestId("entry-type"));
+  const trigger = screen.getByTestId("entry-type");
+  await userEvent.click(trigger);
   const option = screen.getByTestId(`entry-type-option-${word}`);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
+  await layerTakesTheFocus(trigger);
 }
 
 /** The kinds on offer, in order — read off the type list's own options. */

@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { layerHasTheFocus } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
 import { PHONE, WAREHOUSE_META, clearToasts, moneySent, typeInto, warehouseAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
@@ -145,7 +146,11 @@ export const TheHandoverAsksTheCost: Story = {
     await userEvent.click(canvas.getByTestId("custom-shipment-handover-open"));
     const dialog = within(await screen.findByTestId("custom-shipment-handover"));
     await waitFor(() => expect(dialog.getByTestId("custom-shipment-handover-owed")).toHaveTextContent("Toko Melati"));
-    await typeInto(dialog.getByTestId("custom-shipment-handover-cost"), "12000");
+    const cost = dialog.getByTestId("custom-shipment-handover-cost");
+    // Typed into once the confirm has the focus (layerHasTheFocus): its focus trap moves the focus to its × a frame after
+    // it opens, and the keys typed before then land there — the cost stayed empty, Serahkan off (#422, #442, #443).
+    await layerHasTheFocus(cost);
+    await typeInto(cost, "12000");
     await typeInto(dialog.getByTestId("custom-shipment-handover-resi"), "JNE0098125555");
     await expect(screen.getByTestId("confirm-action")).toBeEnabled();
     await expect(customShipmentWrites()).toEqual([]);
@@ -166,6 +171,9 @@ export const HandoverTypesTheCost: Story = {
     await expect(screen.getByTestId("confirm-action")).toBeDisabled();
 
     const cost = dialog.getByTestId("custom-shipment-handover-cost");
+    // Typed into once the confirm has the focus: its focus trap takes it a frame after it opens, and the keys typed before
+    // then land on its × — 1 sent for 12000 (#422, #442, #443).
+    await layerHasTheFocus(cost);
     await typeInto(cost, "0");
     await expect(screen.getByTestId("confirm-action")).toBeEnabled();
     await typeInto(cost, "12000");

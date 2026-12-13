@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { layerHasTheFocus } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
@@ -48,9 +49,14 @@ export const SignForBoxMovesItToArrived: Story = {
   },
 };
 
-/** Ada, then the amount and its note, in the open sign dialog. */
+/**
+ * Ada, then the amount and its note, in the open sign dialog — once it has the focus: its focus trap takes the focus to
+ * its first control a frame after it opens, and a charge typed before then keeps only its first digits ("Rp 1" for
+ * 12500 on a loaded PC, #422, #442).
+ */
 async function noteTheCharge(amount: string, note: string) {
-  await userEvent.click(await screen.findByTestId("sign-courier-asked-yes"));
+  await layerHasTheFocus(await screen.findByTestId("sign-courier"));
+  await userEvent.click(screen.getByTestId("sign-courier-asked-yes"));
   await userEvent.type(await screen.findByTestId("sign-courier-charge"), amount, { delay: 20 });
   await userEvent.type(screen.getByTestId("sign-courier-note"), note, { delay: 20 });
 }

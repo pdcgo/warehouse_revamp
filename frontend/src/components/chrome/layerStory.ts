@@ -28,6 +28,19 @@ export async function layerHears(el: HTMLElement): Promise<void> {
   await menuHearsOutside();
 }
 
+/**
+ * THE OPEN LAYER `el` SITS IN HAS THE FOCUS — `layerTakesTheFocus` on that layer (a dialog's content): no frame when the
+ * focus is in already, else its frame first, then the clock. For TYPING into a just-opened dialog: its focus trap moves
+ * the focus in a frame after it opens, and keys typed before then go where it lands — its × (a space presses it and the
+ * dialog closes unsaved), its first control ("JN" for "JNE5566", "Rp 1" for 12500) (#422, #442). It does not wait for
+ * the layer's arming as `layerHears` does (two more frames every call): a dialog's own pointer events and the page's are
+ * set in the same call (zag's dismissable layer), so a field inside it takes the click `userEvent.type` starts with. An
+ * Esc, a click outside, or a list opened in the dialog still want `layerHears` / `pickOption`.
+ */
+export async function layerHasTheFocus(el: HTMLElement): Promise<void> {
+  await layerTakesTheFocus(layerOf(el));
+}
+
 /** Esc on the open layer `el` sits in, once it hears it (`layerHears`). */
 export async function escapeFrom(el: HTMLElement): Promise<void> {
   await layerHears(el);

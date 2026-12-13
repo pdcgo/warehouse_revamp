@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { layerHasTheFocus } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
 import { WarehouseTransferActions } from "./WarehouseTransferActions";
 import { storyTransfer } from "./storyTransfer";
@@ -111,7 +112,12 @@ export const ShipRecordsTheLabel: Story = {
   args: { transfer: storyTransfer(602n) },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByTestId("transfer-action-ship-602"));
-    await userEvent.type(await screen.findByTestId("transfer-ship-tracking"), "JNE5566", { delay: 20 });
+    const tracking = await screen.findByTestId("transfer-ship-tracking");
+    // The dialog's focus trap arms a frame after it opens and takes the focus to its first control (the courier): a number
+    // typed before that is cut where the focus left ("JN" for "JNE5566" on a loaded PC) — typed once the dialog has the
+    // focus (#383, #442).
+    await layerHasTheFocus(tracking);
+    await userEvent.type(tracking, "JNE5566", { delay: 20 });
     // The label photo uploads (ReceiptUpload) and is saved as the transfer's receipt_file — no pending mark.
     await expect(screen.getByTestId("transfer-ship-label")).toBeInTheDocument();
     await expect(screen.queryByTestId("not-implemented-labelPhoto")).toBeNull();

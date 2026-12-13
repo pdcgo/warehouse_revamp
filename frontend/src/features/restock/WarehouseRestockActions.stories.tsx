@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { holdUploads } from "../../../.storybook/uploadScenario";
+import { layerHasTheFocus } from "../../components/chrome/layerStory";
 import { toaster } from "../../components/feedback/Toaster";
 import { toastSays } from "../../components/feedback/toastStory";
 import { storedRestockForStory, storyRestock } from "./storyRestock";
@@ -65,6 +66,9 @@ export const SetArrivedNotesTheChargeWithNoNote: Story = {
     await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
+    // The dialog's focus trap takes the focus to its first control a frame after it opens: a charge typed before then
+    // keeps only its first digits ("1" for 15000 on a loaded PC) — typed once the dialog has the focus (#422, #442).
+    await layerHasTheFocus(confirm);
 
     // The act's name (an-arrival-is-set-arrived): the row's button, the dialog's title and its confirm.
     await expect(canvas.getByTestId("restock-action-sign-501")).toHaveTextContent("Set Arrived");
@@ -106,6 +110,8 @@ export const SignForBoxKeepsTheSlip: Story = {
     await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
+    // The charge is typed once the dialog has the focus (its focus trap takes it a frame after it opens, #422, #442).
+    await layerHasTheFocus(confirm);
     await userEvent.click(screen.getByTestId("sign-courier-asked-yes"));
     await userEvent.type(await screen.findByTestId("sign-courier-charge"), "15000", { delay: 20 });
     await userEvent.type(screen.getByTestId("sign-courier-note"), "COD handling fee", { delay: 20 });
