@@ -15,7 +15,7 @@ import {
   closeCalendar,
   fillPlaceableOrder,
   mapDraftLines,
-  passTheChecks,
+  submitPastTheChecks,
 } from "./kit";
 
 // ORDER CREATE — THE TWO DATES, the marketplace's order date and its ship-by deadline, each with its clock: every one is
@@ -105,8 +105,7 @@ async function typeTheTime(content: HTMLElement, testId: string, time: string) {
 }
 
 async function placeTheOrder(create: HTMLElement) {
-  await userEvent.click(create);
-  await passTheChecks();
+  await submitPastTheChecks(create);
   await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
   await expect(sent).toHaveLength(1);
 }

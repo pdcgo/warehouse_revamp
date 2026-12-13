@@ -13,10 +13,10 @@ import {
   routes,
   fillOrderRef,
   fillSellPrice,
-  passTheChecks,
   pickCourier,
   pickOrderDate,
   pickProduct,
+  submitPastTheChecks,
 } from "./kit";
 
 // NEW ORDER, FROM THE ROOT TEAM (root-manages-every-teams-orders-from-the-root-team). The root team holds no shops, so
@@ -123,8 +123,7 @@ export const RootTeamPlacesForThePickedTeam: Story = {
     await pickTeam(await canvas.findByTestId("order-create-team-picker", {}, { timeout: 5000 }), "SL-01");
     await waitFor(() => expect(canvas.getByTestId("order-create-page")).toBeVisible(), { timeout: 5000 });
 
-    await userEvent.click(await fillMelatiOrder(canvasElement, "SP-ROOT-0001"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillMelatiOrder(canvasElement, "SP-ROOT-0001"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument(), { timeout: 5000 });
     await expect(orderCreateScenario.teams).toEqual([12n]);
@@ -141,8 +140,7 @@ export const SellingTeamHasNoPicker: Story = {
     await waitFor(() => expect(canvas.getByTestId("order-create-page")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("order-create-team-picker")).toBeNull();
 
-    await userEvent.click(await fillMelatiOrder(canvasElement, "SP-SELL-0001"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillMelatiOrder(canvasElement, "SP-SELL-0001"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument(), { timeout: 5000 });
     await expect(orderCreateScenario.teams).toEqual([12n]);

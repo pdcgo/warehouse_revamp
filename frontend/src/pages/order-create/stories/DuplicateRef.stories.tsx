@@ -16,7 +16,7 @@ import {
   asMelatiWithMaps,
   fillPlaceableOrder,
   mapDraftLines,
-  passTheChecks,
+  submitPastTheChecks,
 } from "./kit";
 
 // ORDER CREATE — the duplicate marketplace ref: a live order or a draft on this shop + ref is named before Create, and
@@ -67,8 +67,7 @@ export const NoDuplicateCreatesStraightAway: Story = {
   name: "No duplicate",
   beforeEach: withRefOrders({ orderId: 102n, teamId: STORY_TEAM, shopId: 22n, ref: "TK-88120347", status: OrderStatus.PENDING }),
   play: async ({ canvasElement }) => {
-    await userEvent.click(await fillPlaceableOrder(canvasElement, "TK-88120347"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillPlaceableOrder(canvasElement, "TK-88120347"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
     await expect(duplicateRefScenario.calls).toEqual([["TK-88120347"]]);
@@ -87,8 +86,7 @@ export const ACancelledOrderOnTheRefDoesNotWarn: Story = {
     status: OrderStatus.CANCEL,
   }),
   play: async ({ canvasElement }) => {
-    await userEvent.click(await fillPlaceableOrder(canvasElement, "SP-2409-9999"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillPlaceableOrder(canvasElement, "SP-2409-9999"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
     await expect(duplicateRefScenario.calls).toHaveLength(1);
@@ -148,8 +146,7 @@ export const ADraftOnTheRefWarns: Story = {
     await expect(within(dialog).queryAllByTestId(/^duplicate-ref-order-/)).toHaveLength(0);
     await expect(duplicateRefScenario.draftCalls).toEqual([{ shopId: shops[0]!.id, refs: ["MEL-9001"] }]);
 
-    await userEvent.click(within(dialog).getByTestId("duplicate-ref-create-anyway"));
-    await passTheChecks();
+    await submitPastTheChecks(within(dialog).getByTestId("duplicate-ref-create-anyway"));
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
   },
 };
@@ -190,8 +187,7 @@ export const AnotherShopsDraftDoesNotWarn: Story = {
     createdAtUnix: DRAFT_201.createdAtUnix,
   }),
   play: async ({ canvasElement }) => {
-    await userEvent.click(await fillPlaceableOrder(canvasElement, "MEL-9003"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillPlaceableOrder(canvasElement, "MEL-9003"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
     await expect(screen.queryByTestId("duplicate-ref-dialog")).toBeNull();
@@ -206,8 +202,7 @@ export const CreateAnywayGoesThrough: Story = {
     await userEvent.click(await fillPlaceableOrder(canvasElement, LIVE_REF));
 
     const dialog = await warning();
-    await userEvent.click(within(dialog).getByTestId("duplicate-ref-create-anyway"));
-    await passTheChecks();
+    await submitPastTheChecks(within(dialog).getByTestId("duplicate-ref-create-anyway"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
     // No discard question on the way out.
@@ -253,8 +248,7 @@ export const AFailedLookupSaysSoAndStillCreates: Story = {
     await expect(within(dialog).getByTestId("duplicate-ref-failed")).toHaveTextContent(
       `Could not check whether ${LIVE_REF} is already recorded`,
     );
-    await userEvent.click(within(dialog).getByTestId("duplicate-ref-create-anyway"));
-    await passTheChecks();
+    await submitPastTheChecks(within(dialog).getByTestId("duplicate-ref-create-anyway"));
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
   },
@@ -276,8 +270,7 @@ export const FinalizingADraftDoesNotWarnAboutItself: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(duplicateRefScenario.calls).toEqual([["MEL-9002"]]);

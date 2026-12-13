@@ -9,7 +9,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { orderClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, passTheChecks, pickCourier, pickOrderDate } from "./kit";
+import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, submitPastTheChecks } from "./kit";
 
 // ORDER CREATE — the bundle card: its dialog, items OR bundles, a bundle's products as real lines.
 // The page's stories are grouped by the part of the screen they are about
@@ -171,8 +171,7 @@ export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
     await waitFor(() => expect(create).toBeEnabled());
     await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
 
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument(), { timeout: 5000 });
     // The order got 3 bundles' goods — products only, nothing naming the bundle.
     const items = orderCreate!.mock.calls.at(-1)![0].items ?? [];

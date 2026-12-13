@@ -7,6 +7,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
+import { orderKeyScenario } from "../../../../.storybook/sessionScenario";
 import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { OrderCreatePage } from "../index";
@@ -224,9 +225,39 @@ export async function fillPlaceableOrder(canvasElement: HTMLElement, ref: string
   return create;
 }
 
-// If the order's own checks ask anything (a thin margin), it is a warning with a way through — passed here, because
-// the stories that call this are about something else.
-export async function passTheChecks() {
-  const checks = await screen.findByTestId("order-checks-dialog", {}, { timeout: 800 }).catch(() => null);
+/**
+ * Presses `button` — Create, or a warning's Create Anyway — and gets the order on its way past its own checks: if they
+ * ask anything (a thin margin, a label that disagrees), it is a warning with a way through, passed here, because the
+ * stories that call this are about something else.
+ *
+ * ⚠ WAITED ON THE PAGE, NEVER ON A CLOCK (#438): whichever comes — the request reaching the server (the stub records
+ * its key in `orderKeyScenario.sent`) or the checks asking. A probe for the dialog with an 800 ms timeout sat in every
+ * caller, since the checks rarely ask here; a request that never leaves is red, as it should be.
+ */
+export async function submitPastTheChecks(button: HTMLElement) {
+  const checks = await submit(button);
   if (checks) await userEvent.click(within(checks).getByTestId("order-checks-place"));
+}
+
+/**
+ * As `submitPastTheChecks`, for a story whose decision says the checks have nothing to ask about it: the request goes
+ * with no checks dialog on the way, and a dialog is red.
+ */
+export async function submitWithNoChecks(button: HTMLElement) {
+  await expect(await submit(button)).toBeNull();
+}
+
+/** Presses `button`, then waits for the request or the checks dialog, whichever comes — and returns the dialog, if. */
+async function submit(button: HTMLElement): Promise<HTMLElement | null> {
+  const asked = () => screen.queryByTestId("order-checks-dialog");
+  const sentBefore = orderKeyScenario.sent.length;
+
+  await userEvent.click(button);
+  await waitFor(() => {
+    if (orderKeyScenario.sent.length === sentBefore && asked() === null) {
+      throw new Error("Create sent no order, and the order's checks did not ask either");
+    }
+  });
+
+  return asked();
 }

@@ -6,7 +6,14 @@ import { receiptLabel, receiptLabelFile } from "../../../../.storybook/fixtures"
 import { receiptCheckScenario } from "../../../../.storybook/sessionScenario";
 import { orderClient, orderDraftClient } from "../../../api/clients";
 import { OrderReceiptSchema } from "../../../gen/warehouse/selling/v1/order_pb";
-import { ORDER_CREATE_META, RoutedFromDraft202, asMelatiWithMaps, mapDraftLines, passTheChecks } from "./kit";
+import {
+  ORDER_CREATE_META,
+  RoutedFromDraft202,
+  asMelatiWithMaps,
+  mapDraftLines,
+  submitPastTheChecks,
+  submitWithNoChecks,
+} from "./kit";
 
 // ORDER CREATE — the receipt file and its two numbers, the label read back, and the resi and label file a draft brings.
 // The page's stories are grouped by the part of the screen they are about
@@ -258,8 +265,7 @@ export const ADraftsResiStartsTheField: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(sentResi()).toEqual(["JX0123456789"]);
@@ -286,8 +292,7 @@ export const ADraftsResiIsTypedOver: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(sentResi()).toEqual(["SPXID0099887766"]);
@@ -342,8 +347,9 @@ export const ADraftsLabelFileStartsTheField: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    // …nor at Create: the checks have nothing to compare the file with, and the sell price clears the margin floor, so
+    // the order goes with no checks dialog on the way (#438).
+    await submitWithNoChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(sentLabel()).toEqual([DRAFT_LABEL]);
@@ -368,8 +374,7 @@ export const ADraftsLabelFileIsRemoved: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(sentLabel()).toEqual([undefined]);

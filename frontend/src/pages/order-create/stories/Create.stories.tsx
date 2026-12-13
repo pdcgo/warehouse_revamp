@@ -12,10 +12,10 @@ import {
   fillPlaceableOrder,
   fillSellPrice,
   mapDraftLines,
-  passTheChecks,
   pickCourier,
   pickOrderDate,
   pickProduct,
+  submitPastTheChecks,
 } from "./kit";
 
 // ORDER CREATE — what Create needs, the checks it asks, where it goes, and the idempotency key every submit mints.
@@ -318,15 +318,13 @@ export const EverySubmitMintsANewKey: Story = {
     const canvas = within(canvasElement);
 
     const create = await fillPlaceableOrder(canvasElement, "SP-KEY-0001");
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
     await expect(await canvas.findByTestId("order-create-refusal")).toHaveAttribute("data-reason", "notEnoughStock");
 
     // The shelf has it now: the same form, submitted again.
     takeRefusalScenario.refusal = undefined;
     await waitFor(() => expect(create).toBeEnabled());
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
 
     const [first, second] = orderKeyScenario.sent;
@@ -351,8 +349,7 @@ export const FinalizingADraftSendsItsOwnKey: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(orderKeyScenario.sent).toHaveLength(1);
@@ -376,8 +373,7 @@ export const AUsedKeyIsRefused: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await fillPlaceableOrder(canvasElement, "SP-KEY-0002"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillPlaceableOrder(canvasElement, "SP-KEY-0002"));
 
     const refusal = await canvas.findByTestId("order-create-refusal");
     await expect(refusal).toHaveAttribute("data-reason", "keyUsed");
