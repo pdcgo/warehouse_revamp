@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { products, shops } from "../../../../.storybook/fixtures";
+import { nextFrame } from "../../../components/chrome/rowMenuStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, pickProduct, typeQuantity } from "./kit";
 
 // ORDER CREATE — WHY CREATE IS OFF, OR THAT IT IS ON, IN ONE LINE OVER IT (a-save-button-says-what-it-waits-for; its 🔄
@@ -157,14 +158,17 @@ export const ANameJumpsToItsField: Story = {
 
     await userEvent.click(within(detail).getByTestId("order-create-missing-detail-shop-link"));
 
-    // The popover shuts, and the shop's field blinks where the page took you.
-    await waitFor(() => expect(screen.queryByTestId("order-create-missing-detail")).not.toBeVisible());
+    // The shop's field blinks where the page took you, and the popover shuts. The blink is read first: it lasts 1.2 s
+    // from the jump and needs no frame, while the popover leaves in a frame (zag's presence) — a frame the browser did
+    // not draw for seconds let the blink come and go while the story waited for the popover (#437).
     const field = canvasElement.querySelector<HTMLElement>('[data-jump="shop"]')!;
     await expect(field).toContainElement(canvas.getByTestId("shop-select"));
     await waitFor(() => expect(field).toHaveAttribute("data-flash"), { timeout: 2500 });
     // …and it is the field that blinks (the page's JUMP_LANDING), not only an attribute set on it. The story browser runs
     // with reduced motion, so no animation PLAYS (computed `animationName` reads `none`): the rule it carries is checked.
     await expect(blinkRuleMatches(field)).toBe(true);
+    if (detail.checkVisibility()) await nextFrame();
+    await waitFor(() => expect(screen.queryByTestId("order-create-missing-detail")).not.toBeVisible());
   },
 };
 

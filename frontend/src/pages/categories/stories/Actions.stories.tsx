@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { CATEGORIES_META, loaded, openAll, openDialog, pickParent, visibleNames } from "./kit";
 import { categoriesForStory, deleteCategoryForStory } from "../../../../.storybook/categoryStub";
 import { fileProductsForStory } from "../../../../.storybook/productStub";
-import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { menuDialogGivesTheFocusBack, nextFrame } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 
 // CATEGORIES — the row's ⋯ — Rename, Move, Delete (off while it has sub-categories or live products). The page's stories
@@ -194,6 +194,10 @@ async function openTheProductsTree(canvasElement: HTMLElement) {
 /** Hapus is off, says `hint`, and a click on it opens no confirm. */
 async function deleteIsOff(id: number, hint: string, reason: "children" | "products", canvas: ReturnType<typeof within>) {
   const del = await menuItem(canvas, id, "delete-cat");
+  // The menu hears Esc once its dismissable layer has armed — in the frame after it opened (zag's `defer`). That frame
+  // is asked for now and waited for before the Esc: the 300 ms below cover it at a normal speed; a frame the browser
+  // did not draw for seconds left the Esc unheard and the menu open (#437).
+  const armed = nextFrame();
   await expect(del).toHaveAttribute("data-disabled");
   const why = screen.getByTestId(`delete-blocked-${id}`);
   await expect(why).toHaveTextContent(hint);
@@ -203,7 +207,10 @@ async function deleteIsOff(id: number, hint: string, reason: "children" | "produ
   await userEvent.click(del, { pointerEventsCheck: 0 });
   await new Promise((r) => setTimeout(r, 300));
   await expect(screen.queryByRole("alertdialog")).toBeNull();
+  await armed;
   await userEvent.keyboard("{Escape}");
+  // It leaves in a frame (zag's presence): that frame first while it still shows, then the clock (#437).
+  if (del.checkVisibility()) await nextFrame();
   await waitFor(() => {
     const item = screen.queryByTestId(`delete-cat-${id}`);
     expect(item === null || !item.checkVisibility()).toBe(true);

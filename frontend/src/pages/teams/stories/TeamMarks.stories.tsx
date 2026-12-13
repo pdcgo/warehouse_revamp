@@ -7,6 +7,7 @@ import { teamMarkScenario } from "../../../../.storybook/teamMarkStub";
 import { rpcError, teamClient } from "../../../api/clients";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { TeamsPage } from "../index";
@@ -189,9 +190,7 @@ export const MakePriorityMarksTheTeam: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("team-priority-badge-SL-01")).toBeVisible(), { timeout: 5000 });
     await expect(teamMarkScenario.calls).toEqual([{ rpc: "TeamPrioritySet", teamId: 12n, on: true }]);
-    await waitFor(() => expect(screen.getByText(t("teams.marks.priorityOn", { name: "Toko Melati" }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(t("teams.marks.priorityOn", { name: "Toko Melati" }));
     await expect(canvas.queryByTestId("team-research-badge-SL-01")).toBeNull();
 
     await openMenu(canvasElement, "SL-01");
@@ -212,9 +211,7 @@ export const RemovePriorityTakesTheBadge: Story = {
     await waitFor(() => expect(canvas.queryByTestId("team-priority-badge-SL-02")).toBeNull(), { timeout: 5000 });
     await expect(teamMarkScenario.calls).toEqual([{ rpc: "TeamPrioritySet", teamId: 13n, on: false }]);
     await expect(canvas.getByTestId("team-research-badge-SL-02")).toBeVisible();
-    await waitFor(() => expect(screen.getByText(t("teams.marks.priorityOff", { name: "Toko Kenanga" }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(t("teams.marks.priorityOff", { name: "Toko Kenanga" }));
   },
 };
 
@@ -228,9 +225,7 @@ export const MakeResearchTeamMarksTheTeam: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("team-research-badge-SL-01")).toBeVisible(), { timeout: 5000 });
     await expect(teamMarkScenario.calls).toEqual([{ rpc: "TeamResearchSet", teamId: 12n, on: true }]);
-    await waitFor(() => expect(screen.getByText(t("teams.marks.researchOn", { name: "Toko Melati" }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(t("teams.marks.researchOn", { name: "Toko Melati" }));
     await expect(canvas.queryByTestId("team-priority-badge-SL-01")).toBeNull();
   },
 };
@@ -246,9 +241,7 @@ export const RemoveResearchTeamTakesTheBadge: Story = {
 
     await waitFor(() => expect(canvas.queryByTestId("team-research-badge-SL-03")).toBeNull(), { timeout: 5000 });
     await expect(teamMarkScenario.calls).toEqual([{ rpc: "TeamResearchSet", teamId: 15n, on: false }]);
-    await waitFor(() => expect(screen.getByText(t("teams.marks.researchOff", { name: "Toko Anggrek" }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(t("teams.marks.researchOff", { name: "Toko Anggrek" }));
 
     await openMenu(canvasElement, "SL-03");
     await expect(screen.getByTestId("research-team-SL-03")).toHaveTextContent(t("teams.marks.makeResearch"));

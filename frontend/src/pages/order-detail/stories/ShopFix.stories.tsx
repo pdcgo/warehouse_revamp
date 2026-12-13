@@ -7,7 +7,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../../.storybook/shopStub";
 import { shopClient } from "../../../api/clients";
-import { buttonDialogGivesTheFocusBack, menuHearsOutside } from "../../../components/chrome/rowMenuStory";
+import { buttonDialogGivesTheFocusBack, layerTakesTheFocus, menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
@@ -268,7 +268,8 @@ export const UbahTokoKeepsTheFocusOnceTheShopsLand: Story = {
     try {
       await userEvent.click(button);
       const box = await screen.findByTestId("change-shop-dialog");
-      await waitFor(() => expect(within(box).getByTestId("shop-select")).toHaveFocus(), { timeout: 3000 });
+      // The dialog's trap puts the first focus on the field in a frame: that frame first, then the clock (#437).
+      await layerTakesTheFocus(await within(box).findByTestId("shop-select"));
       await expect(within(box).queryAllByTestId(/^shop-select-option-/)).toHaveLength(0);
 
       held.release();

@@ -5,6 +5,7 @@ import { callsOf } from "../../../../.storybook/holdRpc";
 import { asAdminTeam, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { orderClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
@@ -195,9 +196,7 @@ export const ForcePackedFromThePopup: Story = {
       () => expect(within(canvasElement).getByTestId(`pick-queue-status-${CONFIRMED}`)).toHaveAttribute("data-status", String(OrderStatus.PACKED)),
       { timeout: 5000 },
     );
-    await waitFor(() => expect(screen.getByText(tr("warehouseOrders.pickStation.statusPopup.forcedToast", { ref: CONFIRMED_REF }))).toBeVisible(), {
-      timeout: 5000,
-    });
+    await toastSays(tr("warehouseOrders.pickStation.statusPopup.forcedToast", { ref: CONFIRMED_REF }));
     await expect(within(canvasElement).queryByTestId("at-pick-order")).toBeNull();
   },
 };

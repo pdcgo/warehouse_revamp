@@ -5,6 +5,7 @@ import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asPlatformOnly, receiptUpdateScenario, statusChangeScenario } from "../../../.storybook/sessionScenario";
 import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { toaster } from "../../components/feedback/Toaster";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrdersPage } from "./index";
@@ -53,7 +54,7 @@ export const RootTeamMovesARowAsItsTeam: Story = {
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: 12n, orderIds: [106n], to: OrderStatus.SHIPPED });
     // The stub moves an order only for one of its two ends — the root team's own id would have been refused.
-    await waitFor(() => expect(screen.getByText("Order moved to Shipped")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Order moved to Shipped");
   },
 };
 

@@ -7,6 +7,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { financialAccountClient } from "../../../api/clients";
 import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { MELATI, SHOPS_META, loaded, shopMenu, shutShopMenu } from "./kit";
 
@@ -71,7 +72,7 @@ export const TheOwnerSetsItFromTheRow: Story = {
       shopId: 21n,
       accountId: 1302n,
     });
-    await waitFor(() => expect(screen.getByText("Melati Official withdraws into BCA Gaji now")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Melati Official withdraws into BCA Gaji now");
     await expect(canvas.queryByTestId("at-shop-detail")).toBeNull();
   },
 };

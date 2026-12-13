@@ -9,8 +9,8 @@ import { shops } from "../../../.storybook/fixtures";
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { closeShopForStory, setShopWriter } from "../../../.storybook/shopStub";
 import { shopClient } from "../../api/clients";
-import { menuHearsOutside } from "../chrome/rowMenuStory";
 import { ShopSelect, description } from "./ShopSelect";
+import { keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ShopStatus } from "../../gen/warehouse/selling/v1/selling_pb";
 
@@ -63,15 +63,13 @@ export const ADialogStartingOnItKeepsTheFocus: Story = {
   ),
   play: async () => {
     const dialog = await screen.findByTestId("shop-select-dialog");
-    await waitFor(() => expect(within(dialog).getByTestId("shop-select")).toHaveFocus(), { timeout: 3000 });
-    await expect(within(dialog).queryAllByTestId(/^shop-select-option-/)).toHaveLength(0);
-
-    shopsHeld!.release();
-    // Settled: the options in the DOM (the list still closed), then two frames and a task.
-    await waitFor(() => expect(within(dialog).getAllByTestId(/^shop-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
-    await menuHearsOutside();
-    const at = document.activeElement;
-    await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(within(dialog).getByTestId("shop-select"));
+    // The dialog's trap puts the first focus on the field in a frame: that frame first, then the clock (#437 — the
+    // pickers' kit, pickerDialogStory).
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByTestId("shop-select"),
+      options: () => within(dialog).queryAllByTestId(/^shop-select-option-/),
+      release: () => shopsHeld!.release(),
+    });
     // The prefilled shop still reads its name.
     await waitFor(() => expect(within(dialog).getByTestId("shop-select")).toHaveValue(shops[0]!.name));
   },

@@ -7,8 +7,17 @@ import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/orderTagScena
 import { asAdminTeam, asPlatformOnly, withOrderStatus } from "../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../.storybook/shopStub";
 import { layerHears } from "../../components/chrome/layerStory";
-import { dialogGivesTheFocusBack, menuHearsOutside, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import {
+  dialogGivesTheFocusBack,
+  layerTakesTheFocus,
+  menuHearsOutside,
+  nextFrame,
+  openRowSheet,
+  pickRowMenuItem,
+  rowMenuOrder,
+} from "../../components/chrome/rowMenuStory";
 import { toaster } from "../../components/feedback/Toaster";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
@@ -372,8 +381,12 @@ export const OnePopoverAtATimeInOneFrame: Story = {
     clickWithinOneFrame(screen.getByTestId("order-actions-108"));
 
     const menu = await screen.findByTestId("order-menu-108", {}, { timeout: 3000 });
-    await waitFor(() => expect(screen.queryByTestId("order-row-change-shop-popover-106")).not.toBeInTheDocument(), { timeout: 5000 });
-    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+    // 106's popover leaves in a frame (zag's presence) and 108's menu takes the focus in one: each frame first, then the
+    // clock (#437, as the kits since #428).
+    const popover106 = () => screen.queryByTestId("order-row-change-shop-popover-106");
+    if (popover106() !== null) await nextFrame();
+    await waitFor(() => expect(popover106()).not.toBeInTheDocument(), { timeout: 5000 });
+    await layerTakesTheFocus(menu);
     // Two frames and a task on, the menu is still open: the popover left the stack before the menu joined it.
     await menuHearsOutside();
     await expect(menu).toHaveAttribute("data-state", "open");
@@ -433,7 +446,7 @@ export const WritesTheFixFromTheRow: Story = {
 
     await waitFor(() => expect(screen.queryByTestId("order-row-change-shop-popover-106")).not.toBeInTheDocument(), { timeout: 5000 });
     await expect(orderShopFixScenario.last).toMatchObject({ teamId: SELLER, orderId: 106n, shopId: SECOND_SHOPEE.id });
-    await waitFor(() => expect(screen.getByText("Shop changed")).toBeVisible(), { timeout: 5000 });
+    await toastSays("Shop changed");
     await waitFor(() =>
       expect(within(canvas.getByTestId("order-row-106")).getByTestId("shop-item-name")).toHaveTextContent("Melati Shopee Kedua"),
     );

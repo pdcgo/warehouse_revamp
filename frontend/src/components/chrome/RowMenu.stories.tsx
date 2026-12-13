@@ -7,7 +7,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { RowMenuItem } from "./RowMenu";
 import { RowMenu, RowMenuButton, RowMenuDots, description } from "./RowMenu";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
-import { dialogGivesTheFocusBack, menuHearsOutside, rightClickOpensNothing } from "./rowMenuStory";
+import { dialogGivesTheFocusBack, layerTakesTheFocus, menuHearsOutside, rightClickOpensNothing } from "./rowMenuStory";
 
 // A ROW'S NOT-CRUCIAL ACTIONS — a ⋯ at a desktop row's right end opening a dropdown under it, and a ⋯ + a bottom sheet on a
 // phone's block (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; owner, 2026-12-01: *"three dot in
@@ -110,8 +110,9 @@ async function openFromDots(id: string) {
   await userEvent.click(screen.getByTestId(`row-dots-${id}`));
   const menu = await screen.findByTestId(`row-menu-${id}`, {}, { timeout: 3000 });
   await waitFor(() => expect(menu).toBeVisible(), { timeout: 5000 });
-  // The menu takes the focus a beat after it shows — a key pressed before that goes to the page.
-  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  // The menu takes the focus a beat after it shows — a key pressed before that goes to the page. zag moves it in a frame:
+  // that frame first, then the clock (`layerTakesTheFocus`, #428 · #437).
+  await layerTakesTheFocus(menu);
   return menu;
 }
 

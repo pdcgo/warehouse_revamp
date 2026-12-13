@@ -8,7 +8,7 @@ import { teams } from "../../../.storybook/fixtures";
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { teamClient } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { menuHearsOutside } from "../chrome/rowMenuStory";
+import { keepsTheFocusOnceTheListLands } from "../pickers/pickerDialogStory";
 import { TeamSelect, description } from "./TeamSelect";
 
 const meta = {
@@ -284,15 +284,13 @@ export const ADialogStartingOnItKeepsTheFocus: Story = {
   ),
   play: async () => {
     const dialog = await screen.findByTestId("team-select-dialog");
-    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveFocus(), { timeout: 3000 });
-    await expect(within(dialog).queryAllByTestId(/^team-select-option-/)).toHaveLength(0);
-
-    teamsHeld!.release();
-    // Settled: the options in the DOM (the list still closed), then two frames and a task.
-    await waitFor(() => expect(within(dialog).getAllByTestId(/^team-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
-    await menuHearsOutside();
-    const at = document.activeElement;
-    await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(within(dialog).getByRole("combobox"));
+    // The dialog's trap puts the first focus on the field in a frame: that frame first, then the clock (#437 — the
+    // pickers' kit, pickerDialogStory).
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByRole("combobox"),
+      options: () => within(dialog).queryAllByTestId(/^team-select-option-/),
+      release: () => teamsHeld!.release(),
+    });
     // The prefilled team: its name in the field (painted by the overlay) and held by the input underneath.
     await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveValue(teams[2]!.name));
     await expect(within(dialog).getByTestId("team-select-selected")).toHaveTextContent(teams[2]!.name);

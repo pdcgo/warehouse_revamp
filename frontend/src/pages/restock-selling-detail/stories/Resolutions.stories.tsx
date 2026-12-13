@@ -16,7 +16,7 @@ import {
   sellingAt,
   typeInto,
 } from "../../../features/restockResolution/storyKit";
-import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { layerTakesTheFocus, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // RESTOCK SELLING DETAIL · RESOLUSI (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A problem
 // restock — Diterima with *Barang kurang* / *Barang rusak* — and a Hilang one carry a Resolusi section under the products:
@@ -100,13 +100,18 @@ export const RecordARefund: Story = {
     await expect(await recordMenu(canvas)).toEqual(["resolution-record-refund", "resolution-record-return", "resolution-record-reshipping"]);
     await userEvent.click(screen.getByTestId("resolution-record-refund"));
 
-    const dialog = within(await screen.findByTestId("resolution-refund-dialog", {}, { timeout: 3000 }));
+    const dialogEl = await screen.findByTestId("resolution-refund-dialog", {}, { timeout: 3000 });
+    const dialog = within(dialogEl);
     await waitFor(() => expect(dialog.getByTestId("resolution-refund-account")).toHaveTextContent("BCA Operasional"));
     const confirm = screen.getByTestId("confirm-action");
     await expect(confirm).toBeDisabled();
+    // Typed once the dialog's trap has put its first focus — in a frame after it opens; keys typed before land where it
+    // puts it (#422's shape): that frame first, then the clock — and the confirm read once the page has drawn what was
+    // typed (#437).
+    await layerTakesTheFocus(dialogEl.closest<HTMLElement>('[data-part="content"]') ?? dialogEl);
     await typeInto(dialog.getByTestId("resolution-refund-amount"), "65000");
     await typeInto(dialog.getByTestId("resolution-refund-note"), "Transfer dari supplier");
-    await expect(confirm).toBeEnabled();
+    await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
 
     await waitFor(() => expect(box.getByTestId("resolution-row-101-refund")).toHaveTextContent("Rp 65.000 into BCA Operasional"));

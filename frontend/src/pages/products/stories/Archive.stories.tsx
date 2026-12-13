@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — the archive (the-archive-is-a-page-of-its-own): its own page from the header's Arsip, Archive confirming
@@ -91,7 +92,7 @@ export const UnarchiveComesBackUnderTheCodeItKept: Story = {
     await pickProductAct(canvas, "SL-03-ANG-001-L", "restore-SL-03-ANG-001-L");
     await waitFor(() => expect(canvas.queryByTestId("product-row-SL-03-ANG-001-L")).toBeNull());
     await expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(screen.getByText(/"SL-03-ANG-001-L" unarchived/)).toBeVisible(), { timeout: 5000 });
+    await toastSays(/"SL-03-ANG-001-L" unarchived/);
   },
 };
 
