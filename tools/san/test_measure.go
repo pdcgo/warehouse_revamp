@@ -66,7 +66,8 @@ var appShellFiles = map[string]bool{
 	"frontend/src/transport.ts": true,
 }
 
-// testOnly says whether a path is a test of something rather than the thing.
+// testOnly says whether a path is a test of something rather than the thing. Story code that is not a story file (a
+// page's stories/kit.tsx, a shared kit such as components/chrome/layerStory.ts) needs the imports too: storyFiles.
 func testOnly(p string) bool {
 	base := path.Base(p)
 
@@ -74,6 +75,34 @@ func testOnly(p string) bool {
 		strings.Contains(base, ".stories.") ||
 		strings.Contains(base, ".test.") ||
 		strings.HasPrefix(p, "frontend/.storybook/")
+}
+
+// storyFiles answers, for measure, whether a changed path is story code no app file imports — the storyOnly test san
+// test affected uses (#432), so a story kit adds no area to the count and is never wide (#435). The frontend's imports
+// are read once (indexImports), and only when a changed path is story code by its path (storyCode): a measurement
+// without story code reads no frontend file. Imports that cannot be read leave story code counted as its page's, as
+// before #435.
+type storyFiles struct {
+	root string
+	ix   *frontendIndex
+	read bool
+}
+
+func (s *storyFiles) only(p string) bool {
+	if !storyCode(p) {
+		return false
+	}
+
+	if !s.read {
+		s.read = true
+
+		ix, err := indexImports(s.root)
+		if err == nil {
+			s.ix = ix
+		}
+	}
+
+	return s.ix != nil && s.ix.storyOnly(p)
 }
 
 // fileClass is where one path sits: its area, its risk by path, and the reason when that is wide.
@@ -86,8 +115,13 @@ type fileClass struct {
 // classifyPath groups a repo-relative path into an area and rates it by its path alone. The .proto
 // and migration rules that need the file's content are applied on top (measure).
 func classifyPath(p string) fileClass {
+	return classifyAs(p, testOnly(p))
+}
+
+// classifyAs is classifyPath with the test-or-not answer given: low = the path is a test (testOnly) or story code
+// (storyFiles) — rated low, never wide, in the area its path names.
+func classifyAs(p string, low bool) fileClass {
 	seg := strings.Split(p, "/")
-	low := testOnly(p)
 
 	normal := func(area string) fileClass {
 		if low {
@@ -293,19 +327,22 @@ func measure(root string, opts measureOptions) (*Measurement, error) {
 	return m, nil
 }
 
-// group sorts the diff's files into areas and applies the content rules.
+// group sorts the diff's files into areas and applies the content rules. Story code no app file imports is a test
+// (storyFiles): low in its page's or the shared components' area — no area to the count, never wide (#435).
 func (m *Measurement) group(rep string) {
 	byName := map[string]*Area{}
 
 	rank := map[string]int{riskLow: 0, riskNormal: 1, riskWide: 2}
+	stories := &storyFiles{root: m.Root}
 
 	for _, p := range m.Diff.All() {
-		c := classifyPath(p)
+		low := testOnly(p) || stories.only(p)
+		c := classifyAs(p, low)
 
 		reason := c.Reason
 		risk := c.Risk
 
-		if extra := m.contentReasons(rep, p); len(extra) > 0 && !testOnly(p) {
+		if extra := m.contentReasons(rep, p); len(extra) > 0 && !low {
 			risk = riskWide
 			reason = strings.Join(extra, "; ")
 		}

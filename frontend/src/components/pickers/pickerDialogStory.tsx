@@ -2,7 +2,7 @@ import { type ReactNode, useEffect } from "react";
 import { Dialog, Portal } from "@chakra-ui/react";
 import { expect, waitFor } from "storybook/test";
 
-import { menuHearsOutside } from "../chrome/rowMenuStory";
+import { menuHearsOutside, nextFrame } from "../chrome/rowMenuStory";
 
 // A DIALOG WHOSE FOCUS STARTS ON A SEARCH PICKER KEEPS IT ONCE THE PICKER'S LIST LANDS (#388, #394 — the app's dialog
 // rule: a dialog that opens holds the focus). The pickers load their list after they mount; they used to draw their
@@ -37,7 +37,8 @@ export function InAnOpenDialog({ testId, children }: { testId: string; children:
 
 /**
  * The focus the dialog put on the picker's field is still on it once the held list has landed. `field` and `options`
- * are read afresh each time (a remounted field would be a new node); `release` lets the list through.
+ * are read afresh each time (a remounted field would be a new node); `release` lets the list through. The trap puts the
+ * first focus in the frame after the dialog opens: that frame first, then the clock (`layerTakesTheFocus`, #428).
  */
 export async function keepsTheFocusOnceTheListLands({
   field,
@@ -48,6 +49,7 @@ export async function keepsTheFocusOnceTheListLands({
   options: () => HTMLElement[];
   release: () => void;
 }): Promise<void> {
+  await nextFrame();
   await waitFor(() => expect(field()).toHaveFocus(), { timeout: 3000 });
   await expect(options()).toHaveLength(0);
 

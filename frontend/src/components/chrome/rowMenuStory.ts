@@ -32,6 +32,27 @@ export async function menuHearsOutside(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/** The next frame the browser draws — once every requestAnimationFrame callback asked for before this one has run. */
+export function nextFrame(): Promise<void> {
+  return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * THE OPEN LAYER HAS TAKEN THE FOCUS — `layer` (a menu, sheet, dialog, popover or select list just opened, or an element
+ * the focus goes into) holds it: at once when the focus is in already; else waited for by its FRAME first and only then
+ * by the clock. zag moves the focus into a layer it opens in the frame after the open (`setInitialFocus`, a dialog's
+ * focus trap: a requestAnimationFrame the open asks for). A wait counting 3 s of the clock from the open ran out when the
+ * browser drew no frame for that long while the page's timers ran on — a starved compositor on a loaded PC (#414's
+ * load-loop reds, #420's rack picker): with every frame after a layer opened held 3.5 s on purpose, 412 of the 1,445
+ * stories reaching these kits went red at their focus waits (#428). The frame this asks for comes after zag's, so the
+ * focus is in once it has run; the 3 s left are for a focus a task later. No frame when the focus is in already — in a
+ * plain run it always was (971 of 971 calls), so a frame each time would only have made every story slower.
+ */
+export async function layerTakesTheFocus(layer: HTMLElement): Promise<void> {
+  if (!layer.contains(document.activeElement)) await nextFrame();
+  await waitFor(() => expect(layer.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+}
+
 /** The desktop row's ⋯ — the last menu trigger in the row (RowMenuDots, in its last cell). */
 export function rowDots(row: HTMLElement): HTMLElement {
   const dots = [...row.querySelectorAll<HTMLElement>('[data-scope="menu"][data-part="trigger"]')].at(-1);
@@ -50,9 +71,9 @@ export async function openRowMenu(row: HTMLElement, menuTestId: string): Promise
   await userEvent.click(dots);
   const menu = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
   await waitFor(() => expect(menu).toBeVisible(), { timeout: 5000 });
-  // The menu takes the focus a beat after it shows, and hears Esc a frame later still — a key pressed before goes to the
+  // The menu takes the focus a frame after it shows, and hears Esc a frame later still — a key pressed before goes to the
   // page (openRowSheet).
-  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await layerTakesTheFocus(menu);
   await menuHearsOutside();
 
   return { menu, x: Math.round(rect.right), y: Math.round(rect.bottom) };
@@ -71,7 +92,7 @@ export async function openRowSheet(dots: HTMLElement, menuTestId: string): Promi
   await userEvent.click(dots);
   const sheet = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
   await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
-  await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await layerTakesTheFocus(sheet);
   await menuHearsOutside();
 
   return sheet;
@@ -158,7 +179,7 @@ export async function openMenuFrom(trigger: HTMLElement): Promise<HTMLElement> {
     { timeout: 3000 },
   );
   await waitFor(() => expect(menu).toBeVisible(), { timeout: 5000 });
-  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await layerTakesTheFocus(menu);
   await menuHearsOutside();
 
   return menu;
@@ -195,11 +216,14 @@ async function focusComesBack(dots: HTMLElement, opens: () => Promise<void>, wha
       { timeout: 3000 },
     );
     await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+    await layerTakesTheFocus(dialog);
     // The dialog hears Esc, a click on its backdrop or outside only once its own dismissable layer has armed.
     await menuHearsOutside();
     if (close) await close(dialog);
     else await userEvent.keyboard("{Escape}");
+    // It leaves in a frame (zag's presence), like it took the focus: that frame first while it is still open, then the
+    // clock (#428). Gone already (it often is), it waits for nothing.
+    if (openDialog() !== null) await nextFrame();
     await waitFor(() => expect(openDialog()).toBeNull(), { timeout: 3000 });
     await waitFor(
       () => {

@@ -683,3 +683,142 @@ func TestMeasureAskFirstFalseStartsTheDueRun(t *testing.T) {
 			without.String())
 	}
 }
+
+// storyMeasureTree is storyTree (test_affected_test.go) with two more kits — the rack-detail page's and the racks
+// feature's —, recorded green: story code measured against it (#435).
+func storyMeasureTree(t *testing.T, now time.Time) string {
+	t.Helper()
+
+	root := storyTree(t)
+	writeTree(t, root, map[string]string{
+		"frontend/src/pages/rack-detail/stories/kit.tsx":            "import { RackDetailPage } from \"../index\";\nexport const kit = RackDetailPage;\n",
+		"frontend/src/pages/rack-detail/stories/Detail.stories.tsx": "import { kit } from \"./kit\";\n",
+		"frontend/src/features/racks/storyKit.tsx":                  "import { useRackList } from \"./queries\";\nexport const rackKit = useRackList;\n",
+	})
+	greenBaseline(t, root, now.Add(-time.Hour))
+
+	return root
+}
+
+// Story code no app file imports — a page's stories/ kit, a shared kit such as layerStory.ts — is a test to the
+// measurement as it is to san test affected (#432): low in its page's or the shared components' area, so it adds no
+// area to the count and is never wide (#435). A file under stories/ that the page imports stays the page's.
+func TestMeasureStoryCodeAddsNoArea(t *testing.T) {
+	now := time.Date(2026, 12, 13, 14, 0, 0, 0, time.Local)
+
+	const (
+		racksKit  = "frontend/src/pages/racks/stories/kit.tsx"
+		racksList = "frontend/src/pages/racks/stories/List.stories.tsx"
+		detailKit = "frontend/src/pages/rack-detail/stories/kit.tsx"
+		featKit   = "frontend/src/features/racks/storyKit.tsx"
+		layer     = "frontend/src/components/chrome/layerStory.ts"
+		racksPage = "frontend/src/pages/racks/index.tsx"
+	)
+
+	cases := []struct {
+		name    string
+		edited  []string
+		deleted []string
+		areas   string // the areas that count, by name
+		tests   string // the tests-only areas
+		wide    bool
+		due     bool
+	}{
+		{"a page's kit (#414's shape)", []string{racksKit}, nil, "", "page racks", false, false},
+		{"a kit and its story (#411's shape)", []string{racksKit, racksList}, nil, "", "page racks", false, false},
+		{"a shared story kit (#418's numberInputStory.ts)", []string{layer}, nil, "", "shared components", false, false},
+		{"a kit deleted", nil, []string{racksKit}, "", "page racks", false, false},
+		{"story code in four areas", []string{racksKit, detailKit, featKit, layer}, nil, "",
+			"feature racks, page rack-detail, page racks, shared components", false, false},
+		// Two app areas and a third page's kit: two areas, not the three that make the full run due.
+		{"two app areas and a kit", []string{racksPage, "frontend/src/features/racks/queries.ts", detailKit}, nil,
+			"feature racks, page racks", "page rack-detail", false, false},
+		// App code reads as before.
+		{"the page", []string{racksPage}, nil, "page racks", "", false, false},
+		{"the page and its kit", []string{racksPage, racksKit}, nil, "page racks", "", false, false},
+		{"a component a kit imports", []string{"frontend/src/components/RackBadge.tsx"}, nil, "shared components", "",
+			true, true},
+		{"a page file under stories/ that the page imports", []string{"frontend/src/pages/rack-detail/stories/RackPanel.tsx"},
+			nil, "page rack-detail", "", false, false},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := storyMeasureTree(t, now)
+
+			for _, p := range c.edited {
+				full := filepath.Join(root, filepath.FromSlash(p))
+
+				b, err := os.ReadFile(full)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				writeTree(t, root, map[string]string{p: string(b) + "// #435\n"})
+			}
+
+			for _, p := range c.deleted {
+				err := os.Remove(filepath.Join(root, filepath.FromSlash(p)))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			m, err := measure(root, measureOptions{Now: now})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var counting, tests []string
+
+			for _, a := range m.Areas {
+				if a.counts() {
+					counting = append(counting, a.Name)
+				} else {
+					tests = append(tests, a.Name)
+				}
+			}
+
+			if got := strings.Join(counting, ", "); got != c.areas {
+				t.Errorf("areas %q, want %q", got, c.areas)
+			}
+
+			if got := strings.Join(tests, ", "); got != c.tests {
+				t.Errorf("tests only %q, want %q", got, c.tests)
+			}
+
+			if (len(m.Wide) > 0) != c.wide || m.Due != c.due {
+				t.Errorf("wide %v due %v, want %v %v (why %v)", m.Wide, m.Due, c.wide, c.due, m.Why)
+			}
+		})
+	}
+}
+
+// storyFiles reads the frontend's import index only for story code by its path, once; with no index to read, story
+// code is counted as its page's, as before #435.
+func TestStoryFilesReadsTheIndexOnlyForStoryCode(t *testing.T) {
+	s := &storyFiles{root: storyTree(t)}
+
+	if s.only("frontend/src/pages/racks/index.tsx") || s.only("backend/services/a_service/a_test.go") || s.read {
+		t.Fatalf("app code and a Go test are not story code, and read no index (read %v)", s.read)
+	}
+
+	if !s.only("frontend/src/pages/racks/stories/kit.tsx") || !s.read || s.ix == nil {
+		t.Fatal("a page's kit is story code, read through the index")
+	}
+
+	if len(s.ix.specs) > 0 || len(s.ix.testids) > 0 || len(s.ix.names) > 0 || len(s.ix.routes) > 0 {
+		t.Error("the measurement reads the imports only — no specs, test ids, imported names or routes")
+	}
+
+	ix := s.ix
+
+	if s.only("frontend/src/pages/rack-detail/stories/RackPanel.tsx") || s.ix != ix {
+		t.Error("a file under stories/ that the page imports is the page's — from the index read once")
+	}
+
+	none := &storyFiles{root: t.TempDir()}
+	if none.only("frontend/src/pages/racks/stories/kit.tsx") || !none.read {
+		t.Error("an index that cannot be read leaves story code counted as its page's")
+	}
+}

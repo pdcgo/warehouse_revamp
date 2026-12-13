@@ -126,7 +126,8 @@ export const ARefusedTakeNamesItsReasonAndTheLine: Story = {
 // ── THE CHECKS AT CREATE (owner) ────────────────────────────────────────────────────────────────
 
 // THE SAME NUMBER IN BOTH BOXES IS ALLOWED (the-order-id-may-be-the-tracking-number): some marketplaces use the order
-// id AS the tracking number, so nothing compares the two, and the order is placed.
+// id AS the tracking number, so nothing compares the two — not an error, not a warning — and Create places the order
+// with no checks dialog on the way.
 export const TheSameNumberInBothBoxesPlaces: Story = {
   name: "Same number twice",
   play: async ({ canvasElement }) => {
@@ -157,15 +158,14 @@ export const TheSameNumberInBothBoxesPlaces: Story = {
     await waitFor(() => expect(create).toBeEnabled());
     await userEvent.click(create);
 
-    // If anything else asks first (a thin margin), it is a WARNING with a way through. Nothing here is an error.
-    const dialog = await screen.findByTestId("order-checks-dialog").catch(() => null);
-    if (dialog) {
-      const place = within(dialog).getByTestId("order-checks-place");
-      await waitFor(() => expect(place).toBeVisible());
-      await userEvent.click(place);
-    }
-
-    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
+    // The order opens — or the checks ask first, which they must not: the sell price clears the margin floor and
+    // nothing else is in question. Waited on whichever comes, never on a clock (#436: a wait for a dialog that never
+    // came was five of this story's nine seconds).
+    await waitFor(() =>
+      expect(screen.queryByTestId("order-checks-dialog") ?? screen.queryByTestId("at-order-detail")).not.toBeNull(),
+    );
+    await expect(screen.queryByTestId("order-checks-dialog")).toBeNull();
+    await expect(screen.getByTestId("at-order-detail")).toBeInTheDocument();
   },
 };
 

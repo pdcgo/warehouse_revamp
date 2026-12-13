@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
+import { servePdfWorkerAsIs } from "./.storybook/pdfWorkerPlugin";
 import { cacheModulesForTheRun } from "./.storybook/runCachePlugin";
 import { stubTransportPlugin } from "./.storybook/stubTransportPlugin";
 
@@ -58,6 +59,9 @@ export default defineConfig({
     // One run's modules are cached by the test browser — without it a full run's tab hits Chromium's request cap
     // (net::ERR_INSUFFICIENT_RESOURCES) and the run stops early. Why, and when it stays off: the plugin's file.
     cacheModulesForTheRun(),
+    // pdf.js's worker script is served as the file it is, not as a module Vite transformed (6.85 MB for a 1.27 MB
+    // file) — listed after the run's cache, which then caches it too. Why: the plugin's file (#434).
+    servePdfWorkerAsIs(),
     storybookTest({ configDir: ".storybook", storybookScript: "npm run storybook" }),
   ],
   test: {

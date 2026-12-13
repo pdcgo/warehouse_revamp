@@ -1,6 +1,6 @@
 import { expect, userEvent, waitFor } from "storybook/test";
 
-import { menuHearsOutside } from "./rowMenuStory";
+import { layerTakesTheFocus, menuHearsOutside, nextFrame } from "./rowMenuStory";
 
 // STORY-ONLY — a dialog, popover, sheet, menu or select list a story opens ITSELF (not through rowMenuStory.ts's
 // openers, which wait the same way). Imported by `*.stories.tsx` only.
@@ -17,11 +17,14 @@ function layerOf(el: HTMLElement): HTMLElement {
  * layer stays open; a click inside lands on `pointer-events: none` (a modal turns the page's pointer events off, and the
  * layer's own back on only once armed); and text typed into a field loses keys to the focus the layer moves in a frame
  * later. On a loaded PC the frames come late and the story's act wins (#382; the row menus' own openers since #379).
+ * The focus is waited for by the frame it comes in first when it is not in yet, then by the clock
+ * (`layerTakesTheFocus`, #428): a frame the browser did not draw for 3 s while the timers ran on turned the clock-only
+ * wait red (#414, #420).
  */
 export async function layerHears(el: HTMLElement): Promise<void> {
   const layer = layerOf(el);
   await waitFor(() => expect(layer).toBeVisible(), { timeout: 5000 });
-  await waitFor(() => expect(layer.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+  await layerTakesTheFocus(layer);
   await menuHearsOutside();
 }
 
@@ -35,10 +38,13 @@ export async function escapeFrom(el: HTMLElement): Promise<void> {
  * Esc on a select's open list once the LIST hears it (`escapeFrom` on `inList`, any element inside the list), then waits
  * until the list has shut and zag has handed the focus back to its `trigger` (a frame later). An Esc pressed before the
  * list's own layer has armed is not the list's: a dialog under it takes it and closes — New Account's type pills and the
- * Adjust dialog's amount were then *Unable to find* (#408) — or nothing hears it and the list stays open.
+ * Adjust dialog's amount were then *Unable to find* (#408) — or nothing hears it and the list stays open. The list leaves
+ * and the trigger takes the focus in the frame after the Esc (zag's presence, `focusTriggerEl`): that frame first, then
+ * the clock (#428).
  */
 export async function escapeList(trigger: HTMLElement, inList: HTMLElement): Promise<void> {
   await escapeFrom(inList);
+  await nextFrame();
   await waitFor(() => expect(inList).not.toBeVisible(), { timeout: 3000 });
   await waitFor(() => expect(trigger).toHaveFocus(), { timeout: 3000 });
 }
@@ -46,11 +52,13 @@ export async function escapeList(trigger: HTMLElement, inList: HTMLElement): Pro
 /**
  * Picks `option` from a select's open list once it takes the click (`layerHears`), then waits until the closed list has
  * handed the focus back to its `trigger` — zag does that a frame later (`focusTriggerEl`), so a field typed into before
- * loses its keys to the trigger (#382).
+ * loses its keys to the trigger (#382). That frame first when the trigger has not got the focus yet, then the clock
+ * (#428).
  */
 export async function pickOption(trigger: HTMLElement, option: HTMLElement): Promise<void> {
   await layerHears(option);
   await userEvent.click(option);
+  if (document.activeElement !== trigger) await nextFrame();
   await waitFor(() => expect(trigger).toHaveFocus(), { timeout: 3000 });
 }
 
@@ -73,9 +81,11 @@ export async function comboboxListTakesAClick(list: HTMLElement): Promise<void> 
  * it (`setFinalFocus`); the input usually holds the focus already, so `pickOption`'s focus wait passes at once and proves
  * nothing here. A dialog closed in between (Done or Esc straight after the pick, quicker than any person — the frame that
  * paints the closed list runs the refocus first) gives the focus back to its opener, the queued refocus then lands in the
- * closing dialog, and the focus falls to the page (`<body>`, #381).
+ * closing dialog, and the focus falls to the page (`<body>`, #381). The list leaves in a frame too (zag's presence): that
+ * frame first while it still shows, then the clock — a held frame turned the clock-only wait red (#428).
  */
 export async function comboboxPickSettled(list: HTMLElement): Promise<void> {
+  if (list.checkVisibility()) await nextFrame();
   await waitFor(() => expect(list).not.toBeVisible(), { timeout: 3000 });
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await nextFrame();
 }

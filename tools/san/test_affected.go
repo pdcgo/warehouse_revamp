@@ -27,6 +27,7 @@ import (
 //	                   → specs using them
 //	a .proto         → its RPCs; a migration → its service
 //	story code       → no spec: the story files importing it (a story, a stories/ kit, layerStory.ts — #432)
+//	a test           → no spec, not even by an affected.txt glob over its folder (a _test.go — #435)
 //
 // What reading cannot tell is in frontend/e2e/affected.txt, a checked-in mapping (glob -> specs).
 
@@ -181,6 +182,17 @@ var (
 
 // indexFrontend reads frontend/src and frontend/e2e.
 func indexFrontend(root string) (*frontendIndex, error) {
+	return readFrontend(root, true)
+}
+
+// indexImports reads only frontend/src's static imports — all storyOnly needs (measure, #435): no RPC calls, test
+// ids, routes or specs, so it costs a fraction of indexFrontend.
+func indexImports(root string) (*frontendIndex, error) {
+	return readFrontend(root, false)
+}
+
+// readFrontend is indexFrontend (full) or indexImports (!full).
+func readFrontend(root string, full bool) (*frontendIndex, error) {
 	ix := &frontendIndex{
 		root:      root,
 		imports:   map[string][]string{},
@@ -240,6 +252,10 @@ func indexFrontend(root string) (*frontendIndex, error) {
 			ix.importers[target] = append(ix.importers[target], rel)
 		}
 
+		if !full {
+			return nil
+		}
+
 		for _, m := range importClauseRe.FindAllStringSubmatch(text, -1) {
 			target := resolveImport(root, rel, m[5])
 			if target == "" {
@@ -279,6 +295,10 @@ func indexFrontend(root string) (*frontendIndex, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	if !full {
+		return ix, nil
 	}
 
 	router, err := os.ReadFile(filepath.Join(src, "router.tsx"))
@@ -1565,12 +1585,16 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 			continue
 		}
 
+		// A test — a Go test, a unit test — is test code too: an affected.txt glob over its folder or ending *.go
+		// (backend/pkgs/event_source/**, …/metric_*.go) takes no spec for it; it is listed as tests only (#435).
 		for _, m := range mapping {
-			if globMatch(m.glob, p) {
-				for _, s := range m.specs {
-					add(s, "affected.txt: "+m.why)
-					hits++
-				}
+			if testOnly(p) || !globMatch(m.glob, p) {
+				continue
+			}
+
+			for _, s := range m.specs {
+				add(s, "affected.txt: "+m.why)
+				hits++
 			}
 		}
 

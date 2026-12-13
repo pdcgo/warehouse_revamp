@@ -122,16 +122,23 @@ async function fillPlaceableOrder(canvasElement: HTMLElement, ref = REF) {
   return create;
 }
 
-// A thin margin asks first — passed here, because these stories are about the answer.
-async function passTheChecks() {
-  const checks = await screen.findByTestId("order-checks-dialog", {}, { timeout: 800 }).catch(() => null);
+// A thin margin asks first — passed here, because these stories are about the answer. Waited on the page's signal,
+// never on a clock: the request leaving the browser (the stub records its key) or the checks asking, whichever comes.
+// The sell price clears the margin floor, so the request is what comes — at once; an 800 ms wait for a dialog that
+// never came sat in every story here (#436).
+async function passTheChecks(sentBefore: number) {
+  const asked = () => screen.queryByTestId("order-checks-dialog");
+  await waitFor(() => expect(orderAnswerScenario.keys.length > sentBefore || asked() !== null).toBe(true));
+  const checks = asked();
   if (checks) await userEvent.click(within(checks).getByTestId("order-checks-place"));
 }
 
 /** Create pressed and past the checks — the request is on its way. */
 async function create(canvasElement: HTMLElement) {
-  await userEvent.click(await fillPlaceableOrder(canvasElement));
-  await passTheChecks();
+  const save = await fillPlaceableOrder(canvasElement);
+  const sentBefore = orderAnswerScenario.keys.length;
+  await userEvent.click(save);
+  await passTheChecks(sentBefore);
 }
 
 async function noAnswer(canvasElement: HTMLElement) {

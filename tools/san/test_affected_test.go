@@ -263,6 +263,53 @@ func TestGlobMatch(t *testing.T) {
 	}
 }
 
+// A test is test code too (#435): an affected.txt glob over its folder (`**`) or ending `*.go` takes no spec for a Go
+// test or a unit test under it — listed as tests only; the code beside it still takes the glob's specs.
+func TestAffectedGlobTakesNoSpecForATest(t *testing.T) {
+	files := affectedFiles()
+	files["frontend/e2e/affected.txt"] = "backend/pkgs/event_source/** -> other.spec.ts   # events\n" +
+		"backend/services/inventory_service/inventory_v1/metric_*.go -> rack_api.spec.ts   # a metric\n" +
+		"frontend/src/i18n/** -> racks_list.spec.ts   # words\n"
+	files["backend/pkgs/event_source/publish.go"] = "package event_source\nfunc Publish() {}\n"
+	files["backend/pkgs/event_source/publish_test.go"] = "package event_source\n"
+	files["backend/services/inventory_service/inventory_v1/metric_racks.go"] = "package inventory_v1\nfunc foldRacks() {}\n"
+	files["backend/services/inventory_service/inventory_v1/metric_racks_test.go"] = "package inventory_v1\n"
+	files["frontend/src/i18n/words.ts"] = "export const words = {};\n"
+	files["frontend/src/i18n/keys.test.ts"] = "import { words } from \"./words\";\n"
+	root := fakeRepo(t, files)
+
+	cases := []struct{ name, file, specs string }{
+		{"a Go test under a ** glob", "backend/pkgs/event_source/publish_test.go", ""},
+		{"a Go test under a *.go glob", "backend/services/inventory_service/inventory_v1/metric_racks_test.go", ""},
+		{"a unit test under a ** glob", "frontend/src/i18n/keys.test.ts", ""},
+		{"the code beside it, **", "backend/pkgs/event_source/publish.go", "other.spec.ts"},
+		{"the code beside it, *.go", "backend/services/inventory_service/inventory_v1/metric_racks.go", "rack_api.spec.ts"},
+		{"a frontend file under a ** glob", "frontend/src/i18n/words.ts", "racks_list.spec.ts"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			res, got := affectedSpecs(t, root, c.file)
+			if got != c.specs {
+				t.Fatalf("specs %q, want %q\nreasons: %v", got, c.specs, res.Specs)
+			}
+
+			wantTests := ""
+			if c.specs == "" {
+				wantTests = c.file
+			}
+
+			if strings.Join(res.TestOnly, " ") != wantTests {
+				t.Errorf("tests only %v, want %q", res.TestOnly, wantTests)
+			}
+
+			if len(res.Untraced) > 0 {
+				t.Errorf("untraced %v", res.Untraced)
+			}
+		})
+	}
+}
+
 // storyTree is affectedTree with story code (#432): the racks page's stories/ kit — it renders the page, RackBadge and
 // RackBadge's test id, and takes the shared layerStory.ts — two stories importing the kit, RackBadge's own story, a
 // real page file under rack-detail/stories/ that the page imports, and an affected.txt glob over the racks page.

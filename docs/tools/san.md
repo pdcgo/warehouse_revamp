@@ -734,14 +734,14 @@ it —, a page, a feature, the shared components, the layout and menu, sign-in, 
 | --- | --- | --- |
 | **wide** | the list below — due on its own | yes |
 | normal | app code | yes |
-| low | tests only: `*_test.go`, `*.stories.tsx`, `*.test.ts`, `.storybook/`, an e2e spec, `smoke.txt`/`affected.txt` | no |
+| low | tests only: `*_test.go`, `*.stories.tsx`, `*.test.ts`, `.storybook/`, an e2e spec, `smoke.txt`/`affected.txt` — and story code no app file imports: anything under a `stories/` folder (a page's `kit.tsx`), a shared story kit by its name (`layerStory.ts`, `numberInputStory.ts`) — the [`test affected`](#test-affected) test (#432), in its page's or the shared components' area (#435) | no |
 
 **The wide-change list, as built** (the decision's list; a path heuristic, grown each time a full run
 catches a break it rated low):
 
 | The decision says | Built as |
 | --- | --- |
-| a shared component | `frontend/src/components/**` |
+| a shared component | `frontend/src/components/**` — not its story code (`components/chrome/layerStory.ts`, `components/inputs/numberInputStory.ts`: tests, low — #435) |
 | the layout or the menu | `frontend/src/layouts/**` (`nav.ts` is the menu); the app shell every page renders through — `router.tsx`, `main.tsx`, `theme.ts`, `transport.ts`, `api/**` |
 | sign-in or permissions (`request_policy`) | `user_service/access_interceptors/**`, `user_v1/{login,logout,check_access,role_resolve,team_access_list}.go`, `backend/pkgs/san_auth/**`, `proto/warehouse/role_base/**`, `frontend/src/features/auth/**`, `frontend/src/pages/login/**` — **and** any `.proto` whose request message's `request_policy` (or another `role_base` option) changed, read against the copy of the `.proto` files kept with the last green run |
 | an existing field made required | a field present in the last green `.proto` that gains `required = true`, `gt`, `min_len ≥ 1`, `min_items ≥ 1`, `min_bytes ≥ 1` or `not_in`. Also a **new** field carrying one of them on a message that already existed — it breaks every caller the same way |
@@ -752,6 +752,20 @@ catches a break it rated low):
 **Not wide: a dependency bump.** `go.mod` / `go.sum` and the frontend's `package.json` / lock file count as one ordinary
 area (normal risk), not a wide change — the owner's call
 ([a-dependency-bump-is-one-area](../development_lifecycle_decision.md#a-dependency-bump-is-one-area)).
+
+**Not an area: story code (#435).** A changed file that is story code by its path (a story, anything under a
+`stories/` folder, a shared kit by its name — the rule [`test affected`](#test-affected) uses, #432) and that no app
+file imports, directly or through other story code, is a test: low in its page's or the shared components' area, so it
+adds nothing to "3+ areas" and is never wide. A file under `stories/` that the page itself imports stays the page's. Only
+a change holding story code reads `frontend/src`'s imports (once, about 2 s on this tree); a measurement without story
+code reads as before. Measured on the real slices (each slice's own diff against its parent):
+
+| Slice | Its files | Before #435 | Since |
+| --- | --- | --- | --- |
+| #411 | `order-create/stories/kit.tsx` + 3 of its stories | 1 area (page order-create) · NOT DUE | 0 areas (+1 tests only) · NOT DUE |
+| #414 | `restock-accept/stories/kit.tsx` + `Accept.stories.tsx` | 1 area (page restock-accept) · NOT DUE | 0 areas (+1 tests only) · NOT DUE |
+| #418 | `components/inputs/numberInputStory.ts` (new), `restock-labels/stories/kit.tsx`, 4 stories | 2 areas, **WIDE** (a shared component — `numberInputStory.ts`) · **DUE** | 0 areas (+6 tests only) · NOT DUE |
+| a page diff | `order-create/index.tsx`, `restock-accept/index.tsx`, `components/inputs/QuantityInput.tsx` | 3 areas, WIDE · DUE | the same, word for word |
 
 ### Due and overdue
 
@@ -814,12 +828,15 @@ go run ./tools/san test affected --run --dry-run       # print the Playwright ba
 | RPC called by the frontend | the hook or function making the call (`rackClient.rackList(…)` in `useRackList`) → the pages taking that name |
 | e2e spec / helper | the spec itself / the specs importing the helper — each import resolved from the importing file's own folder (`../shared/x`, `./x`), a spec's own helper (`restock_helpers.ts`) read as part of the spec; the suite setup (`global-setup`, `env`, `session`, `db`, `lock`, `pubsub`) is never read into a spec, by file name wherever it sits ([the layout](#the-e2e-layout-san-test-reads)) |
 | story code (#432) — a story (`*.stories.tsx`), anything under a `stories/` folder (a page's `kit.tsx`, `samples.ts`), a shared story kit by its name (`layerStory.ts`, `pickerDialogStory.tsx`, `goodsMissingStoryKit.tsx`, `storyKit.tsx`, `storyNotes.ts`) | **no spec** — not by its page's folder, its test ids or an `affected.txt` glob over that folder: Storybook runs it, the app never renders it. Listed as *tests only*, with **the story files importing it** (directly or through another kit) and the command that runs them. A file under `stories/` that app code imports is the page's, traced as above |
-| Go test, story-only helper (a file only stories and tests import) | no spec — listed as *tests only* (a helper outside the page folders, with the stories importing it) |
+| Go test, unit test, story-only helper (a file only stories and tests import) | no spec — not even by an `affected.txt` glob over its folder (`backend/pkgs/event_source/**`) or ending `*.go` (`…/metric_*.go`: a `metric_x_test.go` matches it — #435) — listed as *tests only* (a helper outside the page folders, with the stories importing it) |
 | `tools/san` file outside the e2e setup | no spec — listed as *no e2e path runs these* |
 
 **What reading cannot tell** is in `frontend/e2e/affected.txt`, a checked-in mapping:
 `<glob> -> spec, spec   # why` (`*` within a folder, `**` across; each spec by its path under `e2e/`). It adds specs; a matching line also
-stands in for the service-wide fallback. Story code under a glob's folder never takes its specs (#432). Today: the event contract and `event_source` (no RPC or page leads
+stands in for the service-wide fallback. Story code under a glob's folder never takes its specs (#432), nor does a test
+(a `_test.go`, a `*.test.ts`) a glob matches (#435: `event_source/event_source_test.go` took 57 specs through
+`backend/pkgs/event_source/**`, `expense_v1/metric_data_test.go` 7 through `…/metric_*.go`, `i18n/keys.test.ts` 2 —
+now none, listed as tests only; `metric_data.go` beside it keeps its 9). Today: the event contract and `event_source` (no RPC or page leads
 to them — the specs that wait on a listener), and `i18n` (a spec finds buttons by their words). A file
 nothing reaches is listed as *not traced*: the smoke set covers it, and a line may be added.
 
