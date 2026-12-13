@@ -36,6 +36,10 @@ import (
 //	orders      25 on shop 1 from the warehouse's ready stock — the orders list and an order's page, the warehouse's
 //	            order queue and one order's pick page, settlement (an account opens per order), the analytic order
 //	            metrics, the warehouse's daily statement and fee entries on the warehouse–seller ledger
+//	return      one more order (#431): auditReturnLines lines of auditReturnUnits units, walked to the courier by the
+//	            warehouse and claimed back by the seller (OrderStatusChange: processed → packed → shipping, then
+//	            return) — Terima Retur's parcel, waiting at this warehouse (the selling team's return warehouse), so
+//	            its typing is measured on a parcel of several lines; Retur lists it
 //	drafts      25 — the drafts list, two pages
 //	expenses    a capital deposit and 24 running costs on the first account — the expenses list, the account's ledger
 //	found       3 found reports on rack C — the found-stock list
@@ -67,6 +71,10 @@ const (
 	auditExpenseCost = 50000
 	auditDeposit     = 10000000
 	auditFoldQuiet   = 3 * time.Second
+	// The return's parcel (#431): as many lines as the 8-line open restock Terima is typed on (#421), each of
+	// auditOrderProducts in turn — six units a line, so a typed broken count (auditQtyKeys: 2 to 6) never passes it.
+	auditReturnLines = 8
+	auditReturnUnits = 6
 )
 
 // auditOrderProducts are the products (0-based) the seeded orders take one unit of, in turn: 46–58, which sit on racks
@@ -99,6 +107,21 @@ type auditDailyIDs struct {
 	UploadApp uint64 `json:"upload_app"`
 	// AppVersions is how many versions the uploaded app holds.
 	AppVersions int `json:"app_versions"`
+	// ReturnOrder is the order claimed back (returnOrder) — the return-accept screen's address; ReturnItems its lines'
+	// ids, first line first (the typed line's test ids).
+	ReturnOrder uint64   `json:"return_order"`
+	ReturnItems []uint64 `json:"return_items"`
+}
+
+// placed is how many orders the daily ground placed — the list's and the return's: each opens a settlement account
+// and charges the warehouse's fee.
+func (d *auditDailyIDs) placed() int {
+	n := len(d.Orders)
+	if d.ReturnOrder > 0 {
+		n++
+	}
+
+	return n
 }
 
 // auditDailyClients are the clients the daily ground calls, as root (the drafts are the seller's own — drafts()).
@@ -147,6 +170,11 @@ func (s *auditSeeder) seedDaily(ctx context.Context, ids *auditSeedIDs) error {
 		return err
 	}
 
+	err = s.returnOrder(ctx, c, ids, d)
+	if err != nil {
+		return err
+	}
+
 	err = s.drafts(ctx, ids, d)
 	if err != nil {
 		return err
@@ -187,7 +215,7 @@ func (s *auditSeeder) seedDaily(ctx context.Context, ids *auditSeedIDs) error {
 		return err
 	}
 
-	err = s.waitFor(ctx, "the settlement accounts the orders open", len(d.Orders), func() (int, error) {
+	err = s.waitFor(ctx, "the settlement accounts the orders open", d.placed(), func() (int, error) {
 		return s.settlementCount(ctx, c, ids)
 	})
 	if err != nil {
@@ -252,6 +280,90 @@ func (s *auditSeeder) orders(ctx context.Context, c auditDailyClients, ids *audi
 
 		s.calls++
 		d.Orders = append(d.Orders, res.Msg.GetOrder().GetId())
+	}
+
+	return nil
+}
+
+// returnOrder places the return's parcel (#431): one order on shop 1 of auditReturnLines lines, auditReturnUnits units
+// each of auditOrderProducts in turn (8 lines: products 46–53 — what the 25 orders left of them covers it), then moves
+// it as the e2e's return does — the warehouse walks it to the courier (processed → packed → shipping), the seller
+// claims it back (return). It waits at this warehouse, the selling team's return warehouse (shops sets it — an order is
+// refused without one), so the warehouse's Terima Retur opens it with every line typeable. Five API calls; never
+// accepted, so every clone of the template opens the same parcel.
+func (s *auditSeeder) returnOrder(ctx context.Context, c auditDailyClients, ids *auditSeedIDs, d *auditDailyIDs) error {
+	products := auditOrderProducts()
+	items := make([]*sellingv1.OrderItem, 0, auditReturnLines)
+
+	for i := 0; i < auditReturnLines; i++ {
+		p := products[i%len(products)]
+		items = append(items, &sellingv1.OrderItem{
+			ProductId: ids.Products[p], ProductCode: ids.ProductCodes[p], Name: fmt.Sprintf("Audit Produk %02d", p+1),
+			Quantity: auditReturnUnits,
+		})
+	}
+
+	res, err := c.order.OrderCreate(ctx, connect.NewRequest(&sellingv1.OrderCreateRequest{
+		TeamId:                ids.SellingTeam,
+		ShopId:                ids.Shops[0],
+		WarehouseId:           ids.WarehouseTeam,
+		CustomerName:          "Audit Pembeli Retur",
+		PlatformTotal:         auditOrderTotal,
+		OrderExternalRefId:    "AUDIT-SEED-RETUR",
+		ReceiptCode:           "AUDSEEDRESIRETUR",
+		PlatformCreatedAtUnix: time.Now().Add(-time.Duration(auditOrders+1) * time.Hour).Unix(),
+		IdempotencyKey:        "audit-seed-order-retur",
+		ShipmentChannelId:     ids.Courier,
+		Items:                 items,
+	}))
+	if err != nil {
+		return fmt.Errorf("OrderCreate (the return): %w", err)
+	}
+
+	s.calls++
+
+	order := res.Msg.GetOrder()
+	d.ReturnOrder = order.GetId()
+
+	for _, item := range order.GetItems() {
+		d.ReturnItems = append(d.ReturnItems, item.GetId())
+	}
+
+	if len(d.ReturnItems) != auditReturnLines {
+		return fmt.Errorf("OrderCreate (the return): %d lines answered, %d placed", len(d.ReturnItems), auditReturnLines)
+	}
+
+	moves := []struct {
+		team uint64
+		to   sellingv1.OrderStatus
+	}{
+		{ids.WarehouseTeam, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED},
+		{ids.WarehouseTeam, sellingv1.OrderStatus_ORDER_STATUS_PACKED},
+		{ids.WarehouseTeam, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING},
+		{ids.SellingTeam, sellingv1.OrderStatus_ORDER_STATUS_RETURN},
+	}
+
+	for _, m := range moves {
+		moved, err := c.order.OrderStatusChange(ctx, connect.NewRequest(&sellingv1.OrderStatusChangeRequest{
+			TeamId:   m.team,
+			OrderIds: []uint64{d.ReturnOrder},
+			To:       m.to,
+		}))
+		if err != nil {
+			return fmt.Errorf("OrderStatusChange (the return → %s): %w", m.to, err)
+		}
+
+		s.calls++
+
+		results := moved.Msg.GetResults()
+		if len(results) != 1 || !results[0].GetMoved() {
+			reason := "no result"
+			if len(results) > 0 {
+				reason = results[0].GetRefusedReason()
+			}
+
+			return fmt.Errorf("OrderStatusChange (the return → %s): refused — %s", m.to, reason)
+		}
 	}
 
 	return nil

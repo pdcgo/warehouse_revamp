@@ -17,7 +17,8 @@ package main
 // create mode) and inventories/stock (a forwarder to /products or /inventory); every loader redirect; the setup screens
 // (categories, shipping, settings, bundles), the cross-team discover pages and the reports read now and then
 // (supplier report, account report, shop entries); and the screens that need a state the seed does not make (a
-// transfer between two warehouses, a parcel, a return, an import file, a count in progress).
+// transfer between two warehouses, a parcel, an import file, a count in progress). A return has been seeded since #431
+// (Terima Retur's typing).
 
 // auditMainReady is the shell's page box — the usable element of a page with no root test id of its own.
 const auditMainReady = "main"
@@ -237,7 +238,24 @@ var auditDailyScreens = []auditScreenDef{
 	{
 		Name: "returns", Page: "returns", Route: "/inventories/returns", Role: "wh_owner",
 		Ready: `[data-testid="return-list-page"]`, Rows: "#126", Phase: "P4",
-		Note: "No return seeded: the empty list's reads.",
+		Note: "The seed's one return waiting here (#431: an 8-line parcel claimed back by the seller, this warehouse the " +
+			"selling team's return warehouse) — until #431 no return was seeded and the list was measured empty.",
+	},
+	{
+		// Since #431: Terima Retur, typed on the seed's 8-line returned parcel — the restock-accept pattern (#421).
+		Name: "return-accept", Page: "order-return-accept", Route: "/inventories/returns/{return_order}/accept",
+		Role: "wh_owner", Ready: `[data-testid="return-accept-lines"]`, Rows: "#126", Phase: "P4",
+		Typing: []auditTypingField{
+			{Name: "line broken", TestID: "return-accept-broken-{return_item}", Keys: auditQtyKeys},
+			// The line's note shows once something on it is broken or missing: 1 broken of the 6.
+			{Name: "line note", TestID: "return-accept-note-{return_item}", Keys: auditTextKeys,
+				Setup: []auditStep{stepFill("return-accept-broken-{return_item}", "1")}},
+			{Name: "courier note", TestID: "return-accept-charge-note", Keys: auditTextKeys},
+		},
+		Note: "The seed's returned parcel (#431): 8 lines of 6 units, this warehouse the selling team's return " +
+			"warehouse, so every line is typeable; its first line is typed in. Usable waits on the lines' column " +
+			"(`return-accept-lines`) — the page's root test id is drawn by its refused and already-accepted states too. " +
+			"No write measured: the accept is the return's one-way step.",
 	},
 	{
 		Name: "statement", Page: "daily-statement", Route: "/statement", Role: "wh_owner", Ready: auditMainReady,

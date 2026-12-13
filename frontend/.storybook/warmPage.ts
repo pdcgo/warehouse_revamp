@@ -2,8 +2,8 @@ import { composeStory } from "storybook/preview-api";
 import { beforeAll } from "vitest";
 import { page } from "vitest/browser";
 
-// THE ORDER LIST'S AND THE ORDER FORM'S STORY FILES DRAW THEIR PAGE ONCE BEFORE THEIR FIRST STORY'S CLOCK STARTS (#404,
-// #424) — a setup file of the story run (vitest.config.ts), doing nothing for any other story file.
+// THE ORDER LIST'S, THE ORDER FORM'S AND TWO ANALYTIC STORY FILES DRAW THEIR PAGE ONCE BEFORE THEIR FIRST STORY'S CLOCK
+// STARTS (#404, #424, #433) — a setup file of the story run (vitest.config.ts), doing nothing for any other story file.
 //
 // WHY. Every story file runs in a new iframe, so its FIRST story draws the page for the first time in that iframe: the
 // style engine works out every style the page uses (Chakra's style props merged, sorted and hashed — later draws find
@@ -38,6 +38,19 @@ import { page } from "vitest/browser";
 // drawn as its file's later stories do: alone, its Create button there in 0.26–0.66 s, as theirs, against 0.5–1.5 s
 // without it.
 //
+// The Analytic composer's Expense and Inventory metrics files (#433) are the same case: across earlier cards' load
+// loops their first story took a median 3.7 s and 2.5 s against ~0.8 s for their second, and each once ran past the
+// 15 s (15.4 s, 16.2 s). Each of their stories draws its own routed page (a report's link), and their meta's
+// `component` is one of those pages, a filled table (Ads by shop, Restock by product); their first story opens the
+// empty composer and fills a table in its play. The meta's page is the one drawn — it holds the composer AND a table.
+// Drawing the first story's render instead (composeStory of it, no play — the empty composer) was measured beside it:
+// as good alone, less under load. Probe (3 runs a side, 4 workers, the test limit raised to 60 s): the first stories
+// 3.8 / 2.5 s with no warm-up, 2.8 / 1.5 s after the meta's page (a warm-up of ~2.1 s a file), 2.6 / 1.7 s after the
+// first story's render (~1.0 s). Load loop (#424's 15 files, 6 workers, 8 busy cores, rounds 1–2 cold), 6 rounds a
+// side: a median 3.6 / 2.0 s with no warm-up, 2.5 / 1.4 s after the meta's page, 3.1 / 1.6 s after the first story's
+// render. With the meta's page, 20 runs of 20 green, the two first stories at most 3.1 s and 1.7 s (3.8 s and 2.7 s
+// without it), and the two files' own time, warm-up included, unchanged: 60 s a run either side.
+//
 // It is a FILE hook (`beforeAll`), not a Storybook loader: a loader runs inside each story's test, on the story's clock.
 // The page is drawn from a second copy of the story file (a plain import, not the test run's own), which registers no
 // tests; its shared modules — the page, the stubs, the fixtures — are the run's own, which is what gets warmed. It never
@@ -45,10 +58,12 @@ import { page } from "vitest/browser";
 // WARM_UP_LIMIT is left to end off the document while the stories start. ⚠ Never name the addon's project-annotations
 // call in this file — the addon reads every setup file under .storybook/ for it (vitest.config.ts).
 
-/** The story files whose first story drew the page near the 15 s cap — the order list's (#404), the order form's. */
+/** Story files whose first story drew the page near the 15 s cap: #404 order list, #424 order form, #433 Analytic. */
 const DRAWS_ITS_PAGE_FIRST = import.meta.glob([
   "../src/pages/orders/SellerOrderList*.stories.tsx",
   "../src/pages/order-create/**/*.stories.tsx",
+  "../src/pages/analytic/expense.stories.tsx",
+  "../src/pages/analytic/inventoryMetrics.stories.tsx",
 ]);
 
 // addon-vitest's size for a story with no `viewport` (its DEFAULT_VIEWPORT_DIMENSIONS): the first story of every file

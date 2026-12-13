@@ -26,6 +26,7 @@ import (
 //	a frontend file  → the pages importing it → their routes → specs visiting them; and its test ids
 //	                   → specs using them
 //	a .proto         → its RPCs; a migration → its service
+//	story code       → no spec: the story files importing it (a story, a stories/ kit, layerStory.ts — #432)
 //
 // What reading cannot tell is in frontend/e2e/affected.txt, a checked-in mapping (glob -> specs).
 
@@ -34,6 +35,7 @@ type affectedResult struct {
 	Specs    map[string][]string // spec file → reasons, each "why ← the changed files"
 	Untraced []string            // changed source files no spec was traced to
 	TestOnly []string            // changed tests (stories, Go tests, story helpers) — no e2e spec runs them
+	Stories  []string            // the story files to run for the changed story code: those importing it (#432)
 	NotE2E   []string            // changed code no e2e path runs (tools/san beyond the e2e setup)
 
 	reasons map[string]*specReasons
@@ -83,6 +85,7 @@ type frontendIndex struct {
 	testids   map[string]testidSet
 	routes    map[string][]string // page dir → route patterns
 	specs     map[string]*specIndex
+	story     map[string]bool // storyOnly's answers, by file
 }
 
 // importName is one name a file takes from another: the exported name and its local name. "*" is a
@@ -189,6 +192,7 @@ func indexFrontend(root string) (*frontendIndex, error) {
 		testids:   map[string]testidSet{},
 		routes:    map[string][]string{},
 		specs:     map[string]*specIndex{},
+		story:     map[string]bool{},
 	}
 
 	clients, err := readClients(filepath.Join(root, "frontend", "src", "api", "clients.ts"))
@@ -693,6 +697,97 @@ func shellFile(f string) bool {
 	return appShellFiles[f] || strings.HasPrefix(f, "frontend/src/layouts/")
 }
 
+// storyNameRe is a shared story kit's name outside a stories/ folder: layerStory.ts, pickerDialogStory.tsx,
+// goodsMissingStoryKit.tsx, storyKit.tsx, storyNotes.ts — a capital S, or a name starting "story"; HistorySection.tsx
+// is not one.
+var storyNameRe = regexp.MustCompile(`^(?:story[A-Z]\w*|\w*Story(?:Kit)?)\.tsx?$`)
+
+// storyCode says whether a frontend file is story code by its path: a story (*.stories.tsx), anything under a
+// stories/ folder (a page's kit.tsx, samples.ts), or a shared story kit by its name (storyNameRe).
+func storyCode(p string) bool {
+	if !strings.HasPrefix(p, "frontend/src/") {
+		return false
+	}
+
+	base := path.Base(p)
+
+	return strings.Contains(base, ".stories.") || strings.Contains(p, "/stories/") || storyNameRe.MatchString(base)
+}
+
+// storyOnly says whether a frontend file is story code no e2e spec can see: storyCode by its path, and no app file
+// imports it, directly or through other story code — a real page file under a stories/ folder stays the page's
+// (#432). Storybook runs it; the app never renders it.
+func (ix *frontendIndex) storyOnly(p string) bool {
+	known, ok := ix.story[p]
+	if ok {
+		return known
+	}
+
+	answer := storyCode(p)
+	seen := map[string]bool{p: true}
+	queue := []string{p}
+
+	for answer && len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+
+		for _, imp := range ix.importers[cur] {
+			if seen[imp] || testOnly(imp) {
+				continue
+			}
+
+			if !storyCode(imp) {
+				answer = false
+
+				break
+			}
+
+			seen[imp] = true
+			queue = append(queue, imp)
+		}
+	}
+
+	ix.story[p] = answer
+
+	return answer
+}
+
+// notApp says whether a file is a test of something rather than code the app renders: a test, or story code.
+func (ix *frontendIndex) notApp(p string) bool {
+	return testOnly(p) || ix.storyOnly(p)
+}
+
+// storiesImporting is the story files a change to story code reaches: the file itself when it is a story, and every
+// story importing it — directly, or through other story code (a page's kit importing layerStory.ts).
+func (ix *frontendIndex) storiesImporting(p string) []string {
+	seen := map[string]bool{p: true}
+	queue := []string{p}
+
+	var out []string
+
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+
+		if strings.Contains(path.Base(cur), ".stories.") {
+			out = append(out, cur)
+		}
+
+		for _, imp := range ix.importers[cur] {
+			if seen[imp] || !ix.notApp(imp) {
+				continue
+			}
+
+			seen[imp] = true
+			queue = append(queue, imp)
+		}
+	}
+
+	sort.Strings(out)
+
+	return out
+}
+
 // importersOf is every file importing any seed, directly or not, the seeds included. It does not
 // climb past the app shell: a hook module the sidebar happens to import (a badge count) would
 // otherwise make every route "affected" by every RPC that module calls. A change to the shell itself
@@ -718,7 +813,7 @@ func (ix *frontendIndex) importersOf(seeds []string) []string {
 		}
 
 		for _, imp := range ix.importers[cur] {
-			if seen[imp] || testOnly(imp) {
+			if seen[imp] || ix.notApp(imp) {
 				continue
 			}
 
@@ -834,7 +929,7 @@ func (ix *frontendIndex) reachedFiles(seeds map[string]affectedNames) []string {
 		}
 
 		for _, imp := range ix.importers[cur] {
-			if testOnly(imp) {
+			if ix.notApp(imp) {
 				continue
 			}
 
@@ -1423,7 +1518,7 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 			}
 
 			for _, call := range ix.callers[rpc] {
-				if testOnly(call.file) {
+				if ix.notApp(call.file) {
 					continue
 				}
 
@@ -1459,6 +1554,16 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 		seg := strings.Split(p, "/")
 		hits := 0
 		current = p
+
+		// Story code — a story, a page's stories/ kit, a shared story kit (layerStory.ts) — is test code: Storybook
+		// runs it, the app never renders it, so no spec can see it — not by its page, its test ids or an affected.txt
+		// glob over its folder. It selects the story files importing it instead (#432).
+		if ix.storyOnly(p) {
+			res.TestOnly = append(res.TestOnly, p)
+			res.addStories(ix.storiesImporting(p))
+
+			continue
+		}
 
 		for _, m := range mapping {
 			if globMatch(m.glob, p) {
@@ -1499,8 +1604,9 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 			pages, shell := ix.pagesOf(importers, shellFile(p))
 
 			// A helper only stories and tests import (a story's layout helper) is a test.
-			if len(pages) == 0 && len(ix.importers[p]) > 0 && hits == 0 && allTests(ix.importers[p]) {
+			if len(pages) == 0 && len(ix.importers[p]) > 0 && hits == 0 && ix.allNotApp(ix.importers[p]) {
 				res.TestOnly = append(res.TestOnly, p)
+				res.addStories(ix.storiesImporting(p))
 
 				continue
 			}
@@ -1573,14 +1679,26 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 	return res, nil
 }
 
-func allTests(files []string) bool {
+// allNotApp says whether every file is a test or story code (notApp).
+func (ix *frontendIndex) allNotApp(files []string) bool {
 	for _, f := range files {
-		if !testOnly(f) {
+		if !ix.notApp(f) {
 			return false
 		}
 	}
 
 	return true
+}
+
+// addStories adds story files to run, each once, sorted.
+func (r *affectedResult) addStories(files []string) {
+	for _, f := range files {
+		if !contains(r.Stories, f) {
+			r.Stories = append(r.Stories, f)
+		}
+	}
+
+	sort.Strings(r.Stories)
 }
 
 // servicesImporting lists the backend services whose non-test Go files import a package path.
@@ -1661,6 +1779,24 @@ func printAffected(out io.Writer, res *affectedResult, smoke []smokeFlow, change
 
 	if len(res.TestOnly) > 0 {
 		fmt.Fprintf(out, "\n  tests only — run them where they live (go test, the story's vitest file): %s\n", shortFiles(res.TestOnly, 6))
+	}
+
+	if len(res.Stories) > 0 {
+		head := fmt.Sprintf("%d story files import", len(res.Stories))
+		if len(res.Stories) == 1 {
+			head = "1 story file imports"
+		}
+
+		fmt.Fprintf(out, "\n  %s the changed story code — Storybook runs them, no e2e spec does:\n", head)
+
+		rel := make([]string, 0, len(res.Stories))
+
+		for _, s := range res.Stories {
+			fmt.Fprintf(out, "    %s\n", s)
+			rel = append(rel, strings.TrimPrefix(s, "frontend/"))
+		}
+
+		fmt.Fprintf(out, "  run them: cd frontend && npm run test:stories -- %s\n", strings.Join(rel, " "))
 	}
 
 	if len(res.NotE2E) > 0 {

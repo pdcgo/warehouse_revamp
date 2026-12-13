@@ -401,6 +401,12 @@ func auditPlaceholders(ids *auditSeedIDs) map[string]string {
 			m["mcp_app"] = u(d.MCPApp)
 		}
 
+		// The return's parcel (#431): Terima Retur's address, and its first line — the line the typing pass types in.
+		if d.ReturnOrder > 0 && len(d.ReturnItems) > 0 {
+			m["return_order"] = u(d.ReturnOrder)
+			m["return_item"] = u(d.ReturnItems[0])
+		}
+
 		// The uploaded app (#392) — AppCreate's own answer.
 		if d.UploadApp > 0 {
 			m["upload_app"] = u(d.UploadApp)

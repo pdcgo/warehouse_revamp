@@ -4883,47 +4883,439 @@
       }
     ]
   },
-  "returns": {
-    "screen": "returns",
-    "date": "2026-12-11",
+  "return-accept": {
+    "screen": "return-accept",
+    "date": "2026-12-13",
     "role": "wh_owner",
-    "url": "http://localhost:5251/inbound/returns",
+    "url": "http://localhost:5251/inventories/returns/26/accept",
     "requests_shell": 4,
-    "requests_screen": 5,
+    "requests_screen": 7,
     "by_method": {
       "NotificationService/NotificationUnreadCount": 1,
-      "OrderService/OrderList": 1,
-      "OrderService/OrderStat": 1,
+      "OrderService/OrderDetail": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
       "ShipmentChannelService/ShipmentChannelList": 1,
-      "TeamService/TeamList": 1
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamByIds": 1
     },
     "duplicates": 0,
-    "preflights": 1,
-    "chain_depth": 1,
+    "preflights": 2,
+    "chain_depth": 2,
     "chain": [
-      "TeamService/TeamList"
+      "OrderService/OrderDetail",
+      "TeamService/TeamByIds"
     ],
     "chains": [
       [
-        "NotificationService/NotificationUnreadCount"
+        "OrderService/OrderDetail",
+        "ProductService/ProductByIds"
       ],
       [
-        "OrderService/OrderList"
+        "OrderService/OrderDetail",
+        "RackService/RackList"
       ],
       [
-        "OrderService/OrderStat"
-      ],
-      [
+        "OrderService/OrderDetail",
         "ShipmentChannelService/ShipmentChannelList"
       ],
       [
-        "TeamService/TeamList"
+        "OrderService/OrderDetail",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "TeamService/TeamByIds"
       ]
     ],
     "chain_method": "measured",
     "chain_depths": [
-      1,
-      1
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderDetail": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackList": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 864.4,
+      "min": 847.5,
+      "max": 948.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1449.9,
+    "cold_requests": 11,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "typing": [
+      {
+        "field": "line broken",
+        "testid": "return-accept-broken-{return_item}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 491,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 491,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 491,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "OrderReturnAcceptPage",
+            "starts": 9,
+            "renders": 4419
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1134
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 459
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 279
+          },
+          {
+            "name": "Text",
+            "renders": 225
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 225
+          },
+          {
+            "name": "Button",
+            "renders": 144
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 144
+          },
+          {
+            "name": "Stack",
+            "renders": 117
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 144
+          },
+          {
+            "name": "Outcome",
+            "renders": 27
+          },
+          {
+            "name": "Group",
+            "renders": 18
+          },
+          {
+            "name": "PcsMark",
+            "renders": 18
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 18
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 9
+          },
+          {
+            "name": "CharCount",
+            "renders": 9
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 9
+          }
+        ]
+      },
+      {
+        "field": "line note",
+        "testid": "return-accept-note-{return_item}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 733,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 733,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 733,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "OrderReturnAcceptPage",
+            "starts": 10,
+            "renders": 7330
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1760
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 940
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 340
+          },
+          {
+            "name": "Text",
+            "renders": 230
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 230
+          },
+          {
+            "name": "Button",
+            "renders": 200
+          },
+          {
+            "name": "SelectItem",
+            "renders": 200
+          },
+          {
+            "name": "SelectItemIndicator",
+            "renders": 200
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 200
+          },
+          {
+            "name": "Group",
+            "renders": 30
+          },
+          {
+            "name": "Outcome",
+            "renders": 30
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 30
+          },
+          {
+            "name": "PcsMark",
+            "renders": 20
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 10
+          },
+          {
+            "name": "CharCount",
+            "renders": 10
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 10
+          }
+        ]
+      },
+      {
+        "field": "courier note",
+        "testid": "return-accept-charge-note",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 245,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 245,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 245,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "OrderReturnAcceptPage",
+            "starts": 10,
+            "renders": 2450
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 660
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 210
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 150
+          },
+          {
+            "name": "Text",
+            "renders": 140
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 140
+          },
+          {
+            "name": "Button",
+            "renders": 120
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 120
+          },
+          {
+            "name": "Stack",
+            "renders": 80
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 120
+          },
+          {
+            "name": "CharCount",
+            "renders": 10
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 10
+          },
+          {
+            "name": "CurrencyInput",
+            "renders": 10
+          },
+          {
+            "name": "OrderReturnAcceptPage",
+            "renders": 10
+          },
+          {
+            "name": "OrderStatusBadge",
+            "renders": 10
+          },
+          {
+            "name": "PcsMark",
+            "renders": 10
+          },
+          {
+            "name": "ReadyLine",
+            "renders": 10
+          }
+        ]
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-13",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 864.4,
+        "after_save": -1,
+        "typing": "line broken 1 · line note 1 · courier note 1",
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
+  "returns": {
+    "screen": "returns",
+    "date": "2026-12-13",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/returns",
+    "requests_shell": 4,
+    "requests_screen": 8,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderList": 1,
+      "OrderService/OrderStat": 1,
+      "ShipmentChannelService/ShipmentChannelList": 2,
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderList",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderList",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderList",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderList",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
     ],
     "waves": {
       "NotificationService/NotificationUnreadCount": [
@@ -4936,7 +5328,14 @@
         1
       ],
       "ShipmentChannelService/ShipmentChannelList": [
-        1
+        1,
+        2
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        2
       ],
       "TeamService/TeamList": [
         1
@@ -4949,14 +5348,14 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 589.1,
-      "min": 537.2,
-      "max": 675.8,
+      "median": 715.2,
+      "min": 634.3,
+      "max": 836.8,
       "n": 5
     },
-    "cold_usable_ms": 1108.1,
-    "cold_requests": 9,
-    "cold_preflights": 9,
+    "cold_usable_ms": 1138.8,
+    "cold_requests": 12,
+    "cold_preflights": 11,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
@@ -4989,6 +5388,15 @@
         "usable_ms": 589.1,
         "after_save": -1,
         "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-13",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 715.2,
+        "after_save": -1,
+        "change": "requests 5→8; chain 1→2"
       }
     ]
   },

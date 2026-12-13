@@ -157,7 +157,8 @@ export const AcceptingCountsTheBoxIn: Story = {
 
     // The counts are typed; the note and the charge are filled in one go (kit's fillIn: every key draws the page, #414).
     await count(canvasElement, COFFEE.productId, "12", "1");
-    await fillIn(canvas.getByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
+    // The broken units' note opens in the render that sees the broken count (#429).
+    await fillIn(await canvas.findByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
     await place(canvasElement, COFFEE.productId, 0, A_01_1);
 
     await count(canvasElement, RICE.productId, "4");

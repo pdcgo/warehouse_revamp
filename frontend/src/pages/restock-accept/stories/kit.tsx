@@ -5,6 +5,7 @@ import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { resetRestockStub } from "../../../../.storybook/restockStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { pickOption } from "../../../components/chrome/layerStory";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockAcceptPage } from "../index";
 
@@ -93,10 +94,32 @@ export async function fillIn(el: HTMLElement, value: string) {
   if (value !== "") await userEvent.paste(value);
 }
 
+/**
+ * A COUNT TYPED INTO ONE OF A LINE'S NUMBER BOXES — Diterima, Rusak, a placement's quantity (each a QuantityInput, a zag
+ * NumberInput) — once the box is ON, and returned once the PAGE HAS TAKEN it (#429). zag hands each key to the page from
+ * a microtask, so the page draws it in a render React schedules, which on a busy browser comes after the story's next
+ * step: Rusak opens only in the render that sees something received (broken-waits-for-something-received) and a
+ * placement's box in the one that sees Diterima set (putaway-waits-for-the-count) — typed into while still off,
+ * user-event refuses (*clear() is only supported on editable elements*; the late-TASK probe at 60 ms, 8 of 53 stories);
+ * and a box left before that render clamps, or shows, the value the page drew last (*20* kept past a 10 cap, *1* for 12).
+ * Between the two, #418's typeNumber: a key at a time, the box settled after each — zag writes every change back a
+ * frame later and can land the next digit at the box's start ("02" for 20, read back as 2). `aria-valuenow` is the
+ * box's value as the page last drew it.
+ */
+export async function typeCount(el: HTMLElement, value: string) {
+  await waitFor(() => expect(el).toBeEnabled());
+  await typeNumber(el, value);
+  await waitFor(() =>
+    value === ""
+      ? expect(el).not.toHaveAttribute("aria-valuenow")
+      : expect(el).toHaveAttribute("aria-valuenow", String(Number(value))),
+  );
+}
+
 export async function count(canvasElement: HTMLElement, productId: bigint, received: string, broken?: string) {
   const line = await lineOf(canvasElement, productId);
-  await typeInto(line.getByTestId(`accept-received-${productId}`), received);
-  if (broken !== undefined) await typeInto(line.getByTestId(`accept-broken-${productId}`), broken);
+  await typeCount(line.getByTestId(`accept-received-${productId}`), received);
+  if (broken !== undefined) await typeCount(line.getByTestId(`accept-broken-${productId}`), broken);
 }
 
 /** The next frame has been drawn — so every requestAnimationFrame asked for before this call has run. */
@@ -126,6 +149,9 @@ export async function place(canvasElement: HTMLElement, productId: bigint, index
   const field = within(line.getByTestId(`accept-placement-${productId}-${index}`));
 
   const trigger = field.getByTestId("rack-select");
+  // The picker opens in the render that sees Diterima set (putaway-waits-for-the-count) — a click before it lands on a
+  // picker still off, and the list never opens (#429: late-TASK probe, *Confirm says the count*).
+  await waitFor(() => expect(trigger).toBeEnabled());
   await userEvent.click(trigger);
   const option = await field.findByTestId(`rack-select-option-${placementId}`);
   await rackListOpen(option);

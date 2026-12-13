@@ -14,6 +14,7 @@ import {
   lineOf,
   loaded,
   place,
+  typeCount,
   typeInto,
 } from "./kit";
 
@@ -78,7 +79,7 @@ export const MoreThanOrderedBlocksAccept: Story = {
     await expectAccept(canvasElement, false);
 
     // The count goes back to what the line says — Accept presses.
-    await typeInto(line.getByTestId(`accept-received-${id}`), "12");
+    await typeCount(line.getByTestId(`accept-received-${id}`), "12");
     await waitFor(() => expect(line.queryByTestId(`accept-over-${id}`)).toBeNull());
     await expectAccept(canvasElement, true);
   },
@@ -96,17 +97,18 @@ export const BrokenWaitsForSomethingReceived: Story = {
     const broken = line.getByTestId(`accept-broken-${id}`);
 
     await expect(broken).toBeDisabled();
-    await typeInto(line.getByTestId(`accept-received-${id}`), "0");
+    await typeCount(line.getByTestId(`accept-received-${id}`), "0");
     await expect(broken).toBeDisabled();
 
-    await typeInto(line.getByTestId(`accept-received-${id}`), "3");
+    await typeCount(line.getByTestId(`accept-received-${id}`), "3");
     await waitFor(() => expect(broken).toBeEnabled());
-    await typeInto(broken, "1");
-    await expect(line.getByTestId(`accept-broken-count-${id}`)).toHaveTextContent("1");
+    await typeCount(broken, "1");
+    // The count, and the box emptied below, are drawn by a render React schedules after the key (#429).
+    await waitFor(() => expect(line.getByTestId(`accept-broken-count-${id}`)).toHaveTextContent("1"));
 
-    await typeInto(line.getByTestId(`accept-received-${id}`), "0");
+    await typeCount(line.getByTestId(`accept-received-${id}`), "0");
     await waitFor(() => expect(broken).toBeDisabled());
-    await expect(broken).toHaveValue("");
+    await waitFor(() => expect(broken).toHaveValue(""));
     await expect(line.queryByTestId(`accept-broken-error-${id}`)).toBeNull();
   },
 };
@@ -142,13 +144,16 @@ export const ProblemUnitsCarryTheLandedPrice: Story = {
 
     await expect(canvas.queryByTestId(`accept-hpp-${COFFEE.productId}`)).toBeNull();
     await expect(canvas.queryByTestId(`accept-goods-${COFFEE.productId}`)).toBeNull();
-    // 400.000 ÷ 12 + 15.000 ÷ 17 — every unit ordered, not the good ones.
+    // 400.000 ÷ 12 + 15.000 ÷ 17 — every unit ordered, not the good ones. Each worth is drawn by the render that sees
+    // its count, which React schedules after the key (#429).
     const coffee = await lineOf(canvasElement, COFFEE.productId);
-    await expect(coffee.getByTestId(`accept-broken-value-${COFFEE.productId}`)).toHaveTextContent("34.215,686");
+    await waitFor(() =>
+      expect(coffee.getByTestId(`accept-broken-value-${COFFEE.productId}`)).toHaveTextContent("34.215,686"),
+    );
 
     // 325.000 ÷ 5 + 15.000 ÷ 17 — the missing unit carries the rice's landed price.
     const rice = await lineOf(canvasElement, RICE.productId);
-    await expect(rice.getByTestId(`accept-missing-value-${RICE.productId}`)).toHaveTextContent("65.882");
+    await waitFor(() => expect(rice.getByTestId(`accept-missing-value-${RICE.productId}`)).toHaveTextContent("65.882"));
   },
 };
 
@@ -162,7 +167,8 @@ export const TheBrokenNoteShowsAnExample: Story = {
     await count(canvasElement, pid, "12", "1");
     const line = await lineOf(canvasElement, pid);
 
-    const note = line.getByTestId(`accept-broken-note-${pid}`);
+    // The note opens in the render that sees the broken count (#429).
+    const note = await line.findByTestId(`accept-broken-note-${pid}`);
     await expect(note.tagName).toBe("TEXTAREA");
     await expect(note).toHaveAttribute("rows", "2");
     await expect(note).toHaveAttribute("placeholder", "e.g. torn sack, spilled inside");
@@ -186,7 +192,7 @@ export const ABrokenLineTakesAPhoto: Story = {
     await count(canvasElement, pid, "12");
     await expect(line.queryByTestId(`accept-broken-photo-${pid}`)).toBeNull();
 
-    await typeInto(line.getByTestId(`accept-broken-${pid}`), "1");
+    await typeCount(line.getByTestId(`accept-broken-${pid}`), "1");
     const photo = within(await line.findByTestId(`accept-broken-photo-${pid}`));
     await expect(photo.getByTestId(`accept-broken-photo-${pid}-pick`)).toHaveTextContent("Add Photo");
     await expect(photo.queryByTestId("not-implemented-brokenPhoto")).toBeNull();

@@ -101,7 +101,10 @@ export const TheOngkirTheWarehousePaid: Story = {
     await expect(canvas.queryByTestId("accept-courier-charge")).toBeNull();
     // 400.000 ÷ 12 + 15.000 ÷ 17 units ordered = 34.215,686… — an unfrozen unit price, shown to three decimals
     // (a-fraction-of-a-rupiah-shows-three-decimals).
-    await expect(canvas.getByTestId(`accept-broken-value-${COFFEE.productId}`)).toHaveTextContent("34.215,686");
+    // Drawn by the render that sees the broken unit — React schedules it after the key (#429).
+    await waitFor(() =>
+      expect(canvas.getByTestId(`accept-broken-value-${COFFEE.productId}`)).toHaveTextContent("34.215,686"),
+    );
 
     // Ubah — the form; the charge and its note; Selesai — the text again, with what was paid.
     await askCharge(canvasElement);

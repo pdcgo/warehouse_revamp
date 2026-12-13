@@ -70,7 +70,8 @@ export default defineConfig({
     //
     // The two setup files, each a file hook that does nothing for any other story file (why, in each file): the print
     // page's story files import pdf.js, start its worker and read their label files before their first story's clock
-    // starts (#400, #426); the order list's and the order form's story files draw their page once before it (#404/#424).
+    // starts (#400, #426); the order list's, the order form's and two Analytic story files draw their page once before
+    // it (#404/#424/#433).
     setupFiles: ["./.storybook/warmPdfjs.ts", "./.storybook/warmPage.ts"],
     browser: {
       enabled: true,

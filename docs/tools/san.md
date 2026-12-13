@@ -810,15 +810,16 @@ go run ./tools/san test affected --run --dry-run       # print the Playwright ba
 | `backend/pkgs/x` | every service importing it, service-wide |
 | `backend/cmd/…` | the services the file imports, service-wide |
 | `.proto` | its RPCs; a `.proto` without services → its service |
-| frontend file | the pages that import **what it exports**, by name (a hook module imported for another hook is not reached) → their routes in `router.tsx` → the specs visiting them (`page.goto`, `toHaveURL`), and the specs using its test ids (`getByTestId`, `[data-testid^=…]`, a literal passed to a helper). It does not climb past the app shell: a hook the sidebar happens to import would otherwise make every route affected — a change to the shell itself is wide, and the full run is due for it anyway |
+| frontend file | the pages that import **what it exports**, by name (a hook module imported for another hook is not reached) → their routes in `router.tsx` → the specs visiting them (`page.goto`, `toHaveURL`), and the specs using its test ids (`getByTestId`, `[data-testid^=…]`, a literal passed to a helper). It does not climb past the app shell: a hook the sidebar happens to import would otherwise make every route affected — a change to the shell itself is wide, and the full run is due for it anyway. Nor does it climb into story code: a page's story kit importing a shared component does not make that page affected |
 | RPC called by the frontend | the hook or function making the call (`rackClient.rackList(…)` in `useRackList`) → the pages taking that name |
 | e2e spec / helper | the spec itself / the specs importing the helper — each import resolved from the importing file's own folder (`../shared/x`, `./x`), a spec's own helper (`restock_helpers.ts`) read as part of the spec; the suite setup (`global-setup`, `env`, `session`, `db`, `lock`, `pubsub`) is never read into a spec, by file name wherever it sits ([the layout](#the-e2e-layout-san-test-reads)) |
-| story, Go test, story-only helper | no spec — listed as *tests only* |
+| story code (#432) — a story (`*.stories.tsx`), anything under a `stories/` folder (a page's `kit.tsx`, `samples.ts`), a shared story kit by its name (`layerStory.ts`, `pickerDialogStory.tsx`, `goodsMissingStoryKit.tsx`, `storyKit.tsx`, `storyNotes.ts`) | **no spec** — not by its page's folder, its test ids or an `affected.txt` glob over that folder: Storybook runs it, the app never renders it. Listed as *tests only*, with **the story files importing it** (directly or through another kit) and the command that runs them. A file under `stories/` that app code imports is the page's, traced as above |
+| Go test, story-only helper (a file only stories and tests import) | no spec — listed as *tests only* (a helper outside the page folders, with the stories importing it) |
 | `tools/san` file outside the e2e setup | no spec — listed as *no e2e path runs these* |
 
 **What reading cannot tell** is in `frontend/e2e/affected.txt`, a checked-in mapping:
 `<glob> -> spec, spec   # why` (`*` within a folder, `**` across; each spec by its path under `e2e/`). It adds specs; a matching line also
-stands in for the service-wide fallback. Today: the event contract and `event_source` (no RPC or page leads
+stands in for the service-wide fallback. Story code under a glob's folder never takes its specs (#432). Today: the event contract and `event_source` (no RPC or page leads
 to them — the specs that wait on a listener), and `i18n` (a spec finds buttons by their words). A file
 nothing reaches is listed as *not traced*: the smoke set covers it, and a line may be added.
 
@@ -841,6 +842,27 @@ affected — 22 changed files (modified since 2026-11-13 15:38, no green baselin
   the smoke set (frontend/e2e/smoke.txt):
     sign in
         auth.spec.ts › root logs in, lands in the app, and sees the root team
+    …
+```
+
+A change to **story code only** — #411's and #414's story kits (`pages/order-create/stories/kit.tsx`,
+`pages/restock-accept/stories/kit.tsx`) and four of their stories — reads as 91 affected specs before #432 (the kits
+were taken for the order form's and Terima's pages) and as none since, with the stories to run instead:
+
+```
+affected — 6 changed files (--files)
+
+  no e2e spec is traced to these files
+
+  tests only — run them where they live (go test, the story's vitest file): Dates.stories.tsx, FormLock.stories.tsx, …
+
+  27 story files import the changed story code — Storybook runs them, no e2e spec does:
+    frontend/src/pages/order-create/index.stories.tsx
+    …
+    frontend/src/pages/restock-accept/stories/States.stories.tsx
+  run them: cd frontend && npm run test:stories -- src/pages/order-create/index.stories.tsx …
+
+  the smoke set (frontend/e2e/smoke.txt):
     …
 ```
 
@@ -1873,13 +1895,13 @@ over the app's own attributes (the date picker's `[data-today]` cell, the receip
 
 **P4 — the daily screens** (`tools/san/audit_frontend_screens_daily.go`, backlog #126): the main lists and the other
 screens a person works on every day, one role each — the one whose daily work it is (`layouts/nav.ts`'s menu per team
-type and role). **55 screens in all** (`--dry-run` lists them):
+type and role). **56 screens in all** (`--dry-run` lists them; 55 until #431 added `return-accept`):
 
 | role | screens |
 | --- | --- |
 | seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` · `notifications` (the Notifikasi page, #353 — 30 items, all unread; audited since #362) · `apps` (Aplikasi — two rows, the built-in Agen AI (MCP) app and the seed's uploaded app (#392), AppList answering every row in one read; audited since #387) · `app-detail` (the MCP app's own page, `/apps/{id}` — the id the seed reads back by its key `mcp`; usable on `app-detail-page` shown with its connector grid, never its loading or not-found state; Agen saya empty; #387) · `app-detail-upload` (the uploaded app's page — the download page, `/apps/{id}` with AppCreate's own answer as the id; usable on `app-detail-page` shown holding Unduh (`app-detail-download`) and the history's rows (`apps-history-list`), never its loading or not-found state nor the connector's page; no save — Unduh asks its link on the click; #392) |
 | the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) · `warehouse-order-detail` (the same order's own page, `/warehouse-orders/{id}/detail`, `pages/warehouse-order-detail`, usable on its root `warehouse-order-page`; save: a note the warehouse writes as itself, OrderNoteCreate — #255) |
-| the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
+| the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` (the seed's one return since #431 — until then an empty list) · `return-accept` (Terima Retur, `pages/order-return-accept`, on the seed's 8-line returned parcel — usable on its lines' column `return-accept-lines`, since the page's root id is drawn by its refused and already-accepted states too; no save — the accept is the return's one-way step; typed: a line's broken count, its note, the courier's note — #431) · `statement` · `liability-list` |
 | root | `teams` · `inventory` (`?warehouse=` the audit's) |
 
 A save is a cheap, repeatable write of the screen's daily work; a list whose writes are creates in a dialog measures
@@ -1894,7 +1916,8 @@ hand-off) · `warehouse-orders/print`, `inventories/restock/labels` (print pages
 `inventories/stock` (a forwarder to `/products` or `/inventory`) · every loader redirect · the setup screens
 (`categories`, `shipping`, `settings`, the bundles) · the cross-team discover pages and the reports read now and then
 (supplier report, account report, shop entries) · the screens needing a state the seed does not make (a transfer
-between two warehouses, a parcel, a return, an import file, a count in progress, a restock resolution).
+between two warehouses, a parcel, an import file, a count in progress, a restock resolution). A return is seeded since
+#431 (Terima Retur's typing).
 
 **The table is checked against the app** (`TestAuditScreenTableMatchesTheApp`, over the real checkout): every page
 directory exists under `frontend/src/pages/`, every address is a route `router.tsx` renders THAT page on (read by
@@ -1968,7 +1991,10 @@ and a resi; the first with 8 lines), two shops (the first with three users), and
 operational marks). **P4's daily ground**
 (`tools/san/audit_frontend_seed_daily.go`, #126), on top: 25 orders on shop 1 from the warehouse's ready stock
 (products 46–58, one unit each — never rack A's, product 54 or product 60, which the P1 screens and the count stand
-on), 25 order drafts (OrderDraftPush — pushed as the **seller**, not root: a draft is its author's own and the drafts
+on), one **returned parcel** (#431: an order of 8 lines, six units each of products 46–53, walked to the courier by the
+warehouse — OrderStatusChange processed → packed → shipping — and claimed back by the seller — return; this warehouse
+is the selling team's return warehouse, so it waits here, never accepted: the `returns` list's row and `return-accept`'s
+parcel), 25 order drafts (OrderDraftPush — pushed as the **seller**, not root: a draft is its author's own and the drafts
 screen opens as the seller, #314 — each with a courier and a resi), a capital deposit and 24 running costs on the first account, 3 found reports on
 rack C, one open count of rack J (last: an open count locks its rack's stock), the newest batch's id read back, and
 the built-in Agen AI (MCP) app's id read back — AppList as the selling team, found by its key `mcp` (app_service's
@@ -1977,10 +2003,11 @@ Aplikasi (#392): AppCreate (shown to the warehouse and selling teams, a Cara pak
 (1.0.0, 1.1.0), each file a ~48 KiB `.zip` uploaded as the root team's APP_FILE (RequestUpload → PUT to the audit API's
 local storage → ConfirmUpload) and named by AppVersionCreate — its id is AppCreate's own answer (the
 `app-detail-upload` screen).
-Its events settle before the template's API stops — the ledger's 55 entries (30 courier charges + 25 order fees), a
+Its events settle before the template's API stops — the ledger's 56 entries (30 courier charges + 26 order fees, the
+returned parcel's included), a
 settlement account per order, the first account's log, the selling team's 30 notifications (one per accepted restock —
 the Notifikasi screen's items, #362) — and the order metrics' fold, which no list reads back, gets
-3 s after them. **272 API calls (265 before #392's uploaded app, 264 before #387's AppList read-back, 266 before #248); the template rebuild 22 s (the seed 11 s)**. The only SQL is what
+3 s after them. **277 API calls (272 before #431's returned parcel — one OrderCreate and four status moves —, 265 before #392's uploaded app, 264 before #387's AppList read-back, 266 before #248); the template rebuild 22 s (the seed 11 s)**. The only SQL is what
 `db reset-test`, `migrate up-all`, `region load-seed --replace` (its own five-row chain in place of the country region_service's
 `00003` seeds), `seed root` (its own password) and
 `seed categories` already do — run in process, the same commands.
@@ -2047,7 +2074,8 @@ longest); the ten 6 min; all 50 about 23 min counts only. A run with 5 warm load
 
 The scoping's P2 (backlog #125): what React draws while a person types into the forms — order-create, the restock
 form, product-edit, and since #421 Terima (`restock-accept`: a line's count and its missing units' note, on the
-seed's 8-line open restock) (`Typing` in `tools/san/audit_frontend_screens.go` and `audit_frontend_screens_daily.go`).
+seed's 8-line open restock) and since #431 Terima Retur (`return-accept`: a line's broken count, its note — once the
+line holds 1 broken — and the courier's note, on the seed's 8-line returned parcel) (`Typing` in `tools/san/audit_frontend_screens.go` and `audit_frontend_screens_daily.go`).
 Each field is typed **twice**
 (`auditTypingPasses`), each time on a **fresh load** in a browser context of its own: the render hook below walks the
 whole tree on every commit, so it never runs where loads are timed. A field's `setup` steps run first (the quantity

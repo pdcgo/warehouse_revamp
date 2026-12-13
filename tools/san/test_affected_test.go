@@ -11,7 +11,12 @@ import (
 func affectedTree(t *testing.T) string {
 	t.Helper()
 
-	return fakeRepo(t, map[string]string{
+	return fakeRepo(t, affectedFiles())
+}
+
+// affectedFiles is affectedTree's files, for a tree that adds to them (storyTree).
+func affectedFiles() map[string]string {
+	return map[string]string{
 		"proto/warehouse/inventory/v1/rack.proto": `syntax = "proto3";
 package warehouse.inventory.v1;
 service RackService {
@@ -90,7 +95,7 @@ export function Sidebar() { useRackList(); }
 		"frontend/e2e/rack_api.spec.ts":                "import { call } from \"./helpers\";\ntest(\"x\", async ({ page }) => { await call(page, \"inventory.v1.RackService/RackCreate\", {}); });\n",
 		"frontend/e2e/other.spec.ts":                   "test(\"x\", async ({ page }) => { await page.goto(\"/orders\"); await expect(page).toHaveURL(/\\/orders\\/\\d+/); });\n",
 		"frontend/e2e/affected.txt":                    "# comment\nbackend/services/inventory_service/**/listener.go -> other.spec.ts   # an event's listener\n",
-	})
+	}
 }
 
 func affectedSpecs(t *testing.T, root string, files ...string) (*affectedResult, string) {
@@ -254,6 +259,146 @@ func TestGlobMatch(t *testing.T) {
 	for _, c := range cases {
 		if got := globMatch(c.glob, c.path); got != c.want {
 			t.Errorf("globMatch(%q, %q) = %v", c.glob, c.path, got)
+		}
+	}
+}
+
+// storyTree is affectedTree with story code (#432): the racks page's stories/ kit — it renders the page, RackBadge and
+// RackBadge's test id, and takes the shared layerStory.ts — two stories importing the kit, RackBadge's own story, a
+// real page file under rack-detail/stories/ that the page imports, and an affected.txt glob over the racks page.
+func storyTree(t *testing.T) string {
+	t.Helper()
+
+	files := affectedFiles()
+
+	for p, c := range map[string]string{
+		"frontend/src/components/chrome/layerStory.ts": "export async function waitForLayer() {}\n",
+		"frontend/src/pages/racks/stories/kit.tsx": `import { RacksPage } from "../index";
+import { RackBadge } from "../../../components/RackBadge";
+import { waitForLayer } from "../../../components/chrome/layerStory";
+export function RacksKit() {
+  return <div><RacksPage /><RackBadge /><span data-testid={` + "`rack-badge-${id}`" + `} /></div>;
+}
+export const ready = waitForLayer;
+`,
+		"frontend/src/pages/racks/stories/List.stories.tsx": "import { RacksKit } from \"./kit\";\n",
+		"frontend/src/pages/racks/index.stories.tsx":        "import { RacksKit } from \"./stories/kit\";\n",
+		"frontend/src/components/RackBadge.stories.tsx": "import { RackBadge } from \"./RackBadge\";\n" +
+			"import { waitForLayer } from \"./chrome/layerStory\";\n",
+		"frontend/src/pages/rack-detail/stories/RackPanel.tsx": "export function RackPanel() {\n  return <section />;\n}\n",
+		"frontend/src/pages/rack-detail/index.tsx": `import { useRackHistory } from "../../features/racks/queries";
+import { RackBadge } from "../../components/RackBadge";
+import { RackPanel } from "./stories/RackPanel";
+export function RackDetailPage() {
+  useRackHistory();
+  return <><RackBadge /><RackPanel /></>;
+}
+`,
+		"frontend/e2e/affected.txt": "frontend/src/pages/racks/** -> other.spec.ts   # the racks page folder\n",
+	} {
+		files[p] = c
+	}
+
+	return fakeRepo(t, files)
+}
+
+func TestAffectedStoryCodeSelectsStoriesNotSpecs(t *testing.T) {
+	root := storyTree(t)
+
+	cases := []struct {
+		name    string
+		files   []string
+		specs   string
+		stories string
+	}{
+		// The kit sits in the racks page's folder, renders RackBadge's test id and matches the racks glob: still no spec.
+		{"a page's kit", []string{"frontend/src/pages/racks/stories/kit.tsx"}, "",
+			"frontend/src/pages/racks/index.stories.tsx frontend/src/pages/racks/stories/List.stories.tsx"},
+		{"a story under a glob", []string{"frontend/src/pages/racks/index.stories.tsx"}, "",
+			"frontend/src/pages/racks/index.stories.tsx"},
+		// A shared kit: every story importing it, directly or through a page's kit.
+		{"a shared story kit", []string{"frontend/src/components/chrome/layerStory.ts"}, "",
+			"frontend/src/components/RackBadge.stories.tsx frontend/src/pages/racks/index.stories.tsx " +
+				"frontend/src/pages/racks/stories/List.stories.tsx"},
+		{"a kit and its stories (#411's shape)", []string{"frontend/src/pages/racks/stories/kit.tsx",
+			"frontend/src/pages/racks/stories/List.stories.tsx"}, "",
+			"frontend/src/pages/racks/index.stories.tsx frontend/src/pages/racks/stories/List.stories.tsx"},
+		// App code is traced as before: the page (by its route and the glob) …
+		{"the page", []string{"frontend/src/pages/racks/index.tsx"}, "other.spec.ts racks_list.spec.ts", ""},
+		// … a component the racks kit imports reaches only the page rendering it, not the racks page through the kit …
+		{"a component a kit imports", []string{"frontend/src/components/RackBadge.tsx"}, "rack_detail.spec.ts", ""},
+		// … and a real page file under a stories/ folder, which the page imports, is the page's.
+		{"a page file under stories/", []string{"frontend/src/pages/rack-detail/stories/RackPanel.tsx"},
+			"rack_detail.spec.ts", ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			res, got := affectedSpecs(t, root, c.files...)
+			if got != c.specs {
+				t.Fatalf("specs %q, want %q\nreasons: %v", got, c.specs, res.Specs)
+			}
+
+			if stories := strings.Join(res.Stories, " "); stories != c.stories {
+				t.Errorf("stories %q, want %q", stories, c.stories)
+			}
+
+			if c.stories != "" && strings.Join(res.TestOnly, " ") != strings.Join(c.files, " ") {
+				t.Errorf("tests only %v, want %v", res.TestOnly, c.files)
+			}
+
+			if len(res.Untraced) > 0 {
+				t.Errorf("untraced %v", res.Untraced)
+			}
+		})
+	}
+}
+
+func TestPrintAffectedListsTheStoriesToRun(t *testing.T) {
+	root := storyTree(t)
+
+	cases := []struct{ file, want string }{
+		{"frontend/src/pages/racks/stories/kit.tsx", "  2 story files import the changed story code — Storybook runs them, " +
+			"no e2e spec does:\n    frontend/src/pages/racks/index.stories.tsx\n    frontend/src/pages/racks/stories/List.stories.tsx\n" +
+			"  run them: cd frontend && npm run test:stories -- src/pages/racks/index.stories.tsx " +
+			"src/pages/racks/stories/List.stories.tsx\n"},
+		{"frontend/src/pages/racks/index.stories.tsx", "  1 story file imports the changed story code"},
+	}
+
+	for _, c := range cases {
+		res, _ := affectedSpecs(t, root, c.file)
+
+		var out strings.Builder
+
+		printAffected(&out, res, nil, 1, "--files")
+
+		if !strings.Contains(out.String(), c.want) {
+			t.Errorf("%s: the output lacks %q:\n%s", c.file, c.want, out.String())
+		}
+	}
+}
+
+func TestStoryCode(t *testing.T) {
+	cases := map[string]bool{
+		"frontend/src/pages/order-create/stories/kit.tsx":           true,
+		"frontend/src/pages/order-create/stories/Dates.stories.tsx": true,
+		"frontend/src/features/notifications/stories/samples.ts":    true,
+		"frontend/src/components/chrome/layerStory.ts":              true,
+		"frontend/src/components/inputs/numberInputStory.ts":        true,
+		"frontend/src/components/pickers/pickerDialogStory.tsx":     true,
+		"frontend/src/features/customShipment/storyKit.tsx":         true,
+		"frontend/src/features/expense/expenseTypesStoryKit.tsx":    true,
+		"frontend/src/features/restock/storyNotes.ts":               true,
+		"frontend/src/pages/order-create/index.tsx":                 false,
+		"frontend/src/features/products/HistorySection.tsx":         false,
+		"frontend/src/pages/apps/components/VersionHistoryList.tsx": false,
+		"frontend/src/features/story.ts":                            false,
+		"frontend/e2e/stories/kit.ts":                               false,
+	}
+
+	for p, want := range cases {
+		if got := storyCode(p); got != want {
+			t.Errorf("storyCode(%q) = %v", p, got)
 		}
 	}
 }

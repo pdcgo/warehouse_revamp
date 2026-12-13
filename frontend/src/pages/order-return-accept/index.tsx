@@ -6,14 +6,11 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  Field,
   Flex,
   Grid,
   Heading,
   Icon,
   IconButton,
-  Input,
   Spacer,
   Stack,
   Text,
@@ -22,7 +19,7 @@ import {
 import { ArrowLeft, ArrowUpRight, PackageCheck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import type { OrderReturnLabel } from "../../gen/warehouse/selling/v1/order_pb";
+import type { OrderItem, OrderReturnLabel } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrderStatusBadge, orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
@@ -33,8 +30,6 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import type { ReadyLineItem } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
-import { CharCount } from "../../components/inputs/CharCount";
-import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { lineLayout } from "../../features/inventory/countedLineLayout";
 import { useAcceptReturn, useReturnAcceptOrder } from "../../features/orders/queries";
 import type { ReturnAcceptEntryState } from "../../features/orders/returnAccept";
@@ -44,18 +39,13 @@ import { useTeamsByIds } from "../../features/teams/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useElementSize, useElementWidth } from "../../lib/useElementWidth";
-import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
+import { jumpTo } from "../../lib/useScrollSpy";
 import { RelabelPrintStep } from "./components/RelabelPrintStep";
-import { ReturnAcceptInfo } from "./components/ReturnAcceptInfo";
 import { ReturnConfirmSummary } from "./components/ReturnConfirmSummary";
-import { ReturnLineCard } from "./components/ReturnLineCard";
+import { ReturnAcceptInfo, ReturnCourierCard, ReturnLineCard, ReturnSummary } from "./components/memoCards";
 import type { ReturnTotals } from "./components/ReturnSummary";
-import { ReturnSummary } from "./components/ReturnSummary";
 import type { ReturnLineDraft, ReturnLineState } from "./draft";
 import { acceptLine, emptyReturnLine, returnLineState } from "./draft";
-
-/** The note's limit — the proto's `courier_charge_note` max_len, so the box stops where the server would refuse. */
-const NOTE_MAX = 200;
 
 function parseOrderId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -65,6 +55,52 @@ function parseOrderId(raw: string | undefined): bigint {
   } catch {
     return 0n;
   }
+}
+
+// A LINE NOBODY HAS TYPED INTO — ONE draft for every such line (#431, as Terima's #421), so an untouched line hands its
+// memoised card the same draft on every key and the card is skipped (components/memoCards.ts). Never changed in place:
+// every update makes a new draft (the page's `update`, ReturnPlacementPanel's), and returnLineState builds its rows anew.
+const UNTOUCHED: ReturnLineDraft = emptyReturnLine();
+
+interface WorkedLine {
+  item: OrderItem;
+  draft: ReturnLineDraft;
+  st: ReturnLineState;
+}
+
+// THE LINE'S WORKED-OUT STATE, MADE AGAIN ONLY WHEN ITS ITEM OR ITS DRAFT CHANGED (#431) — so a key in one line leaves
+// every other line's `st` the very object it was, and their memoised cards are skipped. A cache of a pure function
+// (returnLineState) by the line: whatever a render left in it is right for any later render with the same two.
+function workedOut(cache: Map<string, WorkedLine>, item: OrderItem, draft: ReturnLineDraft): ReturnLineState {
+  const id = item.id.toString();
+  const hit = cache.get(id);
+  if (hit && hit.item === item && hit.draft === draft) return hit.st;
+
+  const st = returnLineState(item, draft);
+  cache.set(id, { item, draft, st });
+
+  return st;
+}
+
+// The same figures and the same racks in the same order — a key that moves none of them (a note, the courier's ask)
+// keeps the totals the summary and the confirm were handed, so they are skipped (#431).
+function sameTotals(a: ReturnTotals, b: ReturnTotals): boolean {
+  if (
+    a.products !== b.products ||
+    a.ordered !== b.ordered ||
+    a.sound !== b.sound ||
+    a.broken !== b.broken ||
+    a.missing !== b.missing ||
+    a.labels !== b.labels ||
+    a.byRack.size !== b.byRack.size
+  ) {
+    return false;
+  }
+
+  const left = [...a.byRack];
+  const right = [...b.byRack];
+
+  return left.every(([rack, n], i) => right[i]![0] === rack && right[i]![1] === n);
 }
 
 // What still holds a line up — the FIRST of it, in the card's order: the count, then the racks. The line itself says the
@@ -142,6 +178,13 @@ export function OrderReturnAcceptPage() {
   const [submitError, setSubmitError] = useState("");
   // The labels the accept answered for its borrowed lines — set, the page is the print step (RelabelPrintStep).
   const [toPrint, setToPrint] = useState<OrderReturnLabel[] | null>(null);
+  // WHAT KEEPS AN UNTOUCHED LINE'S CARD STILL (#431, components/memoCards.ts) — one `update` per line, made once; each
+  // line's worked-out state by its item and draft; the totals and the seller as last handed while their values stay.
+  // Refs, here above the page's early returns: what reads them runs after those returns.
+  const updaters = useRef(new Map<string, (fn: (d: ReturnLineDraft) => ReturnLineDraft) => void>());
+  const worked = useRef(new Map<string, WorkedLine>());
+  const keptTotals = useRef<ReturnTotals | null>(null);
+  const keptSeller = useRef<{ name: string; imageUrl?: string } | null>(null);
 
   const accept = useAcceptReturn();
 
@@ -288,13 +331,28 @@ export function OrderReturnAcceptPage() {
     );
   }
 
-  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? emptyReturnLine();
-  const updater = (itemId: bigint) => (fn: (d: ReturnLineDraft) => ReturnLineDraft) =>
-    setDrafts((prev) => ({ ...prev, [itemId.toString()]: fn(prev[itemId.toString()] ?? emptyReturnLine()) }));
+  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? UNTOUCHED;
+  // ONE `update` PER LINE, MADE ONCE (#431) — it only names its line and hands the change to `setDrafts`, which never
+  // changes, so the same function serves every render and a memoised card is never handed a new one.
+  const updater = (itemId: bigint) => {
+    const id = itemId.toString();
+    let update = updaters.current.get(id);
+    if (!update) {
+      update = (fn) => setDrafts((prev) => ({ ...prev, [id]: fn(prev[id] ?? emptyReturnLine()) }));
+      updaters.current.set(id, update);
+    }
+
+    return update;
+  };
 
   const lines = order.items.map((item) => {
     const draft = draftOf(item.id);
-    return { item, draft, st: returnLineState(item, draft), relabel: relabels.find((r) => r.orderItemId === item.id) };
+    return {
+      item,
+      draft,
+      st: workedOut(worked.current, item, draft),
+      relabel: relabels.find((r) => r.orderItemId === item.id),
+    };
   });
 
   const amount = charge === "" ? 0 : Number(charge);
@@ -310,7 +368,7 @@ export function OrderReturnAcceptPage() {
   const ready = lines.length > 0 && missing.length === 0 && writable;
   const busy = accept.isPending;
 
-  const totals: ReturnTotals = {
+  const fresh: ReturnTotals = {
     products: lines.length,
     ordered: 0,
     sound: 0,
@@ -320,16 +378,22 @@ export function OrderReturnAcceptPage() {
     byRack: new Map(),
   };
   for (const { st, relabel } of lines) {
-    totals.ordered += st.ordered;
+    fresh.ordered += st.ordered;
     if (st.over > 0) continue;
-    totals.sound += st.sound;
-    totals.broken += st.broken;
-    totals.missing += st.missing;
-    if (relabel) totals.labels += st.sound;
+    fresh.sound += st.sound;
+    fresh.broken += st.broken;
+    fresh.missing += st.missing;
+    if (relabel) fresh.labels += st.sound;
     for (const row of st.rows) {
       if (st.sound === 0 || row.rack === "" || row.effective === 0) continue;
-      totals.byRack.set(row.rack, (totals.byRack.get(row.rack) ?? 0) + row.effective);
+      fresh.byRack.set(row.rack, (fresh.byRack.get(row.rack) ?? 0) + row.effective);
     }
+  }
+  // The totals as last handed while their figures stay (#431) — the memoised summary is skipped.
+  let totals = keptTotals.current;
+  if (!totals || !sameTotals(totals, fresh)) {
+    totals = fresh;
+    keptTotals.current = fresh;
   }
 
   async function submit() {
@@ -415,51 +479,19 @@ export function OrderReturnAcceptPage() {
     </Stack>
   );
 
-  // THE INFO — the order's record, then the courier's ask, Accept Delivery's info column. The ask lives in its own card:
-  // everything above it is on the order, and this is what the crew may type. Rarely asked, so empty by default; what it
-  // was for is optional (the-couriers-charge-note-is-optional).
+  // THE INFO — the order's record, then the courier's ask, Accept Delivery's info column. The ask lives in its own card
+  // (components/ReturnCourierCard.tsx): everything above it is on the order, and this is what the crew may type. Rarely
+  // asked, so empty by default; what it was for is optional (the-couriers-charge-note-is-optional). The seller as last
+  // handed while its name and picture stay (#431) — the memoised info is skipped on every key.
+  let shownSeller = keptSeller.current;
+  if (!shownSeller || shownSeller.name !== sellingTeamName || shownSeller.imageUrl !== seller?.imageUrl) {
+    shownSeller = { name: sellingTeamName, imageUrl: seller?.imageUrl };
+    keptSeller.current = shownSeller;
+  }
   const infoColumn = (
     <Stack gap="section" minW="0" data-testid="return-accept-info-column">
-      <ReturnAcceptInfo
-        order={order}
-        seller={{ name: sellingTeamName, imageUrl: seller?.imageUrl }}
-        narrow={wide}
-      />
-      <Card.Root
-        data-testid="return-accept-courier"
-        data-jump="charge"
-        scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)"
-        css={FLASH_ON_LANDING}
-      >
-        <Card.Body>
-          <Stack gap="field">
-            <Stack gap="0.5">
-              <Text fontWeight="bold">{t("picking.acceptReturn.courierTitle")}</Text>
-              <Text fontSize="xs" color="fg.muted">
-                {t("picking.acceptReturn.courierHint")}
-              </Text>
-            </Stack>
-            <Field.Root>
-              <Field.Label>{t("picking.acceptReturn.courierAmount")}</Field.Label>
-              <CurrencyInput value={charge} onChange={setCharge} data-testid="return-accept-charge" />
-            </Field.Root>
-            <Field.Root>
-              <Field.Label>{t("picking.acceptReturn.courierNote")}</Field.Label>
-              <Input
-                value={note}
-                maxLength={NOTE_MAX}
-                placeholder={t("picking.acceptReturn.courierNotePlaceholder")}
-                data-testid="return-accept-charge-note"
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <Flex w="full" justify="space-between" gap="2">
-                <Box />
-                <CharCount value={note} max={NOTE_MAX} />
-              </Flex>
-            </Field.Root>
-          </Stack>
-        </Card.Body>
-      </Card.Root>
+      <ReturnAcceptInfo order={order} seller={shownSeller} narrow={wide} />
+      <ReturnCourierCard charge={charge} note={note} onCharge={setCharge} onNote={setNote} />
     </Stack>
   );
 
