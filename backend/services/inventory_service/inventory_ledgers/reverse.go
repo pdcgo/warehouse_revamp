@@ -25,6 +25,12 @@ func ReverseBatchLogs(tx *gorm.DB, t inventory_service_models.InventoryTransacti
 		return nil
 	}
 
+	// An order's take: its time, for the supplier's sold totals' last order (sold_totals.go).
+	err = noteReversal(tx, t.ID, logs)
+	if err != nil {
+		return err
+	}
+
 	ids := make([]uint64, 0, len(logs))
 	for _, l := range logs {
 		ids = append(ids, l.BatchID)

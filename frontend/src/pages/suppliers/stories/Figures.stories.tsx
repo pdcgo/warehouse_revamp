@@ -11,7 +11,7 @@ import { SUPPLIERS_META, SINAR, SUMBER, loaded, rowIds, rowNames } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/Suppliers/Figures",
+  title: "Pages/Selling/Suppliers/My Supplier/List/Figures",
   ...SUPPLIERS_META,
 } satisfies Meta;
 

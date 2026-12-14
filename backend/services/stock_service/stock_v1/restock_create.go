@@ -15,7 +15,7 @@ import (
 // RestockCreate — the selling team's CS or admin raises a restock (restock_flow.md, *Transaksi restock dibuat*):
 //
 //  1. every line's product must be this team's — asked of product_service, outside the DB transaction — and payment_id
-//     one of the team's active operational accounts (dibayar-dari-rekening-operasional-tim), asked of financial_account_service;
+//     any active account of the team (semua-rekening-aktif-tim-boleh-membayar), asked of financial_account_service;
 //  2. kunci resi: the receipt is free when no transaction holds it, or when the one that does is cancelled;
 //  3. the transaction, its lines, its `ongoing` log and stock_ongoing on each SKU's statement, in one DB transaction.
 func (s *Service) RestockCreate(
@@ -65,14 +65,14 @@ func (s *Service) RestockCreate(
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 
-	if !found || !account.Active || !account.Operational {
+	if !found || !account.Active {
 		name := account.Name
 		if !found {
 			name = fmt.Sprintf("account %d", msg.GetPaymentId())
 		}
 
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%s is not one of the team's active operational accounts", name))
+			fmt.Errorf("%s is not one of the team's active accounts", name))
 	}
 
 	by := actorFrom(ctx)

@@ -21,6 +21,9 @@ and its references grepped (RULE 12), never quietly edited away. The open set is
 | [a-label-scan-reads-the-ref-or-the-receipt](#a-label-scan-reads-the-ref-or-the-receipt) | the label carries several barcodes; a scan of it finds the order by `order_external_ref_id` OR by `receipt`, whichever was scanned | chat, 2026-10-16 — the owner's note |
 | [two-orders-on-one-label-are-shown-not-chosen](#two-orders-on-one-label-are-shown-not-chosen) | a label code matching several orders still in play lists them all; the staff ask the selling team or the warehouse admin which one is processed and which cancelled | chat, 2026-10-16 — answers Q12, against my *the picker chooses* |
 | [the-reserve-is-read-once-for-every-line](#the-reserve-is-read-once-for-every-line) | the reserve check reads every borrowed line's owner stock in ONE grouped query, served by its own index on `batches (team_id, product_id)` — the take and the quote alike | chat, 2026-10-26 — answers the StockTakeQuote audit's open question, as recommended |
+| [a-changed-label-asks-the-warehouse-to-reprint](#a-changed-label-asks-the-warehouse-to-reprint) | a label changed after its print shows Cetak ulang label to the warehouse | owner, as recommended, 2026-11-20 |
+| [a-parcel-marked-for-reprint-is-not-handed-over](#a-parcel-marked-for-reprint-is-not-handed-over) | a parcel still marked Cetak ulang label is refused at the handover | owner, as recommended, 2026-11-20 |
+| [a-warehouse-may-force-an-order-to-picked-without-scanning](#a-warehouse-may-force-an-order-to-picked-without-scanning) | a warehouse writer may force a confirmed order to Sudah diambil without scanning (Paksa Diambil) — inline and in Ubah Langkah; one confirm; the history marks it forced, no scan, with who; scanning stays the normal way | owner, as recommended, 2026-11-30 |
 
 ---
 
@@ -460,6 +463,12 @@ sequenceDiagram
 
 ✅ **Built 2026-11-09 — the item scan is on the pick page.** `pages/pick-order/components/ItemScan.tsx`, shown for a `processed` order under its racks: each scan counts on the page only, an unknown good or one too many is refused with the wrong sound, and *Set Picked* turns on only when every line is exact — one `OrderStatusChange` to `picked`. The pick page's plain *Mark Picked* is gone, and the warehouse list's row menu and Change Step no longer offer *Sudah diambil*. A monitoring team gets no scan. ⏸ The barcode is parked: an item is matched by its product code.
 
+🔄 *(2026-11-30)* **Amended by [a-warehouse-may-force-an-order-to-picked-without-scanning](#a-warehouse-may-force-an-order-to-picked-without-scanning)** — owner *"A"*: besides *Set Picked* after a full scan, a warehouse writer may force a confirmed order to Picked without scanning (inline and in *Ubah Langkah*), marked *dipaksa, tanpa scan* in the history. The list no longer withholds *Sudah diambil* once that is built.
+
+🔄 *(2026-11-30)* **In the pick station** ([the-pick-station-design-is-accepted](../../technical/frontend/warehouse_order_list_decision.md#the-pick-station-design-is-accepted)) every line exact moves the order to Picked BY ITSELF, and the next label is ready; the pick page keeps *Set Picked* by hand.
+
+✅ Built 2026-12-01 (backlog #182): in the pick station every line exact moves the order to Dikemas by itself (the item scan's `onComplete`); the pick page keeps *Tandai Dikemas* by hand; a forced move is the only other way to Dikemas and is marked on the history.
+
 ## the-pick-page-opens-first-by-the-label
 
 > Owner, in chat (2026-10-16): *"for inventory order Q11, yes"* — answering [order_clarify Q11](./order_clarify.md#question),
@@ -588,3 +597,57 @@ flowchart LR
 | unchanged | the comparison (`stock ≥ reserve`, the quantity wanted not counted), the refusal (*Product Not Allowed*, every line named), the same-second overlap |
 | measured | 20 reserved borrowed lines: **21 → 2 queries, 10.64 → 1.57 ms**; the reserve read's plan touches 4 buffers, was 163 per line |
 | ✅ built *(2026-10-26)* | `notAllowedLines` gathers the pairs and calls `ownerTotalStocks` once; `TestOrderTransactionCreate_TheReserveIsReadOnceForEveryLine` pins one reserved line and three costing the same statements, and a product stocked nowhere being refused |
+
+---
+
+## a-changed-label-asks-the-warehouse-to-reprint
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — to: *"a seller changes an order's resi after the warehouse has already printed its label; today nothing tells the warehouse to print it again — only a note in the order's history. **A** a *Cetak ulang label* badge on that order's row in the warehouse list and on the pick page, until the label is printed again (a small Storybook design first for your OK); **B** keep only the history note, as today; **C** send the warehouse a notification (needs designing first)."* His acceptance checklist asks the same: [inventory/order.md](../../acceptances/inventory/order.md) given 26, *warehouse told to reprint label*.
+
+**The verdict.** The system records when an order's label is printed. A resi or label change made **after** that print ([the-seller-edits-the-resi-until-handover](../../technical/frontend/order_list_decision.md#the-seller-edits-the-resi-until-handover)) puts a **Cetak ulang label** badge on the order's row in the warehouse's order list and on its pick page; the badge clears when the label is printed again. A change before any print shows nothing — the first print takes the new label anyway.
+
+⚠ Not built — a Storybook prototype first, for the owner's design accept (backlog #98).
+
+✅ **Built 2026-11-20 (backlog #98).** Selling `00054` adds `orders.label_printed_at` and `orders.receipt_changed_at` (no backfill — nothing printed before it is marked) and the partial index `orders_reprint_label_idx`. The print page's Print asks `OrderLabels` with `record_print`, which stamps `label_printed_at` on every order the PDF **included** — at the moment the label files were read, under `FOR SHARE`, so a print that read the old file never clears a newer change; the order page's viewer asks without it. `OrderReceiptUpdate` stamps `receipt_changed_at` (`clock_timestamp()`) when the number or the file actually changes. The rule — printed, changed after, and `pending`/`processed`/`picked` — is `needsReprint` / `reprintLabelCondition` ([reprint_label.go](../../../backend/services/selling_service/selling_v1/reprint_label.go)), carried as `reprint_label` on `Order`, `OrderPrint` and `OrderPick`, and as the list's and the stat's `reprint_label` filter. Tests `TestReprintLabel_*` (11), races `TestRace_ReprintLabel_*` / `TestInterleave_ReprintLabel_*` (`raceaudit`), perf `TestPerf_OrderList_ReprintLabel` (`perfaudit`). The screens: [the-reprint-label-prototype-is-accepted](../../technical/frontend/warehouse_order_list_decision.md#the-reprint-label-prototype-is-accepted).
+
+---
+
+## a-parcel-marked-for-reprint-is-not-handed-over
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — the first question of the #98 prototype's accept (pictures `D:/hermes/profiles/revamp_dev/accepts/accept98/`, the handover scan `12_handover_scan_desktop_id.png`): *"What should happen when the crew scans a parcel that is still marked Cetak ulang label at handover? **A** refuse it with 'Cetak ulang label dulu', the same way a parcel at the wrong step is refused today — a parcel with an old label can never leave; **B** warn, but still hand it over; **C** do nothing at handover — the badge shows only on the list and the pick page."*
+
+**The verdict.** An order marked *Cetak ulang label* ([a-changed-label-asks-the-warehouse-to-reprint](#a-changed-label-asks-the-warehouse-to-reprint)) is **not handed over** until its label is printed again. The *Serah ke Kurir* scan refuses it as *Cetak ulang label dulu* (the wrong sound, as a parcel at another step), and the server refuses the move picked → shipping from every door — the scan, the bar's *Serah Kurir*, the pick page's *Tandai Diserahkan* — each order with its own reason.
+
+⚠ Not built (backlog #98).
+
+✅ **Built 2026-11-20 (backlog #98).** `OrderStatusChange` refuses picked → shipping for a marked order (`refuseMove`, reason *the label changed after it was printed — print the new label first*), each order in a batch on its own; the edit and the move both lock the order, so an edit landing just before the handover still keeps the parcel back (`TestRace_ReprintLabel_AnEditAfterThePrintAgainstTheHandover`). The scan refuses a marked parcel before it asks (`HandoverScanDialog`, state `reprint`); the bar's *Serah Kurir* and the pick page's move show the server's reason. Test `TestReprintLabel_TheHandoverRefusesAMarkedParcel`.
+
+---
+
+## a-warehouse-may-force-an-order-to-picked-without-scanning
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30), telling why: *"Picked need better fast usability"* — *"Because it's processed many order"* — then *"First, can we have force to picked in inline change status ?"*. Asked who may force it: A (recommended) anyone in the warehouse who can move orders, one confirm, the history marks it forced with who; B only the warehouse owner and admin; C anyone, with a typed reason each time. Answer: *"A"*, **as recommended**.
+
+**The verdict.** Besides scanning on the pick page, a warehouse can **force** a confirmed order to *Sudah diambil* without scanning its items — the fast way when many orders are processed. Scanning stays the normal way; forcing is the shortcut.
+
+| | |
+| --- | --- |
+| the move | **Paksa Diambil** — *Dikonfirmasi* → *Sudah diambil* (`processed → picked`), no item scan |
+| where | the warehouse's status change on the list (one order — the inline popup, its placement still being settled with the owner) and *Ubah Langkah* for many ticked orders at once (each order moved or refused with its reason, as every batch move — [one-status-change-for-every-plain-move](../../technical/frontend/warehouse_order_list_decision.md#one-status-change-for-every-plain-move)) |
+| who | anyone in the warehouse who may move orders (a writer of the warehouse); a team that only monitors gets no move, as today |
+| the confirm | one confirm per action, saying the items are not scanned (*tanpa scan barang*) |
+| the record | the order's history marks the move **forced, no scan** (*dipaksa, tanpa scan*) with who did it — a wrong parcel can be traced later |
+| scanning | unchanged: on the pick page each line scanned exact, then *Set Picked* ([the-item-scans-live-on-the-page](#the-item-scans-live-on-the-page)) |
+| the server | the warehouse may already move `processed → picked` (`orderMoves`); the *forced* mark needs a record the history can show — the build decides its shape |
+
+It amends [the-item-scans-live-on-the-page](#the-item-scans-live-on-the-page): *Set Picked* after a full scan is no longer the ONLY way to Picked.
+
+⛔ Not built — the owner is still telling the rest (a faster Picked for many orders); the slice is shaped with it.
+
+🔄 *(2026-11-30)* Its one-order place is the **pick station** ([the-pick-station-design-is-accepted](../../technical/frontend/warehouse_order_list_decision.md#the-pick-station-design-is-accepted)) — *Paksa Diambil* in its footer; *Ubah Langkah* for many ticked orders as decided. Whether the list row also gets a status popup is asked next.
+
+🔄 *(2026-11-30)* **Prototype built** (backlog #182, Storybook only): *Paksa Dikemas* in the pick station's footer and in a row's status popup — one confirm naming the order and who, then the plain `OrderStatusChange` to picked. The *dipaksa, tanpa scan* mark has no server field yet: the prototype shows it in the station's session list only, and where the live build stores it is asked with the prototype. The ⛔ line above stands.
+
+🔄 *(2026-12-01)* **Stored as a mark** (owner *"A"*, [the-pick-station-design-is-accepted](../../technical/frontend/warehouse_order_list_decision.md#the-pick-station-design-is-accepted) point 2): a `forced` flag on the status move, kept on its timeline row — the history reads *dipaksa, tanpa scan · oleh <who>*, and forced moves can be counted or filtered later.
+
+✅ Built 2026-12-01 (backlog #182). `OrderStatusChange` takes `forced` (proto field 5): allowed only for the order's warehouse moving `processed → packed`, any other move sent forced refused for that order in words; the move's `order_timeline_logs` row keeps it (`forced`, selling `00058`), `OrderDetail` reads it back (`OrderTimelineLog.forced`), and the order page's history reads *Dikemas · dipaksa, tanpa scan · oleh <who>* (`order-timeline-packed-forced`, both ends). *Paksa Dikemas* is in the pick station's footer and a row's status popup (one confirm naming the order and who) and in *Ubah Langkah* for ticked Dikonfirmasi orders (one confirm with how many, one batch, each order moved or refused). Pinned by `order_status_change_forced_test.go` (the allow/refuse table, the stored mark, a forced batch), `TestRace_OrderStatusChange_ForcedAgainstTheScan`, `TestPerf_OrderStatusChange_Forced` / `TestPerf_OrderDetail_Timeline`.

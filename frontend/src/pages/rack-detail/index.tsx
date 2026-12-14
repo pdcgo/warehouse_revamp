@@ -1,41 +1,40 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Box, Button, Flex, Grid, HStack, Heading, Icon, Span, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
-import { ArrowRightLeft, Gift, History, PackageOpen, PackageSearch } from "lucide-react";
-import { personName } from "../../lib/users";
-import { productClient, rackClient, rpcError } from "../../api/clients";
-import type { StockMovement } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import type { Rack, RackStockLine, RackSummary } from "../../gen/warehouse/inventory/v1/rack_pb";
+import { ArrowRightLeft, Gift, History, PackageOpen, PackageSearch, Pencil } from "lucide-react";
+import { rpcError } from "../../api/clients";
+import type { RackStockLine } from "../../gen/warehouse/inventory/v1/rack_pb";
 import type { Product } from "../../gen/warehouse/product/v1/product_pb";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamItem } from "../../components/entity/TeamItem";
-import { productByIdsRowData, productsFromByIds } from "../../features/products/adapt";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
-import { rackHistoryFromList, rackHistoryRowData } from "../../features/racks/adapt";
+import { type RackHistoryRow, useRackDetail } from "../../features/racks/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { Fact, Section } from "../../components/chrome/DetailSection";
 import { FilterChips } from "../../components/chrome/FilterChips";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ProductListItem } from "../../components/products/ProductListItem";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { cameFrom } from "../../lib/cameFrom";
 import { formatUnixDate } from "../../lib/datetime";
-import { PLACEMENT_KINDS } from "../../features/inventory/movementKind";
 import { MovementTable } from "../../features/inventory/MovementTable";
 import { formatRupiah } from "../../lib/money";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
-import { fetchActors } from "../../features/users/queries";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { AdjustStockDialog } from "../../features/inventory/AdjustStockDialog";
 import { ReportFoundDialog } from "../../features/inventory/ReportFoundDialog";
-import { canReportFound } from "../../lib/roles";
+import { canAdjustStock, canReportFound } from "../../lib/roles";
 import { MoveGoodsDialog } from "./components/MoveGoodsDialog";
 import { RackTitleRow } from "./components/RackTitleRow";
 import { RecordSampleDialog } from "./components/RecordSampleDialog";
@@ -47,12 +46,10 @@ import {
   rackSection,
   rackSectionDomId,
 } from "./sections";
+import { type HistoryLens, type RackLedger, useRackLedger } from "./useRackLedger";
 import { type RackShelf, useRackShelf } from "./useRackShelf";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 function parseRackId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -69,6 +66,11 @@ function parseRackId(raw: string | undefined): bigint {
 
 // RackDetailPage answers the questions someone standing at a shelf has (#138/#197): which rack is this, what is on it,
 // what it is worth, and what has happened to it — a PAGE, not a dialog, because it is a record being read.
+//
+// WHAT IT IS WORTH IS EVERY READER'S, A WAREHOUSE'S TOO (placement.md given 11 — the 🔄 2026-11-20 line of
+// a-warehouse-sees-ready-value-but-a-shelf-only-units ended the shelf's units-only reading, backlog #109). The page still
+// draws the money only where the server sent it — the tile's value line, Harga/pcs and Nilai, the phone block's price
+// line — so a read with no money would show no empty column and no Rp 0.
 //
 // ONE PAGE OF SECTIONS, AS EVERY OTHER DETAIL PAGE (owner: *"iya seperti usulmu, gunakan detail lain sebagai
 // referensi"*, a-rack-page-is-one-page-of-sections) — the product page's and the restock pages' shape. It REPLACES the
@@ -99,20 +101,36 @@ export function RackDetailPage() {
   const rackId = parseRackId(rackIdParam);
   const teamId = current?.teamId;
 
-  const [rack, setRack] = useState<Rack | null>(null);
-  const [summary, setSummary] = useState<RackSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Which rack is this, and the header's figures (useRackDetail). Kept apart from the shelves so that paging one does not
+  // re-ask for the header, and a rack that fails to load fails the whole page — there is no useful "contents of a rack we
+  // cannot name". A by-id read: another rack's answer is never drawn under this address.
+  const detail = useRackDetail({ teamId, rackId });
+  const rack = detail.data?.rack ?? null;
+  const summary = detail.data?.summary ?? null;
+  // THE TAB NAMES THE RACK (the-browser-tab-names-the-page-and-its-record) — the code painted on the shelf, as its title
+  // reads it, once THIS rack has loaded; the section alone while it loads, fails or is not found (the branches below).
+  usePageTitle({ record: current && rack && rack.id === rackId && !detail.error ? rack.code : undefined });
 
   // The writes off this rack (placement_decision.md): Move Goods, Record Sample (a-sample-is-recorded-on-rack-detail) and
-  // Report Found. The reads are hand-rolled effects rather than query hooks, so a write bumps `reloadKey` and every read on
-  // the page — header, the shelf, the history — asks again.
+  // Report Found. The reads are query hooks (features/racks/queries.ts), so a write refreshes them by INVALIDATION — a
+  // move or a sample invalidates `racks` (useInvalidateStock), and the header, the shelf and the history ask again, once
+  // each, IN PLACE: a refresh moves nothing (motion-is-small-quick-and-shared; HARD RULE 10). The page stays drawn while
+  // it asks and the new answer lands where the old one was; only the shelf's and the history's rows dim under
+  // RefreshOverlay. The skeletons are the FIRST load's alone — re-drawing them on a refresh swapped the whole page out and
+  // made it rise in again (backlog #45). A found report posts nothing (useReportFound), so nothing here reads again.
   const [dialog, setDialog] = useState<"move" | "sample" | "found" | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const reload = () => setReloadKey((k) => k + 1);
+  // ADJUST STOCK, from a product row's ⋯ (broken-is-recorded-by-a-count-or-a-quick-adjust): which product, and what it
+  // held on this rack when its row was picked. The dialog is mounted only while one is open — closed, it reads nothing.
+  // Its post invalidates `racks` (useAdjustStock → useInvalidateStock), so the header, the shelf and the history read
+  // again in place, as after a move.
+  const [adjusting, setAdjusting] = useState<{ product: Product; onHand: bigint } | null>(null);
 
   // WHAT IS ON IT, PRICED — Produk's read and its pager (useRackShelf).
-  const shelf = useRackShelf(teamId, rackId, reloadKey);
+  const shelf = useRackShelf(teamId, rackId);
+
+  // WHAT HAS HAPPENED TO IT — Riwayat's read and its chip and pager (useRackLedger), asked beside the rack and the shelf:
+  // it needs only the address's rack (#134).
+  const ledger = useRackLedger(teamId, rackId);
 
   // The names alone, for the dialogs, which show a team inside a product's line.
   const teamNames = useMemo(() => new Map([...shelf.teams].map(([id, team]) => [id, team.name])), [shelf.teams]);
@@ -133,45 +151,6 @@ export function RackDetailPage() {
     [t],
   );
 
-  // Which rack is this, and the header's figures. Kept apart from the shelves so that paging one does not re-ask for the
-  // header, and a rack that fails to load fails the whole page — there is no useful "contents of a rack we cannot name".
-  useEffect(() => {
-    if (teamId === undefined || rackId === 0n) {
-      setError(rackId === 0n ? t("racks.detail.invalidId") : "");
-      setLoading(false);
-      return;
-    }
-
-    let ignore = false;
-
-    setLoading(true);
-    setError("");
-
-    rackClient
-      .rackDetail({ teamId, rackId })
-      .then((res) => {
-        if (ignore) return;
-
-        setRack(res.rack ?? null);
-        setSummary(res.summary ?? null);
-      })
-      .catch((err) => {
-        // Another warehouse's rack is NotFound, and so is a deleted one — rpcError says which.
-        if (!ignore) {
-          setError(rpcError(err));
-          setRack(null);
-          setSummary(null);
-        }
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [teamId, rackId, t, reloadKey]);
-
   // No current team means there is no warehouse to read a rack against — the whole page is meaningless.
   if (!current) {
     return (
@@ -186,17 +165,25 @@ export function RackDetailPage() {
 
   const back = () => navigate(backTo);
 
-  // The first load shows the page's shape (motion-is-small-quick-and-shared).
-  if (loading) {
+  // THIS rack is on screen — a refresh keeps it drawn; another rack's (the address changed) is not this page's to show:
+  // the read is keyed by the rack, so its answer is this rack's or nothing yet.
+  const shown = rack !== null && rack.id === rackId;
+  // Another warehouse's rack is NotFound, and so is a deleted one — rpcError says which.
+  const failure = rackId === 0n ? t("racks.detail.invalidId") : detail.error ? rpcError(detail.error) : "";
+
+  // The FIRST load shows the page's shape (motion-is-small-quick-and-shared) — and only the first: a re-read of a rack
+  // already drawn keeps it drawn (`isPending` is the first load alone), so the page never swaps itself for its skeleton
+  // and rises in again (backlog #45).
+  if (detail.isPending && !failure) {
     return <ListSkeleton heading rows={3} testId="rack-detail-loading" />;
   }
 
-  if (error || !rack) {
+  if (failure || !rack || !shown) {
     return (
       <Stack gap="section">
         <RackTitleRow stuck={false} code={t("racks.detail.title")} name="" backLabel={t("racks.detail.back")} onBack={back} />
         <Text color="error.fg" data-testid="rack-detail-error">
-          {error || t("racks.detail.notFound")}
+          {failure || t("racks.detail.notFound")}
         </Text>
       </Stack>
     );
@@ -205,6 +192,11 @@ export function RackDetailPage() {
   // REPORT FOUND (staff-may-report-a-found): units found on this shelf, sent for the Owner's or Admin's approval. Its
   // place here was accepted 2026-11-03 (the-staff-found-screens-are-accepted).
   const reportsFound = canReportFound(current.role);
+  // ADJUST STOCK ON EACH PRODUCT ROW (broken-is-recorded-by-a-count-or-a-quick-adjust, owner "A": the quick change is the
+  // Adjust Stock dialog itself, and on rack detail each product row opens it with this rack already chosen) — for those
+  // StockAdjust lets correct a shelf: the warehouse Owner and Admin, Root and the Administrator. Staff record a broken unit
+  // at a count, and see no ⋯; nor does the admin team while it monitors (the-admin-team-monitors-read-only).
+  const adjusts = canWrite(current) && canAdjustStock(current.role);
 
   // THE ACTS OFF THIS RACK, each with its icon (an-action-button-carries-its-icon) — on a phone, and in the sticky bar,
   // their icons: two stay out of `⋯`, three fold into it (a-phone-header-action-is-an-icon). None while the admin team
@@ -279,6 +271,8 @@ export function RackDetailPage() {
 
   const counted = summary?.lastCountedAt ? Date.parse(summary.lastCountedAt) : NaN;
   const unknownCost = summary?.unknownCostProducts ?? 0;
+  // The shelf's value, when the server gave it — to every reader, a warehouse included.
+  const totalValue = summary?.totalValue;
 
   // THE HEADER FIGURES, the order list's card strip (a-list-summary-is-the-order-lists-card-strip) — what is on the shelf
   // and what it is worth, then when it was last counted. Under the title, over the sections: the whole rack's.
@@ -293,17 +287,19 @@ export function RackDetailPage() {
           </Span>
         }
         line={
-          <>
-            <Span data-testid="rack-summary-value">{formatRupiah(summary?.totalValue ?? 0)}</Span>
-            {/* ⚠ THE VALUE IS A FLOOR, AND THE SCREEN SAYS SO. A product with no recorded cost adds nothing to it, so a
-                shelf of never-restocked goods would otherwise read as a confident small number. */}
-            {unknownCost > 0 && (
-              <Span color="warning.fg" data-testid="rack-summary-unknown-cost">
-                {" · "}
-                {t("racks.detail.unknownCost", { count: unknownCost })}
-              </Span>
-            )}
-          </>
+          totalValue === undefined ? undefined : (
+            <>
+              <Span data-testid="rack-summary-value">{formatRupiah(totalValue)}</Span>
+              {/* ⚠ THE VALUE IS A FLOOR, AND THE SCREEN SAYS SO. A product with no recorded cost adds nothing to it, so a
+                  shelf of never-restocked goods would otherwise read as a confident small number. */}
+              {unknownCost > 0 && (
+                <Span color="warning.fg" data-testid="rack-summary-unknown-cost">
+                  {" · "}
+                  {t("racks.detail.unknownCost", { count: unknownCost })}
+                </Span>
+              )}
+            </>
+          )
         }
         testId="rack-summary-stock"
       />
@@ -334,7 +330,11 @@ export function RackDetailPage() {
 
   // PRODUK — what is on the shelf, whose it is, how many here, and what it is worth: the Harga tab's two columns are this
   // section's, since a second table of the same rows read twice on one page.
-  const products = section("products", <ShelfSection shelf={shelf} />, "rack-products-panel");
+  const products = section(
+    "products",
+    <ShelfSection shelf={shelf} onAdjust={adjusts ? (product, onHand) => setAdjusting({ product, onHand }) : undefined} />,
+    "rack-products-panel",
+  );
   // INFO — the rack's own record: the code painted on it, its name, what it is for.
   const info = section(
     "info",
@@ -361,7 +361,7 @@ export function RackDetailPage() {
   // to the movements that decided goods LIVE here.
   const history = section(
     "history",
-    <RackHistory teamId={teamId} rackId={rackId} reloadKey={reloadKey} testId="rack-history" />,
+    <RackHistory ledger={ledger} testId="rack-history" />,
     "rack-history-panel",
   );
 
@@ -400,30 +400,26 @@ export function RackDetailPage() {
         )}
 
         {/* THE SHELF IN THE MAIN COLUMN, INFO BESIDE IT where there is room — in the nav's order in one column otherwise. A
-            JS branch, so no card exists twice. */}
-        {wide ? (
-          <Stack gap="section" minW="0" w="full">
-            {title}
-            {figures}
-            <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start" minW="0">
-              <Stack gap="section" minW="0">
-                {products}
-                {history}
-              </Stack>
+            JS branch, so no card exists twice. ⚠ ONE TREE FOR BOTH WIDTHS: crossing the breakpoint (a window dragged, a
+            screenshot's viewport) re-mounts nothing that reads — Riwayat keeps its slot, and with it its chip, its page and
+            its rows, rather than drawing its skeleton and asking again (backlog #45). Only Info, which holds no state,
+            moves between the columns. */}
+        <Stack gap="section" minW="0" w="full">
+          {title}
+          {figures}
+          <Grid templateColumns={wide ? "minmax(0, 1fr) 20rem" : "minmax(0, 1fr)"} gap="section" alignItems="start" minW="0">
+            <Stack gap="section" minW="0">
+              {products}
+              {!wide && info}
+              {history}
+            </Stack>
+            {wide && (
               <Stack gap="section" minW="0">
                 {info}
               </Stack>
-            </Grid>
-          </Stack>
-        ) : (
-          <Stack gap="section" minW="0" w="full">
-            {title}
-            {figures}
-            {products}
-            {info}
-            {history}
-          </Stack>
-        )}
+            )}
+          </Grid>
+        </Stack>
       </Grid>
 
       {teamId !== undefined && (
@@ -434,7 +430,6 @@ export function RackDetailPage() {
             teamNames={teamNames}
             open={dialog === "move"}
             onOpenChange={(open) => setDialog(open ? "move" : null)}
-            onMoved={reload}
           />
           <RecordSampleDialog
             warehouseId={teamId}
@@ -442,7 +437,6 @@ export function RackDetailPage() {
             teamNames={teamNames}
             open={dialog === "sample"}
             onOpenChange={(open) => setDialog(open ? "sample" : null)}
-            onRecorded={reload}
           />
           {reportsFound && (
             <ReportFoundDialog
@@ -453,23 +447,41 @@ export function RackDetailPage() {
               onOpenChange={(open) => setDialog(open ? "found" : null)}
             />
           )}
+          {/* This rack chosen and the only one offered, the row's product the one adjusted — as a batch's page opens it
+              on its batch. *Tersedia* is the dialog's own read of where the product sits; this page reads only its shelf. */}
+          {adjusts && adjusting && (
+            <AdjustStockDialog
+              key={adjusting.product.id.toString()}
+              warehouseId={teamId}
+              product={adjusting.product}
+              fixedRack={{ id: rack.id, onHand: adjusting.onHand }}
+              open
+              onOpenChange={(open) => {
+                if (!open) setAdjusting(null);
+              }}
+            />
+          )}
         </>
       )}
     </Stack>
   );
 }
 
-// THE SHELF SECTION — the table (or a phone's blocks) and its pager under it.
-function ShelfSection({ shelf }: { shelf: RackShelf }) {
+// THE SHELF SECTION — the table (or a phone's blocks) and its pager under it. A re-read (a write on the page, a page
+// turned) keeps the rows on screen under RefreshOverlay (HARD RULE 10); the skeleton is the first load's.
+function ShelfSection({ shelf, onAdjust }: { shelf: RackShelf; onAdjust?: (product: Product, onHand: bigint) => void }) {
   return (
     <Stack gap="card">
-      <RackStockTable
-        lines={shelf.lines}
-        products={shelf.products}
-        teams={shelf.teams}
-        loading={shelf.loading}
-        error={shelf.error}
-      />
+      <RefreshOverlay busy={shelf.refreshing}>
+        <RackStockTable
+          lines={shelf.lines}
+          products={shelf.products}
+          teams={shelf.teams}
+          loading={shelf.loading}
+          error={shelf.error}
+          onAdjust={onAdjust}
+        />
+      </RefreshOverlay>
       <GrowingPager
         page={shelf.page}
         onPageChange={shelf.setPage}
@@ -489,11 +501,19 @@ interface RackStockTableProps {
   teams: Map<string, Team>;
   loading: boolean;
   error: string;
+  /**
+   * Adjust Stock on a product's row — given only to those who may adjust; absent, no row has a ⋯ and the table no
+   * Actions column. Called with the row's product and what it holds on this rack.
+   */
+  onAdjust?: (product: Product, onHand: bigint) => void;
 }
 
 // THE SHELF, PRICED — what is on it, whose it is, how many here, the unit price and the value. It was two tabs, Produk and
-// Harga, the second this table with the money shown; on one page they read twice, so the money columns are always here.
-function RackStockTable({ lines, products, teams, loading, error }: RackStockTableProps) {
+// Harga, the second this table with the money shown; on one page they read twice, so the money columns are here — for a
+// reader the server gives them to, which is every reader, a warehouse's too (the 🔄 2026-11-20 line of
+// a-warehouse-sees-ready-value-but-a-shelf-only-units). Lines with no money would draw neither column, nor the phone
+// block's price line.
+function RackStockTable({ lines, products, teams, loading, error, onAdjust }: RackStockTableProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
 
@@ -554,7 +574,34 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
 
   // ⚠ UNKNOWN IS NOT FREE. A dash-like word rather than "Rp 0", because a zero would say the goods cost nothing — and
   // the difference is the whole reason the server sends `cost_known` rather than letting a screen infer it.
-  const money = (line: RackStockLine, v: number) => (line.costKnown ? formatRupiah(v) : t("racks.detail.costUnknown"));
+  const money = (line: RackStockLine, v: number | undefined) =>
+    line.costKnown ? formatRupiah(v ?? 0) : t("racks.detail.costUnknown");
+  // PRICED only when the server sent the money — `cost_known` is set (true or false) on every line it sends.
+  const priced = lines.some((line) => line.costKnown !== undefined);
+
+  // THE ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click — a ⋯ at the row's right end, a
+  // phone block's ⋯ opening the same as a bottom sheet): Adjust Stock, the one act on a product here
+  // (broken-is-recorded-by-a-count-or-a-quick-adjust). Not for a product the catalogue could not name — the dialog
+  // adjusts a product it shows; and not for whoever may not adjust (`onAdjust` absent): no ⋯, no Actions column.
+  //
+  //   ┌ Product SKU-KOPI-250 ┐
+  //   │ ✎ Adjust Stock       │
+  //   └──────────────────────┘
+  const rowActs = onAdjust !== undefined;
+  const menuItems = (line: RackStockLine, product: Product | undefined): RowMenuItem[] =>
+    onAdjust && product
+      ? [
+          {
+            id: "adjust",
+            label: t("racks.detail.adjustStock"),
+            icon: Pencil,
+            testId: `rack-action-adjust-${line.productId}`,
+            onSelect: () => onAdjust(product, line.onHand),
+          },
+        ]
+      : [];
+  const menuTitle = (line: RackStockLine, product: Product | undefined) =>
+    t("inventory.rowMenuTitle", { code: product?.productCode ?? `#${line.productId}` });
 
   if (isMobile) {
     // A PHONE READS EACH PRODUCT AS A BLOCK (a-phone-reads-each-line-as-a-block) — the product at full width, whose it
@@ -578,20 +625,35 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
                 <Box data-testid={`rack-stock-team-${line.productId}`} minW="0">
                   {teamOf(product)}
                 </Box>
-                <Text fontSize="sm" flexShrink={0}>
-                  {t("racks.detail.onThisRack")}{" "}
-                  <Span fontWeight="bold" data-testid={`rack-stock-onhand-${line.productId}`}>
-                    {line.onHand.toString()}
+                {/* The count on this rack, and the block's ⋯ beside it — Adjust Stock as a bottom sheet (nothing drawn for
+                    staff). */}
+                <HStack gap="1" flexShrink={0}>
+                  <Text fontSize="sm">
+                    {t("racks.detail.onThisRack")}{" "}
+                    <Span fontWeight="bold" data-testid={`rack-stock-onhand-${line.productId}`}>
+                      {line.onHand.toString()}
+                    </Span>
+                  </Text>
+                  {rowActs && (
+                    <RowMenuButton
+                      title={menuTitle(line, product)}
+                      items={menuItems(line, product)}
+                      label={t("racks.detail.rowActions")}
+                      testId={`rack-row-actions-${line.productId}`}
+                      menuTestId={`rack-row-menu-${line.productId}`}
+                    />
+                  )}
+                </HStack>
+              </Flex>
+              {priced && (
+                <Text fontSize="sm" color="fg.muted" data-testid={`rack-line-price-${line.productId}`}>
+                  <Span data-testid={`rack-unit-cost-${line.productId}`}>{money(line, line.unitCost)}</Span>
+                  {` × ${line.onHand.toString()} … `}
+                  <Span fontWeight="bold" color="fg" data-testid={`rack-line-value-${line.productId}`}>
+                    {money(line, line.value)}
                   </Span>
                 </Text>
-              </Flex>
-              <Text fontSize="sm" color="fg.muted">
-                <Span data-testid={`rack-unit-cost-${line.productId}`}>{money(line, line.unitCost)}</Span>
-                {` × ${line.onHand.toString()} … `}
-                <Span fontWeight="bold" color="fg" data-testid={`rack-line-value-${line.productId}`}>
-                  {money(line, line.value)}
-                </Span>
-              </Text>
+              )}
             </Stack>
           );
         })}
@@ -610,8 +672,9 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
             {/* NOT "On hand" — the app already uses that for the warehouse-wide number
                 (inventory.table.onHand), and this is one shelf's share of it. */}
             <Table.ColumnHeader textAlign="end">{t("racks.detail.onThisRack")}</Table.ColumnHeader>
-            <Table.ColumnHeader textAlign="end">{t("racks.detail.unitCost")}</Table.ColumnHeader>
-            <Table.ColumnHeader textAlign="end">{t("racks.detail.lineValue")}</Table.ColumnHeader>
+            {priced && <Table.ColumnHeader textAlign="end">{t("racks.detail.unitCost")}</Table.ColumnHeader>}
+            {priced && <Table.ColumnHeader textAlign="end">{t("racks.detail.lineValue")}</Table.ColumnHeader>}
+            {rowActs && <Table.ColumnHeader textAlign="end">{t("racks.detail.actionsColumn")}</Table.ColumnHeader>}
           </Table.Row>
         </Table.Header>
 
@@ -619,9 +682,8 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
           {lines.map((line) => {
             const { product, item } = productOf(line);
 
-            return (
-              // A row lights up under the pointer, every cell (a-table-row-lights-up).
-              <Table.Row key={line.productId.toString()} css={LIGHTS_UP} data-testid={`rack-stock-row-${line.productId}`}>
+            const row = (
+              <Table.Row key={line.productId.toString()} data-testid={`rack-stock-row-${line.productId}`}>
                 <Table.Cell>
                   <ProductListItem product={item} />
                 </Table.Cell>
@@ -631,13 +693,36 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
                 <Table.Cell textAlign="end" fontWeight="bold" data-testid={`rack-stock-onhand-${line.productId}`}>
                   {line.onHand.toString()}
                 </Table.Cell>
-                <Table.Cell textAlign="end" data-testid={`rack-unit-cost-${line.productId}`}>
-                  {money(line, line.unitCost)}
-                </Table.Cell>
-                <Table.Cell textAlign="end" fontWeight="bold" data-testid={`rack-line-value-${line.productId}`}>
-                  {money(line, line.value)}
-                </Table.Cell>
+                {priced && (
+                  <Table.Cell textAlign="end" data-testid={`rack-unit-cost-${line.productId}`}>
+                    {money(line, line.unitCost)}
+                  </Table.Cell>
+                )}
+                {priced && (
+                  <Table.Cell textAlign="end" fontWeight="bold" data-testid={`rack-line-value-${line.productId}`}>
+                    {money(line, line.value)}
+                  </Table.Cell>
+                )}
+                {/* The row's ⋯ — its menu under it. A product the catalogue could not name has none, its cell empty. */}
+                {rowActs && (
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("racks.detail.rowActions")} testId={`rack-row-actions-${line.productId}`} />
+                  </Table.Cell>
+                )}
               </Table.Row>
+            );
+
+            return rowActs ? (
+              <RowMenu
+                key={line.productId.toString()}
+                title={menuTitle(line, product)}
+                items={menuItems(line, product)}
+                testId={`rack-row-menu-${line.productId}`}
+              >
+                {row}
+              </RowMenu>
+            ) : (
+              row
             );
           })}
         </Table.Body>
@@ -647,38 +732,13 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
 }
 
 interface RackHistoryProps {
-  teamId: bigint | undefined;
-  rackId: bigint;
-  // Bumped by a write on this page (a move, a sample), so the history asks again.
-  reloadKey: number;
+  /** The page's read of this shelf's ledger, and its chip and pager (useRackLedger). */
+  ledger: RackLedger;
   testId: string;
 }
 
-/** Riwayat's chips: every movement, or only the ones that decided goods live here. */
-type HistoryLens = "all" | "placement";
-
-// The names of a page of history rows' products. Never throws: a product the catalogue cannot name keeps its row, as
-// "#id" — the same fallback the shelf's own table uses.
-async function productNamesFor(teamId: bigint, ids: bigint[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  const wanted = [...new Set(ids.filter((id) => id > 0n))];
-  if (wanted.length === 0) return names;
-
-  try {
-    const res = await productClient.productByIds({
-      teamId,
-      filter: { ids: wanted },
-      dataRequest: productByIdsRowData(),
-    });
-    for (const product of productsFromByIds(res)) {
-      names.set(product.id.toString(), product.name);
-    }
-  } catch {
-    // Deliberately empty — see above.
-  }
-
-  return names;
-}
+const NO_MOVEMENTS: RackHistoryRow[] = [];
+const NO_NAMES = new Map<string, string>();
 
 // RackHistory is what has happened to THIS SHELF (#197) — a read `StockHistory` cannot serve, since
 // it demands a product id and answers "what happened to this product".
@@ -688,92 +748,31 @@ async function productNamesFor(teamId: bigint, ids: bigint[]): Promise<Map<strin
 // they read twice, so Penempatan is a chip over the one ledger:
 //
 //   (Semua) (Hanya penempatan)  ← Diterima and Pindah rak only — what decided goods live here
-function RackHistory({ teamId, rackId, reloadKey, testId }: RackHistoryProps) {
+//
+// The read is a query (features/racks useRackHistory), the PAGE's (useRackLedger — asked beside the rack, #134): the page
+// of rows, WHO did each (any-warehouse-member-may-move-goods — every row names its person) and to WHAT, committed
+// together; a failed name lookup falls back to "#id". A write on the page refreshes it by invalidation.
+function RackHistory({ ledger, testId }: RackHistoryProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const [lens, setLens] = useState<HistoryLens>("all");
-  const kinds = lens === "placement" ? PLACEMENT_KINDS : undefined;
+  const { query, lens, setLens, page, setPage, pageSize, setPageSize, kindKey } = ledger;
+  const movements = query.data?.movements ?? NO_MOVEMENTS;
+  const actorNames = query.data?.actorNames ?? NO_NAMES;
+  const productNames = query.data?.productNames ?? NO_NAMES;
+  const totalItems = query.data?.totalItems ?? 0;
+  const error = query.error ? rpcError(query.error) : "";
 
-  const [movements, setMovements] = useState<StockMovement[]>([]);
-  // userId → name, and productId → name, for the page of rows: WHO did it (any-warehouse-member-may-move-goods — every
-  // row names its person) and to WHAT. One batch each, committed with the rows; a failed lookup falls back to "#id".
-  const [actorNames, setActorNames] = useState<Map<string, string>>(new Map());
-  const [productNames, setProductNames] = useState<Map<string, string>>(new Map());
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [totalItems, setTotalItems] = useState(0);
-
-  // The kinds array is a new literal on every render, so it is joined to a stable string for the
-  // dependency list — depending on the array itself would refetch this tab forever.
-  const kindKey = (kinds ?? []).join(",");
-
-  useEffect(() => {
-    if (teamId === undefined || rackId === 0n) {
-      setLoading(false);
-      return;
-    }
-
-    let ignore = false;
-
-    setLoading(true);
-    setError("");
-
-    rackClient
-      .rackHistory({
-        teamId,
-        filter: {
-          rackId,
-          kinds: kindKey === "" ? [] : kindKey.split(",").map(Number),
-        },
-        dataRequest: rackHistoryRowData(),
-        page: { page, limit: pageSize },
-      })
-      .then(async (res) => {
-        if (ignore) return;
-
-        const rows = rackHistoryFromList(res.items, res.ids);
-        const [actors, names] = await Promise.all([
-          fetchActors(rows.map((m) => m.actorUserId)),
-          productNamesFor(teamId, rows.map((m) => m.productId)),
-        ]);
-        if (ignore) return;
-
-        const people = new Map<string, string>();
-        for (const [id, user] of actors) {
-          people.set(id, personName(user));
-        }
-
-        setMovements(rows);
-        setActorNames(people);
-        setProductNames(names);
-        setTotalItems(Number(res.pageInfo?.totalItems ?? 0n));
-      })
-      .catch((err) => {
-        if (!ignore) {
-          setError(rpcError(err));
-          setMovements([]);
-          setTotalItems(0);
-        }
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [teamId, rackId, page, pageSize, kindKey, reloadKey]);
+  // The FIRST read of this rack's history draws the skeleton; a re-read — a write on the page, the other chip, a page
+  // turned — dims the rows already drawn under RefreshOverlay (HARD RULE 10, backlog #45). Another rack's are a first load
+  // (useRackHistory keeps previous rows only within the same rack).
+  const loading = query.isPending;
 
   // The chips stay put while the ledger under them loads or fails — a lens is chosen, then answered.
   const chips = (
     <FilterChips<HistoryLens>
       value={lens}
-      onChange={(next) => {
-        setLens(next);
-        setPage(1);
-      }}
+      // Another lens starts from page one (useRackLedger).
+      onChange={setLens}
       all="all"
       allLabel={t("racks.detail.historyAll")}
       options={[
@@ -811,19 +810,21 @@ function RackHistory({ teamId, rackId, reloadKey, testId }: RackHistoryProps) {
       {/* The shared ledger (features/inventory/MovementTable): this shelf's history names the PRODUCT
           that moved, since the rack is already the thing you are looking at. "On shelf after" stays
           this page's wording — it is one shelf's count, not the warehouse's (#135). */}
-      <MovementTable
-        movements={movements}
-        testId={testId}
-        columns={["product", "by"]}
-        actorNames={actorNames}
-        productLabel={(id) => productNames.get(id.toString()) ?? `#${id}`}
-        afterLabel={t("racks.detail.after")}
-        emptyText={t("racks.detail.noHistory")}
-        // THE REWORKED LEDGER (an-empty-list-shows-a-hint, a-table-row-lights-up, a-phone-reads-each-line-as-a-block):
-        // an empty history is a hint, the rows light up, and a phone reads each movement as two lines.
-        emptyIcon={History}
-        emptyDescription={t("racks.detail.noHistoryHint")}
-      />
+      <RefreshOverlay busy={query.isFetching && !query.isPending}>
+        <MovementTable
+          movements={movements}
+          testId={testId}
+          columns={["product", "by"]}
+          actorNames={actorNames}
+          productLabel={(id) => productNames.get(id.toString()) ?? `#${id}`}
+          afterLabel={t("racks.detail.after")}
+          emptyText={t("racks.detail.noHistory")}
+          // THE REWORKED LEDGER (an-empty-list-shows-a-hint, a-phone-reads-each-line-as-a-block): an empty history is a
+          // hint, and a phone reads each movement as two lines.
+          emptyIcon={History}
+          emptyDescription={t("racks.detail.noHistoryHint")}
+        />
+      </RefreshOverlay>
 
       <GrowingPager
         page={page}

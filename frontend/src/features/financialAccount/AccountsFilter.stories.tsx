@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
+import { financialAccountClient } from "../../api/clients";
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "../../components/pickers/pickerDialogStory";
 import { AccountsFilter } from "./AccountsFilter";
 
 // The Finance metrics' Account filter (finance-filters-by-account): one account or several of the team's own, archived
@@ -73,5 +76,35 @@ export const AWarehousesOwnAccounts: Story = {
     const kas = await within(document.body).findByTestId("accounts-filter-option-1306");
     await expect(kas).toHaveTextContent("Kas Gudang");
     await expect(within(document.body).queryByTestId("accounts-filter-option-1301")).toBeNull();
+  },
+};
+
+// A DIALOG STARTING ON IT KEEPS THE FOCUS ONCE THE ACCOUNTS LAND (#394, the app's dialog rule — pickerDialogStory).
+// The accounts are held back until the field has the focus. The picker used to draw
+// its field afresh when they landed (a `key`, loading → ready) and the focus fell to the page; now the field stays,
+// keeps the focus, and the account picked from the URL still reads its name.
+let accountsHeld: HeldRpc | undefined;
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the accounts land",
+  args: { initial: ["1309"] },
+  beforeEach: () => {
+    accountsHeld = holdRpc(financialAccountClient, "financialAccountList");
+    return () => accountsHeld?.restore();
+  },
+  render: (args) => (
+    <InAnOpenDialog testId="accounts-filter-dialog">
+      <Controlled {...args} />
+    </InAnOpenDialog>
+  ),
+  play: async () => {
+    const dialog = await screen.findByTestId("accounts-filter-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByTestId("accounts-filter-input"),
+      options: () => within(dialog).queryAllByTestId(/^accounts-filter-option-/),
+      release: () => accountsHeld!.release(),
+    });
+    await waitFor(() => expect(within(dialog).getByTestId("accounts-filter-input")).toHaveAttribute("placeholder", "Kas Melati"));
   },
 };

@@ -28,7 +28,7 @@ flows: [rpc.md](../../services/settlement_importer_service/rpc.md).
 
 ```sh
 go test ./backend/services/settlement_importer_service/... ./backend/services/selling_service/... ./backend/services/settlement_service/... ./backend/services/user_service/access_interceptors/ ./backend/pkgs/san_excel_readers/ ./backend/pkgs/san_auth/
-cd frontend && npx playwright test e2e/settlement_imports.spec.ts e2e/shops.spec.ts   # needs the Pub/Sub emulator — see the traps
+cd frontend && npx playwright test e2e/settlement/settlement_selling_wants_to_import_a_statement.spec.ts e2e/app/shop_selling_wants_to_manage.spec.ts   # needs the Pub/Sub emulator — see the traps
 cd frontend && npx vitest run --project=storybook src/pages/settlement-imports src/pages/settlement-import-detail src/pages/settlement-report
 ```
 
@@ -93,7 +93,7 @@ Deduction). The details are in [rpc.md](../../services/settlement_importer_servi
 | | |
 | --- | --- |
 | every real sample | all 26 workbooks import to DONE through the streamed handler (`TestImport_EverySampleStatementImports`, skipped where `examples/` is absent) — the failed-withdrawal samples skip exactly their two rows each, 5 TikTok files hold one unmapped type each |
-| end to end | `e2e/settlement_imports.spec.ts` — 4 pass in ~30 s against the real server: refused with no primary CS, 5 of 5 rows (3 posted, 2 to the shop, 1 held, 1 skipped), the file's page, the same file again all *already there* |
+| end to end | `e2e/settlement/settlement_selling_wants_to_import_a_statement.spec.ts` — 4 pass in ~30 s against the real server: refused with no primary CS, 5 of 5 rows (3 posted, 2 to the shop, 1 held, 1 skipped), the file's page, the same file again all *already there* |
 | largest file | Shopee 1,463 rows / 19 days · TikTok 830 + 41 withdrawals / 26 days · 246 KB in bytes |
 | keys across files | 193 lines appear in two or more samples, and 0 change key |
 | withdrawals vs `fund` | −839,987,638 against +827,877,151 — 101% — now IN the position, by decision |

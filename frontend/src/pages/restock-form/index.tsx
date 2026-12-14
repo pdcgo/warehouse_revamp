@@ -22,25 +22,30 @@ import {
   Textarea,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, Lock, Package, PackagePlus, Plus, Save, X } from "lucide-react";
+import { ArrowLeft, Lock, Package, PackagePlus, Plus, Save, TriangleAlert, X } from "lucide-react";
 
-import { productClient, rpcError } from "../../api/clients";
-import { productByIdsRowData, productsFromByIds } from "../../features/products/adapt";
+import { rpcError } from "../../api/clients";
 import { usePresetProduct } from "../../features/products/presetProduct";
+import { useProductsByIds } from "../../features/products/queries";
 import { cameFrom } from "../../lib/cameFrom";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
+import { actsForEveryTeam, teamPickIn, withTeamPick } from "../../features/team/rootTeamReach";
 import {
+  type OtherTeamCheck,
   type RefCheck,
+  type RefRefusals,
   type RestockRef,
+  refusalsOf,
+  useRestockReceiptHeldByOtherTeam,
   useRestockRefInUse,
   useRestockRequest,
   useSaveRestockRequest,
+  withRefusal,
 } from "../../features/restock/queries";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useLineSuppliers } from "../../features/restock/LineSupplier";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { toRupiah } from "../../features/restock/counting";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { OwnProductPicker } from "../../components/products/OwnProductPicker";
@@ -55,6 +60,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import {
   type FormMode,
   type LineDraft,
@@ -66,10 +72,10 @@ import {
   supplierOpen,
   toQty,
 } from "./draft";
+import { AccountHelp } from "./components/AccountHelp";
 import { LineCard } from "./components/LineCard";
 import { SummaryCard } from "./components/SummaryCard";
 import { SupplierBox } from "./components/SupplierBox";
-import { RESTOCK_FORM_PENDING } from "./pending";
 
 // The same defensive parse the detail page makes: a route param is a string from the URL bar, so a non-numeric one is
 // a legitimate thing to land on, not a crash. 0n means "not a usable id".
@@ -150,6 +156,25 @@ function RefCheckLine({ check, refName, testId }: { check: RefCheck; refName: Re
   return null;
 }
 
+/**
+ * A resi ANOTHER team's restock already holds (a-reference-in-use-stops-the-restock-form, its 🔄 2026-12-09, owner B):
+ * a WARNING under the field — *Resi ini sudah dipakai tim lain* — naming neither the team nor its restock (the server
+ * never says which), holding nothing: Simpan stays as it is and the save goes through. Shown beside this team's own
+ * danger when both hold it. Nothing while it is asked, free, or when the read failed — it holds nothing either way.
+ */
+function OtherTeamLine({ check, testId }: { check: OtherTeamCheck; testId: string }) {
+  const { t } = useTranslation();
+
+  if (check.state !== "held") return null;
+
+  return (
+    <HStack gap="1.5" align="start" color="warning.fg" data-testid={testId}>
+      <Icon as={TriangleAlert} boxSize="3.5" mt="0.5" flexShrink={0} />
+      <Text fontSize="xs">{t("restock.form.receiptHeldByOtherTeam")}</Text>
+    </HStack>
+  );
+}
+
 function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <Flex align="center" gap="card" wrap="wrap">
@@ -192,7 +217,98 @@ function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode
 // THE COURIER IS REQUIRED (the-courier-is-required-on-the-form), and a RESI OR ORDER ID ALREADY ON ANOTHER RESTOCK is in
 // danger under its field and holds Buat back (a-reference-in-use-stops-the-restock-form) — checked over this team's
 // restocks only, which the two pending marks say.
+//
+// FROM THE ROOT TEAM, THE SELLING TEAM IS PICKED FIRST (owner: *"A"*, a-root-restock-picks-the-selling-team) — as the
+// root team's order form does (the-root-team-order-pickers-are-accepted). The root team buys nothing of its own, so Root
+// and the System Administrator raise a restock FOR a selling team: the *Tim penjual* picker (TeamSelect, the selling
+// teams), a prompt and no form until a team is picked, then that team's own form — its warehouses, suppliers, products
+// and accounts — with every team id it sends the picked one; the create is Root's override there, badged *by Root
+// team*. The pick lives in the address (`?team=12`, #179's key — rootTeamReach), so a product page in the root team's
+// *Produk* scope opens the form already on its team, the product on its first line. Inside any other team, and on
+// the edit route, there is no picker: the form is the session team's, as it always was.
+//
+// ⚠ my build detail — WHY A `teamId` PROP AND NOT A SECOND TeamProvider (#179's way): every part of the form already
+// takes its team as a prop (the product picker, the supplier boxes, the account box and its help, the receipt upload,
+// the reference check, the line suppliers), so the pick is one variable; a nested provider would add two reads per
+// open (the memberships and the team by id) and a guard of its own for a pick that is no selling team.
 export function RestockFormPage() {
+  const { t } = useTranslation();
+  const { current } = useTeam();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { requestId } = useParams<{ requestId: string }>();
+
+  if (requestId !== undefined || !actsForEveryTeam(current?.teamType, current?.role)) {
+    return <RestockForm teamId={current?.teamId} />;
+  }
+
+  const picked = teamPickIn(location.search);
+  // ANOTHER TEAM IS ANOTHER FORM, started empty: the pick alone stays in the address — a product a page preset belongs
+  // to the last team, and a restock carries only its own team's products (a-restock-carries-only-the-teams-own-products).
+  // Where the form was opened from (the navigation's state) stays, so Back still returns there.
+  const choose = (teamId: bigint) => {
+    void navigate(withTeamPick(location.pathname, teamId), { replace: true, state: location.state });
+  };
+
+  // TeamSelect AS IS — the app's one team picker, narrowed to the selling teams (as the order form's).
+  const picker = (
+    <Field.Root required>
+      <Field.Label>
+        {t("restock.form.rootTeam.teamLabel")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <Box w="full" maxW={{ md: "md" }} data-testid="restock-form-team-picker">
+        <TeamSelect
+          teamType={TeamType.SELLING}
+          value={picked}
+          placeholder={t("restock.form.rootTeam.pickPlaceholder")}
+          showType={false}
+          onChange={choose}
+        />
+      </Box>
+      <Field.HelperText data-testid="restock-form-team-help">{t("restock.form.rootTeam.createHelp")}</Field.HelperText>
+    </Field.Root>
+  );
+
+  // Nothing picked: the picker alone — the form is the picked team's, so there is no form yet. Back returns where the
+  // form was opened, else to the root team's *Produk*, where its restocks start.
+  if (picked === 0n) {
+    return (
+      <Stack gap="section" animationStyle="enter" data-testid="restock-form-pick-team">
+        <Flex align="center" gap="card">
+          <IconButton
+            size="xs"
+            variant="ghost"
+            aria-label={t("restock.form.back")}
+            data-testid="restock-create-back"
+            onClick={() => navigate(cameFrom(location) ?? "/products")}
+          >
+            <Icon as={ArrowLeft} boxSize="4" />
+          </IconButton>
+          <Heading size="md">{t("restock.form.newTitle")}</Heading>
+        </Flex>
+        {picker}
+      </Stack>
+    );
+  }
+
+  // `key`: another team is another form — changing the team starts it again.
+  return <RestockForm key={picked.toString()} teamId={picked} rootTeamPick={picked} teamPicker={picker} />;
+}
+
+/**
+ * The form itself, for ONE team: the session's own, or — from the root team — the picked selling team (`rootTeamPick`,
+ * 0n elsewhere). Every team id it sends is `teamId`. `teamPicker` is drawn under the header, so the pick stays in reach.
+ */
+function RestockForm({
+  teamId,
+  rootTeamPick = 0n,
+  teamPicker,
+}: {
+  teamId: bigint | undefined;
+  rootTeamPick?: bigint;
+  teamPicker?: ReactNode;
+}) {
   const { t } = useTranslation();
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -201,7 +317,6 @@ export function RestockFormPage() {
 
   const isEdit = requestId !== undefined;
   const id = parseRequestId(requestId);
-  const teamId = current?.teamId;
 
   // OPENED FROM A PRODUCT'S PAGE (a-product-page-opens-the-order-and-restock-forms) — `?product=` starts a NEW restock
   // with that product as its first line, `&warehouse=` with that warehouse; Back and Save return to the page.
@@ -210,13 +325,17 @@ export function RestockFormPage() {
   // sebelumnya, kalau detail ke detail, kalau list ke list"*, a-form-returns-where-it-was-opened) — the restock's page,
   // the list (with its filters), a product's page. Reached by a link, with nothing to return to: the list, as the
   // product form does.
+  //
+  // ⚠ my build detail — FROM THE ROOT TEAM, reached with nothing to return to, Back and Buat go to the picked team's
+  // *Produk* (`/products?team=12`): the root team has no restock list (a-root-restock-picks-the-selling-team, *not
+  // changed*), and the restock just raised is the picked team's — its products show it as ongoing, with no switch.
   const openedFrom = cameFrom(useLocation());
-  const backTo = openedFrom ?? "/inventories/restock";
+  const backTo = openedFrom ?? (rootTeamPick > 0n ? withTeamPick("/products", rootTeamPick) : "/inventories/restock");
 
   // ── The draft ────────────────────────────────────────────────────────────────────────────────
   const [warehouseId, setWarehouseId] = useState<bigint>(() => (isEdit ? 0n : preset.warehouseId));
   const [lines, setLines] = useState<LineDraft[]>([]);
-  // REQUIRED (a-restock-names-its-paying-account) — the operational account that paid.
+  // REQUIRED (a-restock-names-its-paying-account) — the account that paid, any active one (any-active-account-pays).
   const [financeAccountId, setFinanceAccountId] = useState<bigint>(0n);
   // The store's invoice or order number, one per restock (a-restock-has-one-invoice).
   const [invoiceRef, setInvoiceRef] = useState("");
@@ -225,13 +344,17 @@ export function RestockFormPage() {
   const [receipt, setReceipt] = useState("");
   const [receiptFile, setReceiptFile] = useState<ReceiptValue>(emptyReceipt);
   const [shippingCost, setShippingCost] = useState("");
-  // The selling team's note on the whole restock (three-notes-one-writer-each).
+  // The selling team's note at the raise — the restock's first note (a-restocks-notes-are-a-timeline-added-to-never-edited:
+  // *the raise*). Typed on Buat Restok only: an edit adds no note here — a note is added to the timeline, never rewritten.
   const [note, setNote] = useState("");
   // THE SUPPLIER FOR ALL PRODUCTS (one-supplier-for-all-in-two-steps, the-supplier-leads-the-produk-card) — Pilih
   // Supplier, then a pick. Every open line follows it unless it picks its own. Never sent: each line saves its own.
   const [allSupplier, setAllSupplier] = useState<SupplierChannelPick | null>(null);
 
   const [error, setError] = useState("");
+  // The references the SERVER refused on the last save, and who holds each (a-reference-in-use-stops-the-restock-form)
+  // — shown as the field's own danger while the field still holds that value.
+  const [refused, setRefused] = useState<RefRefusals>({});
 
   // ── Create from a product's page: that product as the first line, once ───────────────────────
   const seededPreset = useRef("");
@@ -272,48 +395,58 @@ export function RestockFormPage() {
     setReceipt(request.receipt);
     setReceiptFile(receiptFrom(request.receiptFile));
     setShippingCost(String(request.shipmentCost));
-    setNote(request.note);
-
-    // The covers, in ONE call for every line — decoration, so best-effort and patched in by product id, never over
-    // anything typed.
-    const productIds = [...new Set(request.items.map((i) => i.productId).filter((pid) => pid > 0n))];
-    if (productIds.length === 0) return;
-
-    void (async () => {
-      try {
-        const found = await productClient.productByIds({
-          teamId,
-          filter: { ids: productIds },
-          dataRequest: productByIdsRowData(),
-        });
-        const covers = new Map(
-          productsFromByIds(found).map((p) => [
-            p.id.toString(),
-            { imageUrl: p.defaultImageUrl, thumbnailUrl: p.defaultImageThumbnailUrl },
-          ]),
-        );
-
-        setLines((prev) =>
-          prev.map((l) => {
-            const cover = covers.get(l.productId.toString());
-
-            return cover ? { ...l, ...cover } : l;
-          }),
-        );
-      } catch {
-        // A cover is decoration; the placeholder is a correct rendering of "no picture".
-      }
-    })();
   }, [isEdit, teamId, detail.data]);
+
+  // The covers, in ONE read for every stored line (useProductsByIds, #122) — decoration, so best-effort and patched in
+  // by product id, never over anything typed: only a line's picture moves, and a failed read leaves the placeholder, a
+  // correct rendering of "no picture".
+  const storedProductIds = useMemo(
+    () => (loaded ? [...new Set(loaded.items.map((i) => i.productId).filter((pid) => pid > 0n))] : []),
+    [loaded],
+  );
+  const covers = useProductsByIds({ teamId: isEdit ? teamId : undefined, productIds: storedProductIds });
+
+  useEffect(() => {
+    const found = covers.data;
+    if (!found) return;
+
+    setLines((prev) =>
+      prev.map((l) => {
+        const p = found.get(l.productId.toString());
+
+        return p ? { ...l, imageUrl: p.defaultImageUrl, thumbnailUrl: p.defaultImageThumbnailUrl } : l;
+      }),
+    );
+  }, [covers.data]);
 
   const mode: FormMode | null = !isEdit ? "create" : loaded && teamId !== undefined ? modeFor(loaded, teamId) : null;
   const headerLocked = mode === "arrived";
 
+  // THE TAB NAMES THE RESTOCK BEING EDITED (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then
+  // the restock as the team's detail page names it (restockLabel: the order id; a warehouse's, the tracking number), once
+  // the form holds it; the heading alone while it loads, fails or is not found. A new restock is no record yet: /new
+  // claims nothing, and the tab keeps the section alone.
+  usePageTitle(
+    isEdit
+      ? {
+          heading: t("restock.form.editTitle"),
+          record:
+            loaded && mode !== null ? restockLabel(loaded, current?.teamType !== TeamType.WAREHOUSE) : undefined,
+        }
+      : {},
+  );
+
   // IS THE RESI, OR THE ORDER ID, ON ANOTHER RESTOCK? (a-reference-in-use-stops-the-restock-form) — asked while the
   // parcel is open; an arrived restock's are closed and were checked when they were typed.
   const checksOpen = mode === "create" || mode === "ongoing";
-  const invoiceRefCheck = useRestockRefInUse({ teamId, ref: "invoiceRef", value: invoiceRef, exceptId: id, enabled: checksOpen });
-  const receiptCheck = useRestockRefInUse({ teamId, ref: "receipt", value: receipt, exceptId: id, enabled: checksOpen });
+  const invoiceRefAsked = useRestockRefInUse({ teamId, ref: "invoiceRef", value: invoiceRef, exceptId: id, enabled: checksOpen });
+  const receiptAsked = useRestockRefInUse({ teamId, ref: "receipt", value: receipt, exceptId: id, enabled: checksOpen });
+  // …and what the server answered a save: a restock saved with the same value after the list was asked is refused there,
+  // and that refusal is the field's danger like any other holder.
+  const invoiceRefCheck = withRefusal(invoiceRefAsked, refused.invoiceRef, invoiceRef);
+  const receiptCheck = withRefusal(receiptAsked, refused.receipt, receipt);
+  // …and the resi on ANOTHER team's restock — a warning only: it never reaches missingParts below, so it holds nothing.
+  const receiptOtherTeam = useRestockReceiptHeldByOtherTeam({ teamId, value: receipt, enabled: checksOpen });
 
   // How many columns the width holds — read on the first render (`ssr: false`), so a wide screen never paints one
   // column first and then jumps.
@@ -414,8 +547,8 @@ export function RestockFormPage() {
 
     setError("");
 
-    // While ARRIVED the payment and parcel are closed, so they are sent back EXACTLY as stored — a trimmed note or a
-    // re-parsed cost would read to the server as a change, and it refuses any.
+    // While ARRIVED the payment and parcel are closed, so they are sent back EXACTLY as stored — a re-parsed cost would
+    // read to the server as a change, and it refuses any.
     const header =
       headerLocked && loaded
         ? {
@@ -426,7 +559,6 @@ export function RestockFormPage() {
             invoiceRefId: loaded.invoiceRefId,
             financeAccountId: loaded.financeAccountId,
             shipmentCost: loaded.shipmentCost,
-            note: loaded.note,
           }
         : {
             warehouseId,
@@ -436,12 +568,15 @@ export function RestockFormPage() {
             invoiceRefId: invoiceRef.trim(),
             financeAccountId,
             shipmentCost: toRupiah(shippingCost),
-            note: note.trim(),
           };
 
     const fields = {
       teamId,
       ...header,
+      // THE RAISE'S NOTE — the timeline's first (a-restocks-notes-are-a-timeline-added-to-never-edited: *the raise*). Only
+      // Buat Restok sends one; an edit carries no note at all (backlog #218) — a note is added to the timeline, never
+      // rewritten by an edit.
+      ...(isEdit ? {} : { note: note.trim() }),
       items: lines.map((l) => ({
         id: l.itemId,
         productId: l.productId,
@@ -465,6 +600,14 @@ export function RestockFormPage() {
 
       void navigate(backTo);
     } catch (err) {
+      // A resi or an Order ID another restock took first: the server names it, and it goes under its field in danger —
+      // the line by Buat names it too, so no second message is needed (a-reference-in-use-stops-the-restock-form).
+      const held = refusalsOf(err, { receipt: header.receipt, invoiceRef: header.invoiceRefId });
+      if (held.receipt || held.invoiceRef) {
+        setRefused(held);
+        return;
+      }
+
       setError(rpcError(err));
     }
   }
@@ -702,16 +845,21 @@ export function RestockFormPage() {
             <Box w="full">
               <FinancialAccountSelect
                 teamId={teamId}
-                operationalOnly
-                // One operational account is the answer; asking would be ceremony. Only on create — an
-                // edit shows what the restock was raised with.
+                // One account is the answer; asking would be ceremony. Only on create — an edit shows what the
+                // restock was raised with.
                 autoPickSingle={!isEdit}
                 value={financeAccountId}
                 onChange={setFinanceAccountId}
                 disabled={headerLocked}
+                // NOTHING TO PICK is said short in the box, and under it who can fix that — the owner and admin a link
+                // to Financial Accounts in a new tab, CS whom to ask (the-account-box-points-to-the-accounts-page); back
+                // on this tab, the accounts are read again (a-helper-link-opens-a-new-tab).
+                emptyText={t("restock.form.noAccount")}
+                rereadOnReturn
                 testId="restock-finance-account"
               />
             </Box>
+            {!headerLocked && <AccountHelp teamId={teamId} linkTeam={rootTeamPick} />}
             <Field.HelperText>{t("restock.form.financeAccountHelp")}</Field.HelperText>
           </Field.Root>
 
@@ -723,7 +871,6 @@ export function RestockFormPage() {
             <Field.Label>
               <HStack gap="1">
                 {t("restock.form.invoiceRef")}
-                <NotImplemented list={RESTOCK_FORM_PENDING} id="invoiceRefCheck" />
               </HStack>
             </Field.Label>
             <Input
@@ -755,13 +902,13 @@ export function RestockFormPage() {
           </Field.Root>
 
           {/* REQUIRED on this form (the-checks-run-products-warehouse-account-resi) — the last thing it checks, and never
-              one another restock holds (a-reference-in-use-stops-the-restock-form). */}
+              one another restock of this team holds (a-reference-in-use-stops-the-restock-form). One ANOTHER team's
+              restock holds is a warning under it, and saving still works (that decision's 🔄 2026-12-09). */}
           <Field.Root required disabled={headerLocked} invalid={receiptCheck.state === "taken"}>
             <Field.Label>
               <HStack gap="1">
                 {t("restock.form.trackingNumber")}
                 <Field.RequiredIndicator />
-                <NotImplemented list={RESTOCK_FORM_PENDING} id="receiptCheck" />
               </HStack>
             </Field.Label>
             <Input
@@ -772,6 +919,7 @@ export function RestockFormPage() {
               onChange={(e) => setReceipt(e.target.value)}
             />
             <RefCheckLine check={receiptCheck} refName="receipt" testId="restock-receipt-check" />
+            <OtherTeamLine check={receiptOtherTeam} testId="restock-receipt-other-team" />
             <Flex w="full" gap="card" justify="space-between" align="start">
               <Field.HelperText>{t("restock.form.trackingNumberHelp")}</Field.HelperText>
               <Count value={receipt} max={MAX_RECEIPT} testId="restock-receipt-count" />
@@ -845,11 +993,9 @@ export function RestockFormPage() {
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
-          <CardTitle aside={headerLocked && <LockedNote testId="restock-note-locked" />}>
-            {t("restock.form.restockNote")}
-          </CardTitle>
+          <CardTitle>{t("restock.form.restockNote")}</CardTitle>
 
-          <Field.Root disabled={headerLocked}>
+          <Field.Root>
             <Textarea
               rows={4}
               maxLength={MAX_NOTE}
@@ -885,7 +1031,9 @@ export function RestockFormPage() {
     >
       <SummaryCard lines={lines} shippingCost={shippingCost} />
 
-      {noteCard}
+      {/* Buat Restok only — once raised, a note is added to the restock's timeline (its page, the list's ⋯ Catatan), never
+          rewritten here (a-restocks-notes-are-a-timeline-added-to-never-edited). */}
+      {!isEdit && noteCard}
 
       <Stack gap="2">
         {/* READY, OR THE ONE THING IT WAITS FOR — one line over the button (owner: *"catatan di bawah buat tidak butuh,
@@ -919,8 +1067,8 @@ export function RestockFormPage() {
     <Stack gap="section" animationStyle="enter" data-testid={isEdit ? "restock-edit-page" : "restock-create-page"}>
       {header}
 
-      {/* What is not finished — the reference checks see this team's restocks only (pending.ts). */}
-      <NotImplementedSummary list={RESTOCK_FORM_PENDING} />
+      {/* From the root team: the picked selling team, still in reach above its form. */}
+      {teamPicker}
 
       {headerLocked && (
         <Alert.Root status="info" data-testid="restock-arrived-banner">

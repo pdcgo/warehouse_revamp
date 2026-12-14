@@ -5,6 +5,7 @@ package warehouse.selling.v1;
 import "buf/validate/validate.proto";
 import "warehouse/common/v1/page.proto";
 import "warehouse/common/v1/list.proto";
+import "warehouse/marketplace/v1/marketplace.proto";
 import "warehouse/role_base/v1/role.proto";
 import "warehouse/selling/v1/order.proto";
 
@@ -49,6 +50,8 @@ service OrderDraftService {
   // the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop carrying any of these marketplace refs —
   // shaped like OrderService.OrderByExternalRefs. ⚠ Team-wide, not the caller's own: a colleague's scrape of the
   // same ref is exactly the double the warning exists to name. The drafts list keeps its own-drafts rule.
+  // No shop (0) = the team's drafts in every shop — the extension's side panel marks
+  // (the-panel-marks-what-is-already-in-our-system).
   rpc OrderDraftByExternalRefs(OrderDraftByExternalRefsRequest) returns (OrderDraftByExternalRefsResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
     // the-admin-team-monitors-read-only).
@@ -160,15 +163,39 @@ message OrderDraft {
 
   // THE ADDRESS PICKER'S PRE-FILL (the-cs-edits-the-whole-address-before-create, *Pre-filled when certain*): when the
   // draft's four region names match EXACTLY ONE region_service place (RegionMatch), that place — codes, the region
-  // list's own names, its kode pos; `address_line` empty. Unset when they match none or several, or a level is empty:
-  // the form's dropdowns then open empty and the person picks, reading `address` as text. OrderDraftDetail only, worked
-  // out on every read and never stored — the draft keeps names (an-address-is-plain-names).
+  // list's own names, its kode pos; `address_line` empty. A draft with NO DESA (a Shopee address has none) is asked on
+  // its other three, and the one kecamatan they name comes back with `desa_code`, `desa_name` and `kode_pos` empty — the
+  // form opens with three levels picked and the desa to pick (*A draft with no desa pre-fills its three certain
+  // levels*). Unset when they match none or several, or the provinsi, kabupaten or kecamatan is empty: the form's
+  // dropdowns then open empty and the person picks, reading `address` as text. OrderDraftDetail only, worked out on
+  // every read and never stored — the draft keeps names (an-address-is-plain-names).
   OrderAddress region_match = 24;
 
   // THE LAST PUSH WAS AN OVERRIDE — `author_user_id` is Root or the System Administrator and pushed it inside a team they hold no role in (an-override-is-stamped-in-every-service);
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `order_drafts.is_override`, which follows the push.
   bool is_override = 25;
+
+  // THE RESI — the courier's tracking number, as the app read it off the marketplace or a person corrected it
+  // (`order_drafts.receipt_code`, selling 00061; the draft carries the resi after all, owner A, 2026-12-08 —
+  // its-parts-talk-through-connectrpc-service-worker). "" = none. The order form opened from the draft starts with it in
+  // its Resi field, still editable, and placing sends what the field holds as OrderCreateRequest.receipt_code. No
+  // uniqueness check at the draft.
+  string receipt_code = 26;
+
+  // THE LABEL FILE the resi is printed on — a document_service document, as the app's side panel uploaded it or a
+  // person replaced it (`order_drafts.receipt_document_id` + its two labels, selling 00062;
+  // the-panel-uploads-the-label-file, owner A, 2026-12-09). The order's own shape (Order.receipt): always present as a
+  // message, an empty `document_id` = none. The order form opened from the draft starts its File resi with it, and
+  // placing sends it as OrderCreateRequest.receipt. NOT VERIFIED, as OrderCreateRequest.receipt is not.
+  OrderReceipt receipt = 27;
+
+  // THE MARKETPLACE the app read the order on — the side panel's tab, Shopee or TikTok Shop
+  // (`order_drafts.marketplace`, selling 00063; an-extension-draft-carries-its-marketplace, owner, 2026-12-11).
+  // UNSPECIFIED = not known: a draft pushed before it (00063 filled those from their shop) or by an app that sends none.
+  // The order form opened from the draft starts its Marketplace filter with it — the draft's shop's marketplace wins
+  // when the two disagree, so a seeded shop is never cleared. Not the order's: an order's marketplace is its shop's.
+  warehouse.marketplace.v1.Marketplace marketplace = 28;
 }
 
 message OrderDraftListRequest {
@@ -204,6 +231,16 @@ message OrderDraftListRequest {
 message OrderDraftListFilter {
   // Only drafts pushed by THIS app. Empty means all of them. Server-side (the list is paginated).
   string source = 1 [(buf.validate.field).string.max_len = 64];
+
+  // Free text (the-drafts-list-searches-and-filters-by-shop, owner B 2026-12-11): the marketplace's order number
+  // (`external_id`), the buyer's name, phone and marketplace username, the resi (`receipt_code`) — AND the product titles
+  // on the draft's lines (`external_name`). Case-insensitive, a substring, trimmed by the handler; "" = no filter. A
+  // draft matching on several lines is listed once. The order list's search (OrderListFilter.search) without the order id,
+  // plus the username and the lines' titles the owner picked.
+  string search = 2 [(buf.validate.field).string.max_len = 100];
+
+  // Only drafts of THIS shop. 0 = every shop. The list's team scope still holds: a shop of another team lists nothing.
+  uint64 shop_id = 3;
 }
 
 enum OrderDraftListDataType {
@@ -366,6 +403,17 @@ message OrderDraftUpdateRequest {
   // The courier, as a person picked it — a shipment channel's id. Set = edited and marked touched, so the app's next push
   // leaves it alone; 0 clears it.
   optional uint64 shipment_channel_id = 15;
+
+  // The resi, as a person read it or corrected it — the order's own rule (OrderCreateRequest.receipt_code): up to 64
+  // characters, trimmed by the handler. Set = edited and marked touched, so the app's next push leaves it alone; "" (or
+  // spaces alone) clears it. Unset = the draft keeps its resi.
+  optional string receipt_code = 16 [(buf.validate.field).string.max_len = 64];
+
+  // The label file, as a person attached or replaced it (the-panel-uploads-the-label-file) — already uploaded to
+  // document_service, and not verified here, as OrderCreateRequest.receipt is not. Set = written and marked touched, so
+  // the app's next push leaves it alone; an empty `document_id` removes the file, its two labels with it (Edit Resi's
+  // rule). Unset = the draft keeps its file.
+  OrderReceipt receipt = 17;
 }
 
 message OrderDraftUpdateResponse {
@@ -502,6 +550,27 @@ message OrderDraftPushRequest {
   // maps onto it (the-app-converts-the-courier-to-a-channel-id). 0 = the app could not map it; the draft keeps none and
   // the person picks one in the order form. Not looked up: a wrong mapping is the app's defect, corrected on the draft.
   uint64 shipment_channel_id = 16;
+
+  // THE RESI the app read off the marketplace — the parcel's tracking number (the draft carries the resi after all,
+  // 2026-12-08). The order's own rule (OrderCreateRequest.receipt_code): up to 64 characters, trimmed by the handler.
+  // ⚠ PRESENCE, unlike the fields above: UNSET leaves the draft's resi as it is — a new draft starts with none — so an
+  // app that read no resi this time never wipes one it sent before; SET writes it ("" clears), under the push's
+  // untouched-only rule like every field here — a resi a person edited (OrderDraftUpdate) is left alone.
+  optional string receipt_code = 17 [(buf.validate.field).string.max_len = 64];
+
+  // THE LABEL FILE the side panel uploaded (the-panel-uploads-the-label-file, owner A, 2026-12-09) — already in
+  // document_service, and not verified here, as OrderCreateRequest.receipt is not. The resi's rules: UNSET leaves the
+  // draft's file as it is (a new draft starts with none), so a push that sends no file never wipes one; SET writes it,
+  // an empty `document_id` removing the file and its two labels — unless a person attached or removed one through
+  // OrderDraftUpdate, which the push leaves alone.
+  OrderReceipt receipt = 18;
+
+  // THE MARKETPLACE the app read the order on (an-extension-draft-carries-its-marketplace, owner, 2026-12-11) — the side
+  // panel sends SHOPEE on a Shopee tab and TIKTOK on a TikTok Shop tab. UNSPECIFIED = not sent: a new draft then has
+  // none, and a re-push leaves the draft's as it is (the resi's presence rule). Sent → written, on a new draft and on a
+  // re-push alike. ⚠ It is the tab's fact, not a person's edit: never marked touched, and OrderDraftUpdate does not take
+  // it — so no person's value exists for the push to yield to.
+  warehouse.marketplace.v1.Marketplace marketplace = 19 [(buf.validate.field).enum.defined_only = true];
 }
 
 message OrderDraftPushResponse {
@@ -517,7 +586,10 @@ message OrderDraftPushResponse {
 
 message OrderDraftByExternalRefsFilter {
   // The shop the order is being created in — another shop's draft on the same ref is not this order's double.
-  uint64 shop_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // OPTIONAL: 0 = every shop of the team — the extension's side panel marks each Shopee order it shows as drafted
+  // wherever the team holds it (the-panel-marks-what-is-already-in-our-system). The order form always sends its shop,
+  // and a shop given narrows exactly as before.
+  uint64 shop_id = 1;
   // The marketplace refs as the form holds them. A form asks for one; the cap keeps the read bounded.
   repeated string refs = 2 [(buf.validate.field).repeated = {
     min_items: 1
@@ -557,13 +629,19 @@ message OrderDraftByExternalRefsRequest {
   repeated OrderDraftByExternalRefsDataType data_request = 3;
 }
 
-// One of the team's drafts carrying the ref, in the asked shop.
+// One of the team's drafts carrying the ref, in the asked shop (any shop when none is asked).
 message OrderDraftRefItem {
   uint64 draft_id = 1;
   uint64 shop_id = 2;
   // Whose draft it is — the caller can open only their own (OrderDraftDetail narrows to the author).
   uint64 author_user_id = 3;
   int64 created_at_unix = 4;
+  // The draft's resi (OrderDraft.receipt_code); "" = none — so a caller holding a fresher tracking number can tell the
+  // draft is behind without reading each draft whole.
+  string receipt_code = 5;
+  // The draft's label file (OrderDraft.receipt) — always present, an empty `document_id` = none — so the side panel's
+  // mark read knows whether the draft already holds one, and which (the-panel-uploads-the-label-file).
+  OrderReceipt receipt = 6;
 }
 
 message OrderDraftRefMapItem {
@@ -582,7 +660,8 @@ message OrderDraftByExternalRefsResponseList {
 }
 
 message OrderDraftByExternalRefsResponse {
-  // Keyed by ref. A ref no draft of the team in that shop carries is ABSENT. A `manual` draft (saved from the order
-  // form) is never answered: its external id is a minted form id, not a marketplace ref.
+  // Keyed by ref. A ref no draft of the team in that shop (in any shop, when none is asked) carries is ABSENT. A
+  // `manual` draft (saved from the order form) is never answered: its external id is a minted form id, not a
+  // marketplace ref.
   map<string, OrderDraftByExternalRefsResponseList> items = 1;
 }

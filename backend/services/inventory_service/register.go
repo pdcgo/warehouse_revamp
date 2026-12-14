@@ -18,6 +18,10 @@ func NewRegister(
 	inventory *inventory_v1.Service,
 	opts connect.HandlerOption,
 ) san_grpc.RegisterHandler {
+	// Inside the shared chain, so it runs as the caller: a refusal a stock count makes names the person who started the
+	// count, not their user id (an-abandoned-count-waits-for-the-admin, inventory_v1/count_lock_names.go).
+	opts = connect.WithHandlerOptions(opts, connect.WithInterceptors(inventory.CountRefusalNames()))
+
 	return func() san_grpc.ServiceReflectNames {
 		mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory, opts))
 		mux.Handle(inventoryv1connect.NewRestockRequestServiceHandler(inventory, opts))
@@ -27,6 +31,9 @@ func NewRegister(
 		mux.Handle(inventoryv1connect.NewOrderTransactionServiceHandler(inventory, opts))
 		// A selling team moving its own stock from one warehouse to another, on the decided ledgers (warehouse_transfer_*.go).
 		mux.Handle(inventoryv1connect.NewWarehouseTransferServiceHandler(inventory, opts))
+		// A parcel the warehouse sends that is not an order — a sample, or a restock's broken units back to its supplier
+		// (custom_shipment_*.go, a-custom-shipment-is-a-parcel-that-is-not-an-order).
+		mux.Handle(inventoryv1connect.NewCustomShipmentServiceHandler(inventory, opts))
 		// The stock count — a session that snapshots and locks the shelf book, counts blind and finalizes into the
 		// stock-problem register (opname_*.go).
 		mux.Handle(inventoryv1connect.NewOpnameServiceHandler(inventory, opts))
@@ -51,6 +58,7 @@ func NewRegister(
 			inventoryv1connect.RackServiceName,
 			inventoryv1connect.OrderTransactionServiceName,
 			inventoryv1connect.WarehouseTransferServiceName,
+			inventoryv1connect.CustomShipmentServiceName,
 			inventoryv1connect.OpnameServiceName,
 			inventoryv1connect.FoundRequestServiceName,
 			inventoryv1connect.InventoryAnalyticServiceName,

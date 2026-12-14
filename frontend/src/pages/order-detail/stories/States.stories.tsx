@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
-import { asTeam } from "../../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { ORDER_DETAIL_PENDING } from "../pending";
 import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
@@ -11,7 +11,7 @@ import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/States",
+  title: "Pages/Selling/Orders/Detail/States",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -42,6 +42,7 @@ const AtOtherTeamsOrder = Routed(`/orders/${OTHER_TEAMS.id}`);
 export const WarehouseReadsAnotherTeamsOrder: Story = {
   name: "Warehouse reads it",
   beforeEach: asTeam(WAREHOUSE.id),
+  decorators: [inTabTitleFrame],
   render: () => <AtOtherTeamsOrder />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -50,6 +51,9 @@ export const WarehouseReadsAnotherTeamsOrder: Story = {
     await expect(canvas.getByTestId("order-detail-title")).toHaveTextContent(
       OTHER_TEAMS.id.toString(),
     );
+    // The warehouse's screen names the order in the browser tab too — by its number, never the buyer
+    // (the-browser-tab-names-the-page-and-its-record).
+    await tabTitleIs("#110 · PDC Warehouse");
     await expect(canvas.getByText(OTHER_TEAMS.customerName)).toBeInTheDocument();
     // The warehouse's Info tab names the buyer's marketplace username beside the customer, too.
     await expect(canvas.getByTestId("order-detail-buyer-username")).toHaveTextContent(OTHER_TEAMS.buyerUsername!);
@@ -107,8 +111,12 @@ export const EveryDeclaredGapIsMarkedOnScreen: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("summary-tiles")).toBeInTheDocument());
 
+    // The trail's mark waits for the tracking read: it stays only while the server reads no tracking (no Biteship key —
+    // every story's default), and the page learns that from the read (the-biteship-tracking-design-is-accepted).
     for (const part of ORDER_DETAIL_PENDING.parts) {
-      await expect(canvas.queryAllByTestId(`not-implemented-${part.id}`).length).toBeGreaterThan(0);
+      await waitFor(() => expect(canvas.queryAllByTestId(`not-implemented-${part.id}`).length).toBeGreaterThan(0), {
+        timeout: 4000,
+      });
     }
   },
 };

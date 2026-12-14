@@ -23,13 +23,15 @@ import { Logo } from "../../components/chrome/Logo";
 import { useAuth } from "../../features/auth/AuthContext";
 import { useFoundWaitingCount } from "../../features/inventory/foundRequests";
 import { useLiabilityAwaiting } from "../../features/liability/queries";
+import { useNotificationFeed } from "../../features/notifications/NotificationFeed";
+import { unreadBadge } from "../../features/notifications/notificationKinds";
 import { useCurrentRoleLabel, useTeam } from "../../features/team/TeamContext";
 import { useLanguage } from "../../i18n/language";
 import { setColorMode, useColorMode } from "../../lib/colorMode";
 import { LanguageSwitch, ThemeSwitch } from "../PreferenceSwitches";
 import { TeamSwitcher } from "../TeamSwitcher";
 import { canDecideFound } from "../../lib/roles";
-import { FOUND_STOCK, PROFILE, activeRoute, flattenMenu, isMenuGroup, menuFor, menuSectionsFor, owningGroupLabel } from "../nav";
+import { FOUND_STOCK, NOTIFICATIONS, PROFILE, activeRoute, flattenMenu, isMenuGroup, menuFor, menuSectionsFor, owningGroupLabel } from "../nav";
 import type { MenuGroup, MenuItem, MenuSection } from "../nav";
 
 // THE DESKTOP SIDEBAR — brand, team switcher, navigation, and the user card at the foot.
@@ -57,6 +59,7 @@ import type { MenuGroup, MenuItem, MenuSection } from "../nav";
 //   |                              | name — never a hover, which a narrow corridor and a touch defeat  |
 //   | Kewajiban (3)                | a small 3 on the icon's corner                                   |
 //   | Found Stock (2)              | the same, for the waiting found requests                         |
+//   | Notifikasi (3) — 9+ past 9   | a dot on the icon's corner, the figure in its tooltip            |
 //   | the user card                | the avatar — the same menu                                       |
 //
 // ⚠ ALWAYS IN FLOW, NEVER A DRAWER (`the-desktop-shell-has-no-top-bar`). This shell mounts only at 768px and
@@ -113,15 +116,28 @@ export function Sidebar() {
     }
   }, [location.pathname, countsFound, refetchFoundWaiting]);
 
+  // THE COUNT ON NOTIFIKASI — the current team's unread (notifications-open-from-a-menu-item-and-their-page), from the
+  // shell's live feed (layouts/Layout.tsx, backlog #333): asked again every 60 s and when the window regains focus there,
+  // so the sidebar asks nothing of its own. `9+` past nine, nothing at zero; collapsed, a dot on the icon. A shell story
+  // that mounts no feed draws the item with no count.
+  const notifications = useNotificationFeed();
+  const unreadNotifications = notifications?.unread ?? 0;
+
   const countOf = (item: MenuItem) =>
     item.to === "/liability"
       ? (awaiting.data ?? 0)
       : item.to === FOUND_STOCK.to && countsFound
         ? (foundWaiting.data ?? 0)
-        : 0;
+        : item.to === NOTIFICATIONS.to
+          ? unreadNotifications
+          : 0;
   // What a collapsed item's tooltip says its count counts.
   const countTip = (item: MenuItem, count: number) =>
-    item.to === FOUND_STOCK.to ? t("foundRequest.waitingNav", { count }) : t("liability.awaitingNav", { count });
+    item.to === FOUND_STOCK.to
+      ? t("foundRequest.waitingNav", { count })
+      : item.to === NOTIFICATIONS.to
+        ? t("notification.unreadCount", { count })
+        : t("liability.awaitingNav", { count });
   // A GROUP CARRIES ITS CHILDREN'S COUNT while it is shut (`the-accounts-hold-what-moves-them`) — Kewajiban sits in the
   // accounts group now, and a count hidden in a closed drawer is a count nobody acts on.
   const countOfGroup = (group: MenuGroup) => group.children.reduce((sum, child) => sum + countOf(child), 0);
@@ -149,6 +165,10 @@ export function Sidebar() {
   const navItem = (item: MenuItem, child = false) => {
     const active = item.to === activeTo;
     const count = countOf(item);
+    // Notifikasi's figure reads `9+` past nine, and collapsed it is a DOT on the icon, not a figure
+    // (notifications-open-from-a-menu-item-and-their-page) — the other counts are the figure itself, both ways.
+    const isNotifications = item.to === NOTIFICATIONS.to;
+    const shown = isNotifications ? unreadBadge(count) : String(count);
     // Collapsed, a top-level item is its icon; a child only ever shows in a flyout, where it has room for its name.
     const iconOnly = collapsed && !child;
 
@@ -176,8 +196,11 @@ export function Sidebar() {
           {!child && (
             <Box position="relative" lineHeight="0" flexShrink={0}>
               <Icon as={item.icon} boxSize="4" />
-              {/* Collapsed, the count rides the icon's corner. */}
-              {iconOnly && count > 0 && <CornerCount count={count} active={active} testId={`nav-count-${item.to}`} />}
+              {/* Collapsed, the count rides the icon's corner — Notifikasi's as a dot. */}
+              {iconOnly && count > 0 && isNotifications && <CornerDot active={active} testId={`nav-dot-${item.to}`} />}
+              {iconOnly && count > 0 && !isNotifications && (
+                <CornerCount count={count} active={active} testId={`nav-count-${item.to}`} />
+              )}
             </Box>
           )}
           {!iconOnly && <Text flex="1">{t(item.label)}</Text>}
@@ -191,7 +214,7 @@ export function Sidebar() {
               color={active ? "brand.solid" : "brand.contrast"}
               data-testid={`nav-count-${item.to}`}
             >
-              {count}
+              {shown}
             </Badge>
           )}
         </Flex>
@@ -213,29 +236,36 @@ export function Sidebar() {
   };
 
   // A section: its small heading, then its entries. The lead section — Home — has no heading; collapsed, a heading
-  // is a thin line, which still says where one section ends and the next begins.
-  const renderSection = (section: MenuSection) => (
-    <Stack key={section.label ?? "lead"} gap="1" data-testid={`nav-section-${section.label ?? "lead"}`}>
-      {section.label &&
-        (collapsed ? (
-          <Box h="1px" bg="border" mx="2" my="2" aria-hidden />
-        ) : (
-          <Text
-            px="3"
-            pt="3"
-            pb="0.5"
-            fontSize="xs"
-            fontWeight="bold"
-            color="fg.subtle"
-            textTransform="uppercase"
-            letterSpacing="wider"
-          >
-            {t(section.label)}
-          </Text>
-        ))}
-      {section.entries.map((entry) => (isMenuGroup(entry) ? renderGroup(entry) : navItem(entry)))}
-    </Stack>
-  );
+  // is a thin line, which still says where one section ends and the next begins. A HEADLESS section that does not lead
+  // (Aplikasi, the last line) gets a small gap above it instead, open or collapsed (apps-prototype-is-accepted) — the
+  // lead keeps none.
+  const renderSection = (section: MenuSection, index: number) => {
+    const id = section.label ?? section.id ?? "lead";
+    const gapAbove = !section.label && index > 0;
+
+    return (
+      <Stack key={id} gap="1" pt={gapAbove ? "3" : undefined} data-testid={`nav-section-${id}`} data-gap-above={gapAbove ? "" : undefined}>
+        {section.label &&
+          (collapsed ? (
+            <Box h="1px" bg="border" mx="2" my="2" aria-hidden />
+          ) : (
+            <Text
+              px="3"
+              pt="3"
+              pb="0.5"
+              fontSize="xs"
+              fontWeight="bold"
+              color="fg.subtle"
+              textTransform="uppercase"
+              letterSpacing="wider"
+            >
+              {t(section.label)}
+            </Text>
+          ))}
+        {section.entries.map((entry) => (isMenuGroup(entry) ? renderGroup(entry) : navItem(entry)))}
+      </Stack>
+    );
+  };
 
   // Collapsed, a group is its icon and a dot — a CLICK opens its children beside it, by name. Its icon is tinted
   // while you are inside it, as the open sidebar tints its header.
@@ -428,13 +458,15 @@ export function Sidebar() {
         data-collapsed={collapsed ? "" : undefined}
         data-testid="sidebar"
       >
+        {/* The logo and the « — the bell left this row for the menu's Notifikasi item
+            (notifications-open-from-a-menu-item-and-their-page). Collapsed, the » sits under the mark. */}
         {collapsed ? (
           <Stack align="center" gap="2" pt="4" pb="2">
             <Logo size={28} showWordmark={false} />
             {toggle}
           </Stack>
         ) : (
-          <Flex align="center" ps="page" pe="card" pt="4" pb="3">
+          <Flex align="center" gap="1" ps="page" pe="card" pt="4" pb="3">
             <Logo size={28} />
             <Spacer />
             {toggle}
@@ -642,5 +674,26 @@ function CornerCount({ count, active, testId }: { count: number; active: boolean
     >
       {count}
     </Box>
+  );
+}
+
+/**
+ * Collapsed Notifikasi's mark — a DOT on its icon's corner, no figure (notifications-open-from-a-menu-item-and-their-page,
+ * ⚠ my spec): the phone's ☰ dot, in the rail. The tooltip says how many.
+ */
+function CornerDot({ active, testId }: { active: boolean; testId: string }) {
+  return (
+    <Box
+      position="absolute"
+      top="-1"
+      right="-1"
+      boxSize="2"
+      rounded="full"
+      bg={active ? "brand.contrast" : "brand.solid"}
+      borderWidth="1.5px"
+      borderColor={active ? "brand.solid" : "bg.subtle"}
+      aria-hidden
+      data-testid={testId}
+    />
   );
 }

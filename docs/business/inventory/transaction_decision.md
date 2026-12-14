@@ -156,6 +156,8 @@ sample ever comes back (placement Q1) · who bears it, and whether the owning te
 [placement_decision.md](./placement_decision.md#a-sample-names-the-rack-it-was-taken-from), who bears it in
 [a-sample-is-a-stock-out-at-batch-value](#a-sample-is-a-stock-out-at-batch-value).
 
+🔄 *(2026-11-19)* A sample may also leave by **parcel** — a custom shipment ([a-custom-shipment-is-a-parcel-that-is-not-an-order](../custom_shipments/context_decision.md#a-custom-shipment-is-a-parcel-that-is-not-an-order)), its racks picked by the system at create ([the-custom-shipments-prototype-is-accepted](../custom_shipments/context_decision.md#the-custom-shipments-prototype-is-accepted)). The hand-over at the warehouse with no courier stays as it is.
+
 ## a-move-has-its-own-type
 
 > Owner, in chat *(2026-10-12)*: *"3a, use `move`, and choice 1"*, choosing the first of three choices offered for
@@ -591,6 +593,10 @@ It amends [an-undo-rolls-the-transaction-back-once](#an-undo-rolls-the-transacti
 [an-accepted-restock-cannot-be-cancelled](./restock_decision.md#an-accepted-restock-cannot-be-cancelled) (*"stock is undone
 by a rollback"*).
 
+🔄 *(2026-11-19)* A **parcel** sample's take IS undone when the selling team cancels it while *Diminta*: the owner's later [a-custom-shipment-is-cancelled-only-while-requested](../custom_shipments/context_decision.md#a-custom-shipment-is-cancelled-only-while-requested) puts its units back on the racks they left. The *never rolled back* above still holds for a sample handed over at the warehouse ([a-handed-over-sample-is-final](./placement_decision.md#a-handed-over-sample-is-final)) and for a parcel once picked.
+
+✅ Built 2026-11-19 (backlog #88 P3) — the 🔄 above: a parcel sample's take is undone by its own `RollbackParcelSample`, reached only through a custom shipment that is still Diminta (a picked one, a reship, or a parcel pointing at another take are refused); `RollbackTake`'s guard is untouched and still refuses every `sample`, so a sample handed over at the warehouse stays final. Test `TestRollbackParcelSample_OnlyARequestedParcelsSample`.
+
 ## revaluation-and-opname-are-transaction-types
 
 > Owner, in chat (2026-10-16): *"yes, i added it"* — answering [transaction_clarify Q5](./transaction_clarify.md#question),
@@ -648,6 +654,10 @@ flowchart LR
 | every other type | empty |
 | `description` | the staff's note, as for every transaction |
 | ⚠ not written yet | the column is yours to add to [transaction.md](./transaction.md) |
+
+✅ Built 2026-11-20 — read back on the histories (backlog #108; [inventory/placement.md](../../acceptances/inventory/placement.md) given 17 *sample in the rack's history with who received it*): a sample row of the rack's history — and of the product's and the batch's — carries `StockMovement.recipient` from its transaction, every other row none, the note still apart; the rack page's Riwayat says *diberikan kepada Pak Budi* on the row's own line, on a phone too (`TestRackHistory_ASampleRowNamesWhoReceivedIt`; stories `RackDetail / History` *A sample names who received it* (+ phone), `RackDetail / Sample` *Record sample*). The owning team's own history (`OwnerStockHistory`) does not carry it yet.
+
+✅ Built 2026-11-21 — on the owning team's own history too (backlog #111): `OwnerStockHistory`'s sample row carries `OwnerMovement.recipient` from its transaction through the same lookup, read on the page's rows only, every other row none, the note still apart; the product's Riwayat Stok says *diberikan kepada Pak Budi* on the row's own line, on a phone too (`TestOwnerStockHistory_ASampleRowNamesWhoReceivedIt`; stories `ProductDetail / Warehouse` *A sample names who received it* (+ phone)). Another team reading the product's history ([DiscoverStockHistory](../../services/inventory_service/rpc.md)) gets no recipient.
 
 ## problem-and-found-replace-opname
 

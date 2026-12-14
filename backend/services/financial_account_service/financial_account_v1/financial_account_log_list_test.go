@@ -8,7 +8,9 @@ import (
 
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	financial_accountv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
+	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
+	m "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_service_models"
 	financial_account_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
 )
 
@@ -141,5 +143,70 @@ func TestFinancialAccountLogList_ReadsTheOverrideStamp(t *testing.T) {
 
 	if len(rows) != 3 || overrides != 1 {
 		t.Fatalf("%d rows with %d overrides, want 3 (opening, Root's capital, the owner's) with 1", len(rows), overrides)
+	}
+}
+
+// a-statement-row-says-how-it-came-where-from-and-who: the statement says how a WITHDRAWAL came — here one synced from
+// the Chrome extension, beside the person who synced it — and every other row (a transfer, the opening) carries no
+// source: those read by their type. A word settlement's enum no longer has reads as no source, never an error.
+func TestFinancialAccountLogList_AWithdrawalSaysHowItCame(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	ops := mustCreate(t, svc, bca(teamA, "BCA Ops", "8888000041", 1_000))
+	gaji := mustCreate(t, svc, bca(teamA, "BCA Gaji", "8888000042", 0))
+	mustTransfer(t, svc, teamA, ops.GetId(), gaji.GetId(), 400, day(3))
+
+	if _, err := shopSet(svc, teamA, 501, ops.GetId()); err != nil {
+		t.Fatalf("shop set: %v", err)
+	}
+
+	synced := settlementEvent("evt-ll-synced", teamA, 501, settlementv1.SettlementType_SETTLEMENT_TYPE_WITHDRAWAL, -2_000, day(2))
+	synced.GetSettlementLogPosted().SourceType = settlementv1.SourceType_SOURCE_TYPE_EXTENSION
+
+	err := svc.WithdrawalHandler()(context.Background(), synced)
+	if err != nil {
+		t.Fatalf("synced withdrawal: %v", err)
+	}
+
+	rows, err := statement(t, svc, teamA, &financial_accountv1.FinancialAccountLogListFilter{AccountId: ops.GetId()})
+	if err != nil {
+		t.Fatalf("statement: %v", err)
+	}
+
+	if len(rows) != 3 {
+		t.Fatalf("%d rows, want the opening, the transfer and the withdrawal", len(rows))
+	}
+
+	for _, row := range rows {
+		want := settlementv1.SourceType_SOURCE_TYPE_UNSPECIFIED
+		if row.GetChangeType() == financial_accountv1.FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_WITHDRAWAL {
+			want = settlementv1.SourceType_SOURCE_TYPE_EXTENSION
+			if row.GetActorId() != ani {
+				t.Errorf("the synced withdrawal names %d, want the person who synced it %d", row.GetActorId(), ani)
+			}
+		}
+
+		if row.GetSettlementSource() != want {
+			t.Errorf("%v row reads source %v, want %v", row.GetChangeType(), row.GetSettlementSource(), want)
+		}
+	}
+
+	// A word the enum no longer has — read as no source.
+	err = db.Model(&m.FinancialAccountLog{}).
+		Where("account_id = ? AND change_type = ?", ops.GetId(), m.ChangeWithdrawal).
+		Update("settlement_source", "an_app_since_removed").
+		Error
+	if err != nil {
+		t.Fatalf("rewrite the source: %v", err)
+	}
+
+	rows, err = statement(t, svc, teamA, &financial_accountv1.FinancialAccountLogListFilter{AccountId: ops.GetId()})
+	if err != nil {
+		t.Fatalf("statement again: %v", err)
+	}
+
+	if got := rows[0].GetSettlementSource(); got != settlementv1.SourceType_SOURCE_TYPE_UNSPECIFIED {
+		t.Errorf("an unknown word reads %v, want UNSPECIFIED", got)
 	}
 }

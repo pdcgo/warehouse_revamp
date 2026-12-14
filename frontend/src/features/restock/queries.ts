@@ -1,12 +1,21 @@
+import { ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { restockClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import { useInvalidateStock } from "../inventory/queries";
-import { fetchActors, peopleFor, useActors, WHO_FILTER_SIZE } from "../users/queries";
-import type { RestockActorRole } from "../../gen/warehouse/inventory/v1/restock_request_pb";
-import { RestockDateField, RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { fetchActors, useActors, WHO_FILTER_SIZE } from "../users/queries";
+import type { RestockActorRole, RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import {
+  RestockDateField,
+  RestockReference,
+  RestockReferenceInUseSchema,
+  RestockRequestStatus,
+} from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { firstOfMonthBack, jakartaDayEndUnix, jakartaDayStartUnix, jakartaToday } from "../../lib/jakartaDay";
 import { useDebounced } from "../../lib/useDebounced";
+import { RestockSettledFilter } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import { restocksFromList, restockListRowData } from "./adapt";
+import { restockSummaryOf } from "./sellingStat";
 
 // The restock screens' reads (#176).
 //
@@ -28,16 +37,27 @@ export interface RestockListArgs {
    * nobody, so this and the Pending tab together correctly return nothing.
    */
   acceptedByUserId?: bigint;
-  /** Which of a restock's three dates the range is about; UNSPECIFIED reads as created. */
+  /** 0 = any courier. Which shipment channel brought it — a restock naming none is read only under any. */
+  shipmentId?: bigint;
+  /** Which of a restock's dates the range is about; UNSPECIFIED reads as created. */
   dateField?: RestockDateField;
   /** Unix seconds; 0 = open at that end. */
   fromUnix?: bigint;
   toUnix?: bigint;
   /** Free text over number / tracking / order ref / SKU / product name. */
   q?: string;
+  /** Empty = any tag. A restock is in when it carries ANY of these (#87, the-restock-tags-prototype-is-accepted). */
+  tagIds?: bigint[];
+  /**
+   * By the settled mark (backlog #101) — UNSPECIFIED = either. The seller's Hilang tab sends UNSETTLED with LOST: a
+   * settled lost restock leaves the tab and stays under Semua (the-restock-resolutions-prototype-is-accepted).
+   */
+  settled?: RestockSettledFilter;
   page: number;
   pageSize: number;
 }
+
+const NO_TAGS: bigint[] = [];
 
 export function useRestockRequests(args: RestockListArgs) {
   const {
@@ -47,10 +67,13 @@ export function useRestockRequests(args: RestockListArgs) {
     requestingTeamId = 0n,
     createdByUserId = 0n,
     acceptedByUserId = 0n,
+    shipmentId = 0n,
     dateField = RestockDateField.UNSPECIFIED,
     fromUnix = 0n,
     toUnix = 0n,
     q = "",
+    tagIds = NO_TAGS,
+    settled = RestockSettledFilter.UNSPECIFIED,
     page,
     pageSize,
   } = args;
@@ -65,10 +88,13 @@ export function useRestockRequests(args: RestockListArgs) {
       requestingTeamId: requestingTeamId.toString(),
       createdByUserId: createdByUserId.toString(),
       acceptedByUserId: acceptedByUserId.toString(),
+      shipmentId: shipmentId.toString(),
       dateField,
       fromUnix: fromUnix.toString(),
       toUnix: toUnix.toString(),
       q,
+      tagIds: tagIds.map(String),
+      settled,
       page,
       pageSize,
     }),
@@ -83,26 +109,23 @@ export function useRestockRequests(args: RestockListArgs) {
           requestingTeamId,
           createdByUserId,
           acceptedByUserId,
+          shipmentId,
           dateField,
           fromUnix,
           toUnix,
           q,
+          tagIds,
+          settled,
         },
         dataRequest: restockListRowData(),
         page: { page, limit: pageSize },
       });
 
-      const requests = restocksFromList(res.items, res.ids);
-
-      // WHO RAISED IT, WHO SIGNED FOR THE BOX AND WHO ACCEPTED IT, resolved in the same query rather than by each row —
-      // one call for the whole page. Every column comes from the same map: the same person often does two.
-      const actors = await fetchActors(
-        requests.flatMap((r) => [r.createdByUserId, r.arrivedByUserId, r.acceptedByUserId]),
-      );
-
+      // WHO RAISED IT, WHO SIGNED FOR THE BOX AND WHO ACCEPTED IT are named by the PAGE, in its one read of every person
+      // it shows — the rows' and its who filters' (useScreenPeople, #133): one call for the whole page, every column from
+      // the same map. A read of the rows' people here was the page's second UserByIDs.
       return {
-        requests,
-        actors,
+        requests: restocksFromList(res.items, res.ids),
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
       };
     },
@@ -139,8 +162,10 @@ const normalised = (ref: string) => ref.trim().toLowerCase();
 // restock being edited is not its own duplicate. Every other status holds it: an accepted box cannot arrive twice, and
 // a lost one may still turn up.
 //
-// ⚠ THIS TEAM'S RESTOCKS ONLY — the list a selling team may read. A resi on another team's restock is not caught, and
-// nothing on the server refuses a repeated one: the form's two pending marks say so (`restock-form/pending.ts`).
+// ⚠ THIS TEAM'S RESTOCKS ONLY — the list a selling team may read, and the rule as decided. The SERVER refuses the same
+// (a save's AlreadyExists, `refusalsOf` below), so a check this read was too early to see still stops the save. A resi
+// on ANOTHER team's restock is a warning, never a stop (the decision's 🔄 2026-12-09, owner B) — asked of its own read,
+// useRestockReceiptHeldByOtherTeam below.
 //
 // Keyed on the value, so each one typed is its own question — never `listQuery`, which would show the answer about the
 // previous value while asking about this one.
@@ -188,29 +213,128 @@ export function useRestockRefInUse(args: {
   return query.data ? { state: "taken", ...query.data } : { state: "free" };
 }
 
-// WHO A RESTOCK LIST'S "WHO" FILTER OFFERS (a-who-filter-lists-the-people-on-its-rows): everyone who raised — or
-// accepted — a restock this team may list, the latest first, named with one UserByIDs. Never a team's member list:
-// the people who counted a selling team's deliveries work at the warehouse, whose members it cannot read. Anyone who
-// may read the list may ask (whoever-reads-a-list-may-filter-it), Staff and Customer Service included.
+/** The server's refusal of one reference: the value the save sent (normalised) and the restock holding it. */
+export interface RefRefusal {
+  value: string;
+  id: bigint;
+  status: RestockRequestStatus;
+}
+
+export type RefRefusals = Partial<Record<RestockRef, RefRefusal>>;
+
+// THE SERVER'S HALF OF THE CHECK (a-reference-in-use-stops-the-restock-form). The list is asked before the save, so a
+// restock saved with the same resi or Order ID in between — another tab, the person beside you — passes the screen's
+// check. The server refuses it (inventory 00048's unique indexes) as AlreadyExists carrying a `RestockReferenceInUse`
+// detail: each reference held and its holder. Read here against the values the save SENT, so the refusal sticks to that
+// value and lets go the moment the field changes. `{}` for any other error.
+export function refusalsOf(err: unknown, sent: { receipt: string; invoiceRef: string }): RefRefusals {
+  const [inUse] = ConnectError.from(err).findDetails(RestockReferenceInUseSchema);
+  if (!inUse) return {};
+
+  const out: RefRefusals = {};
+
+  for (const held of inUse.held) {
+    const ref: RestockRef | undefined =
+      held.reference === RestockReference.RECEIPT
+        ? "receipt"
+        : held.reference === RestockReference.INVOICE_REF
+          ? "invoiceRef"
+          : undefined;
+    if (!ref) continue;
+
+    out[ref] = { value: normalised(sent[ref]), id: held.holderId, status: held.holderStatus };
+  }
+
+  return out;
+}
+
+/**
+ * The check as the form shows it: the server's refusal of THIS value wins over the screen's own answer, which may have
+ * been asked before the holder was saved. Any other value is the screen's question again.
+ */
+export function withRefusal(check: RefCheck, refusal: RefRefusal | undefined, value: string): RefCheck {
+  if (refusal && check.state !== "idle" && normalised(value) === refusal.value) {
+    return { state: "taken", id: refusal.id, status: refusal.status };
+  }
+
+  return check;
+}
+
+/**
+ * What the form knows about ANOTHER team's restock holding the resi:
+ *
+ *   idle      nothing typed, or the field is closed
+ *   checking  typed, and the answer is not in yet
+ *   free      no other team's restock holds it
+ *   held      another team's restock holds it — which one, the server never says
+ *   failed    the read failed — nothing is said, and nothing was held back on it anyway
+ */
+export type OtherTeamCheck = { state: "idle" | "checking" | "free" | "held" | "failed" };
+
+// IS THIS RESI ON ANOTHER TEAM'S RESTOCK? (a-reference-in-use-stops-the-restock-form, its 🔄 2026-12-09, owner B: *warn
+// but allow*). A selling team cannot list another team's restocks, so the list's search above never sees them; the
+// server answers this one question — `RestockReceiptHeldByOtherTeam`, yes or no, never the team, the restock or its
+// status — under 00048's match: letter case and the spaces around it aside, a cancelled restock holding nothing.
 //
-// `referenceQuery`: it LABELS a picker, and is re-read whenever one mounts.
-export function useRestockPeople(args: { teamId: bigint | undefined; role: RestockActorRole }) {
+// A WARNING, NOT A CHECK: the answer holds nothing back — not while it is asked, not when it is yes. The form says it
+// under the field and the save goes through (this team's own restocks stay the danger above, and the server's refusal).
+// The resi only: the Order ID stays per team.
+//
+// Asked like useRestockRefInUse — once the typing pauses (400 ms), keyed on the value, only while the parcel is open.
+export function useRestockReceiptHeldByOtherTeam(args: {
+  teamId: bigint | undefined;
+  value: string;
+  /** False while the field is closed — an arrived restock's resi is not asked about again. */
+  enabled: boolean;
+}): OtherTeamCheck {
+  const { teamId, value, enabled } = args;
+  const typed = normalised(value);
+  const asked = useDebounced(typed, 400);
+  const on = enabled && teamId !== undefined && asked !== "";
+
+  const query = useQuery({
+    queryKey: key.restock(teamId, { heldByOtherTeam: "receipt", value: asked }),
+    enabled: on,
+    queryFn: async () => (await restockClient.restockReceiptHeldByOtherTeam({ teamId: teamId!, receipt: asked })).held,
+  });
+
+  if (!enabled || teamId === undefined || typed === "") return { state: "idle" };
+  if (asked !== typed || query.isPending) return { state: "checking" };
+  if (query.isError) return { state: "failed" };
+
+  return { state: query.data ? "held" : "free" };
+}
+
+// WHO A RESTOCK LIST'S "WHO" FILTER OFFERS (a-who-filter-lists-the-people-on-its-rows): everyone who raised — or
+// accepted — a restock this team may list, the latest first. Never a team's member list: the people who counted a
+// selling team's deliveries work at the warehouse, whose members it cannot read. Anyone who may read the list may ask
+// (whoever-reads-a-list-may-filter-it), Staff and Customer Service included.
+//
+// Their IDS (#133): the list names them in its ONE read of the screen's people together with its rows' (useScreenPeople,
+// useNamedPeople) — a UserByIDs of their own here was a second one a load, a third on the selling list's two filters.
+//
+// `referenceQuery`: it feeds a picker, and is re-read whenever one mounts.
+export function useRestockPeopleIds(args: { teamId: bigint | undefined; role: RestockActorRole }) {
   const { teamId, role } = args;
 
   return useQuery({
     queryKey: key.restock(teamId, { people: role }),
     ...referenceQuery,
     enabled: teamId !== undefined,
-    queryFn: async () => {
-      const res = await restockClient.restockActorList({
-        teamId: teamId!,
-        filter: { role },
-        page: { page: 1, limit: WHO_FILTER_SIZE },
-      });
-
-      return peopleFor(res.ids);
-    },
+    queryFn: async () =>
+      (
+        await restockClient.restockActorList({
+          teamId: teamId!,
+          filter: { role },
+          page: { page: 1, limit: WHO_FILTER_SIZE },
+        })
+      ).ids,
   });
+}
+
+/** Every person a page of restocks names: who raised each, who signed for its box, who accepted it. */
+export function restockRowPeople(requests: readonly RestockRequest[]): bigint[] {
+  return requests.flatMap((r) => [r.createdByUserId, r.arrivedByUserId, r.acceptedByUserId]);
 }
 
 // THE INBOUND HEADLINE (owner) — the warehouse side's in-flight figures (the selling list's were OwnerStockStat): what is
@@ -251,28 +375,101 @@ export function useRestockInbound(args: { teamId: bigint | undefined; requesting
   });
 }
 
-// The printable labels for a fulfilled restock (#207), scoped to the accepting warehouse. Its own
-// key params so it caches independently of the request detail — a different question about the same
-// receipt. Only enabled once we have a warehouse team and a real request id.
+// THE COD THE WAREHOUSE PAID THIS MONTH (owner: *"gudang tidak perlu tahu nilai restok, tapi nilai cod yang mereka
+// bayarkan mungkin lebih baik"*, the-warehouse-sees-the-cod-it-paid) — the courier's charge it handed over at the door on
+// the restocks it ACCEPTED this month, and how many carried one: its own money, owed back by the selling teams, never the
+// restock's value. "This month" is the JAKARTA month (the-system-runs-on-jakarta-time): 00:00 WIB on the 1st through
+// 23:59:59 WIB today, both ends in, as the server reads its window.
 //
-// The OPTIONS are exported as well as the hook, so a page reading several restocks at once (Cetak Label over many,
-// labels-print-several-restocks) asks `useQueries` the very same question — one cache entry per restock, shared with
-// the single reads.
-export function restockLabelsQuery(teamId: bigint | undefined, requestId: bigint) {
-  return {
-    queryKey: key.restock(teamId, { labels: requestId.toString() }),
-    enabled: teamId !== undefined && requestId > 0n,
+// Over every restock it accepted this month — not the FROM lens, which restates the QUEUE's question (useRestockInbound),
+// nor a tab or a search: this card is money already paid, not the queue.
+export function useRestockCodPaid(args: { teamId: bigint | undefined }) {
+  const { teamId } = args;
+  const today = jakartaToday();
+  const firstOfMonth = firstOfMonthBack(today, 0);
+
+  return useQuery({
+    queryKey: key.restock(teamId, { codPaid: firstOfMonth, through: today }),
+    enabled: teamId !== undefined,
     queryFn: async () => {
-      const res = await restockClient.restockRequestLabels({ teamId: teamId!, requestId });
+      const res = await restockClient.restockCodPaidStat({
+        teamId: teamId!,
+        fromUnix: jakartaDayStartUnix(firstOfMonth),
+        toUnix: jakartaDayEndUnix(today),
+      });
 
-      return res;
+      return { restocks: Number(res.restockCount), amount: res.amount };
     },
-  };
+  });
 }
 
-export function useRestockLabels(args: { teamId: bigint | undefined; requestId: bigint }) {
-  return useQuery(restockLabelsQuery(args.teamId, args.requestId));
+/** The list's filters the statistics follow — everything the list sends but its status, its page and its page size. */
+export type RestockStatArgs = Omit<RestockListArgs, "status" | "requestingTeamId" | "page" | "pageSize"> & {
+  /** False holds the read — the selling list asks only while its statistics are open. */
+  enabled: boolean;
+};
+
+// THE SELLING RESTOCK LIST'S STATISTICS (the-restock-statistics-count-transactions-under-the-tabs) — the cards under its
+// tabs and Rincian's value per paying account, read ONLY while the statistics are open, then following every filter
+// the list follows (the-statistics-are-shut-and-read-when-opened). The server reads them through the list's own
+// predicate, so a card and the rows under it cannot disagree about which restocks a filter means.
+//
+// The TAB is not in the key: the census answers every status at once, and a tab only picks which pile is drawn — so
+// changing it reads nothing. A filter change refines the same question, so the previous figures stay up while it
+// re-reads (`listQuery`).
+export function useRestockSellingStat(args: RestockStatArgs) {
+  const {
+    teamId,
+    warehouseId = 0n,
+    createdByUserId = 0n,
+    acceptedByUserId = 0n,
+    shipmentId = 0n,
+    dateField = RestockDateField.UNSPECIFIED,
+    fromUnix = 0n,
+    toUnix = 0n,
+    q = "",
+    tagIds = NO_TAGS,
+    enabled,
+  } = args;
+
+  return useQuery({
+    queryKey: key.restock(teamId, {
+      sellingStat: true,
+      warehouseId: warehouseId.toString(),
+      createdByUserId: createdByUserId.toString(),
+      acceptedByUserId: acceptedByUserId.toString(),
+      shipmentId: shipmentId.toString(),
+      dateField,
+      fromUnix: fromUnix.toString(),
+      toUnix: toUnix.toString(),
+      q,
+      tagIds: tagIds.map(String),
+    }),
+    ...listQuery,
+    enabled: enabled && teamId !== undefined,
+    queryFn: async () => {
+      const res = await restockClient.restockSellingStat({
+        teamId: teamId!,
+        filter: {
+          warehouseId,
+          createdByUserId,
+          acceptedByUserId,
+          shipmentId,
+          dateField,
+          fromUnix,
+          toUnix,
+          q,
+          tagIds,
+        },
+      });
+
+      return restockSummaryOf(res);
+    },
+  });
 }
+
+// Cetak Label's labels are read for every restock on the print in one call, by RestockRequestByIds — its query lives with
+// the page (pages/restock-labels/labelSets.ts, the-labels-mark-their-one-by-one-read).
 
 export function restockRequestQuery(teamId: bigint | undefined, requestId: bigint) {
   return {
@@ -288,6 +485,47 @@ export function restockRequestQuery(teamId: bigint | undefined, requestId: bigin
 
 export function useRestockRequest(args: { teamId: bigint | undefined; requestId: bigint }) {
   return useQuery(restockRequestQuery(args.teamId, args.requestId));
+}
+
+/** The door's photos, as the detail pages draw them: the slip's link ("" = none) and each photographed line's, by product. */
+export interface RestockDoorPhotoLinks {
+  slip: string;
+  broken: ReadonlyMap<string, string>;
+}
+
+const NO_DOOR_PHOTOS: RestockDoorPhotoLinks = { slip: "", broken: new Map() };
+
+/** Whether the restock kept any photo at the door — its slip, or a broken row's photo. */
+export function hasDoorPhotos(request: RestockRequest | null | undefined): boolean {
+  if (!request) return false;
+  if (request.warehouseAdditionalCostFile !== "") return true;
+
+  return request.items.some((item) => item.problems.some((p) => p.photoFile !== ""));
+}
+
+// THE PHOTOS TAKEN AT THE DOOR, READ BACK on both detail pages (the-detail-pages-show-the-broken-photo,
+// the-detail-pages-show-the-slip-and-the-broken-rack): ONE read for the whole restock — the slip and every photographed
+// line — signed links from RestockDoorPhotos, which checks the reader is the restock's selling team or its warehouse.
+// Asked only when the restock kept a photo, so a restock without one makes no call. The links are short-lived and never
+// stored: the page reads them fresh, as everything (HARD RULE 10).
+export function useRestockDoorPhotos(args: { teamId: bigint | undefined; request: RestockRequest | null | undefined }) {
+  const { teamId, request } = args;
+  const requestId = request?.id ?? 0n;
+
+  const query = useQuery({
+    queryKey: key.restock(teamId, { doorPhotos: requestId.toString() }),
+    enabled: teamId !== undefined && requestId > 0n && hasDoorPhotos(request),
+    queryFn: async (): Promise<RestockDoorPhotoLinks> => {
+      const res = await restockClient.restockDoorPhotos({ teamId: teamId!, requestId });
+
+      return {
+        slip: res.courierSlipUrl,
+        broken: new Map(res.broken.map((b) => [b.productId.toString(), b.url])),
+      };
+    },
+  });
+
+  return query.data ?? NO_DOOR_PHOTOS;
 }
 
 // How many of each printable status the picker offers before anything is typed.
@@ -341,6 +579,56 @@ export function useRestockActors(userIds: bigint[]) {
   return useActors(userIds);
 }
 
+// A RESTOCK'S NOTES, ONE TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes, the last
+// added on top, a page at a time (RestockRequestNoteList: Detail's policy, so whoever reads the restock reads them). Read
+// only where the timeline is drawn — the restock pages' Catatan section, the list's ⋯ Catatan popup once opened, Terima's
+// summary — never with the restock itself, so the page draws the moment the restock arrives.
+// FIVE A PAGE (owner: "make note limit 5", 2026-12-02): past five the pager shows; five or fewer, none.
+export const RESTOCK_NOTES_PAGE = 5;
+
+// THE NOTES' WRITERS, BY NAME — a name lookup, read to label a note (HARD RULE 10's one buy-out, `referenceQuery`), keyed
+// exactly as the shared actor lookup (useActors / useRestockActors) so the page's own lookup of the same people answers
+// it: the notes arrive AFTER the restock, and the Riwayat (or Terima's *Orang*) has by then asked for the raiser already —
+// on the plain default this lookup would ask UserByIDs for the same people a second time (the speed audit's duplicate).
+// ⚠ Keep the key in step with useActors' (features/users/queries.ts) — a drift costs that one request again, pinned by
+// the story that counts the restock page's UserByIDs (RestockSellingDetail/Notes, *One lookup of the people*).
+export function useNoteWriters(userIds: bigint[]) {
+  const wanted = [...new Set(userIds.filter((id) => id > 0n))].sort();
+
+  return useQuery({
+    queryKey: key.users(undefined, { actors: wanted.join(",") }),
+    ...referenceQuery,
+    enabled: wanted.length > 0,
+    queryFn: () => fetchActors(wanted),
+  });
+}
+
+/** The restock's notes, every page — what an added note makes stale. */
+export function restockNotesKey(teamId: bigint | undefined, requestId: bigint) {
+  return key.restock(teamId, { notes: requestId.toString() });
+}
+
+export function useRestockNotes(args: { teamId: bigint | undefined; requestId: bigint; page: number }) {
+  const { teamId, requestId, page } = args;
+
+  return useQuery({
+    queryKey: key.restock(teamId, { notes: requestId.toString(), page }),
+    // A page turn refines the same question (HARD RULE 10): the page before stays on screen under the overlay. A new
+    // restock is a new subject — the timeline is keyed by it, so it starts fresh.
+    ...listQuery,
+    enabled: teamId !== undefined && requestId > 0n,
+    queryFn: async () => {
+      const res = await restockClient.restockRequestNoteList({
+        teamId: teamId!,
+        requestId,
+        page: { page, limit: RESTOCK_NOTES_PAGE },
+      });
+
+      return { notes: res.notes, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+    },
+  });
+}
+
 // A restock's lifecycle is the reason this is broad.
 //
 // Cancelling moves a row between tabs. Accepting moves it AND changes stock. Editing changes the
@@ -385,6 +673,20 @@ export function useSaveRestockRequest() {
   });
 }
 
+// ADDING A NOTE TO THE RESTOCK'S TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — RestockRequestNoteAdd
+// writes ONE row of `restock_notes`, its side from the team the call is scoped to, in any status, and nothing else: no
+// line, no stock, no money and no trail row. So it makes stale exactly the restock's notes — every page of them, re-read,
+// never patched by hand — and nothing of the restock itself. (The old note sets, RestockRequestNoteSet and
+// RestockRequestWarehouseNoteSet, are gone since backlog #218: the timeline is a restock's only notes.)
+export function useAddRestockNote() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; requestId: bigint; note: string }) => restockClient.restockRequestNoteAdd(vars),
+    onSuccess: (_res, vars) => client.invalidateQueries({ queryKey: restockNotesKey(vars.teamId, vars.requestId) }),
+  });
+}
+
 export function useCancelRestockRequest() {
   const invalidate = useInvalidateRestock();
 
@@ -416,6 +718,20 @@ export function useArriveRestockRequest() {
     mutationFn: (vars: Parameters<typeof restockClient.restockRequestArrive>[0]) =>
       restockClient.restockRequestArrive(vars),
     onSuccess: () => invalidate(),
+  });
+}
+
+// KOREKSI JUMLAH TERIMA — the receiving warehouse corrects an accepted restock's received count
+// (the-warehouse-corrects-a-wrong-stock-in-alone): units leave or enter the line's batch and a rack, so it fans out as the
+// accept does (stock, racks, the batch's history). A refused one re-reads too — a stale form's line was changed by
+// someone else, and the page behind the form should show what it is now.
+export function useCorrectRestockReceivedCount() {
+  const invalidateStock = useInvalidateStock();
+
+  return useMutation({
+    mutationFn: (vars: Parameters<typeof restockClient.restockReceivedCountCorrect>[0]) =>
+      restockClient.restockReceivedCountCorrect(vars),
+    onSettled: () => invalidateStock(),
   });
 }
 

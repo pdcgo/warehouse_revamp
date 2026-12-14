@@ -2,16 +2,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { restockFixture } from "../../../../.storybook/restockFixtures";
+import { raiseTwinRestockForStory, restockWire } from "../../../../.storybook/restockStub";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
-import { ACCEPTED, ARRIVED, EditOngoing, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit";
+import { ACCEPTED, ARRIVED, EditArrived, EditOngoing, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit";
 
 // RESTOCK FORM — payment and parcel — its typed fields, and a resi or an Order ID already on another restock
-// (a-reference-in-use-stops-the-restock-form).
+// (a-reference-in-use-stops-the-restock-form): this team's in danger, another team's resi in warning.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockForm/Payment",
+  title: "Pages/Selling/Inventories/Restock/Form/Payment",
   ...FORM_META,
 } satisfies Meta;
 
@@ -24,19 +25,20 @@ async function retype(el: HTMLElement, text: string) {
   await userEvent.type(el, text, { delay: 20 });
 }
 
-// ONLY THE REFERENCE CHECKS ARE MARKED: every field is stored (00024, restock stage 1–3) and carries no mark; the two
-// checks see this team's restocks only, and nothing behind them refuses (a-reference-in-use-stops-the-restock-form). A
-// third mark is a field that stopped being kept — this fails the day one comes back.
-export const OnlyTheReferenceChecksAreMarked: Story = {
-  name: "Only the checks marked",
+// NOTHING IS LEFT UNBUILT on the form: every field is stored (00024, restock stage 1–3), the Order ID check is whole
+// (the server refuses a repeat too, inventory 00048), and the resi's last gap — another team's restock holding it — is a
+// warning now (a-reference-in-use-stops-the-restock-form, its 🔄 2026-12-09). So no mark and no summary strip: a mark
+// coming back is a field that stopped being kept — this fails the day one does.
+export const NothingIsMarkedAnyMore: Story = {
+  name: "Nothing unbuilt",
   render: () => <EditOngoing />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-edit-page");
 
-    await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
-    await expect(canvas.getByTestId("not-implemented-invoiceRefCheck")).toHaveTextContent("1");
-    await expect(canvas.getByTestId("not-implemented-receiptCheck")).toHaveTextContent("2");
-    await expect(canvas.queryAllByTestId(/^not-implemented-(?!summary$|toggle$)/)).toHaveLength(2);
+    await canvas.findByTestId("restock-receipt");
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
+    await expect(canvas.queryByTestId("not-implemented-receiptCheck")).toBeNull();
+    await expect(canvas.queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
   },
 };
 
@@ -111,21 +113,182 @@ export const ACancelledRestockHoldsNothing: Story = {
   },
 };
 
-// THE GAP THE MARK NAMES: 506 is Toko Kenanga's (team 13), and a selling team cannot list another team's restocks — so
-// its resi passes here. The day the server checks every team, this story fails and the mark comes off.
-export const AnotherTeamsResiIsNotCaughtYet: Story = {
-  name: "Another team's resi",
+// THE SERVER'S REFUSAL IS THE SAME DANGER: the form asked the list while the resi and the Order ID were free, then
+// another restock of the team was saved with both — the twin save the screen's check cannot see. Simpan goes out, the
+// server refuses it (AlreadyExists, naming the holder), and both fields turn to danger with the twin's number and status,
+// exactly as when the check finds a holder itself; the form stays, nothing is saved, and the line by Simpan names the
+// first of them. A value nobody holds frees its field again — the other stays in danger until it changes too.
+export const TheServersRefusalIsDangerToo: Story = {
+  name: "Server refuses a reference in use",
+  render: () => <EditOngoing />,
+  beforeEach: ongoingFromOneSupplier,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    const button = canvas.getByTestId("submit-restock");
+    const receipt = canvas.getByTestId("restock-receipt");
+    const orderId = canvas.getByTestId("restock-invoice-ref");
+
+    await retype(receipt, "JNE7000000099");
+    await retype(orderId, "INV/2026/11/7777");
+    await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
+    await expect(canvas.queryByTestId("restock-receipt-check-taken")).toBeNull();
+
+    // The twin lands between the check and the save — in another case, with spaces: still the same parcel.
+    const twin = raiseTwinRestockForStory(12n, { receipt: " jne7000000099 ", invoiceRefId: "inv/2026/11/7777" });
+    await userEvent.click(button);
+
+    const takenResi = await canvas.findByTestId("restock-receipt-check-taken", {}, { timeout: 4000 });
+    await expect(takenResi).toHaveTextContent(`#${twin}`);
+    await expect(within(takenResi).getByTestId(`restock-status-${RestockRequestStatus.ONGOING}`)).toBeVisible();
+    const takenOrderId = canvas.getByTestId("restock-invoice-ref-check-taken");
+    await expect(takenOrderId).toHaveTextContent(`#${twin}`);
+    await expect(receipt).toHaveAttribute("aria-invalid", "true");
+    await expect(orderId).toHaveAttribute("aria-invalid", "true");
+    // The line by Simpan names the first thing missing — the Order ID comes before the resi.
+    await expect(canvas.getByTestId("restock-form-missing-invoiceRefTaken")).toBeVisible();
+    await expect(button).toBeDisabled();
+    // The field says it — no second, raw message under the form, and the form did not leave.
+    await expect(canvas.queryByTestId("restock-create-error")).toBeNull();
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+
+    await retype(orderId, "INV/2026/11/7778");
+    await waitFor(() => expect(canvas.queryByTestId("restock-invoice-ref-check-taken")).toBeNull(), { timeout: 4000 });
+    await expect(canvas.getByTestId("restock-receipt-check-taken")).toHaveTextContent(`#${twin}`);
+    // Once the new Order ID is checked free, the resi is the first thing missing.
+    await waitFor(() => expect(canvas.getByTestId("restock-form-missing-receiptTaken")).toBeVisible(), { timeout: 4000 });
+    await expect(button).toBeDisabled();
+  },
+};
+
+// ANOTHER TEAM'S RESI IS A WARNING, AND SAVING STILL WORKS (a-reference-in-use-stops-the-restock-form, its 🔄
+// 2026-12-09 — owner *"B"*: warn but allow). 506 is Toko Kenanga's (team 13), on its way: its resi typed into 501, in lower
+// case, shows under the field in warning — *This resi is already used by another team* — naming neither the team nor
+// its restock. The field is not in danger, nothing is missing by Simpan, and the save goes through with that resi.
+export const AnotherTeamsResiWarnsAndSaves: Story = {
+  name: "Another team's resi · warns, saves",
+  render: () => <EditOngoing />,
+  beforeEach: ongoingFromOneSupplier,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    const button = canvas.getByTestId("submit-restock");
+    const receipt = canvas.getByTestId("restock-receipt");
+    const theirs = restockFixture(506n);
+
+    await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
+
+    await retype(receipt, theirs.receipt.toLowerCase());
+    const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
+    await expect(warning).toHaveTextContent("This resi is already used by another team");
+    // Neither the team nor its restock is named.
+    await expect(warning).not.toHaveTextContent(`#${theirs.id}`);
+    await expect(warning).not.toHaveTextContent(/Kenanga/);
+    // A warning, not a danger: the field is not invalid, and nothing holds Simpan back.
+    await expect(canvas.queryByTestId("restock-receipt-check-taken")).toBeNull();
+    await expect(receipt).not.toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
+    await expect(button).toBeEnabled();
+
+    await userEvent.click(button);
+    // Saved: the form leaves (back where it came from), and the restock carries the resi.
+    await waitFor(() => expect(canvas.queryByTestId("restock-edit-page")).toBeNull(), { timeout: 4000 });
+    await expect(restockWire(ONGOING.id).receipt).toBe(theirs.receipt.toLowerCase());
+  },
+};
+
+// A resi no other team holds shows no warning — 501's own, and one nobody has. The line comes and goes with the value.
+export const NoWarningWhileNoOtherTeamHoldsIt: Story = {
+  name: "Another team's resi · gone when changed",
+  render: () => <EditOngoing />,
+  beforeEach: ongoingFromOneSupplier,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    const receipt = canvas.getByTestId("restock-receipt");
+
+    await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
+    await expect(canvas.queryByTestId("restock-receipt-other-team")).toBeNull();
+
+    await retype(receipt, restockFixture(506n).receipt);
+    await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
+
+    await retype(receipt, "JNE7000000123");
+    await waitFor(() => expect(canvas.queryByTestId("restock-receipt-other-team")).toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
+  },
+};
+
+// BOTH AT ONCE: 502's resi (this team's, arrived) that a Toko Kenanga restock carries too — this team's holder is the
+// danger it always was, with its number and status, and holds Simpan; the other team's is the warning beside it.
+export const ThisTeamsDangerAndAnotherTeamsWarning: Story = {
+  name: "Another team's resi · beside this team's danger",
+  render: () => <EditOngoing />,
+  beforeEach: ongoingFromOneSupplier,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    const button = canvas.getByTestId("submit-restock");
+    const receipt = canvas.getByTestId("restock-receipt");
+
+    raiseTwinRestockForStory(13n, { receipt: ARRIVED.receipt });
+    await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
+
+    await retype(receipt, ARRIVED.receipt);
+    const taken = await canvas.findByTestId("restock-receipt-check-taken", {}, { timeout: 4000 });
+    await expect(taken).toHaveTextContent(`#${ARRIVED.id}`);
+    const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
+    await expect(warning).toHaveTextContent("This resi is already used by another team");
+    await expect(receipt).toHaveAttribute("aria-invalid", "true");
+    await expect(canvas.getByTestId("restock-form-missing-receiptTaken")).toBeVisible();
+    await expect(button).toBeDisabled();
+  },
+};
+
+// IN INDONESIAN: *Resi ini sudah dipakai tim lain*.
+export const AnotherTeamsResiWarnsInIndonesian: Story = {
+  name: "Another team's resi · Indonesian",
+  globals: { locale: "id" },
   render: () => <EditOngoing />,
   beforeEach: ongoingFromOneSupplier,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-edit-page");
 
-    await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 4000 });
-
     await retype(canvas.getByTestId("restock-receipt"), restockFixture(506n).receipt);
-    await canvas.findByTestId("restock-form-missing-receiptChecking");
-    await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
-    await expect(canvas.queryByTestId("restock-receipt-check-taken")).toBeNull();
+    const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
+    await expect(warning).toHaveTextContent("Resi ini sudah dipakai tim lain");
+    await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 4000 });
+  },
+};
+
+// ON A PHONE the warning wraps under the field, inside the screen — no sideways scroll — and Simpan still saves.
+export const AnotherTeamsResiOnAPhone: Story = {
+  name: "Another team's resi · phone",
+  globals: { viewport: { value: "mobile1" } },
+  render: () => <EditOngoing />,
+  beforeEach: ongoingFromOneSupplier,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    const receipt = canvas.getByTestId("restock-receipt");
+
+    await retype(receipt, restockFixture(506n).receipt);
+    const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
+    await waitFor(() => expect(warning).toBeVisible());
+    await expect(warning.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 4000 });
+  },
+};
+
+// AN ARRIVED RESTOCK IS NOT ASKED: its resi is closed (the-lines-stay-editable-until-accepted), so no warning even when
+// another team's restock carries the same resi.
+export const AnArrivedRestockIsNotAskedAboutAnotherTeam: Story = {
+  name: "Another team's resi · not asked once arrived",
+  render: () => <EditArrived />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+
+    raiseTwinRestockForStory(13n, { receipt: ARRIVED.receipt });
+    await expect(canvas.getByTestId("restock-receipt")).toHaveValue(ARRIVED.receipt);
+    // Past the debounce and the read it would have taken.
+    await new Promise((r) => setTimeout(r, 900));
+    await expect(canvas.queryByTestId("restock-receipt-other-team")).toBeNull();
   },
 };
 
@@ -142,12 +305,13 @@ export const EveryFieldShowsAnExampleAndItsCount: Story = {
     await expect(canvas.getByText("Order ID")).toBeVisible();
     await expect(orderId).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
     await expect(canvas.getByTestId("restock-receipt")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
-    await expect(canvas.getByTestId("restock-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
     await expect(canvas.getByTestId("restock-line-0-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
 
     await expect(canvas.getByTestId("restock-invoice-ref-count")).toHaveTextContent(`${ONGOING.invoiceRefId.length}/100`);
     await expect(canvas.getByTestId("restock-receipt-count")).toHaveTextContent(`${ONGOING.receipt.length}/100`);
-    await expect(canvas.getByTestId("restock-note-count")).toHaveTextContent(`${ONGOING.note.length}/1000`);
+    // The restock's note is Buat Restok's alone (a-restocks-notes-are-a-timeline-added-to-never-edited) — its example and
+    // count are pinned on the create form (TheNoteSitsOverBuatRestok).
+    await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(canvas.getByTestId("restock-line-0-note-count")).toHaveTextContent(/\/200$/);
 
     await userEvent.clear(orderId);

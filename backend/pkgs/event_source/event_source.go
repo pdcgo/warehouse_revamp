@@ -29,9 +29,9 @@ import (
 	eventsv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1"
 )
 
-// defaultEmulatorHost is where `gcloud beta emulators pubsub` listens, and what
+// DefaultEmulatorHost is where `gcloud beta emulators pubsub` listens, and what
 // docker-compose's `pubsub` profile publishes.
-const defaultEmulatorHost = "localhost:8085"
+const DefaultEmulatorHost = "localhost:8085"
 
 // PushMessage is one Pub/Sub message as delivered to an HTTP *push* endpoint.
 //
@@ -136,7 +136,7 @@ func (c MessageAttributeCarrier) Keys() []string {
 func EmulatorHost() string {
 	host := os.Getenv("PUBSUB_EMULATOR_HOST")
 	if host == "" {
-		return defaultEmulatorHost
+		return DefaultEmulatorHost
 	}
 
 	return host
@@ -145,7 +145,20 @@ func EmulatorHost() string {
 // NewPubsubEmulator connects to a local Pub/Sub emulator (docker-compose `pubsub` profile),
 // at EmulatorHost.
 func NewPubsubEmulator(ctx context.Context, projectID string) (*pubsub.Client, error) {
-	conn, err := grpc.NewClient(EmulatorHost(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	return NewPubsubEmulatorAt(ctx, EmulatorHost(), projectID)
+}
+
+// NewPubsubEmulatorAt connects to the emulator at host (empty = DefaultEmulatorHost) — for a caller that
+// reads its emulator from its own settings rather than from the environment: app_development takes it
+// from its Config, so the stable build, which reads config.yaml alone, never follows a shell's
+// PUBSUB_EMULATOR_HOST. The client is handed this connection, so the Pub/Sub library's own reading of
+// PUBSUB_EMULATOR_HOST cannot point it anywhere else.
+func NewPubsubEmulatorAt(ctx context.Context, host, projectID string) (*pubsub.Client, error) {
+	if host == "" {
+		host = DefaultEmulatorHost
+	}
+
+	conn, err := grpc.NewClient(host, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, err
 	}

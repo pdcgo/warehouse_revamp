@@ -75,7 +75,7 @@ func TestOrderTimeline_EveryTransitionLeavesAStep(t *testing.T) {
 	orderID := placeOrderAs(t, svc, seller, 2, shopID)
 
 	// The warehouse's three moves, and the crew makes all of them: confirm (the building accepting the
-	// job), Set Picked and the handover. Each is attributed to `crew`, not `seller` — the timeline has to
+	// job), Mark Packed and the handover. Each is attributed to `crew`, not `seller` — the timeline has to
 	// name the person who actually did each step. Scoped to the WAREHOUSE, because the crew holds no role
 	// in the team that placed the order. Then customer service sees it moving on the platform.
 	moves := []struct {
@@ -84,7 +84,7 @@ func TestOrderTimeline_EveryTransitionLeavesAStep(t *testing.T) {
 		to   sellingv1.OrderStatus
 	}{
 		{crew, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED},
-		{crew, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PICKED},
+		{crew, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED},
 		{crew, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING},
 		{seller, 2, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED},
 	}
@@ -106,7 +106,7 @@ func TestOrderTimeline_EveryTransitionLeavesAStep(t *testing.T) {
 	wantKinds := []sellingv1.OrderStatus{
 		sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 		sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-		sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+		sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 		sellingv1.OrderStatus_ORDER_STATUS_SHIPPED,
 	}
@@ -134,7 +134,7 @@ func TestOrderTimeline_EveryTransitionLeavesAStep(t *testing.T) {
 	}
 
 	// And FROM WHICH SIDE (order-timeline-logs-replaces-order-events): the seller placed it and saw it shipped,
-	// the warehouse confirmed, picked and handed it over.
+	// the warehouse confirmed, packed and handed it over.
 	selling := sellingv1.OrderTimelineFrom_ORDER_TIMELINE_FROM_SELLING
 	warehouse := sellingv1.OrderTimelineFrom_ORDER_TIMELINE_FROM_WAREHOUSE
 	wantFrom := []sellingv1.OrderTimelineFrom{selling, warehouse, warehouse, warehouse, selling}

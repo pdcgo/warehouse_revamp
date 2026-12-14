@@ -1,12 +1,29 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@chakra-ui/react";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam } from "../../../../.storybook/pageStory";
+import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { resetRestockStub } from "../../../../.storybook/restockStub";
+import { resetRestockStub, restockNotesOf, restockWire } from "../../../../.storybook/restockStub";
+import { restockWriteScenario } from "../../../../.storybook/restockWriteScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
-import { ARRIVED, BERAS, CAHAYA, CAHAYA_STORE, EditAccepted, EditArrived, EditOngoing, FORM_META, loaded, pickProducts } from "./kit";
+import { restockClient } from "../../../api/clients";
+import { RestockFormPage } from "../index";
+import {
+  ARRIVED,
+  BERAS,
+  CAHAYA,
+  CAHAYA_STORE,
+  EditAccepted,
+  EditArrived,
+  EditOngoing,
+  FORM_META,
+  loaded,
+  ONGOING,
+  pickProducts,
+} from "./kit";
 
 // RESTOCK FORM — an edit, by status and by team — on a phone, by another team, arrived (the lines stay open, a line
 // may be added with a note), and accepted (not editable).
@@ -14,7 +31,7 @@ import { ARRIVED, BERAS, CAHAYA, CAHAYA_STORE, EditAccepted, EditArrived, EditOn
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockForm/Edit",
+  title: "Pages/Selling/Inventories/Restock/Form/Edit",
   ...FORM_META,
 } satisfies Meta;
 
@@ -82,7 +99,8 @@ export const ArrivedClosesTheHeaderAndKeepsTheLines: Story = {
     await expect(canvas.getByTestId("restock-invoice-ref")).toBeDisabled();
     await expect(canvas.getByTestId("restock-receipt")).toBeDisabled();
     await expect(canvas.getByTestId("restock-shipping-cost")).toBeDisabled();
-    await expect(canvas.getByTestId("restock-note")).toBeDisabled();
+    // The restock's note is not in an edit at all (a-restocks-notes-are-a-timeline-added-to-never-edited).
+    await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(within(canvas.getByTestId("restock-courier")).getByRole("combobox")).toBeDisabled();
     await expect(canvas.getByTestId("order-receipt-pick")).toBeDisabled();
 
@@ -162,5 +180,106 @@ export const AnAcceptedRestockIsNotEditable: Story = {
     // Reached by a link, so back is the list (a-form-returns-where-it-was-opened).
     await userEvent.click(canvas.getByTestId("restock-not-editable-back"));
     await canvas.findByTestId("at-restock-list");
+  },
+};
+
+// ── A re-read under the open form (#122) ────────────────────────────────────────────────────────
+
+// A story-only control standing in for "something made the restock stale" — another write invalidates `restock`, and
+// the restock answers again under the open form.
+function StoryReread() {
+  const client = useQueryClient();
+
+  return (
+    <Button size="xs" mt="4" data-testid="story-reread" onClick={() => void client.invalidateQueries({ queryKey: ["restock"] })}>
+      Read the restock again
+    </Button>
+  );
+}
+
+const EditOngoingWithReread = routedPage(
+  [
+    {
+      path: "/inventories/restock/:requestId/edit",
+      element: (
+        <>
+          <RestockFormPage key="edit" />
+          <StoryReread />
+        </>
+      ),
+    },
+    marker("/inventories/restock/:requestId", "at-restock-detail"),
+    marker("/inventories/restock", "at-restock-list"),
+  ],
+  `/inventories/restock/${ONGOING.id}/edit`,
+);
+
+let detailAnswers = 0;
+
+/**
+ * A RE-READ NEVER OVERWRITES WHAT IS BEING TYPED — the draft is seeded ONCE per restock. The restock answers again,
+ * changed meanwhile (its order id and note rewritten elsewhere), and the order id being typed stays exactly as typed.
+ */
+export const ARereadKeepsWhatWasTyped: Story = {
+  name: "A re-read of the restock keeps what was typed",
+  beforeEach: () => {
+    detailAnswers = 0;
+    const real = restockClient.restockRequestDetail.bind(restockClient);
+    const spy = spyOn(restockClient, "restockRequestDetail").mockImplementation(async (req, options) => {
+      const res = await real(req, options);
+      detailAnswers += 1;
+      if (detailAnswers === 1 || !res.request) return res;
+
+      return { ...res, request: { ...res.request, note: "Rewritten elsewhere", invoiceRefId: "INV-ELSEWHERE" } };
+    });
+
+    return () => spy.mockRestore();
+  },
+  render: () => <EditOngoingWithReread />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    await waitFor(() => expect(canvas.getByTestId("restock-line-0")).toBeVisible(), { timeout: 5000 });
+
+    const invoice = canvas.getByTestId("restock-invoice-ref");
+    await userEvent.clear(invoice);
+    await userEvent.type(invoice, "INV-77", { delay: 30 });
+
+    await userEvent.click(canvas.getByTestId("story-reread"));
+    await waitFor(() => expect(detailAnswers).toBe(2));
+    // The answer is in: give it a render to land on the form.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    await expect(canvas.getByTestId("restock-invoice-ref")).toHaveValue("INV-77");
+  },
+};
+
+// THE NOTE LEFT THE EDIT FORM (a-restocks-notes-are-a-timeline-added-to-never-edited) — an edit shows no restock-level
+// Catatan and its save SENDS NO NOTE (backlog #218: the request has none): a note is added on the restock's timeline,
+// never rewritten by an edit, so the timeline reads as it did. The line notes stay.
+export const AnEditSendsNoNote: Story = {
+  name: "The note is not edited here",
+  render: () => <EditOngoing />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    await waitFor(() => expect(canvas.getByTestId("restock-line-0")).toBeVisible(), { timeout: 5000 });
+
+    await expect(canvas.queryByTestId("restock-note")).toBeNull();
+    await expect(canvas.queryByTestId("restock-note-count")).toBeNull();
+    await expect(canvas.getByTestId("restock-line-0-note")).toBeVisible();
+
+    const invoice = canvas.getByTestId("restock-invoice-ref");
+    await userEvent.clear(invoice);
+    await userEvent.type(invoice, "INV-88", { delay: 20 });
+    const from = restockWriteScenario.writes.length;
+    await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 5000 });
+    await userEvent.click(canvas.getByTestId("submit-restock"));
+
+    await waitFor(() =>
+      expect(restockWriteScenario.writes.slice(from)).toEqual([
+        { rpc: "RestockRequestUpdate", teamId: 12n, requestId: ONGOING.id },
+      ]),
+    );
+    await expect(restockNotesOf(ONGOING.id).map((n) => n.note)).toEqual(["Untuk promo 10.10"]);
+    await expect(restockWire(ONGOING.id).invoiceRefId).toBe("INV-88");
   },
 };

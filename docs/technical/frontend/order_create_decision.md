@@ -32,6 +32,14 @@ Shipping is priced by the building that ships it. Two consequences, both already
    handler finds the order by `(order_id, warehouse_id)`, so a seller pressing it calls on a team it
    is not a member of. Handing the parcel over and pricing its shipment are one side of the job.
 
+   🔄 *(2026-12-05)* Point 2 is superseded. Owner, in chat: *"who can change shipped is from selling"* · *"shipped
+   can change by selling"*. `shipping` (Sudah diserahkan, the warehouse's handover scan) and `shipped` (Dikirim)
+   are two statuses now, and **Jadikan Dikirim is the selling team's**: customer service marks it from the platform
+   ([customer-service-sets-shipped-and-problem-by-hand](../../business/order/context_decision.md#customer-service-sets-shipped-and-problem-by-hand)).
+   `OrderShip` is gone — the move is `OrderStatusChange` `shipping → shipped`, selling only (`order_transition.go`),
+   and so are the moves out of `shipped` (completed · problem · lost; return is either side). The ongkir half of
+   this decision stands.
+
 ## a-borrowed-product-is-mapped-on-the-order-form
 
 🔄 *(2026-10-22, later)* Two rows of the spec below are superseded by

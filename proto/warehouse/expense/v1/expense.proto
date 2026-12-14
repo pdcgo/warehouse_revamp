@@ -3,6 +3,7 @@ syntax = "proto3";
 package warehouse.expense.v1;
 
 import "buf/validate/validate.proto";
+import "warehouse/analytic_base/v1/analytic.proto";
 import "warehouse/common/v1/list.proto";
 import "warehouse/common/v1/page.proto";
 import "warehouse/role_base/v1/role.proto";
@@ -31,7 +32,7 @@ service ExpenseService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // The same costs, summed PER DAY — the expense half of the daily statement.
+  // The same costs, summed per day, month or year — the expense half of the daily statement.
   rpc ExpenseDaily(ExpenseDailyRequest) returns (ExpenseDailyResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
     // the-admin-team-monitors-read-only).
@@ -53,8 +54,9 @@ service ExpenseService {
 enum ExpenseKind {
   EXPENSE_KIND_UNSPECIFIED = 0;
 
-  // Marketplace ads budget. The ONE kind that names a shop, and it must (an-expense-names-a-shop-only-for-ads). Posted to
-  // the paying account as `ads_expense` (ads-expense-joins-the-types).
+  // Marketplace ads budget. The ONE kind whose marketplace-ads type may name a shop (an-expense-names-a-shop-only-for-ads,
+  // optional since its 2026-11-30 revision). Posted to the paying account as `ads_expense` (ads-expense-joins-the-types).
+  // A selling team's alone: a warehouse records no ads (a-warehouse-records-its-expenses).
   EXPENSE_KIND_ADS = 1;
 
   // Wages paid to people.
@@ -90,6 +92,95 @@ enum ExpenseKind {
   EXPENSE_KIND_STOCK_LOSS = 5;
 }
 
+// THE TYPE of an expense — every type sits under ONE group, and the groups are the kinds above: Iklan (ADS), Gaji
+// (PAYROLL), Operasional (OPERATIONAL), Lainnya (OTHER) (expense-types-sit-under-groups,
+// the-expense-types-prototype-is-accepted, docs/business/financial_account/context_decision.md). STOCK_LOSS has no type:
+// inventory records it, nobody types it.
+//
+// Each type's GROUP, DIRECTION (money out or in) and CAPITAL flag are a FIXED TABLE in expense_service
+// (expense_v1/expense_types.go) — never a column a person sets. The AMOUNT stays positive; the type says which way the
+// money goes:
+//   - money IN — Piutang luar diterima, Setoran modal, Uang masuk lain: the account INCREASES and the type's, its
+//     group's and the month's total DECREASE (acceptance financial_account/expense.md givens 19, 21, 22);
+//   - CAPITAL — Prive (out) and Setoran modal (in) are the account's `capital` row, never an expense in the profit
+//     (prive-and-deposit-on-pengeluaran-are-the-accounts-capital); the other money-in types post as `money_in`
+//     (money-in-on-biaya-is-its-own-change-type).
+//
+// 0 = an expense recorded BEFORE the types: it keeps its kind (its group) and no type — no guessed backfill. APPEND ONLY.
+enum ExpenseType {
+  EXPENSE_TYPE_UNSPECIFIED = 0;
+
+  // Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that may name
+  // a shop (an-expense-names-a-shop-only-for-ads, read per type — optional since its 2026-11-30 revision: 0 = ads for
+  // no single shop). A warehouse records no Iklan type (a-warehouse-records-its-expenses).
+  EXPENSE_TYPE_ADS_MARKETPLACE = 1;
+  // Konten · endorse — names no shop (an endorser is paid for the brand).
+  EXPENSE_TYPE_CONTENT_ENDORSE = 2;
+
+  // Gaji.
+  EXPENSE_TYPE_BASIC_SALARY = 3;
+  EXPENSE_TYPE_BONUS = 4;
+  // Iuran (BPJS).
+  EXPENSE_TYPE_CONTRIBUTIONS = 5;
+
+  // Operasional.
+  // Listrik · air — relabelled from *Listrik* (five-types-for-a-warehouses-costs: water has a home); the same type, no row
+  // changes.
+  EXPENSE_TYPE_ELECTRICITY = 6;
+  // Internet · paket data.
+  EXPENSE_TYPE_INTERNET = 7;
+  // Dapur · makan tim.
+  EXPENSE_TYPE_KITCHEN = 8;
+  EXPENSE_TYPE_TOOLS = 9;
+  EXPENSE_TYPE_EQUIPMENT = 10;
+  EXPENSE_TYPE_BANK_FEE = 11;
+  // Selisih · transaksi tak tercatat — the checklist's *adjustment · uncovered transaction* (given 6), an expense type
+  // posted as `expense`; the account's reconcile adjustment is unchanged (adjustment-is-for-reconciling-only).
+  EXPENSE_TYPE_DISCREPANCY = 12;
+
+  // Lainnya. An outside debt paid counts as spending.
+  EXPENSE_TYPE_OUTSIDE_DEBT_PAID = 13;
+  // Money IN — posted as `money_in`.
+  EXPENSE_TYPE_OUTSIDE_RECEIVABLE_RECEIVED = 14;
+  // CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts. A selling
+  // team's alone: a warehouse's capital stays on its account page (a-warehouse-records-its-expenses).
+  EXPENSE_TYPE_PRIVE = 15;
+  // CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts. A selling
+  // team's alone, as Prive.
+  EXPENSE_TYPE_CAPITAL_DEPOSIT = 16;
+  EXPENSE_TYPE_OTHER_OUT = 17;
+  // Money IN — posted as `money_in`.
+  EXPENSE_TYPE_OTHER_IN = 18;
+
+  // FIVE TYPES FOR A WAREHOUSE'S COSTS (five-types-for-a-warehouses-costs, backlog #175) — in the ONE shared list, for a
+  // selling team and a warehouse alike; each money out, posted as `expense`, naming no shop. Appended, never renumbered:
+  // the picker places them under their groups (features/expense/expenseTypes.ts), not by number.
+  // Operasional › Sewa tempat — the building's rent.
+  EXPENSE_TYPE_RENT = 19;
+  // Operasional › Bahan packing — boxes, tape, bubble wrap, plastic, thermal labels.
+  EXPENSE_TYPE_PACKING_MATERIAL = 20;
+  // Operasional › Transport · bensin · parkir — runs to the courier or post office, fuel, parking.
+  EXPENSE_TYPE_TRANSPORT = 21;
+  // Operasional › Perbaikan · perawatan — repairs to racks, trolleys, printers and scanners, the building.
+  EXPENSE_TYPE_REPAIRS = 22;
+  // Gaji › Upah harian · lembur — day labourers, overtime at peaks.
+  EXPENSE_TYPE_DAILY_WAGES = 23;
+}
+
+// WHERE AN EXPENSE WAS RECORDED — its door (prive-and-deposit-on-pengeluaran-are-the-accounts-capital: one act, one
+// record, two doors). APPEND ONLY.
+enum ExpenseOrigin {
+  // Typed on Biaya (Pengeluaran) — every expense but the ones below, and every adjustment.
+  EXPENSE_ORIGIN_UNSPECIFIED = 0;
+  // A SELLING team's Setor / Tarik Modal on the account page (FinancialAccountCapital): the account's `capital` row was
+  // posted there, by hand, and expense_service recorded it here as Setoran modal / Prive from the account's
+  // `FinancialAccountCapitalRecorded` — the same one record, shown on Biaya with *Dicatat di halaman akun*. Its account
+  // row keeps *manual · who*. Also every such act made before the second door was built, brought in once by
+  // `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one: a warehouse records its
+  // expenses on Biaya too, but its capital stays on its account page (a-warehouse-records-its-expenses).
+  EXPENSE_ORIGIN_ACCOUNT_PAGE = 1;
+}
+
 // One expense. Money is rupiah as a double, stored exact when the expense is recorded or corrected — never rounded
 // (rupiah-is-floating-point, the-backend-never-rounds-money).
 message ExpenseRecord {
@@ -103,9 +194,10 @@ message ExpenseRecord {
   // migration was written rather than after.
   uint64 team_id = 2;
 
-  // The shop the ads ran for — an ADS expense names one, every other kind names none
-  // (an-expense-names-a-shop-only-for-ads, which reverses the earlier "optional on every kind"). 0 = no shop. A row
-  // made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
+  // The shop the ads ran for — a marketplace-ads expense MAY name one, every other type names none
+  // (an-expense-names-a-shop-only-for-ads, which reversed the earlier "optional on every kind"; since its 2026-11-30
+  // revision the ads' shop is optional too). 0 = no shop — on an ads expense, ads for no single shop (*Tanpa toko*). A
+  // row made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
   uint64 shop_id = 3;
 
   // On an adjustment, the expense's kind, copied — so a kind's total and the daily split take the correction where the
@@ -143,8 +235,8 @@ message ExpenseRecord {
   // On an EXPENSE, what it counts for after every adjustment of it: its amount plus theirs. 0 on an adjustment.
   double net_amount = 12;
 
-  // WHICH ACCOUNT PAID — a financial_account_service id, one of the team's operational accounts
-  // (an-expense-must-name-the-account-that-paid). 0 on an expense made before *Paid from* existed: nothing posts back
+  // WHICH ACCOUNT PAID — a financial_account_service id, one of the team's active accounts
+  // (an-expense-must-name-the-account-that-paid, any-active-account-pays). 0 on an expense made before *Paid from* existed: nothing posts back
   // for the past. On an ADJUSTMENT, the expense's account, copied and never typed — a correction posts where the
   // original did (a-correction-follows-the-expenses-account), so an old expense's corrections name none either.
   // The account's NAME is the screen's own read (FinancialAccountByIds), as on a restock.
@@ -154,6 +246,16 @@ message ExpenseRecord {
   // hold no role in (an-override-is-stamped-in-every-service); the Expenses screen's Recorded by shows the shared
   // "by Root team" badge beside the person (an-override-shows-a-platform-badge). From `expense_records.is_override`.
   bool is_override = 14;
+
+  // THE TYPE (expense-types-sit-under-groups) — `kind` is its group, written from it. UNSPECIFIED on an expense recorded
+  // before the types (it keeps its kind only — the screen's *Tanpa jenis*) and on a STOCK_LOSS. On an ADJUSTMENT, the
+  // expense's, copied — so a type's total takes the correction where the mistake is.
+  ExpenseType type = 15;
+
+  // THE DOOR it came in by (ExpenseOrigin). ACCOUNT_PAGE = a Setor / Tarik Modal made on the account page — the Biaya row
+  // reads *Dicatat di halaman akun*. UNSPECIFIED on everything typed on Biaya, and on every adjustment (a correction is
+  // always made on Biaya, whichever door its expense came in by).
+  ExpenseOrigin origin = 16;
 }
 
 message ExpenseCreateRequest {
@@ -162,13 +264,16 @@ message ExpenseCreateRequest {
   // are the ones who move them (owner, 2026-07-21) — no new finance role.
   //
   // SELLING_CS is deliberately absent: a person taking orders has no reason to see or move
-  // the payroll number.
+  // the payroll number. A WAREHOUSE team's managers record its expenses too (a-warehouse-records-its-expenses) —
+  // WAREHOUSE_STAFF, who count and pack, is absent for the same reason as SELLING_CS.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
     ]
   };
 
@@ -177,14 +282,13 @@ message ExpenseCreateRequest {
     (warehouse.role_base.v1.use_scope) = true
   ];
 
-  // STOCK_LOSS is never typed: inventory records it when stock is written off, by an internal call that does not pass
-  // the validation interceptor (cmd/app_development/expense_poster.go) — so this rule refuses it from every API caller
-  // and leaves inventory's path open. InvalidArgument, in the person's words.
+  // THE GROUP — derived from `type` (expense-types-sit-under-groups): 0 reads as the type's group, and any other value
+  // must BE the type's group (InvalidArgument otherwise). STOCK_LOSS is never typed: inventory records it when stock is
+  // written off, by an internal call that does not pass the validation interceptor (cmd/app_development/expense_poster.go)
+  // with this kind and no type — so this rule refuses it from every API caller and leaves inventory's path open.
+  // InvalidArgument, in the person's words.
   ExpenseKind kind = 2 [
-    (buf.validate.field).enum = {
-      defined_only: true
-      not_in: [0]
-    },
+    (buf.validate.field).enum = {defined_only: true},
     (buf.validate.field).cel = {
       id: "expense_create.kind.stock_loss_is_not_typed"
       message: "stock loss is recorded by inventory, not typed"
@@ -201,21 +305,34 @@ message ExpenseCreateRequest {
   // The date the expense BELONGS TO (YYYY-MM-DD), chosen by the person.
   string occurred_at = 4 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
 
-  // REQUIRED on ADS, refused on every other kind (an-expense-names-a-shop-only-for-ads): only an ads expense names the
-  // shop it ran for. InvalidArgument either way — "an ads expense names its shop" / "only an ads expense names a shop".
-  // Checked by the handler, since the rule spans two fields.
+  // OPTIONAL on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
+  // type — Konten · endorse names none; optional since its 2026-11-30 revision): only the marketplace's ads name the shop
+  // they ran for, and 0 is ads for no single shop. A shop named on any other type is InvalidArgument, "only an ads
+  // expense names a shop"; a shop that is not one of the team's is NotFound. Checked by the handler, since the rule
+  // spans two fields.
   uint64 shop_id = 5;
 
   string note = 6 [(buf.validate.field).string.max_len = 500];
 
-  // REQUIRED — every expense a person types names the account that paid it, one of the team's ACTIVE OPERATIONAL
-  // accounts (an-expense-must-name-the-account-that-paid); the same rule and name as a restock's `finance_account_id`.
-  // Another team's account, an archived one, or one not marked operational is FailedPrecondition, naming it. The
-  // expense is published after its commit and financial_account_service posts it out of this account — `ads_expense`
-  // for ADS, `expense` for the rest.
+  // REQUIRED — every expense a person types names the account that paid it, or that the money came into
+  // (an-expense-must-name-the-account-that-paid): any of the team's ACTIVE accounts, for every type
+  // (any-active-account-pays). Another team's account, an archived one or an `unknown` one is FailedPrecondition,
+  // naming it. The expense is published after its commit and
+  // financial_account_service posts it on this account — `ads_expense` for the Iklan group, `capital` for Prive (out) and
+  // Setoran modal (in), `money_in` INTO it for the other money-in types (money-in-on-biaya-is-its-own-change-type),
+  // `expense` for the rest.
   // STOCK_LOSS is outside the rule: inventory posts it by an internal call (no validation interceptor), it moves no
   // cash, and it is stored with no account and never published. Through the API it is refused outright (`kind`).
   uint64 finance_account_id = 7 [(buf.validate.field).uint64.gt = 0];
+
+  // THE TYPE — REQUIRED (expense-types-sit-under-groups): it decides the group (`kind`), the direction and the change
+  // type the account posts. `amount` stays positive whichever way the money goes. A WAREHOUSE team records Gaji,
+  // Operasional and Lainnya only (a-warehouse-records-its-expenses): an Iklan type, Prive or Setoran modal sent for a
+  // warehouse is InvalidArgument, naming why — checked by the handler, which asks team_service the team's type.
+  ExpenseType type = 8 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
 }
 
 message ExpenseCreateResponse {
@@ -253,6 +370,9 @@ message ExpenseListFilter {
   ExpenseKind kind = 3 [(buf.validate.field).enum.defined_only = true];
   // One shop, or 0 for all of them.
   uint64 shop_id = 4;
+  // One TYPE, or UNSPECIFIED for all of them — beside `kind` (the group): the screen's filter takes a group or one type
+  // of it (expense-types-sit-under-groups), and sends both, so the group still narrows when the type is cleared.
+  ExpenseType type = 5 [(buf.validate.field).enum.defined_only = true];
 }
 
 message ExpenseListFilterSort {
@@ -264,13 +384,16 @@ message ExpenseListFilterSort {
 }
 
 message ExpenseListRequest {
-  // Read: the same managers. Money out is not customer service's business.
+  // Read: the same managers, a warehouse's too since it records its expenses on Biaya
+  // (a-warehouse-records-its-expenses). Money out is not customer service's — nor warehouse staff's — business.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
     ]
   };
 
@@ -287,16 +410,42 @@ message ExpenseListRequest {
   warehouse.common.v1.CommonPagination page = 5 [(buf.validate.field).required = true];
 }
 
-// What the filtered period cost, by kind and in total.
+// What the filtered period cost, by group, by type and in total — the month card of the-expense-types-prototype-is-accepted:
+// Biaya · Uang masuk · Modal · Total bulan ini, then each group with its types.
+//
+// Every figure is SIGNED BY THE TYPE'S DIRECTION: a money-out row counts plus, a money-in row (Piutang luar diterima,
+// Setoran modal, Uang masuk lain) minus — an adjustment by its expense's type. Rows recorded before the types are money
+// out (their kinds were all spending), so a month with no typed row reads exactly as it did.
 message ExpenseTotals {
-  // The sum over EVERY row the filter matched, not the page — the same split RevenueTotals uses
-  // (#78). A page total is a different number wearing the same label.
+  // THE MONTH TOTAL — the checklist's (acceptance financial_account/expense.md givens 17–22): `spending − money_in +
+  // capital`, which is also every group's net summed. The sum over EVERY row the filter matched, not the page — the same
+  // split RevenueTotals uses (#78). A page total is a different number wearing the same label.
   double total = 1;
 
-  // Per kind, so the summary cards need no second call. A kind with no expenses in the period is simply
-  // absent rather than reported as 0 — absent and zero read the same on a card, and building the
-  // absent ones would mean this message knowing the enum's members.
+  // Per kind — each GROUP's net (its types' figures summed, a money-in type lowering it, and its rows from before the
+  // types), so the summary cards need no second call. A kind with no expenses in the period is simply absent rather than
+  // reported as 0 — absent and zero read the same on a card, and building the absent ones would mean this message
+  // knowing the enum's members.
   map<int32, double> by_kind = 2;
+
+  // Per TYPE (ExpenseType's number), signed: money in is negative. Rows with no type are not here — they are each
+  // group's `by_kind_untyped`. Absent = nothing of that type in the period.
+  map<int32, double> by_type = 3;
+
+  // BIAYA — what the period SPENT: every money-out row but Prive (an outside debt paid counts), stock loss and the rows
+  // from before the types included.
+  double spending = 4;
+
+  // UANG MASUK — the money-in rows but Setoran modal, as a POSITIVE figure (the screen shows it minus).
+  double money_in = 5;
+
+  // MODAL — Prive − Setoran modal: the owner's capital taken out, net. Never an expense in the profit
+  // (prive-and-deposit-on-pengeluaran-are-the-accounts-capital).
+  double capital = 6;
+
+  // Per kind, the rows recorded BEFORE the types (no type) — the screen's *Tanpa jenis* line under its group. Absent =
+  // none in the period.
+  map<int32, double> by_kind_untyped = 7;
 }
 
 // ExpenseRowItem is the EXPENSE slice — the fields the expense list renders (mirrors ExpenseRecord).
@@ -323,6 +472,10 @@ message ExpenseRowItem {
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `expense_records.is_override` — the row's own typist, an adjustment's too.
   bool is_override = 14;
+  // As on ExpenseRecord: the type, UNSPECIFIED on a row from before the types; an adjustment carries its expense's.
+  ExpenseType type = 15;
+  // As on ExpenseRecord: the door — ACCOUNT_PAGE for a Setor / Tarik Modal made on the account page.
+  ExpenseOrigin origin = 16;
 }
 
 message ExpenseRowMapItem {
@@ -351,12 +504,13 @@ message ExpenseListResponse {
 // series side by side and subtracts them, so a difference in how they page, bound or bucket would land
 // on the reader as an unexplainable gap in one column.
 //
-// ⚠ NOT PAGINATED for the same reason (HARD RULE 9): the response size is `to − from`, which the
-// caller states and the server CAPS at 366 days. Both bounds are required here, unlike ExpenseList
-// where they are optional and a page carries the risk instead.
+// ⚠ NOT PAGINATED for the same reason (HARD RULE 9): the response size is the number of buckets
+// between `from` and `to`, which the caller states and the server CAPS per grain — 366 days, 60 months or
+// 20 years (periods-are-grouped-on-the-server). Both bounds are required here, unlike ExpenseList where
+// they are optional and a page carries the risk instead.
 //
-// ⚠ SPARSE: a day nobody spent anything on is ABSENT, not a zero row. The client owns the date spine
-// because it must build one to merge these days with revenue's.
+// ⚠ SPARSE: a bucket nobody spent anything in is ABSENT, not a zero row. The client owns the date spine
+// because it must build one to merge these buckets with the income half's.
 //
 // The one place it is NOT a mirror is bucketing, and that difference is the point of the field it uses.
 // A cost is filed under `occurred_at` — the day the person said it BELONGS to — while revenue is filed
@@ -373,18 +527,17 @@ message ExpenseDailyFilter {
 }
 
 message ExpenseDailyRequest {
-  // Read: the managers ExpenseList admits — money out is not customer service's business — PLUS the
-  // WAREHOUSE roles, which ExpenseList does not carry.
+  // Read: the managers ExpenseList admits — money out is not customer service's business — the WAREHOUSE
+  // roles included.
   //
-  // ⚠ THE DIFFERENCE IS DELIBERATE AND LOAD-BEARING. A warehouse's daily statement subtracts its own
+  // ⚠ THE WAREHOUSE ROLES ARE LOAD-BEARING HERE. A warehouse's daily statement subtracts its own
   // expenses from the fees it earned (owner, 2026-08-14), and a warehouse's expenses include every
   // batch it has written off as damaged or lost (#211) — which is the largest number a warehouse
   // manager actually controls. Without these two roles a WAREHOUSE_OWNER gets PermissionDenied on
   // exactly half of their own statement, and the screen would report their fees as pure profit.
   //
-  // ExpenseList keeps the narrower set only because no warehouse screen calls it yet. When a warehouse
-  // expense list exists it takes these roles too — the policies should differ because of what is built,
-  // never because one was forgotten.
+  // ExpenseList, ExpenseCreate and ExpenseAdjust took the same roles when a warehouse's Biaya was built
+  // (a-warehouse-records-its-expenses) — the policies differ only where what is built differs.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
@@ -402,32 +555,43 @@ message ExpenseDailyRequest {
   ];
 
   ExpenseDailyFilter filter = 2 [(buf.validate.field).required = true];
+
+  // THE GRAIN — a row is a day, a month or a year (periods-are-grouped-on-the-server): DAILY, MONTHLY or YEARLY, and
+  // unset reads as DAILY. The SERVER groups, over the stored day, so the browser never buckets days into months and two
+  // screens cannot compute "August" two ways. The span cap follows the grain: 366 days, 60 months, 20 years.
+  warehouse.analytic_base.v1.GroupType group_by = 3 [(buf.validate.field).enum = {
+    defined_only: true
+    in: [0, 2, 4, 5]
+  }];
 }
 
-// One day's spending.
+// One bucket's spending — a day's, a month's or a year's, as the request's grain says.
 message ExpenseDayItem {
-  // The day this row sums, as YYYY-MM-DD — from `occurred_at`, the day the money BELONGS to.
+  // The bucket this row sums, as YYYY-MM-DD — its FIRST calendar day: the day itself, the 1st of its month
+  // (`2026-08-01`), or the 1st of January of its year (`2026-01-01`), even when the period starts later in it. From
+  // `occurred_at`, the day the money BELONGS to.
   //
   // No timezone caveat here, unlike RevenueDayItem: `occurred_at` is a DATE column, chosen by a person.
   // There is no instant to convert and therefore no zone to get wrong.
   string date = 1;
 
-  // How many rows the day's number is made of — its expenses AND the adjustments that correct them, each counting on
+  // How many rows the bucket's number is made of — its expenses AND the adjustments that correct them, each counting on
   // the corrected expense's day.
   uint64 entries = 2;
 
-  // The day's spending, the exact sum.
+  // The bucket's figure, the exact sum — exactly the sum of its days' totals. Signed by the type's direction, as
+  // ExpenseTotals.total: a money-in row counts minus (expense-types-sit-under-groups).
   double total = 3;
 
-  // Split by kind, so a day that jumped can be read without opening the list. A kind with nothing that
-  // day is ABSENT rather than 0 — the same choice ExpenseTotals makes, and for the same reason: absent
+  // Split by kind, so a bucket that jumped can be read without opening the list. A kind with nothing in
+  // the bucket is ABSENT rather than 0 — the same choice ExpenseTotals makes, and for the same reason: absent
   // and zero read identically, and building the empty ones would mean this message knowing the enum's
   // members.
   map<int32, double> by_kind = 4;
 }
 
 message ExpenseDailyResponse {
-  // ASCENDING by date, and SPARSE — see the note on ExpenseDailyFilter.
+  // ASCENDING by date, one item per bucket of the grain, and SPARSE — see the note on ExpenseDailyFilter.
   repeated ExpenseDayItem days = 1;
 
   // The same totals ExpenseList reports, over the same period and the same filters. Sent rather than
@@ -446,12 +610,15 @@ message ExpenseDailyResponse {
 // ⚠ A MISSING ROW, or another team's, is NotFound: a person clicked a button, and the honest answer is that it is not
 // there. Correcting an ADJUSTMENT, or a correction that would sum the expense below 0, is FailedPrecondition.
 message ExpenseAdjustRequest {
+  // The managers who record — a warehouse's too (a-warehouse-records-its-expenses).
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
     ]
   };
 

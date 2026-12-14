@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Badge,
+  Box,
   Button,
   Field,
   Flex,
@@ -24,9 +25,15 @@ import { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { isExpiringSoon } from "../../lib/expiry";
+// A shelf's and a batch's dates are Jakarta's day, in the app's language, through the one WIB formatter
+// (a-table-date-is-short-and-every-time-is-wib, backlog #169) — the page had its own, on the browser's zone.
+import { formatUnixDate } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
+import { formatRfc3339DateTime } from "../../lib/datetime";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { MovementTable } from "../../features/inventory/MovementTable";
+import { PLACEMENT_KINDS } from "../../features/inventory/movementKind";
 import {
   useCostLayers,
   usePlacementList,
@@ -37,6 +44,8 @@ import {
 } from "../../features/inventory/queries";
 import { AdjustStockDialog } from "../../features/inventory/AdjustStockDialog";
 import { MoveStockDialog } from "../../features/inventory/MoveStockDialog";
+import { useProductTagsOf } from "../../features/products/tags/tagQueries";
+import { RestockTagChips } from "../../features/restock/RestockTagChips";
 
 function parseId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -46,14 +55,6 @@ function parseId(raw: string | undefined): bigint {
   } catch {
     return 0n;
   }
-}
-
-function formatDateUnix(unix: bigint): string {
-  return new Date(Number(unix) * 1000).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 // A shelf's count reads amber once its last opname is more than two weeks old — overdue for a re-count.
@@ -86,7 +87,7 @@ export function WarehouseProductPage() {
     warehouseId,
     productId,
     adjustKind: MovementKind.ADJUST,
-    moveKind: MovementKind.MOVE,
+    placementKinds: PLACEMENT_KINDS,
   });
   const activityQuery = useWarehouseProductActivity({
     warehouseId,
@@ -130,8 +131,17 @@ export function WarehouseProductPage() {
   // The Info tab's money tiles (#209): Ready value, and the estimated value of what is inbound.
   const summary = useProductStockSummary({ warehouseId, productId }).data;
 
+  // THE PRODUCT'S TAGS, read-only (products-have-their-own-tag-list, 🔄 who sees: every warehouse holding its stock) —
+  // ONE read beside the others, from the address alone: the product is read by id (ProductByIds), which carries no tags,
+  // so ProductTagsByIds answers them (a product this warehouse never held is absent: no line). Best-effort — a failure
+  // costs the chips, never the page.
+  const tags = useProductTagsOf(warehouseId, productId).data ?? [];
+
   const loading = stockQuery.isPending && warehouseId !== undefined && productId !== 0n;
   const error = stockQuery.isError ? rpcError(stockQuery.error) : "";
+  // THE TAB NAMES THE PRODUCT (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails, is not found or the team is not a warehouse.
+  usePageTitle({ record: isWarehouse && product && !error ? product.name : undefined });
 
 
   // C — how much is here, summed across its places. The same arithmetic StockList does (#135): a
@@ -148,9 +158,15 @@ export function WarehouseProductPage() {
   const [phRack, setPhRack] = useState("");
   const [phBatch, setPhBatch] = useState("");
 
-  // The batch options both filters offer — this product's deliveries, labelled by delivery number.
-  const batchOptions = batchRows.map((b) => ({ value: b.id.toString(), label: `#${b.deliveryId}` }));
-  // The rack options Placement History offers — every rack a move in view touched, resolved to its code.
+  // The batch options both filters offer — this product's batches, each named by ITS OWN number (#157,
+  // docs/acceptances/inventory/transaction.md given 5, *"filter: batch #12"*): the number the Batch column beside it
+  // (MovementTable) and the batch's own page (*Batch #12*) give it, never its restock's (`deliveryId` — the Batches tab's
+  // *Delivery* column), which read one batch as #12 in the column and #8 in the filter. The value is the batch id the
+  // filtering already compares. The restock's number does not ride beside it: the option reads exactly what the column
+  // reads, and the select stays narrow on a phone.
+  const batchOptions = batchRows.map((b) => ({ value: b.id.toString(), label: `#${b.id}` }));
+  // The rack options Placement History offers — every rack a row in view touched (a put-away's rack too), resolved to its
+  // code.
   const phRackIds = [...new Set(placementHistory.map((m) => m.rackId))];
 
   const filteredHistory = historyBatch
@@ -234,6 +250,13 @@ export function WarehouseProductPage() {
           <Text fontSize="sm" color="fg.muted">
             {product.productCode}
           </Text>
+          {/* THE PRODUCT'S TAGS, READ-ONLY — a warehouse holding its stock sees them (products-have-their-own-tag-list, 🔄
+              who sees); only the owning team's writers change them. */}
+          {tags.length > 0 && (
+            <Box pt="1.5">
+              <RestockTagChips tags={tags} max={tags.length} wrap testId="wp-tags" />
+            </Box>
+          )}
         </Stack>
         <Spacer />
 
@@ -266,12 +289,15 @@ export function WarehouseProductPage() {
 
       {warehouseId !== undefined && (
         <>
+          {/* Both get the page's own ProductPlaces answer (`places`) — mounted closed, their read of their own was the
+              same one again on every load (#133). */}
           <MoveStockDialog
             warehouseId={warehouseId}
             product={product}
             currentOnHand={onHand}
             open={moving}
             onOpenChange={setMoving}
+            places={places}
           />
           <AdjustStockDialog
             warehouseId={warehouseId}
@@ -279,6 +305,7 @@ export function WarehouseProductPage() {
             currentOnHand={onHand}
             open={adjusting}
             onOpenChange={setAdjusting}
+            places={places}
           />
         </>
       )}
@@ -335,8 +362,11 @@ export function WarehouseProductPage() {
               {summary ? formatRupiah(summary.readyValue) : "—"}
             </Stat>
 
+            {/* When the shelf was last counted — the server's UTC instant as Jakarta's date and time, in a detail page's
+                full form (a-table-date-is-short-and-every-time-is-wib): a count at 00:01 WIB reads that day, not the day
+                before. */}
             <Stat label={t("warehouseProduct.lastOpname")} testId="warehouse-product-last-opname">
-              {lastOpname ? lastOpname.createdAt : t("warehouseProduct.neverCounted")}
+              {lastOpname ? formatRfc3339DateTime(lastOpname.createdAt) : t("warehouseProduct.neverCounted")}
             </Stat>
 
             <Stat label={t("warehouseProduct.incoming")} testId="warehouse-product-incoming">
@@ -426,12 +456,12 @@ export function WarehouseProductPage() {
                       {p.rackId === 0n ? t("racks.select.unplaced") : p.rackCode}
                     </Table.Cell>
                     <Table.Cell textAlign="end">{p.onHand.toString()}</Table.Cell>
-                    <Table.Cell>{d && d.lastOutUnix > 0n ? formatDateUnix(d.lastOutUnix) : "—"}</Table.Cell>
-                    <Table.Cell>{d && d.lastInUnix > 0n ? formatDateUnix(d.lastInUnix) : "—"}</Table.Cell>
+                    <Table.Cell>{d && d.lastOutUnix > 0n ? formatUnixDate(d.lastOutUnix) : "—"}</Table.Cell>
+                    <Table.Cell>{d && d.lastInUnix > 0n ? formatUnixDate(d.lastInUnix) : "—"}</Table.Cell>
                     <Table.Cell>
                       {opname > 0n ? (
                         <Text color={isStaleOpname(opname) ? "warning.fg" : undefined}>
-                          {formatDateUnix(opname)}
+                          {formatUnixDate(opname)}
                         </Text>
                       ) : (
                         "—"
@@ -475,7 +505,8 @@ export function WarehouseProductPage() {
           </Stack>
         </Tabs.Content>
 
-        {/* Tab 5 — only the shelf-to-shelf moves (#136), filterable by rack AND batch (#209). */}
+        {/* Tab 5 — the put-aways and the shelf-to-shelf moves (#136; the put-aways since #158 — transaction.md given 6),
+            never the pick; filterable by rack AND batch (#209). */}
         <Tabs.Content value="placementHistory" flex="1">
           <Stack gap="card">
             <Flex gap="card" wrap="wrap">
@@ -551,7 +582,7 @@ export function WarehouseProductPage() {
                     <Table.Cell>
                       {b.expiresOnUnix > 0n ? (
                         <Text color={isExpiringSoon(b.expiresOnUnix) ? "warning.fg" : undefined}>
-                          {formatDateUnix(b.expiresOnUnix)}
+                          {formatUnixDate(b.expiresOnUnix)}
                         </Text>
                       ) : (
                         "—"

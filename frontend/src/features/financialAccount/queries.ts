@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { financialAccountClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
+import { rereadOnReturnWhileEmpty } from "../../api/rereadOnReturn";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import {
@@ -23,6 +24,7 @@ import {
   logsFromList,
   typeTotalsFromOverview,
 } from "./adapt";
+import { isUnknown } from "./vocab";
 
 // The team's financial accounts — docs/business/financial_account/context_decision.md.
 //
@@ -45,7 +47,6 @@ export function useFinancialAccounts(args: {
   types?: FinancialAccountType[];
   /** The account this shop withdraws into — at most one. 0n = every shop. */
   shopId?: bigint;
-  operationalOnly?: boolean;
   /** A heading's sort; `null` = the list's own order — active before archived, then by name. */
   sort?: SortState<"name" | "provider"> | null;
   page: number;
@@ -58,7 +59,6 @@ export function useFinancialAccounts(args: {
     archivedOnly = false,
     types = [],
     shopId = 0n,
-    operationalOnly = false,
     sort = null,
     page,
     pageSize,
@@ -73,7 +73,6 @@ export function useFinancialAccounts(args: {
       archivedOnly,
       types: types.join(","),
       shopId: shopId.toString(),
-      operationalOnly,
       sort: sort ? `${sort.by}:${sort.dir}` : "",
       page,
       pageSize,
@@ -82,7 +81,7 @@ export function useFinancialAccounts(args: {
     queryFn: async () => {
       const res = await financialAccountClient.financialAccountList({
         teamId: teamId!,
-        filter: { q, includeArchived, archivedOnly, types, shopId, operationalOnly },
+        filter: { q, includeArchived, archivedOnly, types, shopId },
         sort: sort
           ? {
               sortType: sort.dir === "desc" ? CommonSortType.DESC : CommonSortType.ASC,
@@ -105,20 +104,25 @@ export function useFinancialAccounts(args: {
 }
 
 /**
- * The PICKER feed — active accounts only, one large page. A picker names an account to record a FACT
- * (which one paid), so it reads as reference data; any write drops it with the rest of the prefix.
+ * The PICKER feed — active accounts only, one large page: every *Paid from* offers all of them (any-active-account-pays),
+ * so every picker of a team shares this one read. A picker names an account to record a FACT (which one paid), so it
+ * reads as reference data; any write drops it with the rest of the prefix.
+ *
+ * `rereadOnReturn` — while it offers NOTHING (no account, or only `unknown` ones no picker offers), it is read again
+ * when the person comes back to the tab: the restock form's account box sends the owner and admin to Financial Accounts
+ * in a new tab, and the account made there must be pickable on return (a-helper-link-opens-a-new-tab).
  */
-export function useFinancialAccountOptions(args: { teamId: bigint; operationalOnly?: boolean }) {
-  const { teamId, operationalOnly = false } = args;
+export function useFinancialAccountOptions(args: { teamId: bigint; enabled?: boolean; rereadOnReturn?: boolean }) {
+  const { teamId, enabled = true, rereadOnReturn = false } = args;
 
   return useQuery({
     ...referenceQuery,
-    queryKey: key.financialAccounts(teamId, { options: true, operationalOnly }),
-    enabled: teamId > 0n,
+    queryKey: key.financialAccounts(teamId, { options: true }),
+    enabled: enabled && teamId > 0n,
+    ...(rereadOnReturn ? { refetchOnWindowFocus: rereadOnReturnWhileEmpty(nothingToPick) } : {}),
     queryFn: async () => {
       const res = await financialAccountClient.financialAccountList({
         teamId,
-        filter: { operationalOnly },
         dataRequest: [FinancialAccountListDataType.ACCOUNT],
         page: { page: 1, limit: 200 },
       });
@@ -127,6 +131,9 @@ export function useFinancialAccountOptions(args: { teamId: bigint; operationalOn
     },
   });
 }
+
+/** Nothing a picker could offer: no account, or only `unknown` ones (a-shop-with-no-account-gets-an-unknown-one). */
+export const nothingToPick = (accounts: { type: FinancialAccountType }[]) => accounts.every(isUnknown);
 
 /**
  * The account a shop withdraws into now — at most one (a-shop-has-one-account). `null` when it names
@@ -151,12 +158,23 @@ export function useAccountOfShop(teamId: bigint, shopId: bigint) {
 
 /** Name lookup for ids a screen already holds — a transfer's other account. Archived ones resolve. */
 export function useFinancialAccountsByIds(teamId: bigint | undefined, accountIds: bigint[]) {
+  return useQuery({
+    ...financialAccountsByIdsQuery(teamId, accountIds),
+    enabled: teamId !== undefined && accountIds.some((id) => id > 0n),
+  });
+}
+
+/**
+ * The same read as an options object — the Analytic export names its file's rows through
+ * `queryClient.fetchQuery(financialAccountsByIdsQuery(teamId, ids))`, sharing this cache entry. ⚠ Not without a team
+ * or an id.
+ */
+export function financialAccountsByIdsQuery(teamId: bigint | undefined, accountIds: bigint[]) {
   const ids = [...new Set(accountIds.filter((id) => id > 0n))].sort();
 
-  return useQuery({
+  return {
     ...referenceQuery,
     queryKey: key.financialAccounts(teamId, { byIds: ids.map(String).join(",") }),
-    enabled: teamId !== undefined && ids.length > 0,
     queryFn: async () => {
       const res = await financialAccountClient.financialAccountByIds({
         teamId: teamId!,
@@ -166,7 +184,7 @@ export function useFinancialAccountsByIds(teamId: bigint | undefined, accountIds
 
       return accountsFromByIds(res);
     },
-  });
+  };
 }
 
 /** One account — the detail page's subject. Plain default: a different id is a different subject. */
@@ -388,16 +406,6 @@ export function useShopSet() {
   return useMutation({
     mutationFn: (vars: { teamId: bigint; shopId: bigint; accountId: bigint }) =>
       financialAccountClient.financialAccountShopSet(vars),
-    onSuccess: () => invalidate(),
-  });
-}
-
-export function useOperationalSet() {
-  const invalidate = useInvalidateAccounts();
-
-  return useMutation({
-    mutationFn: (vars: { teamId: bigint; accountId: bigint; operational: boolean }) =>
-      financialAccountClient.financialAccountOperationalSet(vars),
     onSuccess: () => invalidate(),
   });
 }

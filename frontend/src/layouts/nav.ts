@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight,
+  Bell,
   Boxes,
   Building2,
   CalendarRange,
@@ -19,11 +20,13 @@ import {
   House,
   Landmark,
   Layers,
+  LayoutGrid,
   Package,
   PackageOpen,
   PackageSearch,
   Receipt,
   Scale,
+  Send,
   Settings,
   ShoppingCart,
   Store,
@@ -35,7 +38,8 @@ import {
 } from "lucide-react";
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
-import { canImportSettlement, canManageUsers, canReportFound, isTeamManager } from "../lib/roles";
+import { canImportSettlement, canManageUsers, canReadNotifications, canReportFound, isTeamManager } from "../lib/roles";
+import { actsForEveryTeam } from "../features/team/rootTeamReach";
 
 export interface MenuItem {
   to: string;
@@ -46,6 +50,10 @@ export interface MenuItem {
   // Drafts, a tab of Orders — is still that menu item's screen: without this it would light nothing
   // in the sidebar and leave the phone's top bar blank, which reads as having fallen out of the app.
   alsoMatches?: string[];
+  // The item's name standing ALONE, where `label` leans on the group heading drawn over it — Penyelesaian ▸ *Daftar*
+  // reads as a screen only under its heading. The browser tab has no heading over it, so it reads this one
+  // (activeTitle; the-browser-tab-names-the-page-and-its-record). Unset: the label already names the screen.
+  fullLabel?: string;
 }
 
 // A MenuGroup is a labelled section with child links — an expandable sub-menu in the sidebar (#95).
@@ -100,11 +108,25 @@ export function activeRoute(menu: MenuEntry[], pathname: string): string | undef
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
 }
 
-// The active item's label (an i18n key) — what the phone's top bar says you are looking at.
-export function activeLabel(menu: MenuEntry[], pathname: string): string {
+// The active item itself — the one longest-prefix winner every answer below reads.
+function activeItem(menu: MenuEntry[], pathname: string): MenuItem | undefined {
   const to = activeRoute(menu, pathname);
 
-  return flattenMenu(menu).find((item) => item.to === to)?.label ?? "";
+  return flattenMenu(menu).find((item) => item.to === to);
+}
+
+// The active item's label (an i18n key) — what the phone's top bar says you are looking at.
+export function activeLabel(menu: MenuEntry[], pathname: string): string {
+  return activeItem(menu, pathname)?.label ?? "";
+}
+
+// THE BROWSER TAB'S SECTION (owner, the-browser-tab-names-the-page-and-its-record) — the SAME item activeLabel names and
+// the sidebar lights, never a second route table; by its full name where its label leans on a group heading
+// (`fullLabel`). An i18n key, or "" where no menu item matches — the tab then reads the app's name alone.
+export function activeTitle(menu: MenuEntry[], pathname: string): string {
+  const item = activeItem(menu, pathname);
+
+  return item?.fullLabel ?? item?.label ?? "";
 }
 
 // The group the active route lives in, if any — the one the sidebar must open so the highlighted
@@ -118,9 +140,16 @@ export function owningGroupLabel(menu: MenuEntry[], activeTo: string | undefined
 }
 
 const HOME: MenuItem = { to: "/", label: "nav.home", icon: House };
+// NOTIFIKASI — the team's notification feed as a menu item and a page of its own (owner, *"make it have menu and remove
+// the icon"*, notifications-open-from-a-menu-item-and-their-page): right under Beranda, in the lead section with no
+// heading, the menu's own bell glyph as its icon. Its unread count is the sidebar's (Sidebar.tsx), from the shell's live
+// feed. Exported for the sidebar and the phone's More sheet, which draws it as its own first line.
+export const NOTIFICATIONS: MenuItem = { to: "/notifications", label: "nav.notifications", icon: Bell };
 const TEAMS: MenuItem = { to: "/teams", label: "nav.teams", icon: Building2 };
 const CATEGORIES: MenuItem = { to: "/categories", label: "nav.categories", icon: FolderTree };
 const SHIPPING: MenuItem = { to: "/shipping", label: "nav.shipping", icon: Truck };
+// A team's Produk — a warehouse's held list and the root team's picked selling team's catalogue; a selling team's is the
+// PRODUCTS_GROUP below. One page draws both (ProductsPage, by team type).
 const PRODUCTS: MenuItem = { to: "/products", label: "nav.products", icon: Package };
 const SHOPS: MenuItem = { to: "/shops", label: "nav.shops", icon: Store };
 // The selling team's Orders. The phone's bottom bar carries it as one tab.
@@ -137,12 +166,16 @@ const ORDERS_TAB: MenuItem = { ...ORDERS, alsoMatches: [ORDER_DRAFTS.to] };
 // sidebar (`the-sidebar-stays-short`), so the two are one group whose children name only their screen:
 //
 //   Pesanan ▸  Daftar · Draf
+//
+// For a few days (the-selling-menu-has-barang-masuk-and-barang-keluar) the two were children of Barang Keluar; the menu
+// went back to this (the-menu-is-back-to-inventaris-and-pesanan).
 const ORDERS_GROUP: MenuGroup = {
   label: "nav.orders",
   icon: ShoppingCart,
   children: [
-    { ...ORDERS, label: "nav.ordersList" },
-    { ...ORDER_DRAFTS, label: "nav.orderDraftsShort" },
+    // Each keeps its full name for the browser tab, which has no group heading over it (`fullLabel`).
+    { ...ORDERS, label: "nav.ordersList", fullLabel: ORDERS.label },
+    { ...ORDER_DRAFTS, label: "nav.orderDraftsShort", fullLabel: ORDER_DRAFTS.label },
   ],
 };
 
@@ -211,15 +244,20 @@ const SETTLEMENT_SHOP_ENTRIES: MenuItem = {
 // which screen: Daftar · Laporan · Impor. The routes are unchanged; only the menu moved, as Suppliers' did.
 function settlementFor(role: Role | undefined): MenuEntry | undefined {
   const children: MenuItem[] = [];
+  // Each keeps its full name for the browser tab, which has no group heading over it (`fullLabel`).
   if (isTeamManager(role)) {
-    children.push({ ...SETTLEMENT, label: "nav.settlementList" });
-    children.push({ ...SETTLEMENT_REPORT, label: "nav.settlementReportShort" });
+    children.push({ ...SETTLEMENT, label: "nav.settlementList", fullLabel: SETTLEMENT.label });
+    children.push({ ...SETTLEMENT_REPORT, label: "nav.settlementReportShort", fullLabel: SETTLEMENT_REPORT.label });
   }
   if (canImportSettlement(role)) {
-    children.push({ ...SETTLEMENT_IMPORTS, label: "nav.settlementImportsShort" });
+    children.push({ ...SETTLEMENT_IMPORTS, label: "nav.settlementImportsShort", fullLabel: SETTLEMENT_IMPORTS.label });
   }
   if (isTeamManager(role)) {
-    children.push({ ...SETTLEMENT_SHOP_ENTRIES, label: "nav.settlementShopEntriesShort" });
+    children.push({
+      ...SETTLEMENT_SHOP_ENTRIES,
+      label: "nav.settlementShopEntriesShort",
+      fullLabel: SETTLEMENT_SHOP_ENTRIES.label,
+    });
   }
 
   // A group of one is a heading over a single link — a CS, who only imports, gets that link flat, its full name.
@@ -232,6 +270,13 @@ function settlementFor(role: Role | undefined): MenuEntry | undefined {
 // page hides the buttons that move money from anyone below admin, and the server refuses them anyway.
 const FINANCIAL_ACCOUNTS: MenuItem = { to: "/financial-accounts", label: "nav.financialAccounts", icon: Landmark };
 
+// THE ROOT TEAM HOLDS ITS OWN MONEY (the-root-team-manages-its-own-and-every-teams-money, its first row): head office's
+// bank accounts and its costs, on the same screens a warehouse has — for the root team's own two roles, Root and the
+// Administrator. The admin team (TeamType.ADMIN) is not named there and has no accounts.
+function rootTeamHoldsMoney(teamType: TeamType | undefined, role: Role | undefined): boolean {
+  return teamType === TeamType.ROOT && (role === Role.ROOT || role === Role.ADMINISTRATOR);
+}
+
 // THE ACCOUNTS AND WHAT MOVES THEM, ONE SUB-MENU (owner: *"ketiganya jadi 1 menu dan submenu apa bisa?"* — on the
 // proposal: *"pakai usulanmu, kedepannya kita ingin menu di samping tidak kepanjangan"*, `the-accounts-hold-what-moves-them`).
 // An account is where the money sits; an expense is paid FROM one and a team payment moves money between two
@@ -240,8 +285,9 @@ const FINANCIAL_ACCOUNTS: MenuItem = { to: "/financial-accounts", label: "nav.fi
 //
 //   Akun Keuangan ▸  Daftar Akun · Laporan Akun · Biaya · Kewajiban
 //
-// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up); Biaya is a selling
-// team's manager's, Kewajiban both team types' managers' — their gates are unchanged, only where they sit moved.
+// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up); Biaya and Kewajiban are
+// both team types' managers' — a warehouse records its expenses too since a-warehouse-records-its-expenses, in the same
+// place as a selling team's.
 // Settlement stays a group of its own: its withdrawals do reach an account, but its job — matching what a
 // marketplace paid per order — is another.
 function accountsFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
@@ -249,13 +295,20 @@ function accountsFor(teamType: TeamType | undefined, role: Role | undefined): Me
     { ...FINANCIAL_ACCOUNTS, label: "nav.accountsList" },
     { to: "/financial-accounts/report", label: "nav.accountsReport", icon: ChartColumn },
   ];
-  // Costs (#170) are the MANAGER's: CostList is scoped to the team's managers on the server too.
-  if (teamType === TeamType.SELLING && isTeamManager(role)) {
+  // Costs (#170) are the MANAGER's: ExpenseList is scoped to the team's managers on the server too — a selling team's,
+  // and a warehouse's since it records its own (a-warehouse-records-its-expenses). Its staff, like a selling CS, never.
+  // The ROOT team's too — head office records its own costs (the-root-team-manages-its-own-and-every-teams-money), for
+  // its two roles, Root and the Administrator.
+  if (
+    ((teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) && isTeamManager(role)) ||
+    rootTeamHoldsMoney(teamType, role)
+  ) {
     children.push(EXPENSES);
   }
   // Liability is back office for both team types that can be a counterparty — a selling team owes its warehouse, a
-  // warehouse is owed by the teams it fulfils for; isTeamManager is the role set the RPCs are policed on.
-  if (isTeamManager(role)) {
+  // warehouse is owed by the teams it fulfils for; isTeamManager is the role set the RPCs are policed on. Not the root
+  // team: its RPCs admit Root, but no liability ever names the root team as a party, so its own list is always empty.
+  if (teamType !== TeamType.ROOT && isTeamManager(role)) {
     children.push(LIABILITY);
   }
 
@@ -265,6 +318,8 @@ const USERS: MenuItem = { to: "/users", label: "nav.users", icon: Users };
 const SETTINGS: MenuItem = { to: "/settings", label: "nav.settings", icon: Settings };
 // The person's own page. On a desktop it is offered from the user card, not the menu (`the-sidebar-is-in-sections`).
 export const PROFILE: MenuItem = { to: "/profile", label: "nav.profile", icon: CircleUser };
+// APLIKASI — the apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them).
+const APPS: MenuItem = { to: "/apps", label: "nav.apps", icon: LayoutGrid };
 
 // A selling team's Products is a sub-menu (#106): "My Product" (the team's own catalogue) and
 // "Discover Product" (products across ALL teams, to order from). A warehouse team keeps the flat
@@ -306,57 +361,86 @@ const SUPPLIERS_GROUP: MenuGroup = {
 // Requests. They were the same job, so Restock is now the request flow itself, and it reads
 // differently depending on who you are: a SELLING team creates requests, a WAREHOUSE team accepts
 // them. The on-hand list survives under the name it actually deserves — "Stock".
-//
-// The group is BUILT PER TEAM TYPE rather than being a fixed const, because the children are not
-// common to both: "Racks" (#129), "Returns", "Batches" and "Opname" are a warehouse's own. Only
-// "Restock" and the transfer are shared.
-//
-// ⚠ The warehouse's ORDER QUEUE is NOT in here. It was briefly, as "Picking", and that was wrong on
-// both counts (owner): the screen is a list of ORDERS, so it says Orders, and orders are not a kind
-// of inventory — they are the work that consumes it. It is a TOP-LEVEL item, see menuFor below.
+const RESTOCK: MenuItem = { to: "/inventories/restock", label: "nav.restock", icon: ClipboardList };
+// Custom shipments — *Kirim Paket* — RIGHT AFTER Transfer, on both sides (owner,
+// custom-shipments-sit-in-inventories-after-transfer): the selling team asks for a parcel that is not an order, the
+// warehouse picks, packs and hands it over (the-selling-team-asks-the-warehouse-ships).
+const CUSTOM_SHIPMENTS: MenuItem = { to: "/inventories/custom-shipments", label: "nav.customShipments", icon: Send };
+
+// A WAREHOUSE'S PRODUK — the catalogue it holds, read for its stock (the warehouse view of ProductsPage). It CLAIMS a
+// product's own page, /inventories/products/:id (`alsoMatches`), which a row of it opens.
+const WAREHOUSE_PRODUCTS: MenuItem = { ...PRODUCTS, alsoMatches: ["/inventories/products"] };
+
+// Racks are the WAREHOUSE's own registry of its shelves (#129). It IS the placement list
+// (the-racks-page-is-the-placement-list): a selling team never reads a rack, so it has no placement screen at all.
+const RACKS: MenuItem = { to: "/inventories/racks", label: "nav.racks", icon: Grid3x3 };
+// Batches — the deliveries of stock as cost layers (#209), a warehouse's own view of its inventory.
+const BATCHES: MenuItem = { to: "/inventories/batches", label: "nav.batches", icon: Layers };
+// Opname — a physical stock count reconciled against the system (stock-take). A warehouse's own job.
+const OPNAME: MenuItem = { to: "/inventories/opname/sessions", label: "nav.opname", icon: ClipboardCheck };
+// Returns — a restock's mirror image (#163), goods arriving to be counted, placed, and partly written off.
+const RETURNS: MenuItem = { to: "/inventories/returns", label: "nav.returns", icon: Undo2 };
+
 // Found Stock — the found requests a found at the shelf waits in (an-adjust-found-waits-for-the-owner-or-admin). Exported
 // for the sidebar, whose count rides this item.
 export const FOUND_STOCK: MenuItem = { to: "/inventories/found-stock", label: "nav.foundStock", icon: PackageSearch };
 
+// A WAREHOUSE'S TRANSFERS ARE ONE LINE, ITS TWO DIRECTIONS TABS (owner, the-warehouses-transfers-are-one-line-with-two-tabs):
+// *Transfer Stok* opens the transfers leaving it — to pick and send — and the page's *Masuk* tab those coming to it — to
+// sign for and count (WarehouseTransferWarehousePage) — both at /inventories/transfer, Masuk with `?direction=incoming`.
+// Every transfer's own page and its accept page are under the line's path, so the longest prefix keeps it lit on every
+// one of them. A selling team's line is the same path: every transfer it opens.
+const TRANSFER: MenuItem = { to: "/inventories/transfer", label: "nav.warehouseTransfer", icon: ArrowLeftRight };
+
+// ── THE MENU IS BACK TO INVENTARIS AND PESANAN (owner, the-menu-is-back-to-inventaris-and-pesanan) ───────────────
+//
+// The menu as it was before Barang Masuk and Barang Keluar, which it had from 2026-12-04 to 12-11:
+//
+//   a warehouse   Produk · Pesanan · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Retur · Batch · Rak ·
+//                                                 Stok Opname · Stok Ditemukan
+//   a selling     Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf
+//
+// THE PATHS WENT BACK TOO (owner, the-routes-are-back-under-inventories): every Inventaris line is under /inventories, the
+// orders /orders, /order-drafts and /warehouse-orders, a warehouse's Produk /products — as on 2026-12-02. The addresses
+// of 12-05 … 12-11 (/inbound, /outbound, /adjustment, /suppliers) redirect here (router.tsx).
+//
+// The group is BUILT PER TEAM TYPE rather than being a fixed const, because the children are not
+// common to both: Returns, Batches, Racks, Opname and Found Stock are a warehouse's own, and a warehouse's Transfer Stok
+// opens its own queue. Only Restock and Kirim Paket are shared.
+//
+// ⚠ The warehouse's ORDER QUEUE is NOT in here. It was briefly, as "Picking", and that was wrong on
+// both counts (owner): the screen is a list of ORDERS, so it says Orders, and orders are not a kind
+// of inventory — they are the work that consumes it. It is a TOP-LEVEL item, see menuSectionsFor below.
 function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
+  // stock_thoni (docs/business/stock_thoni) — Thoni's restock, racks on stock_service, in the existing screens' look
+  // (tampilan-ikut-layar-yang-ada). Beside the inventory ones while both designs live on this branch.
+  const STOCK_THONI_RESTOCK: MenuItem = { to: "/stock/restock", label: "nav.stockThoniRestock", icon: ClipboardList };
+  const STOCK_THONI_RACKS: MenuItem = { to: "/stock/racks", label: "nav.stockThoniRacks", icon: Grid3x3 };
+
+  if (teamType !== TeamType.WAREHOUSE) {
+    return { label: "nav.inventories", icon: Boxes, children: [RESTOCK, STOCK_THONI_RESTOCK, TRANSFER, CUSTOM_SHIPMENTS] };
+  }
+
+  // Kirim Paket right after Transfer (custom-shipments-sit-in-inventories-after-transfer); Returns under it — a
+  // restock's mirror image, a warehouse's own; then the deliveries as cost layers and the shelves — Batch above Rak
+  // (owner); then the count.
   const children: MenuItem[] = [
-    { to: "/inventories/restock", label: "nav.restock", icon: ClipboardList },
-    // stock_thoni (docs/business/stock_thoni) — Thoni's restock flow on stock_service, in the existing screens' look
-    // (tampilan-ikut-layar-yang-ada). Beside the inventory one while both designs live on this branch.
-    { to: "/stock/restock", label: "nav.stockThoniRestock", icon: ClipboardList },
-    // Both sides: the selling team opens a transfer, the warehouses send and receive it
-    // (the-team-opens-the-sender-ships-the-receiver-accepts). A prototype until design_accept.
-    { to: "/inventories/transfer", label: "nav.warehouseTransfer", icon: ArrowLeftRight },
+    RESTOCK,
+    STOCK_THONI_RESTOCK,
+    TRANSFER,
+    CUSTOM_SHIPMENTS,
+    RETURNS,
+    BATCHES,
+    RACKS,
+    STOCK_THONI_RACKS,
+    OPNAME,
   ];
-
-  // Returns sit directly UNDER Restock — a return is a restock's mirror image (#163), goods arriving
-  // to be counted, placed, and partly written off. A warehouse's own concern, so warehouse teams only.
-  if (teamType === TeamType.WAREHOUSE) {
-    children.push({ to: "/inventories/returns", label: "nav.returns", icon: Undo2 });
-  }
-
-  // Racks are the WAREHOUSE's own registry of its shelves — warehouse teams only (#129). It IS the placement list
-  // (the-racks-page-is-the-placement-list): a selling team never reads a rack, so it has no placement screen at all.
-  if (teamType === TeamType.WAREHOUSE) {
-    children.push({ to: "/inventories/racks", label: "nav.racks", icon: Grid3x3 });
-    children.push({ to: "/stock/racks", label: "nav.stockThoniRacks", icon: Grid3x3 });
-  }
-
-  // Batches — the deliveries of stock as cost layers (#209), a warehouse's own view of its inventory.
-  if (teamType === TeamType.WAREHOUSE) {
-    children.push({ to: "/inventories/batches", label: "nav.batches", icon: Layers });
-  }
-
-  // Opname — a physical stock count reconciled against the system (stock-take). A warehouse's own job.
-  if (teamType === TeamType.WAREHOUSE) {
-    children.push({ to: "/inventories/opname/sessions", label: "nav.opname", icon: ClipboardCheck });
-  }
 
   // FOUND STOCK sits right after the stock count (owner, `found-stock-sits-after-stock-opname-with-its-count`): the
   // Owner and Admin decide there, Staff read and withdraw their own reports (the-reporter-may-withdraw-their-found). The
   // admin team's monitor reads it as it reads Stock Opname — its screen role is the warehouse Owner. Its count of the
-  // waiting requests is the sidebar's (Sidebar.tsx), for the deciders only.
-  if (teamType === TeamType.WAREHOUSE && canReportFound(role)) {
+  // waiting requests is the sidebar's (Sidebar.tsx), for the deciders only — on the group's line while shut.
+  if (canReportFound(role)) {
     children.push(FOUND_STOCK);
   }
 
@@ -369,6 +453,11 @@ function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined):
 export interface MenuSection {
   /** The heading's i18n key — none for the lead section, Home, which every team opens on. */
   label?: string;
+  /**
+   * A headless section's name (`lead` when none is given) — its test id and React key. A headless section that is not
+   * the lead one is drawn with a small gap above it instead of a heading (apps-prototype-is-accepted).
+   */
+  id?: string;
   entries: MenuEntry[];
 }
 
@@ -393,6 +482,14 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     if (role === Role.ROOT) {
       operations.push(SHIPPING);
     }
+    // THE ROOT TEAM'S PRODUK (the-root-team-picks-a-selling-team-to-manage-its-products, as
+    // the-root-team-products-prototype-is-accepted drew it) — directly ABOVE Inventory, for Root and the System
+    // Administrator: its page picks a selling team and manages that team's catalogue (RootTeamScope). A flat item, not a
+    // selling team's Products group — Discover and Bundles are a selling team's own. The admin team is left as it is, and
+    // the phone's bottom bar too: Produk is in the More sheet, between Pengiriman and Inventaris.
+    if (actsForEveryTeam(teamType, role)) {
+      operations.push(PRODUCTS);
+    }
     // Stock lives at warehouses; root/admin oversee every warehouse's inventory (they pick one).
     operations.push(INVENTORY);
   }
@@ -400,23 +497,21 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
   // A warehouse team gets a flat Products list; a selling team gets the Products sub-menu — My
   // Product + Discover Product (#106). Root/admin teams have no products of their own.
   if (teamType === TeamType.WAREHOUSE) {
-    operations.push(PRODUCTS);
+    operations.push(WAREHOUSE_PRODUCTS);
     // stock_thoni — what the warehouse holds on stock_service, beside the inventory one while both designs live here.
     operations.push({ to: "/stock/products", label: "nav.stockThoniProducts", icon: Package });
     // Orders sits HIGH and TOP-LEVEL for a warehouse, because it is the day's work rather than a
     // reference screen: the crew opens it first and returns to it after every order. Below Products
     // so the catalogue still reads as the subject and the orders as what is happening to it.
     operations.push(WAREHOUSE_ORDERS);
-    // Inventories — restock, racks, batches, opname (#95) — closes the warehouse's operations. It sat below the
-    // money section while the menu was one column; in sections it is where a warehouse's work is, beside its
-    // orders (`the-sidebar-is-in-sections`).
+    // Inventories — restock, transfers, returns, batches, racks, opname (#95) — closes the warehouse's operations.
     operations.push(inventoriesFor(teamType, role));
   }
   if (teamType === TeamType.SELLING) {
     operations.push(PRODUCTS_GROUP);
     // Inventories sits DIRECTLY under Products for a selling team, because for that team the two are
-    // one subject read in one sitting: the product list now shows the stock behind each row (ready,
-    // ongoing, oldest batch), and every answer to "why is this empty" — the restock, the placement,
+    // one subject read in one sitting: the product list shows the stock behind each row (ready,
+    // ongoing, oldest batch), and every answer to "why is this empty" — the restock, the transfer,
     // the supplier — is in this menu.
     operations.push(inventoriesFor(teamType, role));
     // Suppliers right under it — who the restocks in Inventories come from. A selling team's alone: a warehouse
@@ -433,7 +528,8 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
 
   // THE MONEY SECTION IS TWO GROUPS FOR A SELLING TEAM (`the-accounts-hold-what-moves-them`, `the-sidebar-stays-short`):
   // the accounts with what moves them, then settlement. The accounts lead — where the money is, before the flows.
-  if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) {
+  // The ROOT team's own accounts and Biaya too, for Root and the Administrator (rootTeamHoldsMoney) — no Kewajiban there.
+  if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE || rootTeamHoldsMoney(teamType, role)) {
     finance.push(accountsFor(teamType, role));
   }
 
@@ -465,10 +561,16 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     team.push(SETTINGS);
   }
 
-  // THE LEAD SECTION is Home, then Analytic (owner, the-analytic-entry-follows-home) — the figures of the whole team, read across every
-  // section below, so they sit above all of them. Every team type that has metrics gets it: root reads every team's,
-  // a warehouse the orders it ships — counts only (a-warehouse-sees-no-seller-money) — a selling team its own.
+  // THE LEAD SECTION is Home, then Notifikasi, then Analytic. Analytic sat right after Home (owner,
+  // the-analytic-entry-follows-home) — the figures of the whole team, read across every section below, so they sit above
+  // all of them. Every team type that has metrics gets it: root reads every team's, a warehouse the orders it ships —
+  // counts only (a-warehouse-sees-no-seller-money) — a selling team its own.
+  // NOTIFIKASI took the place right under Beranda since (owner, notifications-open-from-a-menu-item-and-their-page, the
+  // later word), for every role that has the team's feed (canReadNotifications) — not the admin team's own roles.
   const lead: MenuEntry[] = [HOME];
+  if (canReadNotifications(role)) {
+    lead.push(NOTIFICATIONS);
+  }
   if (
     teamType === TeamType.ROOT ||
     teamType === TeamType.ADMIN ||
@@ -478,11 +580,20 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     lead.push(ANALYTIC);
   }
 
+  // APLIKASI IS THE LAST LINE, in a section of its own with NO heading (root-publishes-apps-and-the-teams-download-them;
+  // apps-prototype-is-accepted: a small gap above it, so it no longer reads as part of Tim). Root, selling and warehouse
+  // teams — never the admin team. Which apps a team finds on it is the server's answer (AppList), not the menu's.
+  const apps: MenuEntry[] = [];
+  if (teamType === TeamType.ROOT || teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) {
+    apps.push(APPS);
+  }
+
   const sections: MenuSection[] = [
     { entries: lead },
     { label: "nav.sectionOperations", entries: operations },
     { label: "nav.sectionFinance", entries: finance },
     { label: "nav.sectionTeam", entries: team },
+    { id: "apps", entries: apps },
   ];
 
   return sections.filter((section) => section.entries.length > 0);
@@ -513,11 +624,7 @@ function bottomBarCandidates(teamType: TeamType | undefined): MenuItem[] {
   switch (teamType) {
     // A warehouse crew's day: the orders to pack, and the stock arriving to be counted.
     case TeamType.WAREHOUSE:
-      return [
-        HOME,
-        WAREHOUSE_ORDERS,
-        { to: "/inventories/restock", label: "nav.restock", icon: ClipboardList },
-      ];
+      return [HOME, WAREHOUSE_ORDERS, RESTOCK];
     // A selling team's: the orders they are taking, and the catalogue they take them from.
     case TeamType.SELLING:
       return [HOME, ORDERS_TAB, PRODUCTS];

@@ -7,7 +7,7 @@ import { ACCOUNT_DETAIL_META, AtKasGudang, AtShopeePay, AtUnknown } from "./kit"
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/States",
+  title: "Pages/Every Team/Accounts/Detail/States",
   ...ACCOUNT_DETAIL_META,
 } satisfies Meta;
 

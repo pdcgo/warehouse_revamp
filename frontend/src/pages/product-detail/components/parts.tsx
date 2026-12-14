@@ -46,5 +46,3 @@ export function WhenOrNever({ unix }: { unix?: bigint }) {
   return <Text>{formatUnixDate(unix)}</Text>;
 }
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up); Chakra's `_hover` honours `data-hover`.
-export const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;

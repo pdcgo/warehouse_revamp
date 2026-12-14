@@ -21,6 +21,19 @@ export const Warehouse: Story = {};
 
 export const Compact: Story = { args: { type: TeamType.SELLING, size: "sm" } };
 
+// OTHER WORDS IN THE TYPE'S COLOUR — `label`: an order's side, *Penjual*, in a selling team's colour (OrderSideBadge), so the
+// mapping is never copied beside this one.
+export const WithItsOwnWords: Story = {
+  name: "With its own words",
+  args: { type: TeamType.SELLING, label: "Penjual", size: "sm" },
+  play: async ({ canvasElement }) => {
+    const badge = within(canvasElement).getByText("Penjual");
+
+    await expect(within(canvasElement).queryByText("Selling")).toBeNull();
+    await expect(badge).toHaveAttribute("data-testid", "team-type-badge-" + TeamType.SELLING);
+  },
+};
+
 // ONE place owns team type → colour. Seeing every type together — in BOTH colour modes (toolbar) — is
 // how the mapping stays one decision instead of a copy per screen.
 export const EveryType: Story = {

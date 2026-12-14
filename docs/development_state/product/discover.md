@@ -1,5 +1,82 @@
 # Development state — product discover
 
+> 🔀 **2026-12-10 — the division is real: Discover's chips and badges, the detail's badges** (backlog #343, built live
+> after the owner's accept of the prototype, owner A 2026-12-10 — Umum carries its teal badge; [a-research-team-marks-its-research-products](../../technical/frontend/products_decision.md#a-research-team-marks-its-research-products)):
+> the chips are (Semua) (Prioritas) (Riset) (Umum), every one ProductDiscoverRequest.division; the default (no `division`
+> in the URL) is Prioritas while any team is priority (`usePriorityTeamIds`, read beside the grid's), else Semua. A card's
+> badges are its row's `divisions`; the detail derives them with `features/products/division.ts` `divisionsOf` from the
+> owner's TeamByIds and the row's new `research` (ProductRowItem.research = 15). Both `pending.ts` files are DELETED, with
+> `sampleDivision`. Stories `Pages/Products/DiscoverProducts/Division`, `…/Cards` (`ACardCarriesBothBadges`,
+> `AMarkOutsideAResearchTeamReadsNoRiset`), `Pages/Products/DiscoverProductDetail/Badges`.
+>
+> 🔀 **2026-11-27 — the detail's Produk Turunan is real** (backlog #140;
+> [produk-turunan-is-the-return-map](../../business/product/context_decision.md#produk-turunan-is-the-return-map)):
+> `TeamReturnConfigurationService.ProductDerivedList` (selling) reads the return maps both ways across teams — *Turunan
+> dari* the maps landing on this product, *Turunannya* every team's map from it — named with ProductByIds, TeamByIds and
+> DiscoverStockByIds, the same `DerivedSection` as the product's own page ([context.md](context.md)); selling 00056 indexes
+> both columns. `derivedSample.ts` is gone. `pending.ts` left: `division`.
+
+> 🔀 **2026-11-21 — the detail's Keluar Masuk Harian tab is real** (backlog #114;
+> [the-discover-detail-has-the-warehouse-zone](../../technical/frontend/products_decision.md#the-discover-detail-has-the-warehouse-zone),
+> [stock-history-is-everyones](../../technical/frontend/products_decision.md#stock-history-is-everyones)): `InventoryService.ProductDailyMoves`, the same shared
+> tab as the product's own page ([context.md](context.md)) — the owner's last fourteen days from the daily fold, in the
+> card's warehouse lens, units only. ⚠ Which movements are Masuk and which Keluar is HELD (owner's Q2; built as A).
+> `pending.ts` left: `division`, `derived`. Stories `AnotherTeamsDaysAreReal`, `AnotherTeamsDaysFollowThePicker`.
+
+> 🔀 **2026-11-21 — the detail's Pemasok tab is real** (backlog #112;
+> [the-supplier-tab-names-the-store](../../technical/frontend/products_decision.md#the-supplier-tab-names-the-store),
+> [the-discover-detail-has-the-warehouse-zone](../../technical/frontend/products_decision.md#the-discover-detail-has-the-warehouse-zone)):
+> `InventoryService.ProductSupplierGoods`, the same shared tab as the product's own page ([context.md](context.md)), in
+> the card's warehouse lens, never a cost here (the server sends the last cost to the owning team only, and the page
+> draws none even then). `pending.ts` left: `division`, `derived`, `daily`. Stories `AnotherTeamsSuppliersShowNoCost`,
+> `TheSuppliersFollowThePicker`, `YourOwnProductsSuppliersShowNoCostHere`.
+
+> 🔀 **2026-11-16 — the detail's gallery and another team's Riwayat Stok are real** (backlog #69; decisions
+> [the-discover-detail-shows-no-markup](../../technical/frontend/products_decision.md#the-discover-detail-shows-no-markup),
+> [stock-history-is-everyones](../../technical/frontend/products_decision.md#stock-history-is-everyones)).
+>
+> | | |
+> | --- | --- |
+> | gallery | `ProductByIdsDataType.IMAGES` — each asked product's pictures, ordered, nothing else; refused to a warehouse role (Discover's rule) by a handler narrowing. The page reads it alone (`useDiscoverGallery`) and keeps the record's cover while it loads or if it fails. *Hanya sampul* (`discoverDetail.coverOnly`) and the `gallery` mark are gone; thumbnails `discover-detail-thumb-<i>` |
+> | history | `InventoryService.DiscoverStockHistory` — the owner's batch ledger for any selling team (Discover's policy, `NO_SIDE_EFFECTS`), `DiscoverMovement` = id, product, warehouse, kind, delta, balance, time; never price/value/batch/reason/ref/person; price corrections left out. `DiscoverHistorySection` (`features/products/HistorySection.tsx`, shared `LedgerView` with the owner's `HistorySection`), section testid `dd-history`. `historySample.ts`, `SampleHistorySection` and the `history` mark are gone; the own product keeps `OwnerStockHistory` |
+> | pending.ts | left: `division`, `derived`, `suppliers`, `daily` |
+> | tests | Go: `product_by_ids_images_test.go` (3), `discover_stock_history_test.go` (6); perf `product_by_ids_images_perf_test.go`, `discover_stock_history_perf_test.go` ([inventory rpc.md](../../services/inventory_service/rpc.md#another-teams-stock-history--discoverstockhistory-built-2026-11-16), [product rpc.md](../../services/product_service/rpc.md#the-discover-details-gallery--productbyids-images-slice-built-2026-11-16)). Stories: Info `AnotherTeamsWholeGallery`, `ARefusedGalleryKeepsTheCover`; Warehouse `AnotherTeamsHistoryIsShown` (now real), `AnotherTeamsHistoryFollowsThePicker`, `YourOwnHistoryIsTheOwnersLedger`. Stub: `productByIds` honours `dataRequest` (IMAGES), `discoverStockHistory` (productStub), calls in `productListScenario` |
+
+> 🔀 **2026-11-14, later — Discover phase 2: Gudang, Stok siap, Harga cross and Kategori are real; the detail's figures too**
+> (scoping B5 + F2; decisions
+> [discovers-warehouse-keeps-ready-stock-there](../../technical/frontend/products_decision.md#discovers-warehouse-keeps-ready-stock-there),
+> [discover-ranges-are-picked](../../technical/frontend/products_decision.md#discover-ranges-are-picked),
+> [a-cross-band-keeps-a-range-that-touches-it](../../technical/frontend/products_decision.md#a-cross-band-keeps-a-range-that-touches-it),
+> [a-picked-branch-keeps-its-whole-subtree](../../technical/frontend/categories_decision.md#a-picked-branch-keeps-its-whole-subtree)).
+>
+> | | |
+> | --- | --- |
+> | Gudang | `ProductDiscoverRequest.warehouse_id` (11) keeps the products with READY units (`stock_count > 0`) in that warehouse now — any team's, matched on owner AND id; the page passes the same warehouse to `DiscoverStockByIds`, so every card reads that warehouse. The lock badge still reads every warehouse |
+> | Stok siap | `ready` (12, `DiscoverReadyRange`): ready units — the Gudang's, else every warehouse summed — in [min, max], both ends included, no max = open (the top band, and a typed max held at the ceiling, are sent open — the build's default). A range from 0 with no Gudang and no cross band asks the OPPOSITE set (ready above max) and drops it, so never-stocked products stay (Kosong, 0–10) |
+> | Harga cross | `cross_price` (13, `DiscoverPriceRange`): kept when cross_min ≤ max AND cross_max ≥ min, both ends included, where cross = cost + cost × bps ÷ 10 000 over the batches holding units in the Gudang (or every warehouse) — DiscoverStockByIds' own figure. Inventory hands back each product's cost spread pre-cut by the band (in-process only); product_service applies its own markup in its page statement. Nothing ready = no cross price = never kept by any band |
+> | Kategori | `category_id` (14): the picked node and everything below it, read once per request from category_service's tree (`category_v1.SubtreeIDs`, recursive CTE) through the new `CategoryTree` seam (5th `product_v1.NewService` dep) and bound on `products.category_id`; any node may be picked. It narrows Kunci's candidates too |
+> | seams | `StockNarrower.ShelvedProducts` / `ProductsReadyAbove` → `inventory_v1.ShelvedProducts` / `ProductsReadyAbove` (plain functions, `cmd/app_development/product_stock_narrower.go`); `CategoryTree.SubtreeIDs` → `cmd/app_development/product_categories.go`. ONE ask of the shelves per request, one count + page statement ([product rpc.md](../../services/product_service/rpc.md#discovers-gudang-stok-siap-harga-cross-and-kategori--narrowed-through-the-seams-built-2026-11-14)) |
+> | the detail | another team's **cross price** (Info, Harga per Gudang, the Overview's lens) and **on its way** (Info, Overview) come from `DiscoverStockByIds` — once for every warehouse, once per warehouse (`useDiscoverStockByWarehouse`) — the card's own read, so a card and its detail never disagree; the team's own product keeps its owner figures. `discoverSample.ts` lost `sampleStock`, `sampleOngoingAt`, `sampleCostRange`, `sampleWarehouseCross`; `discoverPriceOf` became `ownPriceOf` |
+> | pending.ts | Discover: `warehouse`, `category`, `stock`, `crossRange` GONE — left `division` (dropped) and `divisionBadge` (sample). Detail: `ongoing`, `crossPrice` GONE |
+> | tests | Go: `product_discover_test.go` (+9, seams faked: pair match, complement, exact markup test and cut, subtree, readers), `inventory_v1/discover_shelf_narrowing_test.go` (3), `category_v1/subtree_test.go` (1), `cmd/app_development/product_discover_filters_test.go` (7 over real batches: band ends, open top, Kosong keeps the never-stocked, a straddling range, the warehouse changes figures and filters, subtree, two teams, no cost in any answer); perf `discover_filters_perf_test.go`. Stories: Filters (+5, `EveryGapIsMarked` now the division only); detail Info (+1), Price (+1). Unit: `ranges.test.ts`. e2e: `the_discover_cards.spec.ts` (+5) |
+
+> 🔀 **2026-11-14 — Discover phase 1: real card figures, the card's lock, Kunci** (scoping B4 + Kunci; decisions
+> [a-discover-card-shows-its-stock](../../technical/frontend/products_decision.md#a-discover-card-shows-its-stock),
+> [discover-shows-the-cross-price](../../technical/frontend/products_decision.md#discover-shows-the-cross-price),
+> [a-discover-card-says-locked-as-the-title-does](../../technical/frontend/products_decision.md#a-discover-card-says-locked-as-the-title-does),
+> [discover-filters-by-lock](../../technical/frontend/products_decision.md#discover-filters-by-lock),
+> [a-minimum-closes-only-under-it](../../technical/frontend/products_decision.md#a-minimum-closes-only-under-it)).
+>
+> | | |
+> | --- | --- |
+> | cards | every card's ready / on its way / cross price are REAL — `InventoryService.DiscoverStockByIds`, ONE call per page inside `useDiscoverProducts` (beside OwnerStockByIds, which still gives the team's own cost). The cross price is the server's (cost × markup per ready batch, MIN–MAX); the cost is never sent ([inventory rpc.md](../../services/inventory_service/rpc.md#discovers-card-figures--discoverstockbyids-built-2026-11-14)) |
+> | lock badge | `DiscoverBadges totalReady` = the read's `total_ready_qty` (every warehouse): **Dikunci** / **Terkunci · Min N pcs** (total `<` minimum) / **Min N pcs** — the title badge's |
+> | Kunci | `ProductListFilter.lock` `CLOSED` (Terkunci) / `ORDERABLE` (Terbuka), narrowed before ProductDiscover's count and page through the `StockNarrower` seam (`ClosedByMinimum`, every team's candidates in one ask) ([product rpc.md](../../services/product_service/rpc.md#discovers-kunci--narrowed-through-inventory-built-2026-11-14)) |
+> | pending.ts | `cardStock`, `crossPrice`, `lockFilter` GONE; left: `warehouse`, `division`, `category`, `stock`, `crossRange` (dropped), `divisionBadge` (sample) |
+> | Gudang | the read takes `warehouse_id` and the hook a `warehouseId`, but the page sends 0 until the Gudang filter is built (phase 2, `discovers-warehouse-keeps-ready-stock-there`) — ✅ built in phase 2 (above) |
+> | ⚠ the detail | `/products/discover/:id` still shows another team's cross price and on-its-way as samples (its `crossPrice`, `ongoing` marks) — a card and its detail can now differ for another team's product until the detail reads DiscoverStockByIds too — ✅ real in phase 2 (above) |
+> | tests | Go: `discover_stock_by_ids_test.go` (4), `product_discover_test.go` (Kunci ×5), `product_list_test.go` (refuses Discover's values), `cmd/app_development/product_discover_lock_test.go` (real wiring: exactly at the minimum, two teams); perf `discover_cards_perf_test.go`. Stories: Cards `AnotherTeamsFiguresAreReal`, `TheThreeLockBadges`; Filters `KunciNarrowsTheGrid` (+ `EveryGapIsMarked`, `TheLockFilterIsOpenOrLocked` updated). e2e `the_discover_cards.spec.ts` (own teams) |
+
 > 🔀 **2026-10-31, last** — [the-order-and-restock-start-on-the-page](../../technical/frontend/products_decision.md#the-order-and-restock-start-on-the-page):
 > Buat Pesanan / Restok open `features/products/StartFormDialog` (warehouse with ready stock, quantity) before the form;
 > the link carries `&qty=`, and both forms seed the line at it.
@@ -82,8 +159,9 @@ What the screen is built ahead of, in the order a seller would feel it. Each is 
 | 3 | **Another team's cross price**, and the Harga cross filter | another team's unit cost is not readable across teams — and who may see it is open in [product clarify](../../business/product/context_clarify.md) (*Awaiting*); the card shows the cross price only, never the cost |
 | 4 | **Kategori filter** | ProductDiscover takes no category filter (product context_decision: a subquery, not a join, or the page count breaks) |
 | 5 | **Prioritas · Riset · Umum** stored per product | not in the business context yet; replaces or sits beside the team-level `priority_product` — the business context decides |
-| 7 | **A product's stock history for any team** (the detail's Riwayat Stok) | every team may read it ([stock-history-is-everyones](../../technical/frontend/products_decision.md#stock-history-is-everyones)), but `OwnerStockHistory` filters by the caller's team — another team's product reads nothing, so the tab shows samples |
-| 8 | **Who supplies a product** (the Pemasok tab, both pages) | `metrics/suppliers` takes no product filter, and `supplier_channel_products` is not written yet — the tab's rows are samples |
+| 7 | ~~**A product's stock history for any team**~~ ✅ built 2026-11-16 (`DiscoverStockHistory`) | every team may read it ([stock-history-is-everyones](../../technical/frontend/products_decision.md#stock-history-is-everyones)), but `OwnerStockHistory` filters by the caller's team — another team's product reads nothing, so the tab shows samples |
+| 8 | ~~**Who supplies a product**~~ ✅ built 2026-11-21 (`ProductSupplierGoods`) | the Pemasok tab, both pages — the owner's restock batches grouped per supplier and store |
+| 9 | ~~**A product's days in and out**~~ ✅ built 2026-11-21 (`ProductDailyMoves`) | the Keluar Masuk Harian tab, both pages — the owner's daily fold, Sisa read back from today's stock; ⚠ Masuk/Keluar HELD (owner's Q2) |
 | 6 | **The reserve check on an order at exactly the minimum** | the screens close a product AT its minimum (≤); the business context opens it there (`<`) — [product clarify Q13](../../business/product/context_clarify.md#question). Whatever enforces the reserve on an order follows the answer |
 
 **Pass (2026-10-06):** the discover page got its Storybook, and a separate **discover product detail**
@@ -101,7 +179,7 @@ it. Frontend only — no RPC, proto or migration changed. Nothing here is in a `
 | reads | `useDiscoverProduct` (`ProductByIds` + `CategoryList`) · `useTeamsByIds` (`TeamByIds`, referenceQuery) · `useAvailabilityByWarehouse` (`StockAvailability`, **one call per warehouse**) · `useProductActivity` on the caller's OWN product only (real cost and on-its-way) |
 | shared | `features/products/`: `ProductTitleRow`, `FigureRows`, `StockHighlight`, `DiscoverBadges`, `division.ts`, `discoverSample.ts`; `lib/useStickyTitle.ts`. `RecordField` (`Field`, `Stat`) was DELETED with its story — the discover detail was its last reader |
 | stories | `Pages/Products/DiscoverProducts` · `Pages/Products/DiscoverProductDetail` (19 — `TheOwnersPageShape`, `TheCrossPriceIsTheCards`, `TheCardsBadgesAreOnTheTitle`, `TheReadyFigureIsTheShelvesSummed`, … and `Mobile`) |
-| e2e | `e2e/products.spec.ts` "Discover" test clicks through to the detail and finds its Per Gudang section (`dd-section-warehouse`) |
+| e2e | `e2e/product/product_selling_wants_to_manage.spec.ts` "Discover" test clicks through to the detail and finds its Per Gudang section (`dd-section-warehouse`) |
 | stub | `stockAvailability` now answers per warehouse — only `WAREHOUSE_ID` (11) holds the fixture stock |
 
 ## Why ProductByIds, not ProductDetail
@@ -114,12 +192,13 @@ carries only the cover).
 
 | id | kind | blocked on |
 | --- | --- | --- |
-| `division` | sample | the division is stored nowhere — the card's `sampleDivision` |
-| `gallery` | missing | the image list comes only from the owner-scoped `ProductDetail` |
-| `ongoing` | sample | another team's on-its-way stock is not readable across teams — the card's `sampleStock` |
-| `crossPrice` | sample | another team's cost is not readable, and who may see it is "Awaiting" in product clarify — the card's `discoverPriceOf`. It REPLACED `unitCost` (missing) |
-| `derived` | sample | the link a return to another team makes is recorded nowhere — the product page's `sampleDerived` |
-| `suppliers` | sample | `supplier_channel_products` read backwards — waits on [linking-products-is-deferred](../../business/supplier/context_decision.md#linking-products-is-deferred), and no cross-team supplier read exists; rows are picked from the supplier discover sample |
+| ~~`division`~~ | ✅ real 2026-12-10 | derived from the owner's marks (TeamByIds) and ProductRowItem.research by `divisionsOf` (#343) — `pending.ts` DELETED |
+| ~~`gallery`~~ | ✅ real 2026-11-16 | ProductByIds' IMAGES slice — mark gone |
+| ~~`ongoing`~~ | ✅ real 2026-11-14 | DiscoverStockByIds (every warehouse and each), the card's read — mark gone |
+| ~~`crossPrice`~~ | ✅ real 2026-11-14 | DiscoverStockByIds' cross range, per warehouse too; the cost never sent — mark gone |
+| ~~`derived`~~ | ✅ real 2026-11-27 | ProductDerivedList — the return maps both ways across teams (#140) — mark gone |
+| ~~`suppliers`~~ | ✅ real 2026-11-21 | ProductSupplierGoods — the owner's restock batches per supplier and store, in the lens; no cost here — mark gone |
+| ~~`daily`~~ | ✅ real 2026-11-21 | ProductDailyMoves — the owner's last fourteen days from the daily fold, in the lens; units only — mark gone |
 
 ## Not built / worth a decision
 

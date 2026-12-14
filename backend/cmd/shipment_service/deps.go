@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -8,8 +10,15 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_caches"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_dbsession"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 )
+
+// NewTracing installs the trace propagator and, when `tracing.otlp_endpoint` is set, the exporter — as the dev server
+// does (a-trace-runs-from-the-click-to-the-listener). Provided before the mux; the App flushes it after the drain.
+func NewTracing(cfg *Config) (*san_tracing.Tracing, error) {
+	return san_tracing.Setup(context.Background(), cfg.Tracing)
+}
 
 // NewDatabase opens the Postgres shipment_service shares with user_service. GORM reads and writes rows; goose
 // owns the schema (`san migrate`), and a deploy never migrates. Every session is on the Jakarta calendar (san_dbsession).

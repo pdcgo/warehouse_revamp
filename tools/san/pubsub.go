@@ -25,6 +25,7 @@ import (
 //	go run ./tools/san pubsub ensure --project warehouse-dev --emulator
 //	go run ./tools/san pubsub redrive --project warehouse-dev --topic order-placed --emulator
 //	go run ./tools/san pubsub --project warehouse-dev --emulator releases list
+//	go run ./tools/san pubsub --project warehouse-e2e-w1 --emulator drop-backlog   (pubsub_backlog.go — emulator only)
 func pubsubCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "pubsub",
@@ -44,6 +45,7 @@ func pubsubCommand() *cli.Command {
 			pubsubEnsureCommand(),
 			pubsubRedriveCommand(),
 			pubsubReleasesCommand(),
+			pubsubDropBacklogCommand(),
 		},
 	}
 }
@@ -248,6 +250,13 @@ func declaredSubscriptions() []event_source.Subscription {
 			Topic:  "restock-accepted",
 			Filter: `attributes.event_type = "warehouse.events.v1.RestockAccepted"`,
 		},
+		// supplier_service's fold, from a received-count correction — mirrors supplier_service.CountCorrectedSubscription
+		// (a-received-count-correction-counts-on-its-own-day). The same handler as supplier-fold; the replay seeks both.
+		{
+			ID:     "supplier-count-corrected",
+			Topic:  "restock-received-count-corrected",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockReceivedCountCorrected"`,
+		},
 		// liability_service's courier charge — mirrors liability_service.RestockAcceptedSubscription. The SAME topic as
 		// supplier's fold, its OWN subscription (balance-posts-the-couriers-debt-from-the-event).
 		{
@@ -285,6 +294,20 @@ func declaredSubscriptions() []event_source.Subscription {
 			ID:     "selling-order-fold-return-accepted",
 			Topic:  "order-return-accepted",
 			Filter: `attributes.event_type = "warehouse.events.v1.OrderReturnAccepted"`,
+		},
+		// A fix of an order's shop, counted on the day of the fix (an-orders-shop-is-fixed-and-counted-on-the-day) — the
+		// same fold; mirrors selling_service.OrderFoldShopChangedSubscription.
+		{
+			ID:     "selling-order-fold-shop-changed",
+			Topic:  "order-shop-changed",
+			Filter: `attributes.event_type = "warehouse.events.v1.OrderShopChanged"`,
+		},
+		// settlement_service moves the fixed order's account to its new shop — mirrors
+		// settlement_service.OrderShopChangedSubscription. The SAME topic as selling's fold, its OWN subscription.
+		{
+			ID:     "settlement-order-shop-changed",
+			Topic:  "order-shop-changed",
+			Filter: `attributes.event_type = "warehouse.events.v1.OrderShopChanged"`,
 		},
 		// liability_service's courier charge at a RETURN — mirrors liability_service.OrderReturnAcceptedSubscription. The
 		// SAME topic as selling's fold, its OWN subscription (a-return-may-carry-the-couriers-ask).
@@ -325,6 +348,13 @@ func declaredSubscriptions() []event_source.Subscription {
 			Topic:  "restock-cancelled",
 			Filter: `attributes.event_type = "warehouse.events.v1.RestockCancelled"`,
 		},
+		// A REFUND resolution's money back into its account (backlog #101) — mirrors
+		// financial_account_service.RestockRefundedSubscription, the restock listener's fourth.
+		{
+			ID:     "financial-account-restock-refunded",
+			Topic:  "restock-refunded",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockRefunded"`,
+		},
 		// financial_account_service's expense-payment listener — mirrors financial_account_service.Expense*Subscription
 		// (an-expense-must-name-the-account-that-paid, a-correction-follows-the-expenses-account): the expense out of the
 		// account that paid, `ads_expense` or `expense`, and each correction's signed difference on that same account.
@@ -337,6 +367,14 @@ func declaredSubscriptions() []event_source.Subscription {
 			ID:     "financial-account-expense-adjusted",
 			Topic:  "expense-adjusted",
 			Filter: `attributes.event_type = "warehouse.events.v1.ExpenseAdjusted"`,
+		},
+		// expense_service's capital listener — mirrors expense_service.CapitalRecordedSubscription
+		// (prive-and-deposit-on-pengeluaran-are-the-accounts-capital): a selling team's Setor / Tarik Modal made on the
+		// account page recorded on Biaya as the same one record, Setoran modal / Prive; a warehouse team's dropped.
+		{
+			ID:     "expense-financial-account-capital-recorded",
+			Topic:  "financial-account-capital-recorded",
+			Filter: `attributes.event_type = "warehouse.events.v1.FinancialAccountCapitalRecorded"`,
 		},
 		// liability_service's courier charge at a TRANSFER's door — mirrors
 		// liability_service.WarehouseTransferAcceptedSubscription (balance-posts-the-transfers-on-site-debt-from-the-event,
@@ -364,6 +402,40 @@ func declaredSubscriptions() []event_source.Subscription {
 			ID:     "financial-account-warehouse-transfer-cancelled",
 			Topic:  "warehouse-transfer-cancelled",
 			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferCancelled"`,
+		},
+		// financial_account_service's custom-shipment courier listener — mirrors
+		// financial_account_service.CustomShipment*Subscription (the-courier-is-paid-by-the-team-or-by-the-warehouse,
+		// *Kami bayar*): the team's courier cost out of its account as `expense`, the difference or the move on an edit,
+		// the refund on cancel — as a transfer's shipping.
+		{
+			ID:     "financial-account-custom-shipment-created",
+			Topic:  "custom-shipment-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCreated"`,
+		},
+		{
+			ID:     "financial-account-custom-shipment-cost-updated",
+			Topic:  "custom-shipment-cost-updated",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCostUpdated"`,
+		},
+		{
+			ID:     "financial-account-custom-shipment-cancelled",
+			Topic:  "custom-shipment-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCancelled"`,
+		},
+		// liability_service's courier charge at a CUSTOM SHIPMENT's handover — mirrors
+		// liability_service.CustomShipmentHandedOverSubscription (*Gudang bayar*): the selling team owes the warehouse it
+		// shipped from what it paid the courier, a `custom_shipment_fee`.
+		{
+			ID:     "liability-custom-shipment-handed-over",
+			Topic:  "custom-shipment-handed-over",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentHandedOver"`,
+		},
+		// liability_service.CustomShipmentReceivedSubscription (backlog #101): an inbound parcel's courier charge at the door,
+		// final at its Terima — the selling team owes the warehouse it came to, a `custom_shipment_fee`.
+		{
+			ID:     "liability-custom-shipment-received",
+			Topic:  "custom-shipment-received",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentReceived"`,
 		},
 		// inventory_service's compensation listener — mirrors inventory_service.InventoryTxCancelSubscription
 		// (the-compensation-event-is-inventory-tx-cancel, inventory-tx-cancel-is-an-order-event): the take of an order
@@ -393,6 +465,75 @@ func declaredSubscriptions() []event_source.Subscription {
 			ID:     "supplier-order-cancelled",
 			Topic:  "order-cancelled",
 			Filter: `attributes.event_type = "warehouse.events.v1.OrderCancelled"`,
+		},
+		// notification_service's feeds — mirrors notification_service.*Subscription (push_handler.go,
+		// the-bell-is-a-teams-notification-feed, its ⚠ topic → team table): ONE per notifying topic, all to the one
+		// handler, which writes an item for each team another team's act concerns. The SAME topics as the ledgers' and the
+		// folds', each its OWN subscription. The decision's 14 *not notified* topics get none (pubsub_notification_test.go).
+		{
+			ID:     "notification-restock-created",
+			Topic:  "restock-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockCreated"`,
+		},
+		{
+			ID:     "notification-restock-cancelled",
+			Topic:  "restock-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockCancelled"`,
+		},
+		{
+			ID:     "notification-restock-accepted",
+			Topic:  "restock-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockAccepted"`,
+		},
+		{
+			ID:     "notification-restock-received-count-corrected",
+			Topic:  "restock-received-count-corrected",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockReceivedCountCorrected"`,
+		},
+		{
+			ID:     "notification-warehouse-transfer-created",
+			Topic:  "warehouse-transfer-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferCreated"`,
+		},
+		{
+			ID:     "notification-warehouse-transfer-cancelled",
+			Topic:  "warehouse-transfer-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferCancelled"`,
+		},
+		{
+			ID:     "notification-warehouse-transfer-accepted",
+			Topic:  "warehouse-transfer-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferAccepted"`,
+		},
+		{
+			ID:     "notification-custom-shipment-created",
+			Topic:  "custom-shipment-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCreated"`,
+		},
+		{
+			ID:     "notification-custom-shipment-cancelled",
+			Topic:  "custom-shipment-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCancelled"`,
+		},
+		{
+			ID:     "notification-custom-shipment-handed-over",
+			Topic:  "custom-shipment-handed-over",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentHandedOver"`,
+		},
+		{
+			ID:     "notification-custom-shipment-received",
+			Topic:  "custom-shipment-received",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentReceived"`,
+		},
+		{
+			ID:     "notification-order-return-accepted",
+			Topic:  "order-return-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.OrderReturnAccepted"`,
+		},
+		{
+			ID:     "notification-liability-payment-accepted",
+			Topic:  "liability-payment-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.LiabilityPaymentAccepted"`,
 		},
 	}
 }

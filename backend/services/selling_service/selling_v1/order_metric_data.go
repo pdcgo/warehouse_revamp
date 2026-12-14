@@ -10,6 +10,7 @@ import (
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
@@ -17,10 +18,13 @@ import (
 // reads the headline: the same figures over the whole scope (the-headline-is-the-metric-grouped-by-summary).
 //
 //   - The filters scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters): every asked key
-//     comes back for every asked metric, one with nothing in the scope all zero — never missing.
+//     comes back for every asked metric, one with nothing in the scope all zero — never missing. An asked 0 matches
+//     nothing (the-headline-is-the-sum-of-its-rows, owner 2026-11-30): it comes back all zero.
 //   - One answer per asked metric, in the asked order (one-call-answers-every-asked-metric).
 //   - A warehouse's money fields on an order metric are UNSET, never 0 (a-warehouse-sees-no-seller-money); Warehouse
-//     Fee's amount is set for it (a-warehouse-sees-its-own-fee-amount).
+//     Fee's amount is set for it (a-warehouse-sees-its-own-fee-amount). Order status moves is counts only, every one
+//     set for a warehouse.
+//   - Order status moves reads one report value per count (ordersMovesMetric); its rows group by value like any other's.
 //
 // ONE statement for all the asked metrics, after the reader's team type: grouped by metric and key.
 func (a *Analytic) MetricData(
@@ -139,8 +143,10 @@ func (a *Analytic) metricSummary(
 	for _, metric := range metrics {
 		data := &sellingv1.MetricData{}
 		reflected := data.ProtoReflect()
+		of := func(report string) selling_service_models.OrderMetricColumns { return sums[report] }
+
 		reflected.Set(oneofField(reflected, metric, "_summary"),
-			protoreflect.ValueOfMessage(metricMessage(metric, sums[metric.report], metric.showsMoney(reader))))
+			protoreflect.ValueOfMessage(metricMessage(metric, of, metric.showsMoney(reader))))
 
 		datas = append(datas, data)
 	}
@@ -165,7 +171,7 @@ func (a *Analytic) metricByKey(
 		Select("r.metric AS metric, " + key.sql + " AS key, " + reportSums).
 		Group("r.metric, " + key.sql)
 
-	// asked is every asked key, as text and as the response map's key; filled is metric → key text → sums.
+	// asked is every asked key, as text and as the response map's key; filled is report value → key text → sums.
 	type askedKey struct {
 		text   string
 		mapKey protoreflect.MapKey
@@ -175,7 +181,9 @@ func (a *Analytic) metricByKey(
 
 	filled := map[string]map[string]selling_service_models.OrderMetricColumns{}
 	for _, metric := range metrics {
-		filled[metric.report] = map[string]selling_service_models.OrderMetricColumns{}
+		for _, report := range metric.reports {
+			filled[report] = map[string]selling_service_models.OrderMetricColumns{}
+		}
 	}
 
 	suffix := "_by_id"
@@ -225,10 +233,14 @@ func (a *Analytic) metricByKey(
 			asked = append(asked, askedKey{text: strconv.FormatUint(id, 10), mapKey: protoreflect.ValueOfUint64(id).MapKey()})
 		}
 
-		if len(ids) > 0 {
+		// An asked 0 is looked up nowhere (san_metric.IDsToFill): a row recording no creator, shop, seller or warehouse
+		// is no row of an id group here (MetricSearch), so key 0 comes back all zero — never those orders.
+		lookup := san_metric.IDsToFill(ids)
+
+		if len(lookup) > 0 {
 			var rows []reportIDRow
 
-			err = query.Where(key.sql+" IN ?", ids).Scan(&rows).Error
+			err = query.Where(key.sql+" IN ?", lookup).Scan(&rows).Error
 			if err != nil {
 				return nil, dbError(err)
 			}
@@ -251,7 +263,9 @@ func (a *Analytic) metricByKey(
 
 		// Every asked key, zero where nothing happened — never missing (the-rows-are-the-keys-step-one-sends).
 		for _, k := range asked {
-			items.Set(k.mapKey, protoreflect.ValueOfMessage(metricMessage(metric, filled[metric.report][k.text], metric.showsMoney(reader))))
+			of := func(report string) selling_service_models.OrderMetricColumns { return filled[report][k.text] }
+
+			items.Set(k.mapKey, protoreflect.ValueOfMessage(metricMessage(metric, of, metric.showsMoney(reader))))
 		}
 
 		reflected.Set(field, protoreflect.ValueOfMessage(keyed))

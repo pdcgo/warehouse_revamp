@@ -7,12 +7,15 @@
 package main
 
 import (
+	"github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/document_service/document_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
+	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service/notification_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/region_service/region_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
@@ -55,11 +58,17 @@ func InitializeApp() (*App, error) {
 	eventSender := NewEventSender(client)
 	service := user_v1.NewService(db, signer, roleResolver, teamServiceClient, documentServiceClient, cacheManager, eventSender)
 	userServiceClient := NewUserClient(config, mainInternalHTTPClient)
-	team_v1Service := team_v1.NewService(db, userServiceClient)
-	shipment_v1Service := shipment_v1.NewService(db)
 	product_v1ProductHistory := NewProductHistory(db)
 	teamCodes := NewProductTeamCodes(config, mainInternalHTTPClient)
-	product_v1Service := product_v1.NewService(db, product_v1ProductHistory, teamCodes)
+	stockNarrower := NewProductStockNarrower(db)
+	categoryTree := NewProductCategoryTree(db)
+	teamMarks := NewProductTeamMarks(config, mainInternalHTTPClient)
+	product_v1Service := product_v1.NewService(db, product_v1ProductHistory, teamCodes, stockNarrower, categoryTree, teamMarks)
+	team_v1ProductCodeRecomposer := NewProductCodeRecomposer(product_v1Service)
+	team_v1Service := team_v1.NewService(db, userServiceClient, team_v1ProductCodeRecomposer)
+	configuration := config.Biteship
+	tracker := shipment_v1.NewTracker(configuration)
+	shipment_v1Service := shipment_v1.NewService(db, tracker)
 	financialAccountServiceClient := NewFinancialAccountClient(config, mainInternalHTTPClient)
 	accountChecker := NewLiabilityAccountChecker(financialAccountServiceClient)
 	teamNamer := NewLiabilityTeamNamer(team_v1Service)
@@ -68,10 +77,11 @@ func InitializeApp() (*App, error) {
 	shopServiceClient := NewShopClient(config, mainInternalHTTPClient)
 	shopChecker := NewFinancialAccountShopChecker(shopServiceClient)
 	exportStore := NewFinancialAccountExportStore(mainInternalHTTPClient, documentServiceClient, shopServiceClient)
-	financial_account_v1Service := financial_account_v1.NewService(db, shopChecker, exportStore)
+	financial_account_v1Service := financial_account_v1.NewService(db, shopChecker, exportStore, eventSender)
 	payingAccounts := NewExpensePayingAccounts(financial_account_v1Service)
 	teamSides := NewExpenseTeamSides(db)
-	expense_v1Service := expense_v1.NewService(db, eventSender, payingAccounts, teamSides)
+	shops := NewExpenseShops(shopServiceClient)
+	expense_v1Service := expense_v1.NewService(db, eventSender, payingAccounts, teamSides, shops)
 	inventory_v1ExpensePoster := NewExpensePoster(expense_v1Service)
 	supplierClients := NewSupplierClient(config, mainInternalHTTPClient)
 	supplierChecker := NewInventorySupplierChecker(supplierClients)
@@ -80,7 +90,9 @@ func InitializeApp() (*App, error) {
 	document_v1Service := document_v1.NewService(db, docstoreConfig)
 	receiptPhotoLinker := NewRestockPhotoLinker(document_v1Service)
 	inventory_v1PayingAccounts := NewRestockPayingAccounts(financial_account_v1Service)
-	inventory_v1Service := inventory_v1.NewService(db, inventory_v1LiabilityPoster, inventory_v1ExpensePoster, supplierChecker, eventSender, productReader, receiptPhotoLinker, inventory_v1PayingAccounts)
+	sellingOrders := NewInventoryReturnOrders(db)
+	inventory_v1ExportStore := NewRestockExportStore(config, mainInternalHTTPClient, documentServiceClient, supplierClients)
+	inventory_v1Service := inventory_v1.NewService(db, inventory_v1LiabilityPoster, inventory_v1ExpensePoster, supplierChecker, eventSender, productReader, receiptPhotoLinker, inventory_v1PayingAccounts, sellingOrders, inventory_v1ExportStore)
 	selling_v1StockPicker := NewStockPicker(inventory_v1Service)
 	selling_v1ProductCatalog := NewProductCatalog(product_v1Service)
 	selling_v1CreditChecker := NewCreditChecker(liability_v1Service)
@@ -96,7 +108,8 @@ func InitializeApp() (*App, error) {
 	selling_v1Service := selling_v1.NewService(db, selling_v1StockPicker, eventSender, selling_v1ProductCatalog, selling_v1CreditChecker, selling_v1RoleReader, orderExportStore, selling_v1WarehouseFeePricer, labelLinker, regionMatcher, selling_v1TeamNamer)
 	teamTypeReader := NewSellingTeamTypes(teamServiceClient)
 	analytic := selling_v1.NewAnalytic(db, teamTypeReader)
-	category_v1Service := category_v1.NewService(db)
+	filedProducts := NewCategoryFiledProducts()
+	category_v1Service := category_v1.NewService(db, filedProducts)
 	settlement_v1ReplayBroker := NewReplayBroker(client)
 	settlement_v1ShopPrimary := NewShopPrimary(shopServiceClient)
 	orderOpenedMarker := NewSettlementOpenedMarker(selling_v1Service)
@@ -112,23 +125,46 @@ func InitializeApp() (*App, error) {
 	settlement_v1Service := settlement_v1.NewService(db, eventSender, settlement_v1ReplayBroker, settlement_v1ShopPrimary, orderOpenedMarker, statementSources, userNames)
 	sellingTeams := NewSupplierSellingTeams(teamServiceClient)
 	supplier_v1ReplayBroker := NewSupplierReplayBroker(client)
-	goodsReader := NewSupplierGoodsReader(inventory_v1Service)
+	goodsReader := NewSupplierGoodsReader(inventory_v1Service, db)
 	supplier_v1ExportStore := NewSupplierExportStore(config, mainInternalHTTPClient, documentServiceClient, product_v1Service)
-	supplier_v1Service := supplier_v1.NewService(db, sellingTeams, supplier_v1ReplayBroker, goodsReader, supplier_v1ExportStore)
+	supplier_v1ProductCatalog := NewSupplierProductCatalog(product_v1Service)
+	supplier_v1Service := supplier_v1.NewService(db, sellingTeams, supplier_v1ReplayBroker, goodsReader, supplier_v1ExportStore, supplier_v1ProductCatalog)
 	productOwners := NewStockProductOwners(product_v1Service)
 	stock_v1TeamTypeReader := NewStockTeamTypes(teamServiceClient)
 	stock_v1PayingAccounts := NewStockPayingAccounts(financial_account_v1Service)
 	supplierStores := NewStockSupplierStores(supplierClients)
 	stock_v1Service := stock_v1.NewService(db, productOwners, stock_v1TeamTypeReader, stock_v1PayingAccounts, supplierStores)
+	appFiles := NewAppFileLinker(document_v1Service)
+	mainTeamKinds := NewTeamKinds(db)
+	app_v1UserNames := NewAppUserNames(service)
+	app_v1Service := app_v1.NewService(db, appFiles, mainTeamKinds, app_v1UserNames)
+	members := NewNotificationMembers(db)
+	notification_serviceTeamNamer := NewNotificationTeamNamer(team_v1Service)
+	pushTeams := NewNotificationPushTeams(db, notification_serviceTeamNamer)
+	pushTransport, err := NewNotificationPushTransport(config)
+	if err != nil {
+		return nil, err
+	}
+	sender := notification_v1.NewPushSender(db, pushTeams, pushTransport)
+	notification_v1Service := notification_v1.NewService(db, members, sender)
+	mainNotificationRecords := NewNotificationRecords(db)
+	lookups := notification_service.Lookups{
+		Teams:     notification_serviceTeamNamer,
+		Restocks:  mainNotificationRecords,
+		Transfers: mainNotificationRecords,
+	}
 	store := NewAgentStore(db)
 	agentService := user_v1.NewAgentService(db, store, roleResolver)
 	agentEndpoints := NewAgentEndpoints(config, store, mainInternalHTTPClient)
-	access_interceptorsTeamKinds := NewTeamKinds(db)
-	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, stock_v1Service, agentService, store, agentEndpoints, access_interceptorsTeamKinds, docstoreConfig, roleResolver, signer)
+	tracing, err := NewTracing(config)
+	if err != nil {
+		return nil, err
+	}
+	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, stock_v1Service, app_v1Service, notification_v1Service, lookups, pushTransport, agentService, store, agentEndpoints, mainTeamKinds, docstoreConfig, roleResolver, signer, tracing)
 	if err != nil {
 		return nil, err
 	}
 	server := NewServer(config, serveMux)
-	app := NewApp(server, settlement_importer_v1Service, document_v1Service, config)
+	app := NewApp(server, settlement_importer_v1Service, document_v1Service, notification_v1Service, tracing, config)
 	return app, nil
 }

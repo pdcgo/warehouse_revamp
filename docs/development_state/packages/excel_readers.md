@@ -78,13 +78,13 @@ All 25 workbooks were parsed cell by cell. The five findings that shaped the cod
   read from are required. Tightening it is a one-line change per label, not made because nothing reads
   those values yet.
 
-## ⚠ The fixtures ARE committed — whether they should be is still open
+## The fixtures ARE committed — and stay (owner, 2026-12-09)
 
 An earlier version of this report said `examples/settlement_samples/` was untracked. **It was wrong**:
 the owner committed the 25 original workbooks in `8b14718` (2026-09-21), before the readers were built.
 `tiktok/cannot_open.xlsx` (the 2026-09 layout) is untracked as of this pass. They carry real seller
-usernames, order IDs and daily revenue in a **public** repo, and critique #10 in the clarify is still
-open.
+usernames, order IDs and daily revenue in a **public** repo — and they stay: the owner chose to leave them
+as they are on 2026-12-09 ([the-real-samples-stay-committed](../../technical/packages/excel_readers/context_decision.md#the-real-samples-stay-committed)).
 
 A sample missing from a checkout **skips** its test, the way `san_testdb` skips with no database.
 `TestTiktokMissingColumnFailsInsteadOfReadingZero` builds its workbooks in memory, so the TikTok header

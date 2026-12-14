@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 
-// The two facts BOTH shells need, and neither owns.
+// The fact BOTH shells need, and neither owns: `useIsMobile` decides which one mounts. It lives out here because a copy
+// in each shell is a copy that drifts — and the second one drifting is invisible, since you only ever see one shell at a
+// time.
 //
-// `useIsMobile` decides which one mounts; `usesGreyCanvas` decides what the content area is painted.
-// They live out here because a copy in each shell is a copy that drifts — and the second one drifting
-// is invisible, since you only ever see one shell at a time.
+// ⚠ NO PAGE HAS A CANVAS OF ITS OWN (owner, on the batch page: *"kenapa latar belakang di batch detail beda sendiri?"*,
+// then *"kerjakan"*, every-page-is-on-one-canvas). A route-chosen grey canvas (`usesGreyCanvas`) painted the batch page
+// alone, from the repo's first commit and no decision; every other detail page is white, and the batch page is their
+// shape. Both shells leave <main> unpainted, so every page sits on the app's own ground.
 
 // The breakpoint the shell splits on — Chakra's `md` (48em), minus a hair, so this and a `hideFrom`
 // /`hideBelow` inside a page can never disagree about which side of it we are on.
@@ -22,39 +25,34 @@ const MOBILE_QUERY = "(max-width: 47.9375em)";
  * window; it does not happen on a phone.
  */
 export function useIsMobile(): boolean {
-  // Read synchronously on the first render, so the app never paints the wrong shell for a frame.
-  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
+  return useMatches(MOBILE_QUERY);
+}
+
+// A screen 1440px wide or more — 90em (owner, on the warehouse order list: *"di layar bawah 1440 actionnya cuma ellipsis
+// yang 1 per status itu tidak ada karena memakan tempat"*, a-rows-button-shows-only-from-1440). Not a Chakra breakpoint
+// (`xl` is 1280, `2xl` 1536), so it is named here, once.
+const WIDE_QUERY = "(min-width: 90em)";
+
+/** True on a screen at least 1440px wide — where a list row has room for its one step button beside its ⋯. */
+export function useIsWide(): boolean {
+  return useMatches(WIDE_QUERY);
+}
+
+/** Whether a media query matches, kept current as the window changes. */
+function useMatches(media: string): boolean {
+  // Read synchronously on the first render, so the app never paints the wrong side for a frame.
+  const [matches, setMatches] = useState(() => window.matchMedia(media).matches);
 
   useEffect(() => {
-    const query = window.matchMedia(MOBILE_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setMobile(event.matches);
+    const query = window.matchMedia(media);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
 
     // Re-read on mount too: the viewport can have changed between the initial state and the effect.
-    setMobile(query.matches);
+    setMatches(query.matches);
     query.addEventListener("change", onChange);
 
     return () => query.removeEventListener("change", onChange);
-  }, []);
+  }, [media]);
 
-  return mobile;
+  return matches;
 }
-
-/**
- * Pages that opt into the grey page canvas rather than the default white content area.
- *
- * THE SHELL OWNS THE SURFACE, and it decides by ROUTE — a page painting its own background is how
- * two screens end up drawing the same "page" two slightly different colours. Batch detail is the
- * only one so far; its detail route is /inventories/batches/:batchId.
- */
-export function usesGreyCanvas(pathname: string): boolean {
-  return pathname.startsWith("/inventories/batches/");
-}
-
-// The grey canvas itself, as a Chakra `bg` value — a step of the palette's gray (theme.ts), one below
-// the white cards that sit on it.
-//
-// ⚠ THE LIGHT SIDE IS `base`, NOT `_light`. As an INLINE condition, `_light` composes to
-// `.css-x:root .css-x` — a selector that can never match — so the grey canvas was silently missing in
-// light mode and appeared only in dark. (`_light` in theme.ts is fine and stays: a semantic token is
-// emitted at `:root` scope, not nested under an element's own class.)
-export const GREY_CANVAS = { base: "gray.100", _dark: "gray.950" };

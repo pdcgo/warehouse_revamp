@@ -6,6 +6,7 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamTypeBadge } from "../badges/TeamTypeBadge";
 import { TeamItem } from "../entity/TeamItem";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { ComboboxTextOnFill } from "../pickers/ComboboxTextOnFill";
 
 export interface TeamSelectProps {
   value?: bigint;
@@ -15,6 +16,17 @@ export interface TeamSelectProps {
   // When set, the picker only shows teams of this type; the TeamList RPC filters server-side by it.
   // Omit it (the default) to show every team — the original behaviour.
   teamType?: TeamType;
+  /**
+   * SEVERAL team types offered, instead of one — every team is read (TeamList filters by one type only) and the list is
+   * kept to these types here. The root team's Akun and Biaya offer the root team itself, a selling team or a warehouse —
+   * never an admin team (the-root-team-manages-its-own-and-every-teams-money). Wins over `teamType`.
+   */
+  teamTypes?: TeamType[];
+  /**
+   * Teams offered FIRST, ahead of the read — not asked of the server. The root team's Akun and Biaya lead with *Root
+   * team*, its own money and the default (the-root-team-manages-its-own-and-every-teams-money).
+   */
+  leadingTeams?: Team[];
   /**
    * Teams to LEAVE OUT of the list. The from/to case: a transfer's destination picker excludes the
    * source, because a team cannot transfer to itself.
@@ -68,6 +80,8 @@ export function TeamSelect({
   placeholder = "Search team by name or code",
   disabled,
   teamType,
+  teamTypes,
+  leadingTeams,
   excludeTeamIds,
   showType = true,
   portalled = true,
@@ -97,30 +111,37 @@ export function TeamSelect({
   //
   // `useTeams` already asks exactly this question, so this shares its cache rather than adding a
   // second copy of the same list.
-  const query = useTeams({ teamType, page: 1, pageSize: 200, reference: true });
+  const query = useTeams({ teamType: teamTypes ? undefined : teamType, page: 1, pageSize: 200, reference: true });
 
   // Exclusion is applied to the FETCHED list rather than to the request: `useTeams` is a shared
   // reference cache, and narrowing the query per caller would fragment it into one entry per
   // exclusion set — a pair picker would then miss the cache on every change of its other half.
   const excluded = excludeTeamIds?.length ? excludeTeamIds.map(String) : undefined;
-  const teams = useMemo(
-    () =>
-      excluded
-        ? query.data?.teams.filter((team) => !excluded.includes(team.id.toString()))
-        : query.data?.teams,
+  // Several types: the same shared read of every team, kept to those types here — the cache entry stays one.
+  const types = teamTypes?.join(",");
+  const leading = leadingTeams?.map((team) => `${team.id}:${team.name}`).join(",");
+  const teams = useMemo(() => {
+    const read =
+      excluded || teamTypes
+        ? query.data?.teams.filter(
+            (team) => !excluded?.includes(team.id.toString()) && (!teamTypes || teamTypes.includes(team.type)),
+          )
+        : query.data?.teams;
+
+    return read && leadingTeams?.length
+      ? [...leadingTeams, ...read.filter((team) => !leadingTeams.some((lead) => lead.id === team.id))]
+      : read;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [query.data?.teams, excluded?.join(",")],
-  );
+  }, [query.data?.teams, excluded?.join(","), types, leading]);
 
   // ⚠ `filled` tracks whether the COLLECTION has the list, not whether the QUERY has finished, and
   // the difference is the whole point once there is a cache.
   //
-  // The remount below has to happen the moment the collection fills. With a cold fetch those were the
-  // same instant, so `query.isPending` would do. On a CACHE HIT they are not: the data is present on
-  // the very first render while the collection — filled by the effect below — is still empty. Keying
-  // on the query would leave `key` at "ready" throughout, the machine would initialise against an
-  // empty collection, and a prefilled edit form would render a BLANK REQUIRED FIELD. That is #131,
-  // reintroduced by caching.
+  // The field's text has to be read again the moment the collection fills (ComboboxTextOnFill, below). With a cold
+  // fetch those were the same instant, so `query.isPending` would do. On a CACHE HIT they are not: the data is present
+  // on the very first render while the collection — filled by the effect below — is still empty. Keying on the query
+  // would read the text before the collection held the team, and a prefilled edit form would render a BLANK REQUIRED
+  // FIELD. That is #131, reintroduced by caching.
   const [filled, setFilled] = useState(false);
 
   // The collection is the combobox's own store, so the fetched list still has to be handed to it.
@@ -163,7 +184,7 @@ export function TeamSelect({
 
   return (
     <Combobox.Root
-      // Remounted once, the moment the team list lands — this is load-bearing, not a hack.
+      // NEVER REMOUNTED when the team list lands (#388).
       //
       // Zag derives the input's DISPLAY TEXT exactly twice: once when the machine initialises, by
       // looking `value` up in `collection` (combobox.machine.js — `inputValue` is a bindable whose
@@ -177,10 +198,11 @@ export function TeamSelect({
       // to "", and never recovers, because the value never changes afterwards. The field renders
       // blank while a team is in fact selected.
       //
-      // Re-keying on `loading` re-initialises the machine against the full collection. The cost is
-      // that filter text typed during the ~100ms load is dropped; the dropdown shows a spinner for
-      // that window anyway, and a blank REQUIRED field is far worse.
-      key={loading ? "loading" : "ready"}
+      // A `key` (loading → ready) re-initialised the machine against the full collection — and threw the field away
+      // with it: a dialog whose focus had started on the field lost the focus to the page (`<body>`). The field now
+      // reads its text again IN PLACE, once the collection has filled (ComboboxTextOnFill, below) — and a search typed
+      // or a list opened during the load is no longer dropped.
+
       // OPEN ON CLICK (#146's lesson, applied here too). The teams are already loaded, so making
       // somebody type before they can see which ones exist is asking them to guess. Every picker in
       // the app now behaves this way — ProductSelect too, which opens on its catalogue's first page
@@ -209,6 +231,7 @@ export function TeamSelect({
       }}
       data-testid="team-select"
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control position="relative">
         {/* Stock control height — the selected display is one line, so it fits a normal field. */}
         <Combobox.Input

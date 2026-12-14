@@ -11,9 +11,9 @@ import (
 )
 
 // expensePayingAccounts answers expense's PayingAccounts from financial_account_service: the account an expense names
-// as having paid, its name, whether it is active and whether the team marked it operational
-// (an-expense-must-name-the-account-that-paid, operational-accounts-pay-for-operations). expense_service never reads
-// the accounts' tables; this adapter is the whole dependency.
+// as having paid, its name, whether it is active and whether it is an `unknown` one
+// (an-expense-must-name-the-account-that-paid, any-active-account-pays: the operational mark is not asked).
+// expense_service never reads the accounts' tables; this adapter is the whole dependency.
 //
 // It calls FinancialAccountByIds in-process, as inventoryProductReader calls ProductByIds: the calling RPC has already
 // run its own policy against the caller's team, and ByIds is scoped to that same team — another team's account is
@@ -36,9 +36,9 @@ func (a *expensePayingAccounts) Account(
 	}
 
 	return expense_v1.PayingAccount{
-		Name:        row.GetName(),
-		Active:      row.GetStatus() == financial_accountv1.FinancialAccountStatus_FINANCIAL_ACCOUNT_STATUS_ACTIVE,
-		Operational: row.GetOperational(),
+		Name:    row.GetName(),
+		Active:  row.GetStatus() == financial_accountv1.FinancialAccountStatus_FINANCIAL_ACCOUNT_STATUS_ACTIVE,
+		Unknown: row.GetType() == financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_UNKNOWN,
 	}, true, nil
 }
 

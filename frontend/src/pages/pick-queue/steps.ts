@@ -1,17 +1,20 @@
+import type { LucideIcon } from "lucide-react";
+import { ArrowRight, Truck, Undo2 } from "lucide-react";
+
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 
 // THE WAREHOUSE'S STEPS AND WHERE EACH MAY GO — the warehouse's side of the status diagram
 // (the-status-move-is-the-only-journey), the moves OrderStatusChange lets a warehouse make
 // (one-status-change-for-every-plain-move). Each step IS an order status now:
 //
-//   Perlu konfirmasi (pending)    → Dikonfirmasi
-//   Dikonfirmasi (processed)      → back to Perlu konfirmasi — Sudah diambil is the pick page's Set Picked, never a menu's
-//   Sudah diambil (picked)        → Sudah diserahkan · back to Perlu konfirmasi
+//   Perlu konfirmasi (pending)    → Dikemas
+//   Dikemas (processed)           → back to Perlu konfirmasi — Selesai dikemas is the pick page's move, never a menu's
+//   Selesai dikemas (packed)      → Sudah diserahkan · back to Perlu konfirmasi
 //   Sudah diserahkan (shipping)   → (none — the parcel is customer service's from here)
 //
-// ⚠ SET PICKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → picked
+// ⚠ MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → packed
 // happens only on the order's one pick page, once every line is scanned exact. The server still allows the edge — the
-// page's Set Picked is that move — so it is this table, which feeds the row menu and the bulk Change Step, that leaves
+// page's Mark Packed is that move — so it is this table, which feeds the row menu and the bulk Ubah Status, that leaves
 // it out.
 //
 // Going BACK is only ever to Perlu konfirmasi — goods on no rack, or the platform cancelled and the parcel
@@ -20,24 +23,25 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 //
 // 🔄 IT REPLACES THE OLD SYSTEM'S TABLE (`a-warehouse-step-moves-by-the-old-systems-table`), which the
 // owner's later status diagram supersedes: "Sedang diambil" folded into processed and "Dikemas" into
-// picked (00015), so the skips between them went with them, and a move back now returns to pending.
+// picked (00015) — named packed again by 00057 (the-picked-status-is-renamed-packed-inside-too) — so the skips
+// between them went with them, and a move back now returns to pending.
 //
 // ⚠ THE TABLE IS THE SERVER'S (`orderMoves`, order_transition.go). This copy only decides what the menu
 // offers; a move the server refuses comes back with its reason.
 
-export type WarehouseStep = "toConfirm" | "confirm" | "picked" | "handover";
+export type WarehouseStep = "toConfirm" | "confirm" | "packed" | "handover";
 
 export const STEP_MOVES: Record<WarehouseStep, WarehouseStep[]> = {
   toConfirm: ["confirm"],
   confirm: ["toConfirm"],
-  picked: ["handover", "toConfirm"],
+  packed: ["handover", "toConfirm"],
   handover: [],
 };
 
 const STEP_STATUS: Record<WarehouseStep, OrderStatus> = {
   toConfirm: OrderStatus.PENDING,
   confirm: OrderStatus.PROCESSED,
-  picked: OrderStatus.PICKED,
+  packed: OrderStatus.PACKED,
   handover: OrderStatus.SHIPPING,
 };
 
@@ -63,14 +67,44 @@ export function stepLabelKey(step: WarehouseStep): string {
   return step === "toConfirm" ? "warehouseOrders.tab.toConfirm" : `orders.step.${step}`;
 }
 
-/** The moves every one of these orders allows — what a bulk change may offer. */
-export function commonMoves(statuses: OrderStatus[]): WarehouseStep[] {
-  const sets = statuses.map((status) => {
-    const step = stepOfStatus(status);
-    return new Set(step ? STEP_MOVES[step] : []);
-  });
+/** Whether an order at this status may be moved to `to` by a menu. */
+export function allowsMove(status: OrderStatus, to: WarehouseStep): boolean {
+  const step = stepOfStatus(status);
+  return step !== undefined && STEP_MOVES[step].includes(to);
+}
 
-  if (sets.length === 0) return [];
+/** Whether an order at this status may be moved anywhere by a menu. */
+export function hasMove(status: OrderStatus): boolean {
+  const step = stepOfStatus(status);
+  return step !== undefined && STEP_MOVES[step].length > 0;
+}
 
-  return [...sets[0]!].filter((target) => sets.every((set) => set.has(target)));
+/** A move the bulk Ubah Status offers, and how many of the ticked orders it takes. */
+export interface BulkMove {
+  to: WarehouseStep;
+  count: number;
+}
+
+/**
+ * EVERY MOVE ONE OF THESE ORDERS ALLOWS, with how many allow it (a-bulk-action-counts-the-orders-it-takes) — not only
+ * the moves they ALL allow: a move runs on the ticked orders that allow it, and its number says how many that is.
+ * Forward moves first, the move back last.
+ */
+export function bulkMoves(statuses: OrderStatus[]): BulkMove[] {
+  const targets: WarehouseStep[] = [...STEPS.filter((step) => step !== "toConfirm"), "toConfirm"];
+
+  return targets
+    .map((to) => ({ to, count: statuses.filter((status) => allowsMove(status, to)).length }))
+    .filter((item) => item.count > 0);
+}
+
+/**
+ * A MOVE'S ICON, wherever the move is offered — the bulk Ubah Status, a row's ⋯, its step button, its status popup: going
+ * back ↶, the handover the courier's truck (owner: *"searahkan ke kurir itu sama dengan pindah ke sudah diserahkan? kalau
+ * iya yang pindah ke Sudah diserahkan tapi iconnya ganti"*, hand-over-is-a-line-of-ubah-status), any other move forward →.
+ */
+export function moveIcon(to: WarehouseStep, back: boolean): LucideIcon {
+  if (back) return Undo2;
+
+  return to === "handover" ? Truck : ArrowRight;
 }

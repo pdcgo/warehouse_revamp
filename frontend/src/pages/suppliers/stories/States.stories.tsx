@@ -8,7 +8,7 @@ import { SUPPLIERS_META, standingIn } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/Suppliers/States",
+  title: "Pages/Selling/Suppliers/My Supplier/List/States",
   ...SUPPLIERS_META,
 } satisfies Meta;
 

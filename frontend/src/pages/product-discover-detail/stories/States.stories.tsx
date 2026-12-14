@@ -7,7 +7,7 @@ import { AtBeras, AtKopi, AtTeh, DISCOVER_PRODUCT_DETAIL_META, tehIs } from "./k
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProductDetail/States",
+  title: "Pages/Selling/Products/Discover Product/Detail/States",
   ...DISCOVER_PRODUCT_DETAIL_META,
 } satisfies Meta;
 

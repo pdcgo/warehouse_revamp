@@ -35,11 +35,12 @@ const (
 )
 
 // What a trail row says beside its statuses (edits-are-in-the-same-trail). A status change says what moved it; an
-// edit keeps the status and says it was an edit.
+// edit keeps the status and says it was an edit — WHAT it changed sits under the row, field by field
+// (restock_log_changes.go), so an edit written before those were kept reads exactly as a new one's description does.
 const (
 	restockLogCreated   = "created"
 	restockLogEdited    = "edited"
-	restockLogArrived   = "signed for the box"
+	restockLogArrived   = "set arrived"
 	restockLogAccepted  = "accepted"
 	restockLogLost      = "given up as lost"
 	restockLogCancelled = "cancelled"
@@ -77,8 +78,6 @@ var (
 	errRestockPlacementMismatch = errors.New("the placements must add up to the good units")
 	// A line names each placement once.
 	errRestockPlacementDuplicate = errors.New("a line may name each placement only once")
-	// The courier's charge says what it was for (an-incidental-line-must-say-what-it-was-for).
-	errRestockCostNoteMissing = errors.New("the courier's charge needs a note")
 	// The store a line names must exist and be live when it is newly named (a-line-may-name-a-supplier-without-a-channel).
 	errRestockStoreMissing = errors.New("store not found")
 	// A store is always a supplier's store: a line naming one names its supplier too.
@@ -91,7 +90,7 @@ var (
 	errRestockProductNotOwned = errors.New("a restock carries only the team's own products")
 	// The warehouse signs for a box on its way, or one given up that turned up after all
 	// (a-late-lost-box-is-signed-for-as-arrived).
-	errRestockNotArrivable = errors.New("only a restock on its way, or given up as lost, can be signed for")
+	errRestockNotArrivable = errors.New("only a restock on its way, or given up as lost, can be set arrived")
 	// The selling team edits while the box is on its way or at the door, never after (the-lines-stay-editable-until-accepted).
 	errRestockNotEditable = errors.New("a restock is edited only while ongoing or arrived")
 	// Every restock names the account that paid (a-restock-names-its-paying-account).
@@ -102,6 +101,8 @@ var (
 	errRestockLineRemoved = errors.New("the box has arrived — a line can be added, not removed")
 	// A stored line's supplier and store are closed once the box has arrived (a-line-added-after-arrival-names-its-supplier).
 	errRestockArrivedSupplierLocked = errors.New("the box has arrived — a stored line keeps its supplier and store")
+	// An accept line's expiry is a day on the calendar (the-warehouse-types-the-expiry-at-the-accept).
+	errRestockExpiryInvalid = errors.New("the expiry is not a day on the calendar")
 )
 
 func restockStatusToText(status inventoryv1.RestockRequestStatus) string {
@@ -162,8 +163,11 @@ func restockPaymentFromText(text string) inventoryv1.RestockPaymentType {
 
 // restockLogToProto carries one trail row over the wire, its statuses read back from the stored words. "" as the
 // from-status is the create, which the wire says as UNSPECIFIED.
+//
+// An edit's row carries what it changed (edits-are-in-the-same-trail) — when the caller preloaded it, which only Detail
+// does. A row written before the changes were kept has none and goes out as it always did: its bare "edited".
 func restockLogToProto(l *inventory_service_models.RestockLog) *inventoryv1.RestockLog {
-	return &inventoryv1.RestockLog{
+	out := &inventoryv1.RestockLog{
 		Id:          l.ID,
 		FromStatus:  restockStatusFromText(l.FromStatus),
 		ToStatus:    restockStatusFromText(l.ToStatus),
@@ -172,7 +176,15 @@ func restockLogToProto(l *inventory_service_models.RestockLog) *inventoryv1.Rest
 		AtUnix:      l.CreatedAt.Unix(),
 		// The "by Root team" badge beside the actor (an-override-shows-a-platform-badge).
 		IsOverride: l.IsOverride,
+		// A resolution, a settle or a reopen (restock_settlement_log.go) — UNSPECIFIED on every other row.
+		Kind: restockLogKindFromText(l),
 	}
+
+	for i := range l.Changes {
+		out.Changes = append(out.Changes, restockLogChangeToProto(&l.Changes[i]))
+	}
+
+	return out
 }
 
 // problemCounts is how many of one line's units were broken and how many missing.
@@ -262,6 +274,7 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 			PriceUnit: row.PriceUnit,
 			Total:     row.Total,
 			Note:      row.Note,
+			PhotoFile: row.PhotoFile,
 		})
 	}
 
@@ -310,7 +323,6 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 		Subtotal:         r.Subtotal,
 		// Goods plus shipping — never the courier's charge (the-couriers-charge-stays-out-of-total).
 		Total:            r.Total,
-		Note:             r.Note,
 		CreatedByUserId:  r.CreatedByUserID,
 		AcceptedByUserId: r.AcceptedByUserID,
 
@@ -321,6 +333,12 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 		// The courier's charge, one per restock with its note (the-courier-is-paid-once-per-restock).
 		WarehouseAdditionalCost:     r.WarehouseAdditionalCost,
 		WarehouseAdditionalCostNote: r.WarehouseAdditionalCostNote,
+		WarehouseAdditionalCostFile: r.WarehouseAdditionalCostFile,
+
+		// THE SETTLED MARK (backlog #101) — 0 = not settled.
+		SettledAtUnix:       unixOrZero(r.SettledAt),
+		SettledByUserId:     r.SettledByUserID,
+		SettledByIsOverride: r.SettledByIsOverride,
 	}
 
 	// THE TRAIL, oldest first — empty unless the caller preloaded it, which only Detail does.
@@ -397,7 +415,7 @@ func restockErr(err error) error {
 		errors.Is(err, errRestockArrivedLinesOnly),
 		errors.Is(err, errRestockLineRemoved),
 		errors.Is(err, errRestockArrivedSupplierLocked),
-		errors.Is(err, errAccountNotOperational):
+		errors.Is(err, errAccountNotActive):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, errRestockCountIncomplete),
 		errors.Is(err, errRestockOverCount),
@@ -405,12 +423,12 @@ func restockErr(err error) error {
 		errors.Is(err, errRestockLineNoPlace),
 		errors.Is(err, errRestockPlacementMismatch),
 		errors.Is(err, errRestockPlacementDuplicate),
-		errors.Is(err, errRestockCostNoteMissing),
 		errors.Is(err, errRestockProductTwice),
 		errors.Is(err, errRestockProductNotOwned),
 		errors.Is(err, errRestockAccountRequired),
 		errors.Is(err, errRestockStoreWithoutSupplier),
-		errors.Is(err, errRestockStoreNotTheSuppliers):
+		errors.Is(err, errRestockStoreNotTheSuppliers),
+		errors.Is(err, errRestockExpiryInvalid):
 		// InvalidArgument: the restock is in a good state — it is the COUNT that is malformed.
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, errRackMissing):

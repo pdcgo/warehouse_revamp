@@ -1,0 +1,327 @@
+{
+  "name": "San Warehouse Extension",
+  "panel": {
+    "loading": "Memeriksa siapa yang masuk…",
+    "settings": "Pengaturan",
+    "shopRemembered": "Diingat untuk {{username}}",
+    "notOrder": {
+      "title": "Buka pesanan Shopee",
+      "description": "Buka halaman pesanan di Shopee Seller Centre di jendela ini — pesanannya tampil di sini, siap dikirim sebagai draf."
+    },
+    "unread": {
+      "title": "Pesanan Shopee ini belum bisa dibaca",
+      "description": "Ini halaman pesanan Shopee, tetapi pembacaannya belum dibuat — datang bersama pembaca halaman."
+    },
+    "tiktok": {
+      "title": "TikTok Shop",
+      "preparing": {
+        "title": "Dukungan TikTok Shop sedang disiapkan",
+        "description": "Untuk sekarang hanya Pesanan yang bekerja di TikTok Shop."
+      },
+      "notOrder": {
+        "title": "Buka pesanan TikTok Shop",
+        "description": "Buka daftar pesanan atau halaman pesanan di TikTok Shop Seller Center di jendela ini — pesanannya tampil di sini."
+      },
+      "unread": {
+        "title": "Pesanan TikTok Shop ini tidak terbaca",
+        "description": "Seller Center tidak memberikan pesanan ini. Pastikan sudah masuk ke Seller Center, lalu buka lagi pesanannya."
+      },
+      "order": {
+        "title": "Pesanan TikTok Shop",
+        "courier": "Kurir di TikTok Shop"
+      },
+      "send": {
+        "buyerHidden": "TikTok menyembunyikan nama, telepon, dan detail alamat pembeli: draf dikirim tanpa itu — isi sendiri di form pesanan."
+      },
+      "list": {
+        "tab": {
+          "all": "Semua",
+          "to_ship": "Perlu dikirim",
+          "shipped": "Dikirim",
+          "completed": "Selesai",
+          "pending": "Dalam proses",
+          "cancellation": "Dibatalkan",
+          "fail_delivery": "Pengantaran gagal"
+        },
+        "loading": "Membaca daftar pesanan TikTok Shop…",
+        "notSignedIn": {
+          "title": "Belum masuk ke TikTok Shop Seller Center",
+          "description": "Masuk ke Seller Center di browser ini, lalu buka lagi daftar pesanan."
+        }
+      }
+    },
+    "settlement": {
+      "title": "Transaksi",
+      "flow": {
+        "label": "Jenis transaksi",
+        "all": "Semua",
+        "in": "Masuk",
+        "out": "Keluar"
+      },
+      "period": {
+        "label": "Periode",
+        "month": "Bulan Ini",
+        "week": "Minggu Ini",
+        "days30": "30 Hari"
+      },
+      "type": {
+        "other": "Transaksi {{type}}"
+      },
+      "detail": {
+        "transaction": "No. Transaksi",
+        "type": "Tipe",
+        "time": "Waktu",
+        "amount": "Jumlah",
+        "order": "No. Pesanan",
+        "buyer": "Pembeli",
+        "product": "Produk",
+        "note": "Catatan",
+        "reason": "Alasan Penyesuaian"
+      },
+      "count": "{{n}} ditampilkan",
+      "loading": "Membaca transaksi saldo Shopee…",
+      "empty": {
+        "title": "Belum ada transaksi",
+        "description": "Seller Centre tidak mencatat transaksi saldo untuk pilihan ini."
+      },
+      "noneYet": "Belum ada yang sejenis di transaksi yang terbaca — muat lagi untuk mencari lebih jauh.",
+      "notSignedIn": "Masuk ke Seller Centre di browser ini, lalu buka tab ini lagi.",
+      "failed": {
+        "title": "Transaksi tidak terbaca",
+        "description": "Seller Centre tidak memberikannya. Coba lagi sebentar lagi."
+      },
+      "more": "Muat Lagi",
+      "moreFailed": "Halaman berikutnya tidak terbaca — muat lagi.",
+      "followsPage": "Mengikuti filter halaman Shopee",
+      "followsPageRange": "{{from}} – {{to}}"
+    },
+    "tiktokSettlement": {
+      "title": "Transaksi",
+      "status": {
+        "label": "Status penyelesaian",
+        "settled": "Selesai",
+        "toSettle": "Untuk Dibayar"
+      },
+      "count": "{{n}} transaksi",
+      "loading": "Membaca transaksi TikTok Shop…",
+      "estimated": "Perkiraan",
+      "empty": {
+        "title": "Belum ada transaksi",
+        "description": "Seller Center tidak mencatat transaksi untuk pilihan ini."
+      },
+      "notSignedIn": "Masuk ke TikTok Shop Seller Center di browser ini, lalu buka tab ini lagi.",
+      "failed": {
+        "title": "Transaksi tidak terbaca",
+        "description": "Seller Center tidak memberikannya. Coba lagi sebentar lagi."
+      },
+      "detail": {
+        "reference": "ID pesanan/penyesuaian",
+        "type": "Tipe",
+        "placed": "Tanggal pemesanan",
+        "settled": "Tanggal penyelesaian pembayaran",
+        "estimated": "Perkiraan waktu penyelesaian pembayaran",
+        "reason": "Status",
+        "earning": "Pendapatan",
+        "fees": "Biaya",
+        "amount": "Jumlah penyelesaian pembayaran",
+        "estimatedAmount": "Perkiraan jumlah penyelesaian pembayaran",
+        "order": "No. Pesanan"
+      },
+      "sync": {
+        "pickShop": "Pilih toko TikTok Shop",
+        "pickShopHint": "Pilih toko TikTok Shop untuk menyinkronkan transaksi yang selesai ke penyelesaian kita.",
+        "pickShopFirst": "Pilih toko TikTok Shop di atas dulu.",
+        "commissionFailed": "Komisi afiliasi tidak terbaca — tidak ada yang tersinkron",
+        "commissionMissing": "TikTok Shop tidak memberi rincian {{n}} pesanan, jadi komisi afiliasinya tidak diketahui."
+      }
+    },
+    "sync": {
+      "shop": "Sinkron ke toko",
+      "pickShop": "Pilih toko Shopee",
+      "pickShopHint": "Pilih toko Shopee untuk menyinkronkan transaksi ke penyelesaian kita.",
+      "pickShopFirst": "Pilih toko Shopee di atas dulu.",
+      "signedOut": "Masuk ke San Warehouse di tab Pesanan untuk menyinkronkan transaksi ini ke penyelesaian kita.",
+      "state": {
+        "synced": "Sudah di San",
+        "beforeFileLine": "Sudah lewat impor file",
+        "notMapped": "Belum dipetakan",
+        "skipped": "Tidak dicatat"
+      },
+      "check": "Pilih {{title}} untuk disinkronkan",
+      "all": "Pilih semua ({{n}})",
+      "button": "Sinkronkan",
+      "buttonCount": "Sinkronkan ({{n}})",
+      "title": "Sinkronkan ke Penyelesaian",
+      "confirmOne": "Transaksi ini akan dicatat di penyelesaian toko {{shop}}.",
+      "confirmMany": "{{n}} transaksi akan dicatat di penyelesaian toko {{shop}}.",
+      "posted": "{{n}} dicatat di penyelesaian",
+      "already": "{{n}} sudah ada di penyelesaian",
+      "refused": "{{n}} tidak dicatat",
+      "why": {
+        "beforeFileLine": "sudah lewat impor file — hanya file yang membawanya",
+        "notMapped": "tipenya belum dipetakan",
+        "skipped": "penarikan yang gagal atau pengembaliannya tidak dicatat",
+        "otherShop": "pesanannya milik toko lain di tim ini",
+        "failed": "gagal dicatat",
+        "unknown": "Server tidak menyebut alasannya."
+      },
+      "unsent": "{{n}} tidak terkirim — {{error}}",
+      "failed": "Tidak ada yang tersinkron",
+      "stateFailed": "Status sinkron tidak terbaca",
+      "stateRetry": "Coba lagi"
+    },
+    "order": {
+      "title": "Pesanan Shopee",
+      "number": "Nomor pesanan",
+      "buyer": "Pembeli",
+      "username": "Username",
+      "customer": "Penerima",
+      "phone": "Telepon",
+      "address": "Alamat",
+      "ordered": "Dipesan",
+      "shipBy": "Kirim sebelum",
+      "total": "Total platform",
+      "courier": "Kurir di Shopee",
+      "resi": "Resi",
+      "channel": "Kurir kita",
+      "notMatched": "Belum cocok",
+      "pickChannel": "Pilih kurir",
+      "missing": "Tidak ada di halaman",
+      "streetMissing": "Jalan tidak ada di halaman",
+      "products": "Produk di Halaman",
+      "noProducts": "Halaman tidak menampilkan baris produk.",
+      "draftMayMiss": "Yang tidak tampil di halaman tetap kosong di draf — diisi oleh yang menyelesaikannya."
+    },
+    "send": {
+      "title": "Kirim ke",
+      "team": "Tim",
+      "pickTeam": "Pilih tim selling",
+      "noTeam": "Anda tidak berada di tim selling yang boleh mengirim draf.",
+      "shop": "Toko",
+      "pickShop": "Pilih toko Shopee",
+      "warehouse": "Gudang",
+      "pickWarehouse": "Pilih gudang",
+      "button": "Kirim sebagai Draf",
+      "update": "Perbarui Draf",
+      "updateNote": "Pesanan ini sudah menjadi draf — tombol ini memperbaruinya. Isian yang sudah diubah di aplikasi web tetap.",
+      "isOrder": "Sudah jadi pesanan",
+      "orders": "{{n}} pesanan",
+      "openOrder": "Buka Pesanan",
+      "wasCancelled": "Pesanan ini sudah dibatalkan — kirim lagi untuk membuat draf baru",
+      "uploadReceipt": "Unggah Resi",
+      "replaceReceipt": "Ganti Resi",
+      "needsTeam": "Pilih tim dulu.",
+      "created": "Draf dibuat",
+      "createdBody": "Pesanan Shopee {{number}} kini menjadi draf di {{team}}.",
+      "updated": "Draf diperbarui",
+      "updatedBody": "Pesanan Shopee {{number}} sudah menjadi draf — draf itu diperbarui.",
+      "openDraft": "Buka Draf",
+      "again": "Kirim Lagi",
+      "failed": "Draf tidak terkirim",
+      "buyerNotSaved": "Draf terkirim, tapi data pembeli belum tersimpan di draf",
+      "buyerNotSavedHint": "Data itu masih tersimpan di sini — tekan tombolnya lagi untuk menyimpannya."
+    },
+    "buyer": {
+      "title": "Data pembeli",
+      "fill": "Isi data pembeli",
+      "edit": "Ubah data pembeli",
+      "kept": "Diisi di sini — ikut terkirim dengan draf.",
+      "introKept": "Pesanan {{number}} — disimpan di panel ini sampai browser ditutup, lalu ikut terkirim dengan draf.",
+      "introDraft": "Pesanan {{number}} — langsung disimpan ke drafnya; form pesanan dari draf itu terbuka dengan data ini.",
+      "readAddress": "Di halaman: {{address}}",
+      "draftAddress": "Di draf: {{address}}",
+      "save": "Simpan",
+      "saved": "Data pembeli disimpan ke draf",
+      "readFailed": "Draf tidak terbaca"
+    },
+    "list": {
+      "tab": {
+        "all": "Semua",
+        "unpaid": "Belum Bayar",
+        "toship": "Perlu Dikirim",
+        "shipping": "Dikirim",
+        "completed": "Selesai"
+      },
+      "count": "{{n}} di tab ini",
+      "countOf": "{{shown}} dari {{total}}",
+      "more": "+{{n}} lainnya",
+      "noNumber": "Tanpa nomor pesanan",
+      "noItem": "Tidak ada barang",
+      "loading": "Membaca daftar pesanan Shopee…",
+      "empty": {
+        "title": "Tidak ada pesanan di tab ini",
+        "description": "Seller Centre tidak menampilkan pesanan di tab ini."
+      },
+      "notSignedIn": {
+        "title": "Belum masuk ke Shopee Seller Centre",
+        "description": "Masuk ke Seller Centre di browser ini, lalu buka lagi daftar pesanan."
+      },
+      "failed": {
+        "title": "Daftar pesanan tidak bisa dibaca",
+        "description": "Seller Centre tidak memberikan daftarnya. Coba lagi sebentar lagi.",
+        "retry": "Coba Lagi"
+      },
+      "back": "Kembali ke daftar",
+      "orderLoading": "Membaca pesanan…"
+    },
+    "mark": {
+      "draft": "Draf",
+      "openOrder": "Buka pesanan ini di aplikasi web",
+      "openDraft": "Buka draf ini di aplikasi web",
+      "several": "{{n}} pesanan memakai nomor ini — yang terbaru ditampilkan"
+    },
+    "ship": {
+      "button": "Jadikan Dikirim",
+      "complete": "Jadikan Selesai",
+      "sync": "Sinkronkan status",
+      "syncCount": "Sinkronkan status ({{n}})",
+      "all": "Pilih semua ({{n}})",
+      "pick": "Pilih {{number}} untuk dijadikan {{status}}",
+      "target": "Akan dijadikan {{status}}",
+      "targetTwo": "Akan dijadikan {{first}}, lalu {{status}}",
+      "confirmOne": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "confirmMany": "{{n}} order yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "confirmMixed": "{{n}} order akan diubah statusnya:",
+      "shopeeNumber": "Nomor pesanan Shopee",
+      "tiktokNumber": "Nomor pesanan TikTok Shop",
+      "ourOrder": "Pesanan kita",
+      "movedOne": "Pesanan dipindah ke {{status}}",
+      "moved": "{{n}} dipindah ke {{status}}",
+      "refused": "{{n}} tidak dipindah",
+      "toStatus": "ke {{status}}",
+      "noReason": "Server tidak menyebut alasannya.",
+      "failed": "Status tidak berubah"
+    }
+  },
+  "settings": {
+    "title": "Pengaturan",
+    "server": {
+      "title": "Server",
+      "api": "Alamat API",
+      "apiHelp": "Server tempat ekstensi masuk dan mengirim draf. Kosong: alamat bawaan build ini.",
+      "web": "Alamat aplikasi web",
+      "webHelp": "Tempat Buka Draf membuka aplikasi web. Kosong: alamat API bila diisi, selain itu bawaan build ini.",
+      "webSameAsApi": "Sama dengan alamat API",
+      "invalid": "Isi alamat http(s) dengan host, mis. http://localhost:8095",
+      "signsOut": "Menyimpan alamat API baru membuat Anda keluar — sesi masuk hanya berlaku di satu server.",
+      "inUse": "Dipakai sekarang",
+      "inUseApi": "API",
+      "inUseWeb": "Aplikasi web",
+      "save": "Simpan",
+      "useBuild": "Pakai Alamat Bawaan Build",
+      "saved": "Tersimpan — Buka Draf kini membuka aplikasi web ini.",
+      "refused": "Chrome tidak mengizinkan akses ke {{host}} — tidak ada yang disimpan."
+    },
+    "account": {
+      "title": "Akun",
+      "signedIn": "Masuk sebagai",
+      "signOut": "Keluar",
+      "loading": "Memeriksa siapa yang masuk…",
+      "signedOut": "Masuk lewat panel samping"
+    },
+    "team": {
+      "title": "Tim",
+      "none": "Belum ada tim"
+    }
+  }
+}

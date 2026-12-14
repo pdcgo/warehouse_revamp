@@ -18,10 +18,14 @@ import { PasswordInput } from "../../components/inputs/PasswordInput";
 import { ForgotPasswordDialog } from "./components/ForgotPasswordDialog";
 import { useAuth } from "../../features/auth/AuthContext";
 import { returnPath } from "../../features/auth/returnTo";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { rpcError } from "../../api/clients";
 
 export function LoginPage() {
   const { t } = useTranslation();
+  // The tab: "Sign in · PDC Warehouse" (the-browser-tab-names-the-page-and-its-record) — on the web app's /login only;
+  // the extension's side panel mounts this page with no title frame and keeps its own tab.
+  usePageTitle({ heading: t("account.signIn") });
   const { identity, login } = useAuth();
   const navigate = useNavigate();
   // Back where the visitor was sent from — the path and its query, e.g. an agent's connect page — or home.
@@ -77,6 +81,7 @@ export function LoginPage() {
                 <Input
                   value={username}
                   autoComplete="username"
+                  data-testid="login-form-username"
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </Field.Root>
@@ -86,6 +91,7 @@ export function LoginPage() {
                 <PasswordInput
                   value={password}
                   autoComplete="current-password"
+                  data-testid="login-form-password"
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </Field.Root>
@@ -93,13 +99,15 @@ export function LoginPage() {
               <Checkbox.Root
                 checked={remember}
                 onCheckedChange={(e) => setRemember(!!e.checked)}
+                data-testid="login-form-remember"
               >
                 <Checkbox.HiddenInput />
                 <Checkbox.Control />
                 <Checkbox.Label>{t("account.rememberMe")}</Checkbox.Label>
               </Checkbox.Root>
 
-              <Button type="submit" colorPalette="brand" loading={busy}>
+              {/* A click is traced by its test id (the-browser-records-and-exports-its-own-spans) — never by its text. */}
+              <Button type="submit" colorPalette="brand" loading={busy} data-testid="login-form-submit">
                 {t("account.signIn")}
               </Button>
 

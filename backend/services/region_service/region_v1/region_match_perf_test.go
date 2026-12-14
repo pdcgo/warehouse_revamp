@@ -23,7 +23,9 @@ import (
 
 // RegionMatch over the REAL region list — the pinned 91.599-row seed, loaded into the test's transaction (it rolls back
 // with it). The cases are the shapes a draft brings: one place, the country's commonest desa name (Sidomulyo, 98 desa),
-// two desa of one name in one kecamatan, and a provinsi alias no row carries.
+// two desa of one name in one kecamatan, and a provinsi alias no row carries — and the same with a blank desa (three
+// levels): one kecamatan, the commonest kecamatan name (Karanganyar, 6), the seed's one prefix-less pair (Sorong, a Kota
+// and a Kabupaten), an alias; and a blank desa with a kode pos, which may pick the desa in a third query.
 func TestPerf_RegionMatch(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 
@@ -78,6 +80,36 @@ func TestPerf_RegionMatch(t *testing.T) {
 		"an alias no row carries": {
 			ProvinsiName: "DKI Jakarta", KabupatenName: "Kota Jakarta Utara", KecamatanName: "Koja", DesaName: "Tugu Utara",
 		},
+		// A blank desa asks three levels (A draft with no desa pre-fills its three certain levels): the candidate read is
+		// of kecamatan rows.
+		"three levels, one kecamatan": {
+			ProvinsiName: "Jawa Barat", KabupatenName: "Kab. Bogor", KecamatanName: "Cibinong",
+		},
+		"three levels, the commonest kecamatan name": {
+			ProvinsiName: "Jawa Tengah", KabupatenName: "Kabupaten Demak", KecamatanName: "Karanganyar",
+		},
+		"three levels, the one prefix-less pair": {
+			ProvinsiName: "Papua Barat Daya", KabupatenName: "Sorong", KecamatanName: "Sorong",
+		},
+		"three levels, an alias no row carries": {
+			ProvinsiName: "DKI Jakarta", KabupatenName: "Kota Jakarta Utara", KecamatanName: "Koja",
+		},
+		// The kode pos picks the desa when it names exactly one in the matched kecamatan: a third query, that one
+		// kecamatan's desa carrying the code (capped at two). One desa (Pakansari is Cibinong's only 16915), several
+		// (Cibinong's three 16914), and the seed's largest kecamatan, every one of whose 108 desa carries 99085.
+		"three levels + a kode pos naming one desa": {
+			ProvinsiName: "Jawa Barat", KabupatenName: "Kab. Bogor", KecamatanName: "Cibinong", KodePos: "16915",
+		},
+		"three levels + a kode pos naming several desa": {
+			ProvinsiName: "Jawa Barat", KabupatenName: "Kab. Bogor", KecamatanName: "Cibinong", KodePos: "16914",
+		},
+		"three levels + the largest kecamatan's kode pos (108 desa)": {
+			ProvinsiName: "Papua Pegunungan", KabupatenName: "Kabupaten Yalimo", KecamatanName: "Abenaho",
+			KodePos: "99085",
+		},
+		"three levels + a kode pos no desa of the kecamatan carries": {
+			ProvinsiName: "Jawa Barat", KabupatenName: "Kab. Bogor", KecamatanName: "Cibinong", KodePos: "16111",
+		},
 	}
 
 	for name, req := range cases {
@@ -95,7 +127,8 @@ func TestPerf_RegionMatch(t *testing.T) {
 			t.Fatalf("%s warm-up: %v", name, err)
 		}
 
-		t.Logf("%s: matches=%d", name, got.GetMatches())
+		t.Logf("%s: matches=%d kecamatan=%q desa=%q", name, got.GetMatches(), got.GetMatch().GetKecamatanName(),
+			got.GetMatch().GetDesaName())
 
 		walls := make([]time.Duration, 0, 5)
 

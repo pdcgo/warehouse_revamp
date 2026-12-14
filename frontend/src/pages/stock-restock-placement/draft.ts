@@ -1,3 +1,4 @@
+import type { DoorPhoto } from "../../features/restock/doorPhoto";
 import type { PickedRack } from "./components/PlacementRackSelect";
 
 // WHAT IS TYPED AT THE RACKS for one line of an arrived restock (restock_flow.md, "Penempatan Rak"): its units split into
@@ -14,7 +15,7 @@ export interface PlaceRow {
   rack?: PickedRack;
   notes: string;
   /** Picked, NOT sent — there is no upload contract yet (PLACEMENT_PENDING `photo`). */
-  photo: File | null;
+  photo: DoorPhoto | null;
 }
 
 export interface LineDraft {

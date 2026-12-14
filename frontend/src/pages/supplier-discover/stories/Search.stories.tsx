@@ -12,7 +12,7 @@ import { SUPPLIER_DISCOVER_META, NUSANTARA, loaded, rows } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/DiscoverSuppliers/Search",
+  title: "Pages/Selling/Suppliers/Discover Supplier/List/Search",
   ...SUPPLIER_DISCOVER_META,
 } satisfies Meta;
 

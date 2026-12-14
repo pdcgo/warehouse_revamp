@@ -652,37 +652,20 @@ func PostCountFinalize(tx *gorm.DB, f CountFinalize) (CountPosted, error) {
 					return CountPosted{}, takeErr
 				}
 
+				var placement *uint64
+				if part.placement != 0 {
+					p := part.placement
+					placement = &p
+				}
+
+				rows, lostRows := takenProblems(book.Batches, taken, models.WarehouseStockProblem{
+					WarehouseID: f.WarehouseID, TeamID: s.TeamID, ProductID: s.ProductID,
+					TransactionID: ct.Transaction.ID, PlacementID: placement, Note: part.note, ProblemType: part.kind,
+				})
+				problems = append(problems, rows...)
+				lost = append(lost, lostRows...)
+
 				for _, b := range taken {
-					row := models.WarehouseStockProblem{
-						WarehouseID: f.WarehouseID, TeamID: s.TeamID, ProductID: s.ProductID,
-						TransactionID: ct.Transaction.ID, BatchID: b.BatchID, Note: part.note, ProblemType: part.kind,
-						ProblemStockCount: b.Count,
-					}
-
-					if batch := book.Batches.Batch(b.BatchID); batch != nil {
-						row.PriceUnit = batch.PriceUnit
-					}
-
-					if part.kind == models.ProblemLost {
-						row.ClaimableStockCount = b.Count
-					}
-
-					if part.placement != 0 {
-						placement := part.placement
-						row.PlacementID = &placement
-					}
-
-					problems = append(problems, row)
-
-					if part.kind == models.ProblemLost {
-						var supplierID uint64
-						if batch := book.Batches.Batch(b.BatchID); batch != nil {
-							supplierID = batch.SupplierID
-						}
-
-						lost = append(lost, lostRow{problem: row, supplierID: supplierID})
-					}
-
 					units += b.Count
 					value += b.Valuation
 
@@ -842,6 +825,46 @@ func PostCountFinalize(tx *gorm.DB, f CountFinalize) (CountPosted, error) {
 	}
 
 	return posted, nil
+}
+
+// takenProblems is the register's rows for what ONE problem take gave up (a-shortage-writes-a-row-per-batch): one row per
+// batch it took from, `problem_stock_count` the units taken from it, at that batch's own price — so a unit found later
+// goes back to a real batch at the price it left at. A lost row is claimable for all its units, a broken one for none
+// (a-broken-unit-is-thrown-away). `head` is what the take's rows share: warehouse, owner, product, transaction, type,
+// rack and note. The lost rows come back a second time as the lost-stock fold reads them, with their batch's supplier.
+// Both doors that take a shortage oldest first write their rows from here — a count's finalize and a Stock Adjust
+// recount's shortfall (a-recount-shortfall-is-written-off-and-owed) — so a recount's row is a count's row.
+func takenProblems(
+	batches *inventory_ledgers.LockedBatches,
+	taken []inventory_ledgers.BatchTaken,
+	head models.WarehouseStockProblem,
+) ([]models.WarehouseStockProblem, []lostRow) {
+	rows := make([]models.WarehouseStockProblem, 0, len(taken))
+
+	var lost []lostRow
+
+	for _, b := range taken {
+		row := head
+		row.BatchID = b.BatchID
+		row.ProblemStockCount = b.Count
+
+		var supplierID uint64
+
+		batch := batches.Batch(b.BatchID)
+		if batch != nil {
+			row.PriceUnit = batch.PriceUnit
+			supplierID = batch.SupplierID
+		}
+
+		if row.ProblemType == models.ProblemLost {
+			row.ClaimableStockCount = b.Count
+			lost = append(lost, lostRow{problem: row, supplierID: supplierID})
+		}
+
+		rows = append(rows, row)
+	}
+
+	return rows, lost
 }
 
 // writeClaims writes each claim's row and raises its problem's claimed count, in two statements whatever their number

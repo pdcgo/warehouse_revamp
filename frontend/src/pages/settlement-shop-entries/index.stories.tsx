@@ -11,6 +11,7 @@ import {
   shopEntryPosts,
   withShopEntriesBook,
 } from "../../../.storybook/shopEntriesStub";
+import { toastSays } from "../../components/feedback/toastStory";
 import { SHOP_ENTRIES_PATH } from "../../features/settlement/shopEntries";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -48,7 +49,7 @@ const at = (search = "") =>
   );
 
 const meta = {
-  title: "Pages/Settlement/Shop Entries",
+  title: "Pages/Selling/Settlement/Shop Entries",
   component: SettlementShopEntriesPage,
   parameters: { signedIn: true, dataRouter: true },
   // A selling owner — in the order ledger's write set, so every row offers Reverse.
@@ -314,7 +315,7 @@ export const AReverseConfirmsAndPostsTheOpposite: Story = {
       change: -12_000,
       reversesId: 7106n,
     });
-    await expect((await screen.findAllByText("Entry #7106 reversed")).length).toBeGreaterThan(0);
+    await toastSays("Entry #7106 reversed");
   },
 };
 

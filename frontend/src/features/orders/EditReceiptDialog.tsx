@@ -8,6 +8,8 @@ import { ReceiptUpload, emptyReceipt } from "../../components/orders/ReceiptUplo
 import type { ReceiptValue } from "../../components/orders/ReceiptUpload";
 import { toaster } from "../../components/feedback/Toaster";
 import { useOrder, useUpdateOrderReceipt } from "./queries";
+// CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): one line when the warehouse already printed it.
+import { ReprintLabelSellerHint } from "./ReprintLabel";
 
 export const description =
   "Edit Resi: the selling team replaces an order's tracking number, its label file, or both, while the parcel is still in the warehouse. Only what changed is sent, and each change becomes a note on the order.";
@@ -28,12 +30,18 @@ export function EditReceiptDialog({
   onOpenChange,
   teamId,
   orderId,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The selling team — the order's own. */
   teamId: bigint;
   orderId: bigint;
+  /**
+   * After a save the server answered — beside the order domain's own refresh. San Warehouse Extension's order card
+   * (the-panel-uploads-the-label-file) re-reads its marks here; the web app's callers pass none.
+   */
+  onSaved?: () => void;
 }) {
   const { t } = useTranslation();
   const order = useOrder({ teamId, orderId });
@@ -76,6 +84,7 @@ export function EditReceiptDialog({
         receipt: fileChanged ? receipt : undefined,
       });
       toaster.create({ type: "success", title: t("orders.editReceipt.saved") });
+      onSaved?.();
       onOpenChange(false);
     } catch (err) {
       setError(rpcError(err));
@@ -101,6 +110,8 @@ export function EditReceiptDialog({
                     <Text fontSize="sm" color="fg.muted">
                       {t("orders.editReceipt.intro")}
                     </Text>
+                    {/* Printed already: saving asks the warehouse to print it again — the server stamps the change. */}
+                    <ReprintLabelSellerHint printedAtUnix={current?.labelPrintedAtUnix ?? 0n} />
 
                     <Field.Root>
                       <Field.Label>{t("orders.receiptCode")}</Field.Label>

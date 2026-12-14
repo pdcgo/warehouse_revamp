@@ -8,7 +8,7 @@ import { At502, At503, At504, At505, WAREHOUSE_DETAIL_META, actionsIn, loaded } 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouseDetail/Actions",
+  title: "Pages/Warehouse/Inventories/Restock/Detail/Actions",
   ...WAREHOUSE_DETAIL_META,
 } satisfies Meta;
 
@@ -41,7 +41,7 @@ export const ArrivedOffersAcceptOnly: Story = {
 
 // a-late-lost-box-is-signed-for-as-arrived — lost: Sign for Box only; it cannot be accepted until it is signed for.
 export const LostOffersSignForBox: Story = {
-  name: "Lost · sign for box",
+  name: "Lost · set arrived",
   render: () => <At504 />,
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);

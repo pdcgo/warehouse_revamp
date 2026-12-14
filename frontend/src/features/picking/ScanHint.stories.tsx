@@ -1,0 +1,46 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
+
+import { ScanHint, description } from "./ScanHint";
+
+// THE SCANNER IS LISTENING — shared by the pick page, Pindai untuk Kemas and Pindai untuk Diserahkan
+// (both-scans-listen-with-a-pulse-under-the-manual-field):
+//   | ItSaysWhatAScanDoes | `line`: the line given, the scan icon on its ground, the ring that pulses behind it |
+//   | OnAScanDialogsStage | `stage`: no box — the icon big (40px on an 80px ground), centred, its words under it |
+const meta = {
+  title: "Features/Picking/ScanHint",
+  component: ScanHint,
+  parameters: { docs: { description: { component: description } } },
+} satisfies Meta<typeof ScanHint>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ItSaysWhatAScanDoes: Story = {
+  args: { text: "Scan a label — its order is found by itself, nothing to click first.", testId: "story-scan-hint" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvas.getByTestId("story-scan-hint");
+    await expect(box).toHaveTextContent("Scan a label — its order is found by itself, nothing to click first.");
+    await expect(box.querySelector("svg.lucide-scan-line")).not.toBeNull();
+    // The ring behind the icon — the theme's pulse-ring, hidden from a screen reader.
+    const ring = canvas.getByTestId("story-scan-hint-pulse");
+    await expect(ring).toHaveAttribute("aria-hidden");
+    await expect(box).toContainElement(ring);
+  },
+};
+
+export const OnAScanDialogsStage: Story = {
+  args: { text: "Scan a label — its order is found by itself, nothing to click first.", testId: "story-scan-hint", size: "stage" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const hint = canvas.getByTestId("story-scan-hint");
+    await expect(hint).toHaveAttribute("data-size", "stage");
+    const icon = hint.querySelector("svg.lucide-scan-line")!.getBoundingClientRect();
+    await expect(icon.width).toBeGreaterThanOrEqual(40);
+    // The words UNDER the icon, centred on it.
+    const words = canvas.getByText("Scan a label — its order is found by itself, nothing to click first.").getBoundingClientRect();
+    await expect(words.top).toBeGreaterThanOrEqual(icon.bottom);
+    await expect(Math.abs(words.left + words.width / 2 - (icon.left + icon.width / 2))).toBeLessThan(2);
+  },
+};

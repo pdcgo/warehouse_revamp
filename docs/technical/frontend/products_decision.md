@@ -75,6 +75,16 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [an-empty-product-cannot-start-an-order](#an-empty-product-cannot-start-an-order) | with no stock ready in any warehouse, **Buat Pesanan** is held back with *Stok siap habis di semua gudang* — on both pages; Restok stays |
 | [a-picture-comes-from-the-web-by-drag-or-paste](#a-picture-comes-from-the-web-by-drag-or-paste) | a picture dragged from a web page is fetched and uploaded like a file; an image copied anywhere pastes with Ctrl+V; a site that refuses is answered with how to copy it |
 | [the-screen-says-product-code](#the-screen-says-product-code) | every screen calls the code "Product code" (Kode produk), never "SKU" — the field itself is still `sku` on the wire |
+| [discovers-warehouse-keeps-ready-stock-there](#discovers-warehouse-keeps-ready-stock-there) | Discover's **Gudang** keeps products with ready stock in that warehouse now; the cards and both range filters then read that warehouse | owner, as recommended | — |
+| [a-cross-band-keeps-a-range-that-touches-it](#a-cross-band-keeps-a-range-that-touches-it) | a Harga cross band keeps every product whose cross price range touches it | owner, as recommended | — |
+| [a-discover-card-says-locked-as-the-title-does](#a-discover-card-says-locked-as-the-title-does) | once a Discover card shows real stock, its lock badge says *Terkunci · Min N pcs* as the product page's title does | owner, as recommended | — |
+| [in-transit-is-its-own-figure-beside-siap-and-dikirim](#in-transit-is-its-own-figure-beside-siap-and-dikirim) | goods in transit between warehouses is its own figure beside Siap and Dikirim on every product screen — the list column, the phone block, the stat strip, the product page |
+| [the-in-transit-column-shows-while-any-is-in-transit](#the-in-transit-column-shows-while-any-is-in-transit) | the in-transit prototype is accepted; the list's Dalam transfer column shows only while the view has units in transit — the tile, the phone fact and the product page always show |
+| [the-product-pages-side-cards-stack-when-narrow](#the-product-pages-side-cards-stack-when-narrow) | a product's page stands its side cards beside its main column only when the page area holds both — else they go below, as the restock pages do |
+| [masuk-and-keluar-are-every-movement-by-its-direction](#masuk-and-keluar-are-every-movement-by-its-direction) | Keluar Masuk Harian: Masuk and Keluar are every movement by its direction on its day, so each row adds up |
+| [the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column](#the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column) | the seller's Products list scrolls inside its own box at 1440 px with the sidebar open while the Tag column shows — no column narrowed to fit |
+| [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas) | Prioritas stays a TEAM flag; Root / Administrator mark a selling team Prioritas (and take it away) on the Teams page, through its own RPC — every product of that team is a priority product |
+| [a-research-team-marks-its-research-products](#a-research-team-marks-its-research-products) | Riset = Root / Administrator make a selling team a research team, and only a research team's products can be marked Riset; Umum = neither Prioritas nor Riset; Discover's four chips are real |
 
 ## the-product-screens-follow-the-screen-rules
 
@@ -466,6 +476,8 @@ point.
 | the control | a plain list with its own × (a static, small set — no search), in the filter strip and the phone's Filter sheet; Hapus Filter clears them with the rest |
 | the strip | the screen's `NotImplementedSummary` names both at the top |
 
+✅ **Built 2026-11-14** — both picks are sent and narrowed on the server, before its count and page: `ProductListFilter.lock` (Terbuka · Stok minimum · Selalu dikunci · Terkunci sekarang) and `stock_age_min_days` (30 · 60 · 90), the age read in the warehouse lens (`stock_warehouse_id`), the lock in every warehouse; *Terkunci sekarang* and the age ask inventory through the composition root's seam ([rpc.md](../../services/product_service/rpc.md#the-lists-kunci-and-umur-stok--narrowed-through-inventory-built-2026-11-14)). The ⚠ marks, `pages/products/pending.ts` and the strip's `NotImplementedSummary` are gone. Stories `Pages/Products/Products/Filters` (*Lock, each way*, *Stock age*, *Locked now, none*, *Lock and age, cleared*, *Lock and age from the URL*); e2e `the_product_list_filters.spec.ts`.
+
 ## the-archive-is-a-page-of-its-own
 
 > Owner, in chat (2026-10-22): *"draft dibuat beda halaman, lalu masuk ke halamannya lewat button di atas"* — asked which
@@ -708,6 +720,10 @@ list — Riwayat Stok on the same page included — still keeps it.
 the whole header sticky, the picker above the figures and over every section (Batch included), and the figures only
 once, lensed. Its sections and its nav stand; those three rows are stale.
 
+✅ **Built 2026-11-21** — Pemasok (now a tab of the warehouse card, [the-suppliers-are-a-tab-of-their-own](#the-suppliers-are-a-tab-of-their-own)) reads the picker's warehouse: `SuppliersSection` takes the page's `warehouseId` and asks `ProductSupplierGoods` with it.
+
+✅ **Built 2026-11-21** — Keluar Masuk Harian (a tab of the warehouse card) reads the picker's warehouse: `DailySection` takes the page's `warehouseId` and asks `ProductDailyMoves` with it; 0 = every warehouse (`TheDaysFollowThePicker`).
+
 ## the-title-row-is-the-sticky-bar
 
 > Owner, in chat (2026-10-24): *"judul di atas card info produk … yang data stat ready, ongoing jangan jadi 4, 1 1 ke
@@ -773,6 +789,10 @@ away with only the name sticking. Its two zones stand; those rows are stale.
 **What it replaces** (HARD RULE 11): [the-warehouse-picker-splits-the-page](#the-warehouse-picker-splits-the-page) had the
 picker and its overview as summary cards in the open, then Harga Modal, Keluar Masuk Harian and Riwayat Stok as cards
 one after another, and Pemasok in the product-wide zone. The two zones stand; that arrangement is stale.
+
+✅ **Built 2026-11-21** — Keluar Masuk Harian is REAL and unmarked: `InventoryService.ProductDailyMoves` ([inventory rpc.md](../../services/inventory_service/rpc.md#keluar-masuk-harian--productdailymoves-built-2026-11-21)) answers the last fourteen Jakarta days, today first — date, in, out, on hand as decided — from the daily fold `inventory_stock_daily_changes`, never the ledger; *Sisa* is today's stock read back day by day, so every day says Sisa kemarin + Masuk − Keluar = Sisa. Units only. `dailySample.ts` and the tab's `daily` pending mark are gone. ⚠ awaiting the owner (#114 Q2): which movements are Masuk and which Keluar — built as option A, every movement by its direction (Sisa kemarin + Masuk − Keluar = Sisa); the mapping is one Go func (`dailySide`), B a one-line change. Stories `pages/product-detail/stories/Daily.stories.tsx` (`TheDaysAreReal`, `TheDaysFollowThePicker`, `APhoneReadsEachDayAsALine`); the owner's pictures A/B/C are `DailyQ2.stories.tsx` (B and C mock stories).
+
+🔄 *(2026-11-21)* The daily tab's Masuk / Keluar: [masuk-and-keluar-are-every-movement-by-its-direction](#masuk-and-keluar-are-every-movement-by-its-direction) — owner *"A"*, as built.
 
 ## the-stock-headline-stands-out
 
@@ -917,6 +937,10 @@ flowchart LR
 Pemasok"* and [the-overview-reads-like-info](#the-overview-reads-like-info)'s *"then Pemasok"*. The card, the picker and
 the other tabs stand.
 
+✅ **Built 2026-11-21** — the Pemasok tab is real and unmarked: `InventoryService.ProductSupplierGoods` groups the owner's restock batches per supplier and store, in the Per Gudang picker's warehouse; the tab's ⚠ and its `suppliers` pending entry are gone on both pages. Stories `pages/product-detail/stories/Suppliers.stories.tsx`; `EveryGapIsMarked` now pins the tab unmarked.
+
+✅ **Built 2026-11-21** — the Keluar Masuk Harian tab is real and unmarked too (`ProductDailyMoves`): the tabs read Overview, Harga Modal, Pemasok, Keluar Masuk Harian, Riwayat Stok with no ⚠; `EveryGapIsMarked` pins both tabs unmarked.
+
 ## the-warehouse-tabs-are-lines-on-a-phone
 
 > Owner, in chat (2026-10-26): *"harga modal di mobile masih berantakan, riwayat stok kepotong"*.
@@ -970,6 +994,8 @@ Temukan Produk
 ([every-list-pages-with-the-growing-pager](context_decision.md#every-list-pages-with-the-growing-pager)) and an empty
 browse shows a hint ([an-empty-list-shows-a-hint](context_decision.md#an-empty-list-shows-a-hint)).
 
+✅ **Built 2026-11-14** — Gudang and Kategori narrow too (`ProductDiscoverRequest.warehouse_id`, `category_id` — a branch keeps its whole subtree); every group in the panel is real, only the division chips stay marked.
+
 ## discover-opens-on-priority
 
 > Owner, in chat (2026-10-26): *"aturan di context yang belum ada adalah pembagian produk, yaitu ada produk
@@ -998,6 +1024,8 @@ ProductDiscover's priority partition is a flag on the **team** — every product
 product under one division. **→ Recommend:** leave the chips marked until the business context defines the division; the
 answer decides whether the team flag is replaced by a per-product field or kept beside it.
 
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): the division chips narrow for real — *(Semua) (Prioritas) (Riset) (Umum)*, each one `ProductDiscoverRequest.division`; with no `division` in the URL the page opens on Prioritas while any team is priority (`usePriorityTeamIds`, read beside the grid), else Semua, and Hapus Filter puts that default back. The `division` *dropped* mark and `product-discover/pending.ts` are gone. The contradiction above is settled by [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas) and [a-research-team-marks-its-research-products](#a-research-team-marks-its-research-products). Stories `Pages/Products/DiscoverProducts/Division` (`PriorityIsWhereItOpens` moved there).
+
 ## discover-shows-the-cross-price
 
 > Owner, in chat (2026-10-26): *"secara default yang muncul di sini adalah harga cross, tapi khusus untuk team yang login
@@ -1022,6 +1050,10 @@ Rp 79.000 – Rp 81.000            Rp 45.700 – Rp 47.200
 
 It answers, for this screen, who may see the owner's unit price — open in
 [product context_clarify](../../business/product/context_clarify.md) as *Awaiting*: on Discover, the owner alone.
+
+✅ **Built 2026-11-14** — another team's cross price on the CARD is real: the server prices each ready batch with the product's markup (`DiscoverStockByIds` `cross_min`/`cross_max`) and never sends the cost; the `crossPrice` sample and its mark are gone from the card. The discover DETAIL still shows its sample (its own `crossPrice` mark).
+
+✅ **Built 2026-11-14** — the discover DETAIL reads another team's cross price from the same read (`DiscoverStockByIds`, every warehouse for Info, each warehouse for Harga per Gudang and the Overview's lens); its `crossPrice` sample and mark are gone, so a card and its detail never disagree. Stories `DiscoverProductDetail/Info/TheCrossPriceIsTheCards`, `Price/AnotherTeamsPriceIsEachWarehouses`, e2e `the_discover_cards.spec.ts` (Detail).
 
 ## a-discover-price-is-red-and-unlabelled
 
@@ -1058,6 +1090,8 @@ over the amount"*, and its sketch's order, which put the cost above the cross pr
 | the Stok filter | *Hanya yang ada stok siap* — it narrows by **ready** stock; still `dropped` |
 | ✅ built *(2026-10-26)* | [DiscoverStock.tsx](../../../frontend/src/pages/product-discover/components/DiscoverStock.tsx); the story `Pages/Products/DiscoverCard` |
 
+✅ **Built 2026-11-14** — another team's card reads its REAL ready and on-its-way stock too: `InventoryService.DiscoverStockByIds`, one call for the page's ids (every warehouse until Gudang is built); the `cardStock` sample and its mark are gone. Story `Cards/AnotherTeamsFiguresAreReal`, e2e `the_discover_cards.spec.ts`.
+
 ## a-discover-card-highlights-low-stock
 
 > Owner, in chat (2026-10-26): *"stock menipis ada highlight"*.
@@ -1093,6 +1127,8 @@ over the amount"*, and its sketch's order, which put the cost above the cross pr
 | the ⚠ marks | on the page's ground, so they read over any picture |
 | ⚠ Selalu dikunci | ProductDiscover leaves out every locked product, so the grid never shows it (`locked`, `missing`) — its example is the story `Pages/Products/DiscoverCard`. Whether a locked product should appear on Discover at all is the owner's to decide; it needs a server change |
 | ✅ built *(2026-10-26)* | [DiscoverBadges.tsx](../../../frontend/src/pages/product-discover/components/DiscoverBadges.tsx), [DiscoverCard.tsx](../../../frontend/src/pages/product-discover/components/DiscoverCard.tsx); the stories `EveryLockState`, `TheBadgesAreOnTheCover` |
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): the division badge is real — a card draws its row's `ProductRowItem.divisions` (Prioritas, Riset, both in that order; Umum alone, teal, per [umum-carries-no-badge-and-stock-can-be-empty](#umum-carries-no-badge-and-stock-can-be-empty)'s 2026-12-10 🔄 line); the `divisionBadge` sample and its mark are gone ([features/products/DiscoverBadges.tsx](../../../frontend/src/features/products/DiscoverBadges.tsx)).
 
 ## prioritas-is-primary-riset-is-warning
 
@@ -1156,6 +1192,8 @@ Harga cross ⚠
 (Hanya yang ada stoknya)* and *Harga cross ⚠ (from–to)*, and [a-discover-card-shows-its-stock](#a-discover-card-shows-its-stock)'s
 checkbox — the filter still narrows by ready stock.
 
+✅ **Built 2026-11-14** — both ranges narrow on the server (`ProductDiscoverRequest.ready` / `cross_price`, both ends included, the top band open-ended); Stok siap reads the Gudang's ready stock or every warehouse's, and a band from 0 (Kosong, a custom 0–N) keeps products with no stock at all. `pending.ts` `stock`, `crossRange` gone. Stories `Filters/StokSiapNarrowsToItsBand`, `TheUrlKeepsThemAndClearTakesThemBack`.
+
 ## discover-filters-by-lock
 
 > Owner, in chat (2026-10-26): *"oke, 1 filter lagi, filter terkunci dan terbuka, terkunci itu yang kena dikunci dan
@@ -1188,6 +1226,8 @@ filter says **≤**. They disagree only for a product holding exactly its minimu
 badge. Nothing is changed until it is settled: the filter is pending, and the badge keeps `<`.
 **→ Recommend:** settle one comparison in the business context and use it in both places, so a product cannot be listed
 under Terkunci while its own card says it is open.
+
+✅ **Built 2026-11-14** — Kunci narrows on the server: `ProductListFilter.lock` `CLOSED` (Terkunci: locked by its owner, or ready stock over every warehouse UNDER its minimum — `<`, per [a-minimum-closes-only-under-it](#a-minimum-closes-only-under-it)) / `ORDERABLE` (Terbuka: every other), before ProductDiscover's count and page; the `lockFilter` mark is gone. Stories `Filters/KunciNarrowsTheGrid`, e2e `the_discover_cards.spec.ts`.
 
 ## the-filter-panel-ends-above-the-windows-foot
 
@@ -1235,6 +1275,10 @@ Harga cross ⚠     (Semua) (≤ 10rb) (10–25rb) (25–50rb) (50–100rb) (100
 **What it replaces** (HARD RULE 11): [prioritas-is-primary-riset-is-warning](#prioritas-is-primary-riset-is-warning)'s
 🏷 Umum **badge** (its colour and icon stay, on the chip), and [discover-ranges-are-picked](#discover-ranges-are-picked)'s
 price labels (*Rp 10rb–25rb*) and its stock bands, which began at 1–10.
+
+🔄 *(2026-12-10)* **Umum now carries its teal badge — owner A** (reverses this entry's *Umum: no badge*). Owner (Heri), `revamp_dev`'s desktop chat, 2026-12-10: *"A"* — to *"#343 Prioritas/Riset screens … The point to settle is the Umum badge. On 26 Oct you said in chat "di card tidak perlu badge untuk yang umum". Your acceptance row from 26 Nov (cross.md division 1) says each product shows its badge, Prioritas, Riset or Umum … **A** (recommended): accept as drawn, with the teal Umum badge, following your 26 Nov acceptance row. **B**: accept, but Umum cards show no badge. **C**: change something else, or ask for more pictures."* **The verdict:** a Discover card and its detail show **Umum** (teal) for a product that is neither Prioritas nor Riset, as `docs/acceptances/product/cross.md` division 1 (2026-11-26) reads; the stock filter's *Kosong* stays as recorded here.
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): a Discover card and the discover detail draw **🏷 Umum** (teal, solid, white text) for a product that is neither Prioritas nor Riset — never beside another division ([features/products/DiscoverBadges.tsx](../../../frontend/src/features/products/DiscoverBadges.tsx)); stories `Pages/Products/DiscoverProducts/Cards`, `…/DiscoverProductDetail/Badges`.
 
 ## the-filter-panel-sits-above-the-grid
 
@@ -1390,6 +1434,8 @@ links to `pages/product-discover/components/DiscoverBadges.tsx` in
 read them as [features/products/DiscoverBadges.tsx](../../../frontend/src/features/products/DiscoverBadges.tsx) and
 [features/products/division.ts](../../../frontend/src/features/products/division.ts).
 
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): the title's division badge is real — [features/products/division.ts](../../../frontend/src/features/products/division.ts) `divisionsOf` (the server's rule) over the owning team's marks (TeamByIds) and the row's new `ProductRowItem.research` (15); none while the owner's team is not read yet. The `division` mark and `product-discover-detail/pending.ts` are gone. Story `Pages/Products/DiscoverProductDetail/Badges`.
+
 ## the-discover-detail-shows-no-markup
 
 > Owner, in chat (2026-10-30), on the discover detail: *"persentase markup tidak perlu diperlihatkan, pemilik jelas selling
@@ -1418,6 +1464,8 @@ read them as [features/products/DiscoverBadges.tsx](../../../frontend/src/featur
 [the-discover-detail-is-the-product-page](#the-discover-detail-is-the-product-page): its sketch and its *Penjualan Tim
 Lain* row (*"the markup, and the lock's reading"*), its *Info* row (*"Pemilik"*, *"the cover"*), and its verdict that
 Produk Turunan *"is not carried over"*. Read them as this entry says.
+
+✅ **Built 2026-11-16** — the pictures are the WHOLE gallery: `ProductByIds`' IMAGES slice (the pictures alone, in order, the cover first; refused to a warehouse role, as Discover is), read beside the record (`useDiscoverGallery`), the cover standing in while it loads or if it fails. *Hanya sampul* and the `gallery` mark are gone; thumbnails carry `discover-detail-thumb-<i>`. Stories `AnotherTeamsWholeGallery`, `ARefusedGalleryKeepsTheCover`.
 
 ## each-warehouse-says-ready-and-its-price
 
@@ -1449,6 +1497,8 @@ Gudang Timur    0 pcs     —                         ← nothing on the shelf, 
 shelf, and what another team may take (⚠ derived)"*) and its *⚠ Still open* note about the reserve taken off each
 warehouse — both stale. The business question behind that note (point 5 and Q13 of
 [product clarify](../../business/product/context_clarify.md)) is still open; this page simply no longer computes it.
+
+✅ **Built 2026-11-14** — another team's price per warehouse is real: `DiscoverStockByIds` in that warehouse (its batches' costs with the markup on top, the cost never sent); `sampleWarehouseCross` is deleted.
 
 ## the-discover-detail-has-the-warehouse-zone
 
@@ -1485,6 +1535,10 @@ table keeps its columns but is now titled **Harga per Gudang**, its mark on the 
 Setiap Gudang* heading is stale. [the-discover-detail-is-the-product-page](#the-discover-detail-is-the-product-page)'s
 *Per Gudang* and *Pemasok ⚠* rows, and its verdict that the warehouse tabs are *"not carried over"*, are stale too.
 
+✅ **Built 2026-11-21** — the Pemasok tab is real here too (`ProductSupplierGoods`), follows the card's picker (`TheSuppliersFollowThePicker`) and shows no cost even on the team's own product; its `suppliers` mark is gone.
+
+✅ **Built 2026-11-21** — the Keluar Masuk Harian tab is real here too: the same `DailySection` and `ProductDailyMoves`, asked of the product's OWNER team's fold for any selling team (`DiscoverStockHistory`'s policy), units only — no value field exists on the wire; it follows the card's picker; its `daily` mark is gone (`AnotherTeamsDaysAreReal`, `AnotherTeamsDaysFollowThePicker`). ⚠ awaiting the owner (#114 Q2): which movements are Masuk and which Keluar — built as option A, every movement by its direction (Sisa kemarin + Masuk − Keluar = Sisa); the mapping is one Go func (`dailySide`), B a one-line change.
+
 ## the-supplier-tab-names-the-store
 
 > Owner, in chat (2026-10-30): *"pemasok di keduanya ada toko pemasoknya, lalu kalau ada linknya bearti toko pemasok bisa
@@ -1510,6 +1564,8 @@ store — the sample of [the-warehouse-picker-splits-the-page](#the-warehouse-pi
 the discover detail's own sample (`sampleSuppliers.ts`, deleted) named a supplier and a store with no figures. The two
 disagreed about one product; they no longer can.
 
+✅ **Built 2026-11-21** — the rows are REAL (`InventoryService.ProductSupplierGoods`, [inventory rpc.md](../../services/inventory_service/rpc.md#who-supplies-a-product--productsuppliergoods-built-2026-11-21)): per supplier and the store it was bought at, from the owner's batches a restock minted (a transfer-in is not a delivery) — Kiriman the restocks, Unit their accepted good units with received-count corrections counted in, Kiriman terakhir the newest accept; lines naming no store read — under their supplier; a deleted supplier or store is badged. *Modal terakhir* ⚠ is read as the newest delivery's batch unit cost as the batch holds it now, and the server sends it to the OWNING team only — another team's answer carries no cost field at all. Names from `SupplierByIds` / `SupplierChannelByIds` / `TeamByIds`; `supplierSample.ts` is deleted. Stories `TheSuppliersAreReal`, `TheSuppliersFollowThePicker`, `ALongListPagesAndADeletedSupplierIsBadged`, `APhoneReadsEachSupplierAsABlock`; on the discover detail `AnotherTeamsSuppliersShowNoCost`, `YourOwnProductsSuppliersShowNoCostHere`.
+
 ## stock-history-is-everyones
 
 > Owner, in chat (2026-10-30): *"riwayat stok boleh dibaca semua orang"*.
@@ -1527,6 +1583,8 @@ warehouse. The discover detail's Riwayat Stok tab shows it for another team's pr
 **What it replaces** (HARD RULE 11): [the-discover-detail-has-the-warehouse-zone](#the-discover-detail-has-the-warehouse-zone)'s
 *Riwayat Stok* row — *"another team's says Riwayat stok hanya bisa dibaca tim pemilik produk ini., ⚠ history (missing)"*
 — is stale: it is shown, as a sample.
+
+✅ **Built 2026-11-16** — another team's Riwayat Stok is REAL: `InventoryService.DiscoverStockHistory`, the owner's batch ledger read for any selling team (Discover's policy) — units, building, time and the owner's running balance only, never a price, value, batch, reason, reference or person; a price correction (no unit moved) is not a row. `DiscoverHistorySection` draws it with the owner's pager; `historySample.ts`, `SampleHistorySection` and the `history` mark are gone. Stories `AnotherTeamsHistoryIsShown`, `AnotherTeamsHistoryFollowsThePicker`, `YourOwnHistoryIsTheOwnersLedger`.
 
 ## the-lock-is-the-title-badge
 
@@ -1708,6 +1766,10 @@ minimum 20      ready 19 → Terkunci      ready 20 → Terbuka      ready 21 �
 (≤) and the stories `AtTheMinimumIsLocked` / `OneAboveTheMinimumIsOpen`. [discover-filters-by-lock](#discover-filters-by-lock)'s
 *Terkunci … at or under it* row is history, kept as written.
 
+✅ **Built 2026-11-14** — the product list's *Terkunci sekarang* filter draws the same line on the server (`inventory_v1.ClosedByMinimum`: ready stock over every warehouse `<` the minimum; a product exactly at it is not listed, one with nothing on a shelf is). Discover's **Kunci** filter is still pending (`lockFilter`).
+
+✅ **Built 2026-11-14** — Discover's **Kunci** draws the same line on the server (`PRODUCT_LOCK_FILTER_CLOSED` / `ORDERABLE`, the same `inventory_v1.ClosedByMinimum` for every team's minimum products at once): exactly at the minimum is Terbuka.
+
 ## the-screen-says-product-code
 
 > Owner, in chat (2026-10-31): *"the screen calls it "SKU", change to product code"* — while [product Q7](../../business/product/context_clarify.md#question)
@@ -1730,3 +1792,185 @@ Sentence case, as every field label and column header is.
 | not changed | the wire and the database still say `sku`; whether the FIELD becomes `product_code`, composed on write, is still [product Q7](../../business/product/context_clarify.md#question) |
 | not changed | the old screens under `frontend/src/legacy*/` |
 | ✅ built *(2026-10-31)* | the locales; the stories `ProductEdit/EveryFieldShowsAnExample` and `ATakenSkuIsSaidUnderTheSku` assert the new words |
+
+---
+
+## discovers-warehouse-keeps-ready-stock-there
+
+> Owner (Heri), in chat (2026-11-14): *"A"*, as recommended — to: on Discover, what does picking a warehouse (Gudang ⚠, [discover-filters-in-a-side-panel](#discover-filters-in-a-side-panel)) keep? A: products with ready stock in that warehouse now, and the cards and the Stok siap / Harga cross filters read that warehouse's figures; B: products that ever had a batch there; C: ready there now, but the cards and ranges stay all-warehouse.
+
+**The verdict.**
+
+| | |
+| --- | --- |
+| Gudang picked | Discover keeps the products with **ready** units (`batches` still holding stock, the ready state) **in that warehouse now**; a product only listed there, or emptied, drops out |
+| the cards | a card's *Stok siap* and cross price read **that warehouse** alone |
+| Stok siap / Harga cross | the bands ([discover-ranges-are-picked](#discover-ranges-are-picked)) test that warehouse's ready stock and that warehouse's cross price range |
+| no warehouse | every warehouse, summed / the whole range — as the cards read today |
+
+⚠ Not built — waits on the real card figures (scoping B4) and the Harga cross band rule.
+
+✅ **Built 2026-11-14** — `ProductDiscoverRequest.warehouse_id` keeps the products with ready units (`stock_count > 0`) in that warehouse now, asked of inventory's batches through the `StockNarrower` seam (`ShelvedProducts`) before the count and the page; the page passes the same warehouse to `DiscoverStockByIds`, so every card, Stok siap and Harga cross read it; no warehouse = every warehouse. The lock badge keeps reading every warehouse. Tests `product_discover_filters_test.go`, stories `Filters/GudangNarrowsAndTheCardsReadIt`, e2e `the_discover_cards.spec.ts` (Gudang).
+
+---
+
+## a-cross-band-keeps-a-range-that-touches-it
+
+> Owner (Heri), in chat (2026-11-14): *"A"*, as recommended — to: a product's cross price is often a range (batches bought at different costs, e.g. Rp 22.000–28.000); when a Harga cross band ([discover-ranges-are-picked](#discover-ranges-are-picked)) such as *Rp 25rb–50rb* is picked, which products does it keep? A: any whose range touches the band; B: only if the cheapest price is in the band; C: only if the whole range is inside.
+
+**The verdict.** A band keeps a product when its cross price range **overlaps** the band — `range.min ≤ band.max` and `range.max ≥ band.min`, both ends included; *Rp 22–28rb* is kept by *Rp 25rb–50rb* (some units sell inside it) and by *Rp 10rb–25rb*. A custom range (*Atur sendiri*) is a band like any other. *(Not asked — the build's default: the top band is open-ended, so nothing past Rp 1.000.000 falls out of every band.)* The range is the warehouse's when a Gudang is picked ([discovers-warehouse-keeps-ready-stock-there](#discovers-warehouse-keeps-ready-stock-there)), every warehouse's otherwise. ⚠ Not built.
+
+✅ **Built 2026-11-14** — `ProductDiscoverRequest.cross_price`: kept when cross_min ≤ max AND cross_max ≥ min, both ends included, over the batches holding units in the Gudang (or every warehouse); a custom range is a band like any other; the top band (and a typed max held at Rp 1.000.000) is sent open. Inventory hands back cost spreads pre-cut by the band (in-process only); product_service applies its markup in its own statement — no cost in any answer. A product with nothing ready has no cross price and is kept only when no band is picked. Tests `product_discover_test.go` (exact ends, straddling), `product_discover_filters_test.go`, story `Filters/HargaCrossKeepsWhatTouchesTheBand`, e2e `the_discover_cards.spec.ts` (Harga cross).
+
+---
+
+## a-discover-card-says-locked-as-the-title-does
+
+> Owner (Heri), in chat (2026-11-14): *"A"*, as recommended — to: [the-lock-is-the-title-badge](#the-lock-is-the-title-badge) left the Discover **card** saying the setting alone (*Min N pcs* / *Dikunci*) because another team's stock on the card was a sample; once the cards read real stock (the Discover filters' prerequisite) that reason is gone. A: the card says it as the product page does — **🔒 Terkunci · Min N pcs** when ready stock is under the minimum, *Min N pcs* when not; B: keep the setting alone on the card.
+
+**The verdict.** The Discover card's lock badge is the title badge's: **🔒 Dikunci** when its owner locked it; **🔒 Terkunci · Min N pcs** when its ready stock is **under** the minimum ([a-minimum-closes-only-under-it](#a-minimum-closes-only-under-it)); *Min N pcs* when a minimum is set and not reached. The stock it reads is the title badge's — the ready stock summed over every warehouse (`totalReady`), whatever Gudang is picked, so the card and the product page never disagree. An accepted badge in an existing cell — no prototype. It replaces the *the card* row of [the-lock-is-the-title-badge](#the-lock-is-the-title-badge). ⚠ Not built — needs the real card figures first.
+
+✅ **Built 2026-11-14** — the card's `DiscoverBadges` gets `totalReady` = DiscoverStockByIds' `total_ready_qty` (every warehouse, whatever Gudang says): **Dikunci** / **Terkunci · Min N pcs** / **Min N pcs**. Story `Cards/TheThreeLockBadges`, e2e `the_discover_cards.spec.ts`.
+
+---
+
+## in-transit-is-its-own-figure-beside-siap-and-dikirim
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to: the decision
+> [the-transfer-is-where-goods-in-transit-are](../../business/inventory/warehouse_transfer_decision.md#the-transfer-is-where-goods-in-transit-are)
+> says it is *"shown on the team's stock screen, per product — '3 in transit'"*; the backend reads it
+> (`OwnerStockItem` / `OwnerStockPreview.in_transit_qty` + `in_transit_value`). Where does it sit? A: its own figure
+> beside Siap and Dikirim everywhere those two show; B: only the product page and the stat above the list; C: one
+> *on its way* figure folded into Dikirim (reversing [ongoing-reads-dikirim-on-the-product-screens](#ongoing-reads-dikirim-on-the-product-screens)).
+
+**The verdict.** Units on a warehouse transfer that has not been accepted are **their own figure**, wherever Siap and
+Dikirim are shown:
+
+| where | what |
+| --- | --- |
+| the product list | a column beside Siap and Dikirim |
+| the list on a phone | a fact in the product's block, beside Siap and Dikirim |
+| the stat strip above the list | a tile — the team's units in transit and their value |
+| the product page | in its figures — the total and per warehouse |
+
+| | |
+| --- | --- |
+| the lens | under a warehouse, the units on their way **to** it — the receiving warehouse, as the Transfer metric |
+| not in Siap | never added into Siap — a unit in transit is on no shelf |
+| not in Dikirim | Dikirim stays a restock's ordered-not-accepted stock, with its last-restock line — the two never share a cell |
+| the label | proposed in the prototype — en *In transit*, id *Dalam transfer* (*dalam perjalanan* is already Dikirim's hint) |
+| design | a new figure on accepted screens — a Storybook prototype and the owner's accept before it is wired |
+
+✅ Built 2026-11-15 — live on every product screen from `OwnerStockByIds` / `OwnerStockStat`'s `in_transit_qty` + `in_transit_value`: the list's *Dalam transfer* column after Dikirim (its value on the hover), the phone block's fact beside Dikirim (value inline), the stat strip's tile after Dikirim (*antar gudang, harga modal*), and the product page — the highlight's *+N pcs dalam transfer* beside Dikirim and the Per Gudang Overview's row after Dikirim (*menuju <gudang>* under a lens). Under a lens the receiving warehouse's; never added into Siap or Dikirim. The Storybook switch (`features/products/inTransitPrototype.tsx`) is deleted. Stories `pages/products/stories/InTransit.stories.tsx` (7), `pages/product-detail/stories/InTransit.stories.tsx` (3); e2e `the_goods_in_transit.spec.ts`.
+
+---
+
+## the-in-transit-column-shows-while-any-is-in-transit
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to the prototype of
+> [in-transit-is-its-own-figure-beside-siap-and-dikirim](#in-transit-is-its-own-figure-beside-siap-and-dikirim)
+> (screenshots: the list, the phone block, the product page, option B, the list BEFORE). The catch shown: in Indonesian at
+> 1440 px with the sidebar open the list is 56 px wider than its box (1197 vs 1141 px), and most rows read *0 pcs*.
+> A: accept, the list column only while the team has something in transit; B: accept as shown; C: option B instead.
+
+**The verdict.** The prototype is **accepted** as shown — labels *In transit* / *Dalam transfer*, zero as *0 pcs*,
+value on the column's hover, the tile *antar gudang, harga modal*, the product page's *+N pcs dalam transfer* and the
+warehouse Overview's *menuju <gudang>* — with one change: the list's column is **conditional**.
+
+| | |
+| --- | --- |
+| the list column | shown only while the view's in-transit units are above zero — the stat strip's tile for the same team and warehouse lens; at zero the list is exactly today's |
+| always shown | the stat strip's tile (0 pcs included), the phone block's fact, the product page's figures |
+| the width, accepted | while the column shows, the Indonesian list at 1440 px with the sidebar open scrolls inside its box (56 px) — as a picked warehouse already does |
+| the prototype switch | retired — the screens read the live fields |
+
+✅ Built 2026-11-15 — `ProductsTable`'s `inTransitColumn` is the stat strip's in-transit units (`OwnerStockStat`, the same team and warehouse lens) above zero (`pages/products/index.tsx`); at zero the list keeps its eight columns, cells and widths exactly. The tile, the phone fact and the product page's figures always show, 0 pcs included. *(Not asked — the build's default: the archive draws no strip, so it keeps today's columns.)* Stories *Units in transit → the column*, *No units in transit → no column*, *Warehouse lens — the sender's, no column*, *Phone, nothing in transit → 0 pcs*; e2e `the_goods_in_transit.spec.ts` — no transfer: no column, 0 pcs; a shipped transfer: the column, the tile, the 390 px fact and the product page; the receiver's lens shows it, the sender's does not; accepted: 0 and the column gone.
+
+---
+
+## the-product-pages-side-cards-stack-when-narrow
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — with the expiry prototypes
+> ([the-expiry-prototypes-are-accepted](./batches_decision.md#the-expiry-prototypes-are-accepted)): at 1440 px with the
+> sidebar open the product page's main column is 531 px, because its side cards stand beside it by the viewport's width
+> alone; the Batch table was already at its narrowest (Tiba wrapping to three lines) and with *Kedaluwarsa* needs 607 px
+> (id) / 651 px (en). The same fault the restock pages fixed with
+> [the-delivery-card-stacks-when-the-page-is-narrow](./restock_decision.md#the-delivery-card-stacks-when-the-page-is-narrow).
+
+**The verdict.** As the restock pages: the product page's two-column layout (the main column | the side cards) is chosen
+by the **page area's own width**, not the viewport's. When the area cannot hold the main column's narrowest width — the
+Batch table's, with *Kedaluwarsa* — **plus** the side column, the side cards go **below** the main column, in their
+order. Wider, they stand beside it as today.
+
+| | |
+| --- | --- |
+| the measure | the page area, measured before the first paint — the restock pages' `useSideBySide(floor)` (`features/restock/sideBySide.ts`), reused, not copied |
+| the floor | the Batch section's narrowest table width in the widest language, plus the side column |
+| a phone | unchanged — one column already |
+
+✅ Built 2026-11-15 — the product page chooses its two columns by the page area's measured width through the restock pages' `useSideBySide` (moved to `components/chrome/sideBySide.ts`, shared, not copied), floor `BATCH_SECTION_FLOOR_PX` = 701 (the Batch table's narrowest in English 651 px — Indonesian 607 — + the card's 50) + the gap + 20rem; below it the stacked layout (Cross and the derived figures under Batch, in their order). At 1440 with the sidebar open: stacked, the Batch table whole, no horizontal scroll; at 1440 alone and 1920 with the sidebar: beside. Stories `ProductDetail/Expiry` (1440 + sidebar below, 1920 + sidebar beside, the sidebar closing, phone); e2e `the_expiry_is_read_off_the_box.spec.ts` (1440 with the app's sidebar).
+
+---
+
+## masuk-and-keluar-are-every-movement-by-its-direction
+
+> Owner (Heri), in chat (2026-11-21): *"A"*, as recommended — to (#114, pictures `D:/hermes/profiles/revamp_dev/accepts/q114/` 01–04): on the product page's *Keluar Masuk Harian* tab (and the Discover detail's), which movements are *Masuk* and which *Keluar*? The example day: 12 restocked, 1 returned, 5 picked, a count −1, 3 sent to another warehouse. A: every movement by its direction on its day — Masuk 13, Keluar 9 — so *Sisa kemarin + Masuk − Keluar = Sisa* (the bridge shape of [rincian-answers-two-questions](financial_accounts_decision.md#rincian-answers-two-questions)); B: sales and purchases only — Masuk 12, Keluar 5, the rest not shown, the day no longer adding up; C: A with the kinds named under each figure (*Restok 12 · Retur 1*). No earlier rule covered it (only the sample's own comment).
+
+**The verdict.** **Masuk** is every movement that adds units to the product's stock on that Jakarta day (restock, a return put back, a found parcel, a count up, a transfer in, …), **Keluar** every one that takes units away (orders picked, a count down, a transfer out, a sample, …), each kind netted on its own day — a cancelled pick put back today lowers today's Keluar. So each row adds up: yesterday's Sisa + Masuk − Keluar = today's Sisa. The kinds are not named under the figures. As built in #114 (`dailySide`, the mapping's one function, `dailyCounted = nil`).
+
+---
+
+## the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column
+
+> Owner (Heri), in chat (2026-11-28): *"A"*, as recommended — to (#156, from #148's Tag column; stamped pictures `D:/hermes/profiles/revamp_dev/accepts/156/`, Indonesian at 1440 px with the sidebar open, measured): how should the seller's Products list fit the screen now that the Tag column widens it? A: keep it — the table (1381 px in Indonesian, 1265 in English) scrolls sideways inside its 1131 px box, every row 59 px, nothing new cut, *Umur stok* and Ubah / Arsipkan past the right edge until scrolled; B: fit with a shorter Tag cell — 1130 px, every row 59 → 87 px, two-line headers, Ubah / Arsipkan stacked, `need_reprint_code` cut short (full name on hover), names cut at 132 px; C: fit with a narrower product column — 1130 px, the same taller rows, tags whole, names cut at 108 px. Both fits are tight: one cost range of Rp 100.000 or more on the page needs 1146 px and scrolls again.
+
+**The verdict.** The seller's Products list keeps its columns as built: while the Tag column (and *In transit*) shows, the list at 1440 px with the sidebar open **scrolls inside its own box** — as [the-in-transit-column-shows-while-any-is-in-transit](#the-in-transit-column-shows-while-any-is-in-transit) and the restock lists already accepted. No header wraps, no button stacks, no cell is narrowed to fit; the page itself never scrolls sideways (the *At 1440 beside the sidebar* stories pin it). Nothing to build — it is today's screen.
+
+---
+
+## an-administrator-marks-a-team-prioritas
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-09), going through the parked items — to *"3 of 7: Discover's division (Prioritas · Riset · Umum) … **A** (recommended): remove the chips and the invented badges … **B**: define it now — each product gets a division … **C**: keep it parked"*, first *"now, how we can make the product riset or prioritas ?"* (answered: nowhere — Prioritas exists only as the TEAM flag `Team.priority_product`, which no screen or call sets: *"how root sets it is not designed yet"* in `team.proto`; Riset / Umum exist nowhere), then: *"provide feature that admin can set the team to prioritas"*.
+
+**The verdict.** Prioritas stays a flag on the **team** ([discover-opens-on-priority](#discover-opens-on-priority)'s contradiction settled for the team side): every product of a priority team is a priority product, as the product picker's *Priority* tab already reads it. An administrator of the platform marks a team *Prioritas* and takes the mark away.
+
+| | |
+| --- | --- |
+| ⚠ my spec — who | **Root** and **Administrator** (the root team's System Administrator) — the two roles the Teams page (`/teams`) is for; never a team's own roles (`TeamInfoUpdate` must not carry it — a team could grant itself the feature, as `team.proto` says); the admin team's roles manage only their own team |
+| ⚠ my spec — which teams | selling teams (they own products); a warehouse or the root team has none to mark |
+| ⚠ my spec — where | the Teams page: a row's ⋯ *Jadikan Prioritas* / *Hapus Prioritas*, a *Prioritas* badge on the row, the same on the team's detail page — a prototype for the owner's accept first, built live after |
+| ⚠ my spec — the call | its own RPC (`TeamPrioritySet`: team id + on/off), Root / Administrator only, an audit stamp as every team edit |
+| Riset / Umum and Discover's chips | settled in [a-research-team-marks-its-research-products](#a-research-team-marks-its-research-products) |
+
+⛔ Not built — backlog #342 (P1, the server) and #343 (P2, the screens: prototype for the owner's accept, then live).
+
+✅ P1 built (2026-12-09, backlog #342, e2e pending): `TeamService.TeamPrioritySet` — team id + on/off, Root / Administrator only (unscoped policy), selling teams only (`FailedPrecondition` otherwise; an unknown or deleted team `NotFound`), one conditional `UPDATE … WHERE priority_product <> <value>` that answers the team and whether it changed and moves `updated_at` on a change; not in `TeamInfoUpdate`. `TeamList.filter.priority_product_only` reads it back as before; Discover's *Prioritas* chip reads it through the composition root ([product_service rpc.md](../../services/product_service/rpc.md#discovers-division-and-the-riset-switch--the-team-marks-through-the-composition-root-built-2026-12-09-backlog-342)). The screens are #343.
+
+🔄 *(2026-12-10)* **The prototype is accepted as drawn — owner A** (#343; pictures `D:/hermes/profiles/revamp_dev/accepts/343/` 01–61 + README). Owner (Heri), `revamp_dev`'s desktop chat, 2026-12-10: *"A"* — to *"#343 Prioritas/Riset screens … The point to settle is the Umum badge. On 26 Oct you said in chat "di card tidak perlu badge untuk yang umum". Your acceptance row from 26 Nov (cross.md division 1) says each product shows its badge, Prioritas, Riset or Umum … **A** (recommended): accept as drawn, with the teal Umum badge, following your 26 Nov acceptance row. **B**: accept, but Umum cards show no badge. **C**: change something else, or ask for more pictures."* **Accepted:** the Teams row ⋯ *Jadikan / Hapus Prioritas* and *Jadikan / Hapus Tim Riset* (Root / Administrator, selling teams, no confirm — the same item undoes it); ★ Prioritas / ⚗ Riset badges on the row and beside the name on the team detail, whose Ubah and the two actions are header buttons (⋯ on a phone); the *Produk riset* switch in *Penjualan Tim Lain* after Kunci, only while the team is a research team, disabled for roles that cannot edit; Discover's chips *Semua · Prioritas · Riset · Umum*, opening on Prioritas while any team is priority, else Semua. Build it live in #343.
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending), as the owner accepted it (pictures 01–13, 41–44): the Teams page's row ⋯ *Jadikan Prioritas* / *Hapus Prioritas* (Root / Administrator, selling teams; after Ubah, before Hapus; no confirm — the same item undoes it) and the ★ Prioritas badge on every row; the team's detail page shows the badge beside its name and the action among its header actions with Ubah (`HeaderActions`: labelled buttons on a desktop, behind ⋯ on a phone). Both call `TeamPrioritySet` through `useSetTeamPriority` ([features/teams/queries.ts](../../../frontend/src/features/teams/queries.ts)), which re-reads every `teams` read and the `products` family; one list of actions for both pages ([features/teams/teamMarks.ts](../../../frontend/src/features/teams/teamMarks.ts)). Stories `Pages/Teams/TeamsPage/TeamMarks`, `Pages/Teams/TeamDetailPage/TeamMarks`.
+
+---
+
+## a-research-team-marks-its-research-products
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-09), right after [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas) and asked *Discover's chips, now that Prioritas is real (A: Semua · Prioritas, Riset and Umum removed; B: Riset and Umum stay marked; C: no chips)*: *"and for the product research, 1. admin can set the team research or not, and when team is research set in setting, the product can marked as research or not"*.
+
+**The verdict.** *Riset* is two switches: the platform's administrator turns a **team** into a research team (and back), and only in a research team can a **product** be marked *Riset* (or not). A product of a team that is not a research team is never *Riset*.
+
+| | |
+| --- | --- |
+| the team's switch | Root / Administrator, as the Prioritas mark ([an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas)) — ⚠ my spec: beside it on the Teams page and the team's detail page, its own RPC, selling teams only; a team never sets it on itself |
+| the product's switch | shown only while its team is a research team — **owner A**, as recommended: *"the product's own team, meaning its Selling Owner and Selling Admin, the roles that already edit products. A Produk riset switch on the product page appears only while the team is a research team. Root and Administrator can set it too, as they can edit any product."* (`ProductUpdate`'s roles) |
+| a team that stops being a research team | ⚠ my spec: its products keep their mark stored but none reads as *Riset* while the team is not one (turning the team back on restores them) |
+| *Umum* | ⚠ my spec: a product that is neither Prioritas (its team) nor Riset (itself) |
+| a product both Prioritas and Riset | ⚠ my spec: it is under both chips and carries both badges; *Umum* never overlaps |
+| Discover's chips | ⚠ my spec: **(Semua) (Prioritas) (Riset) (Umum)**, every chip real now; the default stays Prioritas ([discover-opens-on-priority](#discover-opens-on-priority)), Semua while no team is priority yet |
+
+⛔ Not built — backlog #342 (P1) and #343 (P2).
+
+✅ P1 built (2026-12-09, backlog #342, e2e pending): `TeamService.TeamResearchSet` (team 00012 `teams.research`, `TeamPrioritySet`'s policy and rules) and `TeamList.filter.research_only`; `Product.research` (product 00014) set through `ProductUpdateRequest.research` by its roles — a CHANGE refused `FailedPrecondition` unless the product's team is a research team now, the mark it has already asks nothing; Root's or the Administrator's change writes its Riwayat line (`PRODUCT_LOG_FIELD_RESEARCH`). `ProductDiscoverRequest.division` (Prioritas · Riset · Umum, unset = Semua) narrows inside the scope every other filter reads, and each Discover row answers `divisions` — Prioritas, then Riset, both when both, else Umum alone; a team switched off keeps its products' marks stored and none reads Riset. The marks reach product_service through the `TeamMarks` seam at the composition root ([product_service rpc.md](../../services/product_service/rpc.md#discovers-division-and-the-riset-switch--the-team-marks-through-the-composition-root-built-2026-12-09-backlog-342)). The chips' default and the screens are #343.
+
+🔄 *(2026-12-10)* **The prototype is accepted as drawn — owner A** (#343; pictures `D:/hermes/profiles/revamp_dev/accepts/343/` 01–61 + README). Owner (Heri), `revamp_dev`'s desktop chat, 2026-12-10: *"A"* — to *"#343 Prioritas/Riset screens … The point to settle is the Umum badge. On 26 Oct you said in chat "di card tidak perlu badge untuk yang umum". Your acceptance row from 26 Nov (cross.md division 1) says each product shows its badge, Prioritas, Riset or Umum … **A** (recommended): accept as drawn, with the teal Umum badge, following your 26 Nov acceptance row. **B**: accept, but Umum cards show no badge. **C**: change something else, or ask for more pictures."* **Accepted:** the Teams row ⋯ *Jadikan / Hapus Prioritas* and *Jadikan / Hapus Tim Riset* (Root / Administrator, selling teams, no confirm — the same item undoes it); ★ Prioritas / ⚗ Riset badges on the row and beside the name on the team detail, whose Ubah and the two actions are header buttons (⋯ on a phone); the *Produk riset* switch in *Penjualan Tim Lain* after Kunci, only while the team is a research team, disabled for roles that cannot edit; Discover's chips *Semua · Prioritas · Riset · Umum*, opening on Prioritas while any team is priority, else Semua. Build it live in #343 (the same accept as [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas)).
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending), as the owner accepted it (pictures 01–40, 41–53): *Jadikan Tim Riset* / *Hapus Tim Riset* beside the Prioritas pair and the ⚗ Riset badge (`TeamResearchSet`, `useSetTeamResearch`); the product page's *Produk riset* switch in *Penjualan Tim Lain* after Kunci, only while the product's team is a research team (TeamByIds), changed in place by ProductUpdate's roles (`useSetProductResearch`, a ProductUpdate with `research` alone; a refusal puts the switch back), disabled for other roles and on an archived product ([product-detail/components/ResearchSwitch.tsx](../../../frontend/src/pages/product-detail/components/ResearchSwitch.tsx)); Discover's four chips and the card / detail badges from the server ([discover-opens-on-priority](#discover-opens-on-priority), [the-discover-detail-is-the-product-page](#the-discover-detail-is-the-product-page)). The product picker's Priority tab is unchanged. Stories `Pages/Products/ProductDetail/Research`, `Pages/Products/DiscoverProducts/Division`.

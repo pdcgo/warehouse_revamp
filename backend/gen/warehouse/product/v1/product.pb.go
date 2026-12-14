@@ -188,6 +188,141 @@ func (ProductStatus) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{2}
 }
 
+// ProductLockFilter narrows a product list by its LOCK — the two fields a product already has, cross_locked and
+// reserved_stock, read as one setting with three ways (one-lock-three-ways) — or by the minimums in force NOW.
+type ProductLockFilter int32
+
+const (
+	// No narrowing.
+	ProductLockFilter_PRODUCT_LOCK_FILTER_UNSPECIFIED ProductLockFilter = 0
+	// Terbuka — any team may order it: not locked, no minimum.
+	ProductLockFilter_PRODUCT_LOCK_FILTER_MODE_OPEN ProductLockFilter = 1
+	// Stok minimum — not locked, a minimum set (in force or not).
+	ProductLockFilter_PRODUCT_LOCK_FILTER_MODE_MINIMUM ProductLockFilter = 2
+	// Selalu dikunci — locked, whatever minimum it keeps (Always wins: a locked product with a minimum is locked).
+	ProductLockFilter_PRODUCT_LOCK_FILTER_MODE_ALWAYS ProductLockFilter = 3
+	// Terkunci sekarang — a minimum in force: the way is the minimum AND the owner's ready stock across EVERY warehouse is
+	// UNDER it (a-minimum-closes-only-under-it — at exactly the minimum it is open). A product with no stock at all is
+	// under any minimum. The warehouse lens never narrows this: the rule reads every warehouse, as the order take does.
+	ProductLockFilter_PRODUCT_LOCK_FILTER_LOCKED_NOW ProductLockFilter = 4
+	// Discover's TERKUNCI — closed to another team now: its owner locked it, OR its minimum is in force (the way is the
+	// minimum and the owner's ready stock across EVERY warehouse is UNDER it, as LOCKED_NOW reads it) (discover-filters-by-lock,
+	// a-minimum-closes-only-under-it). ProductDiscover only.
+	ProductLockFilter_PRODUCT_LOCK_FILTER_CLOSED ProductLockFilter = 5
+	// Discover's TERBUKA — every other product: another team may take it now. Not the list's Terbuka (MODE_OPEN, the
+	// setting): a minimum with enough ready stock is orderable. ProductDiscover only.
+	ProductLockFilter_PRODUCT_LOCK_FILTER_ORDERABLE ProductLockFilter = 6
+)
+
+// Enum value maps for ProductLockFilter.
+var (
+	ProductLockFilter_name = map[int32]string{
+		0: "PRODUCT_LOCK_FILTER_UNSPECIFIED",
+		1: "PRODUCT_LOCK_FILTER_MODE_OPEN",
+		2: "PRODUCT_LOCK_FILTER_MODE_MINIMUM",
+		3: "PRODUCT_LOCK_FILTER_MODE_ALWAYS",
+		4: "PRODUCT_LOCK_FILTER_LOCKED_NOW",
+		5: "PRODUCT_LOCK_FILTER_CLOSED",
+		6: "PRODUCT_LOCK_FILTER_ORDERABLE",
+	}
+	ProductLockFilter_value = map[string]int32{
+		"PRODUCT_LOCK_FILTER_UNSPECIFIED":  0,
+		"PRODUCT_LOCK_FILTER_MODE_OPEN":    1,
+		"PRODUCT_LOCK_FILTER_MODE_MINIMUM": 2,
+		"PRODUCT_LOCK_FILTER_MODE_ALWAYS":  3,
+		"PRODUCT_LOCK_FILTER_LOCKED_NOW":   4,
+		"PRODUCT_LOCK_FILTER_CLOSED":       5,
+		"PRODUCT_LOCK_FILTER_ORDERABLE":    6,
+	}
+)
+
+func (x ProductLockFilter) Enum() *ProductLockFilter {
+	p := new(ProductLockFilter)
+	*p = x
+	return p
+}
+
+func (x ProductLockFilter) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProductLockFilter) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_product_v1_product_proto_enumTypes[3].Descriptor()
+}
+
+func (ProductLockFilter) Type() protoreflect.EnumType {
+	return &file_warehouse_product_v1_product_proto_enumTypes[3]
+}
+
+func (x ProductLockFilter) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProductLockFilter.Descriptor instead.
+func (ProductLockFilter) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{3}
+}
+
+// A product's DIVISION on Discover (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) —
+// the chips over the grid and the badges on a card. Prioritas and Riset can both hold for one product; Umum holds only
+// when neither does.
+type ProductDivision int32
+
+const (
+	// On ProductDiscoverRequest.division: Semua — no narrowing. Never in ProductRowItem.divisions.
+	ProductDivision_PRODUCT_DIVISION_UNSPECIFIED ProductDivision = 0
+	// Prioritas — its owning team is a priority team (warehouse.team.v1.Team.priority_product): every product of such a team.
+	ProductDivision_PRODUCT_DIVISION_PRIORITY ProductDivision = 1
+	// Riset — its owning team is a research team (warehouse.team.v1.Team.research) AND the product is marked
+	// (Product.research). A marked product of a team that is not one is not Riset.
+	ProductDivision_PRODUCT_DIVISION_RESEARCH ProductDivision = 2
+	// Umum — neither Prioritas nor Riset.
+	ProductDivision_PRODUCT_DIVISION_GENERAL ProductDivision = 3
+)
+
+// Enum value maps for ProductDivision.
+var (
+	ProductDivision_name = map[int32]string{
+		0: "PRODUCT_DIVISION_UNSPECIFIED",
+		1: "PRODUCT_DIVISION_PRIORITY",
+		2: "PRODUCT_DIVISION_RESEARCH",
+		3: "PRODUCT_DIVISION_GENERAL",
+	}
+	ProductDivision_value = map[string]int32{
+		"PRODUCT_DIVISION_UNSPECIFIED": 0,
+		"PRODUCT_DIVISION_PRIORITY":    1,
+		"PRODUCT_DIVISION_RESEARCH":    2,
+		"PRODUCT_DIVISION_GENERAL":     3,
+	}
+)
+
+func (x ProductDivision) Enum() *ProductDivision {
+	p := new(ProductDivision)
+	*p = x
+	return p
+}
+
+func (x ProductDivision) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProductDivision) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_product_v1_product_proto_enumTypes[4].Descriptor()
+}
+
+func (ProductDivision) Type() protoreflect.EnumType {
+	return &file_warehouse_product_v1_product_proto_enumTypes[4]
+}
+
+func (x ProductDivision) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProductDivision.Descriptor instead.
+func (ProductDivision) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{4}
+}
+
 // ProductByIdsDataType selects which slices the by-ids response carries per product.
 type ProductByIdsDataType int32
 
@@ -195,6 +330,12 @@ const (
 	ProductByIdsDataType_PRODUCT_BY_IDS_DATA_TYPE_UNSPECIFIED ProductByIdsDataType = 0
 	ProductByIdsDataType_PRODUCT_BY_IDS_DATA_TYPE_GENERAL     ProductByIdsDataType = 1
 	ProductByIdsDataType_PRODUCT_BY_IDS_DATA_TYPE_PRODUCT     ProductByIdsDataType = 2
+	// IMAGES: the product's whole gallery, ordered, the cover first (ProductImagesMapItem) — the pictures and nothing else,
+	// so a team reading ANOTHER team's product sees what its owner's page shows (the-discover-detail-shows-no-markup: "the
+	// pictures are the product page's gallery"). Discover's slice, so Discover's rule: a WAREHOUSE role asking for it is
+	// refused (PermissionDenied) — Discover is a selling team's "find things to sell" and serves no warehouse; the rest of
+	// this request still answers a warehouse as before.
+	ProductByIdsDataType_PRODUCT_BY_IDS_DATA_TYPE_IMAGES ProductByIdsDataType = 3
 )
 
 // Enum value maps for ProductByIdsDataType.
@@ -203,11 +344,13 @@ var (
 		0: "PRODUCT_BY_IDS_DATA_TYPE_UNSPECIFIED",
 		1: "PRODUCT_BY_IDS_DATA_TYPE_GENERAL",
 		2: "PRODUCT_BY_IDS_DATA_TYPE_PRODUCT",
+		3: "PRODUCT_BY_IDS_DATA_TYPE_IMAGES",
 	}
 	ProductByIdsDataType_value = map[string]int32{
 		"PRODUCT_BY_IDS_DATA_TYPE_UNSPECIFIED": 0,
 		"PRODUCT_BY_IDS_DATA_TYPE_GENERAL":     1,
 		"PRODUCT_BY_IDS_DATA_TYPE_PRODUCT":     2,
+		"PRODUCT_BY_IDS_DATA_TYPE_IMAGES":      3,
 	}
 )
 
@@ -222,11 +365,11 @@ func (x ProductByIdsDataType) String() string {
 }
 
 func (ProductByIdsDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_product_v1_product_proto_enumTypes[3].Descriptor()
+	return file_warehouse_product_v1_product_proto_enumTypes[5].Descriptor()
 }
 
 func (ProductByIdsDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_product_v1_product_proto_enumTypes[3]
+	return &file_warehouse_product_v1_product_proto_enumTypes[5]
 }
 
 func (x ProductByIdsDataType) Number() protoreflect.EnumNumber {
@@ -235,7 +378,7 @@ func (x ProductByIdsDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProductByIdsDataType.Descriptor instead.
 func (ProductByIdsDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{3}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{5}
 }
 
 type Product struct {
@@ -244,7 +387,9 @@ type Product struct {
 	TeamId uint64                 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	// The product's ONE code, as stored — `<team_code>-<the team's part>`, composed by product_service on write and globally
 	// unique over every row, archived ones included (the-field-is-product-code-composed-on-write). What the sticker and the
-	// scan carry. Read-only: a write sends the team's part (ProductCreateRequest.product_code_part).
+	// scan carry. Read-only: a write sends the team's part (ProductCreateRequest.product_code_part). When the team's code
+	// changes, it takes the new one (TeamCodeUpdate, a-team-code-change-recomposes-its-product-codes) and its history keeps
+	// the old (ProductLogList).
 	ProductCode string `protobuf:"bytes,3,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`
 	Name        string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	Description string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
@@ -268,6 +413,15 @@ type Product struct {
 	CrossLocked bool `protobuf:"varint,12,opt,name=cross_locked,json=crossLocked,proto3" json:"cross_locked,omitempty"`
 	// RESERVED — see ProductCreateRequest.reserved_stock. Units held back from selling; 0 = none.
 	ReservedStock uint32 `protobuf:"varint,13,opt,name=reserved_stock,json=reservedStock,proto3" json:"reserved_stock,omitempty"`
+	// ITS TAGS (products-have-their-own-tag-list, product_tag.proto) — from the products' own list, the system's first,
+	// then by name. Filled by ProductDetail ONLY — the owning team's read (its 🔄 *who sees*); every other read of a Product
+	// (ProductByIds, the writes' answers) leaves it empty. `product_count` is 0 here.
+	Tags []*ProductTag `protobuf:"bytes,14,rep,name=tags,proto3" json:"tags,omitempty"`
+	// THE PRODUCT'S OWN RISET SWITCH, as stored (a-research-team-marks-its-research-products) — the product page's *Produk
+	// riset* switch, set through ProductUpdateRequest.research. It reads as Riset only while its team is a research team
+	// (warehouse.team.v1.Team.research): a team switched off keeps its products' marks stored and none reads as Riset, and
+	// switched back on they do again. What a product IS on Discover — Prioritas, Riset, Umum — is ProductRowItem.divisions.
+	Research      bool `protobuf:"varint,15,opt,name=research,proto3" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -393,6 +547,20 @@ func (x *Product) GetReservedStock() uint32 {
 	return 0
 }
 
+func (x *Product) GetTags() []*ProductTag {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *Product) GetResearch() bool {
+	if x != nil {
+		return x.Research
+	}
+	return false
+}
+
 // ProductImage is one catalogue image: the full public URL and (best-effort) its thumbnail. Both
 // are produced by the two-phase document_service upload and stored verbatim on the product.
 type ProductImage struct {
@@ -448,7 +616,8 @@ func (x *ProductImage) GetThumbnailUrl() string {
 }
 
 // ProductImages wraps the gallery for UPDATE: a message field has presence, so a nil wrapper means
-// "leave the images alone" while a present (even empty) wrapper means "replace with exactly these".
+// "leave the images alone" while a present (even empty) wrapper means "replace with exactly these". It is also the
+// by-ids IMAGES slice's one product's gallery (ProductImagesMapItem).
 type ProductImages struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*ProductImage        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -503,7 +672,8 @@ type ProductCreateRequest struct {
 	ProductCodePart string `protobuf:"bytes,2,opt,name=product_code_part,json=productCodePart,proto3" json:"product_code_part,omitempty"`
 	Name            string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Description     string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	// Category is required — every new product is filed under one taxonomy node.
+	// Category is required — every new product is filed under one taxonomy node. A category that is deleted (or never
+	// existed) is refused — FailedPrecondition with a ProductCategoryDeleted detail (a-category-holding-products-is-not-deleted).
 	CategoryId uint64 `protobuf:"varint,5,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
 	// Up to 5 catalogue images; the first is the cover. Optional (a product may have none yet).
 	Images []*ProductImage `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
@@ -697,7 +867,21 @@ type ProductListFilter struct {
 	Q     string                 `protobuf:"bytes,1,opt,name=q,proto3" json:"q,omitempty"`
 	// Which half of the catalogue to list. An enum rather than a bool: "discontinued" or "draft" is a
 	// plausible third tab, and a boolean cannot grow into one.
-	Status        ProductStatus `protobuf:"varint,2,opt,name=status,proto3,enum=warehouse.product.v1.ProductStatus" json:"status,omitempty"`
+	Status ProductStatus `protobuf:"varint,2,opt,name=status,proto3,enum=warehouse.product.v1.ProductStatus" json:"status,omitempty"`
+	// The LOCK — one of its three ways, or the minimums closing a product right now (one-lock-three-ways,
+	// lock-and-stock-age-filter-ahead-of-the-contract). UNSPECIFIED = no narrowing. ProductList takes the MODE_* values and
+	// LOCKED_NOW; ProductDiscover takes its own two, CLOSED and ORDERABLE (discover-filters-by-lock). Each refuses the
+	// other's.
+	Lock ProductLockFilter `protobuf:"varint,3,opt,name=lock,proto3,enum=warehouse.product.v1.ProductLockFilter" json:"lock,omitempty"`
+	// THE STOCK'S AGE — only products whose oldest batch still holding READY units arrived at least this many whole days
+	// ago (the-dates-read-as-ages). 0 = no narrowing. A product with nothing on a shelf has no age and never matches. Read
+	// in ProductListRequest.stock_warehouse_id when it is set, else across every warehouse. ProductList only.
+	StockAgeMinDays uint32 `protobuf:"varint,4,opt,name=stock_age_min_days,json=stockAgeMinDays,proto3" json:"stock_age_min_days,omitempty"`
+	// THE TAG FILTER (the-team-code-and-product-tags-prototype-is-accepted: several tags, ANY of them) — only products
+	// carrying at least one of these product tags. Empty = any tag or none. Narrows inside the list's one count and page, so
+	// `total_items` and the paging describe the narrowed list. ProductList only: ProductDiscover refuses it
+	// (INVALID_ARGUMENT — other teams see no tags, so they filter by none).
+	TagIds        []uint64 `protobuf:"varint,5,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -744,6 +928,27 @@ func (x *ProductListFilter) GetStatus() ProductStatus {
 		return x.Status
 	}
 	return ProductStatus_PRODUCT_STATUS_UNSPECIFIED
+}
+
+func (x *ProductListFilter) GetLock() ProductLockFilter {
+	if x != nil {
+		return x.Lock
+	}
+	return ProductLockFilter_PRODUCT_LOCK_FILTER_UNSPECIFIED
+}
+
+func (x *ProductListFilter) GetStockAgeMinDays() uint32 {
+	if x != nil {
+		return x.StockAgeMinDays
+	}
+	return 0
+}
+
+func (x *ProductListFilter) GetTagIds() []uint64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
 }
 
 type ProductListFilterSort struct {
@@ -860,6 +1065,23 @@ type ProductRowItem struct {
 	// The hold-back buffer in units. On the row because a list is where "which products am I holding
 	// stock back on, and how much" is actually asked — one product at a time would never surface it.
 	ReservedStock uint32 `protobuf:"varint,12,opt,name=reserved_stock,json=reservedStock,proto3" json:"reserved_stock,omitempty"`
+	// ITS TAGS (products-have-their-own-tag-list, the-team-code-and-product-tags-prototype-is-accepted: the list's Tag
+	// column) — the system's first, then by name. Filled by ProductList ONLY, the owning team's list: ProductDiscover shares
+	// this row and leaves it empty (its 🔄 *who sees*: other teams on Discover see no tags), as do the by-ids rows.
+	// `product_count` is 0 here.
+	Tags []*ProductTag `protobuf:"bytes,13,rep,name=tags,proto3" json:"tags,omitempty"`
+	// ITS DIVISION(S) (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — the badges a
+	// Discover card carries: PRIORITY while its team is a priority team (warehouse.team.v1.Team.priority_product), RESEARCH
+	// while its team is a research team AND the product is marked (Product.research), in that order — both when both —
+	// and GENERAL (Umum) alone when it is neither: Umum never sits beside another. Filled by ProductDiscover ONLY (the
+	// teams' marks are team_service's, read once per call); ProductList and the by-ids rows leave it empty.
+	Divisions []ProductDivision `protobuf:"varint,14,rep,packed,name=divisions,proto3,enum=warehouse.product.v1.ProductDivision" json:"divisions,omitempty"`
+	// ITS OWN RISET SWITCH, as stored — Product.research on the row (a-research-team-marks-its-research-products). It reads
+	// as Riset only while the product's team is a research team (warehouse.team.v1.Team.research): a marked product of a
+	// team that is not one is not Riset. `divisions` above is the server's answer on Discover; the discover detail derives
+	// its badges from this mark with the owning team's two marks (TeamByIds). Filled on EVERY row read — ProductList,
+	// ProductDiscover and the by-ids rows share one row mapper.
+	Research      bool `protobuf:"varint,15,opt,name=research,proto3" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -976,6 +1198,27 @@ func (x *ProductRowItem) GetReservedStock() uint32 {
 		return x.ReservedStock
 	}
 	return 0
+}
+
+func (x *ProductRowItem) GetTags() []*ProductTag {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *ProductRowItem) GetDivisions() []ProductDivision {
+	if x != nil {
+		return x.Divisions
+	}
+	return nil
+}
+
+func (x *ProductRowItem) GetResearch() bool {
+	if x != nil {
+		return x.Research
+	}
+	return false
 }
 
 type ProductRowMapItem struct {
@@ -1105,14 +1348,18 @@ func (*ProductListResponseItem_General) isProductListResponseItem_D() {}
 func (*ProductListResponseItem_Product) isProductListResponseItem_D() {}
 
 type ProductListRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	Filter        *ProductListFilter     `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
-	Sort          *ProductListFilterSort `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
-	DataRequest   []ProductListDataType  `protobuf:"varint,4,rep,packed,name=data_request,json=dataRequest,proto3,enum=warehouse.product.v1.ProductListDataType" json:"data_request,omitempty"`
-	Page          *v1.CommonPagination   `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TeamId      uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	Filter      *ProductListFilter     `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
+	Sort        *ProductListFilterSort `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
+	DataRequest []ProductListDataType  `protobuf:"varint,4,rep,packed,name=data_request,json=dataRequest,proto3,enum=warehouse.product.v1.ProductListDataType" json:"data_request,omitempty"`
+	Page        *v1.CommonPagination   `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	// The list's WAREHOUSE LENS. Not a row filter — the catalogue is the team's wherever the goods sit — so on its own it
+	// narrows nothing. It is the building filter.stock_age_min_days reads the age in (the-dates-read-as-ages: "scoped by
+	// the warehouse lens"). 0 = every warehouse. The lock never reads it: a minimum reads every warehouse.
+	StockWarehouseId uint64 `protobuf:"varint,6,opt,name=stock_warehouse_id,json=stockWarehouseId,proto3" json:"stock_warehouse_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ProductListRequest) Reset() {
@@ -1178,6 +1425,13 @@ func (x *ProductListRequest) GetPage() *v1.CommonPagination {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ProductListRequest) GetStockWarehouseId() uint64 {
+	if x != nil {
+		return x.StockWarehouseId
+	}
+	return 0
 }
 
 type ProductListResponse struct {
@@ -1301,6 +1555,8 @@ type ProductDiscoverRequest struct {
 	// render nothing itself rather than sending `owner_team_ids: []` — which would return the whole
 	// catalogue and read, on the Priority tab, as "everything is priority".
 	//
+	// Discover's own chips do not use this pair: `division` (below) reads the marks server-side.
+	//
 	// Both intersect with `owner_team_id` and `exclude_own_team` rather than overriding them; a
 	// contradictory ask returns nothing, which is the honest answer.
 	OwnerTeamIds        []uint64 `protobuf:"varint,8,rep,packed,name=owner_team_ids,json=ownerTeamIds,proto3" json:"owner_team_ids,omitempty"`
@@ -1311,6 +1567,31 @@ type ProductDiscoverRequest struct {
 	//
 	// ⚠ It shows the product; it does not open it. Nothing about ordering one changes.
 	IncludeLocked bool `protobuf:"varint,10,opt,name=include_locked,json=includeLocked,proto3" json:"include_locked,omitempty"`
+	// GUDANG — only products with READY units (batches still holding stock) in this warehouse NOW
+	// (discovers-warehouse-keeps-ready-stock-there); a product only listed there, or emptied there, drops out. It is also
+	// the warehouse `ready` and `cross_price` read. 0 = every warehouse. Ready and cost are inventory_service's, asked
+	// in-process through the composition root (HARD RULE 3).
+	WarehouseId uint64 `protobuf:"varint,11,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	// STOK SIAP — the product's ready units, in warehouse_id or summed over every warehouse, within the range, both ends
+	// included (discover-ranges-are-picked). A range from 0 also keeps a product that never had stock: it has 0 ready.
+	Ready *DiscoverReadyRange `protobuf:"bytes,12,opt,name=ready,proto3" json:"ready,omitempty"`
+	// HARGA CROSS — keeps a product whose cross price RANGE overlaps this one, both ends included
+	// (a-cross-band-keeps-a-range-that-touches-it): cross_min <= max AND cross_max >= min, where the cross price is each
+	// ready batch's unit cost with the product's markup on top (cost + cost x cross_markup_bps / 10 000), over its
+	// batches holding units in warehouse_id (or every warehouse). A product with nothing ready there has no cross price,
+	// so any range leaves it out. The cost itself never leaves the server.
+	CrossPrice *DiscoverPriceRange `protobuf:"bytes,13,opt,name=cross_price,json=crossPrice,proto3" json:"cross_price,omitempty"`
+	// KATEGORI — products filed under this category OR any category below it (a-picked-branch-keeps-its-whole-subtree);
+	// any node may be picked, a branch or an end category. 0 = every category. The tree is category_service's, read
+	// in-process through the composition root.
+	CategoryId uint64 `protobuf:"varint,14,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	// THE DIVISION (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Discover's chips:
+	// PRIORITY keeps every product of a priority team, RESEARCH every marked product of a research team, GENERAL (Umum)
+	// every product that is neither; a product both Prioritas and Riset is under both. UNSPECIFIED = Semua, no narrowing.
+	// Narrows BEFORE the count and the page, as the filters above. Which teams carry which mark is team_service's, read
+	// once per call through the composition root (product_v1.TeamMarks) — never a join to `teams` (HARD RULE 3). The
+	// picker's owner_team_ids / exclude_owner_team_ids stay as they are, and intersect with it.
+	Division      ProductDivision `protobuf:"varint,15,opt,name=division,proto3,enum=warehouse.product.v1.ProductDivision" json:"division,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1415,6 +1696,148 @@ func (x *ProductDiscoverRequest) GetIncludeLocked() bool {
 	return false
 }
 
+func (x *ProductDiscoverRequest) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *ProductDiscoverRequest) GetReady() *DiscoverReadyRange {
+	if x != nil {
+		return x.Ready
+	}
+	return nil
+}
+
+func (x *ProductDiscoverRequest) GetCrossPrice() *DiscoverPriceRange {
+	if x != nil {
+		return x.CrossPrice
+	}
+	return nil
+}
+
+func (x *ProductDiscoverRequest) GetCategoryId() uint64 {
+	if x != nil {
+		return x.CategoryId
+	}
+	return 0
+}
+
+func (x *ProductDiscoverRequest) GetDivision() ProductDivision {
+	if x != nil {
+		return x.Division
+	}
+	return ProductDivision_PRODUCT_DIVISION_UNSPECIFIED
+}
+
+// A ready-stock range in units, both ends included. No max = no upper edge (the top band is open-ended, so a product
+// above the screen's ceiling is not lost to every band).
+type DiscoverReadyRange struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Min           int64                  `protobuf:"varint,1,opt,name=min,proto3" json:"min,omitempty"`
+	Max           *int64                 `protobuf:"varint,2,opt,name=max,proto3,oneof" json:"max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverReadyRange) Reset() {
+	*x = DiscoverReadyRange{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverReadyRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverReadyRange) ProtoMessage() {}
+
+func (x *DiscoverReadyRange) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverReadyRange.ProtoReflect.Descriptor instead.
+func (*DiscoverReadyRange) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DiscoverReadyRange) GetMin() int64 {
+	if x != nil {
+		return x.Min
+	}
+	return 0
+}
+
+func (x *DiscoverReadyRange) GetMax() int64 {
+	if x != nil && x.Max != nil {
+		return *x.Max
+	}
+	return 0
+}
+
+// A cross price range in rupiah, both ends included, exact (rupiah-is-floating-point). No max = no upper edge.
+type DiscoverPriceRange struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Min           float64                `protobuf:"fixed64,1,opt,name=min,proto3" json:"min,omitempty"`
+	Max           *float64               `protobuf:"fixed64,2,opt,name=max,proto3,oneof" json:"max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverPriceRange) Reset() {
+	*x = DiscoverPriceRange{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverPriceRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverPriceRange) ProtoMessage() {}
+
+func (x *DiscoverPriceRange) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverPriceRange.ProtoReflect.Descriptor instead.
+func (*DiscoverPriceRange) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DiscoverPriceRange) GetMin() float64 {
+	if x != nil {
+		return x.Min
+	}
+	return 0
+}
+
+func (x *DiscoverPriceRange) GetMax() float64 {
+	if x != nil && x.Max != nil {
+		return *x.Max
+	}
+	return 0
+}
+
 type ProductDiscoverResponse struct {
 	state         protoimpl.MessageState     `protogen:"open.v1"`
 	Items         []*ProductListResponseItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -1426,7 +1849,7 @@ type ProductDiscoverResponse struct {
 
 func (x *ProductDiscoverResponse) Reset() {
 	*x = ProductDiscoverResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[13]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1438,7 +1861,7 @@ func (x *ProductDiscoverResponse) String() string {
 func (*ProductDiscoverResponse) ProtoMessage() {}
 
 func (x *ProductDiscoverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[13]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1451,7 +1874,7 @@ func (x *ProductDiscoverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDiscoverResponse.ProtoReflect.Descriptor instead.
 func (*ProductDiscoverResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{13}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ProductDiscoverResponse) GetItems() []*ProductListResponseItem {
@@ -1495,7 +1918,7 @@ type ProductByIdsRequest struct {
 
 func (x *ProductByIdsRequest) Reset() {
 	*x = ProductByIdsRequest{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[14]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1930,7 @@ func (x *ProductByIdsRequest) String() string {
 func (*ProductByIdsRequest) ProtoMessage() {}
 
 func (x *ProductByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[14]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1943,7 @@ func (x *ProductByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductByIdsRequest.ProtoReflect.Descriptor instead.
 func (*ProductByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{14}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ProductByIdsRequest) GetTeamId() uint64 {
@@ -1556,7 +1979,7 @@ type ProductByIdsFilter struct {
 
 func (x *ProductByIdsFilter) Reset() {
 	*x = ProductByIdsFilter{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[15]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1568,7 +1991,7 @@ func (x *ProductByIdsFilter) String() string {
 func (*ProductByIdsFilter) ProtoMessage() {}
 
 func (x *ProductByIdsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[15]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1581,7 +2004,7 @@ func (x *ProductByIdsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductByIdsFilter.ProtoReflect.Descriptor instead.
 func (*ProductByIdsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ProductByIdsFilter) GetIds() []uint64 {
@@ -1597,6 +2020,7 @@ type ProductByIdsResponseItem struct {
 	//
 	//	*ProductByIdsResponseItem_General
 	//	*ProductByIdsResponseItem_Product
+	//	*ProductByIdsResponseItem_Images
 	D             isProductByIdsResponseItem_D `protobuf_oneof:"d"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1604,7 +2028,7 @@ type ProductByIdsResponseItem struct {
 
 func (x *ProductByIdsResponseItem) Reset() {
 	*x = ProductByIdsResponseItem{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[16]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1616,7 +2040,7 @@ func (x *ProductByIdsResponseItem) String() string {
 func (*ProductByIdsResponseItem) ProtoMessage() {}
 
 func (x *ProductByIdsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[16]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1629,7 +2053,7 @@ func (x *ProductByIdsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductByIdsResponseItem.ProtoReflect.Descriptor instead.
 func (*ProductByIdsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ProductByIdsResponseItem) GetD() isProductByIdsResponseItem_D {
@@ -1657,6 +2081,15 @@ func (x *ProductByIdsResponseItem) GetProduct() *ProductRowMapItem {
 	return nil
 }
 
+func (x *ProductByIdsResponseItem) GetImages() *ProductImagesMapItem {
+	if x != nil {
+		if x, ok := x.D.(*ProductByIdsResponseItem_Images); ok {
+			return x.Images
+		}
+	}
+	return nil
+}
+
 type isProductByIdsResponseItem_D interface {
 	isProductByIdsResponseItem_D()
 }
@@ -1669,9 +2102,61 @@ type ProductByIdsResponseItem_Product struct {
 	Product *ProductRowMapItem `protobuf:"bytes,2,opt,name=product,proto3,oneof"`
 }
 
+type ProductByIdsResponseItem_Images struct {
+	Images *ProductImagesMapItem `protobuf:"bytes,3,opt,name=images,proto3,oneof"`
+}
+
 func (*ProductByIdsResponseItem_General) isProductByIdsResponseItem_D() {}
 
 func (*ProductByIdsResponseItem_Product) isProductByIdsResponseItem_D() {}
+
+func (*ProductByIdsResponseItem_Images) isProductByIdsResponseItem_D() {}
+
+// ProductImagesMapItem is the IMAGES slice: each product's gallery keyed by its id — at most 5, ordered, the first the
+// cover (the same order ProductDetail answers). A product with no picture maps to an empty list.
+type ProductImagesMapItem struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	MapData       map[uint64]*ProductImages `protobuf:"bytes,1,rep,name=map_data,json=mapData,proto3" json:"map_data,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductImagesMapItem) Reset() {
+	*x = ProductImagesMapItem{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductImagesMapItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductImagesMapItem) ProtoMessage() {}
+
+func (x *ProductImagesMapItem) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductImagesMapItem.ProtoReflect.Descriptor instead.
+func (*ProductImagesMapItem) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ProductImagesMapItem) GetMapData() map[uint64]*ProductImages {
+	if x != nil {
+		return x.MapData
+	}
+	return nil
+}
 
 type ProductByIdsResponseList struct {
 	state         protoimpl.MessageState      `protogen:"open.v1"`
@@ -1682,7 +2167,7 @@ type ProductByIdsResponseList struct {
 
 func (x *ProductByIdsResponseList) Reset() {
 	*x = ProductByIdsResponseList{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[17]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +2179,7 @@ func (x *ProductByIdsResponseList) String() string {
 func (*ProductByIdsResponseList) ProtoMessage() {}
 
 func (x *ProductByIdsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[17]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +2192,7 @@ func (x *ProductByIdsResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductByIdsResponseList.ProtoReflect.Descriptor instead.
 func (*ProductByIdsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ProductByIdsResponseList) GetItems() []*ProductByIdsResponseItem {
@@ -1730,7 +2215,7 @@ type ProductByIdsResponse struct {
 
 func (x *ProductByIdsResponse) Reset() {
 	*x = ProductByIdsResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[18]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +2227,7 @@ func (x *ProductByIdsResponse) String() string {
 func (*ProductByIdsResponse) ProtoMessage() {}
 
 func (x *ProductByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[18]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +2240,7 @@ func (x *ProductByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductByIdsResponse.ProtoReflect.Descriptor instead.
 func (*ProductByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ProductByIdsResponse) GetItems() map[uint64]*ProductByIdsResponseList {
@@ -1776,7 +2261,9 @@ type ProductUpdateRequest struct {
 	ProductCodePart *string `protobuf:"bytes,3,opt,name=product_code_part,json=productCodePart,proto3,oneof" json:"product_code_part,omitempty"`
 	Name            *string `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Description     *string `protobuf:"bytes,5,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	// Category stays required: when present it must be a real node. Absent = leave alone.
+	// Category stays required: when present it must be a real node. Absent = leave alone. MOVING the product to a category
+	// that is deleted (or never existed) is refused — FailedPrecondition with a ProductCategoryDeleted detail; sending the
+	// category it already has is not a move, so a form that always sends it still saves.
 	CategoryId *uint64 `protobuf:"varint,6,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
 	// The gallery. A nil wrapper leaves images untouched; a present wrapper REPLACES the set with
 	// exactly its items (the edit page always sends the full desired set). The first is the cover.
@@ -1792,13 +2279,19 @@ type ProductUpdateRequest struct {
 	// 0 = hold nothing back. Optional for the same reason as the markup: "stop reserving" and "I am
 	// not touching this" are different instructions, and a bare 0 cannot tell them apart.
 	ReservedStock *uint32 `protobuf:"varint,10,opt,name=reserved_stock,json=reservedStock,proto3,oneof" json:"reserved_stock,omitempty"`
+	// THE PRODUCT'S RISET SWITCH (a-research-team-marks-its-research-products) — the *Produk riset* switch the product page
+	// shows only while its team is a research team. Absent = leave alone. A CHANGE is refused (FailedPrecondition) while
+	// the team is not a research team (warehouse.team.v1.Team.research, read from team_service at the write); sending the
+	// mark it already has is no change, so a form that always sends it still saves. ProductUpdate's own roles — the team's
+	// Selling Owner and Selling Admin, Root and the Administrator.
+	Research      *bool `protobuf:"varint,11,opt,name=research,proto3,oneof" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProductUpdateRequest) Reset() {
 	*x = ProductUpdateRequest{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[19]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1810,7 +2303,7 @@ func (x *ProductUpdateRequest) String() string {
 func (*ProductUpdateRequest) ProtoMessage() {}
 
 func (x *ProductUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[19]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1823,7 +2316,7 @@ func (x *ProductUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductUpdateRequest.ProtoReflect.Descriptor instead.
 func (*ProductUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ProductUpdateRequest) GetTeamId() uint64 {
@@ -1896,6 +2389,13 @@ func (x *ProductUpdateRequest) GetReservedStock() uint32 {
 	return 0
 }
 
+func (x *ProductUpdateRequest) GetResearch() bool {
+	if x != nil && x.Research != nil {
+		return *x.Research
+	}
+	return false
+}
+
 type ProductUpdateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Product       *Product               `protobuf:"bytes,1,opt,name=product,proto3" json:"product,omitempty"`
@@ -1905,7 +2405,7 @@ type ProductUpdateResponse struct {
 
 func (x *ProductUpdateResponse) Reset() {
 	*x = ProductUpdateResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[20]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1917,7 +2417,7 @@ func (x *ProductUpdateResponse) String() string {
 func (*ProductUpdateResponse) ProtoMessage() {}
 
 func (x *ProductUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[20]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1930,7 +2430,7 @@ func (x *ProductUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductUpdateResponse.ProtoReflect.Descriptor instead.
 func (*ProductUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ProductUpdateResponse) GetProduct() *Product {
@@ -1938,6 +2438,54 @@ func (x *ProductUpdateResponse) GetProduct() *Product {
 		return x.Product
 	}
 	return nil
+}
+
+// ProductCategoryDeleted rides the FailedPrecondition of a ProductCreate — or a ProductUpdate that moves the product — whose
+// category is deleted, or never existed (a-category-holding-products-is-not-deleted): a form opened before the category
+// was deleted, or saved while the delete ran. The form says it under its category field (*Kategori ini sudah dihapus —
+// pilih kategori lain*).
+type ProductCategoryDeleted struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CategoryId    uint64                 `protobuf:"varint,1,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductCategoryDeleted) Reset() {
+	*x = ProductCategoryDeleted{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductCategoryDeleted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductCategoryDeleted) ProtoMessage() {}
+
+func (x *ProductCategoryDeleted) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductCategoryDeleted.ProtoReflect.Descriptor instead.
+func (*ProductCategoryDeleted) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ProductCategoryDeleted) GetCategoryId() uint64 {
+	if x != nil {
+		return x.CategoryId
+	}
+	return 0
 }
 
 type ProductDetailRequest struct {
@@ -1950,7 +2498,7 @@ type ProductDetailRequest struct {
 
 func (x *ProductDetailRequest) Reset() {
 	*x = ProductDetailRequest{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[21]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1962,7 +2510,7 @@ func (x *ProductDetailRequest) String() string {
 func (*ProductDetailRequest) ProtoMessage() {}
 
 func (x *ProductDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[21]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1975,7 +2523,7 @@ func (x *ProductDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDetailRequest.ProtoReflect.Descriptor instead.
 func (*ProductDetailRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ProductDetailRequest) GetTeamId() uint64 {
@@ -2001,7 +2549,7 @@ type ProductDetailResponse struct {
 
 func (x *ProductDetailResponse) Reset() {
 	*x = ProductDetailResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[22]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2013,7 +2561,7 @@ func (x *ProductDetailResponse) String() string {
 func (*ProductDetailResponse) ProtoMessage() {}
 
 func (x *ProductDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[22]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,12 +2574,158 @@ func (x *ProductDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDetailResponse.ProtoReflect.Descriptor instead.
 func (*ProductDetailResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ProductDetailResponse) GetProduct() *Product {
 	if x != nil {
 		return x.Product
+	}
+	return nil
+}
+
+// ProductCategoryCounts — the Kategori page's *Produk* column (the-product-count-is-a-marked-sample): how many products
+// are filed DIRECTLY under each category, over every team's catalogue, archived ones left out (an archived product is
+// out of the list and every picker). A product has exactly one category (a-product-has-one-category), so it is one
+// `GROUP BY category_id` on products_category_idx. A branch's figure on the page is the screen's to make from these and
+// the tree it already holds (CategoryList).
+//
+// Root / the Administrator only, as the page is, and deliberately UNSCOPED: the taxonomy is global and the count is every
+// team's. Never add a team-level role here without a use_scope field.
+type ProductCategoryCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductCategoryCountsRequest) Reset() {
+	*x = ProductCategoryCountsRequest{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductCategoryCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductCategoryCountsRequest) ProtoMessage() {}
+
+func (x *ProductCategoryCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductCategoryCountsRequest.ProtoReflect.Descriptor instead.
+func (*ProductCategoryCountsRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{27}
+}
+
+type ProductCategoryCount struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CategoryId uint64                 `protobuf:"varint,1,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	// Live (unarchived) products filed directly under the category — never 0: a category holding none is not listed.
+	Products      uint64 `protobuf:"varint,2,opt,name=products,proto3" json:"products,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductCategoryCount) Reset() {
+	*x = ProductCategoryCount{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductCategoryCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductCategoryCount) ProtoMessage() {}
+
+func (x *ProductCategoryCount) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductCategoryCount.ProtoReflect.Descriptor instead.
+func (*ProductCategoryCount) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ProductCategoryCount) GetCategoryId() uint64 {
+	if x != nil {
+		return x.CategoryId
+	}
+	return 0
+}
+
+func (x *ProductCategoryCount) GetProducts() uint64 {
+	if x != nil {
+		return x.Products
+	}
+	return 0
+}
+
+type ProductCategoryCountsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One row per category that holds a live product, in category id order — products on no category (0, rows from
+	// before categories existed) are left out.
+	//
+	// NOT PAGED, by the tree exception (CLAUDE.md RULE 9): it is bounded by the category taxonomy, which CategoryList
+	// already returns whole, and the page can only sum a branch over every node at once.
+	Counts        []*ProductCategoryCount `protobuf:"bytes,1,rep,name=counts,proto3" json:"counts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductCategoryCountsResponse) Reset() {
+	*x = ProductCategoryCountsResponse{}
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductCategoryCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductCategoryCountsResponse) ProtoMessage() {}
+
+func (x *ProductCategoryCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductCategoryCountsResponse.ProtoReflect.Descriptor instead.
+func (*ProductCategoryCountsResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ProductCategoryCountsResponse) GetCounts() []*ProductCategoryCount {
+	if x != nil {
+		return x.Counts
 	}
 	return nil
 }
@@ -2049,7 +2743,7 @@ type ProductArchiveRequest struct {
 
 func (x *ProductArchiveRequest) Reset() {
 	*x = ProductArchiveRequest{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[23]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2061,7 +2755,7 @@ func (x *ProductArchiveRequest) String() string {
 func (*ProductArchiveRequest) ProtoMessage() {}
 
 func (x *ProductArchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[23]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2074,7 +2768,7 @@ func (x *ProductArchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductArchiveRequest.ProtoReflect.Descriptor instead.
 func (*ProductArchiveRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{23}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ProductArchiveRequest) GetTeamId() uint64 {
@@ -2099,7 +2793,7 @@ type ProductArchiveResponse struct {
 
 func (x *ProductArchiveResponse) Reset() {
 	*x = ProductArchiveResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[24]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2111,7 +2805,7 @@ func (x *ProductArchiveResponse) String() string {
 func (*ProductArchiveResponse) ProtoMessage() {}
 
 func (x *ProductArchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[24]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2124,7 +2818,7 @@ func (x *ProductArchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductArchiveResponse.ProtoReflect.Descriptor instead.
 func (*ProductArchiveResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{24}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{31}
 }
 
 // ProductDelete removes a product with NO HISTORY — a typo, a duplicate — and its own data (its images). Its code is free
@@ -2141,7 +2835,7 @@ type ProductDeleteRequest struct {
 
 func (x *ProductDeleteRequest) Reset() {
 	*x = ProductDeleteRequest{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[25]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2847,7 @@ func (x *ProductDeleteRequest) String() string {
 func (*ProductDeleteRequest) ProtoMessage() {}
 
 func (x *ProductDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[25]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2860,7 @@ func (x *ProductDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDeleteRequest.ProtoReflect.Descriptor instead.
 func (*ProductDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{25}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ProductDeleteRequest) GetTeamId() uint64 {
@@ -2191,7 +2885,7 @@ type ProductDeleteResponse struct {
 
 func (x *ProductDeleteResponse) Reset() {
 	*x = ProductDeleteResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[26]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2203,7 +2897,7 @@ func (x *ProductDeleteResponse) String() string {
 func (*ProductDeleteResponse) ProtoMessage() {}
 
 func (x *ProductDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[26]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2216,7 +2910,7 @@ func (x *ProductDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDeleteResponse.ProtoReflect.Descriptor instead.
 func (*ProductDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{26}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{33}
 }
 
 // ProductUnarchive puts an archived product back into the catalogue (`archived = false`) — same id, same code.
@@ -2234,7 +2928,7 @@ type ProductUnarchiveRequest struct {
 
 func (x *ProductUnarchiveRequest) Reset() {
 	*x = ProductUnarchiveRequest{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[27]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2246,7 +2940,7 @@ func (x *ProductUnarchiveRequest) String() string {
 func (*ProductUnarchiveRequest) ProtoMessage() {}
 
 func (x *ProductUnarchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[27]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2259,7 +2953,7 @@ func (x *ProductUnarchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductUnarchiveRequest.ProtoReflect.Descriptor instead.
 func (*ProductUnarchiveRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{27}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ProductUnarchiveRequest) GetTeamId() uint64 {
@@ -2285,7 +2979,7 @@ type ProductUnarchiveResponse struct {
 
 func (x *ProductUnarchiveResponse) Reset() {
 	*x = ProductUnarchiveResponse{}
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[28]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2991,7 @@ func (x *ProductUnarchiveResponse) String() string {
 func (*ProductUnarchiveResponse) ProtoMessage() {}
 
 func (x *ProductUnarchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_proto_msgTypes[28]
+	mi := &file_warehouse_product_v1_product_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +3004,7 @@ func (x *ProductUnarchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductUnarchiveResponse.ProtoReflect.Descriptor instead.
 func (*ProductUnarchiveResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{28}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ProductUnarchiveResponse) GetProduct() *Product {
@@ -2324,7 +3018,7 @@ var File_warehouse_product_v1_product_proto protoreflect.FileDescriptor
 
 const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\n" +
-	"\"warehouse/product/v1/product.proto\x12\x14warehouse.product.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\xe3\x03\n" +
+	"\"warehouse/product/v1/product.proto\x12\x14warehouse.product.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a&warehouse/product/v1/product_log.proto\x1a&warehouse/product/v1/product_tag.proto\x1a!warehouse/role_base/v1/role.proto\"\xb5\x04\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
@@ -2340,7 +3034,9 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	" \x03(\v2\".warehouse.product.v1.ProductImageR\x06images\x12(\n" +
 	"\x10cross_markup_bps\x18\v \x01(\rR\x0ecrossMarkupBps\x12!\n" +
 	"\fcross_locked\x18\f \x01(\bR\vcrossLocked\x12%\n" +
-	"\x0ereserved_stock\x18\r \x01(\rR\rreservedStock\"[\n" +
+	"\x0ereserved_stock\x18\r \x01(\rR\rreservedStock\x124\n" +
+	"\x04tags\x18\x0e \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\x12\x1a\n" +
+	"\bresearch\x18\x0f \x01(\bR\bresearch\"[\n" +
 	"\fProductImage\x12\x1c\n" +
 	"\x03url\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\x03url\x12-\n" +
@@ -2362,15 +3058,18 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x03\x04\"P\n" +
 	"\x15ProductCreateResponse\x127\n" +
-	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"q\n" +
+	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"\x98\x02\n" +
 	"\x11ProductListFilter\x12\x15\n" +
 	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12E\n" +
-	"\x06status\x18\x02 \x01(\x0e2#.warehouse.product.v1.ProductStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\"\xde\x01\n" +
+	"\x06status\x18\x02 \x01(\x0e2#.warehouse.product.v1.ProductStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12E\n" +
+	"\x04lock\x18\x03 \x01(\x0e2'.warehouse.product.v1.ProductLockFilterB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04lock\x125\n" +
+	"\x12stock_age_min_days\x18\x04 \x01(\rB\b\xbaH\x05*\x03\x18\xc2\x1cR\x0fstockAgeMinDays\x12'\n" +
+	"\atag_ids\x18\x05 \x03(\x04B\x0e\xbaH\v\x92\x01\b\x102\"\x042\x02 \x00R\x06tagIds\"\xde\x01\n" +
 	"\x15ProductListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12@\n" +
 	"\aproduct\x18\x03 \x01(\x0e2$.warehouse.product.v1.ProductRowSortH\x00R\aproductB\x03\n" +
-	"\x01s\"\xae\x03\n" +
+	"\x01s\"\xc5\x04\n" +
 	"\x0eProductRowItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
@@ -2385,7 +3084,10 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x10cross_markup_bps\x18\n" +
 	" \x01(\rR\x0ecrossMarkupBps\x12!\n" +
 	"\fcross_locked\x18\v \x01(\bR\vcrossLocked\x12%\n" +
-	"\x0ereserved_stock\x18\f \x01(\rR\rreservedStock\"\xc6\x01\n" +
+	"\x0ereserved_stock\x18\f \x01(\rR\rreservedStock\x124\n" +
+	"\x04tags\x18\r \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\x12C\n" +
+	"\tdivisions\x18\x0e \x03(\x0e2%.warehouse.product.v1.ProductDivisionR\tdivisions\x12\x1a\n" +
+	"\bresearch\x18\x0f \x01(\bR\bresearch\"\xc6\x01\n" +
 	"\x11ProductRowMapItem\x12O\n" +
 	"\bmap_data\x18\x01 \x03(\v24.warehouse.product.v1.ProductRowMapItem.MapDataEntryR\amapData\x1a`\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -2394,19 +3096,20 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x17ProductListResponseItem\x12?\n" +
 	"\ageneral\x18\x01 \x01(\v2#.warehouse.common.v1.GeneralMapItemH\x00R\ageneral\x12C\n" +
 	"\aproduct\x18\x02 \x01(\v2'.warehouse.product.v1.ProductRowMapItemH\x00R\aproductB\x03\n" +
-	"\x01d\"\xdd\x02\n" +
+	"\x01d\"\x8b\x03\n" +
 	"\x12ProductListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12?\n" +
 	"\x06filter\x18\x02 \x01(\v2'.warehouse.product.v1.ProductListFilterR\x06filter\x12?\n" +
 	"\x04sort\x18\x03 \x01(\v2+.warehouse.product.v1.ProductListFilterSortR\x04sort\x12L\n" +
 	"\fdata_request\x18\x04 \x03(\x0e2).warehouse.product.v1.ProductListDataTypeR\vdataRequest\x12A\n" +
-	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
+	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page\x12,\n" +
+	"\x12stock_warehouse_id\x18\x06 \x01(\x04R\x10stockWarehouseId:\x0e\x92\xb5\x18\n" +
 	"\n" +
 	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xa8\x01\n" +
 	"\x13ProductListResponse\x12C\n" +
 	"\x05items\x18\x01 \x03(\v2-.warehouse.product.v1.ProductListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xd4\x04\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xf0\x06\n" +
 	"\x16ProductDiscoverRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12?\n" +
 	"\x06filter\x18\x02 \x01(\v2'.warehouse.product.v1.ProductListFilterR\x06filter\x12?\n" +
@@ -2418,8 +3121,25 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x0eowner_team_ids\x18\b \x03(\x04B\x11\xbaH\x0e\x92\x01\v\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\fownerTeamIds\x12F\n" +
 	"\x16exclude_owner_team_ids\x18\t \x03(\x04B\x11\xbaH\x0e\x92\x01\v\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\x13excludeOwnerTeamIds\x12%\n" +
 	"\x0einclude_locked\x18\n" +
-	" \x01(\bR\rincludeLocked:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"\xac\x01\n" +
+	" \x01(\bR\rincludeLocked\x12!\n" +
+	"\fwarehouse_id\x18\v \x01(\x04R\vwarehouseId\x12>\n" +
+	"\x05ready\x18\f \x01(\v2(.warehouse.product.v1.DiscoverReadyRangeR\x05ready\x12I\n" +
+	"\vcross_price\x18\r \x01(\v2(.warehouse.product.v1.DiscoverPriceRangeR\n" +
+	"crossPrice\x12\x1f\n" +
+	"\vcategory_id\x18\x0e \x01(\x04R\n" +
+	"categoryId\x12K\n" +
+	"\bdivision\x18\x0f \x01(\x0e2%.warehouse.product.v1.ProductDivisionB\b\xbaH\x05\x82\x01\x02\x10\x01R\bdivision:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xc9\x01\n" +
+	"\x12DiscoverReadyRange\x12\x19\n" +
+	"\x03min\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x03min\x12\x1e\n" +
+	"\x03max\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x00R\x03max\x88\x01\x01:p\xbaHm\x1ak\n" +
+	"&discover_ready_range.max_not_below_min\x12\x19max must not be below min\x1a&!has(this.max) || this.max >= this.minB\x06\n" +
+	"\x04_max\"\xdb\x01\n" +
+	"\x12DiscoverPriceRange\x12\"\n" +
+	"\x03min\x18\x01 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\x03min\x12'\n" +
+	"\x03max\x18\x02 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x03max\x88\x01\x01:p\xbaHm\x1ak\n" +
+	"&discover_price_range.max_not_below_min\x12\x19max must not be below min\x1a&!has(this.max) || this.max >= this.minB\x06\n" +
+	"\x04_max\"\xac\x01\n" +
 	"\x17ProductDiscoverResponse\x12C\n" +
 	"\x05items\x18\x01 \x03(\v2-.warehouse.product.v1.ProductListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
@@ -2431,11 +3151,17 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"\b\x01\x02\x03\x04\x05\x06\t\b\";\n" +
 	"\x12ProductByIdsFilter\x12%\n" +
-	"\x03ids\x18\x01 \x03(\x04B\x13\xbaH\x10\x92\x01\r\b\x01\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\x03ids\"\xa5\x01\n" +
+	"\x03ids\x18\x01 \x03(\x04B\x13\xbaH\x10\x92\x01\r\b\x01\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\x03ids\"\xeb\x01\n" +
 	"\x18ProductByIdsResponseItem\x12?\n" +
 	"\ageneral\x18\x01 \x01(\v2#.warehouse.common.v1.GeneralMapItemH\x00R\ageneral\x12C\n" +
-	"\aproduct\x18\x02 \x01(\v2'.warehouse.product.v1.ProductRowMapItemH\x00R\aproductB\x03\n" +
-	"\x01d\"`\n" +
+	"\aproduct\x18\x02 \x01(\v2'.warehouse.product.v1.ProductRowMapItemH\x00R\aproduct\x12D\n" +
+	"\x06images\x18\x03 \x01(\v2*.warehouse.product.v1.ProductImagesMapItemH\x00R\x06imagesB\x03\n" +
+	"\x01d\"\xcb\x01\n" +
+	"\x14ProductImagesMapItem\x12R\n" +
+	"\bmap_data\x18\x01 \x03(\v27.warehouse.product.v1.ProductImagesMapItem.MapDataEntryR\amapData\x1a_\n" +
+	"\fMapDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x04R\x03key\x129\n" +
+	"\x05value\x18\x02 \x01(\v2#.warehouse.product.v1.ProductImagesR\x05value:\x028\x01\"`\n" +
 	"\x18ProductByIdsResponseList\x12D\n" +
 	"\x05items\x18\x01 \x03(\v2..warehouse.product.v1.ProductByIdsResponseItemR\x05items\"\xcd\x01\n" +
 	"\x14ProductByIdsResponse\x12K\n" +
@@ -2443,7 +3169,7 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x12D\n" +
-	"\x05value\x18\x02 \x01(\v2..warehouse.product.v1.ProductByIdsResponseListR\x05value:\x028\x01\"\xff\x04\n" +
+	"\x05value\x18\x02 \x01(\v2..warehouse.product.v1.ProductByIdsResponseListR\x05value:\x028\x01\"\xad\x05\n" +
 	"\x14ProductUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -2458,7 +3184,8 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x10cross_markup_bps\x18\b \x01(\rB\t\xbaH\x06*\x04\x18\xa0\x8d\x06H\x04R\x0ecrossMarkupBps\x88\x01\x01\x12&\n" +
 	"\fcross_locked\x18\t \x01(\bH\x05R\vcrossLocked\x88\x01\x01\x125\n" +
 	"\x0ereserved_stock\x18\n" +
-	" \x01(\rB\t\xbaH\x06*\x04\x18\xc0\x84=H\x06R\rreservedStock\x88\x01\x01:\n" +
+	" \x01(\rB\t\xbaH\x06*\x04\x18\xc0\x84=H\x06R\rreservedStock\x88\x01\x01\x12\x1f\n" +
+	"\bresearch\x18\v \x01(\bH\aR\bresearch\x88\x01\x01:\n" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x03\x04B\x14\n" +
 	"\x12_product_code_partB\a\n" +
@@ -2467,9 +3194,13 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\f_category_idB\x13\n" +
 	"\x11_cross_markup_bpsB\x0f\n" +
 	"\r_cross_lockedB\x11\n" +
-	"\x0f_reserved_stock\"P\n" +
+	"\x0f_reserved_stockB\v\n" +
+	"\t_research\"P\n" +
 	"\x15ProductUpdateResponse\x127\n" +
-	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"t\n" +
+	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"9\n" +
+	"\x16ProductCategoryDeleted\x12\x1f\n" +
+	"\vcategory_id\x18\x01 \x01(\x04R\n" +
+	"categoryId\"t\n" +
 	"\x14ProductDetailRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -2477,7 +3208,15 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"\b\x01\x02\x03\x04\x05\x06\t\b\"P\n" +
 	"\x15ProductDetailResponse\x127\n" +
-	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"q\n" +
+	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"(\n" +
+	"\x1cProductCategoryCountsRequest:\b\x92\xb5\x18\x04\n" +
+	"\x02\x01\x02\"S\n" +
+	"\x14ProductCategoryCount\x12\x1f\n" +
+	"\vcategory_id\x18\x01 \x01(\x04R\n" +
+	"categoryId\x12\x1a\n" +
+	"\bproducts\x18\x02 \x01(\x04R\bproducts\"c\n" +
+	"\x1dProductCategoryCountsResponse\x12B\n" +
+	"\x06counts\x18\x01 \x03(\v2*.warehouse.product.v1.ProductCategoryCountR\x06counts\"q\n" +
 	"\x15ProductArchiveRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -2512,21 +3251,49 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\rProductStatus\x12\x1e\n" +
 	"\x1aPRODUCT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PRODUCT_STATUS_ACTIVE\x10\x01\x12\x1b\n" +
-	"\x17PRODUCT_STATUS_ARCHIVED\x10\x02*\x8c\x01\n" +
+	"\x17PRODUCT_STATUS_ARCHIVED\x10\x02*\x8d\x02\n" +
+	"\x11ProductLockFilter\x12#\n" +
+	"\x1fPRODUCT_LOCK_FILTER_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dPRODUCT_LOCK_FILTER_MODE_OPEN\x10\x01\x12$\n" +
+	" PRODUCT_LOCK_FILTER_MODE_MINIMUM\x10\x02\x12#\n" +
+	"\x1fPRODUCT_LOCK_FILTER_MODE_ALWAYS\x10\x03\x12\"\n" +
+	"\x1ePRODUCT_LOCK_FILTER_LOCKED_NOW\x10\x04\x12\x1e\n" +
+	"\x1aPRODUCT_LOCK_FILTER_CLOSED\x10\x05\x12!\n" +
+	"\x1dPRODUCT_LOCK_FILTER_ORDERABLE\x10\x06*\x8f\x01\n" +
+	"\x0fProductDivision\x12 \n" +
+	"\x1cPRODUCT_DIVISION_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19PRODUCT_DIVISION_PRIORITY\x10\x01\x12\x1d\n" +
+	"\x19PRODUCT_DIVISION_RESEARCH\x10\x02\x12\x1c\n" +
+	"\x18PRODUCT_DIVISION_GENERAL\x10\x03*\xb1\x01\n" +
 	"\x14ProductByIdsDataType\x12(\n" +
 	"$PRODUCT_BY_IDS_DATA_TYPE_UNSPECIFIED\x10\x00\x12$\n" +
 	" PRODUCT_BY_IDS_DATA_TYPE_GENERAL\x10\x01\x12$\n" +
-	" PRODUCT_BY_IDS_DATA_TYPE_PRODUCT\x10\x022\xe7\a\n" +
+	" PRODUCT_BY_IDS_DATA_TYPE_PRODUCT\x10\x02\x12#\n" +
+	"\x1fPRODUCT_BY_IDS_DATA_TYPE_IMAGES\x10\x032\x89\x15\n" +
 	"\x0eProductService\x12h\n" +
 	"\rProductCreate\x12*.warehouse.product.v1.ProductCreateRequest\x1a+.warehouse.product.v1.ProductCreateResponse\x12g\n" +
 	"\vProductList\x12(.warehouse.product.v1.ProductListRequest\x1a).warehouse.product.v1.ProductListResponse\"\x03\x90\x02\x01\x12s\n" +
 	"\x0fProductDiscover\x12,.warehouse.product.v1.ProductDiscoverRequest\x1a-.warehouse.product.v1.ProductDiscoverResponse\"\x03\x90\x02\x01\x12j\n" +
 	"\fProductByIds\x12).warehouse.product.v1.ProductByIdsRequest\x1a*.warehouse.product.v1.ProductByIdsResponse\"\x03\x90\x02\x01\x12m\n" +
-	"\rProductDetail\x12*.warehouse.product.v1.ProductDetailRequest\x1a+.warehouse.product.v1.ProductDetailResponse\"\x03\x90\x02\x01\x12h\n" +
+	"\rProductDetail\x12*.warehouse.product.v1.ProductDetailRequest\x1a+.warehouse.product.v1.ProductDetailResponse\"\x03\x90\x02\x01\x12\x85\x01\n" +
+	"\x15ProductCategoryCounts\x122.warehouse.product.v1.ProductCategoryCountsRequest\x1a3.warehouse.product.v1.ProductCategoryCountsResponse\"\x03\x90\x02\x01\x12h\n" +
 	"\rProductUpdate\x12*.warehouse.product.v1.ProductUpdateRequest\x1a+.warehouse.product.v1.ProductUpdateResponse\x12k\n" +
 	"\x0eProductArchive\x12+.warehouse.product.v1.ProductArchiveRequest\x1a,.warehouse.product.v1.ProductArchiveResponse\x12q\n" +
 	"\x10ProductUnarchive\x12-.warehouse.product.v1.ProductUnarchiveRequest\x1a..warehouse.product.v1.ProductUnarchiveResponse\x12h\n" +
-	"\rProductDelete\x12*.warehouse.product.v1.ProductDeleteRequest\x1a+.warehouse.product.v1.ProductDeleteResponseBNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"
+	"\rProductDelete\x12*.warehouse.product.v1.ProductDeleteRequest\x1a+.warehouse.product.v1.ProductDeleteResponse\x12p\n" +
+	"\x0eProductTagList\x12+.warehouse.product.v1.ProductTagListRequest\x1a,.warehouse.product.v1.ProductTagListResponse\"\x03\x90\x02\x01\x12\x82\x01\n" +
+	"\x14ProductTagManageList\x121.warehouse.product.v1.ProductTagManageListRequest\x1a2.warehouse.product.v1.ProductTagManageListResponse\"\x03\x90\x02\x01\x12v\n" +
+	"\x10ProductTagsByIds\x12-.warehouse.product.v1.ProductTagsByIdsRequest\x1a..warehouse.product.v1.ProductTagsByIdsResponse\"\x03\x90\x02\x01\x12q\n" +
+	"\x10ProductTagCreate\x12-.warehouse.product.v1.ProductTagCreateRequest\x1a..warehouse.product.v1.ProductTagCreateResponse\x12\x83\x01\n" +
+	"\x16ProductTagSystemCreate\x123.warehouse.product.v1.ProductTagSystemCreateRequest\x1a4.warehouse.product.v1.ProductTagSystemCreateResponse\x12q\n" +
+	"\x10ProductTagRename\x12-.warehouse.product.v1.ProductTagRenameRequest\x1a..warehouse.product.v1.ProductTagRenameResponse\x12q\n" +
+	"\x10ProductTagDelete\x12-.warehouse.product.v1.ProductTagDeleteRequest\x1a..warehouse.product.v1.ProductTagDeleteResponse\x12h\n" +
+	"\rProductTagAdd\x12*.warehouse.product.v1.ProductTagAddRequest\x1a+.warehouse.product.v1.ProductTagAddResponse\x12q\n" +
+	"\x10ProductTagRemove\x12-.warehouse.product.v1.ProductTagRemoveRequest\x1a..warehouse.product.v1.ProductTagRemoveResponse\x12z\n" +
+	"\x13ProductSystemTagAdd\x120.warehouse.product.v1.ProductSystemTagAddRequest\x1a1.warehouse.product.v1.ProductSystemTagAddResponse\x12\x83\x01\n" +
+	"\x16ProductSystemTagRemove\x123.warehouse.product.v1.ProductSystemTagRemoveRequest\x1a4.warehouse.product.v1.ProductSystemTagRemoveResponse\x12p\n" +
+	"\x0eProductLogList\x12+.warehouse.product.v1.ProductLogListRequest\x1a,.warehouse.product.v1.ProductLogListResponse\"\x03\x90\x02\x01\x12y\n" +
+	"\x11ProductCodesByIds\x12..warehouse.product.v1.ProductCodesByIdsRequest\x1a/.warehouse.product.v1.ProductCodesByIdsResponse\"\x03\x90\x02\x01BNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"
 
 var (
 	file_warehouse_product_v1_product_proto_rawDescOnce sync.Once
@@ -2540,109 +3307,185 @@ func file_warehouse_product_v1_product_proto_rawDescGZIP() []byte {
 	return file_warehouse_product_v1_product_proto_rawDescData
 }
 
-var file_warehouse_product_v1_product_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_warehouse_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_warehouse_product_v1_product_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_warehouse_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_warehouse_product_v1_product_proto_goTypes = []any{
-	(ProductListDataType)(0),         // 0: warehouse.product.v1.ProductListDataType
-	(ProductRowSort)(0),              // 1: warehouse.product.v1.ProductRowSort
-	(ProductStatus)(0),               // 2: warehouse.product.v1.ProductStatus
-	(ProductByIdsDataType)(0),        // 3: warehouse.product.v1.ProductByIdsDataType
-	(*Product)(nil),                  // 4: warehouse.product.v1.Product
-	(*ProductImage)(nil),             // 5: warehouse.product.v1.ProductImage
-	(*ProductImages)(nil),            // 6: warehouse.product.v1.ProductImages
-	(*ProductCreateRequest)(nil),     // 7: warehouse.product.v1.ProductCreateRequest
-	(*ProductCreateResponse)(nil),    // 8: warehouse.product.v1.ProductCreateResponse
-	(*ProductListFilter)(nil),        // 9: warehouse.product.v1.ProductListFilter
-	(*ProductListFilterSort)(nil),    // 10: warehouse.product.v1.ProductListFilterSort
-	(*ProductRowItem)(nil),           // 11: warehouse.product.v1.ProductRowItem
-	(*ProductRowMapItem)(nil),        // 12: warehouse.product.v1.ProductRowMapItem
-	(*ProductListResponseItem)(nil),  // 13: warehouse.product.v1.ProductListResponseItem
-	(*ProductListRequest)(nil),       // 14: warehouse.product.v1.ProductListRequest
-	(*ProductListResponse)(nil),      // 15: warehouse.product.v1.ProductListResponse
-	(*ProductDiscoverRequest)(nil),   // 16: warehouse.product.v1.ProductDiscoverRequest
-	(*ProductDiscoverResponse)(nil),  // 17: warehouse.product.v1.ProductDiscoverResponse
-	(*ProductByIdsRequest)(nil),      // 18: warehouse.product.v1.ProductByIdsRequest
-	(*ProductByIdsFilter)(nil),       // 19: warehouse.product.v1.ProductByIdsFilter
-	(*ProductByIdsResponseItem)(nil), // 20: warehouse.product.v1.ProductByIdsResponseItem
-	(*ProductByIdsResponseList)(nil), // 21: warehouse.product.v1.ProductByIdsResponseList
-	(*ProductByIdsResponse)(nil),     // 22: warehouse.product.v1.ProductByIdsResponse
-	(*ProductUpdateRequest)(nil),     // 23: warehouse.product.v1.ProductUpdateRequest
-	(*ProductUpdateResponse)(nil),    // 24: warehouse.product.v1.ProductUpdateResponse
-	(*ProductDetailRequest)(nil),     // 25: warehouse.product.v1.ProductDetailRequest
-	(*ProductDetailResponse)(nil),    // 26: warehouse.product.v1.ProductDetailResponse
-	(*ProductArchiveRequest)(nil),    // 27: warehouse.product.v1.ProductArchiveRequest
-	(*ProductArchiveResponse)(nil),   // 28: warehouse.product.v1.ProductArchiveResponse
-	(*ProductDeleteRequest)(nil),     // 29: warehouse.product.v1.ProductDeleteRequest
-	(*ProductDeleteResponse)(nil),    // 30: warehouse.product.v1.ProductDeleteResponse
-	(*ProductUnarchiveRequest)(nil),  // 31: warehouse.product.v1.ProductUnarchiveRequest
-	(*ProductUnarchiveResponse)(nil), // 32: warehouse.product.v1.ProductUnarchiveResponse
-	nil,                              // 33: warehouse.product.v1.ProductRowMapItem.MapDataEntry
-	nil,                              // 34: warehouse.product.v1.ProductByIdsResponse.ItemsEntry
-	(v1.CommonSortType)(0),           // 35: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),              // 36: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),        // 37: warehouse.common.v1.GeneralMapItem
-	(*v1.CommonPagination)(nil),      // 38: warehouse.common.v1.CommonPagination
-	(*v1.PageInfo)(nil),              // 39: warehouse.common.v1.PageInfo
+	(ProductListDataType)(0),               // 0: warehouse.product.v1.ProductListDataType
+	(ProductRowSort)(0),                    // 1: warehouse.product.v1.ProductRowSort
+	(ProductStatus)(0),                     // 2: warehouse.product.v1.ProductStatus
+	(ProductLockFilter)(0),                 // 3: warehouse.product.v1.ProductLockFilter
+	(ProductDivision)(0),                   // 4: warehouse.product.v1.ProductDivision
+	(ProductByIdsDataType)(0),              // 5: warehouse.product.v1.ProductByIdsDataType
+	(*Product)(nil),                        // 6: warehouse.product.v1.Product
+	(*ProductImage)(nil),                   // 7: warehouse.product.v1.ProductImage
+	(*ProductImages)(nil),                  // 8: warehouse.product.v1.ProductImages
+	(*ProductCreateRequest)(nil),           // 9: warehouse.product.v1.ProductCreateRequest
+	(*ProductCreateResponse)(nil),          // 10: warehouse.product.v1.ProductCreateResponse
+	(*ProductListFilter)(nil),              // 11: warehouse.product.v1.ProductListFilter
+	(*ProductListFilterSort)(nil),          // 12: warehouse.product.v1.ProductListFilterSort
+	(*ProductRowItem)(nil),                 // 13: warehouse.product.v1.ProductRowItem
+	(*ProductRowMapItem)(nil),              // 14: warehouse.product.v1.ProductRowMapItem
+	(*ProductListResponseItem)(nil),        // 15: warehouse.product.v1.ProductListResponseItem
+	(*ProductListRequest)(nil),             // 16: warehouse.product.v1.ProductListRequest
+	(*ProductListResponse)(nil),            // 17: warehouse.product.v1.ProductListResponse
+	(*ProductDiscoverRequest)(nil),         // 18: warehouse.product.v1.ProductDiscoverRequest
+	(*DiscoverReadyRange)(nil),             // 19: warehouse.product.v1.DiscoverReadyRange
+	(*DiscoverPriceRange)(nil),             // 20: warehouse.product.v1.DiscoverPriceRange
+	(*ProductDiscoverResponse)(nil),        // 21: warehouse.product.v1.ProductDiscoverResponse
+	(*ProductByIdsRequest)(nil),            // 22: warehouse.product.v1.ProductByIdsRequest
+	(*ProductByIdsFilter)(nil),             // 23: warehouse.product.v1.ProductByIdsFilter
+	(*ProductByIdsResponseItem)(nil),       // 24: warehouse.product.v1.ProductByIdsResponseItem
+	(*ProductImagesMapItem)(nil),           // 25: warehouse.product.v1.ProductImagesMapItem
+	(*ProductByIdsResponseList)(nil),       // 26: warehouse.product.v1.ProductByIdsResponseList
+	(*ProductByIdsResponse)(nil),           // 27: warehouse.product.v1.ProductByIdsResponse
+	(*ProductUpdateRequest)(nil),           // 28: warehouse.product.v1.ProductUpdateRequest
+	(*ProductUpdateResponse)(nil),          // 29: warehouse.product.v1.ProductUpdateResponse
+	(*ProductCategoryDeleted)(nil),         // 30: warehouse.product.v1.ProductCategoryDeleted
+	(*ProductDetailRequest)(nil),           // 31: warehouse.product.v1.ProductDetailRequest
+	(*ProductDetailResponse)(nil),          // 32: warehouse.product.v1.ProductDetailResponse
+	(*ProductCategoryCountsRequest)(nil),   // 33: warehouse.product.v1.ProductCategoryCountsRequest
+	(*ProductCategoryCount)(nil),           // 34: warehouse.product.v1.ProductCategoryCount
+	(*ProductCategoryCountsResponse)(nil),  // 35: warehouse.product.v1.ProductCategoryCountsResponse
+	(*ProductArchiveRequest)(nil),          // 36: warehouse.product.v1.ProductArchiveRequest
+	(*ProductArchiveResponse)(nil),         // 37: warehouse.product.v1.ProductArchiveResponse
+	(*ProductDeleteRequest)(nil),           // 38: warehouse.product.v1.ProductDeleteRequest
+	(*ProductDeleteResponse)(nil),          // 39: warehouse.product.v1.ProductDeleteResponse
+	(*ProductUnarchiveRequest)(nil),        // 40: warehouse.product.v1.ProductUnarchiveRequest
+	(*ProductUnarchiveResponse)(nil),       // 41: warehouse.product.v1.ProductUnarchiveResponse
+	nil,                                    // 42: warehouse.product.v1.ProductRowMapItem.MapDataEntry
+	nil,                                    // 43: warehouse.product.v1.ProductImagesMapItem.MapDataEntry
+	nil,                                    // 44: warehouse.product.v1.ProductByIdsResponse.ItemsEntry
+	(*ProductTag)(nil),                     // 45: warehouse.product.v1.ProductTag
+	(v1.CommonSortType)(0),                 // 46: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),                    // 47: warehouse.common.v1.GeneralSort
+	(*v1.GeneralMapItem)(nil),              // 48: warehouse.common.v1.GeneralMapItem
+	(*v1.CommonPagination)(nil),            // 49: warehouse.common.v1.CommonPagination
+	(*v1.PageInfo)(nil),                    // 50: warehouse.common.v1.PageInfo
+	(*ProductTagListRequest)(nil),          // 51: warehouse.product.v1.ProductTagListRequest
+	(*ProductTagManageListRequest)(nil),    // 52: warehouse.product.v1.ProductTagManageListRequest
+	(*ProductTagsByIdsRequest)(nil),        // 53: warehouse.product.v1.ProductTagsByIdsRequest
+	(*ProductTagCreateRequest)(nil),        // 54: warehouse.product.v1.ProductTagCreateRequest
+	(*ProductTagSystemCreateRequest)(nil),  // 55: warehouse.product.v1.ProductTagSystemCreateRequest
+	(*ProductTagRenameRequest)(nil),        // 56: warehouse.product.v1.ProductTagRenameRequest
+	(*ProductTagDeleteRequest)(nil),        // 57: warehouse.product.v1.ProductTagDeleteRequest
+	(*ProductTagAddRequest)(nil),           // 58: warehouse.product.v1.ProductTagAddRequest
+	(*ProductTagRemoveRequest)(nil),        // 59: warehouse.product.v1.ProductTagRemoveRequest
+	(*ProductSystemTagAddRequest)(nil),     // 60: warehouse.product.v1.ProductSystemTagAddRequest
+	(*ProductSystemTagRemoveRequest)(nil),  // 61: warehouse.product.v1.ProductSystemTagRemoveRequest
+	(*ProductLogListRequest)(nil),          // 62: warehouse.product.v1.ProductLogListRequest
+	(*ProductCodesByIdsRequest)(nil),       // 63: warehouse.product.v1.ProductCodesByIdsRequest
+	(*ProductTagListResponse)(nil),         // 64: warehouse.product.v1.ProductTagListResponse
+	(*ProductTagManageListResponse)(nil),   // 65: warehouse.product.v1.ProductTagManageListResponse
+	(*ProductTagsByIdsResponse)(nil),       // 66: warehouse.product.v1.ProductTagsByIdsResponse
+	(*ProductTagCreateResponse)(nil),       // 67: warehouse.product.v1.ProductTagCreateResponse
+	(*ProductTagSystemCreateResponse)(nil), // 68: warehouse.product.v1.ProductTagSystemCreateResponse
+	(*ProductTagRenameResponse)(nil),       // 69: warehouse.product.v1.ProductTagRenameResponse
+	(*ProductTagDeleteResponse)(nil),       // 70: warehouse.product.v1.ProductTagDeleteResponse
+	(*ProductTagAddResponse)(nil),          // 71: warehouse.product.v1.ProductTagAddResponse
+	(*ProductTagRemoveResponse)(nil),       // 72: warehouse.product.v1.ProductTagRemoveResponse
+	(*ProductSystemTagAddResponse)(nil),    // 73: warehouse.product.v1.ProductSystemTagAddResponse
+	(*ProductSystemTagRemoveResponse)(nil), // 74: warehouse.product.v1.ProductSystemTagRemoveResponse
+	(*ProductLogListResponse)(nil),         // 75: warehouse.product.v1.ProductLogListResponse
+	(*ProductCodesByIdsResponse)(nil),      // 76: warehouse.product.v1.ProductCodesByIdsResponse
 }
 var file_warehouse_product_v1_product_proto_depIdxs = []int32{
-	5,  // 0: warehouse.product.v1.Product.images:type_name -> warehouse.product.v1.ProductImage
-	5,  // 1: warehouse.product.v1.ProductImages.items:type_name -> warehouse.product.v1.ProductImage
-	5,  // 2: warehouse.product.v1.ProductCreateRequest.images:type_name -> warehouse.product.v1.ProductImage
-	4,  // 3: warehouse.product.v1.ProductCreateResponse.product:type_name -> warehouse.product.v1.Product
-	2,  // 4: warehouse.product.v1.ProductListFilter.status:type_name -> warehouse.product.v1.ProductStatus
-	35, // 5: warehouse.product.v1.ProductListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	36, // 6: warehouse.product.v1.ProductListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	1,  // 7: warehouse.product.v1.ProductListFilterSort.product:type_name -> warehouse.product.v1.ProductRowSort
-	33, // 8: warehouse.product.v1.ProductRowMapItem.map_data:type_name -> warehouse.product.v1.ProductRowMapItem.MapDataEntry
-	37, // 9: warehouse.product.v1.ProductListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	12, // 10: warehouse.product.v1.ProductListResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
-	9,  // 11: warehouse.product.v1.ProductListRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
-	10, // 12: warehouse.product.v1.ProductListRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
-	0,  // 13: warehouse.product.v1.ProductListRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
-	38, // 14: warehouse.product.v1.ProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	13, // 15: warehouse.product.v1.ProductListResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
-	39, // 16: warehouse.product.v1.ProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	9,  // 17: warehouse.product.v1.ProductDiscoverRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
-	10, // 18: warehouse.product.v1.ProductDiscoverRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
-	0,  // 19: warehouse.product.v1.ProductDiscoverRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
-	38, // 20: warehouse.product.v1.ProductDiscoverRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	13, // 21: warehouse.product.v1.ProductDiscoverResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
-	39, // 22: warehouse.product.v1.ProductDiscoverResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	19, // 23: warehouse.product.v1.ProductByIdsRequest.filter:type_name -> warehouse.product.v1.ProductByIdsFilter
-	3,  // 24: warehouse.product.v1.ProductByIdsRequest.data_request:type_name -> warehouse.product.v1.ProductByIdsDataType
-	37, // 25: warehouse.product.v1.ProductByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	12, // 26: warehouse.product.v1.ProductByIdsResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
-	20, // 27: warehouse.product.v1.ProductByIdsResponseList.items:type_name -> warehouse.product.v1.ProductByIdsResponseItem
-	34, // 28: warehouse.product.v1.ProductByIdsResponse.items:type_name -> warehouse.product.v1.ProductByIdsResponse.ItemsEntry
-	6,  // 29: warehouse.product.v1.ProductUpdateRequest.images:type_name -> warehouse.product.v1.ProductImages
-	4,  // 30: warehouse.product.v1.ProductUpdateResponse.product:type_name -> warehouse.product.v1.Product
-	4,  // 31: warehouse.product.v1.ProductDetailResponse.product:type_name -> warehouse.product.v1.Product
-	4,  // 32: warehouse.product.v1.ProductUnarchiveResponse.product:type_name -> warehouse.product.v1.Product
-	11, // 33: warehouse.product.v1.ProductRowMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductRowItem
-	21, // 34: warehouse.product.v1.ProductByIdsResponse.ItemsEntry.value:type_name -> warehouse.product.v1.ProductByIdsResponseList
-	7,  // 35: warehouse.product.v1.ProductService.ProductCreate:input_type -> warehouse.product.v1.ProductCreateRequest
-	14, // 36: warehouse.product.v1.ProductService.ProductList:input_type -> warehouse.product.v1.ProductListRequest
-	16, // 37: warehouse.product.v1.ProductService.ProductDiscover:input_type -> warehouse.product.v1.ProductDiscoverRequest
-	18, // 38: warehouse.product.v1.ProductService.ProductByIds:input_type -> warehouse.product.v1.ProductByIdsRequest
-	25, // 39: warehouse.product.v1.ProductService.ProductDetail:input_type -> warehouse.product.v1.ProductDetailRequest
-	23, // 40: warehouse.product.v1.ProductService.ProductUpdate:input_type -> warehouse.product.v1.ProductUpdateRequest
-	27, // 41: warehouse.product.v1.ProductService.ProductArchive:input_type -> warehouse.product.v1.ProductArchiveRequest
-	31, // 42: warehouse.product.v1.ProductService.ProductUnarchive:input_type -> warehouse.product.v1.ProductUnarchiveRequest
-	29, // 43: warehouse.product.v1.ProductService.ProductDelete:input_type -> warehouse.product.v1.ProductDeleteRequest
-	8,  // 44: warehouse.product.v1.ProductService.ProductCreate:output_type -> warehouse.product.v1.ProductCreateResponse
-	15, // 45: warehouse.product.v1.ProductService.ProductList:output_type -> warehouse.product.v1.ProductListResponse
-	17, // 46: warehouse.product.v1.ProductService.ProductDiscover:output_type -> warehouse.product.v1.ProductDiscoverResponse
-	22, // 47: warehouse.product.v1.ProductService.ProductByIds:output_type -> warehouse.product.v1.ProductByIdsResponse
-	26, // 48: warehouse.product.v1.ProductService.ProductDetail:output_type -> warehouse.product.v1.ProductDetailResponse
-	24, // 49: warehouse.product.v1.ProductService.ProductUpdate:output_type -> warehouse.product.v1.ProductUpdateResponse
-	28, // 50: warehouse.product.v1.ProductService.ProductArchive:output_type -> warehouse.product.v1.ProductArchiveResponse
-	32, // 51: warehouse.product.v1.ProductService.ProductUnarchive:output_type -> warehouse.product.v1.ProductUnarchiveResponse
-	30, // 52: warehouse.product.v1.ProductService.ProductDelete:output_type -> warehouse.product.v1.ProductDeleteResponse
-	44, // [44:53] is the sub-list for method output_type
-	35, // [35:44] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	7,  // 0: warehouse.product.v1.Product.images:type_name -> warehouse.product.v1.ProductImage
+	45, // 1: warehouse.product.v1.Product.tags:type_name -> warehouse.product.v1.ProductTag
+	7,  // 2: warehouse.product.v1.ProductImages.items:type_name -> warehouse.product.v1.ProductImage
+	7,  // 3: warehouse.product.v1.ProductCreateRequest.images:type_name -> warehouse.product.v1.ProductImage
+	6,  // 4: warehouse.product.v1.ProductCreateResponse.product:type_name -> warehouse.product.v1.Product
+	2,  // 5: warehouse.product.v1.ProductListFilter.status:type_name -> warehouse.product.v1.ProductStatus
+	3,  // 6: warehouse.product.v1.ProductListFilter.lock:type_name -> warehouse.product.v1.ProductLockFilter
+	46, // 7: warehouse.product.v1.ProductListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	47, // 8: warehouse.product.v1.ProductListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	1,  // 9: warehouse.product.v1.ProductListFilterSort.product:type_name -> warehouse.product.v1.ProductRowSort
+	45, // 10: warehouse.product.v1.ProductRowItem.tags:type_name -> warehouse.product.v1.ProductTag
+	4,  // 11: warehouse.product.v1.ProductRowItem.divisions:type_name -> warehouse.product.v1.ProductDivision
+	42, // 12: warehouse.product.v1.ProductRowMapItem.map_data:type_name -> warehouse.product.v1.ProductRowMapItem.MapDataEntry
+	48, // 13: warehouse.product.v1.ProductListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	14, // 14: warehouse.product.v1.ProductListResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
+	11, // 15: warehouse.product.v1.ProductListRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
+	12, // 16: warehouse.product.v1.ProductListRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
+	0,  // 17: warehouse.product.v1.ProductListRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
+	49, // 18: warehouse.product.v1.ProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	15, // 19: warehouse.product.v1.ProductListResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
+	50, // 20: warehouse.product.v1.ProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	11, // 21: warehouse.product.v1.ProductDiscoverRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
+	12, // 22: warehouse.product.v1.ProductDiscoverRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
+	0,  // 23: warehouse.product.v1.ProductDiscoverRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
+	49, // 24: warehouse.product.v1.ProductDiscoverRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	19, // 25: warehouse.product.v1.ProductDiscoverRequest.ready:type_name -> warehouse.product.v1.DiscoverReadyRange
+	20, // 26: warehouse.product.v1.ProductDiscoverRequest.cross_price:type_name -> warehouse.product.v1.DiscoverPriceRange
+	4,  // 27: warehouse.product.v1.ProductDiscoverRequest.division:type_name -> warehouse.product.v1.ProductDivision
+	15, // 28: warehouse.product.v1.ProductDiscoverResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
+	50, // 29: warehouse.product.v1.ProductDiscoverResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	23, // 30: warehouse.product.v1.ProductByIdsRequest.filter:type_name -> warehouse.product.v1.ProductByIdsFilter
+	5,  // 31: warehouse.product.v1.ProductByIdsRequest.data_request:type_name -> warehouse.product.v1.ProductByIdsDataType
+	48, // 32: warehouse.product.v1.ProductByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	14, // 33: warehouse.product.v1.ProductByIdsResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
+	25, // 34: warehouse.product.v1.ProductByIdsResponseItem.images:type_name -> warehouse.product.v1.ProductImagesMapItem
+	43, // 35: warehouse.product.v1.ProductImagesMapItem.map_data:type_name -> warehouse.product.v1.ProductImagesMapItem.MapDataEntry
+	24, // 36: warehouse.product.v1.ProductByIdsResponseList.items:type_name -> warehouse.product.v1.ProductByIdsResponseItem
+	44, // 37: warehouse.product.v1.ProductByIdsResponse.items:type_name -> warehouse.product.v1.ProductByIdsResponse.ItemsEntry
+	8,  // 38: warehouse.product.v1.ProductUpdateRequest.images:type_name -> warehouse.product.v1.ProductImages
+	6,  // 39: warehouse.product.v1.ProductUpdateResponse.product:type_name -> warehouse.product.v1.Product
+	6,  // 40: warehouse.product.v1.ProductDetailResponse.product:type_name -> warehouse.product.v1.Product
+	34, // 41: warehouse.product.v1.ProductCategoryCountsResponse.counts:type_name -> warehouse.product.v1.ProductCategoryCount
+	6,  // 42: warehouse.product.v1.ProductUnarchiveResponse.product:type_name -> warehouse.product.v1.Product
+	13, // 43: warehouse.product.v1.ProductRowMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductRowItem
+	8,  // 44: warehouse.product.v1.ProductImagesMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductImages
+	26, // 45: warehouse.product.v1.ProductByIdsResponse.ItemsEntry.value:type_name -> warehouse.product.v1.ProductByIdsResponseList
+	9,  // 46: warehouse.product.v1.ProductService.ProductCreate:input_type -> warehouse.product.v1.ProductCreateRequest
+	16, // 47: warehouse.product.v1.ProductService.ProductList:input_type -> warehouse.product.v1.ProductListRequest
+	18, // 48: warehouse.product.v1.ProductService.ProductDiscover:input_type -> warehouse.product.v1.ProductDiscoverRequest
+	22, // 49: warehouse.product.v1.ProductService.ProductByIds:input_type -> warehouse.product.v1.ProductByIdsRequest
+	31, // 50: warehouse.product.v1.ProductService.ProductDetail:input_type -> warehouse.product.v1.ProductDetailRequest
+	33, // 51: warehouse.product.v1.ProductService.ProductCategoryCounts:input_type -> warehouse.product.v1.ProductCategoryCountsRequest
+	28, // 52: warehouse.product.v1.ProductService.ProductUpdate:input_type -> warehouse.product.v1.ProductUpdateRequest
+	36, // 53: warehouse.product.v1.ProductService.ProductArchive:input_type -> warehouse.product.v1.ProductArchiveRequest
+	40, // 54: warehouse.product.v1.ProductService.ProductUnarchive:input_type -> warehouse.product.v1.ProductUnarchiveRequest
+	38, // 55: warehouse.product.v1.ProductService.ProductDelete:input_type -> warehouse.product.v1.ProductDeleteRequest
+	51, // 56: warehouse.product.v1.ProductService.ProductTagList:input_type -> warehouse.product.v1.ProductTagListRequest
+	52, // 57: warehouse.product.v1.ProductService.ProductTagManageList:input_type -> warehouse.product.v1.ProductTagManageListRequest
+	53, // 58: warehouse.product.v1.ProductService.ProductTagsByIds:input_type -> warehouse.product.v1.ProductTagsByIdsRequest
+	54, // 59: warehouse.product.v1.ProductService.ProductTagCreate:input_type -> warehouse.product.v1.ProductTagCreateRequest
+	55, // 60: warehouse.product.v1.ProductService.ProductTagSystemCreate:input_type -> warehouse.product.v1.ProductTagSystemCreateRequest
+	56, // 61: warehouse.product.v1.ProductService.ProductTagRename:input_type -> warehouse.product.v1.ProductTagRenameRequest
+	57, // 62: warehouse.product.v1.ProductService.ProductTagDelete:input_type -> warehouse.product.v1.ProductTagDeleteRequest
+	58, // 63: warehouse.product.v1.ProductService.ProductTagAdd:input_type -> warehouse.product.v1.ProductTagAddRequest
+	59, // 64: warehouse.product.v1.ProductService.ProductTagRemove:input_type -> warehouse.product.v1.ProductTagRemoveRequest
+	60, // 65: warehouse.product.v1.ProductService.ProductSystemTagAdd:input_type -> warehouse.product.v1.ProductSystemTagAddRequest
+	61, // 66: warehouse.product.v1.ProductService.ProductSystemTagRemove:input_type -> warehouse.product.v1.ProductSystemTagRemoveRequest
+	62, // 67: warehouse.product.v1.ProductService.ProductLogList:input_type -> warehouse.product.v1.ProductLogListRequest
+	63, // 68: warehouse.product.v1.ProductService.ProductCodesByIds:input_type -> warehouse.product.v1.ProductCodesByIdsRequest
+	10, // 69: warehouse.product.v1.ProductService.ProductCreate:output_type -> warehouse.product.v1.ProductCreateResponse
+	17, // 70: warehouse.product.v1.ProductService.ProductList:output_type -> warehouse.product.v1.ProductListResponse
+	21, // 71: warehouse.product.v1.ProductService.ProductDiscover:output_type -> warehouse.product.v1.ProductDiscoverResponse
+	27, // 72: warehouse.product.v1.ProductService.ProductByIds:output_type -> warehouse.product.v1.ProductByIdsResponse
+	32, // 73: warehouse.product.v1.ProductService.ProductDetail:output_type -> warehouse.product.v1.ProductDetailResponse
+	35, // 74: warehouse.product.v1.ProductService.ProductCategoryCounts:output_type -> warehouse.product.v1.ProductCategoryCountsResponse
+	29, // 75: warehouse.product.v1.ProductService.ProductUpdate:output_type -> warehouse.product.v1.ProductUpdateResponse
+	37, // 76: warehouse.product.v1.ProductService.ProductArchive:output_type -> warehouse.product.v1.ProductArchiveResponse
+	41, // 77: warehouse.product.v1.ProductService.ProductUnarchive:output_type -> warehouse.product.v1.ProductUnarchiveResponse
+	39, // 78: warehouse.product.v1.ProductService.ProductDelete:output_type -> warehouse.product.v1.ProductDeleteResponse
+	64, // 79: warehouse.product.v1.ProductService.ProductTagList:output_type -> warehouse.product.v1.ProductTagListResponse
+	65, // 80: warehouse.product.v1.ProductService.ProductTagManageList:output_type -> warehouse.product.v1.ProductTagManageListResponse
+	66, // 81: warehouse.product.v1.ProductService.ProductTagsByIds:output_type -> warehouse.product.v1.ProductTagsByIdsResponse
+	67, // 82: warehouse.product.v1.ProductService.ProductTagCreate:output_type -> warehouse.product.v1.ProductTagCreateResponse
+	68, // 83: warehouse.product.v1.ProductService.ProductTagSystemCreate:output_type -> warehouse.product.v1.ProductTagSystemCreateResponse
+	69, // 84: warehouse.product.v1.ProductService.ProductTagRename:output_type -> warehouse.product.v1.ProductTagRenameResponse
+	70, // 85: warehouse.product.v1.ProductService.ProductTagDelete:output_type -> warehouse.product.v1.ProductTagDeleteResponse
+	71, // 86: warehouse.product.v1.ProductService.ProductTagAdd:output_type -> warehouse.product.v1.ProductTagAddResponse
+	72, // 87: warehouse.product.v1.ProductService.ProductTagRemove:output_type -> warehouse.product.v1.ProductTagRemoveResponse
+	73, // 88: warehouse.product.v1.ProductService.ProductSystemTagAdd:output_type -> warehouse.product.v1.ProductSystemTagAddResponse
+	74, // 89: warehouse.product.v1.ProductService.ProductSystemTagRemove:output_type -> warehouse.product.v1.ProductSystemTagRemoveResponse
+	75, // 90: warehouse.product.v1.ProductService.ProductLogList:output_type -> warehouse.product.v1.ProductLogListResponse
+	76, // 91: warehouse.product.v1.ProductService.ProductCodesByIds:output_type -> warehouse.product.v1.ProductCodesByIdsResponse
+	69, // [69:92] is the sub-list for method output_type
+	46, // [46:69] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_product_v1_product_proto_init() }
@@ -2650,6 +3493,8 @@ func file_warehouse_product_v1_product_proto_init() {
 	if File_warehouse_product_v1_product_proto != nil {
 		return
 	}
+	file_warehouse_product_v1_product_log_proto_init()
+	file_warehouse_product_v1_product_tag_proto_init()
 	file_warehouse_product_v1_product_proto_msgTypes[6].OneofWrappers = []any{
 		(*ProductListFilterSort_General)(nil),
 		(*ProductListFilterSort_Product)(nil),
@@ -2658,18 +3503,21 @@ func file_warehouse_product_v1_product_proto_init() {
 		(*ProductListResponseItem_General)(nil),
 		(*ProductListResponseItem_Product)(nil),
 	}
-	file_warehouse_product_v1_product_proto_msgTypes[16].OneofWrappers = []any{
+	file_warehouse_product_v1_product_proto_msgTypes[13].OneofWrappers = []any{}
+	file_warehouse_product_v1_product_proto_msgTypes[14].OneofWrappers = []any{}
+	file_warehouse_product_v1_product_proto_msgTypes[18].OneofWrappers = []any{
 		(*ProductByIdsResponseItem_General)(nil),
 		(*ProductByIdsResponseItem_Product)(nil),
+		(*ProductByIdsResponseItem_Images)(nil),
 	}
-	file_warehouse_product_v1_product_proto_msgTypes[19].OneofWrappers = []any{}
+	file_warehouse_product_v1_product_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_product_v1_product_proto_rawDesc), len(file_warehouse_product_v1_product_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   31,
+			NumEnums:      6,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

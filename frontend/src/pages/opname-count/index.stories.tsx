@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, inTabTitleFrame, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OpnameCountPage } from "./index";
+import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 
 // The stock count (accepted 2026-11-02) — counting at the shelf, on a phone (opname.md §How Staff Work On Session),
 // laid out like Accept Delivery: rack tiles, then one three-column card per product.
@@ -21,7 +23,7 @@ const RackA1 = routed("/inventories/opname/sessions/15/count?rack=41");
 const RackB1 = routed("/inventories/opname/sessions/15/count?rack=43");
 
 const meta = {
-  title: "Pages/Inventory/Opname/Count",
+  title: "Pages/Warehouse/Inventories/Stock Opname/Count",
   component: Racks,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {
@@ -34,9 +36,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("opname-count-rack-41", {}, { timeout: 4000 });
+    await tabTitleIs("Count #15 · PDC Warehouse");
 
     await expect(canvas.getByTestId("opname-count-rack-progress-41")).toHaveTextContent("1 of 3 counted");
     await expect(canvas.getByTestId("opname-count-rack-progress-42")).toHaveTextContent("2 of 3 counted");
@@ -183,10 +187,24 @@ export const FoundPicksOnlyWhatWasHeldHere: Story = {
     await expect(within(dialog).getByTestId("product-select-option-SL-03-ANG-002")).toBeVisible();
     await waitFor(() => expect(within(dialog).getAllByRole("option")).toHaveLength(2));
     await expect(within(dialog).queryByTestId("product-select-option-SL-03-ANG-006")).toBeNull();
-    await userEvent.click(option);
+    // Read again: the picker opens on its first page (a-product-picker-needs-no-two-letters), and the option found there
+    // is redrawn when the typed answer lands — a click on the old node goes nowhere.
+    await userEvent.click(within(dialog).getByTestId("product-select-option-SL-03-ANG-004"));
 
     await userEvent.click(within(dialog).getByTestId("opname-found-submit"));
-    await expect(await screen.findByText("Tepung Terigu Serbaguna 1kg — Karton added to A-01-1")).toBeInTheDocument();
+    await toastSays("Tepung Terigu Serbaguna 1kg — Karton added to A-01-1");
     await expect(within(dialog).queryByTestId("opname-found-never-here")).toBeNull();
+  },
+};
+
+/** ON A PHONE THE HEADER'S ⋯ › ADD FOUND GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const PhoneAddFoundGivesTheFocusBack: Story = {
+  name: "Phone — the header's ⋯ › Add Found gives the focus back to it",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <RackA1 />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("opname-count-row-1504", {}, { timeout: 4000 });
+    await menuDialogGivesTheFocusBack(canvas.getByTestId("opname-count-actions"), "opname-count-add-found");
   },
 };

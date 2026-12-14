@@ -11,7 +11,7 @@ import { DISCOVER_PRODUCTS_META, GULA, KOPI, TEH, cards, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProducts/Search",
+  title: "Pages/Selling/Products/Discover Product/List/Search",
   ...DISCOVER_PRODUCTS_META,
 } satisfies Meta;
 
@@ -24,12 +24,12 @@ export const SearchesProductCodeAndName: Story = {
     const canvas = await loaded(canvasElement);
     const search = canvas.getByTestId("discover-search");
 
-    await userEvent.type(search, "gula", { delay: 40 });
+    await userEvent.type(search, "gula");
     await waitFor(() => expect(canvas.queryByTestId(`discover-card-${KOPI.productCode}`)).toBeNull());
     await expect(canvas.getByTestId(`discover-card-${GULA.productCode}`)).toBeVisible();
 
     await userEvent.clear(search);
-    await userEvent.type(search, TEH.productCode, { delay: 40 });
+    await userEvent.type(search, TEH.productCode);
     await waitFor(() => expect(canvas.queryByTestId(`discover-card-${GULA.productCode}`)).toBeNull());
     await expect(canvas.getByTestId(`discover-card-${TEH.productCode}`)).toBeVisible();
   },

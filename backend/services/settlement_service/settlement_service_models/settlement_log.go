@@ -46,8 +46,18 @@ type SettlementLog struct {
 	// posted — never rounded (the-backend-never-rounds-money).
 	Change float64
 
-	// The running position after this row. Derived; the log stays what it is derived from.
-	Balance float64
+	// TWO RUNNING BALANCES (00014, the-log-keeps-an-order-balance-and-a-shop-balance). Derived; the log stays what they
+	// are derived from.
+	//
+	// OrderBalance is the ORDER's running position after this row — what the buyer paid minus what reached us, so it
+	// reads the gap in the profit. ⚠ NIL ON A SHOP ENTRY (OrderID nil): a shop row moves no order, and a 0 would read
+	// as an order that broke even.
+	OrderBalance *float64
+
+	// ShopBalance is the SHOP's running total after this row, over EVERY row of the shop — order rows and shop entries
+	// alike — LEAVING OUT THE ESTIMATE (`initial_total` and `initial_total_cancel`): the flow of money in the shop. An
+	// estimate row carries the previous value unchanged. Starts at 0 at the shop's first row (no opening balance).
+	ShopBalance float64
 
 	// The caller's idempotency key, unique across the WHOLE log (#00002) — not scoped to OrderID,
 	// which is nullable for a shop-addressed row and would have let Postgres admit the key twice.

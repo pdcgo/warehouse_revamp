@@ -39,8 +39,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// Each live courier carries its LOGO before its name — JNE and J&T their wordmarks, SiCepat its icon. A deleted one is
+// struck through WITHOUT it (a logo would make it look live), and an unknown id has none to carry
+// (a-marketplace-and-a-courier-carry-their-logo).
 export const EveryCase: Story = {
   render: () => <Resolved ids={[jne!.id, jnt!.id, sicepat!.id, pos!.id, 999n]} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId(`shipment-channel-badge-${jne!.code}`);
+
+    for (const channel of [jne!, jnt!, sicepat!]) {
+      const badge = canvas.getByTestId(`shipment-channel-badge-${channel.code}`);
+      await expect(badge.firstElementChild).toHaveAttribute("data-testid", `brand-logo-courier-${channel.code}`);
+      await expect(badge).toHaveTextContent(channel.name);
+    }
+    await expect(within(canvas.getByTestId(`shipment-channel-badge-${pos!.code}`)).queryByTestId(/^brand-logo-/)).toBeNull();
+    await expect(within(canvas.getByTestId("shipment-channel-badge-unknown-999")).queryByTestId(/^brand-logo-/)).toBeNull();
+  },
 };
 
 export const NoChannel: Story = {

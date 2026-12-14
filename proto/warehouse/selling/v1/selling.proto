@@ -78,6 +78,9 @@ message Shop {
   ShopStatus status = 9;
   // When it closed, unix seconds — 0 for an open shop.
   int64 closed_at_unix = 10;
+  // The link to its storefront on the marketplace, for a person to open (a-shop-has-an-optional-url) — "" = none.
+  // Never the shop's identity: nothing checks or searches it (the-picked-shop-is-trusted-no-platform-ref).
+  string url = 11;
 }
 
 // A shop's life (a-shop-is-closed-never-deleted): created open, closed and reopened, never deleted.
@@ -116,6 +119,9 @@ message ShopCreateRequest {
     not_in: [0]
   }];
   string description = 5 [(buf.validate.field).string = {max_len: 1000}];
+  // Optional, "" = none (a-shop-has-an-optional-url). Trimmed by the service; when given, an absolute http:// or
+  // https:// link with a host — anything else InvalidArgument.
+  string url = 6 [(buf.validate.field).string = {max_len: 500}];
 }
 
 message ShopCreateResponse {
@@ -142,6 +148,9 @@ message ShopListRequest {
   ShopListFilterSort sort = 3;
   repeated ShopListDataType data_request = 4;
   warehouse.common.v1.CommonPagination page = 5 [(buf.validate.field).required = true];
+  // Also answer how many shops each status holds under the same filter MINUS its status — the /shops tabs' counts
+  // (open-and-closed-shops-are-tabs). Asked only by the list screen, so a picker's read costs nothing more.
+  bool with_status_counts = 6;
 }
 
 message ShopListFilter {
@@ -207,6 +216,16 @@ message ShopListResponse {
   repeated ShopListResponseItem items = 1;
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
+  // Set only when the request asked `with_status_counts`; absent otherwise.
+  ShopListStatusCounts status_counts = 4;
+}
+
+// How many of the team's shops are open and how many closed, under the request's q, marketplace, primary CS,
+// no-primary and writable filters — never its status, so each tab's count stands whichever tab is picked
+// (open-and-closed-shops-are-tabs). The ALL tab is the two together.
+message ShopListStatusCounts {
+  uint64 open = 1;
+  uint64 closed = 2;
 }
 
 // A shop of the team, OPEN OR CLOSED — a closed shop's page still reads (a-closed-shop-locks-all-but-its-grants).
@@ -263,6 +282,9 @@ message ShopUpdateRequest {
     not_in: [0]
   }];
   optional string description = 6 [(buf.validate.field).string = {max_len: 1000}];
+  // The storefront's link (a-shop-has-an-optional-url): absent = leave alone, sent "" = clear it, sent = the same rule
+  // as ShopCreate's.
+  optional string url = 7 [(buf.validate.field).string = {max_len: 500}];
 }
 
 message ShopUpdateResponse {

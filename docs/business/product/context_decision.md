@@ -181,6 +181,8 @@ Open as [Q8](./context_clarify.md#question).
 **4. The uniqueness constraint is on the composed string**, one index over `product_code`. Whether it
 excludes soft-deleted rows is the still-open [Q11](./context_clarify.md#question).
 
+🔄 *(2026-11-27, owner "A")* A team's code can now be edited, and its existing products take the new code, tagged `need_reprint_code` — the frozen prefix and the immutable team code above no longer hold: [a-team-code-change-recomposes-its-product-codes](#a-team-code-change-recomposes-its-product-codes).
+
 ---
 
 ## a-deleted-product-is-unfindable
@@ -368,6 +370,8 @@ flowchart LR
 ⚠ **Left standing:** Discover detail's *can take* column subtracts the reserve from each shelf
 ([product-discover-detail/index.tsx](../../../frontend/src/pages/product-discover-detail/index.tsx), pending `canTake`) —
 a floor reading of what is a line. It was already marked an unsettled rule and is not changed by this.
+
+✅ **Built 2026-12-05** (#267, `a-new-product-under-its-minimum-is-not-marked-locked-at-home`): a product never stocked has no OwnerStockByIds row — the read leaves out a product the team holds none of — so the badge read its total as unknown, and a new product under its minimum showed no **Locked** on its own list and page at stock 0. Both screens now read a missing row as 0 when the read answered for that product (`totalReadyOfAnswer` beside `lockedByMinimumNow`, [ProductLock.tsx](../../../frontend/src/features/products/ProductLock.tsx)); a read still out or failed stays unknown, and a warehouse lens still hides the badge. The stock columns keep their own rule (no row reads —). No backend change. Pinned by the stories *Never stocked, under its minimum, on the list* (Pages/Products/Products/Lock), *Never stocked, under its minimum, on its page* and *Stock read still out* (Pages/Products/ProductDetail/Info).
 
 ## superseded-a-delete-waits-until-nothing-needs-the-product
 
@@ -615,6 +619,8 @@ flowchart LR
 | ⚠ my build detail — a team code with a dash | `AB` + `C-1` and `AB-C` + `1` compose alike; the index refuses the second as AlreadyExists, and the recompose refuses it with both named |
 | tests | create composes, trims, refuses a blank part, a team with no code and a missing reader; an archived product's code stays taken; the same part in two teams is two codes; a correction of a never-used product lands, of a used one is refused with nothing else landing, the same part is no correction, a taken one is AlreadyExists; Unarchive keeps the code; the recompose (once, idempotent, a collision writes nothing) in `product_v1` and through team_service in `tools/san`; the stories `TheTeamsCodeStandsInFront`, `AUsedProductsCodeIsFixed`, `ATakenCodeIsSaidUnderTheCode`, `UnarchiveComesBackUnderTheCodeItKept` |
 
+🔄 *(2026-11-27, owner "A")* A team's code can now be edited, and its existing products take the new code, tagged `need_reprint_code` — the frozen prefix and the immutable team code above no longer hold: [a-team-code-change-recomposes-its-product-codes](#a-team-code-change-recomposes-its-product-codes).
+
 ## the-shared-lock-is-cross-locked
 
 > Owner, in chat (2026-11-02): *"i follow your recomendation"* — confirming the overtaken list, which named [Q10](./context_clarify.md#question), *is `is_private`
@@ -632,3 +638,183 @@ cross_locked    the product's one sharing lock
 | | |
 | --- | --- |
 | ✅ built | nothing changes |
+
+---
+
+## produk-turunan-is-the-return-map
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-11-27): *"A"*, **as recommended** — to: is *Produk Turunan* the return map? On the product page and the Discover detail the section still shows sample rows (`features/products/derivedSample.ts`). The owner had written *"produk turunan (retur)"* ([the-warehouse-picker-splits-the-page](../../technical/frontend/products_decision.md#the-warehouse-picker-splits-the-page)) and *"barang yang retur ke team beda team, tapi masalah lain bisa jadi yang sekarang itu juga turunan"*. A: yes — build it from the return maps, both ways, as the accepted section draws it: *Turunan dari* the product this one was mapped from, *Turunannya* every team's own product mapped from this one, with team, SKU and ready stock — one new read across teams, because today's read hides other teams' maps; B: the owner defines *turunan* differently first, and both sections stay samples until then.
+
+**The verdict.** *Produk Turunan* is the **return map** ([a-return-map-is-written-once](../order/context_decision.md#a-return-map-is-written-once), `product_return_maps`): when team A sells team B's product and it comes back, A's map names the own product it lands on. A product's derived products are read from those maps, in both directions, across teams.
+
+| | |
+| --- | --- |
+| *Turunan dari* | the product(s) this product was mapped FROM — the maps whose `own_product_id` is this product (its owner team's maps): the other team's product, its team and SKU |
+| *Turunannya* | every team's own product mapped from this one — the maps whose `shared_product_id` is this product, **any team's**: that team, the product's SKU and its **ready stock** (pcs, as [the-warehouse-zone-is-tabs](../../technical/frontend/products_decision.md#the-warehouse-zone-is-tabs) draws it — the count, the first three, *Lihat Semua (N)*) |
+| who sees it | where the accepted design draws the section: the product's own page (its owner team) and the Discover detail ([the-discover-detail-shows-no-markup](../../technical/frontend/products_decision.md#the-discover-detail-shows-no-markup): *"produk turunan juga ditampilkan"*) — a warehouse role is refused, as Discover is |
+| what stays | the order form's read (`ProductReturnMapByIds`) stays team-scoped — *"another team's map of the same product is never seen"* is still true THERE; the new read is a separate one. A map is still written once, at the confirmed pick |
+| the screens | no new design: real rows go into the slots the accepted section already draws, and the `derived` sample marks go with `derivedSample.ts` |
+
+⛔ Not built — backlog #140.
+
+✅ Built 2026-11-27 (#140) — `TeamReturnConfigurationService.ProductDerivedList` (selling; Discover's policy, a warehouse role refused; `NO_SIDE_EFFECTS`) reads one product's maps both ways across teams — the newest 200 a direction, with its total — and the product page and the Discover detail name them with the reads they already make: ProductByIds, TeamByIds, DiscoverStockByIds (`useProductDerived`, asked from the address beside the product's own read). *Turunan dari* draws one line per map: the write lets a team land several borrowed products on one own product (the map is unique on its source only), so each is its own line in the same style. `derivedSample.ts`, both `derived` marks and the product page's now-empty pending list are gone; `ProductReturnMapByIds` is unchanged. Both directions seek an index — selling `00056` adds `(shared_product_id)` and `(own_product_id)` under [a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking) (≈7.9 → 1.0 ms at 50 000 maps, [the audit](../../../audits/services/selling_service/performances/ProductDerivedList.md)).
+
+---
+
+## a-team-code-change-recomposes-its-product-codes
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"A"*, **as recommended** — to: when a team's code changes from ABC to XYZ, what happens to its old products' codes? A: the code follows the new team code (ABC-SHOE-42 → XYZ-SHOE-42), and the product is tagged `need_reprint_code` until its sticker is reprinted; B: old products keep ABC-SHOE-42 and only get the tag, new products get XYZ; C: something else. Asked while recording his new acceptance scenarios — *"edit team code"* (root, on the root team) and *"edit team code in setting"* (the selling owner or admin, on their own team), each with the thens *"team code edited succesfully"* and *"old product have tag "need_reprint_code""*.
+
+**The verdict.** A team's code **can be edited**, and the team's existing products **take the new code**: `<old team code>-<part>` becomes `<new team code>-<part>`, and each of them is tagged **`need_reprint_code`**, since its printed sticker no longer matches its code.
+
+```
+team code      ABC  →  XYZ
+its product    ABC-SHOE-42  →  XYZ-SHOE-42   tagged need_reprint_code
+```
+
+| | |
+| --- | --- |
+| reverses | the team code being fixed after create — [the-code-is-composed-from-the-team-code](#the-code-is-composed-from-the-team-code) spec 2 (*the prefix is frozen at write time*, my recommendation, never the owner's words) and [the-field-is-product-code-composed-on-write](#the-field-is-product-code-composed-on-write) (*"it is immutable, so a composed code never goes stale"*) |
+| who edits it | as his acceptance rows for *edit team code* name it (being written, `docs/acceptances/`) |
+| *(Not asked)* | an archived product; the codes already copied onto order, restock and transfer lines; scanning an old sticker before it is reprinted; what clears the tag; a new code another team already holds |
+
+⛔ Not built — backlog #141.
+
+🔄 *(2026-11-27, minutes later)* **Settled in chat — past lines keep their code.** Owner: *"A"*, as recommended — to: when a team code changes, what do past order and restock lines show? A: they keep the code they were written with — a past line records what was sold or received — and the product page shows the new code; B: they show the new code too. So the codes copied onto order, restock and transfer lines are **not** rewritten; only the product itself takes the new code.
+
+🔄 *(2026-11-27)* **Settled in chat — an old sticker scanned before the reprint.** Owner (Heri), `revamp_dev`'s desktop chat: *"A"*, as recommended — to: Toko ABC becomes XYZ at 10:00, Gudang Pusat has not reprinted, and at 11:00 a new order for XYZ-SHOE-42 is picked from a unit still wearing the ABC-SHOE-42 sticker. A: the old sticker still counts as the product until it is reprinted — scanning and the product search also know a product's former codes, so picking never stops; the old team code stays taken (Create Team and a later edit refuse ABC as *already exists*), so ABC-… can only ever mean this team's product; B: the old sticker is refused from the change, picking stops until the reprint, ABC free at once; C: it counts only on orders placed before the change. **The verdict:** a product's **former codes** still find it — the pick page's scan (ItemScan, the custom-shipment pick too) and the product search match the line's code, the live code and every former code of the same product — and a team code once used is **never given to another team** (a former code stays taken). Built with backlog #149 (the former codes kept) and #152 (the scan and search).
+
+✅ Built 2026-11-27 (#149, the backend) — team_service `TeamCodeUpdate` (its own RPC: Root, Administrator, the team's Selling Owner and Admin; a selling team only, else FailedPrecondition): a code another team holds or EVER held is refused AlreadyExists with a `TeamCodeTaken` detail naming that team (TeamCreate refuses a former code too); the team's own former code may be taken back; the old code is kept in team_service `00011` `team_former_codes`. In the SAME transaction, handed across the seam, product_service recomposes every product under `<old>-` — archived ones too — set-based under the team's product-code advisory lock (ProductCreate and a code correction take it first now), writes each one's `code_changed` line to product `00011` `product_logs` (read by the new `ProductLogList`, paged, the owning team's roles + Root / Administrator), and tags `need_reprint_code` only the products some warehouse holds units of on a shelf now, with one `product_reprint_waits` row per such warehouse (inventory's new `StockSitsAmong`, read in the same transaction); a product on no shelf takes the new code untagged. Past order, restock and transfer lines are untouched. `san product recompose-codes` leaves a code under a former team code alone; `san seed` finds a team by a code it held once. Team rpc.md *TeamCodeUpdate*, product rpc.md *The team code change*, database-schema.md. Race tests green (`product_code_recomposer_race_test.go`); 🟡 heavy at volume — 50 000 products 6.3–8.1 s, over the 1 s target ([the audit](../../../audits/services/product_service/performances/TeamCodeUpdate.md)). The screens are #150; the scan by former codes #152.
+
+✅ Built 2026-11-27 (#150, the screens) — the team code edit is live on screen: Settings' **Kode tim** card (a selling team only; editable by the selling Owner / Admin, Root and the Administrator; read-only for CS and a monitor; no card for a warehouse or admin team) and root's **Edit Team** code field for a selling team (an untouched code is never sent; a warehouse / admin team keeps the fixed line), both through the four-line confirm, whose figures come from the new `NO_SIDE_EFFECTS` read team_service `TeamCodePreview` (TeamCodeUpdate's policy and scope) read when Save opens it, never on a page load: SAME for the team's own code, TAKEN / FORMER naming the team that holds or held it, else how many products take the new code (archived too), one example old → new (an active product first) and the names of the warehouses holding their stock on a shelf — product_service's `PreviewTeamRecompose` through the #149 seam (`ProductCodeRecomposer.PreviewTeamCodes`) and inventory's `StockSitsAmong`. A code another team takes between the preview and Change Code is refused from the write's `TeamCodeTaken` detail. A save re-reads the team's reads and the products' (`key.teams`, `key.products`, `key.inventory`). The product page's **Riwayat Produk** card reads `ProductLogList`. Team rpc.md *TeamCodePreview*; 🟡 heavy by the audit's thresholds — 50 000 products 220–250 ms, 6 statements ([the audit](../../../audits/services/team_service/performances/TeamCodePreview.md)). The reprint (*Cetak ulang kode*, its page, the tag coming off) is #151; scanning former codes #152.
+
+✅ Built 2026-11-27 (#151) — the tag lasts until the sticker is reprinted: each warehouse holding the product prints its new labels on **Cetak Ulang Kode**, and `need_reprint_code` comes off after the last (products-have-their-own-tag-list, its ✅ #151 line). A restock's **Cetak Label** now prints the product's LIVE code — the restock line keeps the code it was written with (past lines keep their code), the label reads the product's code now (`RestockRequestLabels` through the product reader).
+
+✅ Built 2026-11-27 (#152) — a former code still finds the product: `ProductService.ProductCodesByIds` (the live code and the former codes from `product_logs`, newest first; ids the caller may not see left out — the `ProductTagsByIds` rule); the pick scan (ItemScan — the order pick page and the custom-shipment pick) matches a scanned code, trimmed, any case, WHOLE, against the line's code, the product's live code and every former code, read once per page beside `StockPickLocations`; the seller's and the warehouse's product search find a product by a former code typed exactly. Product `00012` adds the pure index `product_logs (lower(old_code))` ([a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking): the list count 53 → 18 ms at 50 000 history lines). Other scans (labels, handover, find parcel, return receive) take no product code and are unchanged; the line-copy searches (custom shipments, opname, restock and transfer lists) keep matching the code on the line.
+
+---
+
+## products-have-their-own-tag-list
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"A"*, **as recommended** — to: the `need_reprint_code` tag of [a-team-code-change-recomposes-its-product-codes](#a-team-code-change-recomposes-its-product-codes) needs tags on products, which do not exist; A: product tags work as the order and restock tags do — system tags plus custom tags any user can make, and the Products list filters by tag; B: only system tags for now (just `need_reprint_code`), custom product tags later. He had put it as *"build product tag feature"*.
+
+**The verdict.** Products get **a tag list of their own**, as orders and restocks have theirs ([orders-have-their-own-tag-list](../order/context_decision.md#orders-have-their-own-tag-list)), under the same rules ([custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](../inventory/restock_decision.md#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps)): a tag is `system` or `custom`, a custom tag is made and used by any user who may write on the product, system tags and renaming or deleting a tag are the admins', and the **Products list filters by tag**. The first app-owned system tag is **`need_reprint_code`**, put on by the team code change.
+
+*(Not asked — who sees a product's tags beyond its own team (the warehouse, other teams on Discover Product), and what takes `need_reprint_code` off.)* ⛔ Not built — backlog #141.
+
+🔄 *(2026-11-27)* **Settled in chat — who sees a product's tags.** Owner: *"A"*, as recommended — A: the team that owns the product and every warehouse holding its stock (the warehouse prints and sticks the labels — *Cetak Label*, one per placement), as order tags are seen by the selling team and the warehouse that ships ([orders-have-their-own-tag-list](../order/context_decision.md#orders-have-their-own-tag-list)); other teams on Discover Product see no tags; B: the owning team only; C: everyone, Discover included.
+
+🔄 *(2026-11-27)* **Settled in chat — what takes `need_reprint_code` off.** Owner: *"A"* (the same one-letter answer as above, read as A for both questions), as recommended — A: the app, once the new labels are printed — with stock in several warehouses, the tag stays until each of them has printed; this needs a NEW print, of the tagged products' placements, opened from the warehouse's Products list (labels print per restock only today), as the order label's *Cetak ulang label* clears on the recorded print ([a-changed-label-asks-the-warehouse-to-reprint](../inventory/order_decision.md#a-changed-label-asks-the-warehouse-to-reprint)); B: the owning team's owner or admin removes it by hand; C: the app removes it once no stock is left anywhere.
+
+✅ Built 2026-11-27 (#147, the backend) — product_service migration `00010`: `product_tags` (the products' own list — unique on `lower(name)`, trimmed and space-folded, `system` / `custom`, `app_task` on a system tag only; `need_reprint_code` seeded, `app_task` `product.code.reprint`, locked for everyone) and `product_tag_links` (product, tag, who / when; `product_tag_links_tag_idx`), database-schema.md. `product_tag.proto` + eleven RPCs on `ProductService` — the order tags' ten (`ProductTagList` / `ManageList` / `Create` / `SystemCreate` / `Rename` / `Delete` / `Add` / `Remove`, `ProductSystemTagAdd` / `Remove`: custom tags by the product's writers — ProductUpdate's roles — on the owning team's products, archived or not; system tags, rename and delete by Root and the Administrator; the app's tag by nobody) and `ProductTagsByIds` (the warehouse product page: the team's own products and, for a warehouse, the ones it holds — through the new `StockNarrower.HeldAmong` over inventory's batches; anything else absent). `Product.tags` on ProductDetail, `ProductRowItem.tags` on ProductList, `tag_ids` (ANY of) on ProductList — Discover refuses it and carries no tags; the warehouse's Products list (`WarehouseStockList`) carries each row's tags and the same filter through `ProductReader.Search` → `SearchAmong`, the picker neither. Product rpc.md *Product tags*, inventory rpc.md. Policy, race (`product_tags_race_test.go`) and perf (`product_tags_perf_test.go`, `product_tags_seam_perf_test.go`) tests green; no screen live — #148.
+
+✅ Built 2026-11-27 (#149) — the app puts `need_reprint_code` on: the team code change tags the recomposed products some warehouse holds units of on a shelf (added by user 0, the app), with a `product_reprint_waits` row per such warehouse — what #151's reprint will clear, the tag coming off with the last row; a second change before a reprint re-sets the rows to the warehouses holding stock then. The take-off is #151.
+
+✅ Built 2026-11-27 (#148, the screens) — the product page's **Tag** card (`features/products/tags/ProductTagsBox.tsx`, its chips from `Product.tags`): `need_reprint_code` first and locked for everyone, a custom tag with its × and *Tambah tag…* for the product's writers (ProductUpdate's roles), an admin's system tags for Root and the Administrator, **Kelola tag produk** (`ProductTagManageList`, read while the dialog is open) for them; the warehouse product page's read-only chips under the code (one `ProductTagsByIds`, as `ProductByIds` carries none); the Tag column and the Tag filter on the seller's list (`ProductRowItem.tags`, `tag_ids`) and the warehouse's (`WarehouseStockList`'s rows, `tag_ids`), `?tag=` in the address, cleared by Hapus Filter, in the phone's Filter sheet; the filter's list is one `ProductTagList` per screen. Hooks `features/products/tags/tagQueries.ts` (keyed `key.products`); stories `Products/Tags`, `Products/WarehouseTags`, `ProductDetail/Tags`, `WarehouseProduct/Tags` on the real RPCs' stub (`.storybook/productTagStub.ts`).
+
+✅ Built 2026-11-27 (#151) — the app takes `need_reprint_code` off: the warehouse's **Cetak Ulang Kode** (opened from its Products list's *Cetak ulang kode (N)*) prints one label per shelf spot of the products still waiting for THIS warehouse (`InventoryService.ProductReprintList`, paged), and its Cetak is the recorded print (`ProductReprintRecord`, one transaction, as the order label's recorded print clears its badge): this warehouse's wait is cleared for each product printed with its LIVE code (one whose code changed again since the read is not — the page re-reads it), and the tag comes off a product once no warehouse waits for it — with stock in several warehouses it stays until each has printed. A transfer accepted while a product is tagged adds the receiving warehouse's wait (only for lines that shelved units). The code change, the record and the arrival take the team's product-code lock, so they serialize. No migration; docs/services/inventory_service/rpc.md § Cetak Ulang Kode.
+
+⚠ *(2026-11-27, `revamp_dev` — my build details for #151, not asked)* **Two cases the reprint leaves alone.** (1) A RETURN of the team's own product accepted into a warehouse that has already printed adds no wait: its unit may still wear the old sticker, but a former code still finds the product ([a-team-code-change-recomposes-its-product-codes](#a-team-code-change-recomposes-its-product-codes), Q1 *"A"*, built in #152), as a unit shelved during the change itself (#149). Only a TRANSFER adds the receiving warehouse (⚠6). A borrowed unit is relabelled at the return accept with the live code already ([a-returned-borrowed-unit-is-relabelled-at-the-accept](../order/context_decision.md#a-returned-borrowed-unit-is-relabelled-at-the-accept)). (2) A product with more labels at one warehouse than the device's run limit (Cetak Label settings, 100 by default, 1 000 at most) cannot be printed whole in one run, so it stays on that warehouse's list until the limit is raised.
+
+---
+
+## the-team-code-and-product-tags-prototype-is-accepted
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-11-27): *"A"*, **as recommended** — to the design accept of backlog #141 P0 (Storybook `TeamCodePrototype` stories; screenshots `01_proposed_settings_team_code_desktop.png` … `24_proposed_history_card_phone.png`, mocks 25–27, today's Settings and Edit Team as 28–29, in `D:/hermes/profiles/revamp_dev/accepts/141/`): *"accept as drawn, with its three recommended choices — the history line its own Riwayat Produk card, the tag shown as `need_reprint_code`, the four-line confirm"*.
+
+**The verdict.** The prototype is the design to build:
+
+| part | as accepted |
+| --- | --- |
+| Settings | a **Kode tim** card for a SELLING team: the code, what it prefixes, 1–10 characters; edited by the selling owner / admin (root and the administrator too), read-only for CS and a monitor; a warehouse or admin team has no card |
+| the confirm | before anything is sent, four lines: how many products take the new code with an example (SL-03-ANG-001 → ANGR-ANG-001); which warehouses must reprint and the tag until they do; past orders, restocks and transfers keep their code; the old code stays the team's |
+| refused | a code another team holds or EVER held, naming that team (*SL-01 sudah ada — dipakai Toko Melati*) — [a-team-code-change-recomposes-its-product-codes](#a-team-code-change-recomposes-its-product-codes), Q1 |
+| Teams → Edit Team (root) | a code field in place of *"type and code cannot be changed"* for a selling team; an untouched code is never sent; a warehouse / admin team keeps the fixed line |
+| the product page | a **Tag** card: `need_reprint_code` first, locked for everyone (no ×, admins included), custom tags with ×, *Tambah tag…*; the warehouse's product page shows the tags as read-only chips under the code; Discover shows none |
+| both Products lists | a **Tag** column right after the product (two chips + `+N`, two lines at most); the **Tag filter** — several tags, ANY of them, in the address (`?tag=801,803`), cleared by Hapus Filter, in the Filter sheet on a phone. ⚠ The seller's list must FIT at 1440 px with the sidebar open in both languages (today 56 px over in Indonesian; the column adds 184 px) — the build makes it fit (backlog #148) |
+| admins | **Kelola tag produk** — rename, delete; the app tag with neither (*Dipasang aplikasi*) |
+| the reprint | **Cetak ulang kode (N)** on the warehouse's Products list (N = products still waiting at THIS warehouse; a monitor reads, no Cetak) → the **Cetak Ulang Kode** page: one label per shelf spot (new code QR + SKU, the spot, its quantity, the old code beside the product), the device's Cetak Label setup; Cetak counts as this warehouse's print; the tag comes off once every warehouse holding stock has printed |
+| the history | the old → new code line as its own **Riwayat Produk** card after Produk Turunan, with a *Riwayat* nav entry (who, when) — not a row in Info |
+| the tag's name | `need_reprint_code`, as written — one string for the screen, the filter, search and the API |
+| a product with nothing on a shelf | takes the new code, never tagged, not on any reprint |
+
+**What it does NOT settle:** nothing open for the screens. The backend steps are backlog #147 (tags), #149 (the code edit and recompose), #151 (the reprint), #152 (scanning former codes); the screens go live in #148, #150, #151. ⛔ Not built.
+
+✅ Built 2026-11-27 (#148) — the tag parts are live: the product page's Tag card, the warehouse product page's chips, both Products lists' Tag column and Tag filter, Kelola tag produk — the accepted stories run on the live components. ⚠ The width is NOT fitted: the seller's list at 1440 px with the sidebar open scrolls inside its box — en 1,265 / id 1,381 px in 1,141 px while In transit shows (≈ 1,194 / 1,273 without that column); a fit needs the owner's pick (#148's report). The Kode tim card and its confirm, root's Edit Team code field, the Riwayat Produk card (#150) and the Cetak ulang kode entry and page (#151) stay behind the prototype gate (`features/products/tags/teamCodePrototype.tsx`).
+
+✅ Built 2026-11-27 (#150) — the team code parts are live, the accepted stories running on the live components (`Pages/Settings/SettingsPage/TeamCode`, `Pages/Teams/TeamsPage/EditTeamCode`, `Pages/Products/ProductDetail/History` on `.storybook/teamCodeStub.ts`): *Settings*' Kode tim card, *the confirm* (its four lines from `TeamCodePreview`, read when Save opens it), *refused* (in place, naming the team; a code taken in between from the write's `TeamCodeTaken`), *Teams → Edit Team (root)*'s code field (for a SELLING team the *"type and code cannot be changed"* line goes — the field and *"the type is fixed after creation"* take its place; a warehouse / admin team keeps it), and *the history*'s Riwayat Produk card after Produk Turunan with its *Riwayat* nav entry (`ProductLogList`, paged, who in one `UserByIDs`, an override badged; the owning team's roles, Root and the Administrator). Two drawn details follow the live reads: the card's lead says `SL-03-…` (no product is read on the page's load to give an example), and the warehouses in the confirm are listed by name (as served). The *Cetak ulang kode (N)* entry and the reprint page (#151) stay behind the prototype gate (`features/products/tags/teamCodePrototype.tsx`).
+
+✅ Built 2026-11-27 (#151) — *the reprint* is live, and the prototype gate is gone (`features/products/tags/teamCodePrototype.tsx`, `.storybook/teamCode141Stub.ts`, `.storybook/teamCode141Story.tsx` deleted): **Cetak ulang kode (N)** on the warehouse's Products list, N riding on the list's own read (`WarehouseStockList` `reprint_waiting`), hidden at 0 and for a monitor; the **Cetak Ulang Kode** page (`/products/reprint-labels`) — one label per shelf spot with the new code's QR and SKU, the spot and its quantity, the old code beside the product, on the device's Cetak Label setup; Cetak records the print for the products the run printed whole; a monitor reads with no Cetak. The accepted stories run on the live page (`Pages/Products/ProductReprintLabels`, `Pages/Products/Products/WarehouseReprint` on `.storybook/productReprintStub.ts`).
+
+🔄 *(2026-11-28)* **The width — settled.** Owner *"A"*, as recommended: the seller's list keeps scrolling inside its box ([the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column](../../technical/frontend/products_decision.md#the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column)); the ⚠ above needs no fit.
+
+---
+
+## the-root-team-picks-a-selling-team-to-manage-its-products
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-11-30): *"Root can manage product other team"*, then, asked how — A (recommended) the root team gets *Produk* with a team picker: any selling team, searched like *All teams*, the same picker #177 builds for Akun and Biaya; the picked team's product list and pages with every write as inside it, badged *by Root team*; no *Root team* entry, since team 1 owns no products; B one list of every selling team's products on team 1, with a Team column and filter, *New Product* asking the team first — a new cross-team read; C the switcher stays the only way — *"it can be straight or A"*: either the straight list (B) or A. A is built: the recommended one, and the smaller.
+
+**The verdict.** Root manages a selling team's products **from the root team**, through a team picker on a new *Produk* screen.
+
+| | |
+| --- | --- |
+| where | the root team's menu gets *Produk*; its page opens with a team picker — the selling teams, searched like the switcher's *All teams* ([the-switcher-offers-every-team](../user/context_decision.md#the-switcher-offers-every-team)); no *Root team* entry — only a selling team owns products ([only-a-selling-team-owns-a-catalogue](#only-a-selling-team-owns-a-catalogue)) |
+| the picked team | its product list and product pages — create, edit, archive, restore, delete, tags — read and written exactly as inside that team; the server already lets Root and the Administrator write any team's products ([the-product-writes-drop-the-warehouse-roles](#the-product-writes-drop-the-warehouse-roles)) |
+| what Root records | where the write records who acted — a tag, a bundle — the override is stamped and badged *by Root team* ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)); ⚠ a product's create and edit record nobody today (no *Riwayat Produk* line but a code change), so they carry no badge until the owner decides otherwise — asked with the prototype |
+| who | ⚠ my reading — Root and the Administrator, the root team's two roles that pass every team's scope (as #177); the admin team (`TEAM_TYPE_ADMIN`) is left as it is |
+| not changed | the switcher's *All teams* still reaches a team's whole Produk menu |
+| the straight list (B) | not built — fine to the owner too; built only if he asks |
+
+⛔ Not built — backlog #179 (a Storybook prototype and its accept first, then the screens).
+
+🔄 *(2026-11-30)* **Prototype built** (backlog #179, Storybook only — [design-accept-blocks](../../development_lifecycle_decision.md#design-accept-blocks)): `Pages/Products/Products/RootTeamPrototype` and `Layouts/Prototypes/RootTeamProducts`, on stubs — the root team's *Produk* for Root and the Administrator (above Inventory; the admin team's menu unchanged), a selling-team picker in a bar that carries the *Not a member — acting as …* strip, and under it the picked team's own list, archive, product page and form, the pick in the list's address (`?team=12`). No proto, migration or live change: the menu item rides `nav.ts`'s `menuPrototype` seam (null in the app) and only the stories mount the screens. It waits on the owner's design accept; the ⛔ line above stands.
+
+🔄 *(2026-11-30)* **Prototype accepted** — owner *"A"* ([the-root-team-products-prototype-is-accepted](#the-root-team-products-prototype-is-accepted)); the ⚠ *who* row is settled as drawn (Root and the Administrator). The *Riwayat Produk* line for an edit is still open. The ⛔ line above stands until the live build.
+
+🔄 *(2026-11-30)* The ⚠ *what Root records* row — settled: a Root edit writes a *Riwayat Produk* line with the *oleh tim Root* badge ([a-root-edit-of-a-product-writes-a-riwayat-line](#a-root-edit-of-a-product-writes-a-riwayat-line)); a create is not asked and stays as the row says.
+
+✅ **Built 2026-12-01** (backlog #179 part A) — the root team's *Produk* is live for Root and the System Administrator, directly above *Inventaris* (the phone's More sheet, between *Pengiriman* and *Inventaris*; the bottom bar and the admin team's menu unchanged — `layouts/nav.ts`, the prototype seam removed). On `/products` the root team gets the scope (`features/team/RootTeamScope.tsx`, one layout route over the list, archive, product page and form; built reusable for Akun and Biaya): the *Tim penjual* picker (`TeamSelect`, selling teams), and after a pick the picked team's own screens under the *Bukan anggota tim ini — bertindak sebagai Root.* strip, in a second team context entered by id (`TeamProvider`'s `teamId`, the switcher's way into a team Root is not in) — the shell and the session's team stay the root team's. The pick rides every address (`?team=12`) through ONE helper (`useScopedPath`): the rows, *Arsip*, *Produk Baru*, the page's back arrow and *Ubah*, the form's way back and its opened-from-the-page check, and *Buat Pesanan* (the root team's order form reads the same `?team=`). ⚠ my build details: a product address with no `?team=` — or one naming a team that is not a selling team — shows the pick prompt; Root who also holds a role in the picked team acts there as that member, without the strip. No server change: a Go test through the real access interceptor lets every RPC the screens call in for Root and the Administrator with the picked team as scope and the override mark, and the real product service stamps Root's tag rows as overrides (`backend/cmd/app_development/root_team_products_test.go`). Stories: `Pages/Products/Products/RootTeam`, `Layouts/RootTeamProducts`.
+
+---
+
+## the-root-team-products-prototype-is-accepted
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30): *"A"*, **as recommended** — to the design accept of backlog #179 (Storybook `Pages/Products/Products/RootTeamPrototype` and `Layouts/Prototypes/RootTeamProducts`; screenshots `01_proposed_root_sidebar_produk_and_page_before_a_pick_1440.png` … `12_admin_team_menu_unchanged_1440.png`, today's root-team menu as 13–14, in `D:/hermes/profiles/revamp_dev/accepts/179/`): *"yes, build it live as shown"*.
+
+**The verdict.** The prototype is the design to build for [the-root-team-picks-a-selling-team-to-manage-its-products](#the-root-team-picks-a-selling-team-to-manage-its-products):
+
+| part | as accepted |
+| --- | --- |
+| the menu | the root team's *Produk*, directly above *Inventaris* (desktop sidebar); on a phone in the More sheet between *Pengiriman* and *Inventaris*, the bottom bar unchanged |
+| who | Root and the System Administrator on the root team (picture 03) — the ⚠ *my reading* of the verdict's *who* row is settled; the admin team's menu stays as today (picture 12) |
+| before a pick | the page's bar carries the *Tim penjual* picker (selling teams only, searched like *All teams*), the title *Produk*, a lead line and a prompt to pick; on a phone the picker is full width over the title |
+| after a pick | the *Bukan anggota tim ini — bertindak sebagai Root.* strip carries the picker; under it the picked team's own *Produk* list exactly as inside that team (Arsip, Produk Baru, figures, filters, rows; blocks on a phone); the pick rides the address (`/products?team=12`); the shell stays the root team's |
+| inside the team | its product page and *Produk Baru* form under the same strip + picker; back returns to the same `?team=` list; a product code composes under the picked team's code (SL-01); a write (create, edit, archive, restore, delete, tags) lands in the picked team |
+| not changed | the switcher's *All teams* still reaches a team's whole Produk menu |
+
+**What it does NOT settle:** whether a product edit writes a *Riwayat Produk* line (today only a team-code change does) — the open point, mock 15, asked next. ⛔ Not built — backlog #179's live build.
+
+🔄 *(2026-11-30)* **The open point — settled.** Owner *"A"*, as recommended: a Root edit writes a *Riwayat Produk* line ([a-root-edit-of-a-product-writes-a-riwayat-line](#a-root-edit-of-a-product-writes-a-riwayat-line)). Nothing is left open for the live build.
+
+✅ **Built 2026-12-01** (backlog #179 part A) — every row of the table above as drawn: the menu, who, the bar before and after a pick, the picked team's list, product page and form under the strip with the pick in the address and back returning to the same `?team=` list, a code composed under the picked team's code, the writes landing in the picked team, and the switcher's *All teams* unchanged ([the-root-team-picks-a-selling-team-to-manage-its-products](#the-root-team-picks-a-selling-team-to-manage-its-products) carries the build's details). The prototype files are deleted; its stories are the live ones.
+
+🔄 *(2026-12-01)* *Restok* on a product page in the scope — owner *"A"*: the restock form gets the *Tim penjual* picker, set to the picked team ([a-root-restock-picks-the-selling-team](../inventory/restock_decision.md#a-root-restock-picks-the-selling-team), backlog #199).
+
+---
+
+## a-root-edit-of-a-product-writes-a-riwayat-line
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30): *"A"*, **as recommended** — asked, with the MOCK `D:/hermes/profiles/revamp_dev/accepts/179/15_MOCK_open_point_option_A_riwayat_line_for_an_edit_1440.png` (Root renames *Gula Aren Cair 500ml → 1L*; the product's *Riwayat Produk* shows *Produk diubah*, the old → new name, *oleh ani* and a green *oleh tim Root* badge), whether a Root edit of a team's product shows in that team: A (recommended) an edit by Root or the Administrator writes that line, the team's own edits stay as today; B every edit writes a line, the team's own too; C no line, as today.
+
+**The verdict.** When Root or the System Administrator edits a product of a team they act in as Root ([the-root-team-picks-a-selling-team-to-manage-its-products](#the-root-team-picks-a-selling-team-to-manage-its-products)), the product's **Riwayat Produk** gets a line:
+
+| | |
+| --- | --- |
+| the line | *Produk diubah* — each field the edit changed, old → new (as the mock's name line) |
+| who | the person who saved it (*oleh ani*) and the override badge *oleh tim Root*, as every override is stamped ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)) |
+| the team's own edits | write no line — as today (option B, not chosen) |
+| a code change | keeps its own line, as today ([the-team-code-and-product-tags-prototype-is-accepted](#the-team-code-and-product-tags-prototype-is-accepted)) |
+
+⛔ Not built — part of backlog #179's live build.
+
+✅ **Built 2026-12-01** (backlog #179 part B) — an edit by Root or the System Administrator from outside the team writes the line: `ProductUpdate`, when the call is an override (`san_auth.IsOverride`, the one rule of [an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)), appends ONE `updated` line to the product's history (`product_logs`, product `00013`) in the edit's own transaction, and only when something changed — each changed field old → new (the code, name, category, cross markup, lock and minimum stock; the description and the pictures named only, having no short text value), the person, the override flag. `ProductLogList` serves it (`PRODUCT_LOG_KIND_UPDATED`, `changes`) and the Riwayat Produk card draws *Produk diubah*, each field old → new, *oleh* and the person's name, the green *oleh tim Root* badge, beside the code change (`Pages/Products/ProductDetail/History`). The team's own edits write none; a refused edit writes none; a code change keeps its own line. ⚠ my build details: the changes ride on the line as a JSONB array, not a child table; the lock field reads *Tidak dikunci* → *Selalu dikunci* (it is `cross_locked` alone — the minimum stock is its own field).

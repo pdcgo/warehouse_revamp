@@ -2,10 +2,12 @@ import { useMemo } from "react";
 
 import type { RouteObject } from "react-router-dom";
 import { RouterProvider, createMemoryRouter, useLocation } from "react-router-dom";
-import { Text } from "@chakra-ui/react";
+import type { Decorator } from "@storybook/react-vite";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { CURRENT_TEAM_KEY } from "../src/features/team/TeamContext";
+import { PageTitleFrame } from "../src/layouts/PageTitleProvider";
 
 // The two things every PAGE story needs and no component story does.
 //
@@ -85,6 +87,52 @@ export function LocationProbe({ hidden = false }: { hidden?: boolean }) {
       {search}
     </Text>
   );
+}
+
+// ── The app's sidebar, which a page story does not draw ─────────────────────────────────────────
+
+/** The open sidebar's width — 258px and its 1px border (DesktopLayout; open by default, the-sidebar-collapses-to-its-icons). */
+export const SIDEBAR_OPEN = "259px";
+
+/**
+ * A page story draws no app sidebar, so a page measured at a desktop width would have 259px more room than the app gives
+ * it. This decorator stands a sidebar-wide spacer (`story-sidebar-width`) beside the page; pair it with
+ * `globals: { viewport: { value: "desktop1440" } }` (or 1600/1920 — preview.tsx) to see the page as the app draws it.
+ * A play() may set the spacer's width to play the sidebar opening or closing.
+ */
+export const besideTheOpenSidebar: Decorator = (Story) => (
+  <Flex>
+    <Box w={SIDEBAR_OPEN} flexShrink={0} data-testid="story-sidebar-width" />
+    <Box flex="1" minW="0">
+      <Story />
+    </Box>
+  </Flex>
+);
+
+// ── The browser tab's title ──────────────────────────────────────────────────────────────────────
+
+/**
+ * The frame a page story puts on to see what the page adds to the browser tab's title
+ * (the-browser-tab-names-the-page-and-its-record): ONLY a frame writes `document.title` (layouts/PageTitleProvider.tsx),
+ * and a page's own story has none, so its `usePageTitle` does nothing there — by design.
+ *
+ * ```ts
+ * export const Default: Story = { decorators: [inTabTitleFrame], play: async () => { …; await tabTitleIs("RS-0042 · PDC Warehouse") } }
+ * ```
+ *
+ * It is PageTitleFrame — the frame /login sits in — so no menu section leads: a detail page reads
+ * `<record> · PDC Warehouse` and a record's sub-page `<its heading> <record> · PDC Warehouse`. The section the app puts
+ * in front comes from the shell, proven once in Layouts/Desktop/Tab Title.
+ */
+export const inTabTitleFrame: Decorator = (Story) => (
+  <PageTitleFrame>
+    <Story />
+  </PageTitleFrame>
+);
+
+/** Waits until the browser tab reads `title` — a page names its record only once the record has loaded. */
+export function tabTitleIs(title: string) {
+  return waitFor(() => expect(document.title).toBe(title), { timeout: 4000 });
 }
 
 export function marker(path: string, testId: string): RouteObject {

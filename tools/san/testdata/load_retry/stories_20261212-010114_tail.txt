@@ -1,0 +1,56 @@
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/pages/batches/index.stories.tsx[2m > [22mExpiry
+[31m[1mError[22m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/pages-warehouse-inventories-batches-list--expiry-cell&addonPanel=storybook/interactions/panel[31m
+
+expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  /^\d{1,2} \w{3}$/
+Received:
+  1 Jan 2027[39m
+[36m [2m❯[22m toHaveTextContent src/pages/batches/index.stories.tsx:[2m252:60[22m[39m
+    [90m250|[39m     [35mconst[39m canvas [33m=[39m [35mawait[39m [34mloaded[39m(canvasElement)[33m;[39m
+    [90m251|[39m
+    [90m252|[39m     await expect(canvas.getByTestId("batches-expiry-5031")).toHaveText…
+    [90m   |[39m                                                            [31m^[39m
+    [90m253|[39m     await expect(canvas.getByTestId("batches-expiry-5031-left")).toHav…
+    [90m254|[39m     await expect(canvas.getByTestId("batches-expiry-5031-left")).toHav…
+[90m [2m❯[22m node_modules/.cache/storybook/10.5.8/3ed94d7925634326a1e29329addc33041c0fd5b90ab44ac7efb578dbec51c77a/sb-vitest/deps/@storybook_addon-vitest_internal_test-utils.js?v=ddfaa125:[2m137:184[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/features/notifications/stories/Profile.stories.tsx[2m > [22mPush on
+[31m[1mAssertionError[22m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/features-notifications-profile--push-on&addonPanel=storybook/interactions/panel[31m
+
+expected [ 'details', 'password', …(1) ] to deeply equal [ 'details', 'password', …(2) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[2m    "details",[22m
+[2m    "password",[22m
+[2m    "notifications",[22m
+[32m-   "agents",[39m
+[2m  ][22m
+
+[36m [2m❯[22m toEqual src/features/notifications/stories/Profile.stories.tsx:[2m68:24[22m[39m
+    [90m 66|[39m     [90m// Between Kata sandi and Agen AI.[39m
+    [90m 67|[39m     const order = Array.from(canvasElement.querySelectorAll<HTMLElemen…
+    [90m 68|[39m     await expect(order).toEqual(["details", "password", "notifications…
+    [90m   |[39m                        [31m^[39m
+    [90m 69|[39m     await expect(toggle).toHaveTextContent(i18n.t("notification.push.s…
+    [90m 70|[39m     [35mawait[39m [34mexpect[39m([34minput[39m(toggle))[33m.[39m[34mtoBeChecked[39m()[33m;[39m
+[90m [2m❯[22m node_modules/.cache/storybook/10.5.8/3ed94d7925634326a1e29329addc33041c0fd5b90ab44ac7efb578dbec51c77a/sb-vitest/deps/@storybook_addon-vitest_internal_test-utils.js?v=ddfaa125:[2m137:184[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m710 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (713)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m4925 passed[39m[22m[90m (4927)[39m
+[2m   Start at [22m 18:02:35
+[2m   Duration [22m 395.36s[2m (transform 0ms, setup 765.50s, import 256.20s, tests 3474.82s, environment 0ms)[22m
+

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import { documentClient, rpcError } from "../../api/clients";
 import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
+import { useDocumentUpload } from "./useDocumentUpload";
 
 // One file that has finished uploading and been shared with the counterparty.
 export interface UploadedProof {
@@ -12,6 +13,8 @@ export interface UploadedProof {
 // ⚠ FOUR CALLS, AND THE SHARE IS ONE OF THEM (a-payment-must-carry-proof).
 //
 //   RequestUpload → PUT the bytes → ConfirmUpload → ShareDocument
+//
+// The first three are every document's upload (useDocumentUpload.ts, #244); the share is this hook's own.
 //
 // The share is the whole reason this is a hook rather than three lines in a dialog. A payment's proof
 // is uploaded by the PAYER and has to be read by the CREDITOR, and `GetDownloadUrl` scopes every read
@@ -24,6 +27,7 @@ export interface UploadedProof {
 // reader — one bug in its relation check would leak every private file in the system.
 export function useProofUpload(args: { teamId: bigint; shareWithTeamId: bigint }) {
   const { teamId, shareWithTeamId } = args;
+  const { upload: uploadDocument } = useDocumentUpload({ teamId, resourceType: DocumentResourceType.PAYMENT_PROOF });
 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -34,33 +38,7 @@ export function useProofUpload(args: { teamId: bigint; shareWithTeamId: bigint }
       setError("");
 
       try {
-        const requested = await documentClient.requestUpload({
-          teamId,
-          resourceType: DocumentResourceType.PAYMENT_PROOF,
-          contentType: file.type || "application/octet-stream",
-          sizeBytes: BigInt(file.size),
-          filename: file.name,
-        });
-
-        // ⚠ THE HEADERS MUST BE ECHOED. The signed URL is signed over them, so a PUT that drops one is
-        // rejected by the store rather than by us — and the failure would arrive as an opaque 403.
-        const put = await fetch(requested.uploadUrl, {
-          method: requested.method || "PUT",
-          headers: requested.headers,
-          body: file,
-        });
-        if (!put.ok) {
-          throw new Error(`upload failed with ${put.status}`);
-        }
-
-        const confirmed = await documentClient.confirmUpload({
-          uploadToken: requested.uploadToken,
-        });
-
-        const document = confirmed.document;
-        if (!document) {
-          throw new Error("the upload confirmed but returned no document");
-        }
+        const document = await uploadDocument(file);
 
         // ⚠ WITHOUT THIS THE CREDITOR CANNOT OPEN IT. It is a separate call rather than a flag on the
         // upload because sharing is an act about a named counterparty, not a property of a file.
@@ -70,7 +48,7 @@ export function useProofUpload(args: { teamId: bigint; shareWithTeamId: bigint }
           withTeamId: shareWithTeamId,
         });
 
-        return { id: document.id, filename: document.filename || file.name };
+        return { id: document.id, filename: document.filename };
       } catch (err) {
         setError(rpcError(err));
 
@@ -79,7 +57,7 @@ export function useProofUpload(args: { teamId: bigint; shareWithTeamId: bigint }
         setUploading(false);
       }
     },
-    [teamId, shareWithTeamId],
+    [teamId, shareWithTeamId, uploadDocument],
   );
 
   return { upload, uploading, error, setError };

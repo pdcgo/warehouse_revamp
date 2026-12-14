@@ -22,6 +22,7 @@ import { useAccountReportExport } from "../../features/financialAccount/exports"
 import { PROVIDER_KEY, accountName } from "../../features/financialAccount/vocab";
 import { useShopOptions } from "../../features/shops/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { FinancialAccountStatus } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { MAX_PERIOD_DAYS, type PeriodGrain, spanDays } from "../../lib/period";
@@ -64,6 +65,8 @@ export function FinancialAccountReportPage() {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const { current } = useTeam();
+  // The root team's pick rides the way back and each account's link (#177) — nothing elsewhere.
+  const scoped = useScopedPath();
 
   // Periode or Rincian is a VIEW, not a filter — it stays on screen only.
   const [view, setView] = useState<ReportView>("period");
@@ -142,7 +145,7 @@ export function FinancialAccountReportPage() {
         name: account?.name ?? `#${row.key.value}`,
         provider: account?.provider,
         archived: account?.status === FinancialAccountStatus.ARCHIVED,
-        to: `/financial-accounts/${row.key.value}`,
+        to: scoped(`/financial-accounts/${row.key.value}`),
       };
     }
     if (row.key.case === "provider")
@@ -172,7 +175,7 @@ export function FinancialAccountReportPage() {
     // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
     <Stack gap="section" animationStyle="enter" data-testid="account-report-page">
       <Link asChild fontSize="sm" color="fg.muted">
-        <RouterLink to="/financial-accounts">← {t("financialAccounts.title")}</RouterLink>
+        <RouterLink to={scoped("/financial-accounts")}>← {t("financialAccounts.title")}</RouterLink>
       </Link>
 
       {/* THE SUBTITLE SITS UNDER THE TITLE — one block (`the-accounts-subtitle-sits-under-the-title`); the page's action

@@ -9,7 +9,7 @@ when it applies one of these.
 | [a-list-summary-is-the-order-lists-card-strip](#a-list-summary-is-the-order-lists-card-strip) | a list's figures are the order list's `SummaryStrip` of `SummaryCard`s | [settlement](order_settlement_decision.md#the-settlement-list-summary-is-the-order-lists-cards) |
 | [a-date-range-filter-is-the-order-lists-picker](#a-date-range-filter-is-the-order-lists-picker) | a date filter is the order list's `DateRangePicker`, naming which date it filters | [settlement](order_settlement_decision.md#the-settlement-list-filters-what-the-contract-can) |
 | [a-table-sorts-from-its-headings](#a-table-sorts-from-its-headings) | a sortable column sorts from its heading — largest first, then flips; two states | [settlement](order_settlement_decision.md#the-settlement-list-sorts-by-its-headings) |
-| [the-pager-is-always-on-screen](#the-pager-is-always-on-screen) | the pager stays on screen on one page and on none, per page beside it | [settlement](order_settlement_decision.md#the-settlement-list-always-shows-its-pager) |
+| [the-pager-is-always-on-screen](#the-pager-is-always-on-screen) | the pager stays on screen on one page and on none, per page beside it — 🔄 a PAGE's list only since; a section card's list steps aside while it fits, [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits) | [settlement](order_settlement_decision.md#the-settlement-list-always-shows-its-pager) |
 | [one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines) | pairing is only for one fact read twice — it REPLACES the six-paired-cells decision | order screens |
 | [the-phone-header-is-one-row](#the-phone-header-is-one-row) | on a phone the sticky block is the number, the stage and `⋯` — plus the section chips | order screens |
 | [a-phone-reads-each-line-as-a-block](#a-phone-reads-each-line-as-a-block) | the item table becomes one block per line below `md` | order screens |
@@ -21,14 +21,14 @@ when it applies one of these.
 | [a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone) | a chosen radio and the calendar's chosen day are drawn in the main tone, rose — the form's button colour, never the default near-black | [settlement add entry](order_settlement_decision.md#the-add-entry-form-picks-with-chakra-controls) |
 | [chakra-first-whenever-it-has-the-component](#chakra-first-whenever-it-has-the-component) | when Chakra has the component, the screen uses it — its full one, not a native element dressed up | [settlement add entry](order_settlement_decision.md#the-add-entry-form-picks-with-chakra-controls) |
 | [a-money-field-shows-0-until-typed](#a-money-field-shows-0-until-typed) | every money field shows a **0** placeholder until something is typed — the placeholder, never the value | every `CurrencyInput` |
-| [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
+| [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet — 🔄 on a list with the active-filters line it is Reset, outlined with its icon, in the strip after Filter, there from the start and disabled while nothing narrows ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) — 🔄 and on a list with no panel once it is reworked, at the strip's right end ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
 | [a-selected-tab-is-in-the-main-tone](#a-selected-tab-is-in-the-main-tone) | the picked tab's text and underline are rose, on every tab row | [financial accounts](financial_accounts_decision.md#the-accounts-type-is-a-tab-row) |
 | [a-search-select-reopens-whole](#a-search-select-reopens-whole) | a search select searches only what is typed — opened again after a pick, it shows every option | every search select |
-| [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
+| [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen; 🔄 a switch that is on too | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
 | [a-segmented-choice-is-in-the-main-tone](#a-segmented-choice-is-in-the-main-tone) | a segmented control is drawn like a field, the chosen segment pale rose with a rose label; the grain picker carries an icon per grain | [financial account report](financial_accounts_decision.md#the-report-is-five-cards-and-one-table) |
 | [a-date-speaks-the-apps-language](#a-date-speaks-the-apps-language) | a formatted date and a relative time follow the language picked in the app, not the browser's — *kemarin*, *7 Okt 2026* | every screen through `lib/datetime` |
-| [the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) | the desktop shell has no top bar — no breadcrumb, search or bell; the page starts at the top beside the sidebar | every desktop screen |
-| [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) | the desktop menu is in sections — Operasional, Keuangan, Tim; Kewajiban counts the payments awaiting confirmation; Profile is in the user card | every desktop screen |
+| [the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) | the desktop shell has no top bar — no breadcrumb, search or bell; the page starts at the top beside the sidebar · 🔄 2026-12-09: the bell returns in the sidebar's logo row ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)) | every desktop screen |
+| [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) | the desktop menu is in sections — Operasional, Keuangan, Tim; Kewajiban counts the payments awaiting confirmation; Profile is in the user card — 🔄 a warehouse's Operasional is Inventaris ▸ · Barang Masuk ▸ · Barang Keluar ▸ · Penyesuaian & Audit ▸ since [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) and [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit); a selling team's is Produk ▸ · Pemasok ▸ · Toko · Barang Masuk ▸ · Barang Keluar ▸ since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — 🔄 2026-12-11 the menu is back to its Inventaris and Pesanan groups, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | every desktop screen |
 | [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon) | ⚠ provisional — a sub-menu item has no icon; the group header and the top-level items keep theirs | the desktop sidebar |
 | [the-sidebar-collapses-to-its-icons](#the-sidebar-collapses-to-its-icons) | the desktop sidebar collapses to its icons by « or Ctrl+B, remembered, never automatically; a group opens a flyout on click | the desktop sidebar |
 | [the-workspace-opens-under-its-card](#the-workspace-opens-under-its-card) | the team switcher (the workspace) opens as a panel straight under its card — beside the avatar when collapsed; the phone keeps the dialog | the desktop sidebar |
@@ -36,7 +36,7 @@ when it applies one of these.
 | [the-workspace-search-goes-back-by-a-chevron](#the-workspace-search-goes-back-by-a-chevron) | the section search is an input with its search icon, left by a ‹ chevron on its left; the list rides the panel's right edge | the workspace panel |
 | [the-workspace-search-follows-access](#the-workspace-search-follows-access) | a member has one list with the search at its top; the sections and their search icons are Root's and the Administrator's | the workspace panel |
 | [the-workspace-search-opens-under-its-heading](#the-workspace-search-opens-under-its-heading) | each section's search opens under its heading, which stays; the icon becomes a ^ that shuts it — for a member and for Root alike | the workspace panel |
-| [the-phone-has-no-bell](#the-phone-has-no-bell) | the phone top bar has no notifications bell | the phone shell |
+| [the-phone-has-no-bell](#the-phone-has-no-bell) | the phone top bar has no notifications bell · 🔄 2026-12-09: notifications return as a dot on ☰ and the More sheet's *Notifikasi* line ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)) | the phone shell |
 | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) | on a phone the workspace and the More menu open as drawers from the bottom, never the whole screen | the phone shell |
 | [the-more-sheet-starts-with-the-account](#the-more-sheet-starts-with-the-account) | the More sheet is headed by the signed-in account; the workspace is not in it | the phone shell |
 | [the-phone-team-chip-is-the-whole-box](#the-phone-team-chip-is-the-whole-box) | the phone top bar is one team selector — avatar, team, screen and ⇅ — and a tap anywhere on it opens the workspace | the phone shell |
@@ -46,7 +46,7 @@ when it applies one of these.
 | [the-workspace-is-the-tab-bars-centre](#the-workspace-is-the-tab-bars-centre) | on a phone the workspace is a round bubble raised out of the tab bar's centre, the team's name under it; the top bar names the screen only | the phone shell |
 | [the-phone-workspace-keeps-its-size](#the-phone-workspace-keeps-its-size) | the phone's workspace drawer is always 75% of the screen, whatever a search leaves in it; a long team name is cut to one line | the phone shell |
 | [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) | every paged list uses `GrowingPager`; a screen still on `Pagination` moves when it is next touched | the supplier page's tabs |
-| [a-table-row-lights-up](#a-table-row-lights-up) | every table row lights up under the pointer, every cell; a phone block only when it opens something | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
+| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
 | [every-form-field-shows-an-example](#every-form-field-shows-an-example) | every typed field in a form shows an example as its placeholder — *Contoh: …* | [the account dialogs](financial_accounts_decision.md#an-account-note-is-a-textarea) |
 | [an-action-button-carries-its-icon](#an-action-button-carries-its-icon) | a page's and a row's action buttons carry a leading icon, as a menu item does | the order list's header actions |
 | [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
@@ -58,21 +58,21 @@ when it applies one of these.
 | [a-page-picks-its-view-over-its-filters](#a-page-picks-its-view-over-its-filters) | a page with two ways to read its data puts them as line tabs **over** its filter strip — the view decides which filters there are | the supplier statistics, the account report |
 | [settlement-is-one-sub-menu](#settlement-is-one-sub-menu) | the selling team's Penyelesaian, Laporan Penyelesaian and Impor Penyelesaian are one sub-menu — **Penyelesaian ▸ Daftar · Laporan · Impor**; a CS who only imports gets that one link flat | the sidebar |
 | [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) | **Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya · Kewajiban** — the accounts and the two flows that move them, one group; a shut group carries its children's count | the sidebar |
-| [orders-and-drafts-are-one-sub-menu](order_draft_decision.md#the-drafts-are-a-list-of-their-own) | **Pesanan ▸ Daftar · Draf** — the drafts, a list of their own now, sit in the Orders group; the phone's Orders tab lights on them too | the sidebar |
+| [orders-and-drafts-are-one-sub-menu](order_draft_decision.md#the-drafts-are-a-list-of-their-own) | **Pesanan ▸ Daftar · Draf** — the drafts, a list of their own now, sit in the Orders group; the phone's Orders tab lights on them too — 🔄 **Pesanan · Draf Pesanan** are children of Barang Keluar since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — 🔄 2026-12-11 **Pesanan ▸ Daftar · Draf** again, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the sidebar |
 | [the-sidebar-stays-short](#the-sidebar-stays-short) | the sidebar must not grow long — related screens become one sub-menu, a child names only its screen, a section holds a few entries | the sidebar, every new screen |
 | [the-more-sheet-is-a-menu-and-a-profile](#the-more-sheet-is-a-menu-and-a-profile) | the phone's menu sheet is two views switched at its foot — the **menu** with a search, and the **profile** with Edit Profil, Tema, Bahasa and Keluar; Profil is no longer a menu line | the phone shell |
 | [an-empty-list-shows-a-hint](#an-empty-list-shows-a-hint) | an empty table or list shows `EmptyHint` — an icon, the title, a line on why or what next, and the action that fills it or clears the filter — not a bare grey line | every list |
-| [every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x) | a filter with a value carries an × that clears it — a select's at its end, a panel trigger's attached to it, the search's inside it beside its search icon — besides the strip's Hapus Filter | the supplier screens first; the search on every list |
+| [every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x) | a filter with a value carries an × that clears it — a select's at its end, a panel trigger's attached to it, the search's inside it beside its search icon — besides the strip's Hapus Filter — 🔄 a folded filter's × is its chip in the active-filters line ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) | the supplier screens first; the search on every list |
 | [the-quick-ranges-are-days-then-months-then-years](#the-quick-ranges-are-days-then-months-then-years) | a date range's quick picks are Today, 7 and 14 days, then 1, 3 and 6 months and 1 year — counted on the calendar; a dated screen opens on the last month | every `DateRangePicker` |
 | [a-lists-filters-live-in-the-url](#a-lists-filters-live-in-the-url) | a list's filters, its sort and a tab that narrows it are kept in the URL — a refresh, Back, or a pasted link opens the same narrowed list | every list with filters |
 | [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon) | on a phone a header's actions are their icons; past two they all fold into ⋯ — it REPLACES "every action into ⋯, even one" of [the-phone-header-is-one-row](#the-phone-header-is-one-row) | every phone header |
 | [a-one-type-picker-shows-the-name-alone](#a-one-type-picker-shows-the-name-alone) | a team filter that offers ONE type (warehouses, selling teams) shows its pick as the name alone — no type badge | the supplier screens, the seller's orders |
-| [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) | an × and Hapus Filter fade in as they appear, the phone's Filter count pops when it changes, a chip's pick turns in 120ms — the results never fade | every `FilterBar` |
+| [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) | an × and Hapus Filter fade in as they appear, the phone's Filter count pops when it changes, a chip's pick turns in 120ms — the results never fade — 🔄 Reset, on a list with the active-filters line, does not appear: it is there from the start and turns on ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) — 🔄 nor on a reworked list with no panel ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) | every `FilterBar` |
 | [motion-is-small-quick-and-shared](#motion-is-small-quick-and-shared) | motion is pure CSS from the theme: a page rises and fades in, a swap fades in place, a first load is a skeleton, one tab underline slides, a hover answers in 120ms — and a refresh moves nothing | the supplier screens first |
 | [a-picker-dialog-keeps-its-height](#a-picker-dialog-keeps-its-height) | a picker dialog has a FIXED height — `min(88dvh, 48rem)`, on a desktop and a phone alike — and only its list scrolls | the product picker, then the bundle picker |
 | [a-counted-line-is-three-columns](#a-counted-line-is-three-columns) | a screen that counts line by line gives each line Accept Delivery's frame — what it is · what you type · what it means — in a fixed shape, under a sticky header | Accept Delivery, then the stock count's Count page |
 | [a-chart-is-chakras-chart](#a-chart-is-chakras-chart) | every chart is Chakra's `@chakra-ui/charts` (Recharts underneath), through a shared component in `components/charts/` — never a hand-drawn SVG | [the Analytic graph](../../business/analytic/rpc_provide_decision.md#the-graph-draws-the-table) |
-| [a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib) | a table cell's date is `29 Okt 13:05`, the year only when it is not this year; every date and time on every screen is Jakarta time | the order screens |
+| [a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib) | a table cell's date is `29 Okt 13:05`; 🔄 2026-12-12: the year only when it is more than 6 months from today, and then without the time (`14 Jun 2026`); every date and time on every screen is Jakarta time | the order screens |
 | [a-date-type-is-picked-inside-the-range-panel](#a-date-type-is-picked-inside-the-range-panel) | a date filter that can mean several dates picks WHICH date as radio pills at the top of its own panel, and the trigger names it — *Sudah diserahkan · 1 bulan terakhir*; it REPLACES the field segment of [a-date-range-filter-is-the-order-lists-picker](#a-date-range-filter-is-the-order-lists-picker) | [the order list](order_list_decision.md#the-order-list-filters-by-seven-dates), then every `DateRangePicker` with `fields` |
 | [a-limited-field-shows-its-count](#a-limited-field-shows-its-count) | a text field with a limit shows how much is used — **5/64** under it, at its end — and stops at the limit | [the product form](products_decision.md#a-taken-sku-is-said-under-the-sku), then every limited field as its screen is next touched |
 | [a-narrowed-page-stays-at-the-left](#a-narrowed-page-stays-at-the-left) | a page held narrower than the canvas — a form, a detail — stays at the canvas's LEFT edge; centring it was tried on the product form and withdrawn | every narrowed page |
@@ -104,6 +104,62 @@ when it applies one of these.
 | [a-product-picker-needs-no-two-letters](#a-product-picker-needs-no-two-letters) | a product picker has no two-letter minimum — opened, it lists its first page; one letter is a search. ⚠ A warehouse's picker still needs two (its server refuses fewer): it says so, marked | every `ProductSelect` — from Temuan, 2026-11-09 |
 | [a-product-option-shows-its-picture](#a-product-option-shows-its-picture) | every option of the product picker shows the product's picture beside its code and name — the package placeholder when it has none | every `ProductSelect` — from Temuan, 2026-11-09 |
 | [every-screen-says-product-code](#every-screen-says-product-code) | no screen says "SKU" — it is *Kode produk* / *Product code*, on the product screens and every other | the product form, restock statistics, Cetak Label, the product picker — 2026-11-09 |
+| [the-yearly-statement-opens-on-five-years](#the-yearly-statement-opens-on-five-years) | picking Tahunan on the daily statement opens this year and the 4 before it | owner, as recommended, 2026-11-15 |
+| [no-global-store-every-read-is-a-query-hook](#no-global-store-every-read-is-a-query-hook) | no Redux or Zustand — server data in TanStack, sign-in and team in two contexts, filters in the address; every read a query hook, a many-field form one reducer | owner, as recommended, 2026-11-21 |
+| [every-page-is-on-one-canvas](#every-page-is-on-one-canvas) | no page has a background of its own — both shells leave the content area unpainted; the batch page's grey canvas, chosen by route, is gone | the batch page, 2026-11-27 |
+| [a-small-picture-opens-its-preview](#a-small-picture-opens-its-preview) | from now on a small picture — a product's cover, a team's avatar — opens big on a click, in `ImagePreview`; initials and the placeholder open nothing | a batch's product card, 2026-11-27 |
+| [an-arrival-is-set-arrived](#an-arrival-is-set-arrived) | a delivery's arrival is *Set Arrived* on every screen, never *Sign for Box*; the transfer's Indonesian *Terima Paket* becomes *Tandai Tiba* | owner, as recommended, 2026-11-27 |
+| [a-detail-leads-with-its-subject-card](#a-detail-leads-with-its-subject-card) | a detail page's subject is ONE full-width card under its title — picture, name, code; a second party (its owner) at the same size beside it, a thin line between; under it on a phone | a batch's page, 2026-11-28 |
+| [the-figure-sought-leads-and-each-says-what-it-counts](#the-figure-sought-leads-and-each-says-what-it-counts) | in a detail page's figure strip the figure somebody comes for is the first card, and every card carries a note — what its number counts, up to two lines; its small line one fact | a batch's page, 2026-11-28 |
+| [a-long-section-title-is-one-word-and-a-line](#a-long-section-title-is-one-word-and-a-line) | a section title that runs long becomes ONE word, and what it means a line under it | a batch's page, 2026-11-28 |
+| [a-section-cards-filter-spans-the-card](#a-section-cards-filter-spans-the-card) | a filter INSIDE a section card spans the card; two share the row, the main one wider — never a page's own filter strip | a batch's page, 2026-11-28 |
+| [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) | wherever a rack is listed it is its code, bold, with its NAME under it when it has one — and a search finds it by either — 🔄 a batch's page draws it as the rack's pill, the name beside the code, since [the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills) | a batch's page, 2026-11-28 |
+| [last-opname-is-a-badge](#last-opname-is-a-badge) | a rack's *Opname terakhir* is a badge — the date in green within two weeks, amber past them, *Belum pernah* grey | a batch's page, 2026-11-28 |
+| [a-stock-ledgers-kind-is-a-badge](#a-stock-ledgers-kind-is-a-badge) | in every stock ledger the kind is a badge in its colour — in green, out orange, a move blue, a correction grey — to be seen and told apart | a batch's Riwayat, 2026-11-28 |
+| [a-stock-ledger-filters-by-one-kind](#a-stock-ledger-filters-by-one-kind) | a stock ledger filters by ONE kind, from a search select of the kinds' badges; an optional filter that can be cleared has its × — the date range's too | a batch's Riwayat, 2026-11-28 |
+| [a-detail-info-is-label-over-value](#a-detail-info-is-label-over-value) | a detail page's Info is a quiet label over its value in bold, a thin line between facts (`InfoFact`) | a batch's page, 2026-11-28 |
+| [info-is-the-last-section](#info-is-the-last-section) | a detail page's Info — the record's own facts — is the lowest priority: the last section on a narrow screen and in the nav | a batch's page, 2026-11-28 |
+| [time-left-is-a-badge-beside-its-day](#time-left-is-a-badge-beside-its-day) | in a detail's facts, how long is left is a BADGE beside its day — amber soon, red past, grey later — the day at the facts' own size | a batch's Info, 2026-11-28 |
+| [every-page-arrives-in-order](#every-page-arrives-in-order) | EVERY page arrives block by block, 50ms apart, each with the page's own light `enter` (`enterStep`) — the root no longer rises as one | a batch's page, 2026-11-28 |
+| [what-a-thing-is-is-said-on-its-list](#what-a-thing-is-is-said-on-its-list) | *Apa itu X?* — what a kind of record is — is said on its LIST, never on one record's page | a batch's page, 2026-11-28 |
+| [a-button-says-its-dialogs-title](#a-button-says-its-dialogs-title) | an action's button is the word its dialog's title opens with — *Sesuaikan* opens *Sesuaikan Stok*, never *Koreksi* | a batch's page, 2026-11-28 |
+| [a-dialog-from-a-record-is-about-that-record](#a-dialog-from-a-record-is-about-that-record) | a dialog opened from one record takes it — never asks for it again — says it at the top with its figures, and offers only the choices that belong to it | Sesuaikan Stok from a batch, 2026-11-28 |
+| [a-count-change-previews-as-a-receipt](#a-count-change-previews-as-a-receipt) | a dialog that changes a count previews it as a receipt at the form's right — before · the reason's units · the difference with a Berkurang / Bertambah badge · the total; under the form on a phone | Sesuaikan Stok, 2026-11-28 |
+| [a-phone-detail-page-has-no-section-chips](#a-phone-detail-page-has-no-section-chips) | on a phone a detail page has no section chips — its sections are read by scrolling, and only its title bar sticks, at the top | a batch's page, 2026-11-28 |
+| [a-detail-heading-starts-at-the-gutter](#a-detail-heading-starts-at-the-gutter) | a detail page's heading starts at the shell's gutter — no gap over it for a sticky strip that is 0 tall | a batch's page, 2026-11-28 |
+| [a-section-cards-filter-opens-from-the-bottom](#a-section-cards-filter-opens-from-the-bottom) | on a phone a filter inside a section card opens as a drawer from the bottom — a date's panel stacked in it, a kind's badges as 44px rows | a batch's Riwayat, 2026-11-28 |
+| [a-phone-sticks-at-the-screens-top](#a-phone-sticks-at-the-screens-top) | on a phone what sticks sticks at the screen's very top — the shell's gutter is on a box INSIDE the scrolling `<main>`, never on `<main>` | a batch's title bar, 2026-11-28 |
+| [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits) | a list inside a section CARD hides its pager on page 1 while it fits the smallest page size, and ends with no line under its last row; a page's own list keeps its pager always | a batch's Penempatan and Riwayat, 2026-11-28 |
+| [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) | a row's actions are two groups: ONE short-labelled step button at its right end, the rest in a ⋯ beside it (🔄 2026-12-01: not right-click — right-click opens nothing of ours) — no ✎ in a cell (🔄 2026-12-03, the warehouse order list: a step that changes the order asks first — [a-move-confirms-first-and-a-bulk-one-lists-its-orders](warehouse_order_list_decision.md#a-move-confirms-first-and-a-bulk-one-lists-its-orders)) | owner, 2026-12-01 |
+| [a-statistic-table-is-banded-and-its-headings-bold](#a-statistic-table-is-banded-and-its-headings-bold) | every heading is bold and the sorted one rose; 🔄 2026-12-02: only the Analytic page bands every second row in the palest rose (for now) ~~every table bands~~ | Analytic and the statistic reports, 2026-12-01 |
+| [a-lit-section-nav-item-is-a-left-line-only](#a-lit-section-nav-item-is-a-left-line-only) | the lit item of a page's left section nav is marked by a brand line on its left edge only (with the muted tint and bold) — no box round it; every page with `SectionNav` | owner, 2026-12-02 |
+| [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
+| [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) | a table with no pager under it — every row shown, or its pager stepped aside — has no line under its last row (`ENDS_BARE`) | a batch's tables 2026-11-28; the warehouse order's Barang 2026-12-01 |
+| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone; 🔄 the batch list's Rak too, its codes with no units ([the-batch-lists-racks-are-pills](batches_decision.md#the-batch-lists-racks-are-pills)), and a batch's Penempatan and Riwayat, the name kept on a phone ([the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills)); the pill is `RackPill` | the pick page and the warehouse order's Barang, 2026-12-01 |
+| [ubah-tag-is-in-every-tagged-lists-row-menu](#ubah-tag-is-in-every-tagged-lists-row-menu) | every list that shows tags puts *Ubah Tag* in its row ⋯, opening a popup (a dialog; a sheet on a phone) with that list's own Tag box — as the custom-shipment lists | owner, as recommended, 2026-12-02 |
+| [a-default-story-fills-the-canvas](#a-default-story-fills-the-canvas) | a page's Default story pins no viewport — it fills Storybook's canvas; the test run draws it at 1200 × 900; a pin is for a story about a width | the print page's Default, 2026-12-02 |
+| [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle) | every dialog opens in the middle of the screen — the theme's default (`placement: "center"`), never a prop on each; a drawer keeps its edge | the print page's Konfirmasi Pesanan, 2026-12-02 |
+| [an-icons-words-are-chakras-tooltip](#an-icons-words-are-chakras-tooltip) | an icon that says something on hover says it in Chakra's tooltip (`IconHint`), never the browser's `title`; its `aria-label` stays for a screen reader | the print page's AWB row, 2026-12-02 |
+| [a-page-button-is-the-default-size](#a-page-button-is-the-default-size) | a page's buttons — its header, a bulk bar, an empty list's — take the theme's size (`sm`, 36px); `xs` is a table row's action alone | the warehouse order list, 2026-12-02 |
+| [the-courier-label-is-resi](#the-courier-label-is-resi) | in Indonesian the courier's printed label is *resi* on every screen — *Resi*, *Tanpa resi*, *Cetak ulang resi*, *Pindai Resi*; a product's sticker stays *label*; English keeps *label* | [restock](restock_decision.md#the-label-photo-is-foto-resi), the print page, 2026-12-02 |
+| [a-desktop-header-shows-three-actions](#a-desktop-header-shows-three-actions) | a desktop header shows three actions at most; past three, the two the page marks important stay labelled buttons and the rest fold behind one ⋯ — `HeaderActions`, one list for both shells | the warehouse order list, 2026-12-02 — 🔄 2026-12-03: the warehouse list's two scans read *Pindai untuk Kemas* and *Pindai untuk Diserahkan* ([both-scans-listen-with-a-pulse-under-the-manual-field](warehouse_order_list_decision.md#both-scans-listen-with-a-pulse-under-the-manual-field)) |
+| [a-marketplace-and-a-courier-carry-their-logo](#a-marketplace-and-a-courier-carry-their-logo) | a marketplace and a courier carry their logo before their name in every badge, filter chip and the couriers' own list — every seeded courier has one; square, or a wordmark for JNE, J&T, J&T Cargo, TIKI, NCS, Grab and LEX; `BrandLogo`, a decorative picture on a white plate in dark mode; a courier's badge is gray, its logo its only colour | the warehouse order list's Filter panel, 2026-12-03 |
+| [a-filter-panels-buttons-sit-on-the-right](#a-filter-panels-buttons-sit-on-the-right) | a filter panel's foot has both buttons on the right — Reset, then Terapkan at the end — `FilterMore` | the warehouse order list's Filter panel, 2026-12-03 |
+| [active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip) | while the Filter panel narrows a list, a small line under the strip names each of its filters as a chip with its own × — not the search, the date or the team; Reset — an outlined red button with its icon, in place of the red word — sits in the strip after Filter, there from the start and disabled while nothing narrows; on a phone the line scrolls and Reset stays in the sheet — `FilterBar`'s `applied` | the warehouse order list, 2026-12-03 |
+| [the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work) | a warehouse's menu: **Inventaris** — Produk · Rak · Batch — then **Operasional** — Pesanan · Restok · Barang Masuk ▸ · Barang Keluar ▸ · Stok Opname; no Inventaris group — 🔄 folded into three groups the same day, [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) — 🔄 2026-12-11 reversed, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the warehouse sidebar and More sheet, 2026-12-04 |
+| [a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line) | a warehouse's transfers are two lines — **Transfer Stok** (outgoing) in Barang Keluar, **Kiriman Transfer** (incoming) in Barang Masuk; the page's Keluar/Masuk switch is gone — 🔄 named **Transfer Keluar** and **Transfer Masuk** since [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk); at `/outbound/transfer` and `/inbound/transfer`, a transfer's own page under its side's, since [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) — 🔄 2026-12-11 one line again, the two directions tabs on the page, [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs), at `/inventories/transfer` again ([the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories)) | the warehouse transfer list, 2026-12-04 |
+| [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) | a warehouse's Operasional is **Inventaris ▸** Produk · Batch · Rak, **Barang Masuk ▸** Restok · Retur · Kiriman Transfer · Stok Ditemukan, **Barang Keluar ▸** Pesanan · Transfer Stok · Kirim Paket, then **Stok Opname** — 🔄 the transfers renamed, [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk); Stok Opname and Stok Ditemukan a fourth group, [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit) — 🔄 2026-12-11 reversed, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the warehouse sidebar and More sheet, 2026-12-04 |
+| [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk) | a warehouse's two transfer lines are **Transfer Keluar** and **Transfer Masuk** (EN Outgoing Transfer · Incoming Transfer) — 🔄 2026-12-11 one line, **Transfer Stok**, with the tabs **Keluar · Masuk**, [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | the warehouse sidebar and transfer list, 2026-12-04 |
+| [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit) | a warehouse's Stok Opname and Stok Ditemukan are one group, **Penyesuaian & Audit ▸ Stok Opname · Stok Ditemukan**, the last of Operasional — 🔄 2026-12-11 reversed — both back in Inventaris, Stok Ditemukan right after Stok Opname, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the warehouse sidebar and More sheet, 2026-12-04 |
+| [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | a selling team's Operasional takes the warehouse's shape — **Produk ▸ · Pemasok ▸ · Toko**, then **Barang Masuk ▸** Restok · Transfer Stok and **Barang Keluar ▸** Pesanan · Draf Pesanan · Kirim Paket; no Inventaris group, no Pesanan group — 🔄 2026-12-11 reversed, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the selling sidebar and More sheet, 2026-12-05 |
+| [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) | a screen's path starts with its menu group's — `/inbound` (Barang Masuk), `/outbound` (Barang Keluar), `/adjustment` (Penyesuaian & Audit), `/suppliers` (Pemasok), `/inventories` (Inventaris); an order and a product keep their own paths; every old address redirects — 🔄 the orders and a warehouse's Produk follow their groups too since [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) — 🔄 2026-12-11 reversed with the menu — every path is back, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every screen in those groups, both team types, 2026-12-05 |
+| [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects — 🔄 2026-12-05: the return accept page is Retur's, `/inbound/returns/:orderId/accept` ([returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list)) — 🔄 2026-12-11 reversed — `/orders`, `/order-drafts`, `/warehouse-orders` and `/products` again, the return accept page `/inventories/returns/:orderId/accept`, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
+| [a-file-picker-says-it-is-reading-the-file](#a-file-picker-says-it-is-reading-the-file) | ⛔ withdrawn by the owner (his antivirus was the cause) · a picker on the shared receipt upload shows *Membaca file…* from the file dialog closing until Chrome hands the file over (owner B against A, 2026-12-11) — the wait is Chrome's, made visible, not shorter | owner, against my recommendation, 2026-12-11 |
+| [the-browser-tab-names-the-page-and-its-record](#the-browser-tab-names-the-page-and-its-record) | the browser tab reads `<section> · PDC Warehouse`, and on a detail page `<section> <record> · PDC Warehouse` once it loads — the record by its code or name, never a buyer's (owner B against A, 2026-12-11) | owner, against my recommendation, 2026-12-11 |
+| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11 — every other list as it is next worked on |
+| [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the menu is as it was before Barang Masuk and Barang Keluar — a warehouse's Operasional **Produk · Pesanan · Inventaris ▸** (every stock job, Stok Opname and Stok Ditemukan last), a selling team's **Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf**; the paths went back too, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the desktop sidebar and the More sheet, 2026-12-11 |
+| [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | a warehouse's transfers are ONE menu line, **Transfer Stok**, and its two directions are tabs at the top of the page — **Keluar** · **Masuk**, both at `/inventories/transfer`, Masuk with `?direction=incoming`; the line is lit on both | the warehouse transfer list, 2026-12-11 |
+| [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
 | [many-filters-keep-one-row](#many-filters-keep-one-row) | a desktop filter strip stays ONE row: the filters used every visit sit in it, the ones used now and then wait behind a counted **Filter Lainnya** button (`FilterBar` `more`); on a phone they all stay in the sheet | the Restock (Thoni) list, 2026-11-13 — on trial |
 
 ## a-list-summary-is-the-order-lists-card-strip
@@ -277,6 +333,8 @@ scrolls inside its own box (measured at 400px). Five of the nine columns are a s
 
 ⚠ **One column appears and disappears**: the status date only exists under the tab that asks for it,
 because a permanently blank column is one people learn to skip.
+
+🔄 *(2026-12-01, owner)* Column 9 *Aksi — the kebab* is replaced by [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the row's right end holds only its crucial action; the rest opens on right-click (a ⋯ per block on a phone). ⛔ Not built yet.
 
 ## the-phone-header-is-one-row
 
@@ -568,6 +626,10 @@ sequenceDiagram
 | the box | ticked: filled `brand.solid`, rose — was the default near-black beside rose radios |
 | where | `theme.ts`, `checkbox` on its root — every checkbox in the app |
 
+🔄 *(2026-12-02)* **A switch that is on, too** — owner, on the print page's settings: *"switch merah juga"*. `theme.ts`
+sets `switch` on its root to `brand`, so every switch in the app is rose when on (the phone's theme and language switches
+already asked for it by hand).
+
 ## a-segmented-choice-is-in-the-main-tone
 
 > Owner, in chat (2026-10-07), on the account report: *"pill harian bulanan tahunan kurang bagus dan sesuai
@@ -618,9 +680,11 @@ before                                          now
 | gone | the desktop top bar, whole: the breadcrumb (team › screen), the search box and the notifications bell — neither was wired to a service, and the bell carried a dot that announced nothing |
 | why it is not missed | the team is the sidebar's switcher, the screen its lit item — the breadcrumb said both a second time |
 | gone with it | the hamburger and the sidebar's off-canvas drawer and backdrop. The desktop shell mounts only at 768px and wider, where the hamburger was hidden — the drawer could not be opened |
-| stays | the sidebar, the non-member strip ([a-non-member-root-acts-under-a-strip](../../business/user/context_decision.md#a-non-member-root-acts-under-a-strip)), the page canvas chosen by route |
+| stays | the sidebar, the non-member strip ([a-non-member-root-acts-under-a-strip](../../business/user/context_decision.md#a-non-member-root-acts-under-a-strip)), the page canvas chosen by route — 🔄 since gone, [every-page-is-on-one-canvas](#every-page-is-on-one-canvas) |
 | the phone | unchanged — its compact top bar (team chip, screen name, notifications) is not a breadcrumb |
 | a page with no heading of its own | **Produk** (`products`) and **Restok** (`restock-selling`) leaned on the breadcrumb for their name, and now have none on a desktop — not changed here |
+
+🔄 **2026-12-09** — the bell comes back without the top bar: in the sidebar's logo row, with the current team's unread count ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed), owner *"A"*) — from backlog #333 on.
 
 ## the-sidebar-is-in-sections
 
@@ -649,6 +713,8 @@ TIM                              TIM
 | Profile | out of the menu, into the user card's menu, above Tema — it is the person's page, not the team's. Still in `menuFor`, so `/profile` is matched and named |
 | a warehouse | **Inventaris** moves up into Operasional, beside Pesanan — it sat below the money while the menu was one column |
 | the phone | unchanged for now: the More sheet draws `menuFor` as before — its groups are already open, uppercase sections, so a second heading level is not added there |
+
+🔄 *(2026-12-10)* **Notifikasi joins the menu, right under Beranda, no heading, with its unread count** — [notifications-open-from-a-menu-item-and-their-page](../../business/notification/context_decision.md#notifications-open-from-a-menu-item-and-their-page) (owner *"A"*); the bell leaves the logo row.
 
 ## a-submenu-item-has-no-icon
 
@@ -838,6 +904,8 @@ before                              now
 | --- | --- |
 | gone | the phone top bar's bell and its dot — nothing sends a notification, and a dot that never clears tells the person something false. The desktop lost its bell with its top bar ([the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar)) |
 | the top bar | the team chip, then the team and the screen, stacked |
+
+🔄 **2026-12-09** — its reason is gone: notifications are coming ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed), owner *"A"*). With no top bar left ([the-phone-shell-has-no-top-bar](#the-phone-shell-has-no-top-bar)) the phone gets a dot on the ☰ tab and *Notifikasi (N)* as the More sheet's first line — from backlog #333 on.
 
 ## the-phone-opens-its-panels-from-the-bottom
 
@@ -1055,6 +1123,10 @@ Periode      Direstok   Hilang   …        ← resting
 | a story | drives it with `data-hover`, which Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover` |
 | the screens | the rule for every new table. A screen already built moves when it is next worked on, as [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) |
 | was | recorded screen by screen — [the ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from), [the statement](financial_accounts_decision.md#a-statement-row-lights-up), [the supplier list](suppliers_decision.md#a-supplier-row-lights-up), [the figures](suppliers_decision.md#a-figures-row-lights-up), [the supplier tabs](suppliers_decision.md#a-supplier-tab-row-lights-up) — so a new screen never read it, and it had to be asked for again on each one |
+
+🔄 *(2026-12-01)* **Reversed — no row lights up.** The owner, on the banded tables ([a-statistic-table-is-banded-and-its-headings-bold](#a-statistic-table-is-banded-and-its-headings-bold)): *"hover is rose too but more bold"*, then *"i change my mind, no hover"*. A table row no longer changes under the pointer — the bands carry the eye across a row. ⚠ my readings: **every** table (the band's scope, *"banded all"*); a row that opens its record keeps the hand cursor, so it still says it can be clicked; a phone block's **press** tone stays — it is touch feedback, not a hover; a row's own ground (ticked, highlighted, warning) is unchanged. ⛔ Not built — backlog #215, after the running row-action builders (#208 a/b/c) finish: every page's `LIGHTS_UP` / row `_hover` goes, the stories that pin it with `data-hover` change to pin its absence, and `theme.ts`'s hover-beat note on the cell goes with it.
+
+✅ Built 2026-12-02 (#215) — no table row lights up under the pointer, on any table: every `LIGHTS_UP` const, inline `"& > td"` row hover, `_hover` on a `Table.Row` and Chakra's `interactive` on a `Table.Root` removed (59 app files; 79 with stories). A row that opens its record keeps `cursor: pointer`; a row's own ground (ticked, the overdue red, the rose band) stays. Phone blocks: bundles, liability-list and the account statement's phone row lose `_hover` and keep their press tone (`_active`); `lib/motion.ts`'s PRESSABLE blocks keep theirs (touch feedback). The account report's Breakdown total (`breakdown-total-where`) and the Movers dialog's totals (`movers-total-*`) moved into `Table.Footer`, ids kept, so a total takes no band. `theme.ts`: the lit-row comments trimmed; the cell's background transition stays (ItemScan's matched line turns green through it). Kept as they are (not a table row): nav and sidebars, the team switcher, menus, pick lists (MetricPicker, BundlePicker, ProductPickerShell, the legacy TreeSelect), cards, the category tree, the restock-labels jump card, shop-detail's ShopUsersSection. Every story that drove `data-hover` on a row now pins that the row does NOT light up (`TableLook.stories.tsx` too); 17 mutants killed. No test id changed.
 
 ## every-form-field-shows-an-example
 
@@ -1308,6 +1380,8 @@ Keuangan                                      Keuangan
 | what waits | a count on a child rides its group while the group is shut |
 | a new screen | before adding a menu line, say which group it joins; a new top-level line needs a reason |
 
+🔄 2026-12-02 — a new top-level line: **Aplikasi**, the last line of the menu in a section of its own. Its reason is the owner's own instruction (*"menu app at the end of menu"*) — [root-publishes-apps-and-the-teams-download-them](../../business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them) (backlog #242).
+
 ## the-more-sheet-is-a-menu-and-a-profile
 
 > Owner, in chat (2026-10-15): *"tema, bahasa, dan keluar taruh di profile, jadi profile tidak masuk ke menu, menu ada
@@ -1490,7 +1564,7 @@ first load            arrives                 a tab picked              a refres
 | a tab's content | `swap`, not `enter` — on first paint the page is already rising, and a rise inside a rise reads as 16px |
 | first load | `ListSkeleton` (`components/feedback/`) — bars in the shape of the rows, `heading` for a detail page whose record has not arrived — then the rows fade in. Never a spinner on an empty page |
 | tabs | ONE underline that slides: a `<Tabs.Indicator />` last in a `line` tab list. The picked tab then draws no underline of its own. A row without one is drawn as before |
-| a table row | its light (a-table-row-lights-up) turns in the hover beat — set once on the table's cell in `theme.ts`, so **every** table has it |
+| a table row | ~~its light (a-table-row-lights-up) turns in the hover beat — set once on the table's cell in `theme.ts`, so **every** table has it~~ 🔄 2026-12-01: no row lights up any more ([a-table-row-lights-up](#a-table-row-lights-up), reversed) — the cell's transition goes with it in backlog #215 unless a row's own ground still needs it |
 | a block that opens | `PRESSABLE` (`lib/motion.ts`): lights up, and gives a little under a thumb. A card in a grid: `LIFTS` — rises 2px with a shadow, settles under the press |
 | an empty hint | fades in where the rows were (an-empty-list-shows-a-hint) |
 | dialogs, popovers, sheets | Chakra's own scale-fade and slide — unchanged |
@@ -1501,6 +1575,7 @@ first load            arrives                 a tab picked              a refres
 | a tab that FILTERS | the order lists' stage tabs and the accounts' type tabs slide their underline, but the rows under them do **not** fade — a tab there narrows the list, and a filter's results never fade ([a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes)). A tab that switches VIEW (Periode · Rincian, an order's Info · Timeline) fades its panel |
 | a vertical tab row | the line slides down the list's end rule (an order's page, the settlement preview) |
 | ⚠ a closing panel never animates | a fading tab panel is a Zag presence node, and presence keeps a closing node on screen until its animation ends — for the panel open on arrival it had seen no animation start, so the first time that tab was left the old panel stayed under the new one (owner, on the account report: *"tabel tidak hilang di awal-awal, baru hilang saat kedua kali"*). The tabs recipe sets `animation-name: none !important` on a closed panel, so it goes at once. `SwitchingViewLeavesOnlyTheNewOne` holds it; it was reproduced, and the fix proved, with motion on |
+| a listening scanner | the pick page's scan hint: its icon on a round ground whose ring swells out and fades, looping — `animationStyle="pulse-ring"` (theme.ts). The one loop besides a spinner and a skeleton: for a state that lasts, never for a change ([the-scan-hint-pulses-under-the-products-line](warehouse_order_pick_decision.md#the-scan-hint-pulses-under-the-products-line)) |
 | not yet | every other screen takes `enter`, the skeleton and the sliding underline the day it is next reworked |
 
 ## the-quick-ranges-are-days-then-months-then-years
@@ -1646,6 +1721,38 @@ flowchart LR
 
 ✅ Built 2026-11-07 — *a date filter's day* (the ⚠ row above, backlog #37): every range filter now cuts Jakarta days — `lib/jakartaDay.ts` `jakartaWindowOf` / `resolveRange` at WIB midnights, and the range calendar marks Jakarta's today. A `yyyy-mm-dd` ↔ unix bound in `lib/datetime.ts` (`dateInputToUnix`, `unixToDateInput`) reads the Jakarta day too, so a DatePicker's label no longer reads a day early in WITA / WIT. Test `src/lib/jakartaDay.test.ts` ([development_state/architecture](../../development_state/architecture/context.md)).
 
+✅ Built 2026-12-02 — the warehouse product page's *Last counted* stat (backlog #226): it printed the newest recount movement's raw RFC3339 `createdAt` (UTC — a count at 00:01 WIB read the day before); it is a detail page's stat, so it now reads the full form in WIB through `formatRfc3339DateTime` (`pages/warehouse-product/index.tsx`). Story `adjustment.md 2 — last counted shows today` (`warehouse-product/stories/LastCounted.stories.tsx`).
+
+🔄 *(2026-12-12)* **Amended — the year only past 6 months, and then without the time.** The owner, on #397's pictures of
+Pesanan and Order Gudang at 1440 on 2 January 2027 — every December order read `30 Des 2026 10:00`, which cut 4 shop
+names and 7 margins on Pesanan and 8 names on Order Gudang — picked A of three (B: the year past 6 months with the time
+kept, old pages still cut; C: the rule kept and the table scrolling sideways, reversing the 2026-12-02 fit). Rule 1 now
+reads: a table cell's date carries the year only when it is **more than 6 months from today**, either way, and then
+**drops the time** — `14 Jun 2026`, the full form on hover. Within 6 months it is `30 Des 10:00` whatever the year,
+since a day and a month then name exactly one date. A year-dated cell is never wider than `14 Jun 09:10`, so the 1440
+fit holds every day of the year. A day with no time
+([a-day-without-a-time-is-shown-alone](#a-day-without-a-time-is-shown-alone)) takes the same 6-month line: `5 Jan`
+read in December, `5 Jul 2027` past it. Only the short formatters in `lib/datetime.ts` change
+(`formatUnixDateTimeShort`, `formatRfc3339DateTimeShort`, `formatUnixDateShort`, `formatDayShort`); detail pages,
+timelines and dialogs keep the full form. ⚠ My spec, unasked: *more than 6 months* = more than 183 Jakarta days between
+the two days; the hover on a year-dated cell is the full form.
+
+✅ Built 2026-12-12 — the 6-month line (backlog #397). [lib/datetime.ts](../../../frontend/src/lib/datetime.ts): one
+`pastHalfYear` test (`HALF_YEAR_DAYS` = 183, Jakarta days either way) behind all four short formatters — a moment past
+it reads `14 Jun 2026` with no clock, a day `5 Jul 2027`; within it no year, whatever the year — and
+`formatUnixDateTimeShortHover`, the full form when the clock was dropped, else nothing. The hover is wired on the order
+rows' four date cells ([OrderRowCells.tsx](../../../frontend/src/features/orders/OrderRowCells.tsx): Dipesan, Tgl MP, a
+date alone, a date and how long ago — Pesanan, Order Gudang, the drafts, the returns, the settlement lists). ⚠ My spec:
+every other table's date cell has no hover yet — a gap card for the chat, to add it where a cell can be past the line.
+Pinned by `src/lib/datetime.test.ts` (the 183/184-day edges both ways, Jakarta days under other zones, both languages,
+a year-dated cell never longer than a clock-dated one; 6 mutants killed) and story *Features/Orders/OrderRowCells*
+(within / past the line, the hover; a mutant without Dipesan's hover goes red). The two *1440 beside the sidebar*
+stories (Pesanan's tags, the pick queue's tags) are green under the whole-run clock probe on 2 Jan 2027, 28 Mar 2027
+and 20 Dec, and solo on 31 Dec, and with every date forced past the line (the old-orders page); batches' *Expiry next year* /
+*Expiry last year* now read `1 Jan` / `30 Dec`, and *AgentConnectionRow · Used* holds its own day.
+
+✅ Built 2026-12-12 — the hover on every other table (backlog #403, the ⚠ gap #397 named). [lib/datetime.ts](../../../frontend/src/lib/datetime.ts) gains `formatRfc3339DateTimeShortHover`, the RFC3339 twin of `formatUnixDateTimeShortHover` (the stock movements' `created_at`). Every table cell, row line and side-panel field outside the order rows that shows `formatUnixDateTimeShort` / `formatRfc3339DateTimeShort` now carries `title=` the full form once the short one dropped its clock, and nothing within the line: the stock movements, batches (and the batch page's Tiba), restocks on both sides with their notes, the incoming parcels and the resolution rows, custom shipments and their inbound trail, transfers on both sides, stock counts, the liability ledger, its payments and the terms log, found requests (list and page), Aplikasi (the list, an app's page, its history), the AI agent connections, the pick station's and Scan Label's candidates, the pick queue's order facts, the returns blocks, and the San Warehouse Extension's Shopee and TikTok settlement lists. The found-request list's name hover, which carried the SHORT date, now carries the full one (hover titles keep the full form). ⚠ My spec: a line holding the date beside other words (`14 Jun 2026 · Budi`) carries the title on the whole line; an agent connection's dates line, once any of its three dates is past the line, reads all three in the full form on hover; the reports' *as of* stamp and the warehouse's *next opening* note get no hover — the first is always now, the second days ahead, so neither reaches the line. Pinned by `src/lib/datetime.test.ts` (the twin: the line by Jakarta's day, the fallbacks) and one story per family under a held clock (2 Jan 2027: June's row reads `14 Jun 2026` with the full moment on hover, last week's `30 Dec 10:00` with none) — the stock ledger, batches, stock counts, custom shipments, transfers, returns, restock on both sides, the incoming parcels, found requests, the pick station, the liability ledger, the agent row, an app's history and both settlement lists; a mutant without the hover goes red in each.
+
 ## a-picker-dialog-keeps-its-height
 
 > Owner, in chat (2026-10-23), on the order form's bundle picker: *"modal bundelnya heightnya fix kan seperti produk"* —
@@ -1732,6 +1839,8 @@ SKU *
 | the rule | a page whose root is held to a `maxW` narrower than the canvas keeps it at the **left edge** — no `mx="auto"` |
 | why it is written down | centring was asked, built and withdrawn the same day; without this a later screen would propose it again |
 | applies to | the product form, the bundle form and detail, the restock request form, a warehouse's edit page — and every narrowed page after them |
+
+🔄 *(2026-12-01, owner *"A"*)* The bundle form and detail are no longer narrowed — they fill the canvas ([the-bundle-pages-fill-the-canvas](bundles_decision.md#the-bundle-pages-fill-the-canvas)). The rule stands for every page that still is.
 
 ## sticky-sticks-to-the-window
 
@@ -1983,6 +2092,10 @@ form's Buat that was off with no reason given, and on the restock form the every
 [what-is-missing-is-one-line-over-buat](restock_decision.md#what-is-missing-is-one-line-over-buat) — now the first part,
 and the ready mark.
 
+🔄 *(2026-12-11, from the owner's rule above — not a new decision)* **The order form is in.** The *not* row (hfrada, 2026-11-04) rested on *its Buat is never off*, which is not true on `backup/inventory`: Create has been held (`disabled={!canSave}`) since #90 (2026-07-15), by about ten checks now, and by the button it names only a missing return map or bundle slot. The rule — *a form whose save button can be OFF has one line by it* — so covers it: `ReadyLine` over **Buat Pesanan**, the parts in the form's order (kurir, no. pesanan, toko, harga jual, tanggal pesanan, produk, nama pelanggan), each jumping to its field, ✓ *Siap dibuat* when ready; the map and slot lines stay (backlog #384).
+
+✅ Built 2026-12-12 (#384, the order form): `ReadyLine` over **Buat Pesanan** — `NoteAndSubmitCard`'s `missing`, test ids `order-create-ready` · `order-create-missing` · `order-create-missing-<part>` · `order-create-missing-more` · `order-create-missing-detail-<part>`. The parts, in the order the form asks for them ([pages/order-create/missingParts.ts](../../../frontend/src/pages/order-create/missingParts.ts)): *gudang* (only when the band is empty), *ID pesanan*, *kurir*, *toko*, *harga jual*, *tanggal order*, then the goods — *produk* (no line), *jumlah tiap produk* (a line with no quantity), *bundel* (no bundle) — and *nama pelanggan*. Each name jumps to its field and the field blinks ([the-ready-line-jumps-to-what-it-names](restock_decision.md#the-ready-line-jumps-to-what-it-names); `data-jump`, the page's `JUMP_LANDING` — the goods' card blinks). ⚠ *my spec*: (1) the order is the form's real one — the receipt card asks the ID before the courier, so *ID pesanan* comes first (the 🔄 line above listed *kurir* first); (2) each word is its field's own label — *ID pesanan*, *tanggal order*; (3) *gudang*, *jumlah tiap produk* and *bundel* are added so a held Create always has its reason; (4) what already says why where it stands — a short line, a closed shop, the fee's refusal, a return map, a bundle slot — is not named again, and while only those hold Create the line shows NOTHING (never ✓ *Siap dibuat* beside a held button). Pinned by *Pages/Selling/Outbound/Orders/Form/ReadyLine* (six stories, en and id) and `missingParts.test.ts`; *Renders › Buyer name renders its card* now lets the FIRST key render Create's card once (the name leaves the line), every later key the customer card alone.
+
 ## a-form-returns-where-it-was-opened
 
 > Owner, in chat (2026-11-04), on the restock form: *"untuk navigasi edit bukan ke detail, tapi sesuai halaman
@@ -2003,6 +2116,8 @@ a pasted link ─────────────► the form ── Simpan 
 | reached by a link | the form's list |
 | applied to | the product form; the restock form — its Ubah, from the list's row menu and from the restock's page, both carry where they were (`SellingRestockActions`) |
 | pinned by | the product form's four stories in its entry; the restock form's `AnEditFromTheListSavesBackToTheList`, `AnEditFromTheListGoesBackToTheList`, `AnEditFromTheDetailSavesBackToTheDetail`, `ArrivedAddsALineOnlyWithANote` (by a link: the list) |
+
+✅ Built 2026-12-04 (#265, the warehouse order list → the pick page): the way out carries the list's address as the list last WROTE it — a tab clicked just before is in it. react-router commits a navigation inside a React transition, so under load `useLocation` was still the address before the tab when the row's ⋯ › Pick Order was clicked, and the pick page's way back opened Perlu konfirmasi; `fromHere` now reads `addressNow` ([lib/urlState.ts](../../../frontend/src/lib/urlState.ts)), the list's own pending write, for every form opened from a filtered list. Pinned by the order list's `TheWayBackKeepsTheTabBeforeTheRouterCatchesUp` (stories/Tabs.stories.tsx: the router's commit held, Dikemas, Pick Order, the pick page's Back is Dikemas).
 
 ## every-combobox-reopens-whole
 
@@ -2045,6 +2160,8 @@ What it replaces: `ProductSelect` withholding its list until two characters were
 | pinned by | `AConflictIsSaidInItsRow` (`Features/Pending/PendingMarks`), `BrokenUnitsCanGoOnARack` |
 
 What it replaces: a conflict recorded only in the technical decision entry.
+
+🔄 *(2026-11-18)* Its example — the accept page's broken-rack mark and `BrokenUnitsCanGoOnARack` — is gone: the owner withdrew the rack ([a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now)); `PendingMarks`' `AConflictIsSaidInItsRow` now carries its own example text.
 
 ## stories-are-grouped-by-the-part-of-the-screen
 
@@ -2220,6 +2337,10 @@ Tiba           Kedaluwarsa
 | a limit coming up | may say how long is left under the day, as the order list's ship-by deadline does — one fact read twice, so one cell ([one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines)). Counted in Jakarta calendar days (`daysUntilUnix`) |
 | applied | the batch list's *Kedaluwarsa* ([an-expiry-says-how-long-is-left](batches_decision.md#an-expiry-says-how-long-is-left)) |
 
+🔄 *(2026-12-12)* The year follows the table date's 6-month line
+([a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib), owner A on #397): `5 Jan`
+read in December, `5 Jul 2027` only past 6 months.
+
 What it replaces: a day printed the way each screen happened to — with the browser's date, or as a moment's form.
 
 ## a-team-of-a-known-type-shows-no-badge
@@ -2338,6 +2459,8 @@ opened   → the first page                      opened   → "Ketik minimal 2 h
 
 What it replaces: the picker's wait for a second letter, and a warehouse picker that opened on *No products found*.
 
+✅ **Built 2026-11-16** — a warehouse's picker needs no two letters either: `WarehouseProductSearchFilter.q` lost its `min_len: 2` and the handler its check, so an empty term lists the first page of what the warehouse has held (by name) and one letter is a search (`inventory_v1/warehouse_product_search.go`; product_service's `SearchAmong` already listed the whole held set with no term). The picker asks in every scope (`useProductSearch`); the panel's *Ketik minimal 2 huruf* hint, its ⚠ `warehouseOpensEmpty` and `features/products/pickerPending.ts` are gone, with both locales' `products.picker.typeTwo` / `pending` copy. Tests `TestWarehouseProductSearch_NoTwoLetterMinimum`, `_ContractTakesAnyShortTerm`, `_NothingHeld`; story ProductSelect `Warehouse, opened on its first page`; perf: 2 statements, ≈ 29–33 ms at 10 000 held for an empty term or one letter ([audit](../../../audits/services/inventory_service/performances/WarehouseProductSearch.md#history)). The Stock screen's own search (`WarehouseStockList`) keeps its two — it is not a picker.
+
 ## a-product-option-shows-its-picture
 
 > Owner, in chat (2026-11-09), on Temuan's product picker: *"select product ada gambarnya"*.
@@ -2383,6 +2506,1753 @@ Search products by name or SKU                Search products by name or product
 | pinned by | ProductEdit `Save` — *Not filled in: product code* |
 
 What it replaces: the five strings and one placeholder above, which still said SKU.
+
+---
+
+## the-yearly-statement-opens-on-five-years
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to: the daily statement's grains now read their own spans
+> ([periods-are-grouped-on-the-server](../../business/settlement/context_decision.md#periods-are-grouped-on-the-server):
+> 366 days, 60 months, 20 years). Its Tahunan window was *this year to date* only because every read was capped at a year.
+> What should picking Tahunan open on? A: this year and the 4 before it; B: this year only; C: since the team's first entry.
+
+**The verdict.** Switching the daily statement's grain re-picks the window, so the grain has enough rows to read:
+
+| the grain | the window it opens on |
+| --- | --- |
+| Harian | the screen's default, the last month ([the-quick-ranges-are-days-then-months-then-years](#the-quick-ranges-are-days-then-months-then-years)) |
+| Bulanan | the last 12 months, the first of them whole — as before |
+| Tahunan | **1 January four years back → today**: five calendar years, this one to date — five rows to compare |
+
+| | |
+| --- | --- |
+| why it re-picks | thirty days of months is one row, and one row reads as a broken screen; the picker is beside it for any other range |
+| the Jakarta year | *this year* is Jakarta's ([the-system-runs-on-jakarta-time](../architecture/context_decision.md#the-system-runs-on-jakarta-time)) |
+| a hand-picked range | kept until the grain is switched; a range longer than the grain allows is named and not sent |
+| the other screens | the settlement report and the account report stay on [a-metric-reads-at-most-a-year](../../business/analytic/rpc_provide_decision.md#a-metric-reads-at-most-a-year) — this is the daily statement only |
+
+✅ Built 2026-11-15 — `pages/daily-statement/index.tsx` `defaultRangeFor`: a grain switch re-picks the window (Harian the last month, Bulanan the 1st of the month eleven back → today, Tahunan 1 January of Jakarta's year four back → today); a hand-picked range stays until the next switch, one past the grain's span is named and not sent. Pinned by stories `Pages/Statements/DailyStatementPage/Span` (on a held clock, 00:30 WIB 1 Jan 2027: twelve rows, then five, one call per service each) and `…/Grain`, and e2e `statement.spec.ts` (Tahunan opens on five years; back on Harian, the last month).
+
+---
+
+## no-global-store-every-read-is-a-query-hook
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-11-21): *"okay, i pick A"*, as recommended — to: which state management should the frontend use, Redux or Zustand? A: no new library — move the screens that fetch on their own onto query hooks, and give `order-create` a `useReducer`; B: add Zustand now, only for state the browser owns (never the server's data); C: Redux Toolkit.
+
+**The verdict.** No global store — neither Redux nor Zustand. The frontend's state stays in four places:
+
+| the state | where it lives |
+| --- | --- |
+| what the server holds | TanStack Query, keyed `key.<domain>(teamId, …)` ([HARD RULE 10](../../../CLAUDE.md#10-the-frontend-is-always-fresh--and-never-blanks-while-it-refreshes)) |
+| who is signed in, which team | `AuthContext`, `TeamContext` |
+| a list's filters | the address ([a-lists-filters-live-in-the-url](#a-lists-filters-live-in-the-url)) |
+| what a screen is being typed into | the screen's own state |
+
+And the two gaps close:
+- **every read goes through a query hook** — the screens and pickers that fetch from their own `useEffect` (the rack page and its `reloadKey`, `CategorySelect`, `SupplierSelect`, `RackSelect`, the product pickers, the courier catalogue, order create, product edit, restock form, liability detail, …) move onto query hooks, so a save on another screen refreshes them and HARD RULE 10 reaches them;
+- **`order-create`'s form state** (31 `useState`, effects seeding it from a draft or a preset) becomes one `useReducer`; the screen does not change.
+
+Stated with the options he picked from: from then on a read is a query hook, and a form with many fields keeps its state in a reducer.
+
+*(Not asked — my answer to his "is it okay when the project later has high complexity?")* A store is added only when one of these appears: state the browser owns that must live across pages (a scanning session carried from screen to screen), work queued while offline, live updates pushed into many screens, unrelated parts editing one browser-only thing. Then Zustand, for that piece only, beside TanStack — Redux Toolkit's RTK Query would compete with TanStack. Nothing existing is rewritten for it.
+
+⛔ Not built — backlog #120–#123, after #119's baseline ([frontend-speed-is-measured-by-a-dev-tool](../../development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)).
+
+✅ Built 2026-11-21 (#120, the rack page) — `/inventories/racks/:rackId` reads through query hooks in `features/racks/queries.ts` (`useRackDetail`, `useRackShelfPage` + `useShelfTeams`, `useRackHistory`, keyed `key.racks(teamId, …)`) and its `reloadKey` is gone: a move or a sample refreshes the header, the shelf and the history through `useInvalidateStock`'s invalidation of `racks` (a found report posts nothing, so nothing re-reads). Kept: the shelf's lines and their product names in ONE query function, the team names after with the honest `Team #<id>`; a re-read of the same rack keeps its rows under `RefreshOverlay`, another rack is a first load (`keepWithinRack`, as `keepWithinPair`); the pager and the Penempatan chip as they were. The speed audit (`san audit frontend --screen rack-detail`): requests per load 11 → 11, duplicates 0 → 0, chain 3 → 3, after one save 9 (storm) → 5 (ok, each read once) — the names behind a page of ids are a `referenceQuery` lookup keyed by the id set, the Move/Sample dialogs' whole-rack read is not re-read under its own write, and a stock write no longer re-reads the rack lookup (a stock write renames no rack).
+
+✅ Built 2026-11-21 (#121, the pickers) — `CategorySelect` (`useCategoryOptions`, features/categories/queries.ts — the same `key.categories()` entry the category page reads), `SupplierSelect` (`useSupplierOptions`, `key.suppliers(team, { options })`), the four product pickers on `ProductPickerShell` (features/products/pickerQueries.ts: the page, the READY/ONGOING figures, the owning teams' names, the seeded ids) and the courier catalogue (`useShipmentChannelCatalogue`, `key.shipmentChannels({ catalogue })` — its module cache and preview.tsx's reset are gone) read through query hooks; no picker fetches on its own any more. The picker feeds and name lookups spread `referenceQuery`; the product pickers' stock figures and the stocked pickers' pages are stock and stay always fresh (HARD RULE 10). Kept: every picker reopens whole, the debounce, the tabs with their Ready figures, paging inside the dialog (back to page 1 on the same render a tab or a term changes — no stray read of page 4 of the new list), the "no options" and error lines, every test id. A search or a page turn keeps the rows on screen under `RefreshOverlay`, another tab or source is a first load; a category, supplier or product added elsewhere, or a courier renamed, shows in the picker without a reload; Confirm waits for the seeded ids' names through the same cache entry. The speed audit (`san audit frontend --files`, 10 screens): requests per load, duplicates, chains and after-save counts unchanged on all ten (order-create's chain 1 → 2 is its declared unstable link), the pickers' probes unchanged (restock-new: ProductPicker 3 → 3, the supplier picker 2 → 2; restock-edit: ProductPicker 5 → 5; product-edit: CategorySelect 0 → 0) — 0 to fix.
+
+✅ Built 2026-11-21 (#122, the other pages) — every page that read from its own effect reads through a query hook: the warehouse edit page (`useTeamDetail` + `useWarehouseInfo`, features/warehouse/queries.ts — ONE `key.warehouseInfo(warehouse)` entry for its form, its closures list and the team page's Gudang section), the product form (`useProductRecord`), the profile (`useProfileDetail`, keyed by the signed-in identity), the restock form's covers (`useProductsByIds`), the shop's users (`useShopGrants`), the team page's shops (`useTeamShops`), the address picker's levels and a saved address's names (`useRegionChildren`, `useRegionResolve`, on `referenceQuery`), the order form's team default (`useTeamDetail`, still a one-shot fill — #123 owns the rest of that form) and its attached receipt's link (`useDocumentLink`, features/documents/queries.ts — reused only within the link's own life, less a minute); a download link fetched on a click, an upload, an import stream and the password change stay calls. The hand-rolled keys moved onto the helper: `team-by-ids` → `useTeamsByIds` (`key.teams`, `referenceQuery`), `user-by-ids` → `usersByIdsQuery` (`key.users`, `referenceQuery` — the rack history's entry), `warehouseReceiving` and the closures' own key → `key.warehouseInfo(warehouse, …)` (a closure write re-reads that warehouse's profile and its receiving state), the analytic report → `key.analytic(team, …)`; the dead `useRack` / `useRackStock` are gone. A FORM SEEDED FROM A READ takes it ONCE per record, from the answer given since it opened (`lib/useSeedOnce.ts`; the restock form keeps its own `seededFor`), so a re-read never overwrites what is typed — a story on each of the four forms; the warehouse edit and product forms' reads sit still while their own save runs (`enabled` over `isMutating`). Kept: every loading, not-found and error state and every test id; the shop's users list keeps its rows while a write re-reads it rather than blanking to the skeleton. The speed audit (`san audit frontend --files`, 10 screens, counts only beside a live tester run): 0 to fix — warehouse-edit requests 3 → 2, duplicates 1 → 0 (WarehouseInfoDetail), chain 2 → 1; every other count unchanged (rack-detail's and shop-detail's 3-deep chains already in the baseline, order-create's chain its declared unstable link).
+
+✅ Built 2026-11-21 (#123, order create's reducer) — `/orders/new` keeps its form in ONE `useReducer`: `pages/order-create/formState.ts` holds the reducer (`orderFormReducer`), its state (`OrderForm`) and its actions, unit-tested in `formState.test.ts` (`npm run test:unit`). In it: the buyer and the address, the marketplace side (the shop, the storefront's ref, the sell price), the warehouse, the courier, the receipt and what its file said, the note, the lines or the bundles, the dates, what the form was seeded from, the leave guard's "nothing changed" and where Create stands (the lock, the duplicate-ref and checks dialogs, Try Again) — 27 of the page's 30 `useState` and its three seed refs; the preset's one-render-late capture is gone, and only the rail's compact switch and the delete-draft confirm, pure screen toggles, stay `useState`. The seeds are dispatched actions that take their read ONCE, the guard in the reducer: the draft (`seedDraft`, once per draft), the product a product page opened it with (`seedPreset`, once per product, its "nothing changed" taken in the same action), the team's default warehouse (`defaultWarehouse`, once per team, only into an untouched field) and the receipt file (`scanned`, once per attached file, filling only what is empty, nothing for a file already replaced); every query hook, the fieldset's `inert` and the tab-close guard are as they were. Kept: the screen, every test id and every behaviour — the form lock, the duplicate-ref and Try Again warnings, the checks, the credit and closed-shop warnings, items or bundles, the return map hold, Create's held reasons, the leave guard, the phone layout; three new stories pin the seeds (a re-read of the draft keeps what was typed, a re-read of the product keeps the line as changed, what is typed after a label stays). The speed audit (`san audit frontend --files`, order-create, counts only beside a live tester run): 0 to fix — requests 12 → 12 (shell 3 · screen 9), duplicates 0 → 0, chain 2 → 2, after the save 8 → 8, typing unchanged (buyer name 1 commit · 3826 components a key · 0 trailing, address 2 · 4213 · 0, quantity 1 · 4079 · 2). A key still re-renders the whole form: memoised cards are not this row.
+
+## every-page-is-on-one-canvas
+
+> Owner, in chat (2026-11-27): *"kenapa latar belakang di batch detail beda sendiri?"* — there was no reason: a
+> route-chosen grey canvas from the repo's first commit (2026-08-19), named by no decision — then *"kerjakan"*.
+
+```
+before                                              now
+/inventories/batches/5031   ░░ gray.100 ░░          /inventories/batches/5031   the app's own ground
+/inventories/racks/41       the app's own ground    /inventories/racks/41       the app's own ground
+/products/74                the app's own ground    /products/74                the app's own ground
+```
+
+| | |
+| --- | --- |
+| the rule | no page has a background of its own: both shells leave `<main>` unpainted, so every page sits on the app's ground, in light and in dark |
+| why | the batch page was painted `gray.100` by its ROUTE alone (`usesGreyCanvas` in `layouts/shell.ts`, its comment *"Batch detail is the only one so far"*) — none followed, and since [a-batch-page-is-one-page-of-sections](batches_decision.md#a-batch-page-is-one-page-of-sections) it is the rack's and the product's shape, both white. One page a different ground read as a different app |
+| gone | `usesGreyCanvas` and `GREY_CANVAS` (`layouts/shell.ts`), their use in `DesktopLayout` and `MobileLayout` |
+| a page that wants a ground | asks for it here first — a new rule for every page, not a route named in the shell |
+| pinned by | `Layouts/Desktop` and `Layouts/Mobile` *Every page on one canvas* — at the batch page, `<main>` paints no background |
+
+What it replaces: the route-chosen page canvas of the shell, and the *page canvas chosen by route* that
+[the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) kept.
+
+## a-small-picture-opens-its-preview
+
+> Owner, in chat (2026-11-27), on a batch's product card: *"gambar kecil kedepannya bisa preview, untuk di halaman sekarang
+> adalah produk dan gambar tim"*.
+
+```
+[img] Beras Pandan Wangi 5kg          [TM] Toko Melati
+  ↓ a click on the picture
+┌ Beras Pandan Wangi 5kg ─────────────────────── × ┐
+│                                                   │
+│              (the cover, the dialog's width)      │
+│                                                   │
+│ SKU-BERAS-5K                                      │
+└───────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the rule | **from now on**, a small picture opens big on a click — a product's cover, a team's avatar, a label — on every screen as it is next worked on |
+| the dialog | `components/feedback/ImagePreview` — titled with WHAT is looked at (a product's name, a team's), the picture at the dialog's width, a caption under it (a product code); one piece of state on the page, so one dialog previews whichever picture was clicked. It lived in the order form's prototype and moved into the design system with its own story |
+| the picture | a real button, named for what it opens (*Lihat gambar …*), the pointer a zoom — `ProductListItem`'s `onImageClick` and `TeamItem`'s new one |
+| nothing to open | initials and the package placeholder are no button — the click would open nothing |
+| applied | a batch's product card: the product's cover and the owner's avatar |
+| pinned by | `Components/Feedback/ImagePreview` *Opens and shuts* · `Components/Entity/TeamItem` *Its picture opens* · BatchDetail `Product card` (the cover opens; Toko Melati's initials are no button) |
+
+What it replaces: small pictures that could not be opened, outside the order form.
+
+---
+
+## an-arrival-is-set-arrived
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"in delivery accept, sign for box is ambigue, change set arrived"*.
+
+**The verdict.** A delivery's arrival — a restock's, a warehouse transfer's, a reshipping's — is called **Set Arrived** on every screen, never *Sign for Box* / *sign for*: the row and detail button, the dialog's title (*Set Arrived — Restock #503*), the toasts, the timeline step, the *waiting for the warehouse* line, the inbound list's subtitle, the lost messages (*if it turns up, the warehouse sets it arrived*), the courier-charge lines (*noted when the box was set arrived*), the accept page's summary.
+
+| | |
+| --- | --- |
+| English | *Sign for Box* → **Set Arrived**, and every *sign for* about an arrival with it (restock, `warehouseTransfer`, `restockResolution.inbound` keys) |
+| ⚠ my spec — Indonesian | already *Tandai Tiba* for a restock and a reshipping; the transfer's **Terima Paket** — *Terima* is also the accept — becomes **Tandai Tiba** too, and *Diterima di pintu* / *Paket diterima* / *Diterima di gudang penerima* say *ditandai tiba* |
+| unchanged | the status itself (*Arrived* / *Tiba*), the acceptance's when `mark arrived restock`, the RPC names |
+
+⛔ Not built — backlog #146.
+
+✅ Built 2026-11-27 (#146) — every *sign for* about an arrival says **Set Arrived** / *Tandai Tiba*: 20 English and 8 Indonesian VALUES in `frontend/src/i18n/locales/{en,id}.json` (no key, no test id renamed) — the restock's button, dialog title (*Set Arrived — Restock #503*), failure toast, timeline step and waiting line, the inbound subtitle, the lost message, the two courier-charge lines (*noted when the box was set arrived*), the accept summary (*Set arrived* / *Ditandai tiba*); the reshipping's dialog and resi line; the transfer's button and dialog (*Terima Paket* → *Tandai Tiba*), its lost messages, timeline step and both toasts (*Paket diterima* / *Diterima di gudang penerima* → *ditandai tiba*). The restock trail's stored step text for new rows is *set arrived* (`restockLogArrived`, was *signed for the box* — older rows keep theirs) and the arrival refusals say *set arrived*. Unchanged, not an arrival: the reshipping's count-in toast *Paket diterima* (an accept). Pinned by `SetArrivedNotesTheChargeWithNoNote`, `SetArrivedIsTheArrivalsName`, `TandaiTibaInIndonesian`, `SignForBoxMovesItToArrived`, `SetArrivedWithAChargeAndNoNote`.
+
+> **The batch page's rules, for every detail page** — owner, in chat (2026-11-28): *"keputusan apa saja pada halaman detail
+> batch ini yang belum disimpan? aku ingin menyimpannya untuk detail lainnya kedepannya"*. Each was first decided on a
+> batch's page (its record: [batches_decision.md](batches_decision.md)); the owner's note on each is quoted. Every rule
+> here applies to a screen the day it is next worked on.
+
+## a-detail-leads-with-its-subject-card
+
+> Owner (2026-11-28), agreeing the batch page's [the-batch-product-is-one-full-card](batches_decision.md#the-batch-product-is-one-full-card)
+> and [the-owner-weighs-the-same-as-its-product](batches_decision.md#the-owner-weighs-the-same-as-its-product) for every detail page.
+
+```
+←  Batch #5031  [Restok]                                            [✎ Sesuaikan]
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ [img]  Beras Pandan Wangi 5kg                    │ [TM]  Toko Melati         │
+│        SKU-BERAS-5K ⧉                            │       Pemilik             │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the card | what the page is ABOUT, one card the width of the page's content, under the title row — not a loose line under the title |
+| a second party | the one it belongs to (an owner) at the SAME size, a thin line between the two; on a phone under it, the line above |
+| its picture | opens big ([a-small-picture-opens-its-preview](#a-small-picture-opens-its-preview)) |
+
+What it replaces: a detail page's subject as a small line under its title.
+
+🔄 *(2026-12-01)* **✗ the warehouse's order page** — the owner put its subject's facts in Info instead (*"order id dan info
+di atas taruh saja di info order"*, [info-carries-the-subject-above-tag](warehouse_order_detail_decision.md#info-carries-the-subject-above-tag)).
+Every other detail page keeps the card.
+
+## the-figure-sought-leads-and-each-says-what-it-counts
+
+> Owner (2026-11-28), agreeing the batch page's [ready-leads-and-each-figure-says-what-it-counts](batches_decision.md#ready-leads-and-each-figure-says-what-it-counts)
+> for every detail page.
+
+```
+[Siap 7]                 [Tiba 10]              [Rusak 2]
+ Stok di rak, bisa untuk  Stok yang diterima di  Stok yang mengalami
+ transaksi                batch ini              kerusakan
+ Rp 463.169               Rp 661.670             Rp 132.334
+```
+
+| | |
+| --- | --- |
+| first | the figure somebody opens the page for — the lit card ([a-summary-card-is-grey-with-a-thin-border](#a-summary-card-is-grey-with-a-thin-border)) |
+| the note | every card says what its number counts, in plain words, on up to two lines (`SummaryCard` `noteLines={2}`); a phone drops it ([a-phone-card-shows-no-note](#a-phone-card-shows-no-note)) |
+| the small line | ONE fact — a value; a date that belongs to the record goes to its Info |
+
+What it replaces: a strip of bare titles in the data's own order.
+
+## a-long-section-title-is-one-word-and-a-line
+
+> Owner (2026-11-28), on [placement-is-one-word-its-meaning-a-line](batches_decision.md#placement-is-one-word-its-meaning-a-line): *"untuk judul yang panjang"*.
+
+```
+before                              now
+▤ Ditaruh Saat Diterima             ▤ Penempatan
+                                      Rak tempat batch ini ditaruh saat diterima.
+```
+
+| | |
+| --- | --- |
+| when | a section title that runs long — a short one stays as it is |
+| how | one word on the section AND in the nav; what it means is the section's `description`, a quiet line under the title |
+
+What it replaces: a long section title, the nav's label as long.
+
+## a-section-cards-filter-spans-the-card
+
+> Owner (2026-11-28): *"untuk card semacam itu, tidak untuk filter halaman penuh"*.
+
+```
+┌ Riwayat ──────────────────────────────────────────────────────┐
+│ [📅 7 hari terakhir          × ⌄]  [Semua kegiatan       × ⌄] │   ← the card's width, the main one wider
+```
+
+| | |
+| --- | --- |
+| where | a filter INSIDE a section card on a detail page — its search, its date, its kind |
+| the width | the card's: one filter full width (`FilterSearch` `full`, `DateRangePicker` `full`); two share the row, the main one wider (4 : 3); on a phone one under the other |
+| ✗ not | a page's own filter strip — that stays `FilterBar`, its fields their fixed slots |
+
+What it replaces: a section's filter at its own narrow width, the card's row empty beside it.
+
+## a-rack-is-its-code-with-its-name-under
+
+> Owner (2026-11-28): *"jika ada namanya, lebih bagus begitu"*.
+
+```
+A-01-1          ← the code painted on the shelf, bold
+Aisle A bawah   ← its name, small and quiet — only when it has one
+```
+
+| | |
+| --- | --- |
+| where | every list, table and ledger that names a rack; one line where it is inline (`A-01-1 · Aisle A bawah`) |
+| no name | the code alone |
+| search | finds a rack by its code or its name |
+
+What it replaces: the code alone.
+
+## last-opname-is-a-badge
+
+> Owner (2026-11-28): *"untuk last opname"*.
+
+| | |
+| --- | --- |
+| the badge | a rack's *Opname terakhir* — the day in green within two weeks, in amber past them, *Belum pernah* in grey; the full date on its hover |
+| the component | `LastCountBadge` — it lives under the batch page; the day a second page uses it, it moves to `features/` |
+| ✗ not | every date — only the last count, where how fresh it is IS the information |
+
+What it replaces: the last count as a plain date, or a dash.
+
+## a-stock-ledgers-kind-is-a-badge
+
+> Owner (2026-11-28): *"iyaps, biar lebih kelihatan dan bisa dibedakan"*.
+
+| | |
+| --- | --- |
+| the badge | every stock ledger's kind in a subtle badge of its hue (`MovementTable` `kindBadge`, `kindPalette`) — in green (Diterima, Ditransfer masuk, Dikembalikan, Dibatalkan, Ditemukan), out orange (Diambil, Ditransfer keluar, Sampel, Rusak), a move blue, a count or a price grey. The kinds #143 split out of RETURN and ADJUST (cancel, found, broken) sort by the same rule, and the Kegiatan filter offers them |
+| why | seen at a glance, and told apart without reading the word |
+
+What it replaces: the kind as its plain word, on every ledger but a batch's.
+
+## a-stock-ledger-filters-by-one-kind
+
+> Owner (2026-11-28): *"jika memang opsional dan bisa diclear, lebih bagus ada closeablenya"*.
+
+```
+[📅 7 hari terakhir          × ⌄]  [Semua kegiatan       × ⌄]
+                                    (Diterima) (Diambil) (Dipindahkan) …
+```
+
+| | |
+| --- | --- |
+| the filter | a stock ledger narrows by ONE kind — as StockHistory's filter takes it — from `MovementKindSelect`: a search select whose options are the kinds' badges; empty is every kind |
+| its × | an OPTIONAL filter that can be cleared carries an × that clears it ([every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x)) — the date range's too, inside its trigger before the chevron (`DateRangePicker` `clearable`) |
+
+What it replaces: a ledger filtered by date alone, and a date range cleared only from inside its panel.
+
+## a-detail-info-is-label-over-value
+
+> Owner (2026-11-28): *"iyaps"* — the batch page's [the-batch-info-reads-label-over-value](batches_decision.md#the-batch-info-reads-label-over-value), drawn from the owner's picture.
+
+```
+Dari
+Restok #503          (bold)
+─────────────────
+Diterima oleh
+Budi Santoso (budi)  (bold)
+```
+
+| | |
+| --- | --- |
+| a fact | the label `sm` in `fg.muted`, the value under it in bold; an absent value a dash |
+| between | a thin line (`StackSeparator`) |
+| the component | `InfoFact` — under the batch page; the day a second page uses it, it moves to `features/` or `components/` |
+
+What it replaces: Info as `Fact` — a small bold label over a plain value.
+
+## info-is-the-last-section
+
+> Owner (2026-11-28), agreeing the batch page's [info-batch-comes-last](batches_decision.md#info-batch-comes-last) for every detail page.
+
+| | |
+| --- | --- |
+| the order | the record's own facts are the lowest priority — the last section on a narrow screen and last in the nav |
+| a wide screen | Info may stand beside the rest; it is still the nav's last |
+
+What it replaces: Info second, between the sections people work in.
+
+🔄 *(2026-12-01)* **✗ the warehouse's order page** — its Info holds whose order it is (the shop, the Order ID, the seller)
+as well as its record, and sits right under Barang, above Tag (*"info order di atas tag"*,
+[info-carries-the-subject-above-tag](warehouse_order_detail_decision.md#info-carries-the-subject-above-tag)). Every other
+detail page keeps Info last.
+
+## time-left-is-a-badge-beside-its-day
+
+> Owner (2026-11-28): *"iyaps"*.
+
+```
+Kedaluwarsa
+17 Des  ( 20 hari lagi )
+```
+
+| | |
+| --- | --- |
+| the day | at the size of the facts above it |
+| how long is left | a subtle badge beside it, its band a status role — `error` once past, `warning` within 30 days, `gray` beyond (`ExpiryCell` `leftAsBadge`) |
+| ✗ not | a table's column — there it is the coloured words under the day ([a-day-without-a-time-is-shown-alone](#a-day-without-a-time-is-shown-alone)) |
+
+What it replaces: the day and how long is left as one line of coloured words.
+
+## every-page-arrives-in-order
+
+> Owner (2026-11-28): *"iyaps, selain itu semua halaman harusnya dan setiap halaman akan ada animasi ringan seperti ini"*.
+
+```
+0ms    heading (and the nav)
+50ms     figures
+100ms      first section (a side column with it)
+150ms        next section …     each its own `enter` — a fade and an 8px rise, 180ms
+```
+
+| | |
+| --- | --- |
+| every page | arrives block by block, 50ms apart — `enterStep(n)` from `lib/motion.ts` on each block, in reading order; the page root carries NO `enter` of its own (a rise inside a rise reads as 16px) |
+| light | the theme's own `enter`; played on mount only — a refetch moves nothing; a device asking for less motion gets none ([motion-is-small-quick-and-shared](#motion-is-small-quick-and-shared)) |
+| applied | a batch's page; every other page the day it is next worked on |
+
+What it replaces: one `enter` on a page's root — everything rising at once.
+
+## what-a-thing-is-is-said-on-its-list
+
+> Owner (2026-11-28), agreeing the batch page's [what-a-batch-is-said-on-the-list-only](batches_decision.md#what-a-batch-is-said-on-the-list-only) for every record.
+
+| | |
+| --- | --- |
+| where | *Apa itu X?* lives on X's LIST, where the word is met first |
+| ✗ not | a record's own page — somebody there already opened one |
+
+What it replaces: the explainer repeated on each record's page.
+
+## a-button-says-its-dialogs-title
+
+> Owner (2026-11-28): *"Oke"* — on the batch page's *Koreksi* made *Sesuaikan* ([the-batch-page-adjusts-its-own-batch](batches_decision.md#the-batch-page-adjusts-its-own-batch)).
+
+| | |
+| --- | --- |
+| the rule | the button that opens a dialog says the word its title opens with — *Sesuaikan* → *Sesuaikan Stok*; the same action, one word, on every screen |
+
+What it replaces: *Koreksi* opening *Sesuaikan Stok*.
+
+## a-dialog-from-a-record-is-about-that-record
+
+> Owner (2026-11-28): *"Jika memang bisa, sesuaikan, karena konteksnya sudah tidak untuk semua tapi untuk spesifik detail
+> yang dibuka"* — with the batch page's [the-batch-page-adjusts-its-own-batch](batches_decision.md#the-batch-page-adjusts-its-own-batch) and
+> [the-adjust-dialog-leads-with-what-it-adjusts](batches_decision.md#the-adjust-dialog-leads-with-what-it-adjusts).
+
+```
+from Batch #5031
+┌ Sesuaikan Stok ─────────────────────────────────────────┐
+│ [img] Beras Pandan Wangi 5kg                 Tersedia 7 │
+│ Batch #5031 · Restok #503                     Tersisa 7 │   ← the record it was opened from, with its figures
+│ Tempat yang dihitung  [ A-01-1 · B-02-1 only ⌄ ]       │   ← only its own choices
+```
+
+| | |
+| --- | --- |
+| takes it | a dialog opened from a record acts on THAT record — it never asks for it again |
+| says it | at the top, with its figures, before anything is asked |
+| narrows | where it can, its choices are the record's own (a batch's racks), never the whole warehouse's |
+| where it can't | opened from a broader page (a product's), it asks as before |
+
+What it replaces: a shared dialog that asked for the record it was opened from, and offered everything.
+
+## a-count-change-previews-as-a-receipt
+
+> Owner (2026-11-28): *"oke"* — the batch page's [the-adjust-preview-shows-its-working](batches_decision.md#the-adjust-preview-shows-its-working).
+
+```
+┌ Pratinjau ─────────────────────┐
+│ Stok sebelumnya              5 │
+│ Rusak                       −2 │
+│ Selisih      [↓ Berkurang]  −2 │
+│ Total                        3 │   a found: Total setelah disetujui — its approval line under the box
+└────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| where | at the form's RIGHT; under the form on a phone |
+| the rows | before · the reason and its units · the difference with a status badge (Berkurang `error` ↓, Bertambah `success` ↑, Tetap `gray`) · the total, largest |
+| always | on screen from the start, a dash until it can be worked out |
+
+What it replaces: *5 → 3 (-2)*, shown only once the form could be sent.
+
+## a-section-cards-pager-steps-aside-when-it-fits
+
+> Owner (2026-11-28): *"untuk yang card seperti riwayat dan penempatan di halaman batch ini"* — answering where
+> [the-batch-page-hides-a-pager-that-fits](batches_decision.md#the-batch-page-hides-a-pager-that-fits) applies.
+
+```
+a section card's list, page 1, 2 rows, smallest page size 10       a page's own list
+│ A-01-1          5   (25 Nov) │                                   always its pager
+│ B-02-1          2   (29 Okt) │  ← no line under the last row      (the-pager-is-always-on-screen)
+└──────────────────────────────┘  ← no pager
+```
+
+| | |
+| --- | --- |
+| where | a list inside a section CARD of a detail page (a batch's Penempatan and Riwayat) |
+| when | page 1, and the list's total no more than the smallest per-page option — `GrowingPager` told its `total` |
+| the table | with no pager under it, no line under its last row (`ENDS_BARE`, `MovementTable` `endsBare`) |
+| ✗ not | a page's own list — it keeps [the-pager-is-always-on-screen](#the-pager-is-always-on-screen) |
+
+What it replaces: *‹ [1] ›* and the per-page picker under a section's list of two.
+
+## a-phone-sticks-at-the-screens-top
+
+> Owner, in chat (2026-11-28), with a picture of a batch's title bar stuck on a phone, the page showing through above it:
+> *"sticky headernya ada jarak atas di mobile"*.
+
+```
+before                                    now
+│ Rp 1.980.000      Rp 2.000.000 │  ← 12px of the page showing through
+├────────────────────────────────┤        ┌────────────────────────────────┐
+│ ←  Batch #1                  ✎ │        │ ←  Batch #1                  ✎ │  ← at the screen's very top
+```
+
+| | |
+| --- | --- |
+| why | on a phone `<main>` is the scroller (the tab bar stays put), and a sticky element sticks at its scroller's PADDING edge — the shell's 12px gutter was a gap over every sticky bar, the page scrolling through it. Storybook never showed it: there the document scrolls |
+| the rule | the gutter (`p="card"`, and `pb="12"` that clears the bubble) is on a box INSIDE `<main>`; `<main>` itself carries no padding |
+| every phone page | one change in `MobileLayout`, so every sticky bar, header and strip on a phone sticks at the top |
+| pinned by | `Layouts/Mobile/AppShell` *What sticks, sticks at the top* (a sticky probe, `<main>` scrolled: its top is `<main>`'s — with `<main>` padded 12px it measured 12) · *The phone shell has no top bar* (`<main>` unpadded, the box inside it padded) |
+
+What it replaces: the phone shell's gutter on `<main>`, 12px of page over every sticky bar.
+
+## a-phone-detail-page-has-no-section-chips
+
+> Owner, in chat (2026-11-28): *"simpan … 1. oke"* — the batch page's
+> [the-phone-batch-page-has-no-section-chips](batches_decision.md#the-phone-batch-page-has-no-section-chips) for every detail
+> page.
+
+```
+before — stuck while reading               now
+[Penempatan] [Riwayat] [Info Batch]        ←  Batch #5031                   ✎   ← the title bar alone, at the top
+←  Batch #5031                   ✎
+```
+
+| | |
+| --- | --- |
+| a phone | no section chips — a detail page's few sections are read by scrolling; the chips' row was half of what stuck over the page |
+| what sticks | the title bar alone, once the heading has gone behind it — at the screen's top ([a-phone-sticks-at-the-screens-top](#a-phone-sticks-at-the-screens-top)) |
+| a desktop | keeps its nav column |
+| how | `ProductStickyStrip` without `chips` |
+| applied | a batch's page; the product's, a rack's and a restock's pages the day they are next worked on |
+
+What it replaces: on a phone, the section chips stuck over the page with the title bar under them.
+
+## a-detail-heading-starts-at-the-gutter
+
+> Owner, in chat (2026-11-28): *"simpan … 2. yups"* — the batch page's *"heading yang sekarang ada jarak di atas …
+> hilangkan"*.
+
+| | |
+| --- | --- |
+| the rule | a detail page's heading starts at the shell's own gutter — nothing over it |
+| the cause | the sticky strip is 0 tall where it holds no chips (a desktop's always), and as a child of the page's gapped stack it took a gap after it: 16px of air over the heading |
+| how | the strip outside the gapped stack — a batch's page root is a plain box, the grid under the strip holding the page's own gaps |
+| applied | a batch's page (phone 28 → 12px, desktop 38 → 22px); every other detail page on the strip the day it is next worked on |
+
+What it replaces: 16px of air over every detail page's heading.
+
+## a-section-cards-filter-opens-from-the-bottom
+
+> Owner, in chat (2026-11-28): *"simpan … 5. yups"* — the batch page's
+> [a-phone-filter-opens-from-the-bottom](batches_decision.md#a-phone-filter-opens-from-the-bottom).
+
+```
+[📅 Semua tanggal ⌄]  a tap → ┌ Tanggal   × ┐         [(Diambil)   × ⌄]  a tap → ┌ Kegiatan        × ┐
+                              │ quick ranges │                                     │ [⌕ Cari kegiatan] │
+                              │ calendar     │                                     │ (Diterima)        │  44px rows
+                              │ [Terapkan]   │                                     │ (Diambil)       ✓ │
+```
+
+| | |
+| --- | --- |
+| where | a filter INSIDE a section card, on a phone — `DateRangePicker` and `MovementKindSelect` with `sheetOnPhone` |
+| the date | its panel, stacked, in a drawer from the bottom; a quick range or Apply closes it |
+| a pick from a few | the control is the pick (a kind's badge) with its ×; the drawer a search and the options as 44px rows, the picked one ticked, the words a step larger (14px); a tap picks and closes |
+| no keyboard | the drawer opens on its close button, never the search |
+| ✗ not | a list page's filters — they sit in `FilterBar`'s sheet already ([a-phone-filters-from-a-sheet](#a-phone-filters-from-a-sheet)), and a drawer would open over a drawer |
+| family | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) |
+
+What it replaces: on a phone, a popover and a combobox list under a section card's filters.
+
+## a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click
+
+> Owner, in chat (2026-12-01), on the actions of a data table — the order list, the restock list, every list with
+> row actions: *"first, lets take this concept, action can divide 2 group. 1. crucial and need easy accessible, and 2.
+> not crucial"* — then *"what about if the crucial action added in right on row. and for not crucial, make it as
+> context menu that user can right click on row"* — then *"for example, tags, its not crucial, place it in right click
+> context menu, so there is no distrubing edit icon on row"*.
+
+```
+│ #802 Diambil │ Pak Hendra … │ … │ Cek Gudang │ 29 Nov │ Rp 178.000 │ [crucial ▸] │   ← crucial: on the row, at its right end
+        right-click anywhere on the row ─▶ ┌ Paket #802     ┐
+                                           │ 🏷 Ubah Tag    │                     ← not crucial: the row's context menu
+                                           │ 🚚 Ubah Ongkir │
+                                           └────────────────┘
+```
+
+| | |
+| --- | --- |
+| the rule | a row's actions are two groups. **Crucial** — needs easy access — sits on the row itself, at its **right end**. **Not crucial** sits in a **context menu** opened by right-clicking anywhere on the row |
+| no edit icon in a cell | a cell carries no ✎ — a value edited from the list is an item of the row's menu, so the row reads clean (owner: *"no disturbing edit icon on row"*) |
+| tags | **not crucial** (owner): *Ubah Tag* is in the menu; the custom-shipment lists' ✎ in the Tag cell (#202) goes, the popover / phone sheet it opened stays as the menu item's editor |
+| ⚠ my spec — the shop | an order's shop fix (#204) is a correction, not a daily step, so **not crucial**: *Ubah Toko* in the Pesanan row's menu, the Toko cell's ✎ goes, its pick-and-confirm popover stays |
+| what stays | a click on the row opens the record; the Status badge's popup is its own decision ([a-row-status-popup-offers-picked-two-ways](warehouse_order_list_decision.md#a-row-status-popup-offers-picked-two-ways)) and stays; the ticks and the bulk bar are unchanged |
+| finding the menu (owner *"C"*, 2026-12-01 — against the recommended A, right-click + a kept ⋯) | **desktop: right-click only** — no ⋯ on a desktop row, the row's last column holds only its crucial actions (none: no column). **Phone: a ⋯ on each block**, opening the same menu as a bottom sheet. Mocks `D:/hermes/profiles/revamp_dev/accepts/q_row_actions/` (B is the desktop picked) |
+| ⚠ my spec — the menu | opens at the pointer; its first line names the row (*Paket #802*); items carry their icons; a risky one (Batalkan) last, red, after a rule; a row with no item opens nothing (the browser's own menu shows); text selected in the row → the browser's own menu, so copying still works; Esc or a click outside closes it; the context-menu key / Shift+F10 on a focused row opens it too |
+| which actions are crucial (owner *"A"*, 2026-12-01) | **at most ONE button on a row: the team's next step for that row's status.** Everything else — corrections, notes, going back, printing on another step, cancelling — is in the menu. The row click still opens the record, so *Buka …* leaves the menu; the Status badge's popup stays. Every list follows it, each shown to the owner as a mock before its build |
+
+⛔ **Not built.** Waits on the two open points; backlog row below.
+
+**Stale text found and fixed (2026-12-01).** Three places still said "three or more row actions collapse behind a kebab": `CLAUDE.md` *More UI rules*, `docs/faq/frontend.md` *Four more UI rules*, and this file's order-row column table ([one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines), column 9 *Aksi — the kebab*). The first two now state this rule; the table carries a 🔄 note (this file is append-only). What stops it recurring: the rule lives here, `CLAUDE.md` points every new screen at this index, and the build brings ONE shared row-menu component every list uses.
+
+**The split on the first lists** (offered with the question, owner *"A"*):
+
+| list | the row's button (crucial) | the right-click menu |
+| --- | --- | --- |
+| Pesanan (selling) | *Jadikan Dikirim* · *Selesaikan Order* | Batalkan Order, Edit Resi, Ubah Toko, Retur Barang, Tandai Bermasalah, Jadikan Lost, Selesaikan Sengketa |
+| the warehouse's order list (`pages/pick-queue`) | *Pindah ke Dikonfirmasi* on Perlu konfirmasi · *Cetak Resi* on Dikonfirmasi · *Pindah ke Sudah diserahkan* on Dikemas | Kembalikan ke …, Cari Paket, Cetak Resi on the other steps |
+| restock, warehouse | *Tandai Tiba* on the way · *Terima* on Tiba · *Cetak* on Diterima | Koreksi Jumlah Terima, the same actions on rarer rows |
+| restock, selling | — (its work ends once the restock is sent) | Ubah, Ubah Baris, Batalkan, Tandai Hilang, Catatan |
+| custom shipments | — | Ubah Tag, Ubah Ongkir, Batalkan |
+
+✅ **Built 2026-12-01 (#207, P1).** The shared row menu is `frontend/src/components/chrome/RowMenu.tsx` (story `Components/Chrome/RowMenu`), its items as data (icon, label, test id, risky, disabled, `onSelect`). **Desktop** — `RowMenu` wraps one table row in Chakra's `Menu.ContextTrigger`: a right-click opens the menu at the pointer, its first line naming the row (*Paket #802*), each item with its icon, a risky one last in red after a rule; the context-menu key or Shift+F10 on the focused row opens it under the row's start (a row with a menu takes the focus; Esc gives it back); Esc or a click outside closes it; text selected in the row — and a right-click inside a panel the row opened, such as the tag popover — gets the browser's own menu; a row with no item is handed back untouched (no menu, no focus stop). **Phone** — `RowMenuButton`: the block's ⋯, the same items as a bottom sheet. The row's click still opens the record; a right-click or an item never does (the menu and its dialogs are mounted beside the row, not inside it). **Lists on it — the custom-shipment lists:** the selling team's *Kirim Paket* (its rows, its phone blocks, its inbound reshipping rows) and the warehouse's queue; none keeps a button (no act there is the team's next step): the team's parcel offers *Ubah Tag* (anyone who may tag — #202's gate), *Ubah Ongkir*, *Batalkan* (as `sellingActions` allows); an inbound parcel *Ubah Tag*, *Ubah Resi*, *Ubah Harga*, *Tandai Hilang* (by its step); the warehouse's queue *Ubah Tag*; a monitor nothing — no menu, no ⋯. *Ubah Tag* opens #202's editor: a popover under the row's Tag cell, on a phone its sheet. The team's table lost its Aksi column (Nilai is the last). Test ids — **removed:** `custom-shipment-list-tag-edit-<id>` (the ✎); `custom-shipment-actions-<id>` on a desktop row (kept on the phone block's ⋯ and on the parcel page's phone header); an inbound row's desktop ⋯ `inbound-actions-<id>` and its row icons (now menu items, same `inbound-action-<slug>-<id>`). **Added:** `custom-shipment-row-menu-<id>` (the menu, and the phone's sheet) with `-title` and `-rule`; `custom-shipment-action-edit-tags-<id>` (Ubah Tag); `custom-shipment-list-tag-anchor-<id>`. **Kept:** `custom-shipment-action-<slug>-<id>` and `inbound-action-<slug>-<id>` on the items; `inbound-actions-<id>` is the inbound block's ⋯ on a phone. Stories `Pages/Inventory/CustomShipment/List/RowMenu` (9), `…/List/TagEdit` reworked; screenshots `D:/hermes/profiles/revamp_dev/accepts/207/`. Every other list is backlog #208.
+
+**Every other list, mocked 2026-12-01 (#208)** — 18 lists, `D:/hermes/profiles/revamp_dev/accepts/q_row_actions/lists/README.md` (a table per list). Points the mocks raised:
+
+| point | state |
+| --- | --- |
+| Order Gudang, Dikonfirmasi → *Cetak Resi* as the button | settled by the split table above (owner "A") |
+| Restok Masuk, on the way → *Tandai Tiba* (Terima in the menu); Diterima → *Cetak* | settled by the split table above |
+| Transfer Gudang, an incoming Dikirim row → *Tandai Tiba* | ⚠ my spec — the same step as Restok Masuk's |
+| Order Gudang, Dikonfirmasi with no label file → no button; the menu keeps today's greyed *Tidak Ada File Resi* | ⚠ my spec |
+| Stok Ditemukan, Menunggu → *Setujui* (Tolak, Tarik in the menu); a blocked row keeps its reason text, no button | ⚠ my spec — the warehouse's next step on a waiting report |
+| Pesanan, Bermasalah → **no button**: a dispute ends three ways (Selesaikan Sengketa, Retur Barang, Jadikan Lost), all three in the menu | owner *"A"*, 2026-12-01 |
+| the button column's width at 1440 (Pesanan +17px, Order Gudang +3px) → **a row button carries a SHORT label, one or two words, on every list** — the full wording stays the menu item's and the button's tooltip: Order Gudang *Konfirmasi* · *Cetak Resi* · *Serah Kurir* (the bulk bar's words), Pesanan *Kirim* · *Selesai*; measured at 1440 before the build | owner *"A"*, 2026-12-01 |
+| Akun Keuangan — an account has no status steps → **the owner's earlier pick stays**: *Transfer* · *Cocokkan Saldo* on the row ([transfer-and-reconcile-sit-on-the-row](financial_accounts_decision.md#transfer-and-reconcile-sit-on-the-row)); Lainnya keeps *Transfer Keluar*, archived *Pulihkan*; only the ⋯ goes — Setor / Tarik Modal, Ubah, Operasional, Tentukan Rekening, Arsipkan open on right-click. **The rule's reading for a list with no status steps: the actions the owner named as the frequent ones stay on the row** (the one-button cap is for a row with status steps) | owner *"A"*, 2026-12-01 |
+
+⚠ *my reading of the short-label answer:* the row's button is the short label (`RowStepButton`, a tooltip with the full name); the same action ALSO stays in the right-click menu under its full name (the answer's *"the full wording stays in the menu"*), so a menu always holds every action of a status row. Not on Akun Keuangan, whose own decision keeps a row button out of its menu (*never twice*).
+
+🔄 *(2026-12-01, owner: "i change my mind, three dot in right is better that right click for not critical action")* **The ⋯ comes back on a desktop row.** The not-crucial actions open from a ⋯ at the row's RIGHT END (after the row's step button, if any), a dropdown anchored to the ⋯; each list keeps its ⋯'s test id. This replaces the "desktop: right-click only" part of the owner's *"C"* above; everything else stands — two groups, at most one short-labelled step button, no ✎ in a cell (tags, the shop), a phone's ⋯ as a bottom sheet, the frequent pair on Akun Keuangan. ⚠ *my reading, asked:* right-clicking the row still opens the same menu, as a shortcut (it was built by #207). Builders: #208 a/b/c steered the same hour; #207's custom-shipment lists get their ⋯ back (old ids `custom-shipment-actions-<id>`, `inbound-actions-<id>`) in #208a.
+
+🔄 *(2026-12-01, owner "B")* **Right-click opens nothing of ours** — the browser's own menu shows; on a desktop the row's menu opens ONLY from its ⋯. So the ⚠ right-click shortcut above is not kept, and the ⚠ my-spec details that served right-click (open at the pointer, the selected-text guard, Shift+F10) are withdrawn with it. ⚠ The decision's NAME still says *open-on-right-click*: it is kept as the link target every file uses; this line is the rule.
+
+✅ **Built 2026-12-01 (#208 a · b · c, with the owner's later answers — the ⋯ back, right-click opens nothing).** On a desktop a row is [the step button, if any] then a ⋯ in its last cell (`RowMenuDots`, a dropdown under it); a phone block's ⋯ is a bottom sheet (`RowMenuButton`). The step button is `components/chrome/RowStepButton.tsx` (the short label, the full name in its tooltip); the menu also holds that action under its full name. As built:
+
+| list | the row's button | the ⋯ |
+| --- | --- | --- |
+| Order Gudang (`pages/pick-queue`) | *Konfirmasi* · *Cetak Resi* (none without a label file) · *Serah Kurir* | the move under its full name, Cari Paket, Cetak Resi, Kembalikan ke … (red, last); *Buka Daftar Ambil* gone |
+| Restok Masuk | *Tandai Tiba* on the way · *Terima* at Tiba · *Cetak* once accepted | Tandai Tiba, Terima |
+| Transfer Gudang (warehouse) | *Proses* · *Kirim* · *Tandai Tiba* · *Terima* | the same under full names |
+| Stok Ditemukan | *Setujui* (a blocked row: none, its reason stays) | Setujui, Tarik (own report), Tolak (red) |
+| Pesanan | *Kirim* on Sudah diserahkan · *Selesai* on Dikirim | Ubah Toko first (the Toko cell's ✎ gone), Edit Resi, …, Retur / Jadikan Lost / Batalkan red, last |
+| Restok · Transfer (selling) · Draf Pesanan · Biaya | — | their items; *Lihat Detail* gone |
+| Stok Gudang · Produk · Rak · Toko · Pemasok · Bundel · Kurir · Pengguna | — | their items; Produk's Kunci cell is text, *Ubah Kunci* is an item |
+| custom shipments (#207) | — | the ⋯ back with its old ids |
+
+🔄 *(2026-12-04)* **Order Gudang's button is its step's main action** — *Cetak Resi* on Perlu konfirmasi, *Ambil* on Dikemas,
+*Serahkan* on Selesai dikemas, nothing on Sudah diserahkan; *Konfirmasi* is the ⋯'s
+([the-rows-button-is-its-steps-main-action](warehouse_order_list_decision.md#the-rows-button-is-its-steps-main-action)) —
+and only on a screen 1440px wide or more; below, and on a phone, the ⋯ alone
+([a-rows-button-shows-only-from-1440](warehouse_order_list_decision.md#a-rows-button-shows-only-from-1440)). Said on this
+list only — the others keep their button below 1440.
+
+⛔ **Not built: Akun Keuangan** — `RowMenu`'s item has no hint line, so today's greyed *Arsipkan · hanya saat nol* cannot be drawn; backlog #216.
+
+**Contradiction found and fixed (2026-12-01).** The split table above listed *Koreksi Jumlah Terima* in Restok Masuk's menu; the owner's earlier [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted) says *never in list rows*. That decision stands: it stays on the restock's and the transfer's own page (the builder stopped on it). Cause: the split table was drawn from the list's actions without grepping the per-action decisions.
+
+✅ **Built 2026-12-01 (#216).** `RowMenuItem` takes an optional `hint` — why a greyed item is greyed, small and muted on the label's line, after it, as the accounts list always drew it (acceptance [financial_account/account.md](../../acceptances/financial_account/account.md) #25: *"only at zero" beside it*), on the desktop dropdown and the phone sheet alike (test id `<item>-hint`; a greyed item still fires nothing), story *Components/Chrome/RowMenu* (*A greyed item — its hint after the label*, *Phone — a greyed item's hint*). **Akun Keuangan** (`pages/financial-accounts`) is on the rule through `features/financialAccount/AccountActions.tsx` — `AccountRowMenu` on a desktop row, `AccountRowDots` on a phone block: an active row keeps [*Transfer*] [*Cocokkan Saldo*], a Lainnya row [*Transfer Keluar*], an archived row [*Pulihkan*] alone (no ⋯), none of them ever also in the ⋯; the ⋯ in the row's last cell opens a dropdown under it naming the account — *Setor / Tarik Modal*, *Ubah*, *Tandai / Hapus Tanda Operasional* (a Lainnya row: *Tentukan Rekening*), then a rule and *Arsipkan*, red, greyed with *hanya saat nol* after it while the balance is not zero and live at zero; a right-click opens nothing of ours, and the dialogs are mounted beside the row. A phone block has no buttons, so its ⋯ — now a bottom sheet — keeps every action as before, *Transfer* and *Cocokkan Saldo* first. A monitor's row reads only, as before; the account's own page (`AccountActions buttons`) is unchanged. Test ids — **added:** `account-row-menu-<id>` (the menu, and the phone's sheet) with `-title` and `-rule`; `account-archive-<id>-hint`. **Kept:** `account-actions-<id>` (the ⋯, desktop and phone), every item's `account-<action>-<id>`, `account-transfer-button-<id>` / `account-reconcile-button-<id>` / `account-restore-button-<id>`. **Removed:** none. The table's floor beside the open sidebar at 1440 (a 1182 px page) is unchanged: en 929 px, id 1011 px. Stories *Pages/FinancialAccount/Accounts/RowMenu* (7); screenshots `D:/hermes/profiles/revamp_dev/accepts/216/`.
+
+🔄 *(2026-12-02)* **Settled in chat — Pesanan's cut cells at 1440.** Owner (Heri), in `revamp_dev`'s desktop chat: *"A"*, as recommended — to: after #208 the selling team's Pesanan list no longer scrolls sideways at 1440, but its Toko name, the *oleh …* line and the margin % are cut with "…" (shops that start alike — *Melati Store*, *Melati Official*, *Melati Grosir* — can no longer be told apart); and on Restok Masuk a row's ⋯ can fall under its step button in Indonesian. Settled: **win the width back from the Tag column** — on Pesanan and Restok Masuk the Tag cell shows its **first chip and a `+N`** (the rest named on hover; system tags still first), in a fixed narrow column; a row's step button and its ⋯ stay on **one line**; nothing in Toko / *oleh …* / margin is cut at 1440 with the sidebar open. Phones unchanged (a block's tags wrap across its width); every other list unchanged. B (accept the cut, whole on hover) and C (icon-only step buttons on Pesanan) not taken. ⛔ Not built — backlog #223.
+
+✅ **Built 2026-12-02 (#223).** On **Pesanan** (`pages/orders/SellerOrders.tsx`) and **Restok Masuk** (`pages/restock-warehouse`) a desktop row's Tag cell is now its **first chip + `+N`** on one line — system tags first, the `+N`'s hover naming the rest — capped at 6rem (`RestockTagChips narrow`, `NARROW_TAG_CELL_MAX_W`; the chip's name gives way, whole on hover); Pesanan's Tag cell pads 4px a side instead of 8. Restok Masuk's step button and ⋯ no longer wrap (Pesanan's never did); its *kurang N · rusak N* stays under the status, as before. Phones are unchanged (Pesanan's phone table keeps two chips + `+N`, Restok Masuk's blocks their line of chips), and so are the seven other `RestockTagChips` callers (defaults kept). Measured at 1440 beside the open sidebar, in Indonesian, with the 10px page scrollbar Windows Chrome draws beside a long list (a 1131px table box), on #208's rows (*Melati Store / Official / Grosir*, an order with three tags, *Selesai* and *Kirim*): Pesanan's table needs 1138 → 1058px at least and 1209 → 1129px to show every cell whole — it no longer scrolls sideways, and its 23 cut cells (9 shop names, 7 *oleh …* lines, 7 margins) are 0, with 2px to spare (12px without a scrollbar); its Tag column 184 → 104px. Restok Masuk: Tag column 184 → 117px, the table's whole width 1166 → 1094px in a 1141px box, the ⋯ on its button's line on all three rows (it was under it). Test ids: none added or removed (`order-tags-<id>`, `restock-tags-<id>` with their `-more`, and the `-cell-` ids kept). Stories: `Pages/Order/SellerOrderListPage/Tags` — *1440 beside the sidebar — Toko, oleh and margin whole* (new), *Chips on every row* and *Phone* updated; `Pages/Inventory/Restock/RestockWarehouse/Tags` — *1440 beside the sidebar — the step and its ⋯ on one line* (new), *Chips on the inbound rows* and *Filter by tags* updated; nine mutations, each red. Screenshots: `D:/hermes/profiles/revamp_dev/accepts/223/`.
+
+🔄 *(2026-12-02)* **Settled in chat — Order Gudang too.** Owner (Heri), in `revamp_dev`'s desktop chat: *"A"*, as recommended — to: after #223, measured at 1440 in Indonesian, the warehouse's order list (Order Gudang) still cut three name cells (*Kenanga Official*, *Budi Santoso*, *Eko Prasetyo*). Settled: the **same fix** — its desktop Tag cell shows the first chip + `+N` (the rest on hover), its step button and ⋯ on one line, so the three order lists show tags alike. The phone block and the pick station unchanged. B (leave it, whole on hover) not taken. ✅ built by #231.
+
+✅ **Built 2026-12-02 (#231).** On **Order Gudang** (`pages/pick-queue/index.tsx`), each desktop row's Tag cell now shows its **first chip + `+N`** on one line. System tags come first, and hovering the `+N` names the rest. The chips are capped at 6rem (`RestockTagChips narrow`, the same as Pesanan since #223). The Tag cell and its heading pad 4px a side instead of 8. The cell holding the step button and the ⋯ is now set never to wrap (`whiteSpace="nowrap"`, `wrap="nowrap"`). The two already shared a line at 1440; a story now pins that they still do when the window is 80px narrower. Unchanged: the phone block (a line of up to three chips), the pick station and the order page's Tag box. Measured at 1440 beside the open sidebar, in Indonesian, with the 10px page scrollbar that Windows Chrome draws (a 1131px table box): the Tag column went from 184 to 108–110px. Default rows (*Perlu konfirmasi*): the table's smallest width went from 1087 to 1007px, and the width it needs to show every cell whole went from 1160 to 1080px. Its 4 cut cells (*Kenanga Official*, *Budi Santoso*, *Eko Prasetyo* and the team line *Toko Kenanga*) are now 0, with 51px to spare. Tags scenario (*Semua*): 1096 → 1016px and 1173 → 1093px. Its 14 cut cells (16 lines: the persons, *Toko Kenanga*, *Kenanga Official*, *Melati Store* and one *… yang lalu*) are now 0, with 38px to spare. The table did not scroll sideways before and does not now. Test ids: none added or removed (`order-tags-<id>` with its `-more`, `order-tags-cell-<id>`, `pick-queue-step-<id>` and `pick-queue-actions-<id>` are kept). Stories: in `Pages/Warehouse/PickQueuePage/Tags`, *1440 beside the sidebar — names whole, the step and its ⋯ on one line* is new, and *Chips on every row* now expects one chip + `+2`. Six mutations, each red. Screenshots: `D:/hermes/profiles/revamp_dev/accepts/231/`.
+
+🔄 *(2026-12-02, merge of hfrada's push — #238)* On the warehouse's order list the row ⋯ offers *Ambil Pesanan* again (his *Buka Daftar Ambil*, renamed in his 2 Dec push — ambil-pesanan-opens-the-pick-page) (`pick-queue-open-<id>`, opening [the one pick page](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)): it left the menu because a row's click opened the pick page, and since that decision a row's click opens the order's own page (`/warehouse-orders/:id/detail`), so the menu is the way to the pick page. ⚠ my reading of the two decisions together.
+
+---
+
+## a-statistic-table-is-banded-and-its-headings-bold
+
+> Owner, in chat (2026-12-01), after *"lets discuss about statistic data table"* and *"lets discuss fundamental design
+> concept"*: *"row in stat table like analytic better make it to Banded Row for readibility"* — then *"and make header
+> bold and make it the color primary in active sorting"* — then, to the colour question: *"A, and banded color is use
+> primary, banded is not by hover, banded all"* — then *"band is use rose"*.
+
+```
+ Shop             Order Count ↓     Order Total        ← every heading bold; the sorted one — label and arrow — in colour
+ Toko Satria      30                400.000            ← a resting row
+░Toko Maryam░░░░░░12░░░░░░░░░░░░░░░░12.000.000░░░░░░   ← every second row: a pale band
+ Toko Baru Segu   10                1.000.000
+```
+
+*(the rows are the owner's own example in [rpc_provide.md](../../business/analytic/rpc_provide.md) §Analytic UI)*
+
+| | |
+| --- | --- |
+| the rule | **every table's** body rows are **banded** — every second row on a pale ground, always, not only under the pointer — so a row's figures read across a wide table. First said of the statistic tables; widened by the owner: *"banded all"* |
+| the headings | every heading **bold**; the heading the table is sorted by — its label and its arrow — **in colour**. The other sortable headings keep their quiet ⇅ |
+| the sorted heading's colour (owner *"A"*, 2026-12-01) | **rose, the main tone** — as the picked tab ([a-selected-tab-is-in-the-main-tone](#a-selected-tab-is-in-the-main-tone)) and every chosen state ([a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone)); the palette's indigo `primary` was option B |
+| the band's colour (owner, 2026-12-01: *"banded color is use primary, banded is not by hover"*, then *"band is use rose"*) | **rose, the main tone** — at its palest; the band is its own colour, not derived from the hover. ⚠ my reading of the step: rose-50 `#fff1f2` in light, rose-950 `#4c0519` in dark (one step paler than `brand.subtle`, so a figure stays easy to read), as one semantic token in `theme.ts`. The hover keeps its grey `bg.muted` ([a-table-row-lights-up](#a-table-row-lights-up)) and paints over the band, so a banded row still lights up. No table row uses rose for a ticked or chosen state today, so the band cannot be mistaken for one. 🔄 *(2026-12-01)* ~~indigo-50 / indigo-950, the palette's `primary`~~ — the owner: rose |
+| today | Chakra's heading weight (*medium*); only the sorted heading bold, its arrow in the text colour, the others ⇅ in a quiet grey; no table in the app is striped |
+| which tables (owner *"banded all"*, 2026-12-01) | **every table in the app** — the statistic tables and the lists alike. ⚠ my reading: the headings follow the band — every heading bold and the sorted one rose on every table, so the app has ONE table look; set once in `theme.ts`'s table recipe and `SortableHeader`, not per page. ~~the statistic tables only~~ (my first reading) |
+| ⚠ my reading — where the band is painted | on the cells (`& > td`), as the hover is, so a held (sticky) cell — the account report's edges — carries its row's band; a row that paints its own ground (a ticked row, a lit row, a warning row) keeps it over the band; looked at in light and dark on the surface the table sits on. ~~a grey `bg.subtle` band, chosen by the hover~~ (my first reading — the owner: the band is primary) |
+| ⚠ my reading — the phone | a phone's block per row (Analytic, the supplier figures) is not banded — each block already stands apart; a table that still scrolls on a phone keeps its bands |
+| ⚠ my reading — what is banded | the body rows only; a total row, a headline or a summary strip keeps its own look |
+| ⚠ my reading — one piece | built once (`theme.ts` + `SortableHeader`), never a copy per screen; `MovementTable`'s own `striped` prop goes |
+
+⛔ **Not built.** Backlog #213 — dispatched 2026-12-01 after the owner's answer.
+
+🔄 2026-12-01 — the band's colour, corrected by the owner on the settlement list's prototype pictures (their band was this decision's indigo): *"banded row is rose pimary color"*. His *primary* is the main tone: the band is **rose** at its palest — rose-50 `#fff1f2` on white, rose-950 `#4c0519` on the dark ground (⚠ my reading of the steps, the same as indigo's were) — not the palette's indigo. One token, `table.band` in `theme.ts`. Said again in this chat (*"band is use rose"*): #213's builder, still running, was steered to build it rose before its screenshots; #212 P2's step on `table.band` then finds it done.
+
+🔄 *(2026-12-01)* **The hover.** The owner: *"hover is rose too but more bold"*, then *"i change my mind, no hover"* — no row lights up under the pointer ([a-table-row-lights-up](#a-table-row-lights-up), reversed). The band row's *the hover keeps its grey `bg.muted` and paints over the band* no longer holds once backlog #215 is built.
+
+✅ Built 2026-12-01 (#213) — one table look, set once in `frontend/src/theme.ts`'s `table` recipe and `components/chrome/SortableHeader.tsx`. **Bands:** every second `Table.Body` row on the new token `table.band` — rose-50 `#fff1f2` light, rose-950 `#4c0519` dark — always there, not a hover. The band is the ROW's ground and every cell inherits it (`background-color: inherit`), so a row that paints its own ground (`bg=` on the row, Chakra's `_selected`) keeps it; a held (sticky) cell carries its row's band because the banded row re-points `bg` at the band (Chakra puts recipe styles in `@layer recipes`, so a page's own `bg=` always beats a recipe — the band could not be painted on the cells). **Headings:** every column heading bold; the sorted heading's label and arrow in `brand.fg` (the picked tab's rose), the other sortable headings a quiet ⇅ (`fg.subtle`). Header and footer rows and a phone's block per row are not banded. `MovementTable`'s `striped` prop is gone (nothing passed it). Rows keeping their own ground over the band: a matched scan line (`success.subtle`, picking), an overdue order row (`error.subtle`, Pesanan and Order Gudang — see the ❓ below), the account report's provider-group row and a liability reversal (`bg.muted`); the balance's untracked rows show the band faded (opacity 0.65). Two total rows still sit inside `Table.Body` and band when they land on an even position (`breakdown-total-where`, `movers-total-*`) — moved into `Table.Footer` by #215. Pinned by *Components/Chrome/Table look* (`TableLook.stories.tsx`, light and dark; eight mutations, each red). Screenshots: `accepts/213/`.
+
+❓ **Open, asked 2026-12-01** — the band against [a-deadline-is-loud-or-it-is-nothing](order_list_decision.md#a-deadline-is-loud-or-it-is-nothing) (*the row tint is the only whole-row colour on this table*): on Pesanan and Order Gudang the rose-50 band and an overdue row's red-100 tint look nearly the same in light, and both read as dark reds in dark.
+
+✅ *Answered 2026-12-02* — the ❓ above (the band against the overdue tint): owner *"A"*, as recommended — the bands stay rose on every table; an overdue row keeps its tint and gains a strong red left line: [an-overdue-row-also-carries-a-red-left-line](order_list_decision.md#superseded-an-overdue-row-also-carries-a-red-left-line). Backlog #224.
+
+🔄 *(2026-12-02)* **Bands on the Analytic page only, for now.** The owner: *"sorry, the dont use banded row in operational data, like order, restock and other, for now use just in page analytic"* — reverses *"banded all"*. The rose band stays only on the tables of the Analytic page (`/analytic`, `pages/analytic`); every other table — the operational lists (Pesanan, Order Gudang, Restok, Produk …) and, ⚠ my reading of *"just in page analytic"*, the other report tables too (the supplier figures, the account and settlement reports) — goes back to plain rows. The band becomes an opt-in on the table (one switch in `theme.ts`'s Table recipe, set by the Analytic page only), never a copy per page. ⚠ my readings — unchanged: every heading bold and the sorted heading rose stay on **every** table (only the band was taken back); no row lights up under the pointer on any table ([a-table-row-lights-up](#a-table-row-lights-up), reversed — the owner's *"no hover"* stands); totals stay in `Table.Footer`. ⛔ Not built — backlog #225.
+
+✅ Built 2026-12-02 (#225) — the rose band is on the Analytic page only. It is one opt-in switch in `theme.ts`'s `table` recipe: Chakra's own `striped` variant, restyled to #213's exact rule (every second `Table.Body` row on `table.band`, the held-cell `--chakra-colors-bg` re-point and the `:where()` weakness kept) with Chakra's grey odd-row stripe nulled out. Only `pages/analytic` `ReportTable` sets it (`<Table.Root striped>`); every other table — the operational lists, the supplier figures, the account and settlement reports — has plain rows. Unchanged on every table: bold headings, the rose sorted heading, no row hover, totals in `Table.Footer`. Pinned by *Components/Chrome/Table look* (a default table plain, a `striped` one banded, its held cell too) and *Pages/Analytic/Banded table* (light and dark); the account report's Breakdown and Movers pins now check that no body row nor the total is banded. 5 mutants killed. No test id changed.
+
+⛔ *(2026-12-02, later)* **The red left line on an overdue row is withdrawn** — owner *"A"*: with the bands on the Analytic page only, Pesanan and Order Gudang have plain rows again and the overdue tint stands out alone. Never built: [superseded-an-overdue-row-also-carries-a-red-left-line](order_list_decision.md#superseded-an-overdue-row-also-carries-a-red-left-line).
+
+---
+
+## a-lit-section-nav-item-is-a-left-line-only
+
+> Owner, in chat (2026-12-01), building the shop page's nav (#214): the lit item drew a thin brand box all round as
+> well as the line on its left; asked *"should the lit item become just the left line on every page that has this
+> menu?"* — *"A"*, as recommended (yes, every page). Not B (keep the box).
+
+**The verdict.** In the left section nav (`components/chrome/SectionNav.tsx` — the order, product, batch, rack,
+liability, restock and shop pages), the item you are reading is marked by **a 2px brand line on its left edge**, a
+muted tint and bold — never a box round the item. The other three edges stay clear.
+
+| | |
+| --- | --- |
+| the lit item | the left line (`brand.solid`, 2px), `bg.muted`, bold, its icon in `brand.fg` |
+| an unlit item | no line (the edge kept, transparent, so the label does not move when it lights) |
+| the phone chips | unchanged — the lit chip is solid brand (`SectionNav compact`) |
+| why it drew a box | Chakra's Button recipe gives every button a 1px border on all sides; the nav coloured all of it (`borderColor`) instead of the left edge alone |
+
+**What it does NOT settle** — the colour of the line (the brand, as today), the blink a nav jump draws
+([a-nav-jump-blinks-where-it-lands](#a-nav-jump-blinks-where-it-lands)).
+
+✅ Built (2026-12-01, #221) — [SectionNav.tsx](../../../frontend/src/components/chrome/SectionNav.tsx) colours `borderStartColor` only (`borderColor` stays transparent); the story `Components/Chrome/SectionNav` › `TheLitItemIsALeftLineOnly` pins the three other edges clear.
+
+---
+
+## a-product-line-shows-its-picture
+
+> Owner, in chat (2026-12-01), on the warehouse's pick page and order page at once: *"kenapa gambar produk tidak ada di sini
+> dan di detail, harusnya ada"*.
+
+**Why it was missing.** An order's lines — `OrderDetail`'s items, `OrderPickLines`' lines — carry a product's id, code
+and name, never its picture. The seller's order page looked the covers up beside the order; the warehouse's pages did not.
+
+| | |
+| --- | --- |
+| the rule | wherever a screen lists products of an order or a pick, each line shows its product's picture as `ProductListItem` draws it — the thumbnail, else the full image; the package placeholder when there is none |
+| the read | ONE `ProductByIds` for the page's products (`useProductsByIds`), as the reader's team — never one per line; a product it does not answer for keeps the placeholder |
+| a click | the picture opens big ([a-small-picture-opens-its-preview](#a-small-picture-opens-its-preview)) |
+| where | the warehouse's pick page (its product cards) and order page (Barang), 2026-12-01; the seller's order page and Accept Return already did; every new screen listing an order's or a pick's products |
+| pinned by | `Pages/Warehouse Order/Pick/Products` *Picture*, `Pages/Warehouse Order/Detail/Items` *Picture* (106's Beras) |
+
+What it replaces: the warehouse's order lines as text alone.
+
+## a-table-with-no-pager-ends-bare
+
+> Owner, in chat: on a batch's tables (2026-11-28), *"tabel yang tidak ada paginasi, border line paling bawah tidak perlu
+> ada"* ([the-batch-page-hides-a-pager-that-fits](batches_decision.md#the-batch-page-hides-a-pager-that-fits)); again on
+> the warehouse order's Barang (2026-12-01): *"barang paling bawah tidak perlu border bottom"*.
+
+```
+with a pager under it                       with none
+│ B-02-1               2   (29 Okt) │       │ Topi Rajut        1   Rak tidak tercatat │
+├───────────────────────────────────┤       └──────────────────────────────────────────┘  ← the card's own edge, no rule
+   ‹ [1] [2] ›
+```
+
+| | |
+| --- | --- |
+| the rule | a table with NO PAGER UNDER IT has no line under its last row. The line closes the rows off from the pager; with nothing under them it is a stray rule over the card's own edge |
+| how | `ENDS_BARE` (`components/chrome/GrowingPager.tsx`) on the `Table.Root`'s `css`; `MovementTable` takes it as `endsBare` |
+| which | every table that shows all its rows — a detail page's section table, an order's Barang — and a section's list whose pager stepped aside ([a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits)) |
+| ✗ not | a table with a pager under it — the line stays, between the rows and the pager |
+| applied to | a batch's Penempatan and Riwayat (2026-11-28); the warehouse order's Barang (2026-12-01, story *Last line ends bare*). Every other screen takes it the day it is next reworked |
+
+**What it widens:** [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits)
+said it for a section's list whose pager stepped aside; said again for a table that never had one, it is every
+table's.
+
+## a-rack-is-a-pill-with-the-rack-icon
+
+> Owner, in chat (2026-12-01): on the pick page, *"untuk rack buat pill per rack dengan icon rack di depannya"*
+> ([a-product-is-fulfilled-by-scan-or-by-hand](warehouse_order_pick_decision.md#a-product-is-fulfilled-by-scan-or-by-hand));
+> again on the warehouse order's Barang, *"rak buat pill icon rak seperti dipick"*.
+
+```
+(▦ A-01-1 Aisle A bawah ×1)  (▦ A-01-2 Aisle A tengah ×1)  (▦ Belum Dirakkan ×1)  (⚠ Rak tidak tercatat)
+   the racks menu's icon · the code, bold · its name · ×units      ⤷ warning pills
+```
+
+| | |
+| --- | --- |
+| the pill | the racks menu's icon (`Grid3x3`), the code bold, the NAME beside it when it has one, ×units — rounded at both ends, side by side, wrapping |
+| the unplaced pile | a pill by its name, in the warning tone — a place, not an absence |
+| no recorded rack | a pill in words (*Rak tidak tercatat*), the warning tone and ⚠ — never a blank |
+| how | `RackStack` (`features/picking/`) — pills only, since the order's page stopped stacking its racks |
+| where | a rack listed beside a line it is taken for: the pick page's cards and AWB rows, the warehouse order's Barang. Every other screen naming a rack keeps [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) until the owner says |
+| pinned by | `Pages/Warehouse Order/Pick/Products` *A rack is a pill*, `Pages/Warehouse Order/Detail/Items` *A rack is a pill* |
+
+**What it builds on:** [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) — its one-line
+form, *the code bold, the name beside it*, drawn as a pill with the icon. Not a contradiction: that rule allowed the line.
+
+🔄 *(2026-12-01)* **On a phone, the code alone** — owner: *"di rack tidak pakai nama saat di mobile baik di rack dan detail"*.
+The name is left off the pill there (it stays the pill's title), on the pick page and the order's Barang alike — `RackStack`
+reads the phone breakpoint itself. On a phone this drops the name [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under)
+would show; the later word holds for the pills. Pinned by both pages' *Mobile* stories.
+
+🔄 *(2026-12-01)* **The two warning pills' words** — owner, asked what they meant: *"Belum Dirakkan = Diproses, Rak tidak
+tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
+**Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
+The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.
+
+---
+
+## ubah-tag-is-in-every-tagged-lists-row-menu
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-02): *"A"*, as recommended — asked *"is fully implement ? is all tag feature implement like that ?"*, told that only the custom-shipment lists tag from the row (⋯ → *Ubah Tag* → a popup, [custom-shipment-tags-are-edited-in-the-row-too](../../business/custom_shipments/context_decision.md#custom-shipment-tags-are-edited-in-the-row-too)) while orders, restocks and products tag on the detail page only, and offered: A every list that shows tags — Pesanan, the warehouse's order list, both restock lists and the product list — each popup on that list's own tag rules, the phone's bottom sheet, screenshots first; B orders and restocks only; C keep them as they are.
+
+**The verdict.** Every list that shows a row's tags gets **Ubah Tag** in the row's menu ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): tags are not crucial), opening a **popup** — a dialog as the menu's other edits open (the owner, 2026-12-02: *"edit tag use popup, not like tooltip"*), a bottom sheet on a phone — holding that domain's own Tag box, the one its detail page shows. The row's chips change in place.
+
+| list | its tags | the box it opens |
+| --- | --- | --- |
+| Pesanan (the selling team's orders) | order tags | `OrderTagsBox` |
+| the warehouse's order list (`pages/pick-queue`) | order tags | `OrderTagsBox` |
+| the selling team's restocks | restock tags | `RestockTagsBox` |
+| the warehouse's restocks | restock tags | `RestockTagsBox` |
+| the selling team's products | product tags | `ProductTagsBox` |
+| the warehouse's stock list (product tags on its rows) | product tags | `ProductTagsBox` — only where that box lets the warehouse write |
+
+⚠ *My spec — the build's defaults:* each popup follows its domain's own rules exactly as its detail page does (who may tag, a monitor reads only, system tags for Root and the Administrator, app tags locked); a row whose reader may not tag shows no *Ubah Tag*; *Kelola tag* stays on the detail page; the popup's title names the row (*Tag · <order / restock / product>*), *my example — the wording is yours*; on a list filtered by tag a row that no longer carries a picked tag leaves at the re-read. The custom-shipment lists' row-tag shell is shared, not copied. The owner sees screenshots (1440 + 390) before each ships.
+
+⛔ Not built — backlog #233 (the shared shell + the two order lists), #234 (the restock lists), #235 (the product lists).
+
+✅ **Built 2026-12-02 (#233, P1 — the shared shell and the two order lists).** The row-tag popup is ONE shell, `frontend/src/components/chrome/RowTagsPopup.tsx` (story *Components/Chrome/RowTagsPopup*), moved out of the custom-shipment lists' `CustomShipmentRowTags`, which draw it unchanged (every test id kept; *Pages/Inventory/CustomShipment/List/TagEdit* green unmodified): on a desktop a dialog the size and place of the menu's *Ubah Ongkir* — the title, ×, *Selesai*; Esc or the backdrop closes it; the focus goes back to the row's ⋯ — on a phone a bottom sheet; a click in it never reaches the row. Its props, for #234 and #235: `open`, `onOpenChange`, `title`, `phone`, `testIds` (`popup`, `close`, `done`), `returnFocus?` (default: the ⋯ of the table row it is mounted in) and `children` (the domain's Tag box, `compact`). **Pesanan** and **the warehouse's order list** offer *Ubah Tag* in the row's ⋯ — Pesanan after *Ubah Toko*, before the moves, on every stage tab (a cancelled order too); the warehouse's list after *Cetak Resi*, on every step; desktop and phone — to whoever may tag the order: the order pages' own gate, now one function (`mayTagOrder` / `useMayTagOrder` in `features/orders/tags/tagQueries.ts`: the acting team is one of the order's two sides, every role but a monitor; from the root team the order's selling team). It opens `OrderTagsBox` `compact` (no hint line, no *Kelola tag pesanan*) in the shell (`features/orders/tags/OrderRowTags.tsx`), titled *Tag · <the row's name>* (Pesanan: the marketplace reference or `#id`, as its menu's title; the warehouse's list: `#id`). A put-on or take-off sets the order's tags into every cached list page holding it, the order's page and its pick page, then the orders re-read as before — a tag-filtered list drops the row, its popup with it. The row's chips are unchanged. Test ids — **added:** `order-editTags-<id>` (Pesanan), `pick-queue-tags-<id>` (the warehouse's list), `order-list-tag-popup-<id>`, `order-list-tag-close-<id>`, `order-list-tag-done-<id>`; **removed:** none. Stories *Pages/Order/SellerOrderListPage/TagEdit* (10), *Pages/Warehouse/PickQueuePage/TagEdit* (6), *Components/Chrome/RowTagsPopup* (2); *PickQueuePage/RowActions*' menu lists name the new item. The restock lists (#234) and the product lists (#235) are not built yet.
+
+✅ **Built 2026-12-02 (#235, P3 — the product lists).** **The selling team's product list** (`pages/products`: the catalogue and its archive, the root team's pick of a team included) offers *Ubah Tag* in the row's ⋯ — with the menu's other edits: a live product after *Ubah Kunci*, before *Arsipkan*; an archived one after *Keluarkan dari Arsip*, before *Hapus* (the product page and the server tag either) — desktop and phone, to whoever may tag the product: the product page's own gate, now one function (`mayTagProduct` / `useMayTagProduct` in `features/products/tags/tagQueries.ts`: the product's writers — the selling Owner and Admin, Root, the Administrator — in the team that owns it, never a monitor; the team's CS reads only). It opens `ProductTagsBox` `compact` (no hint line, no *Kelola tag produk*) in the shared `RowTagsPopup` (`features/products/tags/ProductRowTags.tsx`), titled *Tag · <the product's code>* (the row menu's *Produk <code>*). A put-on or take-off sets the product's tags into every cached list page holding it, its page and the warehouses' stock lists, then the products re-read — a tag-filtered list drops the row, its popup with it. Row chips and cells unchanged; the row keeps no button. **The warehouse's stock list** (`features/inventory/WarehouseStockList`) gets **no** *Ubah Tag*: the gate is never true there — a warehouse (Owner, Admin, Staff) never owns a product nor writes one, and Root and the Administrator read it from the root team's Inventory, whose team does not own the product (they tag from *Produk*, picking the owning team); its ⋯ stays *Sesuaikan* · *Pindahkan*. Test ids — **added:** `edit-tags-<code>`, `product-list-tag-popup-<code>`, `product-list-tag-close-<code>`, `product-list-tag-done-<code>`; **removed:** none. Stories *Pages/Products/Products/TagEdit* (13), *Features/Inventory/WarehouseStockList/TagEdit* (4); *Products/Actions* and *Products/Archive* menu lists name the new item. The restock lists (#234) are not covered here.
+
+✅ **Built 2026-12-02 (#234, P2 — the restock lists).** **The selling team's restock list** (`pages/restock-selling`) and **the warehouse's** (Restok Masuk, `pages/restock-warehouse`) offer *Ubah Tag* in the row's ⋯ — desktop and phone, in every status (a cancelled or lost restock too) — to whoever may tag the restock: the restock pages' own gate, now one function (`mayTagRestock` / `useMayTagRestock` in `features/restock/tagQueries.ts`: every role on either side but a monitor; the detail pages' Tag box reads the same one through `useRestockTags`). Where: the selling list after *Ubah* / *Ubah Baris*, before *Catatan* and the moves; the warehouse's list first, before its door moves (*Tandai Tiba*, *Terima*, *Cetak*) — the row's one step button is unchanged and stays its only button. It opens `RestockTagsBox` `compact` (no hint line, no *Kelola tag* — rename and delete stay on the restock's page) in the shared shell through `features/restock/RestockRowTags.tsx`, titled *Tag · #<id>* (the menu's *Restok #<id>*); both lists mount it once at the page (`{id, open}`) and name the row's ⋯ for the focus to go back to. A put-on or take-off sets the restock's tags into every cached page of either list and the restock's own read (both detail pages), then the restock domain re-reads as before — a tag-filtered list drops the row, its popup with it. No table cell changed. Test ids — **added:** `restock-action-tags-<id>` (both lists' menus), `restock-list-tag-popup-<id>`, `restock-list-tag-close-<id>`, `restock-list-tag-done-<id>`; **removed:** none. Stories *Pages/Inventory/Restock/RestockSelling/TagEdit* (9), *Pages/Inventory/Restock/RestockWarehouse/TagEdit* (6); the two lists' *Actions* stories' menu lists name the new item. Also steadied: the custom-shipment story *Desktop — a dialog as Ubah Ongkir's…* — after the item's select the closing row menu could take the focus back into itself as Ubah Ongkir's dialog opened, so the dialog returned it to the vanished menu (`<body>`); the parcel's row-menu acts now give a focus left on the page back to the parcel's ⋯ (`features/customShipment/SellingCustomShipmentActions.tsx`, story *Pages/Inventory/CustomShipment/List/RowMenu* › *Desktop — Ubah Ongkir gives the focus back to the ⋯, again and again*).
+
+✅ *Settled in chat (2026-12-02)* — **the warehouse's stock list (`/inventory`) has no *Ubah Tag*.** Owner: *"A"*, as recommended — asked whether Root and the Administrator should tag a product from `/inventory` (acting from the root team as the product's owning team, as the order lists let them act for a seller): A no — they tag from *Produk* by picking the team; B yes. So the stock list's ⋯ stays *Sesuaikan* · *Pindahkan* for every role, as #235 built it.
+
+---
+
+## a-default-story-fills-the-canvas
+
+> Owner, in chat (2026-12-02), on the print page: *"kenapa story print label warehouse order defaultnya 1440"*, then
+> *"lepas kunci viewport"*.
+
+```
+before — Default pinned at Desktop 1440              now — no viewport of its own
+┌ Storybook's canvas ────────┐                        ┌ Storybook's canvas ────────┐
+│ ┌ a 1440 × 900 frame ──────┼───┐                    │ the page, as wide as the   │
+│ │ the page                 │   │ ← past the canvas  │ canvas                     │
+│ └──────────────────────────┼───┘                    │                            │
+└────────────────────────────┘                        └────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| Default | **no `globals.viewport`** — the page fills the canvas Storybook gives it, as every other page's Default already did |
+| the test run | a story with no viewport of its own is drawn at **1200 × 900** (Storybook's Vitest addon) — a desktop, so a Default that checks the desktop's arrangement needs no pin |
+| a pin is for a story ABOUT a width | *Mobile* at a phone's ([every-page-has-a-mobile-story](#every-page-has-a-mobile-story)); a check that needs more room than 1200 (the order page's *Side column*, at 1600); a fit beside the open sidebar at 1440 |
+| applied | the print page (2026-12-02) — the one `Pages/*` Default that was pinned, at 1440, for no recorded reason. Its behaviour stories, rewritten the same day for the preview ([the-print-page-previews-each-label](warehouse_order_list_decision.md#the-print-page-previews-each-label)), carry no pin either |
+| pinned by | `Pages/Warehouse Order/Print Labels` *Default* — no viewport, its play() unchanged |
+
+---
+
+## the-courier-label-is-resi
+
+> Owner, in chat: on the restock form (2026-11-02), *Foto label* → *Foto resi*
+> ([the-label-photo-is-foto-resi](restock_decision.md#the-label-photo-is-foto-resi)); again on the print page
+> (2026-12-02), *"sama label itu resi, orang tidak akan paham kata label"*.
+
+```
+the courier's printed label            a product's sticker (Cetak Label)
+  Label            →  Resi               Cetak Label         stays
+  Tanpa label      →  Tanpa resi         Label · Restok #12  stays
+  Cetak ulang label → Cetak ulang resi   Ganti label (retur) stays
+  Pindai Label     →  Pindai Resi
+```
+
+| | |
+| --- | --- |
+| the word | in Indonesian the courier's printed label — the file a seller attaches, the sheet the warehouse prints and sticks on a parcel — is ***resi***: the word the people here say (*cetak resi*); *label* is a word they would stop at |
+| not it | a product's sticker — Cetak Label, a product code's reprint, a return's relabel — is a *label* and stays one |
+| English | keeps *label* — its natural word |
+| changed (id.json) | the print page (`printReceipts.*`); the print toasts (`orders.label.*`); *Cetak ulang resi* and its hints (`orders.reprintLabel.*`); the seller's Edit Resi (`orders.editReceipt.*`); the warehouse list's *Pindai Resi*, its handover and find-a-parcel hints (`warehouseOrders.*`); the return's receive (`picking.receive.*`); the order form's resi file checks (`orderForm.resi.scan.*`); the restock form and sign-off's resi hints; the transfer's ship message |
+| what it leaves | the records that quote the old words — *Cetak ulang label* in [the-reprint-label-prototype-is-accepted](warehouse_order_list_decision.md#the-reprint-label-prototype-is-accepted), *Pindai Label* in [scan-label-opens-the-pick-page](warehouse_order_list_decision.md#scan-label-opens-the-pick-page) — each carries a 🔄; a screen added later says *resi* from the start |
+
+---
+
+## a-dialog-opens-in-the-middle
+
+> Owner, in chat (2026-12-02), on the print page's Konfirmasi Pesanan: *"sama orientasi modalnya di tengah, untuk semua,
+> kalau tidak terlalu banyak atau tidak bisa setting defaultnya, halaman ini saja dulu"*.
+
+```
+before — Chakra's default, near the top          now — the middle
+┌ screen ──────────────────────┐                 ┌ screen ──────────────────────┐
+│     ┌ dialog ──────────┐     │                 │                              │
+│     └──────────────────┘     │                 │     ┌ dialog ──────────┐     │
+│                              │                 │     └──────────────────┘     │
+│                              │                 │                              │
+└──────────────────────────────┘                 └──────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the rule | every Chakra `Dialog` opens centred, up and down as well as across |
+| where | ONE line in `theme.ts` — the dialog recipe's `defaultVariants: { placement: "center" }` — so it reaches every dialog at once. It could be a default, so it is: the owner's fallback (this page alone) was not needed |
+| not it | a `Drawer` — a phone's bottom sheet — is its own recipe and keeps its edge; a dialog that names `placement` itself keeps it (every one that did named `center`) |
+| pinned by | `Components/Feedback/ConfirmDialog` *Opens in the Middle* — its middle within a few px of the screen's |
+
+---
+
+## an-icons-words-are-chakras-tooltip
+
+> Owner, in chat (2026-12-02), on the print page's AWB row: *"tooltip icon pakai chakra"*.
+
+```
+before — the browser's title, after a second       now — Chakra's tooltip
+  🖨                                                   🖨
+   └ ▭ Reprint label (the OS's grey box)               ╭───────────────────────────────╮
+                                                       │ Cetak ulang resi — Penjual …  │
+                                                       ╰───────────────────────────────╯
+```
+
+| | |
+| --- | --- |
+| the rule | an icon whose words show on hover shows them in **Chakra's tooltip** — `IconHint` (`components/feedback/`) — never the browser's own `title` box (a second's wait, the browser's look, no style) |
+| the name | the icon keeps its `aria-label` — the tooltip is for the eye, the name for a screen reader |
+| applied | the print page's AWB row — the label's icon, the reprint's, the printed check (on the preview too) |
+| not yet | an icon elsewhere that still says its words with `title` moves to `IconHint` when its screen is next worked on |
+| pinned by | `Components/Feedback/IconHint` *Shows on Hover* — no `title`, the words in the tooltip |
+
+## a-page-button-is-the-default-size
+
+> Owner, in chat (2026-12-02): *"kenapa button di warehouse order list kecil semua? padahal di halaman lain normal"*; to the
+> recommendation, *"yaps, halaman ini saja dulu, beberapa hal nanti akan kurombak"*.
+
+```
+before — every button xs (32px, 12px type)            now — the theme's size (36px, 14px type)
+[Pindai Resi] [Pindai Serah Terima] [Terima Retur]     [ Pindai Resi ] [ Pindai Serah Terima ] [ Terima Retur ]
+3 dipilih [Ubah Langkah] [Daftar Ambil] [Cetak Resi]   3 dipilih [ Ubah Langkah ] [ Daftar Ambil ] [ Cetak Resi ] …
+row  … ⋯                                               row  … ⋯   ← a row's action stays xs
+```
+
+| | |
+| --- | --- |
+| the rule | a page's buttons — its header's actions, a bulk bar's, an empty list's *Hapus filter* — carry **no size**: the theme's default (`button: { defaultVariants: { size: "sm" } }`, 36px, 14px type) |
+| `xs` | a table row's own action alone — the ⋯ — as CLAUDE.md has it: an explicit size is an override, and rare |
+| why | the warehouse order list set `xs` on all ten of its buttons since it was first built (2026-11-09) — never asked for; a bar of six read as small beside every page drawn at the default |
+| applied | the warehouse order list (`pages/pick-queue`) — the header's three, the bulk bar's six, the empty list's one |
+| not yet | the headers of Produk, Toko, a product's page, Akun Keuangan and others still say `xs` — **this page only for now** (owner); the others when their screens are reworked |
+
+## a-desktop-header-shows-three-actions
+
+> Owner, in chat (2026-12-02), on the warehouse order list: *"desktop action di atas maksimal 3, jika lebih buat ellipsis
+> untuk buka action lainnya, kalau lebih dari 3 yang ditampilkan adalah 2 yang penting, sisanya di ellipsis"*.
+
+```
+three or fewer — every one a button
+Pesanan [Gudang Pusat]                          [Pindai Resi] [⤓ Ekspor Semua]
+
+four or more — the two important ones, then ⋯
+Pesanan [Gudang Pusat]          [Pindai Resi] [Pindai Serah Kurir] [⋯]
+                                                                   ├ ⤓ Ekspor Semua
+                                                                   └ ↩ Terima Retur
+```
+
+| | |
+| --- | --- |
+| the rule | a desktop header holds **three** actions at most. Past three, **two** stay labelled buttons and the rest are lines of one `⋯`, each its icon and its name — two buttons and the ⋯ fill the same three places; never three and a menu of one |
+| which two | the two the page marks `important` — a page decision, named in that page's record; with none marked, the first two |
+| order | the kept two in the page's reading order, the ⋯ last; its lines in the same order |
+| the component | `HeaderActions` (`components/chrome/`) — ONE list for both shells: the desktop's buttons, and on a phone `CompactActions` (icons, past two the ⋯ — [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon)). An action's `important` is the desktop's, its `pinned` the phone's; a line of the ⋯ keeps its button's test id |
+| a running action | `loading` — the button spins with its label (an export's progress); an icon or a line of the ⋯ is off meanwhile |
+| applied | the warehouse order list — four for its writers: Pindai Resi and Pindai Serah Kurir stay, Ekspor and Terima Retur behind ⋯ ([the-two-scans-stay-on-the-desktop-header](warehouse_order_list_decision.md#the-two-scans-stay-on-the-desktop-header)); a monitor has two, both buttons |
+| not yet | other headers with more than three on a desktop — a product's page has four (Pesanan Baru, Restock, Ubah, Arsipkan) — move to `HeaderActions` when their screens are next worked on, each page naming its two |
+| pinned by | `Components/Chrome/HeaderActions` — *Three Are Buttons*, *Past Three Two Important Stay*, *None Marked Keeps the First Two*, *A Left Out Action Does Not Count*, *A Running Action Spins*; the list's *Header* story |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon)
+says of *a desktop*: *"unchanged — the labelled buttons"*. Still true up to three; past three this section holds. That
+section is append-only and keeps its words. Stale sites, each brought in line: `CompactActions`' description (*the desktop
+keeps its labelled buttons*, unbounded), and the warehouse list's [export-is-a-header-action](warehouse_order_list_decision.md#export-is-a-header-action)
+(*first, grey* — a line of the ⋯ now, for a writer).
+
+```mermaid
+flowchart LR
+  P["a-phone-header-action-is-an-icon — a desktop unchanged, every button"] -->|narrowed by| D["a-desktop-header-shows-three-actions — three at most, past three two and a ⋯"]
+  D --> C1["CompactActions description"]
+  D --> C2["export-is-a-header-action — Ekspor first"]
+  D --> C3["a product's page — four, not yet"]
+```
+
+## a-marketplace-and-a-courier-carry-their-logo
+
+> Owner, in chat (2026-12-02): *"kita apa sudah punya gambar marketplace dan jasa kirim?"*, then *"coba kamu carikan yang
+> pas"*; on the proposals (2026-12-03): *"jnt pakai logo tulisan jnt, yang tulisan ncs warna biru, lainnya oke dan bisa
+> diterapkan"*; then, of the dev data's couriers, *"belum semua punya logo"*; then, of the AWB column, *"warna di awb
+> tidak seusai, karena gambar sebelumnya memang tidak ada"* (2026-12-03).
+
+```
+a badge                                  a filter chip — the warehouse list's panel, Discover's store type
+[■ Shopee]  [JNE JNE]  [J&T J&T]         (Semua) (■ Shopee) (■ Tokopedia) (JNE JNE) …
+ ^ square    ^ wordmark                   ^ All carries none
+```
+
+| | |
+| --- | --- |
+| the rule | a marketplace and a courier carry their **logo before their name**, wherever a badge or a filter chip shows them. The logo never replaces the name: the name is what is read, and what a test finds |
+| square, 16 × 16 | an app icon or a symbol — Shopee, Tokopedia, Lazada, TikTok, Blibli, Bukalapak; SiCepat, SPX Express, AnterAja, Pos Indonesia, GoSend (Gojek's symbol), Ninja Xpress, Lion Parcel, ID Express, SAP Express, Wahana |
+| wide, 32 × 12 | a brand that IS a wordmark — JNE, J&T Cargo, TIKI, GrabExpress (the Grab letters), LEX; J&T and NCS by the owner's pick (J&T's red wordmark over its mascot app icon, NCS's blue letters over its app icon, cropped to the letters) |
+| every seeded courier | every code the shipment service seeds has a logo — `jne`, `jnt`, `sicepat` (00001); `spx`, `grabexpress`, `jntcargo`, `idexpress`, `lex`, `anteraja`, `gosend`, `pos` (00002). The first pass mapped the owner's list and missed five of these — what the dev data showed (*"belum semua punya logo"*); the BrandLogo story now lists every seeded code, so a new seed without a logo shows as a gap there |
+| a courier's badge | **gray** — the theme's subtle badge, its logo the courier's only colour. The per-courier colours (JNE blue, SiCepat orange, Pos yellow, …) were a stand-in for a picture and disagreed with it once the logo came — SiCepat's badge orange around a red logo; the five added couriers had none at all. Gone, with `courierColor` |
+| a marketplace's badge | keeps its brand colour (`marketplace.<name>` in theme.ts) — those tones were drawn from the same brands, so the badge and the logo agree |
+| dark mode | each logo sits on a small white plate — the dark-blue wordmarks (JNE, Pos, NCS, TIKI) vanish on a dark badge otherwise |
+| no logo | Other or an unrecognised marketplace, a courier code with no file, a **deleted** courier (struck through — a logo would make it look live), an unknown id (`#id`), and the All chip: the name alone |
+| the component | `BrandLogo` (`components/badges/`) — a map by marketplace and one by courier **code** (the stable key a shipment stores). Drawn by `MarketplaceBadge`, `ShipmentChannelBadge` (so `OrderCourierBadge` and `ShipmentChannelSelect` too), `ShippingBadge`, and a `FilterChips` option's `leading` |
+| drawn as | a decorative background on a span, `aria-hidden` — never an `<img>`: not read aloud, and never caught by a test reaching for a row's picture (a product photo, a resi preview) |
+| the files | `frontend/src/assets/brands/` — trimmed PNGs (64 px square, or 48 px tall) and clean SVGs; each one's source and licence in its `CREDITS.md`. Every logo is its owner's trademark, shown only to say which marketplace or courier a row is |
+| applied | every marketplace and courier badge, and every picker drawing one (`MarketplaceSelect`, `ShopSelect`, `ShipmentChannelSelect`); the warehouse order list's Filter panel (Marketplace, Jasa kirim); Discover's store-type chips; the couriers' own list (Jasa Kirim) before each name, a deleted one without |
+| not yet | a marketplace or courier written as plain text — an import dialog's sentence, a shop's tinted chip in `AccountLinks` — stays text |
+| pinned by | `Components/Badges/BrandLogo` — *Every Marketplace*, *Every Courier*, *A New Courier Draws Nothing*; `MarketplaceBadge`'s *Every Marketplace*; `ShipmentChannelBadge`'s *Every Case*; the warehouse list's Filters story |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): CLAUDE.md says *"lucide is the only icon source"*. A
+brand's logo is not an icon — it is the brand's own picture, and lucide draws none. lucide stays the only ICON source;
+CLAUDE.md now says so in one clause.
+
+**What it reverses** (HARD RULE 11): a courier's standard colour — `the-courier-has-one-colour` (#126), a rule
+recorded only in code, never in a doc: `ShippingBadge`'s `COURIER_COLORS` and every description that leaned on it.
+Stale sites, each brought in line: `ShippingBadge` (the map and `courierColor` removed), `ShipmentChannelBadge`,
+`ShippingSelect` and `ShipmentChannelSelect`'s descriptions, `OrderCourierBadge`'s comment, two story comments, and
+CLAUDE.md's *categorical colour: a courier, a team type, …* (a courier taken out of that list).
+
+```mermaid
+flowchart LR
+  F["assets/brands — the files and CREDITS.md"] --> B["BrandLogo — by marketplace, by courier code"]
+  B --> M["MarketplaceBadge"]
+  B --> S["ShipmentChannelBadge"]
+  B --> SH["ShippingBadge"]
+  B --> C["a FilterChips option's leading"]
+  M --> MS["MarketplaceSelect, ShopSelect, every list"]
+  S --> O["OrderCourierBadge, ShipmentChannelSelect"]
+  C --> P["the warehouse list's Filter panel, Discover's store type"]
+  L["CLAUDE.md — lucide is the only icon source"] -.->|narrowed: a logo is not an icon| B
+  K["the-courier-has-one-colour — a hue per courier, in code only"] -.->|reversed: the badge is gray| S
+```
+
+## a-filter-panels-buttons-sit-on-the-right
+
+> Owner, in chat (2026-12-03), on the warehouse order list's Filter panel: *"filter panel resetnya di kanan, kirinya
+> terapkan"*; once Terapkan had gone to the left edge, *"panel filter terapkan dan reset di kanan"*; and once both were
+> on the right, Terapkan first, *"terapkan di kanannya reset"*.
+
+```
+before                                    now
+│ Reset                  [Terapkan] │     │                 Reset [Terapkan] │
+```
+
+| | |
+| --- | --- |
+| the rule | a filter panel's foot has **both buttons on the right** — **Reset**, a gray ghost, then **Terapkan at the end**, the brand fill — and nothing on the left |
+| the tries | three messages the same day: the first was read as Terapkan at the left edge and Reset at the right; the second put both on the right, Terapkan first; the third put Terapkan to Reset's right. The name records what held through all three: both on the right |
+| the component | `FilterMore`'s foot (`components/chrome/FilterBar.tsx`), so every panel that applies on Terapkan has it |
+| applied | the warehouse order list's Filter panel — the only one so far |
+| pinned by | `Components/Chrome/FilterBar` — *Lesser Filters Fold Behind One Button*; the warehouse list's *Desktop — the active filters are a line of chips* |
+
+## active-filters-are-a-line-of-chips-under-the-strip
+
+> Owner, in chat (2026-12-03), on the warehouse order list: *"ada petunjuk filter apa saja yang aktif, ditaruh mana?
+> desain reset all sekarang pun kurang, cuma muncul kalau ada filter dan teks merah saja"*; on the first line: *"filter
+> aktif terlalu besar, filternya cuma yang masuk ke panel filter saja, reset semua jangan di filter aktif"*; on the
+> smaller chips: *"terlalu mepet"*; then *"reset semua jadi reset saja tapi muncul dari awal dan disable kalau tidak ada
+> filter apapun"*.
+
+```
+before — the panel's filters say a NUMBER, and the reset is a red word
+[⌕ Cari …] [📅 7 hari terakhir ⌄] [Semua tim ⌄] [⚙ Filter 3]  Hapus filter
+
+now — Reset always in the strip, and a small line under it names what the panel holds
+[⌕ Cari …] [📅 7 hari terakhir ⌄] [Semua tim ⌄] [⚙ Filter 3] [↺ Reset]
+
+nothing narrowing — Reset is there, off, and there is no line
+[⌕ Cari …] [📅 Semua tanggal ⌄] [Semua tim ⌄] [⚙ Filter] [↺ Reset]   (disabled)
+Filter aktif  (■ Marketplace: Shopee ×) (JNE Jasa kirim: JNE ×) (Cetak ulang: Perlu cetak ulang ×)
+```
+
+| | |
+| --- | --- |
+| where | a line **under the filter strip**, the strip's last row at the full width — the place the eye goes from the controls to the list. Not inside the panel (closed most of the time) and not on the Filter button (a number says how many, never which) |
+| what it names | **only the Filter panel's filters**, in the panel's order — marketplace and courier with their logo ([a-marketplace-and-a-courier-carry-their-logo](#a-marketplace-and-a-courier-carry-their-logo)), **each tag a chip of its own**, Cetak ulang. Not the search, the date or the team: their own controls in the strip already show what they hold |
+| a chip | **small but not tight** — Chakra's `md` tag, 24px tall, 12px text; 10px inside its round start, 6px between the logo, the words and the ×, 8px between chips. *group: value* — the group muted, the value in the main tone; pale rose with a rose border, as a picked chip in the panel ([a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone)); its **×** sets that one filter back to all **at once**, as a select's own × does ([every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x)) |
+| the label | *Filter aktif* before the chips, in 12px muted text |
+| Reset | named **Reset**, not Reset Semua. **In the strip, right after the Filter button** — never in the line. An **outlined red button with its icon** (↺), never a bare red word; every filter back to all at once, the search, the date and the team too. **There from the start**: disabled while nothing narrows the list, on once anything does — a search alone included, with no line under it then — so the strip never shifts when the first filter is set. It keeps the test id the strip's Clear had (`<bar>-clear`) |
+| when | the line is there only while the panel narrows something — an empty "Filter aktif" line would take a row from the list all day. It fades in when it comes |
+| a phone | the same line under the search and the Filter button, one row that scrolls sideways (a phone's height is the list's); Reset stays at the sheet's foot, the same outlined red button, there and disabled as on a desktop |
+| the component | `FilterBar`'s `applied` — the panel's filters as `{ id, group, label, leading?, onRemove }`; given (even empty), the strip's red Clear becomes Reset. Test ids: `<bar>-applied`, a chip `<bar>-applied-<id>`, its × `<bar>-applied-<id>-remove` |
+| applied | the warehouse order list |
+| not yet | every other list keeps the red *Hapus filter* ([clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold)) until its screen is next worked on — it passes `applied` and the line comes with it |
+| pinned by | `Components/Chrome/FilterBar` — *The Active Filters Are A Line*; the warehouse list's *Desktop — the active filters are a line of chips* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold)
+says the Clear is *"`colorPalette="error"`, bold, still a ghost button"* on every list. On a list with the line it is
+Reset — still red and in the same place in the strip, now outlined and with its icon; the red ghost word stays on
+the lists not yet reworked. [every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x)'s *"Hapus Filter
+stays"* holds — as Reset on such a list. [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) has *Hapus Filter*
+fade in as it appears; Reset does not appear — it is there from the start and only turns on. The three sections are
+append-only and keep their words; their index rows carry a 🔄. Stale sites, each brought in line: `FilterBar`'s
+description and its rule-3 comment (*"CLEAR EXISTS ONLY WHILE FILTERING"* — kept for the lists without the line),
+CLAUDE.md's `chrome/` row.
+
+```mermaid
+flowchart LR
+  R["clear-filters-is-red-and-bold — a red ghost word, every list"] -->|narrowed by| A["active-filters-are-a-line-of-chips-under-the-strip — Reset, outlined, always there, off until a filter"]
+  F["a-filter-answers-as-it-changes — Hapus Filter fades in"] -->|narrowed: Reset never appears, it turns on| A
+  X["every-filter-clears-from-its-own-x — Hapus Filter stays"] -->|held, renamed| A
+  A --> W["the warehouse order list — applied"]
+  A --> N["every other list — not yet"]
+```
+
+## the-warehouse-menu-parts-things-from-work
+
+> Owner, in chat (2026-12-04), on where a warehouse's returns belong: *"inventaris, barang masuk, barang keluar / transfer
+> jadi dibagis 2, transfer stok dan terima transfer"*, *"bahasa inggrisnya inbound, outbound"* — built as three groups
+> inside Operasional, then withdrawn: *"nda jadi, kembalikan"*. Then: *"nama groupnya kan operasional, kayanya lebih tepat
+> inventaris baru ada produk, batch, rak, stok keluar kaya order, transfer, dst, dan masuk kaya restok, return, found,
+> dst, coba kasih gambaran"*; *"atau kata operasional itu yang merujuk pada kegiatan, bukan produk, rak dan batch"*; on the
+> drawing: *"yaps, gudang saja dulu, tapi restok juga diluar kaya pesanan, transfer yang masuk masuk barang masuk, namanya
+> Kiriman Transfer atau semacam itu"*.
+
+```
+before — one Inventaris group of eight, inside Operasional
+OPERASIONAL
+  Produk
+  Pesanan
+  Inventaris ▸  Restok · Transfer Stok · Kirim Paket · Retur · Rak · Batch · Stok Opname · Stok Ditemukan
+
+now — the things, then the work
+INVENTARIS
+  Produk
+  Rak
+  Batch
+OPERASIONAL
+  Pesanan
+  Restok
+  Barang Masuk  ▸  Retur · Kiriman Transfer · Stok Ditemukan
+  Barang Keluar ▸  Transfer Stok · Kirim Paket
+  Stok Opname
+```
+
+| | |
+| --- | --- |
+| the rule | *Operasional* is what is DONE — an activity. The things it acts on, what is in the building, are **Inventaris**: a section of their own, before it |
+| Inventaris | Produk, Rak, Batch — lines, no group |
+| Operasional | **Pesanan** and **Restok** are lines of their own — the crew's day, opened again and again; in a group, coming back from another group would be two clicks, one group being open at a time. **Barang Masuk ▸** and **Barang Keluar ▸** are groups. **Stok Opname** is a line — a count corrects the stock both ways, so it is neither in nor out |
+| Barang Masuk | Retur · Kiriman Transfer · Stok Ditemukan — Stok Ditemukan for whoever may see it (`canReportFound`), its count on the group's line while the group is shut |
+| Barang Keluar | Transfer Stok · Kirim Paket — what leaves that is not an order |
+| English | Inventory · Operations · Inbound · Outbound · Stock Transfer · Incoming Transfer |
+| who | a **warehouse** team only (*"gudang saja dulu"*). A selling team keeps its menu — Produk ▸, Inventaris ▸ Restok · Transfer · Kirim Paket, Pemasok ▸, Toko, Pesanan ▸ |
+| the phone | the More sheet still draws no section headings ([the-sidebar-is-in-sections](#the-sidebar-is-in-sections)); Barang Masuk and Barang Keluar are its open sections, and its search names a line's section — *Batch · Inventaris*. The bottom bar keeps Beranda · Pesanan · Restok |
+| routes | unchanged — only the menu moved, except Kiriman Transfer's ([a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)) |
+| where | `menuSectionsFor` in `nav.ts` — `nav.sectionInventory`, `warehouseInbound`, `WAREHOUSE_OUTBOUND` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Warehouse: things, then work*; `…/Sidebar/Counts` — *Found stock waiting*; `Layouts/Mobile/MenuSheet`; `nav.test.ts` — *a warehouse's menu* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed):
+[the-sidebar-is-in-sections](#the-sidebar-is-in-sections) says *"Operasional, Keuangan, Tim"* and, for a warehouse,
+*"Inventaris moves up into Operasional, beside Pesanan"* — a warehouse now has an Inventaris SECTION before
+Operasional and no Inventaris group. The section is append-only and keeps its words; its index row carries a 🔄.
+
+Two **business** decisions name the old group. They are the owner's, not this chat's to edit, so they stay as written
+and the conflict is recorded here:
+
+| decision | says | for a warehouse now |
+| --- | --- | --- |
+| [custom-shipments-sit-in-inventories-after-transfer](../../business/custom_shipments/context_decision.md#custom-shipments-sit-in-inventories-after-transfer) | *"in Inventories, right after Transfer, on both sides"* | in **Barang Keluar**, still right after Transfer Stok; the selling side unchanged |
+| [found-stock-sits-after-stock-opname-with-its-count](../../business/inventory/opname_decision.md#found-stock-sits-after-stock-opname-with-its-count) | *"Inventories ▸ Found Stock, right after Stock Opname"* | the last of **Barang Masuk**, after Kiriman Transfer; Stok Opname is a line of Operasional. Its count and who sees it unchanged |
+
+Stale sites, each brought in line: `nav.ts`'s comments, the Sidebar stories (*Warehouse Team*'s comment, Menu — *Inventories
+in operations* replaced by *Warehouse: things, then work* — and Counts), the MenuSheet stories, `nav.test.ts`.
+
+```mermaid
+flowchart LR
+  S["the-sidebar-is-in-sections — Inventaris inside Operasional"] -->|narrowed| W["the-warehouse-menu-parts-things-from-work"]
+  C["custom-shipments-sit-in-inventories-after-transfer — business"] -->|"warehouse: Barang Keluar, after Transfer Stok"| W
+  F["found-stock-sits-after-stock-opname-with-its-count — business"] -->|"now the last of Barang Masuk"| W
+  W --> T["a-warehouses-incoming-transfers-are-their-own-line"]
+```
+
+## a-warehouses-incoming-transfers-are-their-own-line
+
+> Owner, in chat (2026-12-04), on a drawing that kept ONE Transfer line in Barang Keluar with the page's switch:
+> *"transfer yang masuk masuk barang masuk, namanya Kiriman Transfer atau semacam itu"*.
+
+```
+before — one line, the page switches the side
+Inventaris ▸ Transfer Stok   →   [ Keluar | Masuk ]   ← a segment on the page
+
+now — two lines, the path is the side
+Barang Keluar ▸ Transfer Stok      /inventories/transfer            Process, then Ship
+Barang Masuk  ▸ Kiriman Transfer   /inventories/transfer/incoming   Sign, then Accept
+```
+
+| | |
+| --- | --- |
+| the two lines | **Transfer Stok** — the transfers leaving this warehouse, at `/inventories/transfer`; **Kiriman Transfer** — those coming to it, at `/inventories/transfer/incoming`. One page (`WarehouseTransferWarehousePage`), its `direction` set by the route |
+| the switch | gone — the Keluar/Masuk segment (`transfer-direction*`) and the URL's `direction` are removed; the status tab, the search and the filters stay in the URL |
+| an old link | `/inventories/transfer?direction=incoming` lands on Kiriman Transfer, its other filters kept |
+| the phone | the page's own title names its line — *Transfer Stok* or *Kiriman Transfer* |
+| lit | Kiriman Transfer on its list and on every accept page (`/inventories/transfer/*/accept` — a claimed route may hold a `*` for one segment); a transfer's own page lights Transfer Stok whichever side it is — its URL does not say |
+| back | a transfer's page goes back to its line — Kiriman Transfer for one coming here |
+| the selling team | unchanged — one *Transfer* line, its own list |
+| English | Stock Transfer · Incoming Transfer |
+| pinned by | `Pages/Inventory/WarehouseTransfer/TransferWarehouse` — *Mobile*; `…/Rows` — *Incoming*, *Accept opens the count*; `…/Filters` — *Filters live in the URL*; `…/Phone` — *Incoming*; `nav.test.ts` |
+
+The business rule holds: the two directions are two jobs, two views
+([the-team-opens-the-sender-ships-the-receiver-accepts](../../business/inventory/warehouse_transfer_decision.md#the-team-opens-the-sender-ships-the-receiver-accepts))
+— they are now two menu lines rather than a switch on one page.
+
+```mermaid
+flowchart LR
+  K["Barang Keluar ▸ Transfer Stok"] --> O["/inventories/transfer — outgoing"]
+  M["Barang Masuk ▸ Kiriman Transfer"] --> I["/inventories/transfer/incoming — incoming"]
+  L["an old link with direction=incoming"] --> I
+  O --> D["a transfer's page"]
+  I --> D
+  D -->|"back, leaving here"| O
+  D -->|"back, coming here"| I
+  I --> A["the accept page — lights Kiriman Transfer"]
+```
+
+## the-warehouse-menu-is-three-groups
+
+> Owner, in chat (2026-12-04), on [the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work)
+> as built: *"kepanjangan inventaris jadi menu, lalu isinya jadi sub menu / pesanan masuk barang keluar, restok masuk
+> barang masuk"*; then *"bacth di atas rak"*.
+
+```
+before — a section of things, two lines and two groups of work (the same day)
+INVENTARIS    Produk · Rak · Batch
+OPERASIONAL   Pesanan · Restok · Barang Masuk ▸ · Barang Keluar ▸ · Stok Opname
+
+now — three groups and the count
+OPERASIONAL
+  Inventaris    ▸  Produk · Batch · Rak
+  Barang Masuk  ▸  Restok · Retur · Kiriman Transfer · Stok Ditemukan
+  Barang Keluar ▸  Pesanan · Transfer Stok · Kirim Paket
+  Stok Opname
+```
+
+| | |
+| --- | --- |
+| the rule | the menu must not be long ([the-sidebar-stays-short](#the-sidebar-stays-short)) — a warehouse's operations are three groups: its things, what arrives, what leaves |
+| Inventaris ▸ | Produk · **Batch · Rak** — Batch above Rak (owner) |
+| Barang Masuk ▸ | **Restok** first, then Retur · Kiriman Transfer · Stok Ditemukan (Stok Ditemukan for whoever may see it, its count on the group's line while shut) |
+| Barang Keluar ▸ | **Pesanan** first, then Transfer Stok · Kirim Paket |
+| Stok Opname | still a line of its own — a count corrects the stock both ways, so it is neither in nor out |
+| sections | a warehouse is back to Operasional · Keuangan · Tim; the Inventaris SECTION is gone (`nav.sectionInventory` removed) |
+| opening | the group holding the screen you are on opens itself, one group at a time — standing on Pesanan, Barang Keluar is open |
+| the phone | the bottom bar keeps Beranda · Pesanan · Restok, read from inside their groups; the More sheet draws the three groups as its open sections, Stok Opname as a line |
+| English | Inventories · Inbound · Outbound — the group key is the selling team's `nav.inventories` |
+| who | a warehouse team only; the selling team unchanged |
+| routes | unchanged |
+| where | `menuSectionsFor` in `nav.ts` — `WAREHOUSE_INVENTORIES`, `warehouseInbound`, `WAREHOUSE_OUTBOUND` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Warehouse: three groups*; `…/Sidebar/Counts` — *Found stock waiting*; `Layouts/Mobile/MenuSheet`; `nav.test.ts` — *a warehouse's menu* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed):
+[the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work) — its Inventaris SECTION is now a
+group inside Operasional, and Pesanan and Restok are no longer lines of their own: Pesanan leads Barang Keluar, Restok
+leads Barang Masuk. The order inside Inventaris is Produk · Batch · Rak. Its section is append-only and keeps its
+words; its index row carries a 🔄, and so does [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s. The two
+business decisions it recorded still hold as it recorded them — Kirim Paket right after Transfer Stok, now third in
+Barang Keluar; Stok Ditemukan the last of Barang Masuk. Stale sites, each brought in line: `nav.ts`'s comments, the
+Sidebar stories (*Warehouse: things, then work* replaced by *Warehouse: three groups*), the MenuSheet and Counts
+stories, `nav.test.ts`.
+
+```mermaid
+flowchart LR
+  P["the-warehouse-menu-parts-things-from-work — Inventaris section, Pesanan and Restok lines"] -->|narrowed| G["the-warehouse-menu-is-three-groups"]
+  G --> I["Inventaris — Produk, Batch, Rak"]
+  G --> M["Barang Masuk — Restok first"]
+  G --> K["Barang Keluar — Pesanan first"]
+  G --> O["Stok Opname — a line"]
+```
+
+## a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk
+
+> Owner, in chat (2026-12-04), on the menu of [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups):
+> *"transfer jadi transfer masuk dan transfer keluar"*.
+
+```
+before                                     now
+Barang Masuk  ▸ … Kiriman Transfer         Barang Masuk  ▸ … Transfer Masuk
+Barang Keluar ▸ … Transfer Stok            Barang Keluar ▸ … Transfer Keluar
+```
+
+| | |
+| --- | --- |
+| the names | **Transfer Keluar** — the transfers leaving this warehouse; **Transfer Masuk** — those coming to it. Each names its direction, as its group does |
+| English | Outgoing Transfer · Incoming Transfer |
+| where they show | the two menu lines (`nav.transferOut`, `nav.transferIn`) and the page's own title on a phone |
+| unchanged | the lines, their paths and their lighting ([a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)); a selling team's one line keeps *Transfer Stok* (`nav.warehouseTransfer`) |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*; `Layouts/Mobile/MenuSheet`; `Pages/Inventory/WarehouseTransfer/TransferWarehouse` — *Mobile*, `…/Phone` — *Incoming*, *In Indonesian* |
+
+**What it narrows** (HARD RULE 11): [a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)
+and [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) name the lines *Transfer Stok* and
+*Kiriman Transfer*. Their sections are append-only and keep their words; their index rows carry a 🔄. Stale sites,
+each brought in line: the comments in `nav.ts`, `router.tsx`, the transfer page, its detail page and its story kit;
+`nav.test.ts`.
+
+```mermaid
+flowchart LR
+  O["a-warehouses-incoming-transfers-are-their-own-line — Transfer Stok, Kiriman Transfer"] -->|renamed| N["a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk"]
+  N --> K["Barang Keluar — Transfer Keluar"]
+  N --> M["Barang Masuk — Transfer Masuk"]
+```
+
+## opname-and-found-stock-are-adjustment-and-audit
+
+> Owner, in chat (2026-12-04): *"aku ganti, opname dan stok hilang jadi menu penyesuaian & audit"*. There is no
+> *Stok Hilang* screen; read as **Stok Ditemukan**, the one other stock-correction screen in the menu — said back to
+> the owner in the same reply, to be corrected if wrong.
+
+```
+before                                           now
+Barang Masuk  ▸ Restok · Retur ·                 Barang Masuk  ▸ Restok · Retur · Transfer Masuk
+                Transfer Masuk · Stok Ditemukan
+Barang Keluar ▸ …                                Barang Keluar ▸ …
+Stok Opname   (a line)                           Penyesuaian & Audit ▸ Stok Opname · Stok Ditemukan
+```
+
+| | |
+| --- | --- |
+| the group | **Penyesuaian & Audit** — the count and what it finds: Stok Opname, then Stok Ditemukan. The last group of Operasional |
+| English | Adjustment & Audit |
+| Stok Ditemukan | right after Stok Opname again; for whoever may see it (`canReportFound`); its count of waiting requests on the group's line while the group is shut, for the deciders only |
+| a group of one | a role that may not see Stok Ditemukan gets Stok Opname as a plain line — a heading over a single link is not drawn (the `settlementFor` rule) |
+| Barang Masuk | Restok · Retur · Transfer Masuk — stock found at the shelf is a correction, not an arrival |
+| where | `warehouseAdjustment` in `nav.ts`, `nav.adjustmentAudit` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Warehouse: four groups*; `…/Sidebar/Counts` — the four found-stock stories; `nav.test.ts` — *a warehouse's menu* |
+
+**What it narrows** (HARD RULE 11): [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) — Stok
+Opname is no longer a line and Stok Ditemukan no longer in Barang Masuk; its section keeps its words, its index row
+carries a 🔄, as does [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s. It RESTORES the business decision
+[found-stock-sits-after-stock-opname-with-its-count](../../business/inventory/opname_decision.md#found-stock-sits-after-stock-opname-with-its-count)
+— *"right after Stock Opname"* holds again, in a group of the two; only the group's name still differs from the
+decision's *Inventories*, the one part of the conflict
+[the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work) recorded that is left. Stale sites, each brought in line: `nav.ts`'s comments, the Sidebar stories
+(*Warehouse: three groups* is *Warehouse: four groups*), the Counts stories, `nav.test.ts`.
+
+```mermaid
+flowchart LR
+  T["the-warehouse-menu-is-three-groups — Stok Opname a line, Stok Ditemukan in Barang Masuk"] -->|narrowed| A["opname-and-found-stock-are-adjustment-and-audit"]
+  A --> G["Penyesuaian & Audit — Stok Opname, Stok Ditemukan"]
+  A -->|restores| F["found-stock-sits-after-stock-opname-with-its-count — business"]
+```
+
+## the-selling-menu-has-barang-masuk-and-barang-keluar
+
+> Owner, in chat (2026-12-05), told that a warehouse's routes could not follow its new groups while a selling team's menu
+> still put Restok, Transfer Stok and Kirim Paket in Inventaris: *"kalau gitu kita perbaiki selling dulu, baru routenya
+> nanti"*. Which line goes in which group, and the order of the groups, is the agent's reading of "fix" as "the
+> warehouse's shape" — said back to the owner in the same reply, to be corrected.
+
+```
+before                                    now
+OPERASIONAL                               OPERASIONAL
+  Produk ▸      Produk Saya · Temukan       Produk ▸         Produk Saya · Temukan Produk · Bundel
+                Produk · Bundel             Pemasok ▸        Pemasok Saya · Temukan Pemasok · Laporan Pemasok
+  Inventaris ▸  Restok · Transfer Stok      Toko
+                · Kirim Paket               Barang Masuk ▸   Restok · Transfer Stok
+  Pemasok ▸     Pemasok Saya · …            Barang Keluar ▸  Pesanan · Draf Pesanan · Kirim Paket
+  Toko
+  Pesanan ▸     Daftar · Draf
+```
+
+| | |
+| --- | --- |
+| the rule | a selling team's menu takes the warehouse's shape ([the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups)): what the team keeps, then what comes in, then what goes out — so Restok and Kirim Paket, which both teams open, sit in the same group on both sides |
+| its things | **Produk ▸**, **Pemasok ▸**, **Toko** — unchanged inside; Pemasok moves up beside Produk |
+| Barang Masuk ▸ | **Restok · Transfer Stok** — the two ways its stock reaches a warehouse: from a supplier, from another warehouse |
+| Barang Keluar ▸ | **Pesanan** first, then **Draf Pesanan** — its full name, the heading over it no longer saying Pesanan — and **Kirim Paket** last, the parcel it asks a warehouse to send |
+| gone | the Inventaris group and the Pesanan group — `nav.ordersList` and `nav.orderDraftsShort` removed |
+| who | every role of a selling team; an owner and a CS get the same two groups |
+| lit | standing on the drafts lights *Draf Pesanan*, and Barang Keluar opens itself; a transfer's page lights Transfer Stok |
+| the phone | the bottom bar keeps Beranda · Pesanan · Produk; the More sheet draws Barang Masuk and Barang Keluar as open sections |
+| routes | unchanged — they come later (owner: *"baru routenya nanti"*) |
+| one path, two groups | `/inventories/transfer` is a selling team's Transfer Stok in **Barang Masuk** and a warehouse's Transfer Keluar in **Barang Keluar** — the one shared path whose group still differs by team |
+| English | Inbound · Outbound · Orders · Order Drafts · Transfers |
+| where | `SELLING_INBOUND`, `SELLING_OUTBOUND` in `nav.ts` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Selling menu*, *Selling: things, then in and out*; `…/Sidebar/Active` — *Drafts light their own item*, *One group open at a time*; `Layouts/Desktop/DesktopLayout` — `TheShellHasNoTopBar`; `nav.test.ts` — *a selling team's menu*, *the custom shipments menu line* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed):
+[the-drafts-are-a-list-of-their-own](order_draft_decision.md#the-drafts-are-a-list-of-their-own) puts the drafts in
+*"Pesanan ▸ Daftar · Draf"* — they are now Pesanan · Draf Pesanan in Barang Keluar. Its section is append-only and keeps
+its words; its index rows carry a 🔄 here (*orders-and-drafts-are-one-sub-menu*), in `order_draft_decision.md` and in
+`../order/design_decision.md`. [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s row carries one too.
+
+One **business** decision names the old group. It is the owner's, not this chat's to edit, so it stays as written and
+the conflict is recorded here:
+
+| decision | says | for a selling team now |
+| --- | --- | --- |
+| [custom-shipments-sit-in-inventories-after-transfer](../../business/custom_shipments/context_decision.md#custom-shipments-sit-in-inventories-after-transfer) | *"in Inventories, right after Transfer, on both sides"* | the last of **Barang Keluar**, after Draf Pesanan — Transfer Stok is in Barang Masuk. The warehouse side still holds it, after Transfer Keluar |
+
+Stale sites, each brought in line: `nav.ts`'s comments (the #95 Inventories-under-Products reasoning is gone with the
+group), the Sidebar stories (*Selling Team*'s comment, Menu, Active), the DesktopLayout and MobileLayout stories,
+`nav.test.ts`.
+
+```mermaid
+flowchart LR
+  W["the-warehouse-menu-is-three-groups — the shape"] --> S["the-selling-menu-has-barang-masuk-and-barang-keluar"]
+  D["the-drafts-are-a-list-of-their-own — Pesanan ▸ Daftar · Draf"] -->|narrowed| S
+  C["custom-shipments-sit-in-inventories-after-transfer — business"] -->|"selling: last of Barang Keluar, after the drafts"| S
+  S --> I["Barang Masuk — Restok, Transfer Stok"]
+  S --> O["Barang Keluar — Pesanan, Draf Pesanan, Kirim Paket"]
+  S -.->|later| R["routes"]
+```
+
+## a-route-follows-its-menu-group
+
+> Owner, in chat (2026-12-05): *"lalu gimana dengan routenya?"*; told the routes could not follow the groups while a
+> selling team's menu disagreed, *"kalau gitu kita perbaiki selling dulu, baru routenya nanti"*; after
+> [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar),
+> *"sekarang routenya"*; on the proposed map — English segments, only the prefix changes, an order and a product kept —
+> *"kerjakan"*.
+
+```
+before                                         now
+/inventories/restock/…                         /inbound/restock/…
+/inventories/returns                           /inbound/returns
+/inventories/transfer          (selling)       /inbound/transfer
+/inventories/transfer/incoming (warehouse)     /inbound/transfer
+/inventories/transfer          (warehouse)     /outbound/transfer
+/inventories/transfer/608                      /inbound/transfer/608 or /outbound/transfer/608 — by side
+/inventories/transfer/608/accept               /inbound/transfer/608/accept
+/inventories/custom-shipments/…                /outbound/custom-shipments/…
+/inventories/opname/sessions/…                 /adjustment/opname/sessions/…
+/inventories/found-stock                       /adjustment/found-stock
+/inventories/suppliers/…                       /suppliers/…
+/inventories/batches · /racks · /products/:id  unchanged
+/orders · /order-drafts · /warehouse-orders    unchanged
+/products/…                                    unchanged
+```
+
+| | |
+| --- | --- |
+| the rule | a screen's first path segment is its menu group's — the address says where the screen is in the menu. English, as every path already was; only the prefix changes, the rest of each path is as it was |
+| the groups | **Barang Masuk** `/inbound` · **Barang Keluar** `/outbound` · **Penyesuaian & Audit** `/adjustment` · **Pemasok** `/suppliers` · **Inventaris** `/inventories` (it keeps the old prefix: batches, racks, a warehouse's product) |
+| kept | an **order** (`/orders`, `/order-drafts`, `/warehouse-orders`) and a **product** (`/products`) — opened from every group (settlement, liability, returns, analytic); an order opened from a settlement is not "Barang Keluar". Two different order screens would also have had to share one `/outbound/orders` |
+| a transfer | its own page and its accept page are under its SIDE's path — a warehouse opens one coming to it at `/inbound/transfer/608`, one leaving at `/outbound/transfer/601`; the accept page is always `/inbound`. A selling team's are all `/inbound` (its Transfer Stok is a line of Barang Masuk). So the prefix alone lights the right line, and the `*` claim (`/inventories/transfer/*/accept`) is gone |
+| on the wrong side | a warehouse's transfer page reached under the other side's path moves itself to its own (a replacing navigation); a selling team under `/outbound/transfer` lands on `/inbound/transfer` |
+| old addresses | every moved prefix redirects to its new one, the rest of the path and the search kept — a loader redirect (`movedTo`), as the picking and draft addresses; the transfers through an element (`LegacyTransferForward`), because the side is the team's: the bare list to a selling team's or a warehouse's outgoing list, `?direction=incoming` and `/incoming` to `/inbound/transfer`. The older redirects keep working: a restock's labels, its receipt, a return's detail, the one-rack count |
+| where | `router.tsx`; `nav.ts`'s menu paths; `TRANSFER_PATH` in `features/warehouseTransfer/summary.ts`; every link and story (prefix only); the `san audit` screen table (`tools/san/audit_frontend_screens*.go`) and `docs/tools/san.md` |
+| pinned by | `nav.test.ts` — *puts every line of a group under the group's path*, *lights Transfer Masuk under /inbound…*; `Layouts/Desktop/Sidebar/Menu`; `Pages/Inventory/WarehouseTransfer/TransferWarehouse/Rows` — *A row opens under its side's path*; `…/TransferWarehouseDetail` — *Receiver accepts* (the page moves to `/inbound`) |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): every decision that names a moved path keeps its words —
+its section is append-only — and reads through this one. The index rows that STATE a path:
+[a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line) (carries a 🔄)
+and [the-labels-have-one-address](restock_decision.md#the-labels-have-one-address) (carries a 🔄 in
+`restock_decision.md`). The sections that say *"routes unchanged"* —
+[the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work),
+[the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups),
+[the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — were true
+when written. The *"one path, two groups"* row of the last is resolved: `/inventories/transfer` is now two paths. Older
+paths in the `_decision.md` files of batches, found stock, products, restock and suppliers are history, not instructions.
+
+The business and technical requirement docs that name an old path are the owner's and are not edited; the e2e specs that
+assert an old address are the tester's and are reported, not edited. Stale sites in code, each brought in line: every
+link, `navigate` and story route (prefix only), `nav.ts`'s comments, `router.tsx`'s comments, the `san audit` table.
+
+```mermaid
+flowchart LR
+  M["the menu groups — warehouse and selling"] --> R["a-route-follows-its-menu-group"]
+  R --> I["/inbound — restock, returns, transfer"]
+  R --> O["/outbound — transfer, custom-shipments"]
+  R --> A["/adjustment — opname, found-stock"]
+  R --> S["/suppliers"]
+  R --> K["kept — /orders, /warehouse-orders, /order-drafts, /products, /inventories"]
+  L["old /inventories addresses"] -->|redirect| R
+  T["a transfer's page"] -->|"by side"| I
+  T -->|"by side"| O
+```
+
+## an-order-and-a-warehouses-product-follow-their-group-too
+
+> Owner, in chat (2026-12-05), after [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) kept the orders and
+> the products on their own paths: *"kok tetap beberapa?"*; then *"misal ke /outbound ordersnya, apa efeknya?"*; told the
+> argument for keeping them was weak — an order is opened from many places, but so is a restock or a transfer, which
+> moved — and recommended moving them together with a warehouse's Produk, *"kerjakan"*.
+
+```
+before                                         now
+/orders · /orders/new · /orders/:id            /outbound/orders · /outbound/orders/new · /outbound/orders/:id
+/order-drafts                                  /outbound/order-drafts
+/warehouse-orders/…                            /outbound/warehouse-orders/…  (pick, print, :id, :id/detail, :id/accept-return)
+/products            (a warehouse)             /inventories/products
+/products/reprint-labels                       /inventories/products/reprint-labels
+/products/…          (a selling team, root)    unchanged — Produk is its own group (as Pemasok is /suppliers)
+```
+
+| | |
+| --- | --- |
+| the rule | [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) with no exception left in Barang Keluar or Inventaris: every line of a group is under the group's path |
+| two names | `orders` and `warehouse-orders` stay separate — two screens (the selling team's list has shops, money and New Order; the warehouse's is its crew's queue), so two paths. One order's page, `/outbound/orders/:id`, stays shared, and a warehouse on `/outbound/orders` still lands on `/outbound/warehouse-orders` |
+| a warehouse's Produk | `/inventories/products` — the held list (ProductsPage, its warehouse branch), beside a product's own page `/inventories/products/:id` and the reprint `/inventories/products/reprint-labels`. The two paths land the other team type on its own, its search kept (`ProductsRoute`, `WarehouseProductsRoute`), because the team switcher changes the team without navigating |
+| a selling team's Produk | `/products` — its own group (Produk Saya · Temukan · Bundel), so the group's path is its own; the root team's Produk, a picked selling team's catalogue, too |
+| old addresses | a loader redirect each, the rest of the path and the search kept (`movedTo`): `/orders/*`, `/warehouse-orders/*`, `/order-drafts`, `/products/reprint-labels`. The older redirects land on the new paths directly: `/warehouse-orders/bulk-pick`, `/inventories/picking…`, `/order-drafts/:id` (the order form with `?draft=`), `/inventories/stock` (a warehouse to `/inventories/products`) |
+| where | `router.tsx`; `nav.ts` (`ORDERS`, `ORDER_DRAFTS`, `WAREHOUSE_ORDERS`, the new `WAREHOUSE_PRODUCTS`); every link, `navigate` and story route (prefix only); `REPRINT_LABELS_PATH`; `StockForward`; the `san audit` screen table and `docs/tools/san.md` |
+| pinned by | `nav.test.ts` — *puts every line of a group under the group's path* (no exception now, Inventaris included), *is each team's own Products*; `Layouts/Desktop/Sidebar/Menu`; `Pages/Inventory/StockForward` |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): the *kept* row of
+[a-route-follows-its-menu-group](#a-route-follows-its-menu-group) (carries a 🔄; its section is append-only and keeps its
+words). The index rows whose verdict IS an order address carry a 🔄:
+[the-old-warehouse-list-is-retired](warehouse_order_list_decision.md#the-old-warehouse-list-is-retired),
+[the-draft-opens-in-the-order-form](order_draft_decision.md#the-draft-opens-in-the-order-form) and
+[a-returns-batch-opens-its-order](batches_decision.md#a-returns-batch-opens-its-order). The rows that name `/orders`,
+`/orders/:id` or `/order-drafts` only to say WHICH screen lives there (order list, order detail, order draft, order create,
+`order/design_decision.md`) are history of the screen, not of its address, and read through this one.
+
+The business and technical requirement docs that name an old path are the owner's and are not edited; the e2e specs that
+assert an old address are the tester's and are reported, not edited. The legacy staging tree (`src/legacy/`) is not
+routed and keeps its own links.
+
+```mermaid
+flowchart LR
+  R["a-route-follows-its-menu-group"] --> N["an-order-and-a-warehouses-product-follow-their-group-too"]
+  N --> O["/outbound — orders, order-drafts, warehouse-orders"]
+  N --> I["/inventories — a warehouse's Produk and its reprint"]
+  N --> P["/products — a selling team's own Produk group, unchanged"]
+  L["old /orders, /warehouse-orders, /order-drafts, /products/reprint-labels"] -->|redirect| N
+```
+
+---
+
+## a-file-picker-says-it-is-reading-the-file
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"in receipt upload, i experience that it freeze a moment before file upload preview component is change, i found in extension order"* · *"when uploading not finish, any form select is freeze and cant select"* · then, from his own DevTools recording of the side panel (`D:/tmp/trace.json.gz`): *"it freeze before RequestUpload called"*. Shown that the panel was idle — the dialog closed at 7.86 s, Chrome handed the file to the page only at 12.93 s, the panel's main thread ran 0.3 ms in between, and RequestUpload → PUT → ConfirmUpload then took ~70 ms — and asked *"What do you want to do? **A** (recommended): confirm it's outside the app — pick the same file on the web app's order form in a normal tab, and a different file from a plain local folder; if the same file takes ~5 s there too, it's Chrome/Windows and that file's location; nothing to fix in code. **B**: make the wait visible — the panel does learn when the dialog closes (it gets focus back), so the field could show 'Membaca file…' from that moment until the file arrives, and clear it if you cancel; it won't make the wait shorter, but it won't look frozen; a small change in the shared receipt component, so every receipt field gets it. **C**: leave it as is."*, he answered **"B"** — against my recommendation A.
+
+**The verdict.** A file picker built on the shared receipt upload says it is **reading the file** while Chrome prepares the picked file, so the wait no longer looks like a frozen screen. It does not make the wait shorter — the time is Chrome's and Windows', outside the page.
+
+| point | rule |
+| --- | --- |
+| which pickers | owner: *"every receipt field"* — every picker on `useReceiptUpload` (`components/orders/ReceiptUpload.tsx`): the panel's *File resi*, the order form's, *Edit Resi*, the warehouse transfer's, the restock form's; ⚠ my spec: restock's photo pick too (the same hook) |
+| when it shows | owner: from the moment the dialog closes until the file arrives. ⚠ my spec: from the window getting focus back after the pick button opened the dialog, only when no file has arrived 300 ms later (a fast file never flashes it) |
+| when it ends | owner: when the file arrives, or a cancel. ⚠ my spec: the file arriving (the usual uploading state follows), the input's `cancel` event, or 60 s with neither (a browser without `cancel`) |
+| what it shows | ⚠ my spec: the pick button's spinner and *Membaca file…* / *Reading the file…* in the field, read out politely by a screen reader |
+| what it does not do | ⚠ my spec: disables nothing else — the selects stay as they are; a file DROPPED on the order form's preview opens no dialog and never shows it |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #368** (card t_138fc030).
+
+⛔ **Withdrawn 2026-12-11, minutes later — not to be built.** Owner: *"okay, forget it, it came from my antivirus"*. The 5 s wait was his antivirus scanning the picked file before Chrome handed it over; card #368 (t_138fc030) stopped and blocked unbuilt.
+
+---
+
+## the-browser-tab-names-the-page-and-its-record
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"in our web app, is title change when we open different page ?"* — no: the tab reads *PDC Warehouse* on every page (`frontend/index.html`; nothing sets `document.title`), while the app's own top bar and sidebar already name the screen (`activeLabel`, `layouts/nav.ts`). Asked *"Do you want the tab title to follow the page? **A** (recommended): the menu item's name, then the app's — e.g. 'Pesanan · PDC Warehouse', 'Produk · PDC Warehouse'; it reuses `activeLabel`, so the tab, the top bar and the sidebar always agree; one hook in the layout, no per-page work; a detail page shows its section's name. **B**: A, plus the record on detail pages — e.g. 'Pesanan ORD-1234 · PDC Warehouse', or the product's name; several open tabs become easy to tell apart, but each detail page has to set its own title once its record has loaded. **C**: leave it as is."*, he answered **"B"** — against my recommendation A.
+
+**The verdict.** The browser tab names where the person is: the section on every page, and on a detail page the record too — so several open tabs read apart.
+
+| point | rule |
+| --- | --- |
+| a section's page | owner (A within B): `<the menu item's name> · PDC Warehouse` — from `activeLabel`, the same answer as the top bar and the sidebar, never a second route table |
+| a detail page | owner: `<section> <record> · PDC Warehouse`, once the record has loaded. ⚠ my spec: before it loads, or when it fails or is not found, the section's title alone |
+| the record's label | ⚠ my spec: its CODE or REF where it has one (an order's ref; a restock, transfer, opname, batch or rack code), else its NAME (product, bundle, team, shop, supplier, user, app, account, counterparty) — **never a buyer's name or phone**: a tab title lands in the browser's history |
+| a record's sub-page | ⚠ my spec: edit, accept, count, finalize, labels, receipt, reshipping … read `<the page's own heading> <record> · PDC Warehouse` |
+| pages outside the menu | ⚠ my spec: login, connect-agent, profile and the like use their own heading; an unmatched address reads `PDC Warehouse` |
+| language | ⚠ my spec: follows the app's language, and changes when it is switched |
+| not in it | ⚠ my spec: the team's name; the extension's popup and side panel keep *San Warehouse Extension* |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #373** (the title hook and every section's title; card t_a601dcb4) **and #374** (the record on the 41 detail routes; card t_b2124cd4 — after #373's green).
+
+🔄 *(2026-12-12)* **The extension has no popup now (#416, [the-icon-opens-the-panel-and-settings-is-the-extensions-page](san_warehouse_extension_decision.md#the-icon-opens-the-panel-and-settings-is-the-extensions-page)).** Its settings page is a browser tab of its own (`options.html`) and follows this rule's *page · app* shape: *Settings · San Warehouse Extension* (⚠ my spec, the build's default). The side panel keeps *San Warehouse Extension*.
+
+✅ **Built 2026-12-11 — #373, card t_a601dcb4 (built, e2e pending).** ONE title rule and ONE writer: `frontend/src/layouts/pageTitle.ts` holds the rule as plain functions (`composePageTitle`, `shellPageTitle`; unit-tested in `pageTitle.test.ts`, a mutant per guard), `frontend/src/layouts/PageTitleProvider.tsx` writes it to `document.title` — `ShellPageTitle` in `Layout.tsx`, above whichever shell mounts, takes the section from the current team's menu (`activeTitle` in `layouts/nav.ts` — the SAME longest-prefix item `activeLabel` names and the sidebar lights, no second route table), translated with the app's `t` so it follows a language switch; `PageTitleFrame` sits around `/login` and `/connect-agent` in `router.tsx`, outside the shell. A page adds to it with `usePageTitle({ heading?, record? })` — #374's API: `record` = the record's label once loaded (`undefined` while it loads, fails or is not found → the section alone), `heading` = a sub-page's or an outside page's own heading. Wired here: login (*Masuk*), connect-agent, profile (*Profil Saya*, not the menu's *Profil*) and the notification opener read their own heading; an address no menu item owns reads *PDC Warehouse*. Only a frame writes: a `usePageTitle` with no frame above it does nothing — the extension's side panel mounts the web app's `LoginPage` and keeps *San Warehouse Extension* (story `Layouts/Desktop/Tab Title`, *No frame*).
+
+⚠ **My spec, at the build (#373)** — details the verdict leaves open; the owner may change any:
+
+| point | rule |
+| --- | --- |
+| a menu child whose label leans on its group heading | the tab reads its FULL name — Penyelesaian ▸ *Daftar · Laporan · Impor · Entri Toko* → *Penyelesaian · Laporan Penyelesaian · Impor Penyelesaian · Entri Toko* (`fullLabel` on the menu item in `nav.ts`; the sidebar keeps its short words). Every other item's label already names its screen |
+| a record on an address no menu item owns | `<record> · PDC Warehouse` — e.g. a warehouse on a selling team's order page (`/outbound/orders/:id`, shared; a warehouse's menu owns `/outbound/warehouse-orders`) |
+| connect-agent's heading | its general heading *Hubungkan Agen AI* — one name whatever the link holds, never the agent's name |
+| the notification opener's heading | what it shows, *Membuka notifikasi…* — the page lives a moment |
+
+✅ **Built 2026-12-11 — #374, card t_b2124cd4 (built, e2e pending).** Every detail route with an id in `frontend/src/router.tsx` that draws a page — 35 of the 41; the other 6 are loader redirects that draw nothing — names its record through #373's `usePageTitle`, once the record has loaded: `undefined` on exactly the page's own loading, error and not-found branches, so the tab reads the section alone whenever the page shows no record. Products, bundles, suppliers, shops, teams, users, apps, accounts and counterparties by their NAME; a rack by its painted code; a restock by the value its title row leads with (`features/restock/restockLabel.ts`, now shared with `RestockTitleRow` — the order id on the selling side, the tracking number on a warehouse's, `#<number>` with neither); an order, a return, a batch, a transfer, an opname count and a custom shipment or parcel by `#<number>`, as their titles name them. One call per routed page, before its early returns; where a route mounts two pages by team type (restock, transfer, custom shipment) each calls it. Sub-pages pass their own heading: *Ubah Produk*, *Ubah* (a bundle), *Ubah Gudang*, *Ubah Restok*, *Kiriman Ulang dari Supplier*, *Terima Kiriman*, *Terima Transfer*, *Terima Retur*, *Opname*, *Finalisasi Opname*, *Pesanan* (the warehouse order's /detail). The check: each page's existing story puts on `inTabTitleFrame` (`frontend/.storybook/pageStory.tsx` — PageTitleFrame, the frame /login sits in, so no section leads) and asserts `document.title` once with `tabTitleIs`; a mutant with the record dropped turns the batch page's story red.
+
+⚠ **My spec, at the build (#374)** — details the verdict leaves open; the owner may change any:
+
+| point | rule |
+| --- | --- |
+| the record's label | the identity the page's own TITLE names it by, through the same value or formatter — the tab and the page never name a record two ways. An order, a batch, a transfer, an opname count and a custom shipment have no code field: their titles read *Pesanan #101*, *Batch #5031*, *Opname #15*, so the tab reads `#<number>` |
+| a sub-page or the record's own page | by the ADDRESS: a word after the id (`/edit`, `/accept`, `/count`, `/finalize`, `/reshipping`, `/detail`) makes a sub-page; the warehouse's pick page at `/outbound/warehouse-orders/:orderId` and a return at `/inbound/returns/:orderId` are the record's own address — the record alone after the section |
+| a sub-page's heading | shown from the first render — the record joins it once loaded (*Terima Transfer* → *Terima Transfer #608*); when the drawn heading has the record inside it, its words alone (new keys `warehouseTransfer.accept.heading` *Terima Transfer*, `opnameSession.finalize.heading` *Finalisasi Opname*) |
+| a bundle's edit page | *Ubah <bundle>* — the word of the button that opens it (`bundles.edit`); the page's no-record heading *Bundel* is the menu section's own word, and the edit tab would read exactly as the bundle's page does |
+| a warehouse's restock | the tracking number, never the order id — as its title row reads it |
+| an imported settlement file | by its SHOP's name, as the page's title names it — an uploaded file has no code or name of its own (`UploadedFile`); two files of one shop read alike |
+| an address that is no single record | `/products/new`, `/products/bundles/new`, `/inbound/restock/new` and the many-orders `/outbound/warehouse-orders/pick` (even when it lists one order) claim nothing — the section alone, as #373 left it |
+
+🔄 **2026-12-12 — the paths are back (#389, the merge of [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories)).** The addresses named in #373's and #374's sections above are the 12-05 … 12-11 ones; read them as of now — `/outbound/orders/:id` → `/orders/:id`, `/outbound/warehouse-orders/…` → `/warehouse-orders/…`, `/inbound/returns/:orderId` → `/inventories/returns/:orderId`, `/inbound/restock/new` → `/inventories/restock/new`; the rule itself is unchanged. The restored **Pesanan ▸ Daftar · Draf** children lean on their group heading, so — as #373's first ⚠ row says for every such child — each carries its full name for the tab (`fullLabel`): *Daftar* → *Pesanan* (`nav.orders`), *Draf* → *Draf Pesanan* (`nav.orderDrafts`).
+
+## a-list-search-fills-the-strip-and-reset-ends-it
+
+> Owner, in chat: on the warehouse order list (2026-12-03), *"search full"*
+> ([the-search-fills-the-strip](warehouse_order_list_decision.md#the-search-fills-the-strip)); on the batch list
+> (2026-12-11), *"filter search full, reset button di kanan sendiri"* — said on a second screen, so it is every list's.
+
+```
+before — the search stops at 24rem; Hapus Filter fades in after the last control while filtering
+[⌕ Cari …          ] [Semua tim ⌄] [Semua kedaluwarsa ⌄] [📅 Tiba ⌄]                    (Hapus Filter)
+
+now — the search takes the rest; Reset ends the strip, there from the start
+[⌕ Cari …                                    ] [Semua tim ⌄] [Semua kedaluwarsa ⌄] [📅 Tiba ⌄] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| the search | `FilterSearch fill` — all the room the strip leaves, no `sm` cap |
+| Reset | the strip's last control, at its right end: outlined red with its icon, disabled while nothing narrows the list, so setting the first filter moves nothing. A strip with a Filter panel already has it (`applied`); one without asks for it with `FilterBar`'s `reset` |
+| page actions | a strip given `actions` ends at them — Reset sits just before |
+| a phone | unchanged — the search fills its row, Reset is at the sheet's foot |
+| applied | the warehouse order list, Retur, the batch list; every other list as it is next worked on — until then its search is capped at `sm` and its red *Hapus Filter* appears only while filtering |
+| pinned by | *Components/Chrome/FilterBar* — *The search fills and Reset ends the strip* · *Pages/Warehouse/Inventories/Batches/List/Filters* — *Search fills · Reset at the right* |
+
+**What it widens** (HARD RULE 11): the *applied* row of
+[the-search-fills-the-strip](warehouse_order_list_decision.md#the-search-fills-the-strip) — *"the warehouse order list only"*
+— its index row carries a 🔄; and the Reset half of
+[clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) and
+[a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes), which named only a list with the active-filters line —
+both rows carry a 🔄. Their sections are append-only and keep their words.
+
+```mermaid
+flowchart LR
+  O["the-search-fills-the-strip — the warehouse order list only"] -->|"2026-12-11, the batch list"| G["every list"]
+  G --> F["the search — FilterSearch fill"]
+  G --> R["Reset — applied, or FilterBar reset"]
+  G --> L["the other lists — as each is next worked on"]
+```
+
+## the-menu-is-back-to-inventaris-and-pesanan
+
+> Owner, in chat (2026-12-11): *"coba kembalikan tatanan sidebar seperti semula"*, then *"…yang bukan inbound outbound"*.
+> Read as the menu of 2026-12-02 — the last one without Barang Masuk and Barang Keluar.
+
+```
+a warehouse — before (12-04 … 12-11)               now — as on 12-02
+OPERASIONAL                                        OPERASIONAL
+  Inventaris ▸     Produk · Batch · Rak              Produk
+  Barang Masuk ▸   Restok · Retur · Transfer Masuk   Pesanan
+  Barang Keluar ▸  Pesanan · Transfer Keluar ·       Inventaris ▸  Restok · Transfer Stok · Kirim Paket · Retur ·
+                   Kirim Paket                                     Batch · Rak · Stok Opname · Stok Ditemukan
+  Penyesuaian & Audit ▸ Stok Opname · Stok Ditemukan
+
+a selling team — before                             now — as on 12-02
+  Produk ▸ · Pemasok ▸ · Toko                         Produk ▸
+  Barang Masuk ▸   Restok · Transfer Stok             Inventaris ▸  Restok · Transfer Stok · Kirim Paket
+  Barang Keluar ▸  Pesanan · Draf Pesanan ·           Pemasok ▸
+                   Kirim Paket                        Toko
+                                                      Pesanan ▸     Daftar · Draf
+```
+
+| | |
+| --- | --- |
+| a warehouse | **Produk** and **Pesanan** are lines of their own — the catalogue, then the day's work — and **Inventaris ▸** holds every stock job: Restok · Transfer Stok · Kirim Paket · Retur · Batch · Rak · Stok Opname · Stok Ditemukan |
+| kept from since | **Batch above Rak** (owner, [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups)) — not about in and out, so not undone; the warehouse's transfers are ONE line with two tabs ([the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs)) |
+| Stok Ditemukan | the last of Inventaris, right after Stok Opname; for whoever may see it (`canReportFound`), its count on Inventaris's line while the group is shut, for the deciders only |
+| a selling team | **Produk ▸ · Inventaris ▸** Restok · Transfer Stok · Kirim Paket **· Pemasok ▸ · Toko · Pesanan ▸** Daftar · Draf — the drafts named by their screen only again, `nav.ordersList` / `nav.orderDraftsShort` back |
+| gone | the Barang Masuk, Barang Keluar and Penyesuaian & Audit groups — `nav.inbound`, `nav.outbound`, `nav.adjustmentAudit` removed |
+| the paths | **back too** — [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) (*"kembalikan routenya juga"*) |
+| the phone | the bottom bar keeps Beranda · Pesanan · Restok (a warehouse) and Beranda · Pesanan · Produk (a selling team); the More sheet draws Inventaris and Pesanan as its open sections again |
+| where | `menuSectionsFor` and `inventoriesFor` in `nav.ts`, `ORDERS_GROUP` |
+| pinned by | `nav.test.ts` — *a warehouse's menu*, *a selling team's menu*, *the custom shipments menu line*; `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Selling menu*, *Warehouse: Produk, Pesanan, Inventaris*, *Selling: Produk, Inventaris, Pemasok, Toko, Pesanan*; `…/Sidebar/Counts`; `…/Sidebar/Active`; `Layouts/Mobile/MenuSheet` |
+
+**What it reverses** (HARD RULE 11 — recorded, not only fixed): [the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work),
+[the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) (but its Batch above Rak),
+[opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit) and
+[the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar). Their sections
+are append-only and keep their words; their index rows carry a 🔄, as do [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s
+and *orders-and-drafts-are-one-sub-menu*'s — [the-drafts-are-a-list-of-their-own](order_draft_decision.md#the-drafts-are-a-list-of-their-own)'s
+*"Pesanan ▸ Daftar · Draf"* holds again.
+
+The two **business** decisions those menus were in conflict with hold again as written, on both sides:
+[custom-shipments-sit-in-inventories-after-transfer](../../business/custom_shipments/context_decision.md#custom-shipments-sit-in-inventories-after-transfer)
+(*"in Inventories, right after Transfer"*) and
+[found-stock-sits-after-stock-opname-with-its-count](../../business/inventory/opname_decision.md#found-stock-sits-after-stock-opname-with-its-count)
+(*"Inventories ▸ Found Stock, right after Stock Opname"*).
+
+The tester's e2e specs that open the old groups are reported, not edited:
+`custom_shipments_selling_wants_to_send_a_sample.spec.ts` 228, 242 (`nav-group-nav.outbound`) and
+`order_selling_wants_to_list_drafts.spec.ts` 128–129 (`nav-group-toggle-nav.outbound`) — now `nav.inventories` and
+`nav.orders`.
+
+```mermaid
+flowchart LR
+  P["the-warehouse-menu-parts-things-from-work"] -->|reversed| B["the-menu-is-back-to-inventaris-and-pesanan"]
+  G["the-warehouse-menu-is-three-groups — Batch above Rak kept"] -->|reversed| B
+  A["opname-and-found-stock-are-adjustment-and-audit"] -->|reversed| B
+  S["the-selling-menu-has-barang-masuk-and-barang-keluar"] -->|reversed| B
+  B -->|"holds again"| C["custom-shipments-sit-in-inventories-after-transfer — business"]
+  B -->|"holds again"| F["found-stock-sits-after-stock-opname-with-its-count — business"]
+  B -->|"the paths too"| R["the-routes-are-back-under-inventories"]
+```
+
+## the-warehouses-transfers-are-one-line-with-two-tabs
+
+> Owner, in chat (2026-12-11), while the menu went back: *"transfer keluar sama masuk jadi tabs saja"*.
+
+```
+before                                          now
+Transfer Keluar   /outbound/transfer            Inventaris ▸ Transfer Stok ─► ┌──────────┬────────┐
+Transfer Masuk    /inbound/transfer                                           │ ⇡ Keluar │ ⇣ Masuk │  ← the page's first row
+(two menu lines)                                                              └──────────┴────────┘
+                                                                              Semua Status · Diproses · …  ← the status tabs
+```
+
+| | |
+| --- | --- |
+| the menu | ONE line in Inventaris, **Transfer Stok** (`nav.warehouseTransfer`, EN *Transfers*) — the selling team's word for its own; it opens Keluar |
+| the tabs | **Keluar** · **Masuk** (`warehouseTransfer.direction.*`, EN Outgoing · Incoming), each with its arrow, at the top of the page above the filters; enclosed, so they do not read as one more status tab; full width on a phone |
+| the tab is in the address | both tabs are `/inventories/transfer`, Masuk with `?direction=incoming` — the switch's address before 12-05 ([the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories)). The search, the selling team and the status tab come along; the other warehouse does not (*going to* on Keluar would read *coming from* on Masuk) |
+| lit | the one line on both tabs, on a transfer's page and on its accept page — every one is under its path |
+| the phone | the page's title is the line's, *Transfer Stok*; the tabs under it |
+| gone | `nav.transferOut`, `nav.transferIn` |
+| test ids | `transfer-direction`, `transfer-direction-outgoing`, `transfer-direction-incoming` |
+| pinned by | `Pages/Warehouse/Inbound/Transfers/List/Filters` — *Keluar · Masuk are tabs*, *Filters live in the URL*; `…/List` — *Mobile*; `…/Phone` — *Incoming*, *In Indonesian*; `…/Transfers/Detail` — *Back goes to its tab*; `nav.test.ts` — *lights Transfer Stok on both tabs* |
+
+**What it reverses** (HARD RULE 11): [a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)
+(two lines, the switch gone) and [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk)
+(their names). Their sections keep their words; their index rows carry a 🔄. The business rule holds — two jobs, two
+views ([the-team-opens-the-sender-ships-the-receiver-accepts](../../business/inventory/warehouse_transfer_decision.md#the-team-opens-the-sender-ships-the-receiver-accepts)),
+now two tabs.
+
+```mermaid
+flowchart LR
+  L["Inventaris ▸ Transfer Stok"] --> K["Keluar — /inventories/transfer"]
+  K <-->|"a tab, the search kept"| M["Masuk — ?direction=incoming"]
+  K --> D["a transfer's page"]
+  M --> D
+  M --> A["the accept page"]
+  O["a-warehouses-incoming-transfers-are-their-own-line"] -->|reversed| T["the-warehouses-transfers-are-one-line-with-two-tabs"]
+```
+
+## the-routes-are-back-under-inventories
+
+> Owner, in chat (2026-12-11), once the menu was back ([the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan)):
+> *"kembalikan routenya juga"*. Read as the paths of before 2026-12-05, every one.
+
+| 12-05 … 12-11 | now — as before 12-05 |
+| --- | --- |
+| `/inbound/restock/…` | `/inventories/restock/…` |
+| `/inbound/transfer` | a selling team `/inventories/transfer`; a warehouse its Masuk tab, `/inventories/transfer?direction=incoming` |
+| `/outbound/transfer` | `/inventories/transfer` (Keluar) |
+| `/inbound/transfer/:id/…`, `/outbound/transfer/:id` | `/inventories/transfer/:id/…` |
+| `/inbound/returns/…` | `/inventories/returns/…` — the list, `:orderId`, `:orderId/accept` |
+| `/outbound/custom-shipments/…` | `/inventories/custom-shipments/…` |
+| `/adjustment/opname/…` · `/adjustment/found-stock` | `/inventories/opname/…` · `/inventories/found-stock` |
+| `/suppliers/…` | `/inventories/suppliers/…` |
+| `/outbound/orders/…` · `/outbound/order-drafts` · `/outbound/warehouse-orders/…` | `/orders/…` · `/order-drafts` · `/warehouse-orders/…` |
+| `/inventories/products` (a warehouse's Produk) · its `reprint-labels` | `/products` — every team's — · `/products/reprint-labels`; a product's page stays `/inventories/products/:id` |
+
+| | |
+| --- | --- |
+| a transfer | ONE path, whichever side reads it — `/inventories/transfer/:id`, `/new`, `/:id/accept`; the warehouse's page no longer moves itself to its side's path, and its Back goes to its tab (`TRANSFER_LIST_PATH`) |
+| the warehouse's tabs | Keluar the path, Masuk `?direction=incoming` — the switch's own address before 12-05, read by `useUrlState` like every filter; a tab keeps the search, the selling team and the status, and drops the other warehouse ([the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs)) |
+| a return | `/inventories/returns/:orderId` is its page ([a-return-has-its-own-address](returns_decision.md#a-return-has-its-own-address)) — the older redirect of `/inventories/returns/:id` to the list is gone with it |
+| the redirects | every address of 12-05 … 12-11 lands on the same screen, its tail and search kept: a loader (`movedTo`), but `/inbound/transfer`, which depends on the team (`MovedInboundTransfers`). The older ones (`/warehouse-orders/bulk-pick`, `/inventories/picking`, `/order-drafts/:id`, a restock's `labels` and `receipt`, `/inventories/opname`, `:id/accept-return`) point at the paths of now |
+| gone | `ProductsRoute`, `WarehouseProductsRoute`, `InboundTransferRoute`, `OutboundTransferRoute`, `LegacyTransferForward` — and the redirects from the pre-12-05 addresses, which are the addresses again |
+| the menu | unchanged by this: every line points at its path of now (`nav.ts`), Produk also lit on a product's page (`alsoMatches: ["/inventories/products"]`) |
+| where | `router.tsx`, `features/warehouseTransfer/summary.ts`, every link and story — 838 paths in 245 files — and `tools/san`'s audit table (`/inventories/transfer`) with its test's fixture |
+| pinned by | `nav.test.ts`; `Pages/Warehouse/Inbound/Transfers/List/Filters` — *Keluar · Masuk are tabs*, *Filters live in the URL*; `…/List/Rows` — *An incoming row opens its transfer*; `…/Transfers/Detail` — *Back goes to its tab*; every page story, routed at its path |
+
+**What it reverses** (HARD RULE 11): [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) and
+[an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too).
+Their sections keep their words; their index rows carry a 🔄, as do the rows that stated a moved address:
+[a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line),
+[the-labels-have-one-address](restock_decision.md#the-labels-have-one-address),
+[the-draft-opens-in-the-order-form](order_draft_decision.md#the-draft-opens-in-the-order-form),
+[the-old-warehouse-list-is-retired](warehouse_order_list_decision.md#the-old-warehouse-list-is-retired),
+[returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list),
+[a-returns-batch-opens-its-order](batches_decision.md#a-returns-batch-opens-its-order),
+[a-return-has-its-own-address](returns_decision.md#a-return-has-its-own-address) and
+[the-return-accept-is-accept-deliverys](returns_decision.md#the-return-accept-is-accept-deliverys).
+
+Left as they are: Storybook's `Pages/*` titles that follow the old groups (`Pages/Warehouse/Inbound/…`,
+`Pages/Selling/Inbound/…`) — a title is not an address; `audits/frontend/`'s reports, measured at the 12-05 paths.
+The tester's e2e specs assert the 12-05 paths (`toHaveURL`, about 150 files under `frontend/e2e/`) and
+`route_wants_an_old_address_to_land.spec.ts` the redirects the other way — reported, not edited.
+
+```mermaid
+flowchart LR
+  R["a-route-follows-its-menu-group"] -->|reversed| B["the-routes-are-back-under-inventories"]
+  O["an-order-and-a-warehouses-product-follow-their-group-too"] -->|reversed| B
+  M["the-menu-is-back-to-inventaris-and-pesanan"] -->|"the paths too"| B
+  B --> I["/inventories — restock, transfer, custom-shipments, returns, opname, found-stock, suppliers"]
+  B --> P["/orders, /order-drafts, /warehouse-orders, /products"]
+  X["an address of 12-05 … 12-11"] -->|"redirect, tail and search kept"| B
+```
+
+---
 
 ## many-filters-keep-one-row
 

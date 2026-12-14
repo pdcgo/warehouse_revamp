@@ -17,8 +17,12 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { OrderReturnAcceptRequest, OrderStatusChangeRequest } from "../src/gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../src/gen/warehouse/selling/v1/order_pb";
 import { orderDetailFor, orders, racks, teams } from "./fixtures";
+import { reprintLabelOf } from "./reprintLabelScenario";
 import { returnWarehouseOf } from "./returnConfigurationStub";
 import { returnAcceptScenario } from "./sessionScenario";
+
+/** The root team — Root and the Administrator read every team's orders from it. */
+const ROOT_TEAM = 1n;
 
 /**
  * An order as the stub reads it: the fixture's status, unless the story's return scenario says otherwise — and, as the
@@ -69,6 +73,12 @@ export function orderStatusChange(req: OrderStatusChangeRequest) {
         return { orderId, moved: false, refusedReason: "not one of this team's orders" };
       }
 
+      // A PARCEL MARKED CETAK ULANG LABEL IS NOT HANDED OVER (a-parcel-marked-for-reprint-is-not-handed-over), in the
+      // server's words — from every door, each order with its own result.
+      if (req.to === OrderStatus.SHIPPING && reprintLabelOf(orderId, scenarioStatus(found).status)) {
+        return { orderId, moved: false, refusedReason: "the label changed after it was printed — print the new label first" };
+      }
+
       if (req.to === OrderStatus.RETURN) {
         if (!RETURNS_FROM.includes(scenarioStatus(found).status)) {
           return { orderId, moved: false, refusedReason: "an order returns only once it has left the warehouse" };
@@ -88,6 +98,9 @@ export function orderStatusChange(req: OrderStatusChangeRequest) {
  * order through `scenarioStatus` first, so a story's return reads as one.
  */
 export function readsOrder(order: { teamId: bigint; warehouseId: bigint; status: OrderStatus }, teamId: bigint): boolean {
+  // The ROOT team reads every order, as the server's `readsEveryTeam` does (root-reads-every-teams-orders) — its
+  // list and its order page; a WRITE from it names the order's own team (actingTeamFor).
+  if (teamId === ROOT_TEAM) return true;
   if (order.teamId === teamId || order.warehouseId === teamId) return true;
 
   const returning = order.status === OrderStatus.RETURN || order.status === OrderStatus.RETURN_COMPLETED;
@@ -169,9 +182,7 @@ export function orderReturnAccept(req: OrderReturnAcceptRequest) {
     }
   }
 
-  if (req.courierCharge > 0 && req.courierChargeNote.trim() === "") {
-    throw new ConnectError("say what the courier's charge was for", Code.InvalidArgument);
-  }
+  // What the courier's charge was for is optional (the-couriers-charge-note-is-optional) — never refused.
 
   if (returnAcceptScenario.refusal) {
     throw new ConnectError(returnAcceptScenario.refusal, Code.FailedPrecondition);

@@ -212,7 +212,7 @@ export function LineCard({
 
                     {row.kind === "broken" && (
                       <PhotoPick
-                        file={row.photo}
+                        value={row.photo}
                         onChange={(photo) => patchRow(index, { photo })}
                         alt={t(`${p}.photoAlt`)}
                         mark={photoMark}

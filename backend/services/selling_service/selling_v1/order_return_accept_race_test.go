@@ -108,7 +108,7 @@ func raceReturnedOrder(t *testing.T, svc *selling_v1.Service, shopID uint64) uin
 
 	for _, to := range []sellingv1.OrderStatus{
 		sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-		sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+		sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 	} {
 		moveOrder(t, svc, testWarehouse, orderID, to, "")

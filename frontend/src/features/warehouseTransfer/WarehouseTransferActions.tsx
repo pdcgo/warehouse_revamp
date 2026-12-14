@@ -1,20 +1,31 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useCanWrite } from "../team/TeamContext";
+import { useCanWrite, useTeam } from "../team/TeamContext";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Field, HStack, Icon, IconButton, Input, Menu, Portal, Stack } from "@chakra-ui/react";
-import { ClipboardCheck, MoreHorizontal, PackageCheck, PackageOpen, Truck } from "lucide-react";
+import { ClipboardCheck, ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import type { WarehouseTransfer } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
-import { useArriveWarehouseTransfer, useProcessWarehouseTransfer, useShipWarehouseTransfer } from "./queries";
-import { directionFor } from "./summary";
+import {
+  useArriveWarehouseTransfer,
+  useCorrectTransferReceivedCount,
+  useProcessWarehouseTransfer,
+  useShipWarehouseTransfer,
+} from "./queries";
+import { TRANSFER_PATH, brokenOf, directionFor } from "./summary";
+import { canCorrectReceivedCount } from "../receivedCount/rules";
+import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
 import { ReceiptUpload, type ReceiptValue, emptyReceipt } from "../../components/orders/ReceiptUpload";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 // WHAT A WAREHOUSE MAY DO TO A TRANSFER, BY STATUS AND BY SIDE — the one matrix both the warehouse list's rows and the
 // warehouse detail's header read (the-team-opens-the-sender-ships-the-receiver-accepts). A warehouse is A for the
@@ -25,9 +36,11 @@ import { ReceiptUpload, type ReceiptValue, emptyReceipt } from "../../components
 //   B (incoming)  shipped  → Sign · Accept  a box opened and counted on arrival is signed and accepted as one act
 //                 arrived  → Accept         signed for, waiting to be counted
 //                 lost     → Sign           the box turned up after all — signed for as arrived
+//                 accepted → Correct Received Count   on the transfer's OWN page only, for B's Owner or Admin and Root /
+//                                                     the System Administrator (the-received-count-prototype-is-accepted)
 //
 // Cancelling, marking lost and editing the cost are the SELLING team's, and never appear here.
-export type WarehouseTransferAction = "process" | "ship" | "arrive" | "accept";
+export type WarehouseTransferAction = "process" | "ship" | "arrive" | "accept" | "correctCount";
 
 export function warehouseTransferActions(
   status: S,
@@ -53,41 +66,144 @@ const LOOK: Record<WarehouseTransferAction, { icon: LucideIcon; labelKey: string
   ship: { icon: Truck, labelKey: "warehouseTransfer.actions.ship", slug: "ship", primary: true },
   arrive: { icon: PackageOpen, labelKey: "warehouseTransfer.actions.arrive", slug: "arrive" },
   accept: { icon: PackageCheck, labelKey: "warehouseTransfer.actions.accept", slug: "accept", primary: true },
+  // Koreksi Jumlah Terima (a-wrong-stock-in-is-a-received-count-correction).
+  correctCount: { icon: ClipboardPen, labelKey: "receivedCount.action", slug: "correct-count" },
 };
 
-export interface WarehouseTransferActionsProps {
-  transfer: WarehouseTransfer;
-  /** The warehouse reading it — A or B, which decides the acts. */
-  teamId: bigint;
-  /** `row` — small labelled buttons for a list row. `buttons` — a desktop header. `menu` — one ⋯, for a phone header. */
-  variant: "row" | "buttons" | "menu";
-}
+// THE LIST ROW'S ONE BUTTON (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208) — this
+// side's next step; every act is in the row's right-click menu (a phone block's ⋯), the button's own too:
+//
+//   A  created  → [Proses]        the menu: Proses
+//      process  → [Kirim]         the menu: Kirim
+//   B  shipped  → [Tandai Tiba]   the menu: Tandai Tiba · Terima      (the same step as Restok Masuk's)
+//      arrived  → [Terima]        the menu: Terima
+//      lost     → —               the menu: Tandai Tiba               (a late box is the rare case)
+const ROW_STEP: Partial<Record<S, WarehouseTransferAction>> = {
+  [S.CREATED]: "process",
+  [S.PROCESS]: "ship",
+  [S.SHIPPED]: "arrive",
+  [S.ARRIVED]: "accept",
+};
 
-export function WarehouseTransferActions({ transfer, teamId, variant }: WarehouseTransferActionsProps) {
-  const { t } = useTranslation();
+/** Process, Ship, Sign and Accept, run the same from the list row and the transfer's own page. */
+function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<"" | "process" | "ship" | "arrive">("");
-  // Nothing to do here while the admin team monitors the team (the-admin-team-monitors-read-only).
-  const writable = useCanWrite();
-
-  const actions = warehouseTransferActions(transfer.status, directionFor(transfer, teamId));
-  if (actions.length === 0 || !writable) return null;
-
   const id = transfer.id.toString();
+  const close = () => setDialog("");
 
-  function run(action: WarehouseTransferAction) {
+  function run(action: Exclude<WarehouseTransferAction, "correctCount">) {
     if (action === "accept") {
       // Accepting is COUNTING and PUTTING AWAY, line by line — a form with sections, so a PAGE, not a dialog.
-      navigate(`/inventories/transfer/${id}/accept`);
+      navigate(`${TRANSFER_PATH}/${id}/accept`);
       return;
     }
     setDialog(action);
   }
 
+  const dialogs = (
+    <>
+      {dialog === "process" && <ProcessDialog transfer={transfer} teamId={teamId} onClose={close} />}
+      {dialog === "ship" && <ShipDialog transfer={transfer} teamId={teamId} onClose={close} />}
+      {dialog === "arrive" && <ArriveDialog transfer={transfer} teamId={teamId} onClose={close} />}
+    </>
+  );
+
+  return { run, dialogs };
+}
+
+/**
+ * A LIST ROW's acts: its one step button (or null), every act as a menu item — the button's own under its id + `-menu`,
+ * so a test opening the menu finds each once — and the act's dialog, which the caller mounts BESIDE the row. A monitor
+ * has none (the-admin-team-monitors-read-only).
+ */
+export function useWarehouseTransferRow(
+  transfer: WarehouseTransfer,
+  teamId: bigint,
+): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const writable = useCanWrite();
+  const door = useTransferDoor(transfer, teamId);
+  const id = transfer.id.toString();
+  const actions = writable ? warehouseTransferActions(transfer.status, directionFor(transfer, teamId)) : [];
+  const wanted = ROW_STEP[transfer.status];
+  const step = wanted !== undefined && actions.includes(wanted) ? wanted : undefined;
+  const runRow = (action: WarehouseTransferAction) => {
+    if (action !== "correctCount") door.run(action);
+  };
+
+  return {
+    title: t("warehouseTransfer.actions.rowMenuTitle", { id }),
+    items: actions.map((action) => ({
+      id: action,
+      label: t(LOOK[action].labelKey),
+      icon: LOOK[action].icon,
+      testId: `transfer-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+      onSelect: () => runRow(action),
+    })),
+    step:
+      step === undefined ? null : (
+        <RowStepButton
+          icon={LOOK[step].icon}
+          label={t(LOOK[step].labelKey)}
+          fullLabel={t(LOOK[step].labelKey)}
+          testId={`transfer-action-${LOOK[step].slug}-${id}`}
+          onClick={() => runRow(step)}
+        />
+      ),
+    dialog: door.dialogs,
+  };
+}
+
+export interface WarehouseTransferActionsProps {
+  transfer: WarehouseTransfer;
+  /** The warehouse reading it — A or B, which decides the acts. */
+  teamId: bigint;
+  /** `buttons` — a desktop header. `menu` — one ⋯, for a phone header. A LIST row is `useWarehouseTransferRow`'s. */
+  variant: "buttons" | "menu";
+}
+
+export function WarehouseTransferActions({ transfer, teamId, variant }: WarehouseTransferActionsProps) {
+  const { t } = useTranslation();
+  const door = useTransferDoor(transfer, teamId);
+  const [correcting, setCorrecting] = useState(false);
+  // Nothing to do here while the admin team monitors the team (the-admin-team-monitors-read-only).
+  const writable = useCanWrite();
+  const { current } = useTeam();
+  const correct = useCorrectTransferReceivedCount();
+  // KOREKSI JUMLAH TERIMA on the transfer's own page (never a list row), for B — the warehouse that counted the box —
+  // once accepted, its Owner or Admin and Root (the-warehouse-corrects-a-wrong-stock-in-alone,
+  // the-received-count-prototype-is-accepted). The form's facts come with the detail for B only; without them there is no
+  // form to open. ⚠ UX only — the server's policy is the boundary.
+  const correctable =
+    transfer.status === S.ACCEPTED &&
+    transfer.items.length > 0 &&
+    transfer.items.every((item) => item.correctionFacts !== undefined) &&
+    canCorrectReceivedCount(current, transfer.toWarehouseId);
+
+  const actions = [
+    ...warehouseTransferActions(transfer.status, directionFor(transfer, teamId)),
+    ...(correctable ? (["correctCount"] as const) : []),
+  ];
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
+  if (actions.length === 0 || !writable) return null;
+
+  const id = transfer.id.toString();
+
+  function run(action: WarehouseTransferAction) {
+    if (action === "correctCount") {
+      setCorrecting(true);
+      return;
+    }
+    door.run(action);
+  }
+
   return (
     <>
       {variant === "menu" ? (
-        <Menu.Root>
+        <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
             <IconButton
               size="xs"
@@ -100,7 +216,7 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
-              <Menu.Content>
+              <Menu.Content ref={letGo.contentRef}>
                 {actions.map((action) => (
                   <Menu.Item
                     key={action}
@@ -117,11 +233,10 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
           </Portal>
         </Menu.Root>
       ) : (
-        <HStack gap={variant === "row" ? "1" : "2"} justify="end" wrap="wrap">
+        <HStack gap="2" justify="end" wrap="wrap">
           {actions.map((action) => (
             <Button
               key={action}
-              size={variant === "row" ? "xs" : undefined}
               variant={LOOK[action].primary ? "solid" : "outline"}
               colorPalette={LOOK[action].primary ? "brand" : undefined}
               data-testid={`transfer-action-${LOOK[action].slug}-${id}`}
@@ -134,11 +249,31 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
         </HStack>
       )}
 
-      {dialog === "process" && <ProcessDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
-      {dialog === "ship" && (
-        <ShipDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />
+      {door.dialogs}
+      {correctable && (
+        <CorrectReceivedCountDialog
+          subject="transfer"
+          warehouseId={transfer.toWarehouseId}
+          subtitle={t("receivedCount.subtitleTransfer", { id })}
+          lines={transfer.items.map((item) => ({
+            lineId: item.id,
+            productId: item.productId,
+            name: item.name,
+            productCode: item.productCode,
+            ceiling: item.count,
+            received: item.arrivedCount,
+            broken: brokenOf(item),
+            batchId: item.correctionFacts?.batchId ?? 0n,
+            batchHolds: item.correctionFacts?.batchHolds ?? 0n,
+            shelves: (item.correctionFacts?.shelves ?? []).map((s) => ({ rackId: s.placementId, units: s.units })),
+          }))}
+          open={correcting}
+          onOpenChange={setCorrecting}
+          onSubmit={(lines: CorrectedLineInput[], reason: string) =>
+            correct.mutateAsync({ teamId: transfer.toWarehouseId, transferId: transfer.id, reason, lines })
+          }
+        />
       )}
-      {dialog === "arrive" && <ArriveDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
     </>
   );
 }

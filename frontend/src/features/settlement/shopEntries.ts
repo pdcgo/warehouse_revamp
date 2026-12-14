@@ -90,6 +90,16 @@ export interface ShopEntry {
   import?: ShopEntryImport;
 }
 
+/** A LISTED row — the entry and its shop's balance after it, as the list answers it. */
+export interface ShopEntryRow extends ShopEntry {
+  /**
+   * The SHOP's money after this row (shop-entries-show-the-shop-balance) — every row of the shop but the estimate, an
+   * order's payout included (the-log-keeps-an-order-balance-and-a-shop-balance), so it moves between two entries when an
+   * order's money came in between. Each row's own shop's — rows of several shops never add up in the column.
+   */
+  shopBalance: number;
+}
+
 export interface ShopEntriesTotals {
   /** Entries in the whole filtered set — never just the page. */
   count: number;
@@ -97,10 +107,15 @@ export interface ShopEntriesTotals {
   received: number;
   /** −Σ change of the withdrawals — positive, the report's Withdrawn. */
   withdrawn: number;
+  /**
+   * The shops' balance TODAY — Σ each shop's balance over the picked shop, or every shop the scope reads
+   * (shop-entries-show-the-shop-balance). ⚠ Not narrowed by the kind, the window or the search.
+   */
+  shopBalance: number;
 }
 
 export interface ShopEntriesAnswer {
-  entries: ShopEntry[];
+  entries: ShopEntryRow[];
   hasNext: boolean;
   totals: ShopEntriesTotals;
 }
@@ -113,7 +128,7 @@ const REASON: Record<ShopEntryStatementReason, ShopEntryImportReason> = {
 };
 
 /** One wire row → the page's row. */
-export function shopEntryFromWire(row: ShopSettlementEntry): ShopEntry | undefined {
+export function shopEntryFromWire(row: ShopSettlementEntry): ShopEntryRow | undefined {
   const e = row.entry;
   if (!e) return undefined;
   const s = row.statement;
@@ -133,6 +148,7 @@ export function shopEntryFromWire(row: ShopSettlementEntry): ShopEntry | undefin
     isOverride: e.isOverride,
     reversesId: e.reversesId,
     reversedById: row.reversedById,
+    shopBalance: e.shopBalance,
     import: s
       ? {
           fileId: s.uploadedFileId,
@@ -162,10 +178,14 @@ export function useShopSettlementEntries(args: {
   /** Inclusive Jakarta days, `yyyy-mm-dd`; "" is an open end. */
   from: string;
   to: string;
+  /** The search over the Reference column — a note or a statement line's order ref (shop-entries-search-the-reference);
+   *  trimmed and debounced by the caller, "" = no search. */
+  q?: string;
   page: number;
   pageSize: number;
 }) {
   const { teamId, shopId, kind, from, to, page, pageSize } = args;
+  const q = args.q ?? "";
 
   return useQuery({
     // Under `settlement`, so a reversal posted here (or on an order's ledger) refreshes it.
@@ -175,6 +195,7 @@ export function useShopSettlementEntries(args: {
       kind: kind ?? 0,
       from,
       to,
+      q,
       page,
       pageSize,
     }),
@@ -188,6 +209,7 @@ export function useShopSettlementEntries(args: {
           settlementTypes: kind !== undefined ? [kind] : [],
           postedFrom: from,
           postedTo: to,
+          q,
         },
         page: { page, limit: pageSize },
       });
@@ -197,7 +219,7 @@ export function useShopSettlementEntries(args: {
         .map((id) => byId[id.toString()])
         .filter((row): row is ShopSettlementEntry => row !== undefined)
         .map(shopEntryFromWire)
-        .filter((row): row is ShopEntry => row !== undefined);
+        .filter((row): row is ShopEntryRow => row !== undefined);
       const info = res.pageInfo;
 
       return {
@@ -207,6 +229,7 @@ export function useShopSettlementEntries(args: {
           count: Number(info?.totalItems ?? 0n),
           received: res.totalReceived,
           withdrawn: res.totalWithdrawn,
+          shopBalance: res.totalShopBalance,
         },
       };
     },
@@ -240,6 +263,46 @@ export function useReverseShopEntry(readerTeamId: bigint | undefined) {
   });
 }
 
+/** A shop entry posted by hand — the shop form's draft (a-shop-entry-is-added-by-hand). */
+export interface ShopEntryPost {
+  shopId: bigint;
+  settlementType: SettlementType;
+  /** Signed rupiah, direction applied — posted exact. */
+  change: number;
+  /** The day it belongs to, `yyyy-mm-dd`; the day it was learned is the server's. */
+  occurredOn: string;
+  note: string;
+}
+
+/**
+ * ADD A SHOP ENTRY BY HAND (a-shop-entry-is-added-by-hand) — the order ledger's own write with no order: SettlementPost
+ * on the shop (order 0), source Manual, keyed as the order page keys a person's row — `manual-<the moment they
+ * submitted>` (features/settlement/queries.ts `usePostSettlementEntry`): a double-submit of one form is absorbed, two
+ * separate entries of the same amount stay two rows. The server stamps the person as its actor. Posted under the
+ * current team — its open shops are the ones the form offers. On success the list, the cards and the Saldo read again
+ * (Reverse's invalidation); a refusal leaves them, and the dialog shows the server's words.
+ */
+export function usePostShopEntry(teamId: bigint | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: ShopEntryPost) =>
+      settlementWriteClient.settlementPost({
+        teamId: teamId!,
+        orderId: 0n,
+        shopId: input.shopId,
+        uniqueId: `manual-${Date.now()}`,
+        settlementType: input.settlementType,
+        sourceType: SourceType.MANUAL,
+        change: input.change,
+        occurredOn: input.occurredOn,
+        reversesId: 0n,
+        note: input.note,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key.settlement(teamId) }),
+  });
+}
+
 /**
  * The link the report's By shop row opens: the shop and the report's own window, so the entries read are the ones the
  * report folded. A default range is left out, as every list's URL leaves its defaults out (a-lists-filters-live-in-the-url).
@@ -254,11 +317,15 @@ export function shopEntriesLink(shopId: bigint, range: DateRange): string {
   return search ? `${SHOP_ENTRIES_PATH}?${search}` : SHOP_ENTRIES_PATH;
 }
 
-/** The wire source, as the ledger's badge names it (the-source-is-a-badge). */
-export function sourceKey(source: SourceType): "importer" | "manual" | "order" {
+/** The wire source, as the ledger's badge names it (the-source-is-a-badge). A transaction synced from the extension has
+ *  its own badge, Ekstensi — only the badge: it is imported money everywhere else
+ *  (the-extension-syncs-shopee-wallet-transactions). */
+export function sourceKey(source: SourceType): "importer" | "extension" | "manual" | "order" {
   switch (source) {
     case SourceType.IMPORTER:
       return "importer";
+    case SourceType.EXTENSION:
+      return "extension";
     case SourceType.ORDER:
       return "order";
     default:

@@ -144,11 +144,12 @@ const PRIORITY_TEAM_LIMIT = 200;
 // Both go through THIS hook rather than each fetching for itself, because TeamDetail is the only
 // RPC that returns `info`: the dialog and the page are two views of one record, and a write from
 // either must move both. `enabled` is what lets the dialog stay cheap — it does not read until it
-// is opened, exactly as the old effect did.
-export function useTeamDetail({ teamId, enabled = true }: { teamId: bigint; enabled?: boolean }) {
+// is opened, exactly as the old effect did. It may also be a FUNCTION, which TanStack evaluates at the moment it asks
+// (an invalidation included, never a render late): the warehouse edit page keeps its read still while its own save runs.
+export function useTeamDetail({ teamId, enabled = true }: { teamId: bigint; enabled?: boolean | (() => boolean) }) {
   return useQuery({
     queryKey: key.teams(undefined, { teamId: teamId.toString() }),
-    enabled: enabled && teamId > 0n,
+    enabled: typeof enabled === "function" ? () => teamId > 0n && enabled() : enabled && teamId > 0n,
     queryFn: async () => {
       const res = await teamClient.teamDetail({ teamId });
 
@@ -243,6 +244,48 @@ export function useDeleteTeam() {
     // Deleting a team takes every membership in it with it — so the team's member list and each
     // former member's team list are both wrong until `["users"]` is refetched.
     onSuccess: () => Promise.all([invalidateTeams(), invalidateUsers()]),
+  });
+}
+
+// ── The team marks: Prioritas and Riset (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-
+// products) ──
+//
+// Root and the Administrator mark a SELLING team through its own call each — TeamPrioritySet, TeamResearchSet — never
+// through TeamUpdate or TeamInfoUpdate, so a team cannot grant itself either. `changed` false (the team had that mark
+// already) is no failure: the team ends in the state asked for either way.
+//
+// A mark is read in TWO domains, so a write invalidates both:
+//   - `["teams"]` — every team list and by-ids read: the Teams tabs' rows and badges, the team detail, and
+//     usePriorityTeamIds above, which the product picker's Priority tab narrows ProductDiscover by;
+//   - `["products"]` — the products' reads, Discover's above all: the server answers each Discover row's divisions
+//     (Prioritas, Riset, Umum) from its team's marks, so one mark moves every row of that team in every cached browse.
+//     The whole family, as useInvalidateProducts clears it — it is not imported from there, because
+//     features/products/queries.ts imports this file (teamsByIdsQuery), and the pair would import each other.
+//     Not `["users"]`: no user read carries a mark.
+function useInvalidateTeamMarks() {
+  const client = useQueryClient();
+  const invalidateTeams = useInvalidateTeams();
+
+  return () => Promise.all([invalidateTeams(), client.invalidateQueries({ queryKey: ["products"] })]);
+}
+
+/** Marks a selling team Prioritas (`priority` true) or takes the mark away — TeamPrioritySet. */
+export function useSetTeamPriority() {
+  const invalidate = useInvalidateTeamMarks();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; priority: boolean }) => teamClient.teamPrioritySet(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** Makes a selling team a research team (`research` true) or turns it back — TeamResearchSet. */
+export function useSetTeamResearch() {
+  const invalidate = useInvalidateTeamMarks();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; research: boolean }) => teamClient.teamResearchSet(vars),
+    onSuccess: () => invalidate(),
   });
 }
 

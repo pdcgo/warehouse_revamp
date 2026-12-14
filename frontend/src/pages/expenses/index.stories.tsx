@@ -13,6 +13,9 @@ import {
   LAST_MONTH,
   QUIET_TEAM,
 } from "../../../.storybook/expenseFixtures";
+import { escapeFrom, pickOption } from "../../components/chrome/layerStory";
+import { openRowSheet } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort, todayWibDateInput } from "../../lib/datetime";
@@ -20,7 +23,7 @@ import { thisMonth } from "../../lib/period";
 import { ExpensesPage } from "./index";
 
 // EXPENSES — the money a team spent that no order caused (#170). expenseStub.ts plays the server's rules
-// (expense_service/expense_v1); the e2e (e2e/expenses.spec.ts) pins the same life against a real database.
+// (expense_service/expense_v1); the e2e (e2e/financial_account/expense_selling_wants_to_see_a_months_spending.spec.ts) pins the same life against a real database.
 //
 // Toko Melati (12), signed in as its Owner — this month (expenseFixtures.ts):
 //
@@ -77,7 +80,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Expenses/ExpensesPage",
+  title: "Pages/Every Team/Accounts/Expenses",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {
@@ -102,7 +105,7 @@ const rowOrder = (canvas: ReturnType<typeof within>) =>
     .queryAllByTestId(/^expense-row-\d+$/)
     .map((el) => el.dataset.testid);
 
-/** The row's ⋯ menu is shut — gone from the DOM, or still mounted but hidden (it portals and animates out). */
+/** The row's menu is shut — gone from the DOM, or still mounted but hidden (it portals and animates out). */
 async function menuClosed(id: string) {
   await waitFor(() => {
     const item = screen.queryByTestId(`expense-adjust-${id}`);
@@ -110,9 +113,12 @@ async function menuClosed(id: string) {
   });
 }
 
-/** Open a row's overflow menu and wait for it — the menu portals and animates in. */
+/**
+ * Open a row's menu and wait for it — the row's ⋯: a dropdown on a desktop, a bottom sheet on a phone (#208,
+ * a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). It portals and animates in.
+ */
 async function openActions(canvas: ReturnType<typeof within>, id: string) {
-  await userEvent.click(canvas.getByTestId(`expense-actions-${id}`));
+  await openRowSheet(canvas.getByTestId(`expense-actions-${id}`), `expense-menu-${id}`);
   const adjust = await screen.findByTestId(`expense-adjust-${id}`);
   await waitFor(() => expect(adjust).toBeVisible());
 }
@@ -147,7 +153,7 @@ export const ThisMonth: Story = {
     await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.OPERATIONAL}`)).toHaveTextContent("Rp 850.000");
     await expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 6.350.000");
 
-    // A DAY READS SHORT (a-table-date-is-short-and-every-time-is-wib): "5 Nov", the year only when it is not this one —
+    // A DAY READS SHORT (a-table-date-is-short-and-every-time-is-wib): "5 Nov", the year only past 6 months —
     // never the RPC's "2026-11-05".
     await expect(canvas.getByTestId("expense-date-502")).toHaveTextContent(/^5 [A-Z][a-z]{2,3}$/);
     await expect(canvas.getByTestId("expense-date-502")).toHaveTextContent(formatDayShort(`${CURRENT_MONTH}-05`));
@@ -217,6 +223,8 @@ export const AnAdjustedExpense: Story = {
     await expect(correction.getByTestId("expense-amount-504")).toHaveTextContent("+Rp 50.000");
     await expect(correction.getByText("The invoice says 850.000")).toBeInTheDocument();
     await expect(correction.queryByTestId("expense-actions-504")).toBeNull();
+    // …while its expense has one.
+    await expect(canvas.getByTestId("expense-actions-503")).toBeVisible();
     // Same day as its expense (an-adjustment-counts-on-the-day-it-fixes).
     await expect(canvas.getByTestId("expense-date-504")).toHaveTextContent(formatDayShort(`${CURRENT_MONTH}-03`));
     await expect(canvas.getByTestId("expense-date-503")).toHaveTextContent(formatDayShort(`${CURRENT_MONTH}-03`));
@@ -259,7 +267,7 @@ export const AnotherMonth: Story = {
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(`month=${LAST_MONTH}`));
 
     fireEvent.change(canvas.getByTestId("expenses-month"), { target: { value: EMPTY_MONTH } });
-    await expect(await canvas.findByTestId("expenses-empty", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("expenses-empty")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 0");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(`month=${EMPTY_MONTH}`));
   },
@@ -289,19 +297,19 @@ export const RecordAnExpense: Story = {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("open-record-cost"));
-    await userEvent.click(await screen.findByTestId("expense-kind-select"));
-    const operational = await screen.findByTestId(`expense-kind-select-${ExpenseKind.OPERATIONAL}`);
-    await waitFor(() => expect(operational).toBeVisible());
-    await userEvent.click(operational);
+    const type = await screen.findByTestId("expense-type-select");
+    await userEvent.click(type);
+    // A select's list takes a click only once its layer armed — before, it inherits the dialog's `pointer-events: none` —
+    // and the next field is typed into once the picked list has handed the focus back to its trigger (pickOption).
+    await pickOption(type, await screen.findByTestId("expense-type-select-electricity"));
     await userEvent.type(screen.getByTestId("expense-amount"), "300000", { delay: 40 });
-    await userEvent.click(screen.getByTestId("expense-paid-from"));
-    const bca = await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`);
-    await waitFor(() => expect(bca).toBeVisible());
-    await userEvent.click(bca);
+    const paidFrom = screen.getByTestId("expense-paid-from");
+    await userEvent.click(paidFrom);
+    await pickOption(paidFrom, await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`));
     await userEvent.type(screen.getByTestId("expense-note"), "Water bill", { delay: 20 });
     await userEvent.click(screen.getByTestId("submit-cost"));
 
-    await expect((await screen.findAllByText("Expense recorded"))[0]).toBeInTheDocument();
+    await toastSays("Expense recorded");
     const row = within(await canvas.findByTestId(`expense-row-${NEW_ID}`, {}, { timeout: 4000 }));
     await expect(row.getByText("Water bill")).toBeInTheDocument();
     await expect(row.getByTestId(`expense-amount-${NEW_ID}`)).toHaveTextContent("Rp 300.000");
@@ -327,7 +335,7 @@ export const AdjustAnExpense: Story = {
     await userEvent.type(dialog.getByTestId("adjust-note"), "Double-counted the fee", { delay: 20 });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
-    await expect((await screen.findAllByText("Adjustment recorded"))[0]).toBeInTheDocument();
+    await toastSays("Adjustment recorded");
     await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 6.300.000"));
     await expect(canvas.getByTestId("expense-amount-503")).toHaveTextContent("Rp 800.000");
     await expect(canvas.queryByTestId("expense-net-503")).toBeNull(); // back to what it was typed as: one line
@@ -351,7 +359,7 @@ export const CancelAnExpense: Story = {
     await menuClosed("503");
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect((await screen.findAllByText("Expense cancelled"))[0]).toBeInTheDocument();
+    await toastSays("Expense cancelled");
     await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent("Rp 5.500.000"));
     await expect(canvas.getByTestId("expense-net-503")).toHaveTextContent("now Rp 0");
     await expect(canvas.getByTestId(`expense-amount-${NEW_ID}`)).toHaveTextContent("−Rp 850.000");
@@ -376,8 +384,8 @@ export const ACancelRefusedIsSaid: Story = {
     someoneElseAdjusts(503n, -100_000);
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect((await screen.findAllByText("Could not cancel the expense"))[0]).toBeInTheDocument();
-    await expect((await screen.findAllByText(/the correction would take the expense below 0/))[0]).toBeInTheDocument();
+    await toastSays("Could not cancel the expense");
+    await toastSays(/the correction would take the expense below 0/);
     await expect(expenseScenario.lastAdjust?.amount).toBe(-850_000);
     await expect(canvas.queryByTestId(`expense-row-${(FIRST_NEW_EXPENSE_ID + 1n).toString()}`)).toBeNull();
 
@@ -601,7 +609,7 @@ export const CancelSaysWhereTheMoneyGoes: Story = {
     await userEvent.click(screen.getByTestId("expense-cancel-502"));
     const old = await screen.findByRole("alertdialog");
     await expect(old).toHaveTextContent("This expense names no account, so no balance moves.");
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(old);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await menuClosed("502");
 

@@ -18,8 +18,9 @@ import (
 // ⚠ ON THIS HANDLER ONLY. The channel handlers keep connect's default: their requests are a few ids.
 const receiptReadMaxBytes = 3 << 20
 
-// NewRegister mounts shipment_service's Connect handlers (ShipmentChannelService + ReceiptService, both
-// served by the one shipment impl) under the shared interceptor chain and reports them for reflection.
+// NewRegister mounts shipment_service's Connect handlers (ShipmentChannelService, ReceiptService and
+// ShipmentTrackingService, all served by the one shipment impl) under the shared interceptor chain and reports them
+// for reflection.
 func NewRegister(
 	mux *http.ServeMux,
 	shipment *shipment_v1.Service,
@@ -32,10 +33,12 @@ func NewRegister(
 			opts,
 			connect.WithReadMaxBytes(receiptReadMaxBytes),
 		))
+		mux.Handle(shipmentv1connect.NewShipmentTrackingServiceHandler(shipment, opts))
 
 		return san_grpc.ServiceReflectNames{
 			shipmentv1connect.ShipmentChannelServiceName,
 			shipmentv1connect.ReceiptServiceName,
+			shipmentv1connect.ShipmentTrackingServiceName,
 		}
 	}
 }

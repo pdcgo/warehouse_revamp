@@ -1,11 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
-import { foundRequestsNoneWaiting } from "../../../.storybook/foundRequestStub";
+import { foundRequestFixtures } from "../../../.storybook/foundRequestFixtures";
+import { foundRequestsNoneWaiting, resetFoundRequestStub, withFoundFromLostOrder } from "../../../.storybook/foundRequestStub";
+import { moveTheClock } from "../../../.storybook/heldClock";
+import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
+import { productClient, teamClient, userClient } from "../../api/clients";
 import { FoundRequestStatus } from "../../gen/warehouse/inventory/v1/found_request_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { escapeFrom, layerHears } from "../../components/chrome/layerStory";
+import { pickRowMenuItem, rightClickRow } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { FoundRequestsPage } from "./index";
 
 // FOUND STOCK — the approval list of an-adjust-found-waits-for-the-owner-or-admin. foundRequestStub.ts plays the
@@ -36,7 +44,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Inventory/FoundStock",
+  title: "Pages/Warehouse/Inventories/Found Stock",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {
@@ -55,6 +63,12 @@ async function loaded(canvasElement: HTMLElement, first = "found-request-301") {
 }
 
 const row = (canvas: ReturnType<typeof within>, id: string) => within(canvas.getByTestId(`found-request-${id}`));
+
+/** Picks an item of a row's right-click menu (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). */
+async function pickFromRowMenu(canvas: ReturnType<typeof within>, id: string, itemTestId: string) {
+  const { menu } = await rightClickRow(canvas.getByTestId(`found-request-${id}`), `found-request-row-menu-${id}`);
+  await pickRowMenuItem(menu, itemTestId);
+}
 
 const rowIds = (canvas: ReturnType<typeof within>) =>
   within(canvas.getByTestId("found-requests-list"))
@@ -169,7 +183,7 @@ export const ApproveClaimsTheOldestLossFirst: Story = {
     await expect(dialog).toHaveTextContent("claimed back Rp 189.000, new stock Rp 65.000");
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("Found stock #301 approved — transaction #5100")).toBeInTheDocument();
+    await toastSays("Found stock #301 approved — transaction #5100");
     await waitFor(() => expect(canvas.queryByTestId("found-request-301")).toBeNull());
 
     // The history keeps who decided, and what it posted.
@@ -183,31 +197,33 @@ export const ApproveClaimsTheOldestLossFirst: Story = {
   },
 };
 
-// The person who reported it never approves it — checked against the person, not the role. Approve is off, and says why,
-// under it. They may WITHDRAW it (the-reporter-may-withdraw-their-found): a rejection with a reason, said as theirs.
+// The person who reported it never approves it — checked against the person, not the role. No Approve on the row — why
+// stands in its place. They may WITHDRAW it (the-reporter-may-withdraw-their-found), from the row's menu: a rejection with
+// a reason, said as theirs.
 export const TheReporterCannotApproveButMayWithdraw: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const own = row(canvas, "302");
 
-    await expect(own.getByTestId("found-request-approve-302")).toBeDisabled();
+    await expect(own.queryByTestId("found-request-approve-302")).toBeNull();
     await expect(own.getByTestId("found-request-block-302")).toHaveTextContent(
       "You reported it — another Owner or Admin approves it.",
     );
-    // Clicking the disabled button reaches nothing — neither the write nor the row.
-    await userEvent.click(own.getByTestId("found-request-approve-302"), { pointerEventsCheck: 0 });
-    await expect(screen.queryByRole("alertdialog")).toBeNull();
 
-    const withdraw = own.getByTestId("found-request-reject-302");
+    const { menu } = await rightClickRow(canvas.getByTestId("found-request-302"), "found-request-row-menu-302");
+    const withdraw = within(menu).getByTestId("found-request-reject-302");
     await expect(withdraw).toHaveTextContent("Withdraw");
-    await userEvent.click(withdraw);
+    await pickRowMenuItem(menu, "found-request-reject-302");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Withdraw Found Stock #302");
     await expect(within(dialog).getByTestId("confirm-action")).toBeDisabled();
+    // Typed once the confirm holds the focus and has armed (layerHears): typed before, under late frames the withdraw
+    // never landed — no toast (#382).
+    await layerHears(dialog);
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "It was Rak A's", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("Found stock #302 withdrawn")).toBeInTheDocument();
+    await toastSays("Found stock #302 withdrawn");
     await userEvent.click(canvas.getByTestId("found-requests-tab-rejected"));
     await canvas.findByTestId("found-request-302");
     const withdrawn = row(canvas, "302");
@@ -222,7 +238,7 @@ export const ACountedProductWaitsForTheCount: Story = {
     const canvas = await loaded(canvasElement);
     const counted = row(canvas, "303");
 
-    await expect(counted.getByTestId("found-request-approve-303")).toBeDisabled();
+    await expect(counted.queryByTestId("found-request-approve-303")).toBeNull();
     await expect(counted.getByTestId("found-request-block-303")).toHaveTextContent(
       "Stock count #15 is counting this product on A-01-2 — approve it once the count is finalized or cancelled.",
     );
@@ -234,17 +250,18 @@ export const RejectNeedsAReason: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("found-request-reject-301"));
+    await pickFromRowMenu(canvas, "301", "found-request-reject-301");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Reject Found Stock #301");
     await expect(dialog).toHaveTextContent("Budi Santoso, who reported it, reads your reason.");
     await expect(within(dialog).getByTestId("confirm-action")).toBeDisabled();
 
+    await layerHears(dialog);
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "Order parcel, not stock", { delay: 20 });
     await expect(within(dialog).getByTestId("confirm-action")).toBeEnabled();
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await screen.findByText("Found stock #301 rejected")).toBeInTheDocument();
+    await toastSays("Found stock #301 rejected");
     await waitFor(() => expect(canvas.queryByTestId("found-request-301")).toBeNull());
 
     // A rejected row shows why, where an approved one shows its money — and posts nothing.
@@ -271,7 +288,7 @@ export const TheHistory: Story = {
     const approved = await openDetail(canvas, "290");
     await expect(approved.getByTestId("found-detail-lines")).toHaveTextContent("Posted in transaction #4810");
     await expect(approved.queryByTestId("found-detail-approve")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(screen.getByTestId("found-detail"));
     await waitFor(() => expect(screen.queryByTestId("found-detail")).toBeNull());
 
     await userEvent.click(canvas.getByTestId("found-requests-tab-rejected"));
@@ -344,9 +361,10 @@ export const StaffSeeAndWithdrawTheirOwn: Story = {
 
     const own = row(canvas, "302");
     await expect(own.queryByTestId("found-request-approve-302")).toBeNull();
-    await userEvent.click(own.getByTestId("found-request-reject-302"));
+    await pickFromRowMenu(canvas, "302", "found-request-reject-302");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Withdraw Found Stock #302");
+    await layerHears(dialog);
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "Counted it twice", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
     // Withdrawn, it leaves the Waiting tab.
@@ -355,6 +373,42 @@ export const StaffSeeAndWithdrawTheirOwn: Story = {
     // Their history is their own too: the two Ani reported, nobody else's.
     await userEvent.click(canvas.getByTestId("found-requests-tab-all"));
     await waitFor(() => expect(rowIds(canvas)).toEqual(["found-request-302", "found-request-288"]));
+  },
+};
+
+// A LOST ORDER'S PARCEL, FOUND (a-found-lost-parcel-is-a-found-stock-in). #304 names order #106 (Melati's, lost): the
+// row and the Rincian name it, each a way to the order; approving it posts ONE line back from the order — no loss is
+// claimed, the unit comes back at the cost the order took it at (the stub's take: Beras's oldest batch, Rp 62.000).
+export const AFoundNamesTheLostOrder: Story = {
+  beforeEach: withFoundFromLostOrder,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "found-request-304");
+
+    const link = row(canvas, "304").getByTestId("found-request-order-304");
+    await expect(link).toHaveTextContent("Order #106");
+    await expect(link).toHaveAttribute("href", "/warehouse-orders/106/detail");
+    // A found naming no order names none.
+    await expect(row(canvas, "301").queryByTestId("found-request-order-301")).toBeNull();
+
+    const detail = await openDetail(canvas, "304");
+    await expect(detail.getByTestId("found-detail-order")).toHaveTextContent("From lost order #106");
+    await expect(detail.getByTestId("found-detail-order")).toHaveAttribute("href", "/warehouse-orders/106/detail");
+    await expect(detail.getByTestId("found-detail-line-0")).toHaveTextContent("Back from the order");
+    await expect(detail.getByTestId("found-detail-line-0")).toHaveTextContent("New batch, at the order's cost");
+    await expect(detail.getByTestId("found-detail-line-0")).toHaveTextContent("Rp 62.000");
+    await expect(detail.queryByTestId("found-detail-line-1")).toBeNull();
+
+    await userEvent.click(detail.getByTestId("found-detail-approve"));
+    const dialog = await screen.findByRole("alertdialog");
+    await expect(dialog).toHaveTextContent("claimed back Rp 0, new stock Rp 62.000");
+    await userEvent.click(within(dialog).getByTestId("confirm-action"));
+    await waitFor(() => expect(canvas.queryByTestId("found-request-304")).toBeNull());
+
+    await userEvent.click(canvas.getByTestId("found-requests-tab-approved"));
+    await canvas.findByTestId("found-request-304");
+    const posted = await openDetail(canvas, "304");
+    await expect(posted.getByTestId("found-detail-line-0")).toHaveTextContent("New batch #100, at the order's cost");
+    await expect(posted.getByTestId("found-detail-order")).toHaveTextContent("From lost order #106");
   },
 };
 
@@ -368,5 +422,90 @@ export const NotForASellingRole: Story = {
       "Found stock is the warehouse's — its Owner, Admin and Staff read it.",
     );
     await expect(canvas.queryByTestId("found-requests-list")).toBeNull();
+  },
+};
+
+// WHAT A ROW NAMES IS READ SIDE BY SIDE (#134, the-speed-audits-old-findings-are-fixed-smallest-first) — who reported it,
+// whose goods and the product's picture each need only the page of requests, so they go out together; the owners and
+// the pictures used to wait for the people. The rows still arrive whole: never a row before its reporter's name.
+let peopleHeld: HeldRpc | undefined;
+
+export const WhatARowNamesIsReadSideBySide: Story = {
+  name: "Row names read side by side",
+  beforeEach: () => {
+    // The people answer late — the owners and the pictures go out meanwhile.
+    peopleHeld = holdRpc(userClient, "userByIDs");
+    const spies = [spyOn(teamClient, "teamByIds"), spyOn(productClient, "productByIds")];
+
+    return () => {
+      peopleHeld?.restore();
+      for (const spy of spies) spy.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(
+      () => {
+        expect(callsOf(teamClient.teamByIds).length).toBeGreaterThan(0);
+        expect(callsOf(productClient.productByIds).length).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+    // No row without its people: the list is still its first load's shape.
+    await expect(canvas.getByTestId("found-requests-loading")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("found-request-301")).toBeNull();
+
+    peopleHeld?.release();
+    const page = await loaded(canvasElement);
+    const beras = row(page, "301");
+
+    // Named, owned and pictured as it lands.
+    await expect(beras.getByTestId("found-request-reported-301")).toHaveTextContent("Budi Santoso");
+    await expect(beras.getByTestId("found-request-owner-301")).toHaveTextContent("Toko Melati");
+    await waitFor(() =>
+      expect(within(beras.getByTestId("product-list-item-74")).getByRole("img")).toHaveAttribute(
+        "src",
+        expect.stringMatching(/^data:image/),
+      ),
+    );
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: #302 was
+// reported last week, inside the line; #301 in June, past it. foundRequestFixtures dates its rows when its module LOADS,
+// before any held clock — so the two are set here, absolute, and the stub re-read from them.
+const REPORTED_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const REPORTED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** Reported in June reads `14 Jun 2026`, its full moment on hover; last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldReportGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+    const reported = [301n, 302n].map((id) => foundRequestFixtures.find((r) => r.id === id)!);
+    const was = reported.map((r) => r.reportedAtUnix);
+    reported[0]!.reportedAtUnix = REPORTED_OLD;
+    reported[1]!.reportedAtUnix = REPORTED_LAST_WEEK;
+    resetFoundRequestStub();
+
+    return () => {
+      reported.forEach((r, i) => (r.reportedAtUnix = was[i]!));
+      resetFoundRequestStub();
+      restoreClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("found-request-reported-when-301");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(REPORTED_OLD));
+    await expect(formatUnixDateTime(REPORTED_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("found-request-reported-when-302");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

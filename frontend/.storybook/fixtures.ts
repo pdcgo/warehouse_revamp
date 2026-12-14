@@ -25,23 +25,44 @@ import { addDays, jakartaToday } from "../src/lib/jakartaDay";
 //
 // ⚠ APPEND, never reorder: several stories index this positionally (`teams[1]!.teamCode`), so a new
 // team at the front would silently re-point every one of them at a different row.
-export const teams = [
-  { id: 11n, type: TeamType.WAREHOUSE, name: "Gudang Pusat", teamCode: "WH-01", description: "", deleted: false, imageUrl: "", priorityProduct: false },
-  { id: 12n, type: TeamType.SELLING, name: "Toko Melati", teamCode: "SL-01", description: "", deleted: false, imageUrl: "", priorityProduct: false },
+//
+// `research` is OPTIONAL on the row type: a story that pushes a team of its own (an admin team, a long-named one) leaves
+// it out, and an absent mark is no mark — the stub reads it as false (teamMarkStub.ts).
+export interface FixtureTeam {
+  id: bigint;
+  type: TeamType;
+  name: string;
+  teamCode: string;
+  description: string;
+  deleted: boolean;
+  imageUrl: string;
+  priorityProduct: boolean;
+  research?: boolean;
+}
+
+export const teams: FixtureTeam[] = [
+  { id: 11n, type: TeamType.WAREHOUSE, name: "Gudang Pusat", teamCode: "WH-01", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: false },
+  { id: 12n, type: TeamType.SELLING, name: "Toko Melati", teamCode: "SL-01", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: false },
   // THE PRIORITY TEAM. Root has granted team 13 the priority-product feature, so its WHOLE catalogue
   // is priority — which is what makes the picker's three tabs a real partition in a story rather than
   // two populated tabs and an empty one.
-  { id: 13n, type: TeamType.SELLING, name: "Toko Kenanga", teamCode: "SL-02", description: "", deleted: false, imageUrl: "", priorityProduct: true },
+  //
+  // AND A RESEARCH TEAM (a-research-team-marks-its-research-products) — both marks at once, so the Teams page and
+  // Discover show a team carrying the two badges. Prioritas stays on this team alone: the picker's partition above
+  // reads it, and a second priority team would move rows between its tabs.
+  { id: 13n, type: TeamType.SELLING, name: "Toko Kenanga", teamCode: "SL-02", description: "", deleted: false, imageUrl: "", priorityProduct: true, research: true },
   // A SECOND warehouse, and it earns its place: the order list is read from both ends, so telling
   // "the orders this team placed" apart from "the orders shipping from this building" needs an order
   // whose two sides point at different buildings. With one warehouse in the fixtures, every order
   // shipped from it and the two readings were indistinguishable.
-  { id: 14n, type: TeamType.WAREHOUSE, name: "Gudang Cabang", teamCode: "WH-02", description: "", deleted: false, imageUrl: "", priorityProduct: false },
+  { id: 14n, type: TeamType.WAREHOUSE, name: "Gudang Cabang", teamCode: "WH-02", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: false },
   // THE BIG CATALOGUE'S OWNER — an ORDINARY selling team, deliberately, so its 44 products land on the
   // picker's "Other Product" tab rather than on My or Priority. Other is the tab carrying the most
   // chrome above the rows (tabs + team filter + search + notices + the tick count), so it is the worst
   // case for the dialog's overflow — which is the case worth being able to look at. See `anggrek` below.
-  { id: 15n, type: TeamType.SELLING, name: "Toko Anggrek", teamCode: "SL-03", description: "", deleted: false, imageUrl: "", priorityProduct: false },
+  // A RESEARCH TEAM and nothing else (a-research-team-marks-its-research-products): Riset without Prioritas — Toko Melati
+  // (12) is the selling team with neither mark.
+  { id: 15n, type: TeamType.SELLING, name: "Toko Anggrek", teamCode: "SL-03", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: true },
 ];
 
 // ── Shops ───────────────────────────────────────────────────────────────────────────────────────
@@ -155,7 +176,26 @@ const ANGGREK_NAMES = [
   "Santan Kelapa Instan 200ml",
 ];
 
-const anggrek = ANGGREK_NAMES.flatMap((name, i) =>
+// A product row as the fixtures hold it — `research` OPTIONAL (a-research-team-marks-its-research-products): a story or a
+// stub that pushes a product of its own (productStub's archived rows, a created one) leaves it out, and an absent mark is
+// no mark — the stub answers it false, as the server's default.
+export interface FixtureProduct {
+  id: bigint;
+  teamId: bigint;
+  productCode: string;
+  name: string;
+  description: string;
+  categoryId: bigint;
+  defaultImageUrl: string;
+  defaultImageThumbnailUrl: string;
+  archived: boolean;
+  crossMarkupBps: number;
+  crossLocked: boolean;
+  reservedStock: number;
+  research?: boolean;
+}
+
+const anggrek: FixtureProduct[] = ANGGREK_NAMES.flatMap((name, i) =>
   // Two pack sizes per name — the way a real catalogue grows, and it keeps 22 readable names from
   // having to become 44 invented ones.
   (["Satuan", "Karton"] as const).map((pack, j) => ({
@@ -180,6 +220,12 @@ anggrek[4]!.name =
   "Paket Sembako Lengkap Isi 12 Item — Beras, Minyak, Gula, Tepung, Kecap, Sarden, Kopi dan Teh";
 anggrek[9]!.name = "Lada Bubuk";
 
+// RISET (a-research-team-marks-its-research-products) — Toko Anggrek (15) is a research team, so two of its products on
+// Discover's first page are marked Riset (701, 702) and the rest are not; 700, the product the screens open, stays
+// unmarked, so its page's *Produk riset* switch starts off.
+anggrek[1]!.research = true;
+anggrek[2]!.research = true;
+
 // ── Products ────────────────────────────────────────────────────────────────────────────────────
 
 // A flat drawing standing in for a product photo — so a screen's picture path is exercised by at least one product
@@ -192,7 +238,7 @@ const RICE_PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent(
     `</svg>`,
 )}`;
 
-export const products = [
+export const products: FixtureProduct[] = [
   // A 10% CROSS MARKUP (the-cross-markup-belongs-to-the-product) — so a team selling Gudang Pusat's Kopi is invoiced
   // over its HPP, and the order form's invoice can be pinned to the PRODUCT's rate. Teh beside it carries none, which
   // makes a draft holding both (202) one owner at two rates.
@@ -209,7 +255,8 @@ export const products = [
   {
     id: 73n, teamId: 13n, productCode: "SKU-GULA-1K", name: "Gula Pasir 1kg",
     description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    archived: false, crossMarkupBps: 150, crossLocked: false, reservedStock: 0,
+    // Toko Kenanga is a priority team AND a research team, and Gula is marked Riset — the card carrying BOTH badges.
+    archived: false, crossMarkupBps: 150, crossLocked: false, reservedStock: 0, research: true,
   },
   // ⚠ APPENDED, like the teams above — several stories index this list positionally.
   //
@@ -234,7 +281,8 @@ export const products = [
   {
     id: 75n, teamId: 12n, productCode: "SKU-TEPUNG-1K", name: "Tepung Terigu 1kg",
     description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
+    // MARKED Riset, but Toko Melati is NOT a research team — so it reads no Riset anywhere (its mark stays stored).
+    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0, research: true,
   },
   {
     id: 76n, teamId: 12n, productCode: "SKU-KECAP-600", name: "Kecap Manis 600ml",
@@ -454,14 +502,14 @@ const orderRows = [
   { id: 102n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PENDING, customerName: "Pak Budi", customerPhone: "0812-3456-0002", platformTotal: 176_500, goodsCost: 107_520, orderExternalRefId: "TK-88120347", shipmentChannelId: 93n, createdByUserId: 62n, createdAtUnix: daysAgo(2) },
   { id: 103n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.PROCESSED, customerName: "Ibu Citra", customerPhone: "0812-3456-0003", platformTotal: 92_000, goodsCost: 55_040, orderExternalRefId: "SP-2409-8852", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(3) },
   { id: 104n, teamId: 12n, warehouseId: 11n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Pak Dedi", customerPhone: "0812-3456-0004", platformTotal: 413_000, goodsCost: 257_280, orderExternalRefId: "LZ-4471902", shipmentChannelId: 95n, createdByUserId: 63n, createdAtUnix: daysAgo(4) },
-  { id: 105n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PICKED, customerName: "Bu Eka", customerPhone: "0812-3456-0005", platformTotal: 303_500, goodsCost: 189_440, orderExternalRefId: "TK-88120388", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(5) },
+  { id: 105n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PACKED, customerName: "Bu Eka", customerPhone: "0812-3456-0005", platformTotal: 303_500, goodsCost: 189_440, orderExternalRefId: "TK-88120388", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(5) },
   { id: 106n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.SHIPPING, customerName: "Pak Firman", customerPhone: "0812-3456-0006", platformTotal: 137_000, goodsCost: 82_560, orderExternalRefId: "SP-2409-8877", shipmentChannelId: 93n, createdByUserId: 62n, createdAtUnix: daysAgo(6) },
   { id: 107n, teamId: 12n, warehouseId: 14n, shopId: 21n, status: OrderStatus.CANCEL, customerName: "Bu Gita", customerPhone: "0812-3456-0007", shipmentChannelId: 91n, createdByUserId: 0n, createdAtUnix: daysAgo(8) },
   { id: 108n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.SHIPPING, customerName: "Pak Hasan", customerPhone: "0812-3456-0008", goodsCost: 307_200, orderExternalRefId: "TK-88120411", shipmentChannelId: 95n, createdByUserId: 62n, createdAtUnix: daysAgo(120) },
   { id: 109n, teamId: 12n, warehouseId: 14n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Bu Indah", customerPhone: "0812-3456-0009", platformTotal: 258_000, goodsCost: 161_280, orderExternalRefId: "LZ-4471955", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(1) },
 
   { id: 110n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PENDING, customerName: "Pak Joko", customerPhone: "0813-9999-0001", buyerUsername: "joko_kenanga", platformTotal: 628_000, goodsCost: 395_520, orderExternalRefId: "SP-2410-1002", shipmentChannelId: 95n, createdByUserId: 61n, createdAtUnix: daysAgo(2) },
-  { id: 111n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PICKED, customerName: "Bu Kartika", customerPhone: "0813-9999-0002", shipmentChannelId: 91n, createdByUserId: 61n, createdAtUnix: daysAgo(3) },
+  { id: 111n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PACKED, customerName: "Bu Kartika", customerPhone: "0813-9999-0002", shipmentChannelId: 91n, createdByUserId: 61n, createdAtUnix: daysAgo(3) },
 ];
 
 // ── The three facts a row has carried since 00018/00019 ─────────────────────────────────────────
@@ -477,7 +525,7 @@ const CARRIERS = ["JP", "SPX", "AJ"];
 
 export const STATUS_OFFSET: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 3 * 3600,
-  [OrderStatus.PICKED]: 5 * 3600,
+  [OrderStatus.PACKED]: 5 * 3600,
   [OrderStatus.SHIPPING]: 20 * 3600,
   [OrderStatus.SHIPPED]: 26 * 3600,
   [OrderStatus.COMPLETED]: 4 * DAY,
@@ -731,6 +779,12 @@ export function orderDetailFor(id: bigint) {
 //   201  names the region list's ONE place exactly (Kota Bandung › Sukajadi › Sukawarna) — the form opens pre-filled
 //   202  "Kab. Bandung" over Cicendo — Cicendo is Kota Bandung's, so the prefix disagrees and NOTHING matches: the
 //        dropdowns open empty and the person picks, reading the text (the-cs-edits-the-whole-address-before-create)
+//   204  NO DESA, as a Shopee draft reads (Kota Bandung › Cicendo, no postcode) — the three levels name ONE kecamatan, so
+//        the form opens with them picked and the desa left to pick, even though Cicendo holds only Pajajaran
+//        (*A draft with no desa pre-fills its three certain levels*)
+//   206  NO DESA but a postcode (Kota Bandung › Sukajadi, 40163) — the three levels name ONE kecamatan and 40163 names
+//        exactly ONE of its desa (Sukagalih; Sukawarna carries 40162), so the form opens with all four picked (*The kode
+//        pos picks the desa when it names exactly one in the matched kecamatan*)
 const draftAddressNames = (
   provinsiName: string, kabupatenName: string, kecamatanName: string, desaName: string, kodePos: string, addressLine: string,
 ) => ({
@@ -742,7 +796,8 @@ export const draftAddresses: Record<string, ReturnType<typeof draftAddressNames>
   "201": draftAddressNames("JAWA BARAT", "Kota Bandung", "Sukajadi", "Sukawarna", "40162", "Jl. Sukajadi No. 45"),
   "202": draftAddressNames("Jawa Barat", "Kab. Bandung", "Cicendo", "Pajajaran", "40173", "Jl. Pajajaran No. 12"),
   "203": draftAddressNames("", "", "", "", "", "Jl. Melati No. 3, Bandung"),
-  "204": draftAddressNames("Jawa Barat", "Kota Bandung", "", "", "", "Jl. Cicendo No. 8"),
+  "204": draftAddressNames("Jawa Barat", "Kota Bandung", "Cicendo", "", "", "Jl. Cicendo No. 8"),
+  "206": draftAddressNames("Jawa Barat", "Kota Bandung", "Sukajadi", "", "40163", "Jl. Sukagalih No. 21"),
 };
 
 // ── Order drafts ────────────────────────────────────────────────────────────────────────────────
@@ -752,13 +807,16 @@ export const draftAddresses: Record<string, ReturnType<typeof draftAddressNames>
 // list differ there too — a number for Melati, a zero for Gudang Pusat.
 export const orderDrafts = [
   { id: 201n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9001", shopId: 21n, warehouseId: 11n, customerName: "Bu Lestari", customerPhone: "0812-3456-0101", buyerUsername: "lestari.shop", shipmentChannelId: 91n, itemCount: 3, touchedFields: [], createdAtUnix: daysAgo(2), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: 0n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["201"] },
-  { id: 202n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9002", shopId: 22n, warehouseId: 11n, customerName: "Pak Mamat", customerPhone: "0812-3456-0102", buyerUsername: "", shipmentChannelId: 93n, itemCount: 2, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 3_600n, platformShipmentDeadlineUnix: 0n, platformTotal: 130_000, address: draftAddresses["202"] },
+  { id: 202n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9002", shopId: 22n, warehouseId: 11n, customerName: "Pak Mamat", customerPhone: "0812-3456-0102", buyerUsername: "", shipmentChannelId: 93n, itemCount: 2, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 3_600n, platformShipmentDeadlineUnix: 0n, platformTotal: 130_000, receiptCode: "JX0123456789", address: draftAddresses["202"] },
   // TWO DRAFTS ONE FIELD SHORT OF READY — each missing exactly one of the things Create refuses that the list can read:
   // 203 the marketplace order date (and, a `manual` draft, its ref), 204 the stored sell price. Without them the list
   // could call a draft ready that Create turns away, and no story would notice. No draft stores a mapping
   // (a-draft-stores-no-mapping), so no line keeps any of them from Ready (the-drafts-list-counts-no-mapping).
   { id: 203n, teamId: 12n, authorUserId: 61n, source: "manual", externalId: "MEL-9003", shopId: 21n, warehouseId: 11n, customerName: "Bu Rina", customerPhone: "0812-3456-0103", buyerUsername: "", shipmentChannelId: 91n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: 0n, platformShipmentDeadlineUnix: 0n, platformTotal: 55_000, address: draftAddresses["203"] },
   { id: 204n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9004", shopId: 22n, warehouseId: 11n, customerName: "Pak Yusuf", customerPhone: "0812-3456-0104", buyerUsername: "", shipmentChannelId: 93n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 7_200n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["204"] },
+  // A Shopee-shaped draft whose POSTCODE settles the desa its address string lacks (see 206 above); no stored sell price,
+  // like 204, so it is not Ready either.
+  { id: 206n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9006", shopId: 22n, warehouseId: 11n, customerName: "Bu Sari", customerPhone: "0812-3456-0106", buyerUsername: "", shipmentChannelId: 93n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 7_200n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["206"] },
 ];
 
 // ── What a draft DETAIL read adds — its lines ───────────────────────────────────────────────────
@@ -770,11 +828,12 @@ export const orderDrafts = [
 //
 //   201  three scraped lines, the mug a bonus the platform listed.
 //   202  two lines, its marketplace order date set and its sell price STORED (130.000, the rows' own sum) — the draft
-//        that is READY on the list; in the form the person still maps its lines.
+//        that is READY on the list; in the form the person still maps its lines. It carries the resi the app read,
+//        JX0123456789 (`receipt_code`, selling 00061), which the form's Resi field starts with.
 //        201 has no order date and no stored sell price, the other things Promote names
 //        (platform-created-at-is-required-at-finalize, platform-total-is-required-at-finalize) — its field follows the
 //        rows' 155.000, which is not stored until it is saved.
-//   203  204  list rows only — no lines here, so their detail opens empty. The list reads only their counts.
+//   203  204  206  list rows only — no lines here, so their detail opens empty. The list reads only their counts.
 //
 export const orderDraftItems: Record<
   string,
@@ -802,7 +861,11 @@ export function orderDraftDetailFor(id: bigint) {
 
 // THE REGION MATCH, as region_service's RegionMatch answers it (the-cs-edits-the-whole-address-before-create) over the
 // fixture tree: exact on all four levels after normalising case and spacing, the kabupaten level's Kabupaten / Kab. /
-// Kota prefix agreeing when one is written; ONE desa = its place, several or none = undefined.
+// Kota prefix agreeing when one is written; ONE desa = its place, several or none = undefined. A blank desa matches on
+// the other three (*A draft with no desa pre-fills its three certain levels*): ONE kecamatan = it, desa and kode pos
+// empty — unless the draft's kode pos (five digits, trimmed) names exactly one desa of THAT kecamatan, which is then the
+// answer (*The kode pos picks the desa when it names exactly one in the matched kecamatan*). A named desa never reads
+// the kode pos. Fewer than three levels = undefined.
 const normaliseRegion = (name: string) => name.trim().split(/\s+/).join(" ").toLowerCase();
 
 function splitKabupaten(name: string): { kind: string; base: string } {
@@ -814,21 +877,26 @@ function splitKabupaten(name: string): { kind: string; base: string } {
   return { kind: "", base: n };
 }
 
-export function regionMatchFor(address?: { provinsiName: string; kabupatenName: string; kecamatanName: string; desaName: string }) {
-  if (!address || !address.provinsiName || !address.kabupatenName || !address.kecamatanName || !address.desaName) return undefined;
+export function regionMatchFor(address?: {
+  provinsiName: string; kabupatenName: string; kecamatanName: string; desaName: string; kodePos?: string;
+}) {
+  if (!address || !address.provinsiName || !address.kabupatenName || !address.kecamatanName) return undefined;
 
   const byCode = new Map(regionTree.map((r) => [r.code, r]));
   const asked = splitKabupaten(address.kabupatenName);
-  const hits = regionTree.filter((desa) => {
-    const kec = byCode.get(desa.parentCode);
+  // The level the names end at: the desa when one is named, else the kecamatan.
+  const threeLevels = !address.desaName.trim();
+  const leafName = normaliseRegion(threeLevels ? address.kecamatanName : address.desaName);
+  const hits = regionTree.filter((leaf) => {
+    const kec = threeLevels ? leaf : byCode.get(leaf.parentCode);
     const kab = kec && byCode.get(kec.parentCode);
     const prov = kab && byCode.get(kab.parentCode);
-    if (desa.level !== 4 || !kec || !kab || !prov) return false;
+    if (leaf.level !== (threeLevels ? 3 : 4) || !kec || !kab || !prov) return false;
 
     const place = splitKabupaten(kab.name);
 
     return (
-      normaliseRegion(desa.name) === normaliseRegion(address.desaName) &&
+      normaliseRegion(leaf.name) === leafName &&
       normaliseRegion(kec.name) === normaliseRegion(address.kecamatanName) &&
       normaliseRegion(prov.name) === normaliseRegion(address.provinsiName) &&
       asked.base === place.base &&
@@ -837,8 +905,15 @@ export function regionMatchFor(address?: { provinsiName: string; kabupatenName: 
   });
   if (hits.length !== 1) return undefined;
 
-  const desa = hits[0]!;
-  const kec = byCode.get(desa.parentCode)!;
+  const leaf = hits[0]!;
+  // The kode pos picks the desa when it names exactly one in the matched kecamatan: read for a blank desa only, five
+  // digits once trimmed, and only among THAT kecamatan's desa — none or several leave the three levels.
+  const kodePos = (address.kodePos ?? "").trim();
+  const carriers = threeLevels && /^[0-9]{5}$/.test(kodePos)
+    ? regionTree.filter((r) => r.level === 4 && r.parentCode === leaf.code && r.kodePos === kodePos)
+    : [];
+  const desa = threeLevels ? (carriers.length === 1 ? carriers[0] : undefined) : leaf;
+  const kec = threeLevels ? leaf : byCode.get(leaf.parentCode)!;
   const kab = byCode.get(kec.parentCode)!;
   const prov = byCode.get(kab.parentCode)!;
 
@@ -846,8 +921,8 @@ export function regionMatchFor(address?: { provinsiName: string; kabupatenName: 
     provinsiCode: prov.code, provinsiName: prov.name,
     kabupatenCode: kab.code, kabupatenName: kab.name,
     kecamatanCode: kec.code, kecamatanName: kec.name,
-    desaCode: desa.code, desaName: desa.name,
-    kodePos: desa.kodePos,
+    desaCode: desa?.code ?? "", desaName: desa?.name ?? "",
+    kodePos: desa?.kodePos ?? "",
     addressLine: "",
   };
 }
@@ -1296,6 +1371,42 @@ type ImportLine = {
 
 const SHOPEE_SHEET = "Rincian Transaksi";
 
+// The rows that simply posted to their own order, and the rows already there — each shown with its result on the
+// file's page (the owner's acceptance row *open import detail*, backlog #93). Generated, so each file's lines add up to
+// its tally: 901 posts 120 (3 to the shop and 1 withdrawal, written out), 902 posts 70 (1 to the shop) and finds 12
+// already there, 903 posted 110 before the server stopped. Row n of a file is line file × 1000 + n on order
+// (file − 900) × 1000 + n — 901's first is line 901001, on order 1001.
+function linesOfFile(
+  fileId: bigint,
+  count: number,
+  outcome: UploadedFileLineOutcome,
+  row: { sheet: string; platformType: string; ref: (n: number) => string; occurredOn: string; from?: number },
+): ImportLine[] {
+  const from = row.from ?? 1;
+  return Array.from({ length: count }, (_, i) => {
+    const n = from + i;
+    const ref = row.ref(n);
+    return {
+      id: fileId * 1000n + BigInt(n),
+      uploadedFileId: fileId,
+      sheet: row.sheet,
+      orderRef: ref,
+      platformType: row.platformType,
+      description: `${row.platformType} ${ref}`,
+      settlementType: SettlementType.FUND,
+      change: 40_000 + ((n * 7_500) % 180_000),
+      occurredOn: row.occurredOn,
+      orderId: (fileId - 900n) * 1000n + BigInt(n),
+      outcome,
+      reason: UploadedFileLineReason.UNSPECIFIED,
+      detail: "",
+      settlementLogId: 700_000n + fileId * 1000n + BigInt(n),
+    };
+  });
+}
+
+const pad = (n: number, width: number) => String(n).padStart(width, "0");
+
 export const settlementImportLines: ImportLine[] = [
   // 901 — Shopee. Held: a type nobody mapped, and a key another account already holds.
   { id: 9011n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Biaya Program Baru", description: "Biaya program promosi September", settlementType: SettlementType.UNSPECIFIED, change: -15_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.UNMAPPED_TYPE, detail: "", settlementLogId: 0n },
@@ -1316,6 +1427,18 @@ export const settlementImportLines: ImportLine[] = [
   { id: 9023n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Earnings", description: "Earnings", settlementType: SettlementType.UNSPECIFIED, change: 3_985_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
   { id: 9024n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "GMV Pay Deduction", description: "GMV Pay Deduction", settlementType: SettlementType.UNSPECIFIED, change: -412_500, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
   { id: 9025n, uploadedFileId: 902n, sheet: "Order details", orderRef: "577009876543", platformType: "Order", description: "Order", settlementType: SettlementType.FUND, change: 156_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7003n },
+
+  // 901 — posted: a successful withdrawal goes to the shop — the row names no order — then 116 rows to their orders.
+  { id: 9018n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Penarikan Dana", description: "Penarikan dana ke rekening — Berhasil", settlementType: SettlementType.WITHDRAWAL, change: -2_500_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.UNSPECIFIED, detail: "", settlementLogId: 7005n },
+  ...linesOfFile(901n, 116, UploadedFileLineOutcome.POSTED, { sheet: SHOPEE_SHEET, platformType: "Penghasilan dari Pesanan", ref: (n) => `240927P${pad(n, 3)}`, occurredOn: "2026-09-27" }),
+  // 902 — 69 rows posted to their orders; 12 already there (the same statement's rows imported before): 10 on their
+  // orders, and 2 withdrawals on the shop.
+  ...linesOfFile(902n, 69, UploadedFileLineOutcome.POSTED, { sheet: "Order details", platformType: "Order", ref: (n) => `57700200${pad(n, 4)}`, occurredOn: "2026-09-27" }),
+  ...linesOfFile(902n, 10, UploadedFileLineOutcome.EXISTING, { sheet: "Order details", platformType: "Order", ref: (n) => `57700200${pad(n, 4)}`, occurredOn: "2026-09-26", from: 501 }),
+  { id: 902511n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Withdrawal", description: "Withdrawal", settlementType: SettlementType.WITHDRAWAL, change: -3_000_000, occurredOn: "2026-09-26", orderId: 0n, outcome: UploadedFileLineOutcome.EXISTING, reason: UploadedFileLineReason.UNSPECIFIED, detail: "", settlementLogId: 7006n },
+  { id: 902512n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Withdrawal", description: "Withdrawal", settlementType: SettlementType.WITHDRAWAL, change: -1_250_000, occurredOn: "2026-09-26", orderId: 0n, outcome: UploadedFileLineOutcome.EXISTING, reason: UploadedFileLineReason.UNSPECIFIED, detail: "", settlementLogId: 7007n },
+  // 903 — interrupted after 110 rows, every one posted to its order.
+  ...linesOfFile(903n, 110, UploadedFileLineOutcome.POSTED, { sheet: "Order details", platformType: "Order", ref: (n) => `57700300${pad(n, 4)}`, occurredOn: "2026-09-21" }),
 ];
 
 /**

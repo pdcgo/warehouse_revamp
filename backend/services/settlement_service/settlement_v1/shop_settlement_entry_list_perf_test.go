@@ -27,10 +27,10 @@ func seedLedger(t *testing.T, db *gorm.DB, teamID uint64, rows int) {
 	t.Helper()
 
 	err := db.Exec(`
-INSERT INTO settlement_logs (order_id, shop_id, team_id, actor_id, source_type, settlement_type, change, balance,
+INSERT INTO settlement_logs (order_id, shop_id, team_id, actor_id, source_type, settlement_type, change, order_balance, shop_balance,
                              unique_id, occurred_on, posted_on)
 SELECT CASE WHEN g % 40 = 0 THEN NULL ELSE g END, 30 + g % 5, ?, 62, 'importer',
-       CASE WHEN g % 80 = 0 THEN 'withdrawal' ELSE 'fund' END, 1000, 0,
+       CASE WHEN g % 80 = 0 THEN 'withdrawal' ELSE 'fund' END, 1000, CASE WHEN g % 40 = 0 THEN NULL ELSE 0 END, 0,
        'perf-' || ?::bigint || '-' || g, DATE '2026-01-01' + (g % 300), DATE '2026-01-01' + (g % 300)
 FROM generate_series(1, ?) AS g`, teamID, teamID, rows).Error
 	if err != nil {
@@ -38,7 +38,7 @@ FROM generate_series(1, ?) AS g`, teamID, teamID, rows).Error
 	}
 
 	err = db.Exec(`
-INSERT INTO settlement_logs (shop_id, team_id, actor_id, source_type, settlement_type, change, balance, unique_id,
+INSERT INTO settlement_logs (shop_id, team_id, actor_id, source_type, settlement_type, change, shop_balance, unique_id,
                              occurred_on, posted_on, reverses_id)
 SELECT shop_id, team_id, 61, 'manual', settlement_type, -change, 0, 'reverse-' || id, occurred_on, posted_on, id
 FROM settlement_logs
@@ -55,9 +55,26 @@ func TestPerf_ShopSettlementEntryList(t *testing.T) {
 	seedLedger(t, base, team, 200_000)
 	seedLedger(t, base, team+1, 200_000)
 
-	err := base.Exec(`ANALYZE settlement_logs`).Error
+	// THE SHOPS' ACCOUNTS the Saldo card sums (shop-entries-show-the-shop-balance): one per shop — the team's five, then
+	// 4 000 more over the two teams and fifty others, so a team's read meets a realistic shop list.
+	err := base.Exec(`
+INSERT INTO shop_settlements (shop_id, team_id, last_balance)
+SELECT 30 + g, ?, 1000 * g FROM generate_series(0, 4) AS g
+UNION ALL
+SELECT 100000 + g, CASE g % 4 WHEN 0 THEN ? WHEN 1 THEN ? ELSE 900 + g % 50 END, g FROM generate_series(1, 4000) AS g
+ON CONFLICT (shop_id) DO NOTHING`, team, team, team+1).Error
+	if err != nil {
+		t.Fatalf("seed the shops' accounts: %v", err)
+	}
+
+	err = base.Exec(`ANALYZE settlement_logs`).Error
 	if err != nil {
 		t.Fatalf("analyze: %v", err)
+	}
+
+	err = base.Exec(`ANALYZE shop_settlements`).Error
+	if err != nil {
+		t.Fatalf("analyze the accounts: %v", err)
 	}
 
 	db, probe := san_perf.Wrap(base)

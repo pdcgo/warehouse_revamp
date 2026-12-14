@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { formatRfc3339DateTime } from "../../lib/datetime";
 import { MovementTable, type MovementRow } from "./MovementTable";
 
 // THE STOCK LEDGER — one component for a product's, a shelf's and a batch's history. The shape is fixed
@@ -14,6 +16,9 @@ import { MovementTable, type MovementRow } from "./MovementTable";
 //   | WithContextColumns   | context columns sit between What and Change, in the given order  |
 //   | TheAfterLabelIsTheCallers | the balance column says WHICH number it is                  |
 //   | Empty                | the page's own sentence under the header                         |
+//   | EachKindByItsOwnWord | a cancel, a broken and a found unit each by its own word (#143)  |
+//   | TheProductPagesKeepTheirWords | the product pages say Return / Adjustment for them, as before |
+//   | AnOldMovementGivesItsClockOnHover | past 6 months the day and its year, the full moment on hover (#403) |
 
 const row = (id: bigint, createdAt: string, kind: MovementKind, delta: bigint, balance: bigint, extra: Partial<MovementRow> = {}): MovementRow => ({
   id,
@@ -94,5 +99,63 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId("ledger-empty")).toHaveTextContent("Nothing has moved here yet.");
+  },
+};
+
+// The kinds #143 split out (docs/acceptances/inventory/transaction.md givens 2–3): an order's take put back, a broken
+// unit, a found unit — they read Returned and Counted before.
+const splitOut: MovementRow[] = [
+  row(13n, "2026-10-03T09:00:00+07:00", MovementKind.CANCEL, 3n, 10n),
+  row(12n, "2026-10-02T09:00:00+07:00", MovementKind.BROKEN, -1n, 7n),
+  row(11n, "2026-10-01T09:00:00+07:00", MovementKind.FOUND, 1n, 8n),
+];
+
+/** On the warehouse's screens each says what happened at the shelf by its own word: Cancelled, Broken, Found. */
+export const EachKindByItsOwnWord: Story = {
+  args: { movements: splitOut },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("ledger-row-13")).toHaveTextContent("Cancelled");
+    await expect(canvas.getByTestId("ledger-row-12")).toHaveTextContent("Broken");
+    await expect(canvas.getByTestId("ledger-row-11")).toHaveTextContent("Found");
+    await expect(canvas.getByTestId("ledger-table")).not.toHaveTextContent(/Returned|Counted/);
+  },
+};
+
+/** The product pages keep the words they had for them (the-product-history-names-the-transaction): Return, Adjustment. */
+export const TheProductPagesKeepTheirWords: Story = {
+  args: { movements: splitOut, wording: "transaction" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("ledger-row-13")).toHaveTextContent("Return");
+    await expect(canvas.getByTestId("ledger-row-12")).toHaveTextContent("Adjustment");
+    await expect(canvas.getByTestId("ledger-row-11")).toHaveTextContent("Adjustment");
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: last
+// week's movement is inside the line, June's is past it.
+const OLD = "2026-06-14T09:10:00+07:00";
+const LAST_WEEK = "2026-12-30T10:00:00+07:00";
+
+/** A movement from June reads `14 Jun 2026`, its full moment on hover; last week's reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldMovementGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  args: {
+    movements: [row(22n, LAST_WEEK, MovementKind.PICK, -1n, 9n), row(21n, OLD, MovementKind.RECEIVE, 10n, 10n)],
+  },
+  beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const old = canvas.getByTestId("ledger-when-21");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatRfc3339DateTime(OLD));
+    await expect(formatRfc3339DateTime(OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("ledger-when-22");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

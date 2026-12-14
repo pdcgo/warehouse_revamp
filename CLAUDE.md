@@ -472,14 +472,35 @@ is re-read every time a dropdown mounts, several times per screen, and a stale c
 cosmetic where a stale stock count is not. Buy out **by name**, never by hand-writing a `staleTime`.
 `useTeams` carries a `reference` flag because it is the one hook with callers on both sides.
 
-Not everything went through TanStack: `CategorySelect`, `SupplierSelect`, `RackSelect`,
-`ProductPicker` and the courier catalogue run their own `useEffect`/session caches and never saw
-`staleTime` at all. If you touch one, it is not covered by this rule until it moves to a query hook.
+Every picker reads through a query hook — no picker keeps a `useEffect` fetch or a session cache of its own:
+`RackSelect` (`useRacks`, on the plain default) and, since #121, `CategorySelect`, `SupplierSelect`, the four
+product pickers on `ProductPickerShell` and the courier catalogue (`useShipmentChannelCatalogue`) on
+`referenceQuery`. Two picker reads are deliberately NOT bought out: the product pickers' READY/ONGOING figures and
+the stocked pickers' pages are stock, and stay always fresh
+([features/products/pickerQueries.ts](frontend/src/features/products/pickerQueries.ts)).
+
+No page reads from its own `useEffect` either (#122) — what still calls a client directly is an ACTION (a download link
+minted on click, an upload, an import stream, a password change). ⚠ **A form seeded from a read takes it ONCE per
+record** ([lib/useSeedOnce.ts](frontend/src/lib/useSeedOnce.ts)), from the answer given since the screen mounted
+(`isFetchedAfterMount`, never a cached one): always-fresh means the read answers again under the open form — an
+invalidation, a closure saved beside it — and copying each answer into the fields would throw away what the person
+typed. An edit form's reads also sit still while its own save runs (`enabled` as a function over
+`isMutating({ mutationKey })`), so the save's invalidation does not re-read a form that is about to leave.
 
 `refetchOnWindowFocus: false` **survives** this change and is not an inconsistency — it answers a
 third question. The app is used with a scanner and a spreadsheet beside it, so focus is lost and
 regained constantly; a refetch per alt-tab is a request storm, and staleness is already handled by
 refetching whenever the screen actually asks something.
+
+**One buy-out, by name:** a picker with NOTHING to offer whose helper opens the page that fills it in a new tab re-reads
+its list when the person comes back, and only while it is still empty (the supplier popup: only its My Supplier tab,
+while that is empty) — `rereadOnReturnWhileEmpty`
+([api/rereadOnReturn.ts](frontend/src/api/rereadOnReturn.ts),
+[a-helper-link-opens-a-new-tab](docs/business/inventory/restock_decision.md#a-helper-link-opens-a-new-tab)): the restock
+form's supplier popup and account box, the accept page's placement picker. A picker with something in it never re-reads
+on a tab switch. ⚠ Storybook's per-story QueryClient (`.storybook/preview.tsx`) leaves the rule at TanStack's default
+(`true` — every stale query re-reads on a tab switch), so a story about what a return re-reads mounts
+`withTheAppsFocusRule` (`.storybook/appFocusRule.tsx`), or an opt-in proves nothing.
 
 ### 11. A contradiction found in a design doc is RECORDED, not just fixed
 
@@ -554,6 +575,7 @@ proto/       the API contract — ONE place, one buf module, one generate
 backend/     Go server (Connect RPC) — services/<service_name>/ (HARD RULE 2)
 tools/san/   the operations CLI — a tool of the repo, not of the server (HARD RULE 3b)
 frontend/    React + TypeScript (Vite), Connect RPC client
+typescripts/ other TypeScript projects, each with its own package.json — dev_extension/: the PDC Developer Extension (Chrome, developer tools; its README); packages/connectrpc-service-worker/: the owner's @wargasipil/connectrpc-service-worker (a git submodule — his own repo, never edited here), read by San Warehouse Extension from its source
 docs/business/    what the business needs — owner-written (HARD RULE 7)
 docs/technical/   how it gets built — owner-written (HARD RULE 7)
 docs/development_state/  how far each context has got — agent-written (HARD RULE 7)
@@ -618,8 +640,8 @@ it once a real domain service replaces it.
 | Start local Postgres (`:5433`) | `docker compose up -d` |
 | Lint the contract | `cd proto && buf lint` |
 | Regenerate Go + TS | `cd proto && buf generate` — needs Go and `frontend/node_modules`; **no Buf account** |
-| Set up a checkout (fresh, or after a pull) | `go run ./tools/san dev setup` — submodules, docker, every migration, the supplier move, the supplier figures backfill, dev logins, categories, regions, npm install; idempotent, LOCAL database only |
-| Run the whole dev stack (docker + API + UI) | `go run ./tools/san dev run` — one terminal, output prefixed per server, Ctrl-C stops all of it. Starts the Pub/Sub emulator too, and makes its topics and its PUSH subscriptions to the API (:8080) on every start, so every event consumer runs locally |
+| Set up a checkout (fresh, or after a pull) | `go run ./tools/san dev setup` — submodules, docker, every migration, the supplier figures backfill, dev logins, categories, regions, npm install; idempotent, LOCAL database only |
+| Run the whole dev stack (docker + API + UI) | `go run ./tools/san dev run` — one terminal, output prefixed per server, Ctrl-C stops all of it. Starts the Pub/Sub emulator too, and makes its topics and its PUSH subscriptions to the API (:8080) on every start, so every event consumer runs locally; and Jaeger, with the API's traces at http://localhost:16686 |
 | Run the API (`:8080`) | `cd backend && go run ./cmd/app_development` |
 | Build / vet / test Go | `go build ./... && go vet ./... && go test ./...` — **from the repo root**, so it covers `tools/` too |
 | Fetch / test a submodule package | `git submodule update --init` after a clone (the build needs it), then `cd backend/pkgs/san_receipt_readers && go test ./...` — root `./...` never enters a nested module. A change there is committed and pushed **in the submodule first**, then committed here as a pointer move |
@@ -635,6 +657,7 @@ it once a real domain service replaces it.
 | Component workbench (`:6006`) | `cd frontend && npm run storybook` |
 | Run every story's `play()` as a test | `cd frontend && npm run test:stories` |
 | Build the static Storybook | `cd frontend && npm run build-storybook` |
+| Build the Chrome extensions | `go run ./tools/san extension build [dev_extension\|san_warehouse_extension]` — no name builds both, dev_extension first. `dev_extension`: `npm install` when its packages are missing or stale, then typecheck + build into `typescripts/dev_extension/dist` ([its README](typescripts/dev_extension/README.md)); `san_warehouse_extension`: the frontend's typecheck + `vite.extension.config.ts` into `build/extension/san_warehouse_extension/` (`npm install` in `frontend/` only when `node_modules` is missing, or `--install`), built against the dev API unless `--api <address>` (and `--web <address>`) names another server. Each packed as `build/extension/<name>.zip`; load the folder unpacked in Chrome ([docs/tools/san.md](docs/tools/san.md#extension-build)) |
 | Check every mermaid diagram parses | `cd frontend && npm run lint:mermaid` |
 
 Both must run for the UI to reach the API. The server allows CORS from
@@ -754,6 +777,45 @@ keeps topics in memory, so they are re-made on every start.
 > so a permanently malformed message is redelivered forever. The handler cannot distinguish
 > poison from transient, and silently ACKing bad payloads would lose them.
 
+### Tracing — [backend/pkgs/san_tracing/](backend/pkgs/san_tracing/)
+
+One OpenTelemetry trace runs from the browser's call through every RPC and every event to the listener
+([a-trace-runs-from-the-click-to-the-listener](docs/technical/architecture/context_decision.md#a-trace-runs-from-the-click-to-the-listener)).
+The browser records spans of its own — ONE TRACE PER PAGE VISIT, its calls, clicks (by `data-testid`) and browser
+errors in it — and sends them to `POST /v1/traces` on `app_development`
+([the-browser-records-and-exports-its-own-spans](docs/technical/architecture/context_decision.md#the-browser-records-and-exports-its-own-spans)):
+`frontend/src/telemetry/` (the record loads with the page; the OpenTelemetry SDK after it, its own `telemetry` chunk),
+the call span in `frontend/src/api/trace.ts` (`traceInterceptor`). A polled read passes `timerCall(context)` as its
+call options so its refreshes are short traces of their own — a new `refetchInterval` read does the same.
+`san_tracing.Setup` runs once at start (a Wire provider, before the mux): the W3C propagator always, the exporter only
+when the config's `tracing.otlp_endpoint` (env `OTLP_ENDPOINT`) is set — empty = off, nothing fails.
+
+- **The handler chain is trace → protovalidate → access**, built in ONE place (`handlerInterceptors` in
+  `cmd/app_development/service_api.go`): `HandlerInterceptor()` (otelconnect, trusting the remote parent) must stay
+  FIRST, or the access interceptor's `san_tracing.TagIdentity` has no span to write the caller onto.
+- **A span carries ids, names, the status, the error text and the caller's identity — never a request body**, never a
+  successful event's body (a failed event's `event.payload`, written by `event_source`'s push handler, is kept). Do
+  not add a request message, a header value or a URL query to a span.
+- Services call each other through the internal client, whose `san_tracing.Transport` carries `traceparent` — a new
+  service-to-service client built on another `http.Client` drops the trace at that hop.
+- **The browser's own spans come in at `POST /v1/traces`** (`san_tracing.Receiver`, mounted by `mountBrowserSpans` in
+  `cmd/app_development/browser_spans.go` —
+  [the-browser-records-and-exports-its-own-spans](docs/technical/architecture/context_decision.md#the-browser-records-and-exports-its-own-spans)):
+  a valid session token or 401, the token's identity written over any the browser sent, only the `browserKeys`
+  allow-list kept (never a URL query), 1 MiB per request, forwarded with the exporter's own options. A key the browser
+  needs is added to `browserKeys` with a test — never one carrying a query, a body or screen text.
+- Locally: Jaeger in `docker-compose.yaml` (viewer `http://localhost:16686`); `san dev run` points the API at it, and
+  every other server (e2e, speed audit, a bare `go run`) exports nothing — [san.md](docs/tools/san.md#traces--jaeger).
+- **Every call carries its page visit's trace**: `traceInterceptor` ([frontend/src/api/trace.ts](frontend/src/api/trace.ts)),
+  first in `src/transport.ts`'s interceptor list (the web app and San Warehouse Extension alike), opens the call's span
+  as a child of the visit and sends its `traceparent`. ⚠ `traceparent` + `tracestate` are on every server's CORS
+  allow-list (`withCORS` in `cmd/app_development` and `cmd/shipment_service`): a new server the browser calls adds them,
+  or every call dies at the pre-check.
+- **An UNEXPECTED error shows its code** — Internal, Unknown, DataLoss, Unavailable, DeadlineExceeded (no answer is
+  Unknown): a toast saying `rpcError(err)` draws *Kode: <first 8 of the trace id>* under its message, a copy button
+  giving the full id. The toast host's wrapped `toaster.create` (`components/feedback/Toaster.tsx`) does it ONCE —
+  never add a code at a call site; a refusal in words shows none, and an error drawn inline (not in a toast) shows none.
+
 ### Caching — [backend/pkgs/san_caches/](backend/pkgs/san_caches/)
 
 One `CacheManager` interface, three implementations, one shared codec (proto → protobuf,
@@ -788,11 +850,14 @@ everything else → JSON), so they cannot disagree about what a cached value loo
 ```
 frontend/
   .storybook/         the workbench: main/preview config, the stub transport, the fixtures
+  extension/          San Warehouse Extension's HTML pages (sidepanel.html, options.html) + public/ (manifest.json, icons)
+  vite.extension.config.ts  its build → build/extension/san_warehouse_extension/ (load unpacked)
   src/
     layouts/          the shell — TWO of them, and exactly one mounts (see below)
       Layout.tsx      the picker: a breakpoint chooses desktop or mobile
-      shell.ts        the breakpoint + the page canvas — both shells read them
+      shell.ts        the breakpoint — both shells read it
       nav.ts          the menu, the "where am I" match, the bottom bar — SHARED
+      pageTitle.ts    the browser tab's title — the rule; PageTitleProvider.tsx writes it (ShellPageTitle, usePageTitle)
       TeamSwitcher.tsx  shared: the sidebar's card, and the phone tab bar's centre bubble
       desktop/        DesktopLayout (sidebar beside the page, no top bar), Sidebar
       mobile/         MobileLayout (the page and a bottom tab bar, no top bar), BottomNav, MenuSheet
@@ -803,7 +868,128 @@ frontend/
     components/<group>/ the design system (see below) — shared app-wide, grouped
                       by KIND, each with its <Component>.stories.tsx beside it
     api/ lib/ i18n/ gen/ theme.ts router.tsx
+    telemetry/        the browser's own spans — one trace per page visit (recorder.ts, first paint) and the
+                      OpenTelemetry SDK + exporter loaded after the page (sdk.ts, exporter.ts) → POST /v1/traces
+    extension/        San Warehouse Extension's code — entries/ (sidepanel, options, background: main.ts the CS build's
+                      service worker, dev.ts the dev copy's = main.ts + San Remote; content/: the wallet page's
+                      filter scripts — both builds — and the DEV copy's page-client scripts), pages/<screen>/,
+                      shopee/, i18n/ (its own `swx` namespace), platform.ts (every chrome.* call), chrome.d.ts,
+                      servers.ts (its API / web-app addresses — the settings page), services/ (the Connect services
+                      its service worker serves — served.ts the ONE list, routes.ts their routes — and the pages' one
+                      transport seam to them), sanRemote/ (the DEV copy's link to San Remote's hub), serviceClients/
+                      (the DEV copy's page clients, `window.shopeeOrderServiceClient`: the clients, the bridge, their
+                      message protocol), walletFilter/ (the wallet page's own filter: the MAIN-world hook, the bridge,
+                      their messages, the panel's `useWalletPageFollow`)
 ```
+
+**The extension is a second build of this project, and the web app never imports it**
+([the-san-warehouse-extension-is-a-second-build-of-the-frontend](docs/technical/frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend)).
+`src/extension/` reuses `components/`, `features/`, the login and `gen/` as they are; its screens mount main.tsx's
+providers themselves (`entries/mount.tsx`, a MemoryRouter) and keep their team in the extension's localStorage
+(`team.tsx` → TeamProvider's `teamId`). Its server addresses too: the settings page (options.html — the panel's ⚙, the
+icon's Opsi) saves an API and a web-app address there (`servers.ts` — empty = the build's, the web app follows the API,
+as `san extension build --api/--web`), and `src/api/apiBase.ts` lets the saved API win ONLY when the extension's build
+defines `VITE_SWX` (`vite.extension.config.ts`) — the web app, Storybook and vitest keep the build's address; its key
+lives in apiBase.ts so the web app never imports `src/extension/`. The toolbar icon has no popup: a click opens the side
+panel on that tab and again closes it (`entries/background/main.ts` → `platform.ts` `toggleSidePanel`); the settings
+page signs out and saves the server, and every open panel follows through the shared localStorage's `storage` event
+(`sharedStore.ts`)
+([the-icon-opens-the-panel-and-settings-is-the-extensions-page](docs/technical/frontend/san_warehouse_extension_decision.md#the-icon-opens-the-panel-and-settings-is-the-extensions-page)).
+Its text is the `swx` namespace in `src/extension/i18n/{en,id}.json`, read as `t("swx:<key>")` — the app's
+`keys.test.ts` does not see those keys; `src/extension/i18n/keys.test.ts` checks them.
+Its parts talk through the owner's `@wargasipil/connectrpc-service-worker`
+([its-parts-talk-through-connectrpc-service-worker](docs/technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)):
+the service worker serves Connect services (`services/`, contracts in `proto/san_warehouse_extension/` — never mounted on
+the app server), the side panel calls them through `services/serviceWorkerTransport.tsx` (stories and tests pass
+`createRouterTransport` over the same routes) — `ShopeeOrderService.OrderInfo` for an active Seller Centre order page,
+`ExtractOrderList` for the order LIST page (`pages/sidepanel/queries.ts` `usePanelPage`, a query keyed by the tab's
+address; the list's rows open their order through OrderInfo,
+[the-panel-lists-the-shopee-order-list](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-lists-the-shopee-order-list)).
+Both are on the panel's **Pesanan** tab: under its header the panel has two tabs — Pesanan, every state it shows (signed
+out, not an order, the order with Send To, the list), and **Penyelesaian**, Seller Centre's wallet transactions (*Saldo
+Saya* — `ShopeeSettlementService.ExtractSettlementList`, `services/shopeeSettlement.ts`; `pages/sidepanel/components/SettlementList.tsx`:
+Semua / Masuk / Keluar over Bulan Ini / Minggu Ini / 30 Hari, Muat Lagi by Shopee's cursor; it mounts the first time its tab is
+picked and reads only while picked; each row is named in Shopee's own words — by Shopee's own `txn_title` when it carries
+one (a KEY of the wallet page's catalogue: the table below when it names that key, else the words the wallet reader finds
+for it in the Indonesian catalogue files the Seller Centre tab has loaded — `…/id.col<n>.json` resource entries, no address
+in the code; a failure there never fails the read), else by its `transaction_type` from ONE static table,
+`shopee/walletLabels.ts` (derived from the wallet page's catalogue, each title with its catalogue key — a type Shopee adds is
+a line there; 478 479 483 484 are not resolved), Shopee's `comment` is never drawn raw (`walletNoteOf`: a JSON note's
+labelled fields only), Shopee's `reason` shows as *Alasan Penyesuaian*, and a tap opens
+the transaction's detail in place; while Seller Centre's wallet page is the active tab it follows THAT PAGE's own filter
+instead — its time and types sent verbatim (`ExtractSettlementListRequest.transaction_types` / `begin_time` / `end_time`),
+its own direction and period hidden, a new read at each of the page's list requests — through the wallet page's content
+scripts below (`walletFilter/follow.tsx`),
+[penyelesaian-lists-shopees-income](docs/technical/frontend/san_warehouse_extension_decision.md#penyelesaian-lists-shopees-income));
+signed in to the warehouse it also syncs rows to OUR settlement BY HAND (`components/WalletSync.tsx` — a shop picker at its
+top, opening as Kirim's does (below: the remembered shop, else the team's only Shopee shop); a mark per row from `SettlementImporterService.ShopeeWalletSyncState`, ONE call
+per page of rows — a read that fails says so under the picker, `rpcError`'s words + Coba lagi, its page's rows unmarked and
+unoffered (#284); a checkbox on each syncable row + #274's sticky bar, a row's own Sinkronkan in its detail, a confirm naming
+the shop and the count, then `ShopeeWalletSync` at most 200 a call — each row in the panel's words, its `title` (the row's
+label) and its note readable (`syncNoteOf` over `settlementNoteOf`, never Shopee's raw `comment`; the server stores
+`title · note`, [a-synced-row-reads-as-the-panel-shows-it](docs/business/settlement/settlement_importer_decision.md#a-synced-row-reads-as-the-panel-shows-it))
+— the answer in place and the marks read again — rules in
+`pages/sidepanel/walletSync.ts`, calls in `queries.ts` through the app's own importer client, never the service worker;
+signed out the tab lists as before with one line;
+[the-extension-syncs-shopee-wallet-transactions](docs/business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions));
+the pick is React state in `SidePanel` (Pesanan on every open, kept across a page change) and both panels stay mounted
+([the-panel-has-two-tabs-pesanan-and-penyelesaian](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-has-two-tabs-pesanan-and-penyelesaian)).
+OrderInfo always reads in a background tab it opens and closes; ExtractOrderList reads in a tab already showing that
+address when there is one (`platform.ts` `BackgroundTabs.find` — every fake `BackgroundTabs` in tests and stories
+carries it), else the same way; `ShopUsername` (the signed-in shop's Shopee username, id and name — the panel's header
+shows the username: `pages/sidepanel/shopUsername.ts` `useShopUsername`, one query read when the panel opens and again
+when the active tab becomes a Seller Centre page, drawn by `components/ShopTitle.tsx`, the extension's name while it is
+not known; it is also the DETECTED shop both shop pickers — Kirim's and Sinkron ke toko's — remember a person's pick for,
+in chrome.storage.local (`pages/sidepanel/shopMemory.ts` `useShopPick`, the ONE module both use; keyed by Shopee's shop id,
+else the username; through `platform.ts` `extensionLocalStore`): each starts on the person's pick → the remembered shop
+when its own list holds it → the team's only writable Shopee shop → empty, a dim *Diingat untuk {username}* under a
+remembered start,
+[the-panel-has-two-tabs-pesanan-and-penyelesaian](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-has-two-tabs-pesanan-and-penyelesaian);
+every story of the live panel `SidePanelForTab` wraps its transport in the story kit's
+`answeringShopUsername`, so its own fake tabs and request log never see that read) reads in ANY open Seller Centre page
+(`find`'s site form, `https://seller.shopee.co.id/*`), else in a background
+tab of Seller Centre's home — both through ONE helper, `services/shopeeOrder.ts` `readWhereShownElseNewTab` (exported; ExtractSettlementList reads ShopUsername's way through it). ⚠ Seller Centre's `get_order_list_card_list` takes at most 5 ids a call (6+ →
+code 120410353): `services/shopeeOrder.ts` `orderListPage.cardBatch`. The package comes from the submodule's SOURCE — an alias + `resolve.dedupe:
+["@connectrpc/connect", "@bufbuild/protobuf"]` in `vite.extension.config.ts` and `vitest.unit.config.ts`, and tsconfig
+`paths` (which also pin the package's own Connect/protobuf imports to `frontend/node_modules`'s ESM types); only
+`src/extension/` imports it (the background and side-panel entries, the dev copy's `sanRemote/hubLink.ts` and its page-client bridge, and unit tests), so the web app's bundle never carries it. ⚠ `platform.ts` imports nothing: the service
+worker loads it, and `api/apiBase.ts` reads `window` when it loads.
+Build: `go run ./tools/san extension build san_warehouse_extension` — the frontend's typecheck, then `node node_modules/vite/bin/vite.js build --config vite.extension.config.ts`, packed as `build/extension/san_warehouse_extension.zip`; that folder is the **staging** copy. **`npm run dev` also rebuilds the DEV copy** on every save (`extensionDevWatch` in `vite.config.ts`, a `--mode development --watch` child) into `frontend/dist-extension/`, named *San Warehouse Extension (dev)* — only on a plain `npm run dev` / `san dev run` (`src/extension/devWatch.ts`: e2e dev servers set `VITE_API_URL` and skip it, Storybook and vitest skip it, `SWX_WATCH=0` turns it off); the web app's dev server ignores that folder.
+**The dev copy also carries San Remote** ([the-dev-copy-carries-san-remote](docs/technical/frontend/san_warehouse_extension_decision.md#the-dev-copy-carries-san-remote)):
+`--mode development` builds `entries/background/dev.ts` — main.ts as it is (the ONE `serveServiceWorker`) plus
+`sanRemote/hubLink.ts`, San Remote's attach loop around our routes, so the hub's tab / `exec` commands run in that
+browser and `ShopeeOrderService` is a hub worker service — and its manifest adds `userScripts`, `alarms` and
+`<all_urls>`; the CS build stays main.ts alone, its manifest the public file (`buildManifest.ts` `isDevCopy` /
+`backgroundEntry` / `devManifest`). San Remote's modules come from the submodule's SOURCE (`@san_remote/extension` →
+`backend/pkgs/san_remote/extension/src`, the same alias + `dedupe` + tsconfig `paths` recipe, `react/jsx-runtime` pinned too);
+never import its `background/index.ts` (it starts its own `serveServiceWorker`) and never edit the submodule. To drive
+it: `san_remote serve --extension-id <the dev copy's id> --extension-id kmlmiiljeiakjbilabmpdiegmoagkmkg` (the hub
+address is San Remote's own setting, default `http://127.0.0.1:7476`; a builder's smoke runs its own `serve --listen
+127.0.0.1:<port>` and sets `server` in the copy's chrome.storage.local), **Allow User Scripts** on the copy's card for
+`exec`; `san_remote browsers` then lists it with its worker services. A config change reaches the dev copy only after
+`npm run dev` restarts.
+**The dev copy also puts a page client per served service in Seller Centre and localhost pages** ([the-dev-copy-puts-serviceclient-in-the-page](docs/technical/frontend/san_warehouse_extension_decision.md#the-dev-copy-puts-serviceclient-in-the-page)),
+for debugging from that page's DevTools console: `window.<service name in lowerCamel>Client`, derived from the
+descriptor — `await shopeeOrderServiceClient.OrderInfo()` on an order page, `await shopeeOrderServiceClient.ExtractOrderList()`
+on the order list page, `await shopeeOrderServiceClient.ShopUsername()` on any of them (no argument = this page's URL
+for an RPC whose request has a `url`, else `{}`; each RPC by its proto name,
+each call one `console.groupCollapsed`); there is no `window.serviceclient`. Two content scripts only the dev manifest
+lists (`buildManifest.ts` `DEV_CONTENT_SCRIPTS`, on `seller.shopee.co.id`, `seller-id.tokopedia.com`, `localhost`, `127.0.0.1`):
+`entries/content/serviceClientsMain.ts` in the page's MAIN world defines the globals, `serviceClientsBridge.ts` in the
+isolated world forwards ONLY served RPCs from the page's own window to the worker (`createServiceWorkerTransport()` +
+`createClient`, `fromJson`/`toJson`). A new service goes into `services/served.ts` `SERVED_SERVICES` — the ONE list the
+worker serves (`servedRoutes()`, which San Remote's hub link announces) and the page clients read, so it gets its own
+`<name>Client` by itself (today `ShopeeOrderService` and `ShopeeSettlementService` → `window.shopeeSettlementServiceClient`, then TikTok Shop's `TiktokOrderService` / `TiktokSettlementService` → `window.tiktokOrderServiceClient` / `window.tiktokSettlementServiceClient` — `ShopIdentity` reads the open TikTok shop (#307, the panel's header), `OrderInfo` / `ExtractOrderList` its orders (#308, Pesanan on a TikTok tab: the same `OrderCard` / `OrderList` with a `marketplace` prop, `pages/sidepanel/components/TiktokOrders.tsx`), `ExtractSettlementList` / `ExtractSettlementDetail` its settlements (#311, Seller Center's Transaksi page) — the panel picks its view by `src/extension/marketplace.ts` `marketplaceOfUrl`, [the-panel-also-reads-tiktok-shop](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-also-reads-tiktok-shop)); two served
+services must never map to one global name (a unit test). Each content script is its own IIFE build
+(`contentScriptsPlugin` in `vite.extension.config.ts` — Chrome cannot load a content script's `import`s), in every mode,
+for the list `buildManifest.ts` `contentScriptsOf(dev)` names: the CS build gets ONLY the wallet page's pair (minified, no
+maps), so its manifest is the public file plus that one `content_scripts` key. **Both builds carry two content scripts on
+the wallet page** (`https://seller.shopee.co.id/portal/finance/wallet/*`, `WALLET_CONTENT_SCRIPTS`, at `document_start`):
+`entries/content/walletFilterMain.ts` (MAIN world, `walletFilter/pageHook.ts`) READS — never changes — the page's own
+`get_wallet_transactions` body through its wrapped `fetch` / `XMLHttpRequest` (a body with a `cursor` is the same filter,
+not a new one); `walletFilterBridge.ts` (isolated, `walletFilter/bridge.ts`; its Chrome calls are `platform.ts`
+`walletPageRuntime`) keeps the last filter, sends each new one (`chrome.runtime.sendMessage`, kind `swx-wallet-filter`) and
+answers the panel's `chrome.tabs.sendMessage` ask; the panel follows only its active tab's messages (`sender.tab.id`).
 
 **A phone gets a DIFFERENT SHELL, not the desktop one squeezed.** `Layout` reads one media query
 (`useIsMobile`, Chakra's `md`) and mounts `DesktopLayout` — a persistent 258px sidebar beside the page,
@@ -813,13 +999,18 @@ tab bar** the thumb reaches, carrying this team's destinations, the workspace bu
 shell names the screen over the page: the page's own title does, and the lit menu item or tab says where you are
 ([the-desktop-shell-has-no-top-bar](docs/technical/frontend/context_decision.md#the-desktop-shell-has-no-top-bar),
 [the-phone-shell-has-no-top-bar](docs/technical/frontend/context_decision.md#the-phone-shell-has-no-top-bar)).
+The BROWSER TAB names it as well — `<the lit item's name> · PDC Warehouse`, a detail page adding its record
+([the-browser-tab-names-the-page-and-its-record](docs/technical/frontend/context_decision.md#the-browser-tab-names-the-page-and-its-record)):
+`ShellPageTitle` (Layout, above both shells) writes it from nav.ts `activeTitle`, a page adds its part with
+`usePageTitle({ record, heading })`, and only a frame writes — the extension's pages keep their own title.
 
 - ⚠ **Exactly ONE shell mounts** — a JS breakpoint, never `hideFrom`/`hideBelow`. Hiding one with CSS
   renders both: two `<Outlet/>`s (every page mounted twice), two `navigation` landmarks, and two of
   every `data-testid` the e2e reach for.
 - **Everything that THINKS is shared**: `nav.ts` builds the menu from the team's type and your role,
-  answers "where am I" (longest-prefix), and decides the bottom bar; `shell.ts` owns the breakpoint and
-  the grey page canvas. A rule living in one shell is a rule the other one breaks.
+  answers "where am I" (longest-prefix), and decides the bottom bar; `shell.ts` owns the breakpoint. No page
+  has a background of its own ([every-page-is-on-one-canvas](docs/technical/frontend/context_decision.md#every-page-is-on-one-canvas)).
+  A rule living in one shell is a rule the other one breaks.
 - **The bottom bar's three tabs are a DECISION, filtered against the real menu** (`bottomBarFor`) — a
   tab is never offered for a screen this team's menu does not contain.
 - Each shell is reviewed and tested directly in Storybook (`Layouts/Desktop/*`, `Layouts/Mobile/*`);
@@ -850,7 +1041,7 @@ folders while being curated gallery components — if a component exports a `des
 ### The design system
 
 **A NEW SCREEN STARTS FROM [context_decision.md](docs/technical/frontend/context_decision.md)** — the owner's rules for
-EVERY screen (row hover, example placeholders, icons on actions, the growing pager, a Mobile story, …). Read its index
+EVERY screen (bold table headings and no row hover — bands only on the Analytic page, example placeholders, icons on actions, the growing pager, a Mobile story, …). Read its index
 before building or reworking a screen, and apply every row. (owner, 2026-10-10) These rules used to be recorded only in
 the file of the screen they were first said on, so the next screen never read them and the owner had to ask again.
 ⚠ **A rule the owner gives on a second screen is a rule for every screen** — record it in `context_decision.md`, not in
@@ -866,9 +1057,9 @@ to see what exists; `graphify query "what shared components exist for <the thing
 | `pickers/` | 16 | choose a thing — every `*Select`, `ProductPicker`, `AddressPicker` |
 | `datetime/` | 6 | the date/time family — the pickers, plus `PeriodGrainPicker`, the resolution a range is read at |
 | `entity/` | 6 | show a product / a team / a shop / a person the same way everywhere |
-| `badges/` | 6 | a status or a kind, in its ONE standard colour |
-| `feedback/` | 6 | what the app says back — `ConfirmDialog`, `EmptyHint`, `ListSkeleton`, `ReadyLine` (by a save button: the first thing missing, or ✓ ready), `RefreshOverlay`, `Toaster` |
-| `chrome/` | 9 | app furniture — `FilterBar`, `FilterChips`, `GrowingPager`, `SortableHeader`, `CompactActions` (a phone header's actions), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle` |
+| `badges/` | 10 | a status or a kind, in its ONE standard colour — and `BrandLogo`, a marketplace's or a courier's logo before its name |
+| `feedback/` | 8 | what the app says back — `ConfirmDialog` (a third way out with `extraAction`), `EmptyHint`, `IconHint` (an icon's words on hover, in Chakra's tooltip — [an-icons-words-are-chakras-tooltip](docs/technical/frontend/context_decision.md#an-icons-words-are-chakras-tooltip)), `ImagePreview` (a small picture opened big — [a-small-picture-opens-its-preview](docs/technical/frontend/context_decision.md#a-small-picture-opens-its-preview)), `ListSkeleton`, `ReadyLine` (by a save button: the first thing missing, or ✓ ready), `RefreshOverlay`, `Toaster` |
+| `chrome/` | 18 | app furniture — `FilterBar` (with `FilterMore`: the lesser filters behind one Filter button on a desktop — a draft panel with Reset and Terapkan on its right; and `applied`: a small line under the strip naming each of the panel's filters as a chip with its ×, while the strip's Clear becomes Reset — there from the start, disabled while nothing narrows), `FilterSearch` (`fill`: all the room the strip leaves), `FilterChips` (and `FilterChipSet`, several at once), `FilterPanel`, `StatsToggle`, `DetailSection`, `SectionNav`, `GrowingPager`, `SortableHeader`, `HeaderActions` (a header's actions from one list — three at most on a desktop, [a-desktop-header-shows-three-actions](docs/technical/frontend/context_decision.md#a-desktop-header-shows-three-actions)), `CompactActions` (a phone header's actions), `RowMenu` (a list row's not-crucial actions: `RowMenuDots`, the ⋯ in the desktop row's last cell, a dropdown under it; `RowMenuButton`'s ⋯ + bottom sheet on a phone's block), `RowStepButton` (a row's ONE crucial step: a short label, the full name in its tooltip), `RowTagsPopup` (what a row menu's *Ubah Tag* opens on every tagged list: a dialog as the menu's other edits, a bottom sheet on a phone, the domain's Tag box `compact` inside), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle`, `FoldSection` (a page laid out as Settings — Settings, Profile: a card that folds from its title, the fold remembered under the page's own key) |
 | `inputs/` | 3 | a typed value, formatted or masked — money, a password, a quantity |
 | `charts/` | 1 | a graph — `LineGraph`, on Chakra's `@chakra-ui/charts` ([a-chart-is-chakras-chart](docs/technical/frontend/context_decision.md#a-chart-is-chakras-chart)); a screen never draws Recharts itself |
 
@@ -934,9 +1125,11 @@ list, because searching seven options you can already see in full is a keystroke
   nothing typed and typing narrows it on the server (owner, on a shop's access panel).
 - ⚠ **A combobox whose collection fills in LATE renders BLANK when it was prefilled.** Zag derives the
   input's text at machine init and thereafter only when `value` changes — so a value already set while
-  the list is still in flight resolves against an empty collection and never recovers. Both search
-  selects fix it the same way: `key={filled ? "ready" : "loading"}` on the Root, remounting once when
-  the list lands. Copy that with the list, not the day it breaks.
+  the list is still in flight resolves against an empty collection and never recovers. Every search
+  select fixes it the same way: `<ComboboxTextOnFill filled={…}>` inside the Root
+  ([components/pickers/ComboboxTextOnFill.tsx](frontend/src/components/pickers/ComboboxTextOnFill.tsx)) reads the text
+  again in place once the list has filled. Never a `key` (loading → ready) on the Root: the remount throws the field
+  away, and with it the focus a dialog started on it (#388, #394, #398). Copy that with the list, not the day it breaks.
 - ⚠ **A search select searches ONLY what is typed** — spread `searchOnlyWhatIsTyped(filter)`
   ([lib/comboboxSearch.ts](frontend/src/lib/comboboxSearch.ts)) on the Root. Filtering on every `onInputValueChange`
   also filters on the picked label the machine writes into the field, so the panel reopens with one option
@@ -967,10 +1160,29 @@ that off, and the audience for the switch is whoever is reviewing the design.
 
 More UI rules:
 
-- **Many row actions → an overflow `Menu`.** When a table row has several actions (roughly three
-  or more), collapse them behind a single overflow trigger (a kebab `IconButton`, `MoreHorizontal`)
-  opening a Chakra [`Menu`](https://chakra-ui.com/docs/components/menu) — not a row of buttons. **Every
-  menu item carries a leading icon** (lucide via `<Icon>`). One or two actions may stay inline.
+- **A row's actions are two groups** (owner, 2026-12-01 —
+  [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](docs/technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)). **Crucial** ones (the
+  row's next step, ONE short-labelled [`RowStepButton`](frontend/src/components/chrome/RowStepButton.tsx), the full name in its tooltip) sit at the row's **right end**. **Everything else** is a Chakra
+  [`Menu`](https://chakra-ui.com/docs/components/menu) opened from a **⋯ right after it** (🔄 2026-12-01 — the owner
+  moved it back from right-click only; a right-click opens nothing of ours, the browser's menu shows) — no ✎ inside a cell
+  — and by a ⋯ on each block on a phone, as a bottom sheet. **Every menu item
+  carries a leading icon** (lucide via `<Icon>`). The
+  component is [`RowMenu`](frontend/src/components/chrome/RowMenu.tsx) — `RowMenuDots` is the desktop row's ⋯ in its last
+  cell (a dropdown under it), `RowMenuButton` the phone block's ⋯; mount an item's dialog BESIDE the row, never inside
+  it, or a click in the portalled dialog bubbles to the row's own click and opens the record (#207: the custom-shipment
+  lists; the rest are #208). A tagged list's *Ubah Tag* opens [`RowTagsPopup`](frontend/src/components/chrome/RowTagsPopup.tsx)
+  with the domain's own Tag box `compact` — never a second tagging component (#233,
+  ubah-tag-is-in-every-tagged-lists-row-menu); mounted inside the row it stops its own clicks and gives the focus back
+  to the row's ⋯, mounted beside the rows it is given `returnFocus`. A closing `RowMenu` lets go of the focus
+  (`useClosingMenuLetsGoOfTheFocus`, #240): any dialog an item opens returns it to the row's ⋯ by itself — never a
+  per-list `setTimeout` + `.focus()` fallback; a page's own ⋯ `Menu` whose items open a dialog spreads the same hook
+  (`CompactActions` does; a menu drawn in a `.map` wraps itself in `<ClosingMenuLetsGoOfTheFocus>`). The phone sheet
+  (`RowMenuButton`) hands the focus to its ⋯ in the microtasks right after a pick (#245), so the item's dialog returns
+  there too. A dialog holding a field gives it the focus with `initialFocusEl`, never the field's `autoFocus` (it takes
+  the focus before the dialog records where it was opened from — `ScanInput` takes an `inputRef` for that, #246); a
+  popover a menu item opens (no trigger of its own) names the row's ⋯ as its `finalFocusEl` (`rowDotsOf`). Pin each
+  with `dialogGivesTheFocusBack` (a phone block: `sheetDots`), `menuDialogGivesTheFocusBack` or
+  `buttonDialogGivesTheFocusBack` (rowMenuStory.ts): 3 round trips, one is not enough.
   ⚠ **A disabled `Menu.Item` still fires its `onClick`** — Zag only skips *selecting* it, the DOM click goes through
   (owner: *"hapus disabled masih bisa ku klik"*). Act through the menu's `onSelect`, or give a disabled item no
   handler (`onClick={disabled ? undefined : …}`), and pin it with a story that clicks the disabled item.
@@ -990,6 +1202,27 @@ More UI rules:
   warehouse detail, and every one that follows — is a dedicated route (`/users/:id`,
   `/teams/:id`, …), reached by clicking the row. A dialog is for a focused *action* (create, edit,
   confirm), not for *reading* an entity. Only use a dialog for a detail view on an explicit ask.
+- **One table look, set once** (owner, 2026-12-01 —
+  [a-statistic-table-is-banded-and-its-headings-bold](docs/technical/frontend/context_decision.md#a-statistic-table-is-banded-and-its-headings-bold)).
+  On **every** table every column heading is **bold** and the heading the list is sorted by — its label AND its arrow —
+  is rose (`brand.fg`, the picked tab's colour), the others keep a quiet ⇅. **Bands only where a table opts in** (owner,
+  2026-12-02: *"dont use banded row in operational data, like order, restock and other, for now use just in page
+  analytic"*): `<Table.Root striped>` — Chakra's own switch, restyled in [theme.ts](frontend/src/theme.ts)'s `table`
+  recipe to every second BODY row on the palest main tone, rose (`table.band`: rose-50 light, rose-950 dark), always,
+  not by hover (Chakra's grey odd-row stripe is dropped). Today only the Analytic page's table sets it
+  ([ReportTable](frontend/src/pages/analytic/components/ReportTable.tsx)); every other table — the operational lists and
+  the other reports — has plain rows. It lives in theme.ts's `table` recipe and
+  [`SortableHeader`](frontend/src/components/chrome/SortableHeader.tsx) — never a heading weight, a band colour or a
+  second switch per page. On a banded table the band is the ROW's ground and every cell inherits it, so a row that
+  paints its own ground (`bg=` on the `Table.Row`, Chakra's `_selected`) keeps it, and a held (sticky) cell painting
+  `bg` carries its row's band. Header and footer rows are never banded — a total row belongs in `Table.Footer`, not as
+  the last row of `Table.Body`. A phone's block per row is not a table row and is not banded.
+  **No table row lights up under the pointer** (owner: *"i change my mind, no hover"* —
+  [a-table-row-lights-up](docs/technical/frontend/context_decision.md#a-table-row-lights-up), reversed): never a
+  `LIGHTS_UP`, a row `_hover` or Chakra's `interactive` on a `Table.Root`; a row that opens its record keeps
+  `cursor="pointer"`, and a phone block that opens something keeps its PRESS tone (`_active`).
+  Pinned by *Components/Chrome/Table look* (`TableLook.stories.tsx`: a default table plain, a `striped` one banded) and
+  *Pages/Analytic/Banded table*.
 - **A table cell is at most TWO lines, and ONE context** (owner). Pairing is only for one fact read
   twice (the marketplace's date and the deadline that runs from it), never two questions sharing a cell
   (shop and warehouse were paired and that was wrong). A row's status sits UNDER its reference, so the
@@ -1077,7 +1310,10 @@ the stories too, so a story asserts on the same values the stub served.
 | Popovers/listboxes animate in | `await waitFor(() => expect(el).toBeVisible())` before clicking — until then `pointer-events: none` rejects the click |
 | Some pickers portal, some deliberately do not | `screen` for portalled (TeamSelect, RoleSelect); `within(canvasElement)` for the inline ones (RackSelect, ShopSelect, MarketplaceSelect, CategorySelect — they must work inside modal Dialogs) |
 | A controlled input needs real state | a story pinning `value` to a constant re-renders the field back after every keystroke, so typing tests nothing. `userEvent.type(el, "…", { delay: 40 })` too — at machine speed a controlled input drops characters |
-| Module-level caches survive between stories | the shipping catalogue and the color-mode/token storage are reset in `preview.tsx`'s `beforeEach` |
+| A number box takes 2+ digits (QuantityInput, MeasureInput — zag's NumberInput) | a delay is not enough: the box writes each key back a frame later and puts the caret back, so on a loaded PC a later digit lands first ("57" for 75). Type it with `typeNumber(box, "75")` from [`numberInputStory.ts`](frontend/src/components/inputs/numberInputStory.ts) — a key at a time, the box settled after each (#410, #418) — and read a box a page reset with `waitFor`, not a one-shot `expect` |
+| A layer takes the focus or leaves IN A FRAME (zag's `setInitialFocus`, a dialog's trap, presence) | a `waitFor` counting the clock from the act runs out when a loaded PC draws no frame for that long while timers run on (#414, #420). Open a layer through the kits — `layerHears` / `pickOption` / `escapeList` ([`layerStory.ts`](frontend/src/components/chrome/layerStory.ts)), `openRowMenu` / `openRowSheet` / `openMenuFrom` ([`rowMenuStory.ts`](frontend/src/components/chrome/rowMenuStory.ts)) — and wait for a layer's focus or leaving yourself with `nextFrame()` first, then the clock (`layerTakesTheFocus(layer)` for a focus, #428) |
+| A toast SHOWS in a frame, but its time runs from its creation (zag: mounted in a requestAnimationFrame; a success lasts 2 s) | a `waitFor(() => expect(screen.getByText("…")).toBeVisible())` goes red when a loaded PC draws no frame for longer than the toast's time — zag shuts it in its first frame, unseen, and it leaves the page 200 ms later (#437); a `findByText("…")` of it too, when it is found while shutting and gone before the `expect` runs (#441). Read EVERY toast with `toastSays(text)` ([`toastStory.ts`](frontend/src/components/feedback/toastStory.ts)) — never `screen.getByText` / `findByText` / `findAllByText` of a toast's words: its frame first, then the clock; a toast zag shut after a frame over a second late counts as said, one shut at a normal speed does not; several toasts with the words (an earlier story's still up) — one of them showing is enough. A read that a toast is NOT up (`queryByText(…)).toBeNull()`) stays as it is |
+| Module-level caches survive between stories | the color-mode/token storage are reset in `preview.tsx`'s `beforeEach`; server data needs no reset — every story gets a fresh QueryClient (the courier catalogue is a query since #121) |
 
 [frontend/src/theme.ts](frontend/src/theme.ts) is the **only** place density, spacing and colour
 are set. Three things are centralised there on purpose:
@@ -1097,7 +1333,7 @@ are set. Three things are centralised there on purpose:
   ⚠ **A status is written as its ROLE, never as a hue** — `colorPalette="success"`,
   `color="warning.fg"`, not `"green"` / `"orange.fg"`. A hue name (`green`, `orange`, `purple`, …) is
   only for **categorical** colour, where the colour tells things apart rather than saying good or bad:
-  a courier, a team type, an order's lifecycle step. Written as a hue, a status is a colour that a
+  a team type, an order's lifecycle step. Written as a hue, a status is a colour that a
   palette change silently misses.
 - **The TYPE SCALE is four sizes and one weight** (owner). Lato ships no 500/600, so the levels are
   told apart by SIZE and COLOUR with bold as the single strong weight: page title 22, card title 18,
@@ -1137,6 +1373,11 @@ are set. Three things are centralised there on purpose:
   as unfinished.
 - **Marketplaces carry their BRAND colour**, adapted per colour mode: `marketplace.<name>.bg` / `.fg` in
   theme.ts, read only by `MarketplaceBadge`. A new marketplace gets its own pair there, not a hue.
+- **A marketplace and a courier carry their LOGO before their name** — [`BrandLogo`](frontend/src/components/badges/BrandLogo.tsx),
+  drawn by the marketplace and courier badges and by a `FilterChips` option's `leading`. A courier's badge is GRAY —
+  its logo is its only colour; a marketplace's keeps its brand colour, which matches its logo; the files and their sources are
+  [frontend/src/assets/brands/](frontend/src/assets/brands/CREDITS.md). A new one is a file, a line in the map (a courier
+  by its CODE) and a row in `CREDITS.md` ([a-marketplace-and-a-courier-carry-their-logo](docs/technical/frontend/context_decision.md#a-marketplace-and-a-courier-carry-their-logo)).
 - **Team types carry their own colour too**: `teamType.<type>.badge` / `.avatar` / `.fg` in theme.ts,
   read only by [`TeamTypeBadge`](frontend/src/components/badges/TeamTypeBadge.tsx) — which also exports
   the avatar tint (`teamTypeAvatar`) and the name (`teamTypeLabel`). TeamItem, TeamSelect, TeamSwitcher,
@@ -1144,7 +1385,7 @@ are set. Three things are centralised there on purpose:
 
 **Icons come from [lucide-react](https://lucide.dev), rendered through Chakra's `<Icon>` wrapper.**
 Import the named icon, then wrap it: `import { Pencil } from "lucide-react"` →
-`<Icon as={Pencil} boxSize="4" />`. lucide is the only icon source; `<Icon>` is what makes the
+`<Icon as={Pencil} boxSize="4" />`. lucide is the only icon source (a brand's LOGO is not an icon — it is `BrandLogo`); `<Icon>` is what makes the
 icon obey Chakra's sizing/colour tokens, so **size is a `boxSize` token, not a raw pixel prop**
 (`"4"` = 16px, the size for an `xs` row action). Do **not** import lucide icons bare
 (`<Pencil size={16} />`), and do **not** use emoji or ad-hoc unicode glyphs (`✎`, `🔑`, `⏸`) as
@@ -1200,10 +1441,11 @@ written for the next agent, not for a person: what exists, what does not, what w
 
 **Acceptances are made semi-automatically, and nothing outside that loop changes them** (owner) —
 [docs/acceptances/guide.md](docs/acceptances/guide.md). A row is written only by discussing one given + when with the
-owner, and a status changes only on the owner's instruction. A code change, a refactor, or an edit to a business or
+owner, and a then's status is set by revamp_tester from its green test results — ✅ / ❌ / 🚧 — the owner's own word always
+winning ([the-tester-sets-a-thens-status-from-its-green-results](docs/development_lifecycle_decision.md#the-tester-sets-a-thens-status-from-its-green-results)). A code change, a refactor, or an edit to a business or
 technical doc never rewrites a row. When the code disagrees with a then, report it in chat and leave the row alone.
 **An acceptance has no test file of its own:** the agent's check for a then goes in the regression spec of the WHEN's
-feature (create restock → `frontend/e2e/restock.spec.ts`).
+feature (create restock → `frontend/e2e/inventory/restock.spec.ts`).
 
 ## Git workflow
 

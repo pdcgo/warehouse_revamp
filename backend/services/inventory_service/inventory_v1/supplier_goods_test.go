@@ -13,6 +13,7 @@ import (
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 )
 
@@ -58,7 +59,7 @@ func sgStocked(t *testing.T) sgFixture {
 		},
 	}
 	facts := fakeFacts{sgKaos: {TeamID: sgMelati}, sgCelana: {TeamID: sgSinar}, sgTopi: {TeamID: sgMelati}}
-	svc := inventory_v1.NewService(db, nil, nil, suppliers, nil, facts, nil, nil)
+	svc := inventory_v1.NewService(db, nil, nil, suppliers, nil, facts, nil, nil, nil, nil)
 
 	rak5 := newRack(t, svc, sgGudang5, "rak-5")
 	rak6 := newRack(t, svc, sgGudang6, "rak-6")
@@ -115,6 +116,22 @@ func sgSell(t *testing.T, f sgFixture, team, warehouse, product uint64, qty int6
 	return res.Msg.GetTransactionId()
 }
 
+// sgSellAt is sgSell on the stock writes' clock (inventory_ledgers.WithNow): the take's rows — and the running sold
+// totals its stock transaction keeps beside them — carry `at`, as a take made then does.
+func sgSellAt(t *testing.T, f sgFixture, team, warehouse, product uint64, qty int64, key string, at time.Time) uint64 {
+	t.Helper()
+
+	res, err := f.svc.OrderTransactionCreate(inventory_ledgers.WithNow(ctxUser(8), at), connect.NewRequest(&inventoryv1.OrderTransactionCreateRequest{
+		TeamId: team, IdempotencyKey: key, WarehouseId: warehouse,
+		Lines: []*inventoryv1.OrderTransactionLine{{ProductId: product, Quantity: qty}},
+	}))
+	if err != nil {
+		t.Fatalf("take %s: %v", key, err)
+	}
+
+	return res.Msg.GetTransactionId()
+}
+
 func sgCancel(t *testing.T, f sgFixture, team uint64, key string) {
 	t.Helper()
 
@@ -123,16 +140,6 @@ func sgCancel(t *testing.T, f sgFixture, team uint64, key string) {
 	}))
 	if err != nil {
 		t.Fatalf("release %s: %v", key, err)
-	}
-}
-
-// sgStamp dates a transaction's batch rows — the whole test is one database transaction, so NOW() never moves.
-func sgStamp(t *testing.T, db *gorm.DB, transactionID uint64, at time.Time) {
-	t.Helper()
-
-	err := db.Exec("UPDATE batch_logs SET created_at = ? WHERE transaction_id = ?", at, transactionID).Error
-	if err != nil {
-		t.Fatalf("stamp transaction %d: %v", transactionID, err)
 	}
 }
 
@@ -232,18 +239,63 @@ func TestSupplierGoods_SplitsByStoreAndByWarehouse(t *testing.T) {
 	}
 }
 
+// ONE WAREHOUSE (a supplier page's Gudang terkait chip, a-supplier-page-is-scoped-by-its-warehouses): every figure counts
+// only the batches in that warehouse — store A splits into its Gudang 5 and Gudang 6 goods, store B (received only at
+// Gudang 5) has no row under Gudang 6, and the per-warehouse rows add up to the store's whole.
+func TestSupplierGoods_OneWarehouseOnly(t *testing.T) {
+	f := sgStocked(t)
+
+	sgSell(t, f, sgMelati, sgGudang6, sgKaos, 1, "sg-1")
+	sgSell(t, f, sgSinar, sgGudang5, sgCelana, 2, "sg-2")
+
+	at := func(warehouse uint64) map[[2]uint64]*inventoryv1.SupplierGoods {
+		t.Helper()
+
+		res, err := f.svc.SupplierGoods(context.Background(), connect.NewRequest(&inventoryv1.SupplierGoodsRequest{
+			TeamId: sgMelati, SupplierIds: []uint64{sgSumber}, Group: inventoryv1.SupplierGoodsGroup_SUPPLIER_GOODS_GROUP_STORE,
+			WarehouseId: warehouse,
+		}))
+		if err != nil {
+			t.Fatalf("SupplierGoods at %d: %v", warehouse, err)
+		}
+
+		out := map[[2]uint64]*inventoryv1.SupplierGoods{}
+		for _, row := range res.Msg.GetRows() {
+			out[[2]uint64{row.GetSupplierId(), row.GetStoreId()}] = row
+		}
+
+		return out
+	}
+
+	at5, at6 := at(sgGudang5), at(sgGudang6)
+
+	sgCheck(t, "store A at Gudang 5", at5[[2]uint64{sgSumber, sgStoreA}], sgWant{ready: 10, restocks: 1})
+	sgCheck(t, "store B at Gudang 5", at5[[2]uint64{sgSumber, sgStoreB}], sgWant{sold: 2, orders: 1, ready: 6, restocks: 1})
+	sgCheck(t, "store A at Gudang 6", at6[[2]uint64{sgSumber, sgStoreA}], sgWant{sold: 1, orders: 1, ready: 3, restocks: 1})
+
+	if row := at6[[2]uint64{sgSumber, sgStoreB}]; row != nil || len(at6) != 1 {
+		t.Fatalf("Gudang 6 = %v — store B's goods were never received there", at6)
+	}
+
+	// The same as the all-warehouse split, warehouse by warehouse.
+	whole := sgGoods(t, f, sgMelati, inventoryv1.SupplierGoodsGroup_SUPPLIER_GOODS_GROUP_STORE, sgSumber)[[2]uint64{sgSumber, sgStoreA}]
+	a5, a6 := at5[[2]uint64{sgSumber, sgStoreA}], at6[[2]uint64{sgSumber, sgStoreA}]
+
+	if a5.GetReadyUnits()+a6.GetReadyUnits() != whole.GetReadyUnits() || a5.GetSoldUnits()+a6.GetSoldUnits() != whole.GetSoldUnits() {
+		t.Fatalf("store A: Gudang 5 %+v + Gudang 6 %+v must add up to %+v", a5, a6, whole)
+	}
+}
+
 // The last order is the newest order that was NOT cancelled; the last restock the newest restock batch.
 func TestSupplierGoods_TheLastOrderSkipsACancelledOne(t *testing.T) {
 	f := sgStocked(t)
 
-	kept := sgSell(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-1")
-	cancelled := sgSell(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-2")
-	sgCancel(t, f, sgMelati, "sg-2")
-
-	// 23:30 WIB on 1 Nov is 16:30 UTC — the instant travels, the screen names the Jakarta day.
+	// 23:30 WIB on 1 Nov is 16:30 UTC — the instant travels, the screen names the Jakarta day. The takes are made on the
+	// stock writes' clock, so the ledger rows and the running sold totals both carry their day.
 	keptAt := time.Date(2026, 11, 1, 23, 30, 0, 0, sgJakarta)
-	sgStamp(t, f.db, kept, keptAt)
-	sgStamp(t, f.db, cancelled, time.Date(2026, 11, 5, 9, 0, 0, 0, sgJakarta))
+	sgSellAt(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-1", keptAt)
+	sgSellAt(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-2", time.Date(2026, 11, 5, 9, 0, 0, 0, sgJakarta))
+	sgCancel(t, f, sgMelati, "sg-2")
 
 	restockAt := time.Date(2026, 10, 20, 8, 0, 0, 0, sgJakarta)
 	err := f.db.Exec("UPDATE batches SET created_at = ? WHERE supplier_id = ?", restockAt, sgSumber).Error

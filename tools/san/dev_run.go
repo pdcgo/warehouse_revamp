@@ -18,15 +18,17 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	"github.com/pdcgo/warehouse_revamp/tools/san/proctree"
 )
 
 // devProc is one long-running child of `dev run`: the name its output is prefixed with, the
-// directory it runs in, and its argv.
+// directory it runs in, its argv, and what it adds to san's own environment.
 type devProc struct {
 	name string
 	dir  string
 	argv []string
+	env  []string
 }
 
 // devStack is what `dev run` starts, each in the directory a person would `cd` into to start it by
@@ -34,9 +36,23 @@ type devProc struct {
 // backend/ — not the repo root san happens to be standing in.
 func devStack(root string) []devProc {
 	return []devProc{
-		{name: "api", dir: filepath.Join(root, "backend"), argv: []string{"go", "run", "./cmd/app_development"}},
+		{name: "api", dir: filepath.Join(root, "backend"), argv: []string{"go", "run", "./cmd/app_development"}, env: devTracingEnv(os.LookupEnv)},
 		{name: "ui", dir: filepath.Join(root, "frontend"), argv: []string{"npm", "run", "dev"}},
 	}
+}
+
+// devTracingEnv points the API `dev run` starts at the Jaeger the same `docker compose up` started
+// (a-trace-runs-from-the-click-to-the-listener; its viewer is http://localhost:16686). Only `dev run` does: the
+// server's own default is no address, so the e2e's servers, the speed audit's and a bare `go run` export nothing.
+// An OTLP_ENDPOINT already in the environment is the person's own choice and is left as it is — "" included, which
+// turns tracing off.
+func devTracingEnv(lookup func(string) (string, bool)) []string {
+	_, set := lookup("OTLP_ENDPOINT")
+	if set {
+		return nil
+	}
+
+	return []string{"OTLP_ENDPOINT=" + san_tracing.LocalJaegerEndpoint}
 }
 
 // devRunCommand replaces the two terminals the dev stack used to need.
@@ -47,8 +63,8 @@ func devStack(root string) []devProc {
 func devRunCommand() *cli.Command {
 	return &cli.Command{
 		Name: "run",
-		Usage: "start postgres, redis and the Pub/Sub emulator, the API (:8080) and the UI (:5174) in one terminal — " +
-			"Ctrl-C stops all of it",
+		Usage: "start postgres, redis, the Pub/Sub emulator and Jaeger (traces, :16686), the API (:8080) and the UI " +
+			"(:5174) in one terminal — Ctrl-C stops all of it",
 		Flags: []cli.Flag{
 			noDockerFlag(),
 		},
@@ -129,6 +145,11 @@ func superviseDev(ctx context.Context, out io.Writer, procs []devProc) error {
 		cmd.Dir = p.dir
 		cmd.Stdout = w
 		cmd.Stderr = w
+
+		// Unset Env = san's own environment; a proc's additions go on top of it, never instead of it.
+		if len(p.env) > 0 {
+			cmd.Env = append(os.Environ(), p.env...)
+		}
 
 		proctree.Configure(cmd)
 		cmd.Cancel = func() error { return proctree.KillTree(cmd) }

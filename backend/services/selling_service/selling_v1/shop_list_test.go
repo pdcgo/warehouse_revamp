@@ -12,6 +12,7 @@ import (
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	marketplacev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_perf"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 	selling_v1 "github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
@@ -254,4 +255,211 @@ func storedShopByCode(t *testing.T, db *gorm.DB, code string) uint64 {
 	}
 
 	return shop.ID
+}
+
+// THE TABS' COUNTS (open-and-closed-shops-are-tabs) — Toko 2's five shops and team 3's two:
+//
+//	Alpha Shopee  A1 shopee     open    primary 501, also granted the CS gateGranted
+//	Beta Shopee   B1 shopee     CLOSED  primary 501
+//	Gamma Toko    G1 tokopedia  open    no primary
+//	Delta Toko    D1 tokopedia  CLOSED  no primary, granted gateGranted (not primary)
+//	Echo Shopee   E1 shopee     open    primary 502
+//	team 3: Other Toko Open (shopee, primary 501) and Other Toko Closed (shopee, primary 501, CLOSED) — never counted
+func seedStatusCountShops(t *testing.T, db *gorm.DB, svc *selling_v1.Service) {
+	t.Helper()
+
+	alpha := insertShop(t, db, gateTeam, "Alpha Shopee", "A1", "shopee")
+	beta := insertShop(t, db, gateTeam, "Beta Shopee", "B1", "shopee")
+	insertShop(t, db, gateTeam, "Gamma Toko", "G1", "tokopedia")
+	delta := insertShop(t, db, gateTeam, "Delta Toko", "D1", "tokopedia")
+	echo := insertShop(t, db, gateTeam, "Echo Shopee", "E1", "shopee")
+	otherOpen := insertShop(t, db, 3, "Other Toko Open", "O1", "shopee")
+	otherClosed := insertShop(t, db, 3, "Other Toko Closed", "O2", "shopee")
+
+	grantShop(t, db, alpha, 501, true)
+	grantShop(t, db, alpha, gateGranted, false)
+	grantShop(t, db, beta, 501, true)
+	grantShop(t, db, delta, gateGranted, false)
+	grantShop(t, db, echo, 502, true)
+	grantShop(t, db, otherOpen, 501, true)
+	grantShop(t, db, otherClosed, 501, true)
+
+	closeShop(t, svc, gateTeam, beta)
+	closeShop(t, svc, gateTeam, delta)
+	closeShop(t, svc, 3, otherClosed)
+}
+
+// listWithCounts is ShopList asking the tabs' counts, as `ctx`'s caller.
+func listWithCounts(
+	t *testing.T,
+	ctx context.Context,
+	svc *selling_v1.Service,
+	teamID uint64,
+	filter *sellingv1.ShopListFilter,
+) *sellingv1.ShopListResponse {
+	t.Helper()
+
+	resp, err := svc.ShopList(ctx, connect.NewRequest(&sellingv1.ShopListRequest{
+		TeamId:           teamID,
+		Filter:           filter,
+		WithStatusCounts: true,
+		Page:             &commonv1.CommonPagination{Page: 1, Limit: 20},
+	}))
+	if err != nil {
+		t.Fatalf("ShopList(%+v, counts): %v", filter, err)
+	}
+
+	return resp.Msg
+}
+
+// Each count follows the search and every filter — q, marketplace, primary CS, no primary CS and the pickers' writable
+// gate — and only the team's own shops are counted (team 3 holds shops matching every filter here).
+func TestShopList_StatusCountsFollowEachFilter(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := selling_v1.NewService(db, &fakePicker{}, nil, &fakeCatalog{}, &fakeCredit{}, gateRoles(), nil, nil, nil, nil, nil)
+	seedStatusCountShops(t, db, svc)
+
+	cases := []struct {
+		name   string
+		caller uint64
+		filter *sellingv1.ShopListFilter
+		open   uint64
+		closed uint64
+	}{
+		{"no filter", gateOwner, nil, 3, 2},
+		{"q", gateOwner, &sellingv1.ShopListFilter{Q: "toko"}, 1, 1},
+		{"marketplace", gateOwner, &sellingv1.ShopListFilter{Marketplace: marketplacev1.Marketplace_MARKETPLACE_SHOPEE}, 2, 1},
+		{"primary cs", gateOwner, &sellingv1.ShopListFilter{PrimaryUserId: 501}, 1, 1},
+		{"no primary cs", gateOwner, &sellingv1.ShopListFilter{NoPrimary: true}, 1, 1},
+		{"writable, a manager", gateOwner, &sellingv1.ShopListFilter{Writable: true}, 3, 2},
+		{"writable, a CS", gateGranted, &sellingv1.ShopListFilter{Writable: true}, 1, 1},
+		{"writable, a CS granted nothing", gateCS, &sellingv1.ShopListFilter{Writable: true}, 0, 0},
+		{"marketplace and q", gateOwner, &sellingv1.ShopListFilter{
+			Q: "toko", Marketplace: marketplacev1.Marketplace_MARKETPLACE_SHOPEE,
+		}, 0, 0},
+	}
+
+	for _, c := range cases {
+		counts := listWithCounts(t, asUser(c.caller), svc, gateTeam, c.filter).GetStatusCounts()
+		if counts == nil {
+			t.Fatalf("%s: no status counts, though asked", c.name)
+		}
+
+		if counts.GetOpen() != c.open || counts.GetClosed() != c.closed {
+			t.Errorf("%s: open %d closed %d, want open %d closed %d",
+				c.name, counts.GetOpen(), counts.GetClosed(), c.open, c.closed)
+		}
+	}
+
+	// Team 3 counts its own two, never Toko 2's.
+	counts := listWithCounts(t, context.Background(), svc, 3, nil).GetStatusCounts()
+	if counts.GetOpen() != 1 || counts.GetClosed() != 1 {
+		t.Errorf("team 3: open %d closed %d, want 1 and 1", counts.GetOpen(), counts.GetClosed())
+	}
+}
+
+// The status itself never narrows the counts — each tab's number stands whichever tab is picked — while the page and
+// its total still follow it.
+func TestShopList_StatusCountsIgnoreTheStatus(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := selling_v1.NewService(db, &fakePicker{}, nil, &fakeCatalog{}, &fakeCredit{}, gateRoles(), nil, nil, nil, nil, nil)
+	seedStatusCountShops(t, db, svc)
+
+	for _, tc := range []struct {
+		status sellingv1.ShopListStatus
+		total  uint64
+	}{
+		{sellingv1.ShopListStatus_SHOP_LIST_STATUS_UNSPECIFIED, 2},
+		{sellingv1.ShopListStatus_SHOP_LIST_STATUS_OPEN, 2},
+		{sellingv1.ShopListStatus_SHOP_LIST_STATUS_CLOSED, 1},
+		{sellingv1.ShopListStatus_SHOP_LIST_STATUS_ALL, 3},
+	} {
+		msg := listWithCounts(t, asUser(gateOwner), svc, gateTeam, &sellingv1.ShopListFilter{
+			Marketplace: marketplacev1.Marketplace_MARKETPLACE_SHOPEE,
+			Status:      tc.status,
+		})
+
+		counts := msg.GetStatusCounts()
+		if counts.GetOpen() != 2 || counts.GetClosed() != 1 {
+			t.Errorf("status %v: open %d closed %d, want 2 and 1 whatever the status",
+				tc.status, counts.GetOpen(), counts.GetClosed())
+		}
+
+		if msg.GetPageInfo().GetTotalItems() != tc.total || uint64(len(msg.GetIds())) != tc.total {
+			t.Errorf("status %v: total %d, %d listed, want %d — the page still follows the status",
+				tc.status, msg.GetPageInfo().GetTotalItems(), len(msg.GetIds()), tc.total)
+		}
+	}
+}
+
+// Not asked, not answered — a picker's ShopList carries no counts and reads exactly what it read before; asked of a
+// team with no shop, the counts are there, at zero.
+func TestShopList_StatusCountsOnlyWhenAsked(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+	svc := selling_v1.NewService(db, &fakePicker{}, nil, &fakeCatalog{}, &fakeCredit{}, gateRoles(), nil, nil, nil, nil, nil)
+	seedStatusCountShops(t, db, svc)
+
+	for _, status := range []sellingv1.ShopListStatus{
+		sellingv1.ShopListStatus_SHOP_LIST_STATUS_UNSPECIFIED,
+		sellingv1.ShopListStatus_SHOP_LIST_STATUS_CLOSED,
+		sellingv1.ShopListStatus_SHOP_LIST_STATUS_ALL,
+	} {
+		resp, err := svc.ShopList(asUser(gateOwner), connect.NewRequest(&sellingv1.ShopListRequest{
+			TeamId: gateTeam,
+			Filter: &sellingv1.ShopListFilter{Status: status},
+			Page:   &commonv1.CommonPagination{Page: 1, Limit: 20},
+		}))
+		if err != nil {
+			t.Fatalf("ShopList(%v): %v", status, err)
+		}
+
+		if resp.Msg.GetStatusCounts() != nil {
+			t.Errorf("status %v: counts %+v answered, though not asked", status, resp.Msg.GetStatusCounts())
+		}
+	}
+
+	// ONE grouped read more, and only when asked: the same call without the counts never groups.
+	call := func(withCounts bool) []san_perf.Query {
+		probe.Reset()
+
+		_, err := svc.ShopList(asUser(gateOwner), connect.NewRequest(&sellingv1.ShopListRequest{
+			TeamId:           gateTeam,
+			WithStatusCounts: withCounts,
+			Page:             &commonv1.CommonPagination{Page: 1, Limit: 20},
+		}))
+		if err != nil {
+			t.Fatalf("ShopList(counts %v): %v", withCounts, err)
+		}
+
+		return probe.Queries()
+	}
+
+	grouped := func(queries []san_perf.Query) int {
+		n := 0
+
+		for _, q := range queries {
+			if strings.Contains(strings.ToUpper(q.SQL), "GROUP BY") {
+				n++
+			}
+		}
+
+		return n
+	}
+
+	without := call(false)
+	with := call(true)
+
+	if grouped(without) != 0 {
+		t.Errorf("not asked: %d grouped reads, want 0", grouped(without))
+	}
+
+	if len(with) != len(without)+1 || grouped(with) != 1 {
+		t.Errorf("asked: %d queries (%d grouped), want %d — one GROUP BY status beside the page, not a count per status",
+			len(with), grouped(with), len(without)+1)
+	}
+
+	counts := listWithCounts(t, context.Background(), svc, 4, nil).GetStatusCounts()
+	if counts == nil || counts.GetOpen() != 0 || counts.GetClosed() != 0 {
+		t.Errorf("a team with no shop: counts %+v, want open 0 closed 0, present", counts)
+	}
 }

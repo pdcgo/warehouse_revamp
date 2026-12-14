@@ -136,3 +136,52 @@ func TestInterleave_LostFold_ACountAndAnAdjustFoldTogether(t *testing.T) {
 			reported, value, registered, registeredValue)
 	}
 }
+
+// raceRecount recounts `rack` to `counted` units of `product` — a Stock Adjust RECOUNT as the warehouse Admin.
+func raceRecount(svc *inventory_v1.Service, product, rack uint64, counted int64) error {
+	_, err := svc.StockAdjust(raceAdmin(43), connect.NewRequest(&inventoryv1.StockAdjustRequest{
+		WarehouseId: raceWarehouse, ProductId: product, Place: &inventoryv1.StockAdjustRequest_RackId{RackId: rack},
+		ReasonType: inventoryv1.StockAdjustReason_STOCK_ADJUST_REASON_RECOUNT, OnHand: counted, Reason: "recount",
+	}))
+
+	return err
+}
+
+// A RECOUNT'S SHORTFALL FOLDS BESIDE THE LOST ADJUSTS (backlog #226): both racks of product A recounted from 20 to 16 while
+// six Stock Adjust "lost" take one unit each of the same product — all eight write `lost` register rows and fold into
+// ONE report row, the recounts locking every batch of the product oldest first and the adjusts one named batch. No
+// deadlock, nothing refused; whatever the order, every unit that left the racks is in the register and the report.
+func TestRace_LostFold_RecountsAndLostAdjustsOnOneProduct(t *testing.T) {
+	for round := range 3 {
+		h := san_race.New(t, ledgerTables...)
+		seedLedgers(t, h.DB(), 20, raceProductA)
+		svc := raceService(h.DB())
+
+		batches, racks := lostTargets(t, h.DB(), raceProductA)
+
+		res := h.Race(t, 8, func(i int) error {
+			if i < 2 {
+				return raceRecount(svc, raceProductA, racks[i], 16)
+			}
+
+			return raceLostOne(svc, raceProductA, batches[i%2], racks[(i/2)%2])
+		})
+		res.Report(t)
+
+		if res.Failed() != 0 {
+			t.Fatalf("round %d: %d of 8 failed — two recounts and six single losses all have stock", round, res.Failed())
+		}
+
+		var onRacks, inBatches int64
+		h.DB().Raw(`SELECT COALESCE(SUM(stock_count), 0) FROM product_placements WHERE product_id = ?`, raceProductA).
+			Scan(&onRacks)
+		h.DB().Raw(`SELECT COALESCE(SUM(stock_count), 0) FROM batches WHERE product_id = ?`, raceProductA).Scan(&inBatches)
+
+		reported, registered, value, registeredValue := lostReport(t, h.DB())
+		if reported != registered || value != registeredValue || registered != 40-onRacks || inBatches != onRacks {
+			t.Fatalf("round %d: report %d (Rp %v), register %d (Rp %v), racks %d, batches %d — want every unit gone from "+
+				"the 40 on the racks registered and reported, and the batches equal to the racks",
+				round, reported, value, registered, registeredValue, onRacks, inBatches)
+		}
+	}
+}

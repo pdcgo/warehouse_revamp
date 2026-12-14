@@ -8,36 +8,30 @@ import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 // so every tab narrows the list and carries its count:
 //
 //   Perlu konfirmasi   pending — the warehouse's first job, so the screen opens here
-//   Dikonfirmasi       processed — confirmed, being picked
-//   Sudah diambil      picked — waiting for the handover
+//   Dikemas            processed — confirmed, being picked and packed
+//   Selesai dikemas    packed — a packed parcel waiting for the handover
 //   Sudah diserahkan   shipping — handed to the courier
-//   Retur              return + return_completed — on their way back, and accepted (the-warehouse-list-has-a-returns-tab)
-//   Semua              not a status — no narrowing, for looking an old order up
+//   Semua              not a status — no narrowing, for looking an old order up (one in return included)
 //
-// "Sedang diambil" and "Dikemas" are gone with the statuses that held them: being picked is processed,
-// and packed is picked.
+// No Retur tab: the returns are handled by Retur in Inventaris, not by the order list
+// (returns-are-handled-by-retur-not-the-order-list — it was the-warehouse-list-has-a-returns-tab).
+//
+// "Sedang diambil" is gone with the status that held it: being picked is processed. Packed is the status again since
+// 00057 (the-picked-status-is-renamed-packed-inside-too). The words: processed reads Dikemas, packed Selesai dikemas
+// (the-steps-read-dikemas-then-selesai-dikemas) — the switched-off Selesai dikemas tab that stood ahead of its status
+// went with it.
 export interface WarehouseTab {
   id: string;
   labelKey: string;
-  /** UNSPECIFIED: no narrowing — unless `statuses` names several. */
+  /** UNSPECIFIED: no narrowing. */
   status: OrderStatus;
-  /** A tab that is more than one status — Retur. */
-  statuses?: OrderStatus[];
 }
 
 export const WAREHOUSE_TABS: WarehouseTab[] = [
   { id: "toConfirm", labelKey: "warehouseOrders.tab.toConfirm", status: OrderStatus.PENDING },
   { id: "confirm", labelKey: "orders.step.confirm", status: OrderStatus.PROCESSED },
-  { id: "picked", labelKey: "orders.step.picked", status: OrderStatus.PICKED },
+  { id: "packed", labelKey: "orders.step.packed", status: OrderStatus.PACKED },
   { id: "handover", labelKey: "orders.step.handover", status: OrderStatus.SHIPPING },
-  // THE RETURNS ADDRESSED TO THIS WAREHOUSE — the ones it shipped and the ones its sellers send back to it as their
-  // configured return warehouse; the server's scope decides which (orderReaders).
-  {
-    id: "return",
-    labelKey: "picking.tab.return",
-    status: OrderStatus.UNSPECIFIED,
-    statuses: [OrderStatus.RETURN, OrderStatus.RETURN_COMPLETED],
-  },
   { id: "all", labelKey: "warehouseOrders.tab.all", status: OrderStatus.UNSPECIFIED },
 ];
 

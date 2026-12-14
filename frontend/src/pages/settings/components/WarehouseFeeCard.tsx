@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Alert, Button, Card, Field, Heading, Input, InputGroup, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Alert, Button, Field, Input, InputGroup, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Percent } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
+import { FoldSection, SAVE_AT_THE_RIGHT } from "../../../components/chrome/FoldSection";
+import { settingsFold } from "./settingsFolds";
 
 import { rpcError } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
@@ -77,88 +81,87 @@ export function WarehouseFeeCard({ teamId, canEdit }: WarehouseFeeCardProps) {
   }
 
   return (
-    <Card.Root data-testid="settings-warehouse-fee">
-      <Card.Body>
-        <form onSubmit={submit}>
-          <Stack gap="card">
-            <Heading size="sm">{t("account.warehouseFee.title")}</Heading>
+    <FoldSection {...settingsFold("warehouseFee")} icon={Percent} title={t("account.warehouseFee.title")} testId="settings-warehouse-fee">
+      <form onSubmit={submit}>
+        <Stack gap="card">
+          <Text color="fg.muted" fontSize="xs">
+            {t("account.warehouseFee.hint")}
+          </Text>
 
-            <Text color="fg.muted" fontSize="xs">
-              {t("account.warehouseFee.hint")}
-            </Text>
+          {notSet && (
+            <Alert.Root status="warning" data-testid="warehouse-fee-not-set">
+              <Alert.Indicator />
+              <Alert.Title>{t("account.warehouseFee.notSet")}</Alert.Title>
+            </Alert.Root>
+          )}
 
-            {notSet && (
-              <Alert.Root status="warning" data-testid="warehouse-fee-not-set">
-                <Alert.Indicator />
-                <Alert.Title>{t("account.warehouseFee.notSet")}</Alert.Title>
-              </Alert.Root>
-            )}
-
-            <SimpleGrid columns={{ base: 1, md: 3 }} gap="field">
-              <Field.Root required invalid={percentError && draft.percent !== ""}>
-                <Field.Label>
-                  {t("account.warehouseFee.percent")}
-                  <Field.RequiredIndicator />
-                </Field.Label>
-                <InputGroup endElement="%">
-                  <Input
-                    inputMode="decimal"
-                    placeholder="2,5"
-                    value={draft.percent}
-                    disabled={!canEdit || save.isPending}
-                    data-testid="warehouse-fee-percent"
-                    onChange={(e) => setDraft((d) => ({ ...d, percent: e.target.value }))}
-                  />
-                </InputGroup>
-                <Field.ErrorText>{t("account.warehouseFee.percentInvalid")}</Field.ErrorText>
-              </Field.Root>
-
-              <Field.Root invalid={floorError}>
-                <Field.Label>{t("account.warehouseFee.floor")}</Field.Label>
-                <CurrencyInput
-                  value={draft.floor}
+          {/* Full width (settings-is-full-width-sections-that-fold): the three fields keep the width they read well at — a
+              third of 48rem each — rather than a third of the whole card. */}
+          <SimpleGrid columns={{ base: 1, md: 3 }} gap="field" maxW="3xl">
+            <Field.Root required invalid={percentError && draft.percent !== ""}>
+              <Field.Label>
+                {t("account.warehouseFee.percent")}
+                <Field.RequiredIndicator />
+              </Field.Label>
+              <InputGroup endElement="%">
+                <Input
+                  inputMode="decimal"
+                  placeholder="2,5"
+                  value={draft.percent}
                   disabled={!canEdit || save.isPending}
-                  data-testid="warehouse-fee-floor"
-                  onChange={(floor) => setDraft((d) => ({ ...d, floor }))}
+                  data-testid="warehouse-fee-percent"
+                  onChange={(e) => setDraft((d) => ({ ...d, percent: e.target.value }))}
                 />
-                <Field.ErrorText>{t("account.warehouseFee.floorAboveCap")}</Field.ErrorText>
-              </Field.Root>
+              </InputGroup>
+              <Field.ErrorText>{t("account.warehouseFee.percentInvalid")}</Field.ErrorText>
+            </Field.Root>
 
-              <Field.Root invalid={capError}>
-                <Field.Label>{t("account.warehouseFee.cap")}</Field.Label>
-                <CurrencyInput
-                  value={draft.cap}
-                  placeholder={t("account.warehouseFee.noCap")}
-                  disabled={!canEdit || save.isPending}
-                  data-testid="warehouse-fee-cap"
-                  onChange={(cap) => setDraft((d) => ({ ...d, cap }))}
-                />
-                {capError ? (
-                  <Field.ErrorText>{t("account.warehouseFee.capZero")}</Field.ErrorText>
-                ) : (
-                  <Field.HelperText>{t("account.warehouseFee.capHint")}</Field.HelperText>
-                )}
-              </Field.Root>
-            </SimpleGrid>
+            <Field.Root invalid={floorError}>
+              <Field.Label>{t("account.warehouseFee.floor")}</Field.Label>
+              <CurrencyInput
+                value={draft.floor}
+                disabled={!canEdit || save.isPending}
+                data-testid="warehouse-fee-floor"
+                onChange={(floor) => setDraft((d) => ({ ...d, floor }))}
+              />
+              <Field.ErrorText>{t("account.warehouseFee.floorAboveCap")}</Field.ErrorText>
+            </Field.Root>
 
-            {/* The fee is FROZEN on each order (the-event-carries-the-warehouse-fee): the ledger posts what the order
-                kept, so an edit here prices the next order and never re-prices one already placed. */}
-            <Text color="fg.muted" fontSize="xs" data-testid="warehouse-fee-frozen">
-              {t("account.warehouseFee.frozen")}
-            </Text>
+            <Field.Root invalid={capError}>
+              <Field.Label>{t("account.warehouseFee.cap")}</Field.Label>
+              <CurrencyInput
+                value={draft.cap}
+                placeholder={t("account.warehouseFee.noCap")}
+                disabled={!canEdit || save.isPending}
+                data-testid="warehouse-fee-cap"
+                onChange={(cap) => setDraft((d) => ({ ...d, cap }))}
+              />
+              {capError ? (
+                <Field.ErrorText>{t("account.warehouseFee.capZero")}</Field.ErrorText>
+              ) : (
+                <Field.HelperText>{t("account.warehouseFee.capHint")}</Field.HelperText>
+              )}
+            </Field.Root>
+          </SimpleGrid>
 
-            <Button
-              type="submit"
-              colorPalette="brand"
-              loading={save.isPending}
-              disabled={!canEdit || invalid || !changed}
-              data-testid="save-warehouse-fee"
-            >
-              {t("account.save")}
-            </Button>
-          </Stack>
-        </form>
-      </Card.Body>
-    </Card.Root>
+          {/* The fee is FROZEN on each order (the-event-carries-the-warehouse-fee): the ledger posts what the order
+              kept, so an edit here prices the next order and never re-prices one already placed. */}
+          <Text color="fg.muted" fontSize="xs" data-testid="warehouse-fee-frozen">
+            {t("account.warehouseFee.frozen")}
+          </Text>
+
+          <Button
+            type="submit"
+            colorPalette="brand"
+            {...SAVE_AT_THE_RIGHT}
+            loading={save.isPending}
+            disabled={!canEdit || invalid || !changed}
+            data-testid="save-warehouse-fee"
+          >
+            {t("account.save")}
+          </Button>
+        </Stack>
+      </form>
+    </FoldSection>
   );
 }

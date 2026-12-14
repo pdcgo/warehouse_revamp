@@ -14,6 +14,7 @@ func toProto(s *selling_service_models.Shop) *sellingv1.Shop {
 		ShopCode:    s.ShopCode,
 		Marketplace: san_marketplace.FromText(s.Marketplace),
 		Description: s.Description,
+		Url:         s.URL,
 		Status:      shopStatusToProto(s.Status),
 
 		PrimaryUserId: s.PrimaryUserID,

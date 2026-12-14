@@ -12,6 +12,7 @@ import "buf/validate/validate.proto";
 import "google/protobuf/descriptor.proto";
 import "google/protobuf/timestamp.proto";
 import "warehouse/expense/v1/expense.proto";
+import "warehouse/inventory/v1/custom_shipment.proto";
 import "warehouse/role_base/v1/role.proto";
 import "warehouse/settlement/v1/settlement.proto";
 
@@ -93,7 +94,7 @@ message Event {
     option (buf.validate.oneof).required = true;
 
     // Variants are numbered in a block per context: user 100–199, selling 200–299, settlement 300–399,
-    // inventory 400–499, liability 500–599, expense 600–699.
+    // inventory 400–499, liability 500–599, expense 600–699, financial account 700–799.
     MemberRemoved member_removed = 100;
 
     OrderPlaced order_placed = 200;
@@ -101,6 +102,7 @@ message Event {
     OrderStatusChanged order_status_changed = 202;
     OrderReturnAccepted order_return_accepted = 203;
     InventoryTxCancel inventory_tx_cancel = 204;
+    OrderShopChanged order_shop_changed = 205;
 
     SettlementLogPosted settlement_log_posted = 300;
 
@@ -112,11 +114,20 @@ message Event {
     WarehouseTransferUpdated warehouse_transfer_updated = 405;
     WarehouseTransferCancelled warehouse_transfer_cancelled = 406;
     WarehouseTransferAccepted warehouse_transfer_accepted = 407;
+    RestockReceivedCountCorrected restock_received_count_corrected = 408;
+    CustomShipmentCreated custom_shipment_created = 409;
+    CustomShipmentCostUpdated custom_shipment_cost_updated = 410;
+    CustomShipmentCancelled custom_shipment_cancelled = 411;
+    CustomShipmentHandedOver custom_shipment_handed_over = 412;
+    RestockRefunded restock_refunded = 413;
+    CustomShipmentReceived custom_shipment_received = 414;
 
     LiabilityPaymentAccepted liability_payment_accepted = 500;
 
     ExpenseCreated expense_created = 600;
     ExpenseAdjusted expense_adjusted = 601;
+
+    FinancialAccountCapitalRecorded financial_account_capital_recorded = 700;
   }
 }
 
@@ -184,8 +195,9 @@ message SettlementLogPosted {
   // POSITIVE IS MONEY TOWARD US. An event published while it was an int64 still reads: protojson carried it as a
   // quoted number, which a double field accepts.
   double change = 10;
-  // The account's position after this row. Audit only — no report folds it.
-  double balance = 11;
+  // The ORDER's position after this row (the row's `order_balance`) — UNSET on a shop-addressed row. Audit only — no
+  // report folds it. Was `balance`, same number.
+  optional double order_balance = 11;
 
   // YYYY-MM-DD. The day the report BUCKETS on (#posted-on-buckets-the-report) — a string, so no
   // consumer re-derives a day from an instant in some other timezone.
@@ -200,6 +212,10 @@ message SettlementLogPosted {
   // on the row by settlement (#settlement-asks-the-shop-for-its-primary-cs). 0 = the row's actor counts it.
   // Carried, never re-asked: a replay folds the person the row was written with.
   uint64 user_id = 16;
+
+  // The SHOP's running total after this row (the row's `shop_balance`) — every row of the shop but the estimate
+  // (initial_total and its cancel), which carries it unchanged. Audit only — no report folds it.
+  double shop_balance = 18;
 }
 
 // OrderPlaced announces that an order was placed and COMMITTED (#153).
@@ -457,8 +473,49 @@ message OrderReturnAccepted {
 
   // What the courier asked at the door, exact rupiah; 0 = nothing, which posts nothing — the common case.
   double courier_charge = 7;
-  // What it was for (an-incidental-line-must-say-what-it-was-for). Set whenever the charge is.
+  // What it was for — optional (the-couriers-charge-note-is-optional): "" when none was given, and always "" with no
+  // charge.
   string courier_charge_note = 8;
+}
+
+// OrderShopChanged announces that an order's SHOP WAS FIXED — filed under the wrong shop, moved to another shop of the
+// same team and marketplace (an-orders-shop-is-fixed-and-counted-on-the-day) — and the fix COMMITTED.
+//
+// Published by selling_service after OrderShopUpdate's transaction commits, after the commit and non-fatal, as
+// OrderStatusChanged is. Two consumers, each its own subscription:
+//
+//   - selling_service's order-metrics fold counts the move ON THE DAY OF THE FIX: every metric the order had been
+//     counted in before the fix (the moves on its timeline before `timeline_log_id`) −1 with the order's figures under
+//     the old shop and +1 under the new one. Past days are never re-filed.
+//   - settlement_service moves the order's account to the new shop: the account's shop, and a pair of rows per
+//     settlement type — out of the old shop, into the new — on the day it learns of it, so the new shop's statement
+//     imports and the shop reports move with it.
+//
+// ⚠ `event_id` is `order-shop-changed:<change_id>` — one per fix, so a redelivery and a replay collide in every
+// consumer's dedup. `occurred_at` is the fix's own instant (its timeline row's), the day the move counts on
+// (a-fact-counts-on-the-day-it-happened). Fixes of one order are serialised by the order's row lock, so a later fix
+// always has a larger `change_id`: a consumer that already applied a later one ignores an older one delivered late.
+message OrderShopChanged {
+  option (event_config).topic = "order-shop-changed";
+
+  // The SELLING team that owns the order, and the order.
+  uint64 team_id = 1;
+  uint64 order_id = 2;
+
+  // The shop the order was filed under, and the one it is filed under now — both the team's, one marketplace.
+  uint64 from_shop_id = 3;
+  uint64 to_shop_id = 4;
+
+  // The `order_shop_changes` row the fix wrote — what the event id is derived from, and how fixes of one order are
+  // ordered.
+  uint64 change_id = 5;
+  // The note row the fix wrote on the order's timeline: the moves BEFORE it are the ones the fix carries over.
+  uint64 timeline_log_id = 6;
+
+  // WHO FIXED IT (every-entry-names-who-posted-it) — 0 when unattended — and whether as Root or the Administrator from
+  // outside the team (an-override-is-stamped-in-every-service). Stamped on settlement's moving rows.
+  uint64 actor_id = 7;
+  bool actor_is_override = 8;
 }
 
 // RestockAccepted announces that a warehouse COUNTED AND ACCEPTED a restock, and the accept COMMITTED.
@@ -481,8 +538,10 @@ message RestockAccepted {
   // The warehouse team that counted it.
   uint64 warehouse_id = 3;
 
-  // The RESTOCK's supplier, 0 = none — every line counts for it until restock lines name a store
-  // (the-supplier-comes-from-the-restock-until-lines-name-a-store). With 0 there is nothing to fold.
+  // The one supplier EVERY line names, 0 when they disagree or one names none. supplier_service no longer folds by it:
+  // each line counts for its OWN supplier (the-supplier-comes-from-the-restock-until-lines-name-a-store — switched
+  // 2026-11-14), and a line naming none counts for nobody. Kept for a consumer reading the restock as a whole; a line
+  // reading 0 beside a non-zero value here is an event from before lines carried their supplier.
   uint64 supplier_id = 4;
 
   // YYYY-MM-DD — the accept's JAKARTA day, the day the figures bucket on. A string, so no consumer re-derives a day
@@ -529,10 +588,43 @@ message RestockAcceptedLine {
   // lost_count.
   int64 missing_count = 7;
 
-  // The line's own supplier and store (a-line-names-the-channel-it-was-bought-from); 0 = not named. Until restock lines
-  // store them, the restock-level supplier_id above is what a fold reads.
+  // The line's own supplier and store (a-line-names-the-channel-it-was-bought-from); 0 = not named. supplier_service
+  // credits the line's figures to this supplier, and links its product to this store — or to the supplier with no store
+  // (restock-accepted-links-the-product-to-its-channel, a-line-with-no-store-links-under-the-supplier).
   uint64 supplier_id = 8;
   uint64 supplier_channel_id = 9;
+}
+
+// RestockReceivedCountCorrected announces that the receiving warehouse CORRECTED an accepted restock's received count
+// (KOREKSI JUMLAH TERIMA), and the correction COMMITTED. supplier_service folds it into the supplier's restock figures ON
+// THE CORRECTION'S DAY, signed (a-received-count-correction-counts-on-its-own-day): too many typed → restock −N and lost
+// on the way +N; too few → the reverse. The accept's day never changes.
+//
+// It carries the line's ordered count and total — a figure's value is units × total ÷ ordered, as for the accept — and
+// SIGNED counts: `accepted_count` is the change in good units (−N out), `missing_count` the change in missing (+N),
+// `broken_count` 0. Team Balance does not listen: nothing is owed between the teams for a door unit.
+//
+// ⚠ `event_id` is `restock-count-corrected:<transaction_id>` — one per correction act (its `adjustment` transaction), so
+// a republish and a re-fold's claim collide in the fold's dedup.
+message RestockReceivedCountCorrected {
+  option (event_config).topic = "restock-received-count-corrected";
+
+  uint64 restock_id = 1;
+  // The SELLING team that bought — the figures' team.
+  uint64 team_id = 2;
+  // The warehouse that corrected it.
+  uint64 warehouse_id = 3;
+  // The one supplier every line of the restock names, as RestockAccepted.supplier_id — the fold reads each line's own.
+  uint64 supplier_id = 4;
+  // YYYY-MM-DD — the correction's JAKARTA day, the day the figures move on.
+  string corrected_on = 5;
+  // The corrected lines only, counts signed as above.
+  repeated RestockAcceptedLine lines = 6;
+  int64 corrected_at_unix = 7;
+  // The correction's `adjustment` transaction.
+  uint64 transaction_id = 8;
+  uint64 actor_id = 9;
+  bool actor_is_override = 10;
 }
 
 // RestockCreated announces a restock was RAISED — the money left the paying account then
@@ -547,7 +639,7 @@ message RestockCreated {
   // The selling team that raised it.
   uint64 team_id = 2;
   uint64 warehouse_id = 3;
-  // The operational account that paid.
+  // The account that paid — one of the team's active accounts.
   uint64 finance_account_id = 4;
   // Goods plus shipping — never the courier's charge, which the warehouse paid
   // (the-couriers-charge-stays-out-of-total). `double`, as inventory stores it (money-is-double-in-the-api-too).
@@ -677,6 +769,156 @@ message WarehouseTransferAccepted {
   int64 accepted_at_unix = 8;
 }
 
+// ── CUSTOM SHIPMENTS (backlog #88, docs/business/custom_shipments/context_decision.md) ──────────────────────────────────
+//
+// A parcel the warehouse sends that is not an order. Its courier is paid one of two ways, the team picking at create
+// (the-courier-is-paid-by-the-team-or-by-the-warehouse): TEAM (*Kami bayar*) — an expense on the team's account, as a
+// transfer's shipping (a-transfers-shipping-posts-as-an-expense): Created posts the cost, CostUpdated the difference or
+// the move, Cancelled the refund; WAREHOUSE (*Gudang bayar*) — the warehouse types the real cost at the handover and the
+// team owes it through Team Balance, as a restock's courier charge: HandedOver posts it. Published by inventory_service
+// after each commit, never inside it (no-outbox-the-publish-is-trusted); every event_id is DERIVED, so a republish
+// collides in the listener's dedup. The listeners are #88's P4.
+//
+// Money is `double`, as inventory stores it (money-is-double-in-the-api-too).
+
+// CustomShipmentCreated announces a parcel CREATED by its selling team — and, for a TEAM payer, the courier cost typed
+// with it (0 = typed later, or never). A WAREHOUSE payer's carries no account and 0: nothing is posted until the
+// handover. `event_id` is `custom-shipment-created:<custom_shipment_id>`.
+message CustomShipmentCreated {
+  option (event_config).topic = "custom-shipment-created";
+
+  uint64 custom_shipment_id = 1;
+  // The owning selling team — the one that pays.
+  uint64 team_id = 2;
+  // The warehouse it ships from.
+  uint64 warehouse_id = 3;
+  warehouse.inventory.v1.CustomShipmentKind kind = 4;
+  warehouse.inventory.v1.CustomShipmentPayer payer = 5;
+  // TEAM payer: the account that pays and the cost, rupiah; a listener posts nothing for 0. WAREHOUSE payer: 0 and 0.
+  uint64 finance_account_id = 6;
+  double amount = 7;
+  // Who created it — read from the stored parcel — and whether as Root or the Administrator from outside the team
+  // (an-override-is-stamped-in-every-service).
+  uint64 actor_id = 8;
+  bool actor_is_override = 9;
+  int64 created_at_unix = 10;
+}
+
+// CustomShipmentCostUpdated announces *Ubah Ongkir* — a TEAM payer's edit that changed the cost or the account, until the
+// handover. Not sent for an edit that changed neither. Both sides are carried, as WarehouseTransferUpdated: the same
+// account means post new − old; a different account means the old one gets old_amount back and the new one pays
+// new_amount. `event_id` is `custom-shipment-cost-updated:<custom_shipment_id>:<cost_revision>` — one per edit that
+// moved money.
+message CustomShipmentCostUpdated {
+  option (event_config).topic = "custom-shipment-cost-updated";
+
+  uint64 custom_shipment_id = 1;
+  uint64 team_id = 2;
+  uint64 old_finance_account_id = 3;
+  uint64 new_finance_account_id = 4;
+  double old_amount = 5;
+  double new_amount = 6;
+  uint64 actor_id = 7;
+  bool actor_is_override = 8;
+  int64 updated_at_unix = 9;
+}
+
+// CustomShipmentCancelled announces a parcel called off by its selling team while REQUESTED
+// (a-custom-shipment-is-cancelled-only-while-requested): a TEAM payer's posted cost comes back to the account that paid;
+// a WAREHOUSE payer had nothing posted. `event_id` is `custom-shipment-cancelled:<custom_shipment_id>` — a parcel is
+// cancelled once.
+message CustomShipmentCancelled {
+  option (event_config).topic = "custom-shipment-cancelled";
+
+  uint64 custom_shipment_id = 1;
+  uint64 team_id = 2;
+  uint64 warehouse_id = 3;
+  warehouse.inventory.v1.CustomShipmentKind kind = 4;
+  warehouse.inventory.v1.CustomShipmentPayer payer = 5;
+  // The account that paid and the amount it gets back; 0 = nothing was posted.
+  uint64 finance_account_id = 6;
+  double amount = 7;
+  uint64 actor_id = 8;
+  bool actor_is_override = 9;
+  int64 cancelled_at_unix = 10;
+}
+
+// CustomShipmentHandedOver announces the warehouse handed the parcel to the courier — final. For a WAREHOUSE payer it
+// carries the real cost the warehouse paid on the spot, typed at the handover (0 allowed): the selling team owes the
+// warehouse that through Team Balance, nothing for 0, as a restock's courier charge at the door
+// (the-warehouse-cost-is-the-couriers-charge-at-the-door) — under a source type of its own, since a parcel's id collides
+// with a restock's or a transfer's (a-transfer-charge-is-a-transfer-fee). A TEAM payer's carries 0: its cost was posted
+// as an expense already. `event_id` is `custom-shipment-handed-over:<custom_shipment_id>` — a parcel is handed over once.
+message CustomShipmentHandedOver {
+  option (event_config).topic = "custom-shipment-handed-over";
+
+  uint64 custom_shipment_id = 1;
+  // The selling team — the debtor of a WAREHOUSE payer's cost.
+  uint64 team_id = 2;
+  // The warehouse that shipped it — the creditor of a WAREHOUSE payer's cost.
+  uint64 warehouse_id = 3;
+  warehouse.inventory.v1.CustomShipmentKind kind = 4;
+  warehouse.inventory.v1.CustomShipmentPayer payer = 5;
+  // WAREHOUSE payer: the courier cost the warehouse paid, rupiah; 0 = it paid nothing. TEAM payer: 0.
+  double warehouse_cost = 6;
+  // Who handed it over — read from the stored parcel, never from the envelope's identity.
+  uint64 actor_id = 7;
+  bool actor_is_override = 8;
+  int64 handed_over_at_unix = 9;
+}
+
+// RestockRefunded announces a REFUND resolution recorded on a problem or lost restock (backlog #101,
+// a-restock-problem-is-settled-by-resolution-rows): money came back from the supplier into the account the row names.
+// financial_account_service posts it as a `restock` row INTO that account — the way a cancelled restock's money comes
+// back (restock-is-never-typed-by-hand, RestockCancelled): its balance up, its history naming the restock.
+//
+// Published by inventory_service after RestockResolutionCreate commits. `event_id` is
+// `restock-refunded:<resolution_id>` — one per refund row, so a redelivery or a republish posts once.
+message RestockRefunded {
+  option (event_config).topic = "restock-refunded";
+
+  uint64 restock_id = 1;
+  // The resolution row.
+  uint64 resolution_id = 2;
+  // The selling team whose account it is.
+  uint64 team_id = 3;
+  // The account the money went into — one of the team's active accounts, checked by inventory before the write.
+  uint64 finance_account_id = 4;
+  // Above 0, rupiah, exact (money-is-double-in-the-api-too).
+  double amount = 5;
+  // Who recorded it — read from the stored row, never from the envelope's identity.
+  uint64 actor_id = 6;
+  bool actor_is_override = 7;
+  int64 refunded_at_unix = 8;
+}
+
+// CustomShipmentReceived announces an INBOUND parcel (a supplier's reshipping, backlog #101) counted in at Terima — final.
+// It carries the courier's charge at the door as Terima finalised it: the warehouse paid it, so the selling team owes it
+// back through Team Balance, nothing for 0 — the restock's door charge path
+// (the-courier-charge-is-noted-at-tiba-and-final-at-terima: posted only from the count-in, never at Tiba), under the
+// parcels' own source type `custom_shipment_fee` keyed by the parcel (an inbound parcel is never handed over, so its id
+// never carries a handover's charge too). `event_id` is `custom-shipment-received:<custom_shipment_id>` — counted in once.
+message CustomShipmentReceived {
+  option (event_config).topic = "custom-shipment-received";
+
+  uint64 custom_shipment_id = 1;
+  // The selling team — the debtor of the charge.
+  uint64 team_id = 2;
+  // The warehouse it came to — the creditor.
+  uint64 warehouse_id = 3;
+  // The restock it settles, and its resolution row.
+  uint64 restock_id = 4;
+  uint64 resolution_id = 5;
+  // The courier's charge at the door, rupiah; 0 = none.
+  double door_charge = 6;
+  // Who counted it in — read from the stored parcel.
+  uint64 actor_id = 7;
+  bool actor_is_override = 8;
+  int64 received_at_unix = 9;
+  // The stock-in the count made — 0 when no unit was good.
+  uint64 transaction_id = 10;
+}
+
 // LiabilityPaymentAccepted announces that a CREDITOR accepted a team payment — they looked at their bank and the
 // money was there (a-team-payment-posts-on-accept). Published by liability_service after LiabilityPaymentConfirm
 // commits; the financial accounts post one `team_payment` row out of `from_account_id` and one into
@@ -716,7 +958,7 @@ message ExpenseCreated {
   uint64 expense_id = 1;
   uint64 team_id = 2;
   warehouse.expense.v1.ExpenseKind kind = 3;
-  // The account that paid — one of the team's operational accounts when the expense was recorded.
+  // The account that paid — one of the team's active accounts when the expense was recorded.
   uint64 finance_account_id = 4;
   // Exact rupiah (the-backend-never-rounds-money), always positive: the money that went out.
   double amount = 5;
@@ -728,6 +970,11 @@ message ExpenseCreated {
   uint64 actor_id = 8;
   bool actor_is_override = 9;
   int64 created_at_unix = 10;
+  // The expense's TYPE (expense-types-sit-under-groups) — UNSPECIFIED on none published today but an old expense's
+  // correction. The account posts by it: the Iklan group as `ads_expense`, Prive / Setoran modal as `capital` (out −,
+  // in +), Piutang luar diterima and Uang masuk lain as `money_in` INTO the account
+  // (money-in-on-biaya-is-its-own-change-type), every other type as `expense`. `amount` stays positive either way.
+  warehouse.expense.v1.ExpenseType type = 11;
 }
 
 // ExpenseAdjusted announces a correction of an expense — an adjustment, or the screen's Batalkan, which is an adjustment
@@ -757,4 +1004,42 @@ message ExpenseAdjusted {
   uint64 actor_id = 9;
   bool actor_is_override = 10;
   int64 created_at_unix = 11;
+  // The expense's TYPE, copied — the correction posts as the same change type, on the same account, signed the same way
+  // (a correction down of a money-in takes money back out). UNSPECIFIED for an expense from before the types.
+  warehouse.expense.v1.ExpenseType type = 12;
+}
+
+// FinancialAccountCapitalRecorded announces a Setor / Tarik Modal made on the ACCOUNT PAGE — one by-hand `capital` row of
+// `financial_account_logs` (capital-joins-the-types), already posted: the account's balance has moved.
+//
+// Published by financial_account_service after FinancialAccountCapital commits, for EVERY team — the account service
+// knows no team types. expense_service records a SELLING team's as the same one record on Biaya — Setoran modal (in) or
+// Prive (out), origin ACCOUNT_PAGE, linked to this row (`log_id`) — and posts nothing back: the account row is the act's
+// own (prive-and-deposit-on-pengeluaran-are-the-accounts-capital — one act, one record, two doors). A WAREHOUSE team's is
+// acked and dropped: its Setor / Tarik Modal stays on the account page alone.
+//
+// `event_id` is `financial-account-capital:<log_id>` — one per row, so a republish collides in the listener's claim, and
+// `log_id` is the listener's second key (one expense per row, whoever brings it — the live door or the one-time import
+// `san expense import-capital`, which builds this same message from the row).
+message FinancialAccountCapitalRecorded {
+  option (event_config).topic = "financial-account-capital-recorded";
+
+  // financial_account_logs.id — the by-hand capital row.
+  uint64 log_id = 1;
+  uint64 team_id = 2;
+  uint64 account_id = 3;
+  // Exact rupiah (the-backend-never-rounds-money), SIGNED as the row's `change`: plus = money put in (setoran modal),
+  // minus = money taken out (prive). Never 0.
+  double change = 4;
+  // The day the money moved (YYYY-MM-DD, Jakarta), as the person chose it — the row's `occurred_at`.
+  string occurred_on = 5;
+  // What the person typed in the dialog's note — the row's description without its *Capital in — * / *Capital out — *
+  // lead. Empty when none was typed.
+  string note = 6;
+  // Who made it, and whether as Root or the Administrator from outside the team (an-override-is-stamped-in-every-service)
+  // — the row's `actor_id` / `is_override`.
+  uint64 actor_id = 7;
+  bool actor_is_override = 8;
+  // When the row was written — the expense's *recorded on*.
+  int64 created_at_unix = 9;
 }

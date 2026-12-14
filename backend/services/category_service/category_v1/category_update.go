@@ -11,9 +11,11 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_service_models"
 )
 
-// CategoryUpdate edits a category. Absent fields are left alone. Reparenting is guarded: a category
-// cannot become its own parent (InvalidArgument), and a non-zero new parent must exist and be active
-// (InvalidArgument). parent_id = 0 moves the category to the top level (NULL).
+// CategoryUpdate edits a category. Absent fields are left alone. Reparenting is guarded: a category cannot become its own
+// parent (InvalidArgument), and a non-zero new parent must be a live category — an id that is no category is
+// InvalidArgument, a deleted one FailedPrecondition — HELD live until the move commits (holdParent, backlog #319), so a
+// category moved under a parent being deleted never lands there. parent_id = 0 moves the category to the top level
+// (NULL).
 func (s *Service) CategoryUpdate(
 	ctx context.Context,
 	req *connect.Request[categoryv1.CategoryUpdateRequest],
@@ -50,15 +52,11 @@ func (s *Service) CategoryUpdate(
 			return errCategoryMissing
 		}
 
-		// A non-zero new parent must reference an active category.
+		// A non-zero new parent must be a live category, and stays one until this move commits.
 		if req.Msg.ParentId != nil && req.Msg.GetParentId() != 0 {
-			parentExists, err := categoryActive(tx, req.Msg.GetParentId())
+			err = holdParent(tx, req.Msg.GetParentId())
 			if err != nil {
 				return err
-			}
-
-			if !parentExists {
-				return errParentMissing
 			}
 		}
 
@@ -81,6 +79,8 @@ func (s *Service) CategoryUpdate(
 			return nil, notFound()
 		case errors.Is(err, errParentMissing):
 			return nil, connect.NewError(connect.CodeInvalidArgument, errParentMissing)
+		case errors.Is(err, errParentDeleted):
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errParentDeleted)
 		}
 
 		return nil, dbError(err)

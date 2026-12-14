@@ -7,6 +7,7 @@ import "google/protobuf/timestamp.proto";
 import "warehouse/common/v1/list.proto";
 import "warehouse/common/v1/page.proto";
 import "warehouse/role_base/v1/role.proto";
+import "warehouse/settlement/v1/settlement.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1";
 
@@ -72,8 +73,10 @@ service FinancialAccountService {
 
   // Which account a shop withdraws into — its `shop_accounts` row.
   rpc FinancialAccountShopSet(FinancialAccountShopSetRequest) returns (FinancialAccountShopSetResponse);
-  // Marks or unmarks an account as one that pays for operations — `operational_accounts`.
-  rpc FinancialAccountOperationalSet(FinancialAccountOperationalSetRequest) returns (FinancialAccountOperationalSetResponse);
+
+  // `FinancialAccountOperationalSet` (marked or unmarked an account in `operational_accounts`) is DELETED
+  // (any-active-account-pays, backlog #248): every active account of the team pays, so nothing marks one. Its NAME is
+  // reserved — never add an rpc by that name; its request and response below keep only `reserved` lines.
 }
 
 // The REPORTS are FinancialAccountAnalyticService, in financial_account_analytic.proto — the analytic pattern's two
@@ -82,7 +85,8 @@ service FinancialAccountService {
 // ---------------------------------------------------------------------------- the vocabulary
 
 // What KIND of place holds the money. Picked on the form, apart from `provider` — a mismatched pair
-// saves (type-and-provider-are-picked-apart).
+// saves (type-and-provider-are-picked-apart), except an OTHER provider, which goes with its own type only
+// (bank-and-wallet-offer-other).
 enum FinancialAccountType {
   FINANCIAL_ACCOUNT_TYPE_UNSPECIFIED = 0;
   FINANCIAL_ACCOUNT_TYPE_WALLET = 1;
@@ -92,7 +96,7 @@ enum FinancialAccountType {
   // named none (a-shop-with-no-account-gets-an-unknown-one), or one a person opened on New Account for an
   // account outside the three types (the-type-decides-the-provider). NOT the same as UNSPECIFIED, which is
   // "not sent". Either way it is allowed what any unknown account is — no transfer into it, no reconcile,
-  // no operational mark — and leaves `unknown` only through FinancialAccountIdentify.
+  // never offered as Paid from — and leaves `unknown` only through FinancialAccountIdentify.
   FINANCIAL_ACCOUNT_TYPE_UNKNOWN = 4;
 }
 
@@ -108,6 +112,12 @@ enum FinancialAccountProvider {
   FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY = 5;
   // See FINANCIAL_ACCOUNT_TYPE_UNKNOWN.
   FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN = 6;
+  // *Bank lain* — a bank outside the list, last in a bank account's providers (bank-and-wallet-offer-other). An
+  // ordinary bank account whose NAME says which bank; only with type BANK_ACCOUNT, refused with any other type.
+  FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK = 7;
+  // *Dompet lain* — a wallet outside the list, last in a digital wallet's providers (bank-and-wallet-offer-other).
+  // Only with type WALLET, refused with any other type.
+  FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET = 8;
 }
 
 enum FinancialAccountStatus {
@@ -140,8 +150,13 @@ enum FinancialAccountChangeType {
   // Broker — the balance service's acceptance, out of the payer and into the creditor
   // (a-team-payment-posts-on-accept). Never reversed (a-team-payment-is-never-reversed).
   FINANCIAL_ACCOUNT_CHANGE_TYPE_TEAM_PAYMENT = 8;
-  // By hand — the business owner's own money, in or out (capital-joins-the-types).
+  // By hand — the business owner's own money, in or out (capital-joins-the-types). Since 2026-11-20 also from the
+  // broker: Prive (out) and Setoran modal (in) typed on Biaya write this same row
+  // (prive-and-deposit-on-pengeluaran-are-the-accounts-capital), the log naming the expense (`expense_id`).
   FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL = 9;
+  // Broker — money IN typed on Biaya (Piutang luar diterima, Uang masuk lain), INTO the account it entered
+  // (money-in-on-biaya-is-its-own-change-type): never a plus-sign `expense`, so the expense rows stay spending only.
+  FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN = 10;
 }
 
 // ---------------------------------------------------------------------------- the account
@@ -161,9 +176,10 @@ message FinancialAccount {
   // *Atas nama* — whose name the bank prints (an-account-has-a-name-and-a-holder).
   string holder_name = 8;
   string description = 9;
-  // Marked in `operational_accounts` — a restock's *Paid from* picks among these
-  // (operational-accounts-pay-for-operations).
-  bool operational = 10;
+  // 10 was `operational` — the account's mark in `operational_accounts`, removed with the table
+  // (any-active-account-pays, backlog #248): every *Paid from* offers all the team's active accounts.
+  reserved 10;
+  reserved "operational";
   // The shops whose `shop_accounts` row names this account — they withdraw into it. A shop names one
   // account (a-shop-has-one-account); an account takes many shops.
   repeated uint64 shop_ids = 11;
@@ -204,8 +220,10 @@ message FinancialAccountListFilter {
   // Default false = active only — what every picker asks. The accounts page sets it, because an
   // archived account is restored from there.
   bool include_archived = 2;
-  // Only accounts marked operational — the restock form's *Paid from*.
-  bool operational_only = 3;
+  // 3 was `operational_only` — only the accounts marked operational; the mark is gone (any-active-account-pays,
+  // backlog #248).
+  reserved 3;
+  reserved "operational_only";
   // Empty = every type.
   repeated FinancialAccountType types = 4 [(buf.validate.field).repeated.max_items = 4];
   // The account this shop withdraws into — at most one (a-shop-has-one-account). 0 = no filter.
@@ -425,6 +443,17 @@ message FinancialAccountLog {
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `financial_account_logs.is_override`; a row an event wrote carries the act's own flag.
   bool is_override = 13;
+  // THE EXPENSE THIS ROW WAS POSTED FROM — an `expense_records` id of expense_service, for every row its listener posts
+  // (an expense, a correction, a Prive or Setoran modal typed on Biaya, money in); 0 for every other row. The account
+  // history's *dari Biaya #N* (the-expense-types-prototype-is-accepted). From `financial_account_logs.expense_id`.
+  uint64 expense_id = 14;
+  // HOW A WITHDRAWAL CAME — the source of the settlement row the withdrawal listener posted it from
+  // (`SettlementLogPosted.source_type`): MANUAL, typed on Entri Toko — the statement reads *Manual* although a withdrawal
+  // is a listener's type; IMPORTER, an uploaded statement file — *Otomatis · Impor file*; EXTENSION, the Chrome
+  // extension's wallet sync — *Otomatis · Ekstensi Chrome* (a-statement-row-says-how-it-came-where-from-and-who). It is
+  // settlement's own enum, so a later third-party app is one value there and one name on the screen. UNSPECIFIED on every
+  // other row, and on a withdrawal posted before it was kept (no backfill). From `financial_account_logs.settlement_source`.
+  warehouse.settlement.v1.SourceType settlement_source = 15;
 }
 
 message FinancialAccountLogListRequest {
@@ -515,14 +544,15 @@ message FinancialAccountCreateRequest {
     (warehouse.role_base.v1.use_scope) = true
   ];
   // UNKNOWN is type *Lainnya* (the-type-decides-the-provider): the type sets its provider, so the two come
-  // as a PAIR — UNKNOWN with UNKNOWN, refused otherwise — and its number is optional.
+  // as a PAIR — UNKNOWN with UNKNOWN, refused otherwise — and its number is optional. OTHER_BANK goes only with
+  // BANK_ACCOUNT and OTHER_WALLET only with WALLET (bank-and-wallet-offer-other).
   FinancialAccountType type = 2 [(buf.validate.field).enum = {
     defined_only: true
     in: [1, 2, 3, 4]
   }];
   FinancialAccountProvider provider = 3 [(buf.validate.field).enum = {
     defined_only: true
-    in: [1, 2, 3, 4, 5, 6]
+    in: [1, 2, 3, 4, 5, 6, 7, 8]
   }];
   string name = 4 [(buf.validate.field).string = {
     min_len: 1
@@ -616,7 +646,7 @@ message FinancialAccountIdentity {
   }];
   FinancialAccountProvider provider = 2 [(buf.validate.field).enum = {
     defined_only: true
-    in: [1, 2, 3, 4, 5]
+    in: [1, 2, 3, 4, 5, 7, 8]
   }];
   string account_number = 3 [(buf.validate.field).string.max_len = 40];
   string holder_name = 4 [(buf.validate.field).string.max_len = 120];
@@ -826,26 +856,16 @@ message FinancialAccountShopSetResponse {
   uint64 previous_account_id = 2;
 }
 
+// FinancialAccountOperationalSet — DELETED (any-active-account-pays, backlog #248). It marked or unmarked an account in
+// `operational_accounts`, the table a team's *Paid from* once picked among; any active account pays now, and the table
+// is dropped (financial_account 00007). Protobuf cannot reserve a service method or a message NAME, so the two messages
+// stay as empty tombstones: their names cannot be defined again, and every field number and name they had is reserved.
 message FinancialAccountOperationalSetRequest {
-  option (warehouse.role_base.v1.request_policy) = {
-    roles: [
-      ROLE_ROOT,
-      ROLE_ADMINISTRATOR,
-      ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN,
-      ROLE_WAREHOUSE_OWNER,
-      ROLE_WAREHOUSE_ADMIN
-    ]
-  };
-
-  uint64 team_id = 1 [
-    (buf.validate.field).uint64.gt = 0,
-    (warehouse.role_base.v1.use_scope) = true
-  ];
-  uint64 account_id = 2 [(buf.validate.field).uint64.gt = 0];
-  bool operational = 3;
+  reserved 1, 2, 3;
+  reserved "team_id", "account_id", "operational";
 }
 
 message FinancialAccountOperationalSetResponse {
-  FinancialAccount account = 1;
+  reserved 1;
+  reserved "account";
 }

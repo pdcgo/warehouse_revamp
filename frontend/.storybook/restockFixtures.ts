@@ -5,6 +5,8 @@
 // Every id is APPENDED, never reordered — stories reach for these by id through `restockFixture(id)`.
 
 import {
+  RestockLogChangeField,
+  RestockNoteSide,
   RestockProblemType,
   RestockRequestStatus,
 } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
@@ -29,7 +31,8 @@ export interface LineFixture {
   note: string;
   // Filled by the accept.
   receivedCount: bigint;
-  problems: { type: RestockProblemType; count: bigint; note: string }[];
+  /** `photoFile` — the broken units' photo the warehouse kept at Terima (a document id; absent or "" = none). */
+  problems: { type: RestockProblemType; count: bigint; note: string; photoFile?: string }[];
   placements: { placementId: bigint; quantity: bigint }[];
 }
 
@@ -42,6 +45,21 @@ export interface LogFixture {
   atUnix: bigint;
   /** Root or the System Administrator took this step from outside the team (`is_override`); absent reads false. */
   isOverride?: boolean;
+  /**
+   * WHAT AN EDIT CHANGED, as the server keeps it (restock_log_changes, edits-are-in-the-same-trail): each field before
+   * and after. Absent on a status row — and on an edit written before the changes were kept, whose description is the
+   * bare "edited".
+   */
+  changes?: ChangeFixture[];
+}
+
+/** One thing an edit changed — `RestockLogChange` on the wire. Values are text: a count, an amount, an id, words. */
+export interface ChangeFixture {
+  field: RestockLogChangeField;
+  productId: bigint;
+  productName: string;
+  before: string;
+  after: string;
 }
 
 export interface RestockFixture {
@@ -59,7 +77,9 @@ export interface RestockFixture {
   shipmentCost: number;
   warehouseAdditionalCost: number;
   warehouseAdditionalCostNote: string;
-  note: string;
+  /** The courier's slip the warehouse kept at Terima with the charge (a document id; absent or "" = none). */
+  warehouseAdditionalCostFile?: string;
+  // A restock keeps no note of its own (backlog #218): its notes are its timeline — restockNoteFixtures below.
   transactionId: bigint;
   createdByUserId: bigint;
   arrivedByUserId: bigint;
@@ -99,10 +119,13 @@ function line(
 }
 
 function restock(fields: Partial<RestockFixture> & Pick<RestockFixture, "id" | "status" | "items">): RestockFixture {
+  const createdAtUnix = fields.createdAtUnix ?? daysAgo(3);
+  const createdByUserId = fields.createdByUserId ?? 61n;
+
   return {
     requestingTeamId: 12n,
     warehouseId: 11n,
-    createdAtUnix: daysAgo(3),
+    createdAtUnix,
     receipt: "",
     receiptFile: "",
     shipmentId: 0n,
@@ -111,9 +134,8 @@ function restock(fields: Partial<RestockFixture> & Pick<RestockFixture, "id" | "
     shipmentCost: 0,
     warehouseAdditionalCost: 0,
     warehouseAdditionalCostNote: "",
-    note: "",
     transactionId: 0n,
-    createdByUserId: 61n,
+    createdByUserId,
     arrivedByUserId: 0n,
     acceptedByUserId: 0n,
     lostByUserId: 0n,
@@ -147,7 +169,7 @@ export const restockFixtures: RestockFixture[] = [
     shipmentId: 91n,
     invoiceRefId: "INV/2026/10/1001",
     shipmentCost: 20000,
-    note: "Untuk promo 10.10",
+    // Its note at the raise is the first on its timeline — restockNoteFixtures.
     items: [
       line(5011, 74n, "SKU-BERAS-5K", "Beras Pandan Wangi 5kg", 10, 650000, { supplierId: 31n, supplierChannelId: 311n }),
       line(5012, 71n, "SKU-KOPI-250", "Kopi Arabika 250g", 24, 960000, { supplierId: 33n }),
@@ -179,8 +201,22 @@ export const restockFixtures: RestockFixture[] = [
     ],
     logs: [
       log(1, NONE, ONGOING, 61n, "created", 4),
-      log(2, ONGOING, ARRIVED, 62n, "signed for the box", 1),
-      log(3, ARRIVED, ARRIVED, 61n, "Kopi Arabika 250g 10 → 12, extra stock — 2 bonus dari supplier", 1),
+      log(2, ONGOING, ARRIVED, 62n, "set arrived", 1),
+      // The edit's row as the server writes it now: the bare word, and under it what changed — the count, and the note
+      // saying why (the total stays: the two were a bonus).
+      {
+        ...log(3, ARRIVED, ARRIVED, 61n, "edited", 1),
+        changes: [
+          { field: RestockLogChangeField.LINE_COUNT, productId: 71n, productName: "Kopi Arabika 250g", before: "10", after: "12" },
+          {
+            field: RestockLogChangeField.LINE_NOTE,
+            productId: 71n,
+            productName: "Kopi Arabika 250g",
+            before: "",
+            after: "extra stock — 2 bonus dari supplier",
+          },
+        ],
+      },
     ],
   }),
 
@@ -199,7 +235,10 @@ export const restockFixtures: RestockFixture[] = [
     shipmentCost: 30000,
     warehouseAdditionalCost: 5000,
     warehouseAdditionalCostNote: "Ongkos bongkar di gudang",
-    note: "Stok bulanan",
+    // The slip and the broken units' photo the warehouse kept at Terima — document ids, as the accept sends them; the
+    // pages open them through RestockDoorPhotos (the-detail-pages-show-the-broken-photo).
+    warehouseAdditionalCostFile: "doc-restock-503-slip",
+    // Its note was written before its writer was kept (00050) — on its timeline with writer 0 (restockNoteFixtures).
     transactionId: 9001n,
     arrivedByUserId: 62n,
     acceptedByUserId: 62n,
@@ -210,7 +249,7 @@ export const restockFixtures: RestockFixture[] = [
         ...line(5031, 74n, "SKU-BERAS-5K", "Beras Pandan Wangi 5kg", 10, 650000, { supplierId: 31n, supplierChannelId: 312n }),
         receivedCount: 9n,
         problems: [
-          { type: RestockProblemType.BROKEN, count: 2n, note: "Karung sobek" },
+          { type: RestockProblemType.BROKEN, count: 2n, note: "Karung sobek", photoFile: "doc-restock-503-broken-74" },
           { type: RestockProblemType.MISSING, count: 1n, note: "" },
         ],
         placements: [
@@ -226,7 +265,7 @@ export const restockFixtures: RestockFixture[] = [
     ],
     logs: [
       log(1, NONE, ONGOING, 61n, "created", 9),
-      log(2, ONGOING, ARRIVED, 62n, "signed for the box", 6),
+      log(2, ONGOING, ARRIVED, 62n, "set arrived", 6),
       log(3, ARRIVED, ACCEPTED, 62n, "accepted — 2 broken, 1 missing; courier's charge Rp 5.000", 6),
     ],
   }),
@@ -302,7 +341,7 @@ export const restockFixtures: RestockFixture[] = [
     ],
     logs: [
       log(1, NONE, ONGOING, 61n, "created", 30),
-      log(2, ONGOING, ARRIVED, 62n, "signed for the box", 27),
+      log(2, ONGOING, ARRIVED, 62n, "set arrived", 27),
       log(3, ARRIVED, ACCEPTED, 62n, "accepted", 27),
     ],
   }),
@@ -314,3 +353,35 @@ export function restockFixture(id: bigint): RestockFixture {
 
   return found;
 }
+
+/** One note on a restock's timeline (restock_notes) as the fixtures hold it — the stub numbers them. */
+export interface NoteFixture {
+  requestId: bigint;
+  side: RestockNoteSide;
+  note: string;
+  /** The writer's user id; 0n = not recorded (a note written before its writer was kept, 00050). */
+  createdByUserId: bigint;
+  /** Root or the System Administrator wrote it from outside the team; absent reads false. */
+  isOverride?: boolean;
+  createdAtUnix: bigint;
+}
+
+// THE FIXTURES' NOTES — a restock's notes are its timeline (a-restocks-notes-are-a-timeline-added-to-never-edited), the
+// only notes since backlog #218. What 00068 moved in from the old one-note fields: 501's note at the raise, the raiser's;
+// 503's from before its writer was kept, writer 0 at the raise's time — nothing is invented.
+export const restockNoteFixtures: NoteFixture[] = [
+  {
+    requestId: 501n,
+    side: RestockNoteSide.SELLING,
+    note: "Untuk promo 10.10",
+    createdByUserId: restockFixture(501n).createdByUserId,
+    createdAtUnix: restockFixture(501n).createdAtUnix,
+  },
+  {
+    requestId: 503n,
+    side: RestockNoteSide.SELLING,
+    note: "Stok bulanan",
+    createdByUserId: 0n,
+    createdAtUnix: restockFixture(503n).createdAtUnix,
+  },
+];

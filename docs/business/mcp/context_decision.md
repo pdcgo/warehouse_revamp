@@ -192,6 +192,8 @@ are now stale — reported in the clarify's [the-doc-ships-a-local-app](./contex
 are; the endpoint is stateless Streamable HTTP. Verified end to end against a running server — connect, token, every
 tool, a refused write, a revoke refused at once. Nothing is shipped to the user's machine.
 
+🔄 *(2026-12-11)* The URL to give ChatGPT or Claude is shown on the **Agen AI (MCP)** app's page with a copy button, with a guide — no longer on `/profile`: [the-mcp-is-a-built-in-app](../apps/context_decision.md#the-mcp-is-a-built-in-app).
+
 ## an-agent-gets-its-own-team-credential
 
 > Owner, in chat (2026-10-31): *"i follow your recomendation"* — to [Q3](./context_clarify.md#question), *what does the
@@ -228,6 +230,8 @@ flowchart LR
 `/oauth/token` for a bearer `wha_…` kept only as its SHA-256 — named, one team, 90 days, no refresh. Revoked from
 /profile (`AgentConnectionRevoke`), at once: the next call is a 401. ⚠ my build details: a code lives 5 minutes and is
 spent by the statement that reads it (a wrong verifier spends it too); the last use is stamped at most once a minute.
+
+🔄 *(2026-12-11)* A person revokes their own agent from the **Agen AI (MCP)** app's page, no longer from `/profile` — [the-mcp-is-a-built-in-app](../apps/context_decision.md#the-mcp-is-a-built-in-app). The team owner's revoke on *Settings › Agen AI* is unchanged.
 
 ## a-roots-agent-reads-every-team
 
@@ -290,6 +294,8 @@ reading on the screen keeps the data inside the system; an agent sends it to a t
 `TeamAgentPolicySet` turned it on (`team_agent_policies`, no row = off); the owner lists and revokes every connection
 reading the team (`AgentConnectionTeamList`, `AgentConnectionTeamRevoke`) from the team's Settings. ⚠ my build detail: root's
 every-team connections are not in a team's list — no team's owner may revoke them.
+
+✅ **Built 2026-12-10** (backlog #358, ⚠ my spec — named by #355's builder, proven here): the team's Settings switch *CS and staff may connect agents* tells a screen reader what it draws. A refused `TeamAgentPolicySet` used to leave its hidden checkbox (the part a screen reader announces) *checked* under a switch drawn off, because the click ticks it before the write answers and nothing redraws an unchanged value; it is now put back to the drawn state after every render (`pages/settings/components/TeamAgentsCard.tsx`). Nothing drawn changes. Storybook `Pages/Settings/TeamAgentsCard` *The Switch Refused Stays Off* (refused: drawn off AND the checkbox off; tried again: both on) — red before the fix, three mutants killed. The print page's switches (`ResiSettingsCard`) write nothing that can fail — every click sets the drawn value — and a probe found no mismatch there: unchanged.
 
 ## the-agent-reads-through-the-metric-pattern
 

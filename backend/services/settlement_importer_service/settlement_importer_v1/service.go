@@ -85,6 +85,10 @@ type LedgerPost struct {
 
 	// The order's creator — stamped on the order's account if this post opens it.
 	CreatedByUserID uint64
+
+	// Which write path — IMPORTER for a file's line, EXTENSION for a synced wallet transaction. UNSPECIFIED reads as
+	// IMPORTER.
+	Source settlementv1.SourceType
 }
 
 type LedgerResult struct {
@@ -152,6 +156,16 @@ const (
 	reasonFailedWithdrawal    = "failed_withdrawal"
 	// POSTED to the shop: the ref found two or more live orders (two-live-orders-on-a-ref-post-to-the-shop).
 	reasonSeveralOrders = "several_orders"
+	// The two sources' date line (the-extension-syncs-shopee-wallet-transactions): a synced transaction at or before
+	// the shop's file line is SKIPPED, one whose order is another shop's is HELD, and a file row at or after the shop's
+	// earliest synced transaction is SKIPPED.
+	reasonBeforeFileLine    = "before_file_line"
+	reasonOtherShop         = "other_shop"
+	reasonSyncedByExtension = "synced_by_extension"
+
+	// How an upload arrived — uploaded_files.kind (00006).
+	kindFile      = "file"
+	kindExtension = "extension"
 )
 
 var errFileMissing = errors.New("uploaded file not found")

@@ -14,8 +14,8 @@ import (
 
 // FinancialAccountArchive takes an account out of every picker — ONLY AT A ZERO BALANCE
 // (an-account-is-archived-only-at-zero): an account still holding money is money the screens would stop
-// showing. Its operational mark goes with it — an archived account pays for nothing. Its history stays, and
-// a broker row still posts into it (my spec: refusing would dead-letter money that really moved).
+// showing. Its history stays, and a broker row still posts into it (my spec: refusing would dead-letter
+// money that really moved).
 //
 // The balance is read under the account's lock, so a row posting at the same moment cannot slip in between
 // the check and the archive.
@@ -34,11 +34,6 @@ func (s *Service) FinancialAccountArchive(
 		if !san_money.IsZero(account.Balance) {
 			return connect.NewError(connect.CodeFailedPrecondition,
 				fmt.Errorf("%s still holds %s — move it out first; an account is archived only at zero", account.Name, san_money.Text(account.Balance)))
-		}
-
-		err = tx.Where("account_id = ?", account.ID).Delete(&m.OperationalAccount{}).Error
-		if err != nil {
-			return dbError(err)
 		}
 
 		return tx.Model(&m.FinancialAccount{}).

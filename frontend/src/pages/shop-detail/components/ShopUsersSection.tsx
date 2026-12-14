@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { personName } from "../../../lib/users";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,9 +16,7 @@ import {
   StackSeparator,
 } from "@chakra-ui/react";
 import { Star, UserMinus, UserPlus, Users } from "lucide-react";
-import { rpcError, shopClient, userClient } from "../../../api/clients";
-import { publicUsersByIds, userByIdsRowData } from "../../../features/users/adapt";
-import type { PublicUser } from "../../../gen/warehouse/user/v1/user_pb";
+import { rpcError, shopClient } from "../../../api/clients";
 import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
 import { UserItem } from "../../../components/entity/UserItem";
 import { UserSelect } from "../../../components/pickers/UserSelect";
@@ -27,6 +25,9 @@ import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../../layouts/shell";
 import { useCanWrite } from "../../../features/team/TeamContext";
+import { useSetShopPrimary } from "../../../features/shops/queries";
+import type { ShopGrantsRead } from "../queries";
+import { shopSectionCard, shopSectionIcon } from "../sections";
 
 // ShopUsersSection manages who may work on a shop (#86). It lists the granted users (resolving the
 // opaque ids to names via UserByIDs), adds one via the shared UserSelect SCOPED TO THE TEAM — a shop is
@@ -47,26 +48,34 @@ export function ShopUsersSection({
   teamId,
   shopId,
   primaryUserId,
+  grants,
   onChanged,
 }: {
   teamId: bigint;
   shopId: bigint;
   primaryUserId: bigint;
+  /** The page's read of this shop's grants (useShopGrants) — read beside the shop, never after it (#134). */
+  grants: ShopGrantsRead;
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   // Who may work on the shop is READ while the admin team monitors the team — no add, no primary, no remove.
   const writable = useCanWrite();
-  const [userIds, setUserIds] = useState<bigint[]>([]);
-  const [users, setUsers] = useState<Record<string, PublicUser>>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // THE GRANTS AND THEIR NAMES — one query (useShopGrants, #122), the page's. A write here re-reads it and waits for the answer
+  // (the button keeps its spinner meanwhile), with the rows it had kept on screen rather than blanked; a failed read
+  // says so and lists nobody, as before.
+  const userIds = grants.isError ? [] : (grants.data?.ids ?? []);
+  const users = grants.data?.users ?? {};
+  const loading = grants.isPending;
+  const error = grants.isError ? rpcError(grants.error) : "";
   const [adding, setAdding] = useState<bigint | undefined>(undefined);
   const [removing, setRemoving] = useState<{ id: bigint; label: string } | null>(null);
   // MAKE PRIMARY CONFIRMS FIRST (owner: *"utama ada confirmnya"*) — it moves whose name the shop's no-order rows carry.
   const [promoting, setPromoting] = useState<{ id: bigint; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // …and moves it through the list's own write (the-primary-cs-reads-the-same-everywhere).
+  const setPrimary = useSetShopPrimary();
 
   // A person as a sentence names them — the name, else the username, else the id.
   const nameOf = (id: bigint) => {
@@ -74,41 +83,10 @@ export function ShopUsersSection({
     return personName(u, `#${id}`);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const res = await shopClient.shopUserList({
-        teamId,
-        filter: { shopId },
-        page: { page: 1, limit: 100 },
-      });
-      // The user ids now live in the guideline `ids` channel.
-      setUserIds(res.ids);
-
-      if (res.ids.length > 0) {
-        const resolved = publicUsersByIds(
-          await userClient.userByIDs({
-            filter: { ids: res.ids },
-            dataRequest: userByIdsRowData(),
-          }),
-        );
-        setUsers(resolved);
-      } else {
-        setUsers({});
-      }
-    } catch (err) {
-      setError(rpcError(err));
-      setUserIds([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [teamId, shopId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // The grants, read again after a write — awaited, so the toast and the cleared picker land on the new list.
+  const load = async () => {
+    await grants.refetch();
+  };
 
   async function add() {
     if (adding === undefined) {
@@ -141,20 +119,27 @@ export function ShopUsersSection({
     }
   }
 
+  // THE SHARED WRITE (the-primary-cs-reads-the-same-everywhere) — useSetShopPrimary, the list's Ganti CS Utama dialog's
+  // own: it answers once this page's shop is read again (and the list's marked stale), so the confirm closes on the
+  // moved badge. No onChanged() on top — that would ask ShopDetail a second time for the same save.
   async function makePrimary(userId: bigint) {
     try {
-      await shopClient.shopUserSetPrimary({ teamId, shopId, userId });
+      await setPrimary.mutateAsync({ teamId, shopId, userId });
       toaster.create({ type: "success", title: t("shops.users.primaryChanged") });
-      onChanged();
     } catch (err) {
       toaster.create({ type: "error", title: t("shops.users.makePrimaryFailed"), description: rpcError(err) });
     }
   }
 
   return (
-    <Card.Root data-testid="shop-users-section">
+    // A nav target (the-shop-page-has-the-order-pages-section-nav): its id, the scroll margin and the blink, and the nav
+    // item's icon beside its title.
+    <Card.Root {...shopSectionCard("access")} data-testid="shop-users-section">
       <Card.Header>
-        <Card.Title>{t("shops.users.title")}</Card.Title>
+        <Card.Title display="flex" alignItems="center" gap="2">
+          <Icon as={shopSectionIcon("access")} boxSize="5" color="fg.muted" />
+          {t("shops.users.title")}
+        </Card.Title>
         <Card.Description>{t("shops.users.description")}</Card.Description>
       </Card.Header>
       <Card.Body>
@@ -238,7 +223,7 @@ export function ShopUsersSection({
                       <UserItem user={u ?? { username: label, name: "", avatarUrl: "" }} />
                       {primary && (
                         <Badge colorPalette="brand" flexShrink={0} data-testid={`shop-user-primary-${label}`}>
-                          {t("shops.users.primaryBadge")}
+                          {t("shops.primaryBadge")}
                         </Badge>
                       )}
                     </HStack>

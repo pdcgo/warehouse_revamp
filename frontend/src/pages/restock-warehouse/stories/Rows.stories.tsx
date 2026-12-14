@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
-import { restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { routedPage } from "../../../../.storybook/pageStory";
+import { restockFixture } from "../../../../.storybook/restockFixtures";
+import { resetRestockStub, restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
+import { userClient } from "../../../api/clients";
+import { formatUnixDateTime } from "../../../lib/datetime";
+import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE — the screen's own rules and what a row shows — who and when, the courier, its products.
@@ -9,7 +15,7 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouse/Rows",
+  title: "Pages/Warehouse/Inventories/Restock/List/Rows",
   ...WAREHOUSE_META,
 } satisfies Meta;
 
@@ -34,20 +40,21 @@ export const TheScreenRules: Story = {
   },
 };
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-//
-// ⚠ HOVER IS DRIVEN BY `data-hover`, which Chakra's `_hover` honours — a synthetic pointer event sets no CSS `:hover`.
-export const ARowLightsUp: Story = {
-  name: "Lights up",
+// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
+// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
+// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+export const NoRowLightsUp: Story = {
+  name: "Does not light up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     const row = canvas.getByTestId("restock-row-501");
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[cells.length - 1]!).backgroundColor).toBe(getComputedStyle(cells[0]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 
@@ -75,12 +82,16 @@ export const TheRowSaysWhoAndWhen: Story = {
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
 
-    // The first column is the ticks' — its head is the box that ticks the page (the-list-prints-the-ticked-restocks).
-    await expect(heads).toEqual(["", "Restock", "From", "Products", "Shipment", "Status", "Created", "Arrived", "Actions"]);
+    // The first column is the ticks' — its head is the box that ticks the page (the-list-prints-the-ticked-restocks). The
+    // restock's tags after its status (#87).
+    await expect(heads).toEqual(["", "Restock", "From", "Products", "Shipment", "Status", "Tags", "Created", "Arrived", "Actions"]);
     await expect(canvas.getByTestId("restock-open-501")).toHaveTextContent(/^#501$/);
     await expect(canvas.getByTestId("restock-from-501")).toHaveTextContent("Toko Melati");
     await waitFor(() => expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent(/^by /));
-    await expect(canvas.getByTestId("restock-created-501")).toHaveTextContent(/^\d{1,2} \w{3} \d{2}:\d{2}$/);
+    // The table cell's short date — the year only past 6 months (a-table-date-is-short-and-every-time-is-wib, #397).
+    // 501 was created two days before the fixtures LOADED (restockFixtures' `daysAgo`, dated before any beforeEach, so a
+    // held clock cannot reach it): under the old line it carried its year on 1–2 Jan (#393), so the year stays allowed.
+    await expect(canvas.getByTestId("restock-created-501")).toHaveTextContent(/^\d{1,2} \w{3}( \d{4})? \d{2}:\d{2}$/);
     await expect(canvas.getByTestId("restock-arrived-501")).toHaveTextContent("—");
     await expect(canvas.getByTestId("restock-arrived-502")).toHaveTextContent(/\d{2}:\d{2}/);
     await waitFor(() => expect(canvas.getByTestId("restock-arrived-502-by")).toHaveTextContent("by Budi Santoso"));
@@ -168,5 +179,70 @@ export const MobileArrivedByRootFromOutside: Story = {
     await expect(arrived).toHaveTextContent("Arrived");
     await expect(arrived).not.toHaveTextContent("Fajar");
     await expect(within(canvas.getByTestId("restock-inbound-table")).queryAllByTestId("root-team-badge")).toHaveLength(0);
+  },
+};
+
+// THE FIRST ROWS ARRIVE NAMED (#133) — the list reads no people of its own any more (the page names them in one read with
+// its person filter's), and its first rows wait for that read: never a beat of "User #61" before the name.
+export const TheFirstRowsArriveNamed: Story = {
+  name: "First rows arrive named",
+  // The people answer late — a row drawn before them would say "User #61" for that long.
+  beforeEach: () => {
+    const named = userClient.userByIDs.bind(userClient);
+    const spy = spyOn(userClient, "userByIDs").mockImplementation((async (...args: Parameters<typeof named>) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      return named(...args);
+    }) as typeof named);
+
+    return () => spy.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    // As the row is drawn — no wait.
+    await expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent("by Ani Rahayu");
+    await expect(canvas.getByTestId("restock-arrived-502-by")).toHaveTextContent("by Budi Santoso");
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: 502 was
+// raised last week, inside the line; 501 in June, past it — so over every date (`?range=all`), past the queue's 7 days.
+// restockFixtures dates its rows when its module LOADS, before any held clock — so the two are set here, absolute.
+const RAISED_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const RAISED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+const AllDates = routedPage([{ path: "/inventories/restock", element: <RestockWarehousePage /> }], "/inventories/restock?range=all");
+
+/** Raised in June reads `14 Jun 2026`, its full moment on hover; raised last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldRestockGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  render: () => <AllDates />,
+  beforeEach: () => {
+    const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+    const raised = [restockFixture(501n), restockFixture(502n)];
+    const was = raised.map((r) => r.createdAtUnix);
+    raised[0]!.createdAtUnix = RAISED_OLD;
+    raised[1]!.createdAtUnix = RAISED_LAST_WEEK;
+    resetRestockStub();
+
+    return () => {
+      raised.forEach((r, i) => (r.createdAtUnix = was[i]!));
+      resetRestockStub();
+      restoreClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("restock-created-501-when");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(RAISED_OLD));
+    await expect(formatUnixDateTime(RAISED_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("restock-created-502-when");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

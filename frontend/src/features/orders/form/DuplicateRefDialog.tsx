@@ -9,7 +9,7 @@ import { formatUnixDate } from "../../../lib/datetime";
 import { type DuplicateFinding, warns } from "./duplicateRef";
 
 export const description =
-  "The order form's duplicate marketplace-ref warning: names each live order (and draft) already on this shop + ref, as links that open in a new tab, with Create Anyway and Go Back. A draft is a link only when it is the caller's own (`selfUserId`); a colleague's is named without one, since only its author can open it. A warning, never a refusal. With `retry` it is Try Again's warning after a Create that got no answer: it always opens — naming the order, or saying the last Create may still be finishing (Send Again).";
+  "The order form's duplicate marketplace-ref warning: names each live order (and draft) already on this shop + ref, as links that open in a new tab, with Create Anyway and Go Back. A draft is a link only when it is the caller's own (`selfUserId`); a colleague's is named without one, since only its author can open it; from the root team the link carries the picked selling team (`&team=`). A warning, never a refusal. With `retry` it is Try Again's warning after a Create that got no answer: it always opens — naming the order, or saying the last Create may still be finishing (Send Again).";
 
 // THE SHOP + REF IS ALREADY RECORDED (a-duplicate-ref-is-warned-not-refused, the-duplicate-warning-reads-drafts-too).
 //
@@ -30,6 +30,16 @@ export const description =
 // Create may still be finishing, and the warning can only see what has committed — with a link to the orders list and
 // Send Again. Closing it any other way than Go Back (`onDismiss`: the X, Escape, the backdrop) leaves the form locked
 // on what was sent; Go Back is the one answer that gives the form back.
+//
+// ⚠ FROM THE ROOT TEAM A DRAFT LINK CARRIES THE PICKED TEAM (`pickedTeamId`, root-manages-every-teams-orders-from-the-root-team,
+// backlog #186): the root team's New Order asks the selling team first and keeps it as `?team=`, so a draft link without
+// it opened the picker again in the new tab. Inside a team the link is as it was.
+
+/** Where one of the caller's drafts opens: the order form seeded from it — with the picked team from the root team. */
+export function draftHref(draftId: bigint, pickedTeamId?: bigint): string {
+  return pickedTeamId === undefined ? `/orders/new?draft=${draftId}` : `/orders/new?draft=${draftId}&team=${pickedTeamId}`;
+}
+
 export function DuplicateRefDialog({
   finding,
   onCreateAnyway,
@@ -38,6 +48,7 @@ export function DuplicateRefDialog({
   placing,
   retry = false,
   selfUserId,
+  pickedTeamId,
 }: {
   /** null = closed. The page holds it, because the page ran the check. */
   finding: DuplicateFinding | null;
@@ -50,6 +61,8 @@ export function DuplicateRefDialog({
   retry?: boolean;
   /** The signed-in person — their own drafts are links; anyone else's is named as a colleague's, with no link. */
   selfUserId?: bigint;
+  /** The selling team picked on the root team's New Order — a draft link carries it; undefined inside a team. */
+  pickedTeamId?: bigint;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -154,7 +167,7 @@ export function DuplicateRefDialog({
                         {selfUserId !== undefined && draft.authorUserId === selfUserId ? (
                           <Link asChild colorPalette="brand" fontSize="sm" fontWeight="bold">
                             <RouterLink
-                              to={`/orders/new?draft=${draft.id}`}
+                              to={draftHref(draft.id, pickedTeamId)}
                               target="_blank"
                               rel="noopener"
                               data-testid={`duplicate-ref-draft-link-${draft.id}`}

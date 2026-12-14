@@ -4,6 +4,9 @@ package warehouse.inventory.v1;
 
 import "buf/validate/validate.proto";
 import "warehouse/common/v1/page.proto";
+import "warehouse/inventory/v1/received_count.proto";
+import "warehouse/inventory/v1/restock_resolution.proto";
+import "warehouse/inventory/v1/restock_tag.proto";
 import "warehouse/common/v1/list.proto";
 import "warehouse/role_base/v1/role.proto";
 
@@ -21,8 +24,18 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inv
 // and the screen rounds it for display. Amounts are compared at 4 digits, never with ==.
 service RestockRequestService {
   // The selling team raises a restock — the restock and its lines in one transaction, then Restock Created
-  // (a-created-restock-tells-the-financial-account).
+  // (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
+  // cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
   rpc RestockRequestCreate(RestockRequestCreateRequest) returns (RestockRequestCreateResponse);
+  // A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
+  // 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
+  // the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
+  // save goes through; this team's own restocks are Create's refusal and the list's search, not this.
+  rpc RestockReceiptHeldByOtherTeam(RestockReceiptHeldByOtherTeamRequest) returns (RestockReceiptHeldByOtherTeamResponse) {
+    // A READ — it writes no row, moves no file and announces nothing (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
   rpc RestockRequestList(RestockRequestListRequest) returns (RestockRequestListResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
@@ -42,7 +55,8 @@ service RestockRequestService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // The selling team edits — everything while ongoing, only the lines while arrived
-  // (the-lines-stay-editable-until-accepted).
+  // (the-lines-stay-editable-until-accepted). An ongoing edit to a resi or an Order ID another restock of the team holds
+  // is ALREADY_EXISTS with RestockReferenceInUse, as for Create.
   rpc RestockRequestUpdate(RestockRequestUpdateRequest) returns (RestockRequestUpdateResponse);
   // The warehouse signs for the box: ongoing or lost → arrived (a-late-lost-box-is-signed-for-as-arrived).
   rpc RestockRequestArrive(RestockRequestArriveRequest) returns (RestockRequestArriveResponse);
@@ -65,6 +79,35 @@ service RestockRequestService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // THE COD THE WAREHOUSE PAID (the-warehouse-sees-the-cod-it-paid): the courier's charge it handed over at the door
+  // (`warehouse_additional_cost`) on the restocks it accepted in a window, summed, and how many carried one.
+  rpc RestockCodPaidStat(RestockCodPaidStatRequest) returns (RestockCodPaidStatResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // THE SELLING RESTOCK LIST'S STATISTICS (the-restock-statistics-count-transactions-under-the-tabs): the team's restocks
+  // under the list's own filter, counted per status and in all, with what was ordered and paid — and the value per
+  // paying account for Rincian. Read only while the statistics are open (the-statistics-are-shut-and-read-when-opened).
+  rpc RestockSellingStat(RestockSellingStatRequest) returns (RestockSellingStatResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // THE SELLING RESTOCK LIST AS A FILE (the-restock-list-exports-and-filters-by-courier, on
+  // one-export-is-the-list-as-a-file and a-report-export-is-the-whole-view-as-a-file): exactly the restocks the list holds
+  // with this filter — the list's one predicate, the status tab and the courier included — every page of them, in the
+  // list's order and the screen's columns, as .xlsx. A server stream: every step a message with the progress, the
+  // expiring link to the stored file on the last. NOT a read — it stores a file — so the admin team's monitor and an
+  // agent's credential are refused (monitoring-keeps-what-only-reads).
+  rpc RestockRequestExport(RestockRequestExportRequest) returns (stream RestockRequestExportResponse);
+  // SEVERAL RESTOCKS IN ONE READ, for Cetak Label (the-labels-mark-their-one-by-one-read): each restock with its lines,
+  // and an accepted one's labels, by id — the guideline's ByIds shape, one call for every restock on the print.
+  rpc RestockRequestByIds(RestockRequestByIdsRequest) returns (RestockRequestByIdsResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // The restock's own warehouse opens its label photo (`receipt_file`) to match the box at its door
   // (the-restocks-warehouse-opens-its-label-photo): checked here, signed by document_service in-process, no share.
   rpc RestockReceiptPhoto(RestockReceiptPhotoRequest) returns (RestockReceiptPhotoResponse) {
@@ -72,6 +115,72 @@ service RestockRequestService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // THE PHOTOS TAKEN AT THE DOOR, for both detail pages (the-detail-pages-show-the-broken-photo,
+  // the-detail-pages-show-the-slip-and-the-broken-rack): the courier's slip and each line's broken units, as the receiving
+  // warehouse kept them at Terima — for the restock's selling team and its warehouse, checked here, signed by
+  // document_service in-process (the label photo's door), no share.
+  rpc RestockDoorPhotos(RestockDoorPhotosRequest) returns (RestockDoorPhotosResponse) {
+    // A READ — it writes no row and moves no file; it signs links (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // KOREKSI JUMLAH TERIMA — the receiving warehouse corrects an ACCEPTED restock's received count
+  // (the-warehouse-corrects-a-wrong-stock-in-alone), under the restock row's lock; see received_count.proto.
+  rpc RestockReceivedCountCorrect(RestockReceivedCountCorrectRequest) returns (RestockReceivedCountCorrectResponse);
+  // `RestockRequestNoteSet` (the selling team's one note) and `RestockRequestWarehouseNoteSet` (the receiving
+  // warehouse's one note) are DELETED (a-restocks-notes-are-a-timeline-added-to-never-edited, backlog #218): a restock's
+  // notes are the timeline below, added to and never edited. Their NAMES are reserved — never add an rpc by either name;
+  // their requests and responses further down keep only `reserved` lines.
+
+  // A RESTOCK'S NOTES ARE A TIMELINE, ADDED TO AND NEVER EDITED (a-restocks-notes-are-a-timeline-added-to-never-edited):
+  // either of the restock's two teams adds ONE note — its side from which of the two the call is scoped to — in every
+  // status. Writes no trail row: the timeline is its own history.
+  rpc RestockRequestNoteAdd(RestockRequestNoteAddRequest) returns (RestockRequestNoteAddResponse);
+  // The restock's notes, the last added on top, a page at a time — read by whoever reads the restock (Detail's policy).
+  rpc RestockRequestNoteList(RestockRequestNoteListRequest) returns (RestockRequestNoteListResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // RESTOCK TAGS (backlog #87; messages in restock_tag.proto) — one app-wide list, unique names, a SYSTEM tag the
+  // admins' and the app's, a CUSTOM tag anyone's who may tag (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
+  // The app-wide list, for the Tag filter and the add box.
+  rpc RestockTagList(RestockTagListRequest) returns (RestockTagListResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The admins' Kelola tag list — the same tags, each with how many restocks carry it.
+  rpc RestockTagManageList(RestockTagManageListRequest) returns (RestockTagManageListResponse) {
+    // A READ — it writes nothing.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A custom tag; a name already on the list answers that tag, never a twin.
+  rpc RestockTagCreate(RestockTagCreateRequest) returns (RestockTagCreateResponse);
+  // A system tag, by an admin; the same one-name-one-tag answer.
+  rpc RestockTagSystemCreate(RestockTagSystemCreateRequest) returns (RestockTagSystemCreateResponse);
+  // Rename, the admins' alone; never the app's own tags.
+  rpc RestockTagRename(RestockTagRenameRequest) returns (RestockTagRenameResponse);
+  // Delete, the admins' alone — off every restock too; never the app's own tags.
+  rpc RestockTagDelete(RestockTagDeleteRequest) returns (RestockTagDeleteResponse);
+  // A custom tag on / off a restock — either side, every role but a monitor, every status.
+  rpc RestockRequestTagAdd(RestockRequestTagAddRequest) returns (RestockRequestTagAddResponse);
+  rpc RestockRequestTagRemove(RestockRequestTagRemoveRequest) returns (RestockRequestTagRemoveResponse);
+  // An admin's system tag on / off a restock — never the app's own.
+  rpc RestockRequestSystemTagAdd(RestockRequestSystemTagAddRequest) returns (RestockRequestSystemTagAddResponse);
+  rpc RestockRequestSystemTagRemove(RestockRequestSystemTagRemoveRequest) returns (RestockRequestSystemTagRemoveResponse);
+
+  // RESTOCK RESOLUTIONS (backlog #101; messages in restock_resolution.proto) — the selling team settles a problem restock
+  // (Diterima carrying a problem tag) or a lost one (Hilang) by resolution rows (a-restock-problem-is-settled-by-
+  // resolution-rows). One row per call, under the restock row's lock: a REFUND (amount + account, posted to the account
+  // after commit by RestockRefunded), a RETURN (links an existing outbound reship of this restock — a new one is made with
+  // its row by CustomShipmentCreate's `resolution`), a RESHIPPING (creates its inbound parcel in the same transaction).
+  // Also on a SETTLED restock, which stays settled; never a RETURN on a Hilang one.
+  rpc RestockResolutionCreate(RestockResolutionCreateRequest) returns (RestockResolutionCreateResponse);
+  // *Tandai Selesai* — the settled mark on the restock, its problem tags (*Barang kurang* / *Barang rusak*) off, in one
+  // transaction under the restock row's lock. A settled restock is refused (already settled).
+  rpc RestockRequestSettle(RestockRequestSettleRequest) returns (RestockRequestSettleResponse);
 }
 
 // Where a restock is. APPEND ONLY, like every enum here — the values were renamed in place
@@ -125,6 +234,10 @@ message RestockProblemItem {
   // The WAREHOUSE's note on this row — "box crushed". Optional (a-broken-reason-is-optional); its one writer is the
   // warehouse (three-notes-one-writer-each).
   string note = 5 [(buf.validate.field).string.max_len = 200];
+  // THE BROKEN UNITS' PHOTO (a-broken-product-carries-a-photo) — a BROKEN row only, one per line, optional: the document
+  // id of the receiving warehouse's upload at Terima, "" = none. A missing row never carries one. Opened through
+  // RestockDoorPhotos, never by this id (the-detail-pages-show-the-broken-photo).
+  string photo_file = 6 [(buf.validate.field).string.max_len = 500];
 }
 
 // RestockPlacement — how many of a line's good units went to ONE placement. Every unit in stock is on a placement
@@ -176,6 +289,18 @@ message RestockRequestItem {
   // Renamed in place from `damaged`. Broken rows are typed at accept; missing rows are worked out.
   repeated RestockProblemItem problems = 10;
 
+  // KOREKSI JUMLAH TERIMA (received_count.proto). DETAIL ONLY. `received_count` above is the corrected count; this is
+  // the accept's, set once the line was corrected (*18 · dikoreksi dari 20*).
+  optional int64 corrected_from = 16;
+  // Units the corrections took out of the line's batch, net — the *Kurang (koreksi)* part of missing; negative when
+  // more went back in. 0 = never corrected.
+  int64 missing_by_correction = 17;
+  // What those units are worth at the batch price — the selling team's *senilai … ditanggung tim penjual*. Set for the
+  // OWNING team only (a-warehouse-sees-no-seller-money).
+  optional double missing_by_correction_total = 18;
+  // The correction form's facts for this line — set for the RECEIVING warehouse on an accepted restock only.
+  ReceivedCountLineFacts correction_facts = 19;
+
   // Who sold it, and from which store — both optional; a stall has a supplier and no store
   // (a-line-may-name-a-supplier-without-a-channel). Any team's supplier, picked from the Connect Supplier Channel
   // popup (a-line-connects-to-any-teams-supplier-from-a-popup). A store, when given, must be that supplier's.
@@ -205,6 +330,102 @@ message RestockLog {
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `restock_logs.is_override`.
   bool is_override = 7;
+  // WHAT AN EDIT CHANGED, field by field, before and after (edits-are-in-the-same-trail) — *Kaos 10 → 12, extra stock*.
+  // Set on an edit's row only (from = to), in the order the edit wrote them: the restock's own fields first, then the
+  // lines. EMPTY on a status row, on an edit that changed nothing, and on every edit written before the changes were
+  // kept (its `description` is the bare "edited"): nothing is made up for those. From `restock_log_changes` (00049).
+  // A RESOLUTION or REOPENED row (`kind`) carries its own facts here too (RESOLUTION, PARCEL, PARCEL_SHORT,
+  // PARCEL_BROKEN).
+  repeated RestockLogChange changes = 8;
+  // WHAT THE ROW RECORDS when it is not a status change, the create or an edit (backlog #101 — the owner's 🔄 on
+  // a-restock-problem-is-settled-by-resolution-rows: the Riwayat gets REAL entries, one per resolution, per settle and per
+  // reopen, written when each happens and never rewritten, so settled → reopened → settled reads all three). Such a row
+  // keeps the status (from = to), as an edit's does; this is what tells it from one. UNSPECIFIED on every other row — read
+  // from its statuses as before. From `restock_logs.description` (the row's stored word).
+  RestockLogKind kind = 9;
+}
+
+// The trail rows a restock's settlement writes (backlog #101), each in the transaction of what it records.
+enum RestockLogKind {
+  // A status change, the create or an edit — what the statuses say.
+  RESTOCK_LOG_KIND_UNSPECIFIED = 0;
+  // A resolution recorded (RestockResolutionCreate, or CustomShipmentCreate's `resolution`) — its actor is who recorded
+  // it; one change, RESOLUTION, names the row (`restock_resolutions.id`), which the detail's `resolutions` carries.
+  RESTOCK_LOG_KIND_RESOLUTION = 1;
+  // *Tandai Selesai* (RestockRequestSettle) — who marked it settled, and when. No change under it.
+  RESTOCK_LOG_KIND_SETTLED = 2;
+  // A settled restock reopened by its inbound parcel's Terima with short or broken units (CustomShipmentReceive) — its
+  // actor is the warehouse member who counted; its changes name the parcel (PARCEL) and, per product, what was short
+  // (PARCEL_SHORT) and broken (PARCEL_BROKEN).
+  RESTOCK_LOG_KIND_REOPENED = 3;
+}
+
+// What one field of a restock read before an edit and after it. APPEND ONLY.
+enum RestockLogChangeField {
+  RESTOCK_LOG_CHANGE_FIELD_UNSPECIFIED = 0;
+
+  // The restock's own fields — changeable only while ongoing (a-restock-is-edited-only-while-ongoing).
+  // The receiving warehouse, a team id.
+  RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE = 1;
+  // The courier's tracking number, the resi.
+  RESTOCK_LOG_CHANGE_FIELD_RECEIPT = 2;
+  // The label photo, a document id — the screen says it was added, replaced or removed, never the id.
+  RESTOCK_LOG_CHANGE_FIELD_RECEIPT_FILE = 3;
+  // The courier, a shipment channel id.
+  RESTOCK_LOG_CHANGE_FIELD_SHIPMENT = 4;
+  // The store's Order ID.
+  RESTOCK_LOG_CHANGE_FIELD_INVOICE_REF = 5;
+  // The paying account, a financial account id.
+  RESTOCK_LOG_CHANGE_FIELD_FINANCE_ACCOUNT = 6;
+  // The shipping the selling team paid, an amount.
+  RESTOCK_LOG_CHANGE_FIELD_SHIPMENT_COST = 7;
+  // The selling team's note on the restock — written by an edit or the old note set until the notes became a timeline
+  // (backlog #218); nothing writes it now, and the trail rows that carry it still read.
+  RESTOCK_LOG_CHANGE_FIELD_NOTE = 8;
+
+  // A line — `product_id` and `product_name` say which.
+  // Added by the edit: `after` is its count; its total, note, supplier and store, when given, follow as their own
+  // changes with no `before` (a-line-added-after-arrival-names-its-supplier).
+  RESTOCK_LOG_CHANGE_FIELD_LINE_ADDED = 9;
+  // Removed by the edit (ongoing only): `before` is its count.
+  RESTOCK_LOG_CHANGE_FIELD_LINE_REMOVED = 10;
+  // How many were ordered.
+  RESTOCK_LOG_CHANGE_FIELD_LINE_COUNT = 11;
+  // The line's total, an amount.
+  RESTOCK_LOG_CHANGE_FIELD_LINE_TOTAL = 12;
+  // The selling team's note on the line — *extra stock*.
+  RESTOCK_LOG_CHANGE_FIELD_LINE_NOTE = 13;
+  // The line's supplier, a supplier id.
+  RESTOCK_LOG_CHANGE_FIELD_LINE_SUPPLIER = 14;
+  // The line's store, a supplier channel id.
+  RESTOCK_LOG_CHANGE_FIELD_LINE_STORE = 15;
+
+  // The RECEIVING WAREHOUSE's own note on the restock (the-warehouse-writes-its-own-note) — a field of the restock
+  // itself, written by the deleted RestockRequestWarehouseNoteSet alone (backlog #218); the trail rows it wrote still read.
+  RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE_NOTE = 16;
+
+  // A RESOLUTION row's (RestockLogKind): `after` = the resolution's id (`restock_resolutions.id`); no product.
+  RESTOCK_LOG_CHANGE_FIELD_RESOLUTION = 17;
+  // A REOPENED row's: `after` = the inbound parcel whose Terima reopened it (`custom_shipments.id`); no product.
+  RESTOCK_LOG_CHANGE_FIELD_PARCEL = 18;
+  // A REOPENED row's, per product the parcel came short of: `after` = the units short (sent − received).
+  RESTOCK_LOG_CHANGE_FIELD_PARCEL_SHORT = 19;
+  // A REOPENED row's, per product with broken units in the parcel: `after` = the units broken.
+  RESTOCK_LOG_CHANGE_FIELD_PARCEL_BROKEN = 20;
+}
+
+// ONE THING AN EDIT CHANGED (edits-are-in-the-same-trail). The values are TEXT as stored: a count or an amount in
+// decimal, an id in decimal, words verbatim; "" is none — no before for an added line or a newly named supplier, no
+// after for a removed line or a cleared note. Ids are named at read time by the screen, like the row's person.
+message RestockLogChange {
+  RestockLogChangeField field = 1;
+  // The line it is about; 0 for a field of the restock itself.
+  uint64 product_id = 2;
+  // The line's name as the restock carried it at the edit — its own snapshot, so a line removed since still reads.
+  // "" for a field of the restock itself.
+  string product_name = 3;
+  string before = 4;
+  string after = 5;
 }
 
 message RestockRequest {
@@ -229,7 +450,8 @@ message RestockRequest {
   // The store's invoice or order number; one per restock (a-restock-has-one-invoice). Renamed in place from
   // `order_ref`.
   string invoice_ref_id = 15;
-  // The operational account that paid (a-restock-names-its-paying-account).
+  // The account that paid — one of the team's active accounts (a-restock-names-its-paying-account,
+  // any-active-account-pays).
   uint64 finance_account_id = 27;
   // History only — see RestockPaymentType.
   RestockPaymentType payment_type = 17;
@@ -242,12 +464,18 @@ message RestockRequest {
 
   // The courier's charge at the door — paid by the warehouse on the spot, compensated by the selling team
   // (the-warehouse-cost-is-the-couriers-charge-at-the-door). One per restock, with its note
-  // (the-courier-is-paid-once-per-restock). Entered at accept; 0 until then.
+  // (the-courier-is-paid-once-per-restock). Noted at Tandai Tiba or entered at Terima, FINAL at Terima — whose figure
+  // replaces Tiba's (the-courier-charge-is-noted-at-tiba-and-final-at-terima); 0 until one of them sets it.
   double warehouse_additional_cost = 38;
   string warehouse_additional_cost_note = 39;
+  // THE COURIER'S SLIP (the-courier-slip-has-an-optional-photo) — a photo of it, optional, kept with the charge at Tiba or
+  // Terima: the document id of the receiving warehouse's upload, "" = none (always "" while there is no charge). Opened through
+  // RestockDoorPhotos, never by this id (the-detail-pages-show-the-slip-and-the-broken-rack).
+  string warehouse_additional_cost_file = 47;
 
-  // The SELLING team's note on the restock as a whole (three-notes-one-writer-each).
-  string note = 18;
+  // A restock's notes are NOT fields of it any more: they are its timeline, `RestockRequestNoteList`
+  // (a-restocks-notes-are-a-timeline-added-to-never-edited). The old one-per-writer notes — `note` and
+  // `warehouse_note`, each with its writer, override mark and time — are reserved below (backlog #218).
 
   // The inventory transaction the accept made; 0 until accepted.
   uint64 transaction_id = 32;
@@ -278,10 +506,36 @@ message RestockRequest {
   // The trail, oldest first. DETAIL ONLY — List leaves it empty.
   repeated RestockLog logs = 37;
 
+  // KOREKSI JUMLAH TERIMA — every line's correction, oldest first, beside the trail: its own kind, never a status row
+  // (a correction must not read as the selling team's edit). DETAIL ONLY.
+  repeated ReceivedCountCorrection count_corrections = 43;
+
+  // ITS TAGS (backlog #87, restock_tag.proto) — one set, the same on both sides' lists and details
+  // (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps): the system's first, then by name. On List, Detail
+  // and every write that answers the restock; `restock_count` is 0 here.
+  repeated RestockTag tags = 52;
+
+  // RESOLUTIONS (backlog #101, restock_resolution.proto) — its resolution rows, oldest first: DETAIL ONLY (List leaves
+  // it empty and sends the count). A warehouse reader gets them without a refund's amount or account
+  // (a-warehouse-sees-no-seller-money).
+  repeated RestockResolution resolutions = 53;
+  // How many resolution rows it has — List and Detail.
+  uint32 resolution_count = 54;
+  // THE SETTLED MARK (*Tandai Selesai*) — 0 = not settled. Lifted again (0) when an inbound parcel's Terima finds short
+  // or broken units (a-restock-problem-is-settled-by-resolution-rows, 🔄 A: a late shortfall reopens it). List and
+  // Detail.
+  int64 settled_at_unix = 55;
+  uint64 settled_by_user_id = 56;
+  bool settled_by_is_override = 57;
+
   // Removed in the rewrite.
   reserved 4, 5, 6, 7, 8, 12, 14, 19, 25, 26;
   reserved "product_id", "sku", "name", "quantity", "shipping_code", "order_id", "supplier_id", "cod_shipping_fee",
     "events", "cost_lines";
+  // The old one-per-writer notes, removed when the notes became a timeline (backlog #218).
+  reserved 18, 44, 45, 46, 48, 49, 50, 51;
+  reserved "note", "note_by_user_id", "note_at_unix", "note_by_is_override", "warehouse_note",
+    "warehouse_note_by_user_id", "warehouse_note_at_unix", "warehouse_note_by_is_override";
 }
 
 message RestockRequestCreateRequest {
@@ -316,6 +570,8 @@ message RestockRequestCreateRequest {
     gte: 0
     finite: true
   }];
+  // The raise's note: a non-empty one (trimmed) is the restock's FIRST timeline note — the selling team's, by the raiser,
+  // at the raise (a-restocks-notes-are-a-timeline-added-to-never-edited). Blank adds none.
   string note = 15 [(buf.validate.field).string.max_len = 1000];
 
   reserved 3, 4, 5, 6, 7, 9, 11, 14;
@@ -324,6 +580,58 @@ message RestockRequestCreateRequest {
 
 message RestockRequestCreateResponse {
   RestockRequest request = 1;
+}
+
+// Which of a restock's two references a refusal names (a-reference-in-use-stops-the-restock-form). APPEND ONLY.
+enum RestockReference {
+  RESTOCK_REFERENCE_UNSPECIFIED = 0;
+  // The courier's tracking number — `receipt`, the resi.
+  RESTOCK_REFERENCE_RECEIPT = 1;
+  // The store's Order ID — `invoice_ref_id`.
+  RESTOCK_REFERENCE_INVOICE_REF = 2;
+}
+
+// One reference of the refused save, and the restock that already holds it.
+message RestockReferenceHeld {
+  RestockReference reference = 1;
+  // The other restock of the same team holding it — never a cancelled one — and its status.
+  uint64 holder_id = 2;
+  RestockRequestStatus holder_status = 3;
+}
+
+// RestockReferenceInUse rides on the ALREADY_EXISTS of a create or an ongoing edit refused because its resi or its Order
+// ID — each on its own, exact, letter case and the spaces around it aside — is on another restock of the same team that
+// is not cancelled (a-reference-in-use-stops-the-restock-form). The database's unique index refuses it, so two saves of
+// one value at the same second cannot both pass. One entry per reference held — never none.
+message RestockReferenceInUse {
+  repeated RestockReferenceHeld held = 1;
+}
+
+message RestockReceiptHeldByOtherTeamRequest {
+  // The SELLING team's form asks, as it raises or edits — the roles that raise a restock (RestockRequestCreate's).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  // The asking team: its own restocks are never the answer.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The resi as typed; compared letter case and the spaces around it aside. Empty (or only spaces) is held by nobody.
+  string receipt = 2 [(buf.validate.field).string.max_len = 100];
+}
+
+// Whether ANOTHER team's restock, not cancelled, holds the resi — and nothing else: no team, no restock, no status
+// leaves the server (a selling team cannot read another team's restocks).
+message RestockReceiptHeldByOtherTeamResponse {
+  bool held = 1;
 }
 
 message RestockRequestListRequest {
@@ -357,7 +665,8 @@ message RestockRequestListFilter {
   uint64 product_id = 2;
   // Only restocks going to THIS warehouse; 0 = every warehouse. Selling side only.
   uint64 warehouse_id = 3;
-  // The period, and WHICH date it is about. Both bounds 0 = every restock. A row without that date is excluded:
+  // The period, and WHICH date it is about — each field reads its own column (created_at, accepted_at,
+  // cancelled_at, arrived_at, lost_at). Both bounds 0 = every restock. A row without that date is excluded:
   // "arrived last week" cannot be true of a box that has not arrived.
   RestockDateField date_field = 4 [(buf.validate.field).enum.defined_only = true];
   int64 from_unix = 5;
@@ -370,6 +679,23 @@ message RestockRequestListFilter {
   // By person: who raised it, who accepted it. 0 = anybody; both set = AND.
   uint64 created_by_user_id = 9;
   uint64 accepted_by_user_id = 10;
+  // Only restocks THIS COURIER brought — the restock's `shipment_id`, a shipment channel id
+  // (the-restock-list-exports-and-filters-by-courier). 0 = any courier; a restock that names none (0) is read only
+  // then — no pick asks for "no courier".
+  uint64 shipment_id = 11;
+  // Only restocks carrying ANY of these tags (the-restock-tags-prototype-is-accepted: several tags, any of them —
+  // *Barang kurang* + *Barang rusak* together is the problem list). Empty = any tag or none. Inside the list's one
+  // predicate, so its statistics and its export narrow alike.
+  repeated uint64 tag_ids = 12 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+  // By the settled mark (backlog #101): the seller's Hilang tab is status LOST + UNSETTLED — a settled lost restock
+  // leaves it and stays under Semua (the-restock-resolutions-prototype-is-accepted). UNSPECIFIED = either. Inside the
+  // list's one predicate, so its statistics and its export narrow alike.
+  RestockSettledFilter settled = 13 [(buf.validate.field).enum.defined_only = true];
 }
 
 // Which of a restock's dates a range filter is about. APPEND ONLY.
@@ -556,6 +882,235 @@ message RestockInboundStatResponse {
   RestockInboundPreview preview = 1;
 }
 
+// RestockCodPaidStatRequest — the warehouse list's *Ongkir COD dibayar* card (the-warehouse-sees-the-cod-it-paid). The
+// warehouse's OWN money only: what it handed the courier at the door, entered at accept
+// (the-warehouse-cost-is-the-couriers-charge-at-the-door). Never the restock's value, never the selling team's freight —
+// what the goods cost is the selling team's business. Warehouse side only, RestockInboundStat's roles: the card sits in
+// the same strip, read by whoever reads the queue.
+message RestockCodPaidStatRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The warehouse — the scope. Only restocks going TO it count.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The window, on WHEN THE RESTOCK WAS ACCEPTED, unix seconds, both ends inclusive — as the list's accepted-date filter
+  // reads its bounds. The screen asks for this Jakarta month: 00:00 WIB of the 1st through 23:59:59 WIB today.
+  int64 from_unix = 2 [(buf.validate.field).int64.gt = 0];
+  int64 to_unix = 3 [(buf.validate.field).int64.gt = 0];
+
+  option (buf.validate.message).cel = {
+    id: "restock_cod_paid_stat.window"
+    message: "to_unix must not be before from_unix"
+    expression: "this.to_unix >= this.from_unix"
+  };
+}
+
+// The COD the warehouse paid in the window: the restocks it accepted that carried a courier's charge (above 0), and the
+// charges summed. A restock with no charge is not counted — the card's line says how many it PAID on.
+message RestockCodPaidStatResponse {
+  int64 restock_count = 1;
+  // Rupiah, double (money-is-double-in-the-api-too).
+  double amount = 2;
+}
+
+// ── The selling restock list's statistics (the-restock-statistics-count-transactions-under-the-tabs) ───────────────────
+
+// RestockSellingStatRequest — the cards under the selling team's restock tabs and Rincian's value per paying account.
+//
+// THE SAME SET AS THE LIST: the list's own filter, read through the list's one predicate, so a card and the rows under it
+// cannot disagree about which restocks a filter means. Its `status` is IGNORED — the census answers every status at once
+// and the tab picks the pile.
+//
+// THE SELLING SIDE ONLY: the restocks this team RAISED (`team_id` = the scoped team), never the list's other side, the
+// restocks coming to it as a warehouse. No warehouse role — a warehouse sees no restock money
+// (the-warehouse-sees-the-cod-it-paid); the selling roles that read the list, Root and the Administrator.
+message RestockSellingStatRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The list's filter — every field but `status`, which is ignored.
+  RestockRequestListFilter filter = 2;
+}
+
+// One pile — a status, or every status (the total). A live census over the filter's restocks, not a window of its own.
+message RestockSellingPile {
+  // UNSPECIFIED on the total.
+  RestockRequestStatus status = 1;
+  // Restocks — transactions, not lines.
+  int64 restock_count = 2;
+  // *Jumlah barang*: the pieces ORDERED on their lines, on every status, an accepted one included
+  // (jumlah-barang-counts-the-pieces-ordered) — the rows' *N pcs* summed.
+  int64 unit_count = 3;
+  // *Jumlah SKU*: DIFFERENT products across the pile's lines, not lines. The total's is counted over every status at
+  // once — a product on an ongoing and an accepted restock is one product, never the larger of the piles'.
+  int64 product_count = 4;
+  // *Nilai barang*: Σ `subtotal`, the lines' totals. Rupiah, double (money-is-double-in-the-api-too).
+  double goods_value = 5;
+  // Σ `shipment_cost` — the freight the selling team paid, inside `value`.
+  double shipment_cost = 6;
+  // *Ongkir COD*: Σ `warehouse_additional_cost` — what the warehouse paid the courier at the door
+  // (the-warehouse-cost-is-the-couriers-charge-at-the-door). OUTSIDE `value` (the-couriers-charge-stays-out-of-total).
+  double courier_charge = 7;
+  // *Nilai transaksi*: Σ `total` = goods + shipping — what the paying accounts were charged.
+  double value = 8;
+}
+
+// One status's restocks paid from one account (a-restock-names-its-paying-account) — Rincian's row. The account is the
+// restock's CURRENT one: an edit may move it, and the row reads what the restock says now.
+message RestockSellingAccount {
+  RestockRequestStatus status = 1;
+  // A financial_account_service id. 0 = a restock raised before naming its account was required — kept as a row of its
+  // own, so a status's rows add up to its card.
+  uint64 finance_account_id = 2;
+  int64 restock_count = 3;
+  // Σ `total` — goods + shipping, as the card's.
+  double value = 4;
+}
+
+message RestockSellingStatResponse {
+  // Every status at once.
+  RestockSellingPile total = 1;
+  // One entry per status that HAS restocks under the filter; a status with none is absent rather than a zero row (the
+  // OrderStat convention — the caller knows the enum and draws the gaps).
+  repeated RestockSellingPile by_status = 2;
+  // Per status × paying account; the rows of a status add up to its pile's `restock_count` and `value`.
+  repeated RestockSellingAccount by_account = 3;
+}
+
+// ── The selling restock list as a file (the-restock-list-exports-and-filters-by-courier) ─────────────────────────────
+
+// RestockRequestExportRequest — Ekspor on the selling restock list. Whoever may read that list may export it (the order
+// list's rule, OrderExportRequest): the selling roles, Root and the Administrator. No warehouse role — the file carries
+// what the restocks cost, and a warehouse sees no restock money (the-warehouse-sees-the-cod-it-paid).
+//
+// THE SAME SET AS THE LIST: the list's own filter through the list's one predicate, narrowed — as the statistics are —
+// to the restocks this team RAISED. A selling team is never a restock's warehouse, so for one that narrows nothing the
+// list shows.
+message RestockRequestExportRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The list's own filter — the status tab included.
+  RestockRequestListFilter filter = 2;
+}
+
+// One message of the stream (code-implementation-guideline.md): a log line, the progress, and — on the last message —
+// the file.
+message RestockRequestExportResponse {
+  // A sentence about the step.
+  string message = 1;
+  // Restocks written so far, of the total the filter holds.
+  int64 done = 2;
+  int64 total = 3;
+  // Set on the LAST message only: the file's expiring link, and its name.
+  string download_url = 4;
+  string filename = 5;
+}
+
+// ── Several restocks by id (the-labels-mark-their-one-by-one-read) ─────────────────────────────────────────────────
+
+// RestockRequestByIdsRequest — Cetak Label's one read for every restock on the print. Warehouse side only, as
+// RestockRequestLabels: the crew that shelved the goods prints them. Each slice keeps the scope of the one-restock read
+// it stands for — RESTOCK_REQUEST is Detail's (raised by the team, or going to it), LABELS is Labels' (going to it,
+// accepted). An id outside that scope, or unknown, is ABSENT from the answer: the id itself must not confirm it exists.
+message RestockRequestByIdsRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  RestockRequestByIdsFilter filter = 2 [(buf.validate.field).required = true];
+  // Empty defaults to the RESTOCK_REQUEST slice.
+  repeated RestockRequestByIdsDataType data_request = 3;
+}
+
+message RestockRequestByIdsFilter {
+  // At most 50 — a print holds at most fifty restocks (at-most-fifty-restocks-a-print), so the read is bounded by what
+  // its one screen can ask (HARD RULE 9's capped read).
+  repeated uint64 ids = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 50
+    unique: true
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+}
+
+enum RestockRequestByIdsDataType {
+  RESTOCK_REQUEST_BY_IDS_DATA_TYPE_UNSPECIFIED = 0;
+  // The restock as the LIST reads it — its lines, no trail, no problems.
+  RESTOCK_REQUEST_BY_IDS_DATA_TYPE_RESTOCK_REQUEST = 1;
+  // An ACCEPTED restock's printable labels, exactly as RestockRequestLabels answers them. A restock not accepted has
+  // none, so it carries no LABELS item — never an error for the whole read.
+  RESTOCK_REQUEST_BY_IDS_DATA_TYPE_LABELS = 2;
+}
+
+// One accepted restock's labels — RestockRequestLabelsResponse's figures, without the id the map is keyed by.
+message RestockLabelSet {
+  int64 received_at_unix = 1;
+  repeated RestockLabel labels = 2;
+  // Units broken or missing — they never became stock, so got no label.
+  int64 excluded_count = 3;
+}
+
+message RestockRequestByIdsResponseItem {
+  oneof d {
+    RestockRequest restock_request = 1;
+    RestockLabelSet labels = 2;
+  }
+}
+
+message RestockRequestByIdsResponseList {
+  repeated RestockRequestByIdsResponseItem items = 1;
+}
+
+message RestockRequestByIdsResponse {
+  // Keyed by restock id; an id outside the caller's scope, or unknown, is absent.
+  map<uint64, RestockRequestByIdsResponseList> items = 1;
+}
+
 message RestockRequestUpdateRequest {
   // The selling team edits its own restock. The warehouse does not edit what it is sent; it signs and counts.
   option (warehouse.role_base.v1.request_policy) = {
@@ -598,10 +1153,13 @@ message RestockRequestUpdateRequest {
     gte: 0
     finite: true
   }];
-  string note = 11 [(buf.validate.field).string.max_len = 1000];
 
   reserved 4, 7, 10, 12;
   reserved "shipping_code", "supplier_id", "payment_type";
+  // The restock's note, gone from the edit when the notes became a timeline: a note is ADDED (RestockRequestNoteAdd),
+  // never rewritten by an edit (a-restocks-notes-are-a-timeline-added-to-never-edited, backlog #218).
+  reserved 11;
+  reserved "note";
 }
 
 message RestockRequestUpdateResponse {
@@ -626,6 +1184,20 @@ message RestockRequestArriveRequest {
     (warehouse.role_base.v1.use_scope) = true
   ];
   uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
+
+  // THE COURIER'S CHARGE AT THE DOOR, NOTED AS THE BOX IS SIGNED FOR (the-courier-charge-is-noted-at-tiba-and-final-at-terima):
+  // optional, 0 = none — the same three fields as Terima's, under the same rules. Its note is optional
+  // (the-couriers-charge-note-is-optional), as Accept's is. Kept on the restock in the
+  // columns Terima writes, and shown; Terima opens with it and its figure is FINAL, replacing this one, never adding to it
+  // (the-courier-is-paid-once-per-restock). No money moves here: the selling team owes the warehouse only from Terima.
+  double warehouse_additional_cost = 3 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
+  string warehouse_additional_cost_note = 4 [(buf.validate.field).string.max_len = 200];
+  // A PHOTO OF THE COURIER'S SLIP, optional (the-courier-slip-has-an-optional-photo): the document id of this warehouse's
+  // upload (an order receipt, as at Terima), "" = none. Kept only beside a charge above 0 — with none it is dropped.
+  string warehouse_additional_cost_file = 5 [(buf.validate.field).string.max_len = 500];
 }
 
 message RestockRequestArriveResponse {
@@ -655,14 +1227,17 @@ message RestockRequestAcceptRequest {
   // One entry per line, EVERY line exactly once — accepting IS the count.
   repeated RestockRequestReceivedLine lines = 3 [(buf.validate.field).repeated.min_items = 1];
 
-  // The courier's charge at the door; 0 = none (the-courier-is-paid-once-per-restock). Its note is REQUIRED when it
-  // is above 0 — the handler checks, since a rule across two fields cannot be written here
-  // (an-incidental-line-must-say-what-it-was-for).
+  // The courier's charge at the door; 0 = none (the-courier-is-paid-once-per-restock). Its note is optional
+  // (the-couriers-charge-note-is-optional): a charge with no note is accepted.
   double warehouse_additional_cost = 6 [(buf.validate.field).double = {
     gte: 0
     finite: true
   }];
   string warehouse_additional_cost_note = 7 [(buf.validate.field).string.max_len = 200];
+  // A PHOTO OF THE COURIER'S SLIP, optional (the-courier-slip-has-an-optional-photo): the document id of this warehouse's
+  // upload (document_service, an order receipt — the restock's label photo's type), "" = none. Kept on the restock only
+  // beside a charge above 0 — with none there is no slip to keep, and it is dropped.
+  string warehouse_additional_cost_file = 8 [(buf.validate.field).string.max_len = 500];
 
   reserved 4, 5;
   reserved "cod_shipping_fee", "cost_lines";
@@ -685,6 +1260,17 @@ message RestockRequestReceivedLine {
 
   // Where the GOOD units went — received − broken, exactly. Empty when there are none.
   repeated RestockPlacement placements = 5;
+
+  // The expiry read off the box (the-warehouse-types-the-expiry-at-the-accept): a Jakarta day, YYYY-MM-DD — optional,
+  // empty = none, and a box mixing several printed dates takes the soonest. It goes on the batch this line mints
+  // (`batches.expired_at`, that day's Jakarta midnight); a line with no good units mints no batch, so its date is stored
+  // nowhere. A past day is allowed — the box says what it says (the-expiry-prototypes-are-accepted).
+  string expires_on = 11 [(buf.validate.field).string.pattern = "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"];
+
+  // A PHOTO OF THE BROKEN UNITS, optional, one per line (a-broken-product-carries-a-photo): the document id of this
+  // warehouse's upload (document_service, an order receipt — the restock's label photo's type), "" = none. Kept on the
+  // line's broken row; a line with no broken unit writes no such row, so its photo is stored nowhere.
+  string broken_photo_file = 12 [(buf.validate.field).string.max_len = 500];
 
   reserved 2, 3, 4, 6;
   reserved "received_quantity", "rack_id", "unplaced", "place", "damaged";
@@ -817,4 +1403,230 @@ message RestockReceiptPhotoRequest {
 message RestockReceiptPhotoResponse {
   string url = 1;
   int64 expires_at_unix = 2;
+}
+
+// THE PHOTOS TAKEN AT THE DOOR (the-detail-pages-show-the-broken-photo, the-detail-pages-show-the-slip-and-the-broken-rack)
+// — read back on BOTH detail pages, so either side of the restock: its selling team (`team_id` = the restock's team) or
+// its receiving warehouse (`team_id` = its `warehouse_id`) — RestockRequestDetail's two sides and roles, exactly. Any
+// other team reads NotFound, as an id that does not exist. Root and the Administrator name either side as team_id.
+//
+// The photos are the WAREHOUSE's uploads (it photographed them at Terima), so document_service is told the restock's
+// warehouse owns them — inventory's finding, never the browser's — and signs each from its own table; no share is
+// written. A photo whose file is gone is left out of the answer.
+message RestockDoorPhotosRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+// One line's broken units, photographed — the line is its product (a-product-appears-once-per-restock).
+message RestockBrokenPhoto {
+  uint64 product_id = 1;
+  string url = 2;
+}
+
+// Short-lived signed links, minted per call — never stored. Bounded by ONE restock: at most one slip and one photo per
+// line, so it is not paged (a restock's lines are not, either).
+message RestockDoorPhotosResponse {
+  // The courier's slip; "" when the restock keeps none.
+  string courier_slip_url = 1;
+  // Each line whose broken units were photographed, in product id order; the others are absent.
+  repeated RestockBrokenPhoto broken = 2;
+  // When the links stop opening (unix seconds); 0 when there are none.
+  int64 expires_at_unix = 3;
+}
+
+// RestockReceivedCountCorrectRequest — KOREKSI JUMLAH TERIMA on a restock. WHO (the-received-count-prototype-is-accepted):
+// the RECEIVING warehouse's Owner or Admin — `team_id`, scoped, the restock's warehouse — plus Root and the System
+// Administrator, stamped an override from outside (an-override-is-stamped-in-every-service). Never Staff, never the
+// selling team, never a monitor; another warehouse's restock is NotFound.
+//
+// Refused, nothing written: an empty or space-only reason (InvalidArgument); a line named twice or not on the restock, a
+// line with no change, a count below the line's broken units, or above what was ordered — a unit over the line is found
+// stock, Adjust › Found (accept-refuses-more-than-the-line-says) (InvalidArgument); a rack of another warehouse
+// (NotFound); and under the restock's row lock: a restock not accepted, a stale line (`expected_received_count` is no
+// longer its count), more units out than the batch or the named rack still holds (a-shelf-never-goes-below-zero), or a
+// product a running stock count holds on that rack (a-lock-stops-sales-and-cancels-too) (FailedPrecondition each).
+message RestockReceivedCountCorrectRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  // The RECEIVING warehouse — the restock's `warehouse_id`.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // WHY — required, at most 200 (trimmed on the server); on the correction rows, the transaction and its log rows.
+  string reason = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  // The lines that CHANGE — at least one; a line left as it was is not sent.
+  repeated ReceivedCountLine lines = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 500
+  }];
+}
+
+message RestockReceivedCountCorrectResponse {
+  // The restock as Detail reads it for the warehouse — the corrected counts and the new history rows.
+  RestockRequest request = 1;
+}
+
+// RestockRequestNoteSet and RestockRequestWarehouseNoteSet — DELETED (a-restocks-notes-are-a-timeline-added-to-never-edited,
+// backlog #218). They overwrote the restock's one selling note and its one warehouse note; a restock's notes are now a
+// timeline, added to and never edited (RestockRequestNoteAdd, RestockRequestNoteList below). Protobuf cannot reserve a
+// service method or a message NAME, so the four messages stay as empty tombstones: their names cannot be defined again,
+// and every field number and name they had is reserved.
+message RestockRequestNoteSetRequest {
+  reserved 1, 2, 3;
+  reserved "team_id", "request_id", "note";
+}
+
+message RestockRequestNoteSetResponse {
+  reserved 1;
+  reserved "request";
+}
+
+message RestockRequestWarehouseNoteSetRequest {
+  reserved 1, 2, 3;
+  reserved "team_id", "request_id", "note";
+}
+
+message RestockRequestWarehouseNoteSetResponse {
+  reserved 1;
+  reserved "request";
+}
+
+// ── A restock's notes, a timeline (a-restocks-notes-are-a-timeline-added-to-never-edited) ─────────────────────────────
+
+// Whose words a restock's note is. APPEND ONLY.
+enum RestockNoteSide {
+  // Never written by the server.
+  RESTOCK_NOTE_SIDE_UNSPECIFIED = 0;
+  // The selling team that raised the restock (`restocks.team_id`) — badged *Penjual*.
+  RESTOCK_NOTE_SIDE_SELLING = 1;
+  // The warehouse the restock goes to (`restocks.warehouse_id`) — badged *Gudang*.
+  RESTOCK_NOTE_SIDE_WAREHOUSE = 2;
+}
+
+// ONE note on a restock — a row of `restock_notes` (inventory 00068), added once and never edited or removed by anyone,
+// Root included.
+message RestockNote {
+  // The note's own id — the order the notes were added in; the timeline reads it newest first.
+  uint64 id = 1;
+  // The restock it is on.
+  uint64 request_id = 2;
+  // Which of the restock's two teams wrote it.
+  RestockNoteSide side = 3;
+  // The words, as added — never empty, at most 1000 characters.
+  string note = 4;
+  // Who added it — an opaque user_service id, resolved to a name at read time; 0 = not recorded (a note written before
+  // its writer was kept, inventory 00050).
+  uint64 created_by_user_id = 5;
+  // The writer was Root or the System Administrator acting in a team they hold no role in
+  // (an-override-is-stamped-in-every-service) — the screen shows the shared *by Root team* badge
+  // (an-override-shows-a-platform-badge).
+  bool is_override = 6;
+  // When it was added, unix seconds.
+  int64 created_at_unix = 7;
+}
+
+// ADD ONE NOTE to a restock (a-restocks-notes-are-a-timeline-added-to-never-edited). The roles are the raising selling
+// team's writers (Owner, Admin, CS — RestockRequestUpdate's) and the receiving warehouse's members (Owner, Admin, Staff),
+// Root and the Administrator as an override — the roles of the two one-note writes it replaced. The SIDE is decided by
+// which of the restock's two teams `team_id` is — the raising team writes *selling*, the receiving warehouse *warehouse*;
+// any other team reads NotFound. Every status takes it, cancelled and lost included: from which status
+// the warehouse may write stays undecided, so nothing refuses one. The server trims the note; an empty or blank one is
+// INVALID_ARGUMENT. Nothing else of the restock moves, no money event is sent and no trail row is written.
+message RestockRequestNoteAddRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The team the note is written from — the restock's raising selling team or its receiving warehouse.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The restock the note goes on.
+  uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The note — the raise's limit. Trimmed by the server; empty or blank is refused.
+  string note = 3 [(buf.validate.field).string.max_len = 1000];
+}
+
+message RestockRequestNoteAddResponse {
+  // The note as stored — its id, side, writer and time.
+  RestockNote note = 1;
+}
+
+// A RESTOCK'S NOTES, the last added on top (id DESC), a page at a time (HARD RULE 9: a restock's notes grow without
+// bound). Whoever reads the restock reads its notes — RestockRequestDetail's policy and its two-sided scope: the raising
+// team or the receiving warehouse; any other team reads NotFound. Both teams read both sides' notes.
+message RestockRequestNoteListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The team reading — the restock's raising selling team or its receiving warehouse.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The restock whose notes are read.
+  uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The page — RestockRequestList's cursor.
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message RestockRequestNoteListResponse {
+  // This page of the restock's notes, newest first.
+  repeated RestockNote notes = 1;
+  // Where the page sits among all the restock's notes.
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// The restock as the selling team now reads it — settled, its problem tags off.
+message RestockRequestSettleResponse {
+  RestockRequest request = 1;
 }

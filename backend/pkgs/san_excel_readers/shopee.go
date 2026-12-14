@@ -94,30 +94,84 @@ func (s *ShopeeSettlementItem) GenerateUniqueID() (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// shopeeSettlementTypes is the mapping table from context.md.
+// shopeeSettlementTypes is the mapping table from context.md — each "Tipe Transaksi" GROUP's kind.
 //
-// It keys on "Tipe Transaksi" ALONE. That is a deliberate limit: the column is a closed
-// vocabulary the platform controls, whereas "Deskripsi" is UI copy that changes without notice.
-// One consequence is recorded in the clarify — a single sampled row is an AMS commission
-// deduction typed "Penyesuaian", so it lands in marketplace_adjustment rather than
-// external_ads_fee, and no Shopee row ever produces external_ads_fee or affiliate_fee.
+// "Tipe Transaksi" is the FIRST key: the column is a closed vocabulary the platform controls, and a value outside
+// this table is an error (shopee-maps-on-tipe-transaksi-alone). Inside the two groups that bundle several kinds —
+// Penyesuaian and Pembayaran dengan Saldo Penjual — the row's Deskripsi then picks its own kind through
+// shopeeDescriptionKinds (a-shopee-row-books-the-kind-its-type-names), so an AMS commission deduction books
+// affiliate_fee and an ads top-up external_ads_fee; a description that table does not know keeps the kind below.
 //
 // Every transaction type in every sample is mapped. TestShopeeSettlementTypeCoversTheSamples
 // fails the day a real export carries one that is not.
 var shopeeSettlementTypes = map[ShopeeSettlementType]SettlementType{
 	ShopeeWithdrawal:  SettlementWithdrawal,            // 172 rows sampled
 	ShopeeOrderIncome: SettlementFund,                  // 3555
-	ShopeeAdjustment:  SettlementMarketplaceAdjustment, // 60
+	ShopeeAdjustment:  SettlementMarketplaceAdjustment, // 60 — a known Deskripsi books its own kind instead
 	ShopeeFlexiExport: SettlementMarketplaceProgram,    // 1
 
-	// ⚠ From a real import, in no sample. Its Deskripsi is "Isi Ulang Saldo Iklan/Koin Penjual" —
-	// an ADS top-up — so external_ads_fee is arguably its home, and marketplace_adjustment is the
-	// owner's call. Worth knowing: no Shopee row produces external_ads_fee or affiliate_fee, and
-	// this is the only observed row that could.
+	// ⚠ From a real import, in no sample. Its Deskripsi there, "Isi Ulang Saldo Iklan/Koin Penjual" — an ADS
+	// top-up — books external_ads_fee through shopeeDescriptionKinds; any other description keeps this kind.
 	ShopeeBalancePayment: SettlementMarketplaceAdjustment,
 }
 
+// shopeeDescriptionKinds is the Deskripsi table of a-shopee-row-books-the-kind-its-type-names: inside a group that
+// bundles several kinds, the kind a description names — the same kind the extension sync gives the transaction's
+// numeric type (settlement_importer_v1's shopeeWalletFileTypes; a test there pins the two against each other).
+//
+// A key is a description's FIXED words: its start, up to where Shopee writes the order or parcel number into the
+// sentence ("Pemotongan biaya komisi AMS untuk Pesanan 260202M3QERYDU"), so a row matches a key its Deskripsi STARTS
+// with — the longest one, should two ever both fit. Matched case-folded, as TikTok's types are (foldKeys): Shopee's UI
+// copy changes without notice, and the fold covers case only. A description whose WORDS differ is unknown, and an
+// unknown description keeps its group's kind — never an error and never SettlementOther, because the group IS known.
+//
+// Each line names its evidence (a workbook in examples/settlement_samples/shopee, or the real import) and the Shopee
+// wallet type whose name the words carry. A description no file has shown has no line: it is never guessed.
+var shopeeDescriptionKinds = map[ShopeeSettlementType]map[string]SettlementType{
+	ShopeeAdjustment: {
+		// 463 AMS_COMMISSION_FEE_DEDUCT — awan_biaya_ams.xlsx
+		"Pemotongan biaya komisi AMS untuk Pesanan": SettlementAffiliateFee,
+		// 461 LOST_PARCEL_SELLER_ADD — awan_biaya_ams.xlsx, shopee_wd_tidak_cocok.xlsx
+		"Kompensasi kehilangan untuk paket": SettlementLogisticReimbursement,
+	},
+	ShopeeBalancePayment: {
+		// 501 PAID_BY_WALLET, the ads top-up — the real import noted at ShopeeBalancePayment
+		"Isi Ulang Saldo Iklan/Koin Penjual": SettlementExternalAdsFee,
+	},
+}
+
+// shopeeDescriptionKindsFolded is shopeeDescriptionKinds with every description in lower case.
+var shopeeDescriptionKindsFolded = foldDescriptionKinds(shopeeDescriptionKinds)
+
+func foldDescriptionKinds(table map[ShopeeSettlementType]map[string]SettlementType) map[ShopeeSettlementType]map[string]SettlementType {
+	folded := make(map[ShopeeSettlementType]map[string]SettlementType, len(table))
+	for group, descriptions := range table {
+		folded[group] = foldKeys(descriptions)
+	}
+
+	return folded
+}
+
+// shopeeDescriptionKind is the kind a row's Deskripsi names inside its group, when the table knows it.
+func shopeeDescriptionKind(group ShopeeSettlementType, description string) (SettlementType, bool) {
+	folded := strings.ToLower(strings.TrimSpace(description))
+
+	matched := ""
+	kind := SettlementType("")
+	for key, settlement := range shopeeDescriptionKindsFolded[group] {
+		if len(key) > len(matched) && strings.HasPrefix(folded, key) {
+			matched = key
+			kind = settlement
+		}
+	}
+
+	return kind, matched != ""
+}
+
 // SettlementType classifies the row for settlement_service.
+//
+// "Tipe Transaksi" first: its group's kind, from shopeeSettlementTypes. Then, inside Penyesuaian and Pembayaran dengan
+// Saldo Penjual, a Deskripsi shopeeDescriptionKinds knows books the kind it names instead; any other keeps the group's.
 //
 // ⚠ The SIGN is not part of the classification — it rides on the amount. A withdrawal that
 // FAILED is refunded by a second row, also "Penarikan Dana", with a positive amount, and both
@@ -127,11 +181,17 @@ var shopeeSettlementTypes = map[ShopeeSettlementType]SettlementType{
 // An unmapped type is an ERROR, never SettlementOther. Bucketing something the platform has just
 // started doing into "other" is how a new behaviour gets imported silently for months — the error
 // surfaces it on the first file that carries it. Every type in every sample is mapped today, so
-// this path only fires on something genuinely new.
+// this path only fires on something genuinely new. An unknown DESCRIPTION is not such a gap: its
+// group is known, so it books the group's kind.
 func (s *ShopeeSettlementItem) SettlementType() (SettlementType, error) {
 	mapped, found := shopeeSettlementTypes[s.Type]
 	if !found {
 		return "", fmt.Errorf("%w: %q", ErrNoSettlementTypeMapping, s.Type)
+	}
+
+	own, found := shopeeDescriptionKind(s.Type, s.Description)
+	if found {
+		return own, nil
 	}
 
 	return mapped, nil

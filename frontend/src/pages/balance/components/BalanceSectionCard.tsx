@@ -67,7 +67,6 @@ export function BalanceSectionCard({
                   data-testid={`balance-line-${line.id}`}
                   {...(showGaps && untracked ? { "data-untracked": "true" } : {})}
                   cursor={openable ? "pointer" : undefined}
-                  _hover={openable ? { bg: "bg.muted" } : undefined}
                   opacity={showGaps && untracked ? 0.65 : 1}
                   onClick={openable ? () => onOpen(line.drillTo!) : undefined}
                 >

@@ -11,7 +11,7 @@ import { DISCOVER_PRODUCTS_META, KOPI, cards, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProducts/Grid",
+  title: "Pages/Selling/Products/Discover Product/List/Grid",
   ...DISCOVER_PRODUCTS_META,
 } satisfies Meta;
 

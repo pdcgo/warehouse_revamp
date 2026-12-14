@@ -70,6 +70,8 @@ in [supplier/context_decision.md](../../business/supplier/context_decision.md), 
 | [the-warehouse-filter-shows-its-name-alone](#the-warehouse-filter-shows-its-name-alone) | a picked warehouse in the supplier screens' warehouse filter reads as its name, without the [Gudang] badge |
 | [penjualan-is-the-selling-value-on-the-order-day](#penjualan-is-the-selling-value-on-the-order-day) | Penjualan is the selling value of the supplier's goods, on the day the order was placed | owner, as recommended | — |
 | [the-range-pills-are-a-fixed-set](#the-range-pills-are-a-fixed-set) | the Terjual and Siap filter pills are a fixed set of bands | owner, as recommended | — |
+| [the-warehouse-filter-narrows-only-the-rows](#the-warehouse-filter-narrows-only-the-rows) | on the supplier list and Discover, a picked warehouse narrows the rows only — Terjual, Siap and their bands stay the supplier's whole | owner, as recommended | — |
+| [the-supplier-reports-carry-the-warehouse](#the-supplier-reports-carry-the-warehouse) | the supplier daily reports carry the warehouse, so Statistik narrows under a warehouse chip like every tab | owner, as recommended | — |
 
 ## the-suppliers-list-follows-the-screen-rules
 
@@ -287,6 +289,8 @@ Terakhir dibeli 8 Okt 2026 · pertama 8 Sep 2026
 | still sample | every row — product, team, picture and dates are invented from the supplier's real stores until the link is built; the tab keeps its `sample` mark. The pictures are flat swatches drawn for the sample |
 | no API change | the read behind it does not exist yet; this is the screen it will fill |
 
+✅ Built 2026-11-14 — real rows (`SupplierProductList` over the links): the product named by product_service with its picture and SKU, the restocking team, the store with its type (— for none), the last restock with the first under it. `sampleProducts.ts` deleted, the `sample` mark gone. [rpc.md § The Produk tab](../../services/supplier_service/rpc.md#the-produk-tab--supplierproductlist)
+
 ## the-products-tab-filters-by-team-and-store
 
 > Owner, in chat (2026-10-10), asked which filters the tabs have — I recommended waiting for the Produk tab's read —
@@ -318,6 +322,8 @@ on a phone — the search, and the two in the Filter sheet
 | Clear, the pager | Clear puts all three back; any change starts the pager over ([every-list-pages-with-the-growing-pager](context_decision.md#every-list-pages-with-the-growing-pager)) |
 | placeholders | *Semua tim*, *Semua toko* — a placeholder is on the action side of [toko-in-an-action-toko-pemasok-in-a-table](#toko-in-an-action-toko-pemasok-in-a-table) |
 | still sample | the filters run over the sample rows in the browser; the real read will take a store and a team. The sample's two teams are Storybook's selling teams (*Toko Melati*, *Toko Kenanga*), so the team filter finds them there — in the dev app the real teams have other ids, so picking one finds none until the read exists |
+
+✅ Built 2026-11-14 — on the server: `product_team_id` and `store_id`, plus `no_store` — the store filter's first option, "No store", for the rows bought with none (`product.store=none` in the URL).
 
 ## the-statistics-tab-is-two-views
 
@@ -951,7 +957,7 @@ on a phone — the Filter sheet: Semua jenis toko · Terjual (pills) · Siap (pi
 
 | | |
 | --- | --- |
-| the trigger | one **Filter** button after the store type, counting the figure filters on — the accounts list's panel ([operational-and-archived-share-one-filter-panel](financial_accounts_decision.md#operational-and-archived-share-one-filter-panel)) |
+| the trigger | one **Filter** button after the store type, counting the figure filters on — the accounts list's panel ([operational-and-archived-share-one-filter-panel](financial_accounts_decision.md#superseded-operational-and-archived-share-one-filter-panel)) |
 | the panel | a popover holding **Terjual** and **Siap**, each a row of range pills (`FilterChips`), *Semua* first; a pick applies at once and the panel stays open for the other row; each row is one line |
 | on a phone | the two rows stand in the Filter sheet as they are — no panel inside a panel |
 | not built | both **`dropped`** (⚠3, ⚠4): a pick is held and thrown away, since the list cannot narrow by a sum that does not exist. It counts toward *Hapus Filter*, which takes both back |
@@ -959,6 +965,8 @@ on a phone — the Filter sheet: Semua jenis toko · Terjual (pills) · Siap (pi
 | **open: the bands' source** | two schemes — **drawn from the totals** (the bands made from the figures themselves) or **a ready-made set**. Today a fixed placeholder set per figure (`pages/suppliers/figureRanges.ts`). **→ Recommend:** a ready-made set, one per figure — a pill then means the same thing every day and on every team, so *"Terjual ≥ 1.000"* can be said between the pair at the shelf; bands drawn from the totals move as sales grow, and need the totals before the panel can draw |
 
 ✅ Built 2026-11-07 — the bands' source closed by the-range-pills-are-a-fixed-set; a pick narrows the list on the server and is no longer `dropped`.
+
+🔄 *(2026-11-16, re-audit)* **Built** — Terjual and Siap narrow the list on the server: `SupplierListFilter.sold` / `.ready` (`proto/warehouse/supplier/v1/supplier.proto`), `narrowByBand` in `supplier_service/supplier_v1/supplier_list.go`, the bands per [the-range-pills-are-a-fixed-set](#the-range-pills-are-a-fixed-set), the panel `features/suppliers/SupplierRangeFilter.tsx` on `pages/suppliers` and `pages/supplier-discover`; no supplier page keeps a `pending.ts`. The index row's *not built yet* is history.
 
 ## the-figure-filters-are-two-panels
 
@@ -1084,6 +1092,10 @@ on a phone      the Filter sheet: Semua gudang · (Semua tim) · … — the war
 | a warehouse team | no warehouse filter on the supplier list — it has no list ([only-a-selling-team-has-suppliers](../../business/supplier/context_decision.md#only-a-selling-team-has-suppliers)) |
 | shared | `SupplierWarehouseFilter` in `features/suppliers/`, with its story under *Features/Suppliers* |
 
+✅ Built 2026-11-14 — the Gudang filter narrows the supplier list and Discover › Suppliers on the server, before the count and the page: `SupplierList` takes `warehouse_id` and keeps the suppliers whose page lists that warehouse among Gudang terkait (a batch of theirs there holding units, minted by a restock, or sold from — every team's goods, the batch's own line supplier), asked of inventory in-process. Both pages send the URL's pick; the ⚠ mark and its pending entry are gone (`listPending.ts` deleted). A warehouse role may name only its own building.
+
+🔄 *(2026-11-16, re-audit)* **Built** — `SupplierListFilter.warehouse_id` (`proto/warehouse/supplier/v1/supplier.proto`, `supplier_service/supplier_v1/supplier_list.go`), sent by `SupplierWarehouseFilter` on `pages/suppliers/index.tsx` and `pages/supplier-discover/index.tsx`; `features/suppliers/listPending.ts` is gone. The index row's *not built yet* is history.
+
 ## the-detail-tabs-show-sold-and-ready
 
 > Owner, in chat (2026-10-13), on the supplier's page: *"sekarang untuk detailnya, di channel dan produk ada ready dan sold
@@ -1112,6 +1124,8 @@ Produk       Produk         Tim          Toko pemasok   Terakhir dibeli      Ter
 | not built | invented per store and per product (`sampleStoreFigures`, `sampleProductFigures`) — nothing records which products were bought at which store. They are not summed from each other, so a store's figure is not its products' total |
 
 ✅ Built 2026-11-07 — per STORE only: the Toko tab's Terjual and Siap are real (`SupplierGoods` by store), unmarked. The Produk tab's product figures stay `sample` with its invented rows.
+
+✅ Built 2026-11-14 — per PRODUCT too: the Produk tab's Terjual (with the orders and the last order) and Siap are real, per store × product (inventory `SupplierStoreProductGoods`, one read per page), unmarked; `sampleSupplierFigures.ts` deleted.
 
 ## a-supplier-page-is-scoped-by-its-warehouses
 
@@ -1143,6 +1157,10 @@ Toko · Produk ⚠1 · Statistik
 | shared | `SupplierWarehouseChips` in `features/suppliers/` with its story; `FilterChips` gained a hover title per chip and a `trailing` slot (the *+N Lagi*) |
 
 ✅ Built 2026-11-07 — the warehouses are real (`SupplierGoods` by warehouse, named by `TeamByIds`, the most restocked first); the pick still only switches the summary (`dropped`).
+
+✅ Built 2026-11-14 — a chip narrows the Toko and Produk tabs on the server, on both pages: only the stores, and the products at a store (or with none), whose goods were received at that warehouse — the chips' own test — each with that warehouse's Terjual and Siap, before the count and the page; their Export follows. The pick lives in the URL (`?warehouse=`); Semua clears it. Statistik does not narrow yet — the one ⚠ left, reworded to say so.
+
+✅ Built 2026-11-14 — Statistik narrows too ([the-supplier-reports-carry-the-warehouse](#the-supplier-reports-carry-the-warehouse)): under a chip, that warehouse's restocks and sales; Semua the sum over every warehouse. No ⚠ is left on either page.
 
 ## the-warehouse-number-is-explained
 
@@ -1275,6 +1293,14 @@ a phone    [Cari nama…] [⚙ Filter] [+ Tambah Toko]
 
 ✅ Built 2026-11-07 — the Toko and Statistik tabs export (SupplierChannelExport, SupplierFigureExport — the tab's own filter, every page, its columns in Indonesian, .xlsx streamed with progress then downloaded, as the order list's export); both pages, the phone's in the Filter sheet. The Produk tab's Export keeps its mark: its rows are still invented, and a file cannot carry the ⚠.
 
+✅ Built 2026-11-14 — the Produk tab exports too (`SupplierProductExport` — the list's own filter, every page; sheet *Produk*: Produk · SKU · Tim · Toko pemasok · Jenis toko · Terakhir dibeli · Pertama dibeli · Terjual · Pesanan terakhir · Siap; Tim goes with a team picked); its `export` mark gone on both details, `SupplierTabExport` lost its `mark`.
+
+✅ Built 2026-11-14 — the Toko and Produk files take the Gudang terkait chip too: under a chip, the file holds the tab's rows under it, with that warehouse's figures. Statistik's file does not narrow yet, as its tab does not.
+
+✅ Built 2026-11-14 — Statistik's file takes the chip as its tab does (`SupplierFigureExport` with a warehouse filter).
+
+🔄 *(2026-11-16, re-audit)* **Built** — all three tabs export: `SupplierChannelExport` (Toko) and `SupplierProductExport` (Produk) in `proto/warehouse/supplier/v1/supplier_channel.proto`, `SupplierFigureExport` (Statistik) in `supplier_analytic.proto`, served by `supplier_service/supplier_v1/supplier_channel_export.go`, `supplier_product_export.go`, `supplier_figure_export.go`, and placed by `SupplierTabExport` in `features/suppliers/ChannelBrowser.tsx`, `ProductBrowser.tsx`, `SupplierStatistics.tsx`. The index row's *not built yet* is history.
+
 ## the-report-export-folds-on-a-phone
 
 > Owner, in chat (2026-10-14): *"export di report mobile kurang bagus"*.
@@ -1336,3 +1362,32 @@ before                                   now
 A band is lower-inclusive, upper-exclusive. The filter narrows on the server, before paging. Closes the open point; the placeholder set in `pages/suppliers/figureRanges.ts` becomes the real one. ⚠ Not built.
 
 ✅ Built 2026-11-07 — `SupplierList` takes `sold` / `ready` bands (lower-inclusive, upper-exclusive) and narrows on the server before the page, asking inventory for the suppliers in the band; the supplier list and Discover send the URL's pick; the `dropped` marks removed.
+
+---
+
+## the-warehouse-filter-narrows-only-the-rows
+
+> Owner (Heri), in chat (2026-11-14): *"A"*, as recommended — to: on the supplier list and Discover › Suppliers, a picked warehouse ([the-warehouse-filters-before-the-team](#the-warehouse-filters-before-the-team)) keeps the suppliers whose restocks are received there; should the Terjual / Siap figures and their bands follow that warehouse too? A: only the rows narrow, the figures and bands stay the supplier's total over every warehouse; B: figures and bands follow the warehouse (a Terjual band already takes 0.6–0.9 s at 1M order lines); C: figures follow, bands stay whole.
+
+**The verdict.**
+
+| | |
+| --- | --- |
+| Gudang picked | the list keeps the suppliers with restocks **received at that warehouse** — the same set the detail page's warehouse chips show |
+| the figures | **Terjual** and **Siap** on each row stay the supplier's **whole**, over every warehouse |
+| the bands | the Terjual / Siap pills ([the-range-pills-are-a-fixed-set](#the-range-pills-are-a-fixed-set)) test the whole figures too |
+| per warehouse | read on the supplier's page, under its warehouse chips |
+
+⚠ Not built.
+
+✅ Built 2026-11-14 — only the rows narrow: Terjual and Siap on each row are still read per supplier over every warehouse, and the range pills test those whole figures — with a warehouse picked, its suppliers are cut by the bands on the server, so total, sort and paging count only what is left.
+
+---
+
+## the-supplier-reports-carry-the-warehouse
+
+> Owner (Heri), in chat (2026-11-14): *"A"*, as recommended — to: [a-supplier-page-is-scoped-by-its-warehouses](#a-supplier-page-is-scoped-by-its-warehouses) says every tab narrows under a warehouse chip, but both supplier daily reports behind **Statistik** are keyed (day, supplier, product, team) with no warehouse. A: add the warehouse to both report keys and refold, so Statistik narrows like every tab (an existing-table change — the full run is due after); B: Statistik stays all-warehouse with a muted line saying so; C: read narrowed figures from inventory's warehouse-keyed daily reports (they value at the landed batch price, not the line price, and carry no Penjualan).
+
+**The verdict.** Both supplier daily reports gain the **warehouse** in their key — the warehouse a restock line was received at, the warehouse an order line was taken from — and are **refolded from history** (a repeatable `san` backfill). Under a warehouse chip, **Statistik** reads that warehouse's rows; with no chip, the sum over every warehouse — the same figures as today. Values stay at the line price, Penjualan included. Nothing else on the page changes. ⚠ Not built — the full run is due once it lands.
+
+✅ Built 2026-11-14 — supplier_service `00006` adds `warehouse_id` to both daily reports and the sale parts, last in each key (added at 0, never truncated — the claims are pruned after 45 days, so SQL cannot rebuild them); the restock fold files a line under its receiving warehouse (`RestockAccepted.warehouse_id`, a correction its own), the sales fold under the warehouse inventory's take drew in (else `OrderPlaced.warehouse_id`), a cancel under its parts'. `san supplier backfill-warehouses [--dry-run]` re-folds the history and prints every supplier's totals BEFORE == AFTER (dev: equal for both suppliers, 7 rows under no warehouse → 0). `metrics/suppliers` takes `FILTER_TYPE_WAREHOUSE`; both detail pages pass the chip to Statistik and its Export — the last ⚠ is gone. Full run still due. [rpc.md § The warehouse](../../services/supplier_service/rpc.md#the-warehouse--both-reports-under-a-chip)

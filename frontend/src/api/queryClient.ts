@@ -80,6 +80,17 @@ export const listQuery = {
   placeholderData: keepPreviousData,
 } as const;
 
+// `listQueryWhile(sent)` — `listQuery` for a read the SCREEN may refuse to send: a report over a range longer than a
+// year (a-metric-reads-at-most-a-year), which the page answers with a line under the picker instead of a request.
+//
+// ⚠ WHILE REFUSED, NOTHING IS KEPT. TanStack keeps the previous answer as a DISABLED query's placeholder too, so
+// `enabled: false` alone leaves the last window's figures on screen — with no overlay, since nothing is fetching —
+// under a picker that already names the refused window, where they read as that window's (backlog #130). The report
+// is then NOT LOADED: the page draws what it draws on a refused range opened straight from the URL — `—` figures, no
+// rows, no as-of. Allowed again, it is `listQuery`, unchanged.
+export const listQueryWhile = (sent: boolean): { placeholderData: typeof keepPreviousData | undefined } =>
+  sent ? listQuery : { placeholderData: undefined };
+
 // `referenceQuery` — for a PICKER FEED or a name lookup.
 //
 // Reference data (the teams in a dropdown, a debounced product search, a team's shops) is read to
@@ -87,9 +98,11 @@ export const listQuery = {
 // screen, and a stale courier name is a cosmetic problem where a stale stock count is not — so this is
 // the one place the always-fresh default is bought out, deliberately and by name.
 //
-// Only reaches TanStack-backed feeds. `CategorySelect`, `SupplierSelect`, `RackSelect`, the four
-// product pickers (they share `ProductPickerShell`) and the courier catalogue run their own
-// `useEffect`/session caches and never saw `staleTime` at all — see features/shipping/catalogue.ts.
+// Every picker reads through a query hook now, so no picker keeps a cache of its own: `RackSelect`
+// (`useRacks`, on the plain always-fresh default) and, since #121, `CategorySelect`, `SupplierSelect`, the
+// four product pickers on `ProductPickerShell` and the courier catalogue (features/shipment/queries.ts
+// `useShipmentChannelCatalogue`) on this buy-out. Not bought out, deliberately: the product pickers'
+// READY/ONGOING figures and the stocked pickers' pages, which are stock (features/products/pickerQueries.ts).
 export const referenceQuery = {
   staleTime: 5 * 60_000,
 } as const;
@@ -123,7 +136,7 @@ const scope = (domain: string, teamId: bigint | undefined, params?: Params) =>
   [domain, teamId?.toString() ?? "none", ...(params ? [params] : [])] as const;
 
 // Global reference data — deliberately NOT team-scoped, because it is the same for everyone.
-// Regions and the courier catalogue are the only things in this app that are, and they are listed
+// Regions, the courier catalogue and a resi's tracking are the only things in this app that are, and they are listed
 // here rather than left to judgement, so "does this need a team?" is answered by looking.
 const global = (domain: string, params?: Params) =>
   [domain, ...(params ? [params] : [])] as const;
@@ -148,12 +161,19 @@ export const key = {
   returnMaps: (teamId: bigint | undefined, params?: Params) => scope("returnMaps", teamId, params),
   // A warehouse's fee. Its own prefix: saving a rate changes no order and no list.
   warehouseFee: (teamId: bigint | undefined, params?: Params) => scope("warehouseFee", teamId, params),
+  // A warehouse's PROFILE — its weekly hours, its location, its closures — and whether it receives orders now
+  // (a-closed-day-warns-and-never-refuses), keyed by the WAREHOUSE (a warehouse is a team, as `racks` is keyed). One
+  // prefix per warehouse: a closure added there re-reads its profile and its receiving state, and no other warehouse's.
+  warehouseInfo: (warehouseId: bigint | undefined, params?: Params) => scope("warehouseInfo", warehouseId, params),
   inventory: (teamId: bigint | undefined, params?: Params) => scope("inventory", teamId, params),
   racks: (teamId: bigint | undefined, params?: Params) => scope("racks", teamId, params),
   restock: (teamId: bigint | undefined, params?: Params) => scope("restock", teamId, params),
   // Its OWN prefix, not a filter on `restock`: a transfer is not a purchase, and its writes move stock at two
   // warehouses, so they refresh `inventory` as well (features/warehouseTransfer/queries.ts).
   warehouseTransfer: (teamId: bigint | undefined, params?: Params) => scope("warehouseTransfer", teamId, params),
+  // Custom shipments (*Kirim Paket*). Their own prefix: a sample's create and cancel move stock, so those refresh
+  // `inventory` too (features/customShipment/queries.ts).
+  customShipments: (teamId: bigint | undefined, params?: Params) => scope("customShipments", teamId, params),
   // The stock count's sessions, rows and racks. Its own prefix: a finalize moves stock, so it refreshes `inventory` too.
   opname: (teamId: bigint | undefined, params?: Params) => scope("opname", teamId, params),
   // The found requests waiting for the warehouse Owner or Admin (an-adjust-found-waits-for-the-owner-or-admin). Its own
@@ -176,10 +196,26 @@ export const key = {
   // The AI agents connected to read a team (docs/business/mcp) — a person's own (no team: `undefined`, they are the
   // caller's across every team) and a team's, for its owner, under ONE prefix: a revoke from either list is in both.
   agents: (teamId: bigint | undefined, params?: Params) => scope("agents", teamId, params),
+  // The analytic report (pages/analytic): every chosen metric's service, asked as one table. Its own prefix — the report
+  // is read, never written, so nothing invalidates it; a new question is a new key.
+  analytic: (teamId: bigint | undefined, params?: Params) => scope("analytic", teamId, params),
+  // A document's DOWNLOAD LINK — signed and short-lived, so cached only within the link's life
+  // (features/documents/queries.ts `useDocumentLink`), never past it.
+  documents: (teamId: bigint | undefined, params?: Params) => scope("documents", teamId, params),
+  // The apps Root publishes and their versions (features/apps/queries.ts) — the list and each app's history under ONE
+  // prefix, keyed by the SCOPED team (the server answers by that team's type): every app write refreshes both.
+  apps: (teamId: bigint | undefined, params?: Params) => scope("apps", teamId, params),
+  // The team's notification feed — the menu's unread count and the Notifikasi page's pages (features/notifications/queries.ts),
+  // under ONE prefix: a tap or *Tandai semua dibaca* moves both. Its own prefix: no other write changes it — another
+  // team's act reaches it through the domain events, and the count is read again every 60 s for that.
+  notifications: (teamId: bigint | undefined, params?: Params) => scope("notifications", teamId, params),
 
   // No team: global reference data (see `global` above).
   regions: (params?: Params) => global("regions", params),
   shipmentChannels: (params?: Params) => global("shipmentChannels", params),
+  // A resi's courier tracking (features/shipment/tracking.ts) — keyed by channel + resi, never by team: the read stores
+  // no team's data, and a parcel's trail is the same whoever opens its order. Its own prefix: no write here changes it.
+  shipmentTracking: (params?: Params) => global("shipmentTracking", params),
   categories: (params?: Params) => global("categories", params),
 } as const;
 

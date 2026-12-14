@@ -2,6 +2,8 @@ import { Text } from "@chakra-ui/react";
 import { useParams } from "react-router-dom";
 import { within } from "storybook/test";
 
+import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
+
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
@@ -56,6 +58,15 @@ export const PRODUCTS_META = {
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asAnggrekOwner,
 };
+
+/**
+ * Picks one act of a product's row menu — opened by the ⋯ at its row's right end (a-rows-crucial-actions-sit-at-its-right-
+ * the-rest-open-on-right-click, #208): Edit, Change Lock, Archive on a live product; Unarchive, Delete on an archived one.
+ */
+export async function pickProductAct(canvas: ReturnType<typeof within>, productCode: string, testId: string) {
+  const menu = await openRowSheet(within(canvas.getByTestId(`product-row-${productCode}`)).getByTestId(`product-actions-${productCode}`), `product-row-menu-${productCode}`);
+  await pickRowMenuItem(menu, testId);
+}
 
 export async function loaded(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);

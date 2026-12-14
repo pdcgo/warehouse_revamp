@@ -76,8 +76,8 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [a-phone-starts-with-0-or-a-country-code](#a-phone-starts-with-0-or-a-country-code) | a number with neither a leading `0` nor `+` and a country code (nor `62`) is refused, never guessed | owner, 2026-10-06 |
 | [stored-phones-are-rewritten-once](#stored-phones-are-rewritten-once) | the migration rewrites every readable stored phone, leaves an unreadable one, and stops if two accounts share a number | owner, 2026-10-06 |
 | [the-pass-1-prototype-is-accepted](#the-pass-1-prototype-is-accepted) | design_accept of pass 1: the switcher's *All teams*, the strip, Create Team's required Owner and `owner_user_id`, with the five choices made in the prototype | owner, 2026-10-06 |
-| [an-override-shows-a-platform-badge](#an-override-shows-a-platform-badge) | a platform write inside a team carries a shared "by Platform" badge beside the person's name | owner, as recommended | — |
-| [the-override-badge-is-accepted-as-by-root-team](#the-override-badge-is-accepted-as-by-root-team) | the override badge prototype is accepted, named "by Root team" / "oleh tim Root" | owner, as recommended | — |
+| [an-override-shows-a-platform-badge](#an-override-shows-a-platform-badge) | a platform write inside a team carries a shared "by Platform" badge beside the person's name | owner, as recommended, 2026-11-09 |
+| [the-override-badge-is-accepted-as-by-root-team](#the-override-badge-is-accepted-as-by-root-team) | the override badge prototype is accepted, named "by Root team" / "oleh tim Root" | owner, as recommended, 2026-11-11 |
 | ~~[superseded-an-override-shows-as-the-person](#superseded-an-override-shows-as-the-person)~~ ⛔ withdrawn | a platform write inside a team is shown by the person who did it — no separate override badge | owner | — |
 
 ## warehouse-staff-is-the-whole-floor-job
@@ -297,7 +297,7 @@ stateDiagram-v2
 | `DeleteUser` | a hard delete for Root and the root team's Admin. The row and every membership go | removed: the RPC, its handler and test, and the Users screen's Delete row action and its dialog |
 | the records that hold a user id | 22 columns in 8 services, which show *"User #57"* after a delete | always resolve to a name |
 
-✅ **Built 2026-10-06** (verified in code 2026-11-05) — `DeleteUser` is gone from `proto/warehouse/user/v1/user.proto` with its handler and test; the Users screen offers no Delete (`e2e/users.spec.ts`).
+✅ **Built 2026-10-06** (verified in code 2026-11-05) — `DeleteUser` is gone from `proto/warehouse/user/v1/user.proto` with its handler and test; the Users screen offers no Delete (`e2e/app/user_root_team_wants_to_manage_users.spec.ts`).
 
 
 ## the-username-is-editable
@@ -443,6 +443,8 @@ stateDiagram-v2
 > does not settle are [Q30](./context_clarify.md#question): whether *Erased* is final, the `erased<id>` name, and the
 > photo file.
 
+🔄 *(2026-11-16, re-audit)* **Built** — `UserErase` (`user_service/user_v1/user_erase.go`, `user_erase_test.go`) and *"Former user #57"* on the screens (`frontend/src/lib/users.ts` `formerUserId`), as the 2026-10-06 note above says; the *⚠ Not built* spec header above is history.
+
 ## only-root-and-the-administrator-suspend
 
 > `context.md` §Suspend Users 1–4 *(owner, 2026-10-02)*: *"no user can be deleted in our system. we just do suspend."* ·
@@ -539,6 +541,8 @@ flowchart LR
 | `tools/san` | a command to add a Root and to remove one. 🔄 *(2026-10-06, built)* `san user root add` / `remove`, through `user_v1`'s `GrantRoot` / `RevokeRoot` — in-process, no RPC — under the account's row lock, logged with actor `san` |
 | suspend | already refuses user 1 only, by id. With several Roots it must refuse by role ([only-root-and-the-administrator-suspend](#only-root-and-the-administrator-suspend)) |
 | the last Root | ✅ confirmed (Q20c): removing the last Root is refused, so the system is never left with nobody who can do anything. 🔄 *(2026-10-06, built)* counted under a lock on every Root's row — interleaved: a second removal waits, then counts one fewer |
+
+🔄 *(2026-11-16, re-audit)* **Built** — `san user root add` / `remove` (`tools/san/user_root.go`) through `GrantRoot` / `RevokeRoot` (`user_service/user_v1/root_grants.go`; the last Root refused, `TestRevokeRoot_NeverTheLast`, `root_grants_race_test.go`), and suspend refuses by role, not by user 1's id (`checkSuspend`, `user_v1/member_rules.go` — [only-root-and-the-administrator-suspend](#only-root-and-the-administrator-suspend)); the *⚠ Not built* spec header above is history.
 
 ## root-grants-the-administrator
 
@@ -1341,6 +1345,7 @@ nothing here changes that.
 
 ✅ **Built 2026-10-06** (verified in code 2026-11-05) — the four money policies no longer name `ROLE_WAREHOUSE_ADMIN`: `user_service/access_interceptors/warehouse_admin_money_test.go`.
 
+🔄 *(2026-11-26)* **Confirmed in chat** — owner (Heri), `revamp_dev`'s desktop chat: *"A"*, as recommended — to the tester's conflict on [reconcile.md](../../acceptances/financial_account/reconcile.md) given 8 (*an unknown account shows only Set Account, Transfer Out and Archive* for every role, the warehouse admin included): **keep this decision** — a warehouse admin moves no money, so the warehouse admin gets Set Account and Archive on an unknown account, no Transfer Out (as transfer.md's given 9 already says); the row is revised in the owner's acceptance discussion. Nothing to build (`e2e_report/tester/20261123-062700-acceptance-match-balance.md`).
 
 ## the-history-is-a-tab-beside-the-members
 

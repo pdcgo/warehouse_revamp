@@ -26,18 +26,21 @@ import { ActorName } from "../../components/entity/ActorName";
 import { useTeams } from "../../features/teams/queries";
 import { useShopOptions } from "../../features/shops/queries";
 import { NotImplemented } from "../../features/pending/NotImplemented";
+import type { PendingList } from "../../features/pending/registry";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import { stageOfStatus } from "../../features/orders/stages";
-import { timelineSlug, timelineTitleKey } from "./components/TimelinePanel";
+import { timelineSlug, timelineTitleKey } from "../../features/orders/timelineLogs";
+import { OrderSideBadge } from "../../features/orders/OrderSideBadge";
 import { statusLogs, timelineFromKey } from "../../features/orders/timelineLogs";
 import { SettlementTab } from "./components/SettlementTab";
 import { lineTotalBeli, lineUnitBeli, linesGoodsCost, orderFee, orderSpend } from "../../features/orders/margin";
-import { ReceiptFile } from "./components/ReceiptCard";
+import { ReceiptFile } from "../../features/orders/ReceiptCard";
 import type { OrderAddress, OrderItem } from "../../gen/warehouse/selling/v1/order_pb";
 import { ProductListItem } from "../../components/products/ProductListItem";
 import { CustomerLineItem } from "../../components/customers/CustomerLineItem";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
+import { ChangeShopAction } from "../../features/orders/ChangeShopDialog";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import { orderDeadline } from "../../features/orders/deadline";
@@ -46,19 +49,26 @@ import { Fact, Section, SectionEmpty } from "../../components/chrome/DetailSecti
 import { OrderActionBar } from "./components/OrderActionBar";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SECTION_KEYS, SECTIONS, sectionDomId, sectionIcon } from "./sections";
+import { useOrderTags } from "../../features/orders/tags/tagQueries";
+import { tagsOfOrder } from "../../features/orders/tags/orderTags";
+import { OrderTagsBox } from "../../features/orders/tags/OrderTagsBox";
 import type { SectionKey } from "./sections";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { MoneyBreakdown } from "./components/MoneyBreakdown";
-import { ORDER_DETAIL_PENDING } from "./pending";
-import { mockOutboundTrail } from "./shipmentMock";
+import { ORDER_DETAIL_PENDING, type PendingId } from "./pending";
+import { useShipmentTracking } from "../../features/shipment/tracking";
 import { ShipmentLeg } from "./components/ShipmentLeg";
 import { OrderReferences } from "./components/OrderReferences";
-import { NotesSection, noteWriter } from "./components/NotesSection";
-import { Rail } from "./components/Rail";
+import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
+import { actingTeamFor } from "../../features/orders/actingTeam";
+import { Rail } from "../../features/orders/Rail";
+
 import { StageStepper } from "./components/StageStepper";
 import { SummaryTiles } from "./components/SummaryTiles";
 import { CopyText } from "../../components/chrome/CopyText";
+import { ItemBlocks, lineProductOf } from "./components/ItemBlocks";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { personName } from "../../lib/users";
 
@@ -124,6 +134,13 @@ export function SellerOrderDetailPage() {
   const query = useOrder({ teamId, orderId: id });
   const order = query.data ?? null;
   const loading = query.isPending && id !== 0n;
+  // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads or is not found. Never the buyer: a tab title lands in the history.
+  usePageTitle({ record: order ? `#${order.id.toString()}` : undefined });
+  // THE TEAM ITS ACTIONS ARE SENT AS — this team's own; from the ROOT team, the order's selling team, so Root's and the
+  // Administrator's moves, Edit Resi, Ganti toko and notes land on the order as that team's, each an override
+  // (root-manages-every-teams-orders-from-the-root-team). The page still READS as the root team, which reads every order.
+  const actingTeam = order ? actingTeamFor(current, order) : undefined;
 
   // The people on the timeline AND in Catatan — a note is a timeline row too (a-note-is-a-timeline-row), so one
   // lookup names both. The ids come from the rows; the order itself records no actor at all.
@@ -150,6 +167,19 @@ export function SellerOrderDetailPage() {
   // THE LINES' PICTURES. `OrderItem` carries sku and name but no cover; the cover lives on `Product`, so
   // the page looks every line's product up in ONE batched `ProductByIds` — never one read per line.
   const covers = useProductsByIds({ teamId, productIds: order?.items.map((item) => item.productId) ?? [] });
+
+  // THE ORDER'S TAGS (backlog #100, orders-have-their-own-tag-list): the orders' own list and the writes, for the Tag
+  // section — this team may tag the order when it is one of its two sides (OrderTagAdd answers NotFound otherwise).
+  const tagsApi = useOrderTags(order ?? undefined);
+
+  // THE PARCEL'S TRACKING (an-orders-tracking-is-read-through-biteship, the-biteship-tracking-design-is-accepted): read
+  // ONCE here and handed to the two places that draw it — the chip after Info's resi, the trail in Pengiriman. Asked only
+  // when the order has a courier and a resi.
+  const tracking = useShipmentTracking(order?.shipmentChannelId, order?.receiptCode);
+  // ⚠ THE TRAIL'S MARK, AND THE PAGE'S STRIP, STAY ONLY WHILE THE SERVER READS NO TRACKING (no Biteship key): then the
+  // leg reads exactly as before. Read from any courier, the trail is no longer a missing part of the screen.
+  const pending: PendingList<PendingId> =
+    tracking.kind === "notConfigured" ? ORDER_DETAIL_PENDING : { ...ORDER_DETAIL_PENDING, parts: [] };
 
   // ── The layout's own state. All of it before the early returns: hooks may not be conditional.
   const mobile = useIsMobile();
@@ -219,7 +249,6 @@ export function SellerOrderDetailPage() {
   const deadline = orderDeadline(order);
   // The number printed on the slip, as it was typed at create. "" = not recorded, shown as such.
   const receiptCode = order.receiptCode;
-  const outboundTrail = mockOutboundTrail(order.id, order.status, order.createdAtUnix);
 
   // ⚠ THE COST SIDE, summed off the lines — see `MoneyBreakdown` for why this is what "total produk"
   // means. Each line at its HARGA BELI — what the goods cost the seller, a borrowed line WITH its owner's markup
@@ -236,17 +265,7 @@ export function SellerOrderDetailPage() {
   // the order — and the catalogue's picture from the batched lookup above. While that read is in flight,
   // or for a product it does not answer for, there is no picture and the component draws its
   // placeholder: the line reads exactly as it did without the lookup, never blank.
-  const lineProduct = (item: OrderItem) => {
-    const product = covers.data?.get(item.productId.toString());
-
-    return {
-      id: item.productId,
-      productCode: item.productCode,
-      name: item.name,
-      defaultImageUrl: product?.defaultImageUrl,
-      defaultImageThumbnailUrl: product?.defaultImageThumbnailUrl,
-    };
-  };
+  const lineProduct = (item: OrderItem) => lineProductOf(item, covers.data);
 
   // ── The sections, built once and placed by the layout below.
   // ── 1. INFO ORDER — the facts the create form asked for, read back ────────────────────────
@@ -262,6 +281,7 @@ export function SellerOrderDetailPage() {
           channelId={order.shipmentChannelId}
           receiptCode={receiptCode}
           orderRefId={order.orderExternalRefId}
+          tracking={tracking}
         />
 
         <Separator />
@@ -270,6 +290,18 @@ export function SellerOrderDetailPage() {
           <Fact label={t("orders.team")}>{teamName}</Fact>
           <Fact label={t("orders.marketplace")}>
             {shop ? <MarketplaceBadge marketplace={shop.marketplace} size="sm" /> : undefined}
+          </Fact>
+          {/* THE SHOP IT IS FILED UNDER — and, in every status, the fix of a wrong one beside it
+              (an-orders-shop-is-fixed-and-counted-on-the-day). */}
+          <Fact label={t("orders.shop")}>
+            {shop ? (
+              <Flex gap="2" align="center" wrap="wrap">
+                <Text fontSize="sm" data-testid="order-shop-name">
+                  {shop.name}
+                </Text>
+                <ChangeShopAction teamId={actingTeam} order={order} />
+              </Flex>
+            ) : undefined}
           </Fact>
           <Fact label={t("orderDetail.info.createdAt")}>{formatUnixDateTime(order.createdAtUnix)}</Fact>
           {/* WHEN THE BUYER ORDERED, beside when we wrote it down — two facts, and an order typed in on Monday for a
@@ -303,11 +335,19 @@ export function SellerOrderDetailPage() {
     >
       <NotesSection
         key={order.id.toString()}
-        teamId={noteWriter(teamId, order)}
+        teamId={noteWriter(actingTeam, order)}
         orderId={order.id}
         logs={order.timelineLogs}
         actors={actors.data}
       />
+    </Section>
+  );
+
+  // ── TAG (backlog #100): the order's own tags, an add box over the orders' one list, × on a custom tag; the admins'
+  // system tags locked for a team's user, and Kelola tag for Root / the Administrator (OrderTagsBox).
+  const tagsSection = (
+    <Section title={t("orders.tags.title")} id={sectionDomId("tags")} icon={sectionIcon("tags")} testId="section-tags">
+      <OrderTagsBox orderId={order.id} tags={tagsOfOrder(order)} api={tagsApi} />
     </Section>
   );
 
@@ -326,30 +366,15 @@ export function SellerOrderDetailPage() {
           // ⚠ A PHONE GETS ONE BLOCK PER LINE, NOT THE TABLE (owner: *"product itemsnya kepotong-potong
           // karena terlalu sempit"*). Five columns in 360px clamped both product names to a word each, and
           // the qty and line total sat off the edge in the scroll box. Here each name gets the full width
-          // and the arithmetic reads as a sentence: harga beli × qty = line total.
-          <Stack gap="0" data-testid="order-items-list">
-            {order.items.map((item, index) => (
-              <Stack
-                key={item.id.toString()}
-                gap="2"
-                py="3"
-                borderTopWidth={index === 0 ? "0" : "1px"}
-                borderColor="border"
-                data-testid={`order-item-${item.id}`}
-              >
-                <ProductListItem product={lineProduct(item)} />
-                <Flex justify="space-between" align="baseline" gap="3" fontSize="sm">
-                  <Text color="fg.muted">
-                    {item.unitCost > 0 ? formatRupiah(lineUnitBeli(item)) : "—"} × {item.quantity}
-                    {teamName ? ` · ${teamName}` : ""}
-                  </Text>
-                  <Text fontWeight="bold" whiteSpace="nowrap">
-                    {item.unitCost > 0 ? formatRupiah(lineTotalBeli(item)) : "—"}
-                  </Text>
-                </Flex>
-              </Stack>
-            ))}
-          </Stack>
+          // and the arithmetic reads as a sentence: harga beli × qty = line total. The warehouse's Info tab draws
+          // the same blocks (`ItemBlocks`, backlog #105).
+          <ItemBlocks
+            items={order.items}
+            productOf={lineProduct}
+            teamName={teamName}
+            testId="order-items-list"
+            itemTestId={(item) => `order-item-${item.id}`}
+          />
         ) : (
           <Box overflowX="auto" maxW="full">
             {/* ⚠ ITS OWN SCROLL BOX. A table is the one thing allowed to be wider than a phone, and
@@ -428,24 +453,45 @@ export function SellerOrderDetailPage() {
           testId="timeline-rail"
           items={[...steps].reverse().map((log) => {
             const who = personName(actors.data?.get(log.actorId.toString()));
-            const fromKey = timelineFromKey(log.from);
-            const when = [formatUnixDateTime(log.createdAtUnix), fromKey ? t(fromKey) : ""].filter(Boolean).join(" · ");
+            const when = formatUnixDateTime(log.createdAtUnix);
+            // WHICH SIDE, AS ITS BADGE (owner: *"di timeline gudang dan penjual juga"*, OrderSideBadge) — after the time, before who.
+            const side = timelineFromKey(log.from) ? (
+              <>
+                {" · "}
+                <OrderSideBadge from={log.from} />
+              </>
+            ) : null;
 
             return {
               key: log.id.toString(),
               testId: `order-timeline-${timelineSlug(log)}`,
-              title: t(timelineTitleKey(log, steps.indexOf(log))),
-              // When · from · who · note — the person drawn by the shared ActorName, so a row Root or the System
-              // Administrator wrote from outside the team carries the "by Root team" badge (an-override-shows-a-platform-badge).
-              meta: who ? (
+              // PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*): the move
+              // made without the item scan reads *Dikemas · dipaksa, tanpa scan · oleh <who>*.
+              title: log.forced ? (
                 <>
-                  {when}
-                  {when ? " · " : ""}
-                  <ActorName name={who} isOverride={log.isOverride} size="xs" />
-                  {log.note ? ` · ${log.note}` : ""}
+                  {t(timelineTitleKey(log, steps.indexOf(log)))}
+                  <span data-testid={`order-timeline-${timelineSlug(log)}-forced`}>
+                    {" · "}
+                    {who ? t("orders.timeline.forced", { who }) : t("orders.timeline.forcedNoActor")}
+                  </span>
                 </>
               ) : (
-                [when, log.note].filter(Boolean).join(" · ")
+                t(timelineTitleKey(log, steps.indexOf(log)))
+              ),
+              // When · from · who · note — the person drawn by the shared ActorName, so a row Root or the System
+              // Administrator wrote from outside the team carries the "by Root team" badge (an-override-shows-a-platform-badge).
+              meta: (
+                <>
+                  {when}
+                  {side}
+                  {who ? (
+                    <>
+                      {side ? " " : " · "}
+                      <ActorName name={who} isOverride={log.isOverride} size="xs" />
+                    </>
+                  ) : null}
+                  {log.note ? ` · ${log.note}` : ""}
+                </>
               ),
             };
           })}
@@ -473,8 +519,10 @@ export function SellerOrderDetailPage() {
           label: t("orderDetail.shipping.deadline"),
           value: deadline !== undefined ? formatUnixDateTime(deadline) : undefined,
         }}
-        trail={outboundTrail}
-        trailMark={<NotImplemented list={ORDER_DETAIL_PENDING} id="shippingTracking" />}
+        tracking={tracking}
+        trailMark={
+          tracking.kind === "notConfigured" ? <NotImplemented list={ORDER_DETAIL_PENDING} id="shippingTracking" /> : undefined
+        }
         testId="shipment-outbound"
       />
     </Section>
@@ -530,6 +578,8 @@ export function SellerOrderDetailPage() {
         bare
         orderId={order.id}
         shopId={order.shopId}
+        // From the root team the ledger is read and posted as this team (actingTeamFor, inside the tab).
+        orderTeamId={order.teamId}
         orderRef={order.orderExternalRefId || String(order.id)}
         // The SAME total sistem the money section shows, so the ledger's margins and the page's agree.
         totalBeli={orderSpend(productCost, fees ?? 0, !anyCostMissing && fees !== null) ?? undefined}
@@ -598,10 +648,11 @@ export function SellerOrderDetailPage() {
                 phone, `⋯` alone. */}
             <Flex gap="1" align="center">
               <OrderActionBar
-                teamId={teamId}
+                teamId={actingTeam}
                 orderId={order.id}
                 stage={stage?.id}
                 warehouseId={order.warehouseId}
+                orderRef={order.orderExternalRefId}
                 compact={mobile}
               />
             </Flex>
@@ -625,7 +676,7 @@ export function SellerOrderDetailPage() {
           first thing read, but they scroll away instead of riding over every section. */}
       {mobile && deadlineLine}
 
-      <NotImplementedSummary list={ORDER_DETAIL_PENDING} />
+      <NotImplementedSummary list={pending} />
 
       {/* ① WHERE THE ORDER IS, as a picture — under the header, not in it (owner: *"jangan di sticky"*),
           so the sticky block stays one line. */}
@@ -681,6 +732,7 @@ export function SellerOrderDetailPage() {
                 {settlementSection}
               </Stack>
               <Stack gap="section" minW="0">
+                {tagsSection}
                 {notesSection}
                 {recipientSection}
               </Stack>
@@ -689,6 +741,7 @@ export function SellerOrderDetailPage() {
         ) : (
           <Stack gap="section" maxW="5xl" minW="0" w="full">
             {infoSection}
+            {tagsSection}
             {notesSection}
             {itemsSection}
             {timelineSection}

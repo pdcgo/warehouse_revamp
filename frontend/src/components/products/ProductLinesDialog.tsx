@@ -165,8 +165,7 @@ export function ProductLinesDialog({
 
                       <Table.Body>
                         {lines.map((line) => (
-                          // A row lights up under the pointer, every cell (a-table-row-lights-up).
-                          <Table.Row key={line.id} css={{ _hover: { "& > td": { bg: "bg.muted" } } }}>
+                          <Table.Row key={line.id}>
                             <Table.Cell whiteSpace="nowrap">{line.productCode}</Table.Cell>
                             {/* The one column allowed to be long, so it is the one that wraps. */}
                             <Table.Cell minW="40">{line.name}</Table.Cell>

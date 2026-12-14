@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { unmarkOperationalForStory } from "../../../../.storybook/financialAccountStub";
+import { archiveAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { BERAS, CAHAYA, CAHAYA_STORE, type Canvas, EditOngoing, FORM_META, connectSupplier, loaded, pickProducts } from "./kit";
 
@@ -11,7 +11,7 @@ import { BERAS, CAHAYA, CAHAYA_STORE, type Canvas, EditOngoing, FORM_META, conne
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockForm/Summary",
+  title: "Pages/Selling/Inventories/Restock/Form/Summary",
   ...FORM_META,
 } satisfies Meta;
 
@@ -38,7 +38,7 @@ async function pickCourier(canvas: Canvas, code: string) {
 
 // THE CHECKS RUN IN THE FORM'S ORDER (owner: *"untuk urutan validasi restocknya mulai dari produk, gudang, rekening,
 // resi"*, *"di produk perlu cek semuanya punya supplier dulu"*, the-checks-run-products-warehouse-account-resi) — the line
-// by Buat Restok names one thing at a time: the products, a supplier and a total on every one, the warehouse, the paying account
+// by Buat Restok names one thing at a time: the products, a total on every one (a supplier is optional — restock.md given 15), the warehouse, the paying account
 // (a-restock-names-its-paying-account), the courier (the-courier-is-required-on-the-form), the resi — and while the resi
 // is being checked, that it is (a-reference-in-use-stops-the-restock-form); then the ready mark, and Buat Restok saves.
 export const TheChecksRunProductsWarehouseAccountResi: Story = {
@@ -50,11 +50,10 @@ export const TheChecksRunProductsWarehouseAccountResi: Story = {
 
     await first("lines");
     await pickProducts(canvas, [BERAS]);
-    await first("supplier");
-    await expect(canvas.getByTestId("restock-line-0-supplier-required")).toBeVisible();
-
-    await userEvent.click(canvas.getByTestId("restock-line-0-picker-trigger"));
-    await connectSupplier("restock-line-0-picker", "Cahaya", CAHAYA.id, CAHAYA_STORE);
+    // No supplier is picked, and none is asked for: a supplier is OPTIONAL (owner 2026-11-27,
+    // the-supplier-popup-points-to-create-supplier-when-none-exists) — the line carries no required mark, and the restock
+    // below is created without one (restock.md given 15, *restock created without a supplier*).
+    await expect(canvas.queryByTestId("restock-line-0-supplier-required")).toBeNull();
     // The count starts at 1; the TOTAL must be typed (the-count-and-total-are-required).
     await first("total");
     await expect(canvas.getByTestId("restock-total-required-0")).toBeVisible();
@@ -89,7 +88,7 @@ export const TheChecksRunProductsWarehouseAccountResi: Story = {
   },
 };
 
-// a-restock-names-its-paying-account: BCA Operasional is picked, then an admin unmarks it before Buat Restok. The server
+// a-restock-names-its-paying-account: BCA Operasional is picked, then an admin archives it before Buat Restok. The server
 // refuses — FailedPrecondition, naming the account — and its words are said on the form, which stays where it is. Nothing
 // is raised.
 export const ARefusedPayingAccountIsSaid: Story = {
@@ -108,11 +107,11 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await userEvent.type(canvas.getByTestId("restock-receipt"), "JNE7000000002", { delay: 20 });
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
 
-    unmarkOperationalForStory(BCA_OPS);
+    archiveAccountForStory(BCA_OPS);
     await userEvent.click(button);
 
     await expect(await canvas.findByTestId("restock-create-error", {}, { timeout: 4000 })).toHaveTextContent(
-      "BCA Operasional is not one of the team's active operational accounts — pick another, or ask an admin to mark it operational",
+      "BCA Operasional is archived — it is not one of the team's active accounts",
     );
     await expect(canvas.queryByTestId("at-restock-list")).toBeNull();
     await expect(canvas.getByTestId("submit-restock")).toBeInTheDocument();
@@ -180,6 +179,10 @@ export const TheNoteSitsOverBuatRestok: Story = {
     await expect(money).toContainElement(canvas.getByTestId("restock-note"));
     await expect(after(canvas.getByTestId("restock-summary"), canvas.getByTestId("restock-note"))).toBe(true);
     await expect(after(canvas.getByTestId("restock-note"), canvas.getByTestId("submit-restock"))).toBe(true);
+    // The raise's note — the restock's first on its timeline: an example in it and its count
+    // (every-form-field-shows-an-example, a-limited-field-shows-its-count).
+    await expect(canvas.getByTestId("restock-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
+    await expect(canvas.getByTestId("restock-note-count")).toHaveTextContent("0/1000");
   },
 };
 
@@ -228,10 +231,19 @@ export const TheSummaryFoldsItsProducts: Story = {
 
     // Unfolding, the list cannot scroll until the box has finished growing — no scrollbar flashes through the
     // animation (owner: *"collapse muncul scrollbar dan mengganggu"*, the-summary-folds-without-a-scrollbar).
+    // The reading is taken where it cannot lose the race (#326): a MutationObserver on the list reads its overflow in the
+    // microtasks right after the toggle's render changes it — before the animation can end, which is a later task. Read
+    // once after a find, a loaded machine reached the list after the animation had ended, and it said `auto`.
+    const list = canvas.getByTestId("restock-summary-lines");
+    // The fold's own hold is over first, so the unfold's toggle is what hides the overflow again.
+    await waitFor(() => expect(getComputedStyle(list).overflowY).toBe("auto"), { timeout: 5000 });
+    const asItUnfolds: string[] = [];
+    const watch = new MutationObserver(() => asItUnfolds.push(getComputedStyle(list).overflowY));
+    watch.observe(list, { attributes: true });
     await userEvent.click(toggle);
-    const list = await canvas.findByTestId("restock-summary-lines");
-    await expect(getComputedStyle(list).overflowY).toBe("hidden");
-    await waitFor(() => expect(getComputedStyle(list).overflowY).toBe("auto"));
+    await waitFor(() => expect(asItUnfolds[0]).toBe("hidden"), { timeout: 5000 });
+    await waitFor(() => expect(getComputedStyle(list).overflowY).toBe("auto"), { timeout: 5000 });
+    watch.disconnect();
     await expect(list).toBeVisible();
   },
 };

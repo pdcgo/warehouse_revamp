@@ -68,21 +68,35 @@ const (
 	// browser — under the warehouse's team, and read back through an expiring signed link. Private like the labels it
 	// holds: each names a buyer and an address.
 	DocumentResourceType_DOCUMENT_RESOURCE_TYPE_ORDER_LABELS DocumentResourceType = 9
+	// PRIVATE: Root's app files — one version of an app the root team publishes, e.g. the San Warehouse Extension's .zip
+	// (root-publishes-apps-and-the-teams-download-them). Uploaded ONLY by Root, in the root team (RequestUpload refuses
+	// anyone else, the root team's Administrator included), up to 50 MiB — the one type past the 15 MiB ceiling. Read by
+	// the teams it is shown to through the app service's in-process door (AppFileURL), never a share; kept until Root
+	// deletes the version — the generated-file sweep never takes one.
+	DocumentResourceType_DOCUMENT_RESOURCE_TYPE_APP_FILE DocumentResourceType = 10
+	// PUBLIC: an app's icon (apps-get-a-detail-page-an-icon-and-a-markdown-guide) — a square PNG, JPEG or WebP up to
+	// 1 MiB, served at a stable public URL like a PROFILE_PICTURE (anyone holding the link opens it). Uploaded ONLY by Root,
+	// in the root team — the same gate as APP_FILE (the root team's Administrator included in the refusal); RequestUpload
+	// refuses any other content type, ConfirmUpload any other bytes. The app service names it in AppCreate / AppUpdate and
+	// copies its public URL onto the app; a replaced or removed icon, and a deleted app's, is deleted from storage.
+	DocumentResourceType_DOCUMENT_RESOURCE_TYPE_APP_ICON DocumentResourceType = 11
 )
 
 // Enum value maps for DocumentResourceType.
 var (
 	DocumentResourceType_name = map[int32]string{
-		0: "DOCUMENT_RESOURCE_TYPE_UNSPECIFIED",
-		1: "DOCUMENT_RESOURCE_TYPE_GENERAL",
-		2: "DOCUMENT_RESOURCE_TYPE_PROFILE_PICTURE",
-		3: "DOCUMENT_RESOURCE_TYPE_PRODUCT_IMAGE",
-		4: "DOCUMENT_RESOURCE_TYPE_ORDER_RECEIPT",
-		5: "DOCUMENT_RESOURCE_TYPE_PAYMENT_PROOF",
-		6: "DOCUMENT_RESOURCE_TYPE_SETTLEMENT_STATEMENT",
-		7: "DOCUMENT_RESOURCE_TYPE_ORDER_EXPORT",
-		8: "DOCUMENT_RESOURCE_TYPE_TABLE_EXPORT",
-		9: "DOCUMENT_RESOURCE_TYPE_ORDER_LABELS",
+		0:  "DOCUMENT_RESOURCE_TYPE_UNSPECIFIED",
+		1:  "DOCUMENT_RESOURCE_TYPE_GENERAL",
+		2:  "DOCUMENT_RESOURCE_TYPE_PROFILE_PICTURE",
+		3:  "DOCUMENT_RESOURCE_TYPE_PRODUCT_IMAGE",
+		4:  "DOCUMENT_RESOURCE_TYPE_ORDER_RECEIPT",
+		5:  "DOCUMENT_RESOURCE_TYPE_PAYMENT_PROOF",
+		6:  "DOCUMENT_RESOURCE_TYPE_SETTLEMENT_STATEMENT",
+		7:  "DOCUMENT_RESOURCE_TYPE_ORDER_EXPORT",
+		8:  "DOCUMENT_RESOURCE_TYPE_TABLE_EXPORT",
+		9:  "DOCUMENT_RESOURCE_TYPE_ORDER_LABELS",
+		10: "DOCUMENT_RESOURCE_TYPE_APP_FILE",
+		11: "DOCUMENT_RESOURCE_TYPE_APP_ICON",
 	}
 	DocumentResourceType_value = map[string]int32{
 		"DOCUMENT_RESOURCE_TYPE_UNSPECIFIED":          0,
@@ -95,6 +109,8 @@ var (
 		"DOCUMENT_RESOURCE_TYPE_ORDER_EXPORT":         7,
 		"DOCUMENT_RESOURCE_TYPE_TABLE_EXPORT":         8,
 		"DOCUMENT_RESOURCE_TYPE_ORDER_LABELS":         9,
+		"DOCUMENT_RESOURCE_TYPE_APP_FILE":             10,
+		"DOCUMENT_RESOURCE_TYPE_APP_ICON":             11,
 	}
 )
 
@@ -229,12 +245,14 @@ func (x *Document) GetThumbnailUrl() string {
 }
 
 type RequestUploadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	ResourceType  DocumentResourceType   `protobuf:"varint,2,opt,name=resource_type,json=resourceType,proto3,enum=warehouse.document.v1.DocumentResourceType" json:"resource_type,omitempty"`
-	ContentType   string                 `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
-	SizeBytes     int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	Filename      string                 `protobuf:"bytes,5,opt,name=filename,proto3" json:"filename,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	TeamId       uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ResourceType DocumentResourceType   `protobuf:"varint,2,opt,name=resource_type,json=resourceType,proto3,enum=warehouse.document.v1.DocumentResourceType" json:"resource_type,omitempty"`
+	ContentType  string                 `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	// Checked against the type's own cap before a byte is sent: 15 MiB, an APP_FILE 50 MiB, an APP_ICON 1 MiB.
+	// ConfirmUpload checks the bytes that landed again.
+	SizeBytes     int64  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Filename      string `protobuf:"bytes,5,opt,name=filename,proto3" json:"filename,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -851,7 +869,7 @@ const file_warehouse_document_v1_document_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06userId:\b\x92\xb5\x18\x04\n" +
 	"\x02\x01\x02\"5\n" +
 	"\x1bProfilePictureEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\rR\x06erased*\xb8\x03\n" +
+	"\x06erased\x18\x01 \x01(\rR\x06erased*\x82\x04\n" +
 	"\x14DocumentResourceType\x12&\n" +
 	"\"DOCUMENT_RESOURCE_TYPE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eDOCUMENT_RESOURCE_TYPE_GENERAL\x10\x01\x12*\n" +
@@ -862,7 +880,10 @@ const file_warehouse_document_v1_document_proto_rawDesc = "" +
 	"+DOCUMENT_RESOURCE_TYPE_SETTLEMENT_STATEMENT\x10\x06\x12'\n" +
 	"#DOCUMENT_RESOURCE_TYPE_ORDER_EXPORT\x10\a\x12'\n" +
 	"#DOCUMENT_RESOURCE_TYPE_TABLE_EXPORT\x10\b\x12'\n" +
-	"#DOCUMENT_RESOURCE_TYPE_ORDER_LABELS\x10\t2\xc7\x04\n" +
+	"#DOCUMENT_RESOURCE_TYPE_ORDER_LABELS\x10\t\x12#\n" +
+	"\x1fDOCUMENT_RESOURCE_TYPE_APP_FILE\x10\n" +
+	"\x12#\n" +
+	"\x1fDOCUMENT_RESOURCE_TYPE_APP_ICON\x10\v2\xc7\x04\n" +
 	"\x0fDocumentService\x12j\n" +
 	"\rRequestUpload\x12+.warehouse.document.v1.RequestUploadRequest\x1a,.warehouse.document.v1.RequestUploadResponse\x12j\n" +
 	"\rConfirmUpload\x12+.warehouse.document.v1.ConfirmUploadRequest\x1a,.warehouse.document.v1.ConfirmUploadResponse\x12r\n" +

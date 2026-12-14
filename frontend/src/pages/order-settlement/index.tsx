@@ -1,26 +1,31 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Flex, Heading, Icon, NativeSelect, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Flex, Heading, Icon, NativeSelect, Stack, Table, Tabs, Text } from "@chakra-ui/react";
 import { TriangleAlert } from "lucide-react";
 
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { SortableHeader } from "../../components/chrome/SortableHeader";
-import { Pagination } from "../../components/chrome/Pagination";
+import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { ALL_DATES, DateRangePicker, isAllDates } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ShopSelect } from "../../components/pickers/ShopSelect";
+import { OrderRefNone } from "../../features/orders/OrderRowCells";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import type { SettlementSort, SettlementSortKey } from "../../features/settlement/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
+import { dateRangeCodec } from "../../lib/urlState";
 import { netReceived, type OrderSettlement } from "./model";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { SettlementListBlock } from "./components/SettlementListBlock";
+import { SETTLEMENT_TABS, type SettlementTab } from "./settlementTab";
 
 // WHICH ORDERS LOST THE MOST AGAINST THEIR ESTIMATE — the settlement list.
 //
-// Takes its rows, sums, filters, sort and pager as PROPS — `SettlementListRoute` feeds them from
-// `OrderSettlementList` — so its stories pin the design without a server.
+// Takes its rows, sums, filters, tab, sort and pager as PROPS — `SettlementListRoute` feeds them from
+// `OrderSettlementList` (all but the tab, which the contract does not carry yet) — so its stories pin the design
+// without a server.
 //
 // ── What this screen is NOT, and both are decisions rather than omissions ────────────────────────
 //
@@ -77,9 +82,22 @@ export interface OrderSettlementPaging {
   /** Every order the filters match, across all pages — the server's `total_items`. */
   count: number;
   onPageChange: (page: number) => void;
-  /** The per-page choices. Required: the selector is on screen even when one page holds everything. */
+  /**
+   * The per-page choices. Required: on a desktop the selector is on screen even when one page holds everything; a
+   * phone draws none (a-phone-pager-is-centred-without-a-page-size).
+   */
   pageSizeOptions: number[];
   onPageSizeChange: (size: number) => void;
+}
+
+/**
+ * THE TAB ROW (the-settlement-list-prototype-is-accepted): which orders by their adjustment. Optional, like `filters`:
+ * omitted, no row is drawn. The rows, the cards and the pager follow it — the caller narrows them (the server live,
+ * `settlementTabOf` in a story).
+ */
+export interface OrderSettlementTabs {
+  value: SettlementTab;
+  onChange: (tab: SettlementTab) => void;
 }
 
 /**
@@ -110,6 +128,8 @@ export interface OrderSettlementPageProps {
   paging?: OrderSettlementPaging;
   /** The filter bar. Optional so the component still renders from rows alone. */
   filters?: OrderSettlementFilters;
+  /** The tab row between the filter bar and the cards. Omitted, no row is drawn. */
+  tabs?: OrderSettlementTabs;
   /** The sort the rows arrived in, and how to ask for another. Optional: without it no heading sorts. */
   sort?: OrderSettlementSorting;
   /** The server's sums over the filtered set. Omitted, they are computed from the rows given. */
@@ -132,17 +152,31 @@ export function OrderSettlementPage({
   onOpenOrder,
   paging,
   filters,
+  tabs,
   sort,
   totals,
   busy = false,
   loading = false,
 }: OrderSettlementPageProps) {
   const { t } = useTranslation();
+  // A PHONE READS EACH ORDER AS A BLOCK (the-settlement-list-is-blocks-on-a-phone) — a JS breakpoint, never CSS hiding.
+  const isMobile = useIsMobile();
 
   // ⚠ NOT re-sorted here. The server ranks the whole set (`the-settlement-list-sorts-by-its-headings`)
   // and a page re-sorted on the client would undo a heading the moment it was clicked.
   const rows = orders;
   const summary = useMemo(() => totals ?? settlementTotalsOf(orders), [totals, orders]);
+
+  // WHAT THE PAGES MEAN — a new filter, sort, tab or page size starts the pager's trail over
+  // (every-list-pages-with-the-growing-pager). Read off the props the route already passes, so the route is unchanged.
+  const pagerKey = [
+    filters?.search.trim() ?? "",
+    String(filters?.shopId ?? 0n),
+    filters ? dateRangeCodec.encode(filters.range) : "",
+    sort ? `${sort.by}:${sort.dir}` : "",
+    tabs?.value ?? "",
+    String(paging?.pageSize ?? 0),
+  ].join("|");
 
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
@@ -155,6 +189,8 @@ export function OrderSettlementPage({
 
       {filters && <SettlementFilterBar filters={filters} sort={sort} />}
 
+      {tabs && <SettlementTabRow tabs={tabs} phone={isMobile} />}
+
       {loading ? (
         <ListSkeleton testId="settlement-list-loading" />
       ) : (
@@ -163,8 +199,26 @@ export function OrderSettlementPage({
         <Stack gap="section" animationStyle="swap">
           <SettlementSummary totals={summary} />
 
+          {isMobile ? (
+            // ON A PHONE each order is a BLOCK the whole of which opens it (a-phone-reads-each-line-as-a-block): the
+            // table scrolled sideways with Penyesuaian — the figure the list sorts by — past the right edge. The list
+            // keeps the table's test id, marked as the phone's (as the import detail's lines do). No headings to tap:
+            // the phone sorts from the picker in the filter sheet (the-settlement-list-sorts-by-its-headings).
+            <Stack
+              gap="0"
+              minW="0"
+              borderTopWidth="1px"
+              borderColor="border"
+              data-testid="settlement-list-table"
+              data-layout="phone"
+            >
+              {rows.map((order) => (
+                <SettlementListBlock key={String(order.orderId)} order={order} onOpen={onOpenOrder} />
+              ))}
+            </Stack>
+          ) : (
           <Box overflowX="auto">
-            <Table.Root size="sm" interactive data-testid="settlement-list-table">
+            <Table.Root size="sm" data-testid="settlement-list-table">
               <Table.Header>
                 <Table.Row>
                   <SortHeader by="orderId" sort={sort} label={t("orderSettlement.col.order")} />
@@ -183,21 +237,82 @@ export function OrderSettlementPage({
               </Table.Body>
             </Table.Root>
           </Box>
+          )}
         </Stack>
       </RefreshOverlay>
       )}
 
+      {/* THE GROWING PAGER (every-list-pages-with-the-growing-pager — this list was the last on `Pagination`), ALWAYS on
+          screen, on one page and on none (the-settlement-list-always-shows-its-pager) — so it is given no `total`,
+          which would let it step aside. The per-page selector on a desktop; on a phone the buttons centred and no
+          selector, which GrowingPager does itself (a-phone-pager-is-centred-without-a-page-size). `hasNext` from the
+          server's count; unknown while a refetch runs over kept rows, so the trail waits for the answer. */}
       {paging && (
-        <Pagination
+        <GrowingPager
           page={paging.page}
-          pageSize={paging.pageSize}
-          count={paging.count}
           onPageChange={paging.onPageChange}
+          hasNext={busy ? undefined : paging.page * paging.pageSize < paging.count}
+          resetKey={pagerKey}
+          pageSize={paging.pageSize}
           pageSizeOptions={paging.pageSizeOptions}
           onPageSizeChange={paging.onPageSizeChange}
         />
       )}
     </Stack>
+  );
+}
+
+// ── The tab row ─────────────────────────────────────────────────────────────────────────────────
+
+// WHICH ORDERS, BY THEIR ADJUSTMENT (the-settlement-list-prototype-is-accepted): the order list's line tabs
+// in the order list's place, between the filter bar and the cards (StageTabs' look: one row, the picked tab bold and in
+// rose — a-selected-tab-is-bold — under one sliding line). NO COUNTS on the tabs — the cards say how many
+// (the-status-tabs-carry-no-counts, read the same way). The cards stay open: no Statistik button joins the row
+// (the-settlement-list-summary-is-the-order-lists-cards).
+//
+// ON A PHONE the row slides inside its own width, a tab never shrinks and no bar is drawn under it
+// (nothing-runs-past-a-phones-edge — the transfer lists' and the import detail's row). `overflowY` hidden on both
+// shells: an `auto` x makes y auto too and draws a stray vertical bar at the row's end.
+function SettlementTabRow({ tabs, phone }: { tabs: OrderSettlementTabs; phone: boolean }) {
+  const { t } = useTranslation();
+  // Each label a literal key, so the locale check (i18n/keys.test.ts) sees every one.
+  const label: Record<SettlementTab, string> = {
+    all: t("orderSettlement.listTab.all"),
+    awaiting: t("orderSettlement.listTab.awaiting"),
+    minus: t("orderSettlement.listTab.minus"),
+    plus: t("orderSettlement.listTab.plus"),
+    unrecorded: t("orderSettlement.listTab.unrecorded"),
+  };
+
+  return (
+    <Tabs.Root
+      value={tabs.value}
+      onValueChange={(e) => tabs.onChange(e.value as SettlementTab)}
+      minW="0"
+      data-testid="settlement-tabs"
+    >
+      <Tabs.List
+        flexWrap="nowrap"
+        overflowX="auto"
+        overflowY="hidden"
+        maxW="full"
+        {...(phone ? { css: { scrollbarWidth: "none" } } : {})}
+      >
+        {SETTLEMENT_TABS.map((value) => (
+          <Tabs.Trigger
+            key={value}
+            value={value}
+            flexShrink="0"
+            whiteSpace="nowrap"
+            data-testid={`settlement-tab-${value}`}
+          >
+            {label[value]}
+          </Tabs.Trigger>
+        ))}
+        {/* One underline, sliding to the picked tab (motion-is-small-quick-and-shared). */}
+        <Tabs.Indicator />
+      </Tabs.List>
+    </Tabs.Root>
   );
 }
 
@@ -309,13 +424,16 @@ function ListRow({
       onClick={() => onOpen?.(order.orderId)}
       data-testid={`settlement-row-${order.orderId}`}
     >
-      <Table.Cell>
-        <Text fontSize="sm">{order.orderRef || t("orderSettlement.noRef")}</Text>
+      {/* The order's current marketplace ref (the-settlement-list-reads-each-orders-ref-and-shop) — its id until the
+          list's one ref read answers, and the order list's own em-dash for an order with none. */}
+      <Table.Cell data-testid={`settlement-cell-ref-${order.orderId}`}>
+        {order.orderRef === "" ? <OrderRefNone /> : <Text fontSize="sm">{order.orderRef}</Text>}
         {/* ⚠ NO SOURCE BADGE ON THE ROW (owner: *"hilangkan sama sekali"*). Whether an order holds a
             hand-typed entry needs its entries, which a list row does not carry — so a Manual mark here
             could only ever be right in a story. The source shows on each entry in the order's ledger. */}
       </Table.Cell>
-      <Table.Cell>
+      {/* The shop's name, from the team's shops the shop filter reads; a shop not among them leaves the cell empty. */}
+      <Table.Cell data-testid={`settlement-cell-shop-${order.orderId}`}>
         <Text fontSize="sm">{order.shopName}</Text>
       </Table.Cell>
 

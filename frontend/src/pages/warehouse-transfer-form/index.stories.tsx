@@ -5,6 +5,8 @@ import { archiveAccountForStory } from "../../../.storybook/financialAccountStub
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { toastSays } from "../../components/feedback/toastStory";
+import { typeNumber } from "../../components/inputs/numberInputStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferFormPage } from "./index";
@@ -25,7 +27,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Inventory/WarehouseTransfer/TransferForm",
+  title: "Pages/Selling/Inventories/Transfers/Form",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true, layout: "padded" },
   beforeEach: () => {
@@ -40,7 +42,7 @@ type Story = StoryObj<typeof meta>;
 // The new transfer's id — one past the fixtures' last.
 const NEW_ID = 610n;
 
-// Toko Melati's BCA Operasional — active, marked operational (financialAccountFixtures).
+// Toko Melati's BCA Operasional — active (financialAccountFixtures).
 const BCA_OPS = 1301n;
 
 async function pickBeras() {
@@ -54,9 +56,9 @@ async function pickBeras() {
 // TWO TeamSelects on one page, and each portals its own listbox — so an option's test id exists twice. The one to click
 // is in the listbox THIS field's input controls, which the input names in `aria-controls`.
 //
-// ⚠ TeamSelect REMOUNTS once its list lands (`key={filled ? "ready" : "loading"}`), so an input read before then is
-// detached and clicking it opens nothing — and the LOADING combobox has a listbox of its own, just an empty one. So the
-// input is re-read until the option itself is in the listbox it names.
+// ⚠ TeamSelect draws its options only once its list lands (until then its listbox holds a spinner), so the input and the
+// listbox it names are re-read until the option itself is in it (the field itself stays since #388 — it was remounted
+// when the list landed, and an input read before then was detached).
 async function pickTeamIn(field: HTMLElement, teamCode: string) {
   let input!: HTMLElement;
   let option: HTMLElement | null = null;
@@ -123,8 +125,9 @@ export const MoreThanAHoldsIsRefused: Story = {
     await pickBeras();
 
     const count = await canvas.findByTestId("transfer-form-count-74");
-    await userEvent.clear(count);
-    await userEvent.type(count, "30", { delay: 40 });
+    // A key at a time, the box settled after each: zag writes each key back a frame later — a 30 landing as "03" is no
+    // longer more than A holds (#418).
+    await typeNumber(count, "30");
 
     await waitFor(() => expect(canvas.getByTestId("transfer-form-missing")).toHaveTextContent(/stock/i));
     await expect(canvas.getByTestId("transfer-form-submit")).toBeDisabled();
@@ -143,10 +146,10 @@ export const ACostNeedsAnAccount: Story = {
   },
 };
 
-// The account paying the trip must be one of the team's ACTIVE OPERATIONAL accounts, exactly as a restock's
-// (a-transfer-names-its-paying-account, operational-accounts-pay-for-operations). BCA Operasional is picked, then an
-// admin unmarks it before Save: the server refuses — FailedPrecondition, naming the account — its words are said, the
-// form stays where it is, and nothing is opened.
+// The account paying the trip must be one of the team's ACTIVE accounts, exactly as a restock's
+// (a-transfer-names-its-paying-account, any-active-account-pays). BCA Operasional is picked, then an admin archives it
+// before Save: the server refuses — FailedPrecondition, naming the account — its words are said, the form stays where it
+// is, and nothing is opened.
 export const ARefusedPayingAccountIsSaid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await route(canvasElement);
@@ -166,13 +169,7 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await waitFor(() => expect(canvas.getByTestId("transfer-form-submit")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("transfer-form-submit"));
 
-    await expect(
-      await screen.findByText(
-        "BCA Operasional is archived — it is not one of the team's active accounts",
-        {},
-        { timeout: 4000 },
-      ),
-    ).toBeInTheDocument();
+    await toastSays("BCA Operasional is archived — it is not one of the team's active accounts");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
     await expect(canvas.getByTestId("transfer-form")).toBeInTheDocument();
     await expect(() => transferWire(NEW_ID)).toThrow();

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Alert, Button, Card, Field, Heading, Stack, Text } from "@chakra-ui/react";
+import { Alert, Button, Field, Stack, Text } from "@chakra-ui/react";
+import { Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { FoldSection, READABLE_FIELD_MAX_W, SAVE_AT_THE_RIGHT } from "../../../components/chrome/FoldSection";
+import { settingsFold } from "./settingsFolds";
 import { rpcError } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
 import { TeamSelect } from "../../../components/teams/TeamSelect";
@@ -49,46 +52,48 @@ export function ReturnWarehouseCard({ teamId, canEdit }: ReturnWarehouseCardProp
   }
 
   return (
-    <Card.Root data-testid="settings-return-warehouse">
-      <Card.Body>
-        <form onSubmit={submit}>
-          <Stack gap="card">
-            <Heading size="sm">{t("account.returnWarehouse")}</Heading>
+    <FoldSection
+      {...settingsFold("returnWarehouse")}
+      icon={Undo2}
+      title={t("account.returnWarehouse")}
+      testId="settings-return-warehouse"
+    >
+      <form onSubmit={submit}>
+        <Stack gap="card">
+          <Text color="fg.muted" fontSize="xs">
+            {t("account.returnWarehouseHint")}
+          </Text>
 
-            <Text color="fg.muted" fontSize="xs">
-              {t("account.returnWarehouseHint")}
-            </Text>
+          {notSet && (
+            <Alert.Root status="warning" data-testid="return-warehouse-not-set">
+              <Alert.Indicator />
+              <Alert.Title>{t("account.returnWarehouseNotSet")}</Alert.Title>
+            </Alert.Root>
+          )}
 
-            {notSet && (
-              <Alert.Root status="warning" data-testid="return-warehouse-not-set">
-                <Alert.Indicator />
-                <Alert.Title>{t("account.returnWarehouseNotSet")}</Alert.Title>
-              </Alert.Root>
-            )}
+          <Field.Root maxW={READABLE_FIELD_MAX_W}>
+            <Field.Label>{t("account.warehouse")}</Field.Label>
+            <TeamSelect
+              value={picked === 0n ? undefined : picked}
+              teamType={TeamType.WAREHOUSE}
+              disabled={!canEdit || save.isPending}
+              onChange={setPicked}
+            />
+          </Field.Root>
 
-            <Field.Root>
-              <Field.Label>{t("account.warehouse")}</Field.Label>
-              <TeamSelect
-                value={picked === 0n ? undefined : picked}
-                teamType={TeamType.WAREHOUSE}
-                disabled={!canEdit || save.isPending}
-                onChange={setPicked}
-              />
-            </Field.Root>
-
-            <Button
-              type="submit"
-              colorPalette="brand"
-              loading={save.isPending}
-              // Nothing picked cannot be saved (there is no clear), and the saved warehouse again is no change.
-              disabled={!canEdit || picked === 0n || picked === saved}
-              data-testid="save-return-warehouse"
-            >
-              {t("account.save")}
-            </Button>
-          </Stack>
-        </form>
-      </Card.Body>
-    </Card.Root>
+          <Button
+            type="submit"
+            colorPalette="brand"
+            {...SAVE_AT_THE_RIGHT}
+            loading={save.isPending}
+            // Nothing picked cannot be saved (there is no clear), and the saved warehouse again is no change.
+            disabled={!canEdit || picked === 0n || picked === saved}
+            data-testid="save-return-warehouse"
+          >
+            {t("account.save")}
+          </Button>
+        </Stack>
+      </form>
+    </FoldSection>
   );
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { layerHears } from "../../../components/chrome/layerStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { At502, At503, At504, SELLING_DETAIL_META, loaded, openTab, trailRows } from "./kit";
 
@@ -9,7 +10,7 @@ import { At502, At503, At504, SELLING_DETAIL_META, loaded, openTab, trailRows } 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSellingDetail/Actions",
+  title: "Pages/Selling/Inventories/Restock/Detail/Actions",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 
@@ -115,18 +116,23 @@ export const CancelAsksAboutTheMoney: Story = {
   },
 };
 
-// THE CANCEL WARNING IS MARKED (a-restock-cancel-warns-it-will-be-checked) — nothing checks a cancellation yet, so the
-// warning carries its ⚠, the first of the page's list.
-export const TheCancelWarningIsMarked: Story = {
-  name: "Cancel warning, marked",
+// A CANCEL IS JUST A CANCEL (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the dialog says
+// what it always said and asks about the money — no "will be checked" warning, no ⚠ mark — and the page's pending
+// strip is gone, its one entry having been that check.
+export const ACancelIsJustACancel: Story = {
+  name: "Cancel, no check warned",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     await userEvent.click(canvas.getByTestId("restock-action-cancel-501"));
-    const review = await screen.findByTestId("restock-cancel-review");
-    await waitFor(() => expect(review).toBeVisible());
-    await expect(within(review).getByTestId("not-implemented-cancelReview")).toHaveTextContent("1");
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(screen.getByTestId("restock-cancel-money")).toBeVisible());
+    await expect(dialog).toHaveTextContent("It is still on its way. Once cancelled it cannot be reopened.");
+    await expect(dialog).toHaveTextContent("Did the money come back?");
+    await expect(dialog).not.toHaveTextContent(/will be checked/i);
+    await expect(screen.queryByTestId("restock-cancel-review")).toBeNull();
+    await expect(dialog.querySelector('[data-testid^="not-implemented-"]')).toBeNull();
   },
 };
 
@@ -139,7 +145,9 @@ export const MarkLostMovesItToLost: Story = {
     await userEvent.click(canvas.getByTestId("restock-action-mark-lost-501"));
 
     const reason = await screen.findByTestId("restock-lost-reason");
-    await waitFor(() => expect(reason).toBeVisible());
+    // Typed into once the confirm hears (layerHears): its focus trap moves the focus to its × a frame after it opens,
+    // and a key before then lands there — the space of "Kurir kehilangan" pressed it, closing the dialog unsaved (#422).
+    await layerHears(reason);
     await userEvent.type(reason, "Kurir kehilangan paket", { delay: 20 });
     await userEvent.click(screen.getByTestId("confirm-action"));
 

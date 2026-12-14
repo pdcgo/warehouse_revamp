@@ -34,7 +34,7 @@ func (s *sentEvents) send(_ context.Context, _ *role_basev1.Identity, event *eve
 func moneyService(t *testing.T, sent *sentEvents) *inventory_v1.Service {
 	t.Helper()
 
-	return inventory_v1.NewService(san_testdb.DB(t), nil, nil, fakeSuppliers{arrMelati: true, arrSinar: true}, sent.send, nil, nil, nil)
+	return inventory_v1.NewService(san_testdb.DB(t), nil, nil, fakeSuppliers{arrMelati: true, arrSinar: true}, sent.send, nil, nil, nil, nil, nil)
 }
 
 // Raised: goods 250.000 + shipping 20.000 left account 7 — never the courier's charge, which comes later and is the
@@ -66,7 +66,7 @@ func TestRestockMoneyEvents_CreateAnnouncesTheAmountPaid(t *testing.T) {
 }
 
 // An edit sends what moved: a changed amount carries old and new, a moved account carries both accounts, and an edit
-// that moves no money — a note — sends nothing.
+// that moves no money — the store's Order ID — sends nothing.
 func TestRestockMoneyEvents_AnEditSendsOnlyWhatMovedMoney(t *testing.T) {
 	sent := &sentEvents{}
 	svc := moneyService(t, sent)
@@ -78,7 +78,7 @@ func TestRestockMoneyEvents_AnEditSendsOnlyWhatMovedMoney(t *testing.T) {
 
 		req := &inventoryv1.RestockRequestUpdateRequest{
 			TeamId: arrSellingTeam, RequestId: raised.GetId(),
-			WarehouseId: arrWarehouse, FinanceAccountId: arrAccount, Receipt: "SCP123", ShipmentCost: 20000,
+			WarehouseId: arrWarehouse, FinanceAccountId: arrAccount, Receipt: raised.GetReceipt(), ShipmentCost: 20000,
 			Items: arrLines(),
 		}
 		mutate(req)
@@ -90,10 +90,10 @@ func TestRestockMoneyEvents_AnEditSendsOnlyWhatMovedMoney(t *testing.T) {
 	}
 
 	sent.events = nil
-	edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.Note = "urgent, for the sale" })
+	edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.InvoiceRefId = "ORDER-2026-77" })
 
 	if len(sent.events) != 0 {
-		t.Fatalf("a note-only edit published %d events, want none", len(sent.events))
+		t.Fatalf("an Order-ID-only edit published %d events, want none", len(sent.events))
 	}
 
 	edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.Items[0].Count, r.Items[0].Total = 12, 120000 })

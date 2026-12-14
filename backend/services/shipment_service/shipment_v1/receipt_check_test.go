@@ -55,7 +55,7 @@ func sample(t *testing.T, name string) []byte {
 func receiptCheck(t *testing.T, content []byte) *shipmentv1.ReceiptCheckResponse {
 	t.Helper()
 
-	resp, err := shipment_v1.NewService(nil).ReceiptCheck(context.Background(), connect.NewRequest(&shipmentv1.ReceiptCheckRequest{
+	resp, err := shipment_v1.NewService(nil, nil).ReceiptCheck(context.Background(), connect.NewRequest(&shipmentv1.ReceiptCheckRequest{
 		FileContent: content,
 	}))
 	if err != nil {
@@ -365,7 +365,7 @@ func mountedReceipt(t *testing.T, opts ...connect.ClientOption) (shipmentv1conne
 	chain := connect.WithInterceptors(validate.NewInterceptor(), access_interceptors.NewInterceptor(signer, noRoles{}))
 
 	mux := http.NewServeMux()
-	san_grpc.Register(mux, shipment_service.NewRegister(mux, shipment_v1.NewService(nil), chain))
+	san_grpc.Register(mux, shipment_service.NewRegister(mux, shipment_v1.NewService(nil, nil), chain))
 
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)

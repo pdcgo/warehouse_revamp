@@ -26,6 +26,15 @@ import (
 // Children first, so the harness's DELETEs do not fight the foreign keys. The stock count's tables and the found requests
 // point at the transactions, the batches and the racks, so they go first.
 var ledgerTables = []string{
+	// A custom shipment's rows point at its sample take (backlog #88): cleared first, so no race leaves a parcel
+	// holding a transaction another suite deletes. A goods-missing note's lines point at its trail row (P6).
+	"custom_shipment_missing_lines",
+	"custom_shipment_logs",
+	"custom_shipment_items",
+	"custom_shipments",
+	"inventory_supplier_sold_totals",
+	"inventory_stock_daily_changes",
+	"inventory_door_daily_reports",
 	"inventory_lost_daily_reports",
 	"found_requests",
 	"problem_claimed_transactions",
@@ -107,7 +116,7 @@ func raceService(db *gorm.DB) *inventory_v1.Service {
 	return inventory_v1.NewService(db, nil, nil, nil, nil, fakeFacts{
 		raceProductA: {TeamID: raceOwner},
 		raceProductB: {TeamID: raceOwner},
-	}, nil, nil)
+	}, nil, nil, nil, nil)
 }
 
 func raceTake(svc *inventory_v1.Service, key string, lines ...*inventoryv1.OrderTransactionLine) error {

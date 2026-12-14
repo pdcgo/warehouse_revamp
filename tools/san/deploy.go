@@ -18,6 +18,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_dbtarget"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 )
 
 // `san deploy` ships ONE service to Cloud Run (san-deploy-ships-one-service-to-cloud-run, in
@@ -29,7 +30,8 @@ import (
 // What it does, in order: pick the service → read project/region (flags, else the active gcloud config) → refuse
 // a dirty tree → print the plan → check every secret exists and that the Cloud Run service is ours → make the
 // operator type "production" → `gcloud run deploy --source .` (Cloud Build compiles backend/cmd/<service> with
-// buildpacks; .gcloudignore keeps the upload to go.mod, go.sum and backend/) → ask the new revision's /healthz.
+// buildpacks; .gcloudignore keeps the upload to go.mod, go.sum and backend/; the revision's spans are pointed at
+// Google Cloud Trace) → ask the new revision's /healthz.
 //
 // What it does NOT do: migrate (`san migrate` stays its own, manual step — owner, 2026-11-03), create secrets, or
 // grant IAM. It touches no database, so it never asks Local/Production and --dsn means nothing to it.
@@ -44,6 +46,15 @@ type deploySecret struct {
 	Env    string
 	Secret string
 }
+
+// deployEnv is one plain (non-secret) environment variable the deploy sets.
+type deployEnv struct {
+	Name  string
+	Value string
+}
+
+// telemetryAPI is Google's OTLP endpoint's API — Cloud Trace refuses a project's spans until it is enabled there.
+const telemetryAPI = "telemetry.googleapis.com"
 
 // deployable is one service `san deploy` can ship.
 type deployable struct {
@@ -366,6 +377,28 @@ func (p deployPlan) commitLabel() string {
 	return p.Commit
 }
 
+// traceEnv points the revision's spans at Google Cloud Trace (a-trace-runs-from-the-click-to-the-listener): Google's
+// OTLP endpoint, every export signed with the revision's OWN service account (Application Default Credentials, from
+// Cloud Run's metadata server — no key file anywhere), filed under the deploy's project. Each name is a
+// san_tracing.Configuration `env` tag.
+func (p deployPlan) traceEnv() []deployEnv {
+	return []deployEnv{
+		{Name: "OTLP_ENDPOINT", Value: san_tracing.GoogleTelemetryEndpoint},
+		{Name: "OTLP_CREDENTIALS", Value: san_tracing.CredentialsGoogle},
+		{Name: "TRACE_PROJECT_ID", Value: p.Project},
+	}
+}
+
+// traceEnvArg is traceEnv as --update-env-vars takes it: NAME=value,NAME=value.
+func (p deployPlan) traceEnvArg() string {
+	pairs := make([]string, 0, 3)
+	for _, e := range p.traceEnv() {
+		pairs = append(pairs, e.Name+"="+e.Value)
+	}
+
+	return strings.Join(pairs, ",")
+}
+
 func (p deployPlan) secretsArg() string {
 	pairs := make([]string, 0, len(p.Service.Secrets))
 	for _, s := range p.Service.Secrets {
@@ -398,14 +431,34 @@ func (p deployPlan) deployArgs(envFile string) []string {
 		args = append(args, "--set-cloudsql-instances="+p.CloudSQL)
 	}
 
+	// The plain environment: --env-vars-file REPLACES all of it, so the file carries the trace settings too; with
+	// no origins to set, --update-env-vars sets only the trace settings and leaves ALLOWED_ORIGINS as deployed. gcloud
+	// takes one or the other, never both.
 	if envFile != "" {
 		args = append(args, "--env-vars-file="+envFile)
+	} else {
+		args = append(args, "--update-env-vars="+p.traceEnvArg())
 	}
 
 	return args
 }
 
-// writeEnvFile writes the plain (non-secret) environment, when there is any to set.
+// envFileContent is the env file's YAML: ALLOWED_ORIGINS, then the trace settings — the file replaces the whole
+// plain environment, so it holds every variable the deploy sets.
+func (p deployPlan) envFileContent() string {
+	var b strings.Builder
+
+	fmt.Fprintf(&b, "ALLOWED_ORIGINS: %q\n", p.AllowedOrigins)
+
+	for _, e := range p.traceEnv() {
+		fmt.Fprintf(&b, "%s: %q\n", e.Name, e.Value)
+	}
+
+	return b.String()
+}
+
+// writeEnvFile writes the plain (non-secret) environment when there are origins to set — a list with commas, which
+// --update-env-vars would split. Without them the trace settings go through --update-env-vars instead.
 func (p deployPlan) writeEnvFile() (string, func(), error) {
 	if p.AllowedOrigins == "" {
 		return "", func() {}, nil
@@ -416,7 +469,7 @@ func (p deployPlan) writeEnvFile() (string, func(), error) {
 		return "", nil, err
 	}
 
-	_, err = fmt.Fprintf(f, "ALLOWED_ORIGINS: %q\n", p.AllowedOrigins)
+	_, err = f.WriteString(p.envFileContent())
 	closeErr := f.Close()
 
 	if err == nil {
@@ -456,6 +509,8 @@ func (p deployPlan) print(out io.Writer) {
 		fmt.Fprintln(out, "  origins     unchanged")
 	}
 
+	fmt.Fprintf(out, "  traces      Google Cloud Trace (%s), signed as the revision's own service account, project %s\n",
+		san_tracing.GoogleTelemetryEndpoint, p.Project)
 	fmt.Fprintln(out, "  access      public door (--allow-unauthenticated); the service checks its own tokens")
 	fmt.Fprintf(out, "  migrations  NOT run — `san migrate up --service %s` (and user_service) first\n", p.Service.Name)
 }
@@ -468,11 +523,12 @@ func (p deployPlan) printCommands(out io.Writer) error {
 	}
 
 	fmt.Fprintf(out, "  gcloud %s\n", strings.Join(p.listArgs(), " "))
+	fmt.Fprintf(out, "  gcloud %s  (a warning only)\n", strings.Join(p.telemetryAPIArgs(), " "))
 
 	envFile := ""
 	if p.AllowedOrigins != "" {
 		envFile = "<temp env file>"
-		fmt.Fprintf(out, "  (env file: ALLOWED_ORIGINS: %q)\n", p.AllowedOrigins)
+		fmt.Fprintf(out, "  (env file:\n%s  )\n", indent(p.envFileContent(), "    "))
 	}
 
 	fmt.Fprintln(out, "  — confirm: type \"production\" —")
@@ -490,6 +546,33 @@ func (p deployPlan) listArgs() []string {
 		"--filter=metadata.name=" + p.Service.CloudRun,
 		"--format=json",
 	}
+}
+
+// telemetryAPIArgs lists the Telemetry API when it is enabled in the project — an empty list when it is not.
+func (p deployPlan) telemetryAPIArgs() []string {
+	return []string{
+		"services", "list", "--enabled",
+		"--project=" + p.Project,
+		"--filter=config.name=" + telemetryAPI,
+		"--format=json",
+	}
+}
+
+// indent puts prefix before every line of text.
+func indent(text, prefix string) string {
+	lines := strings.SplitAfter(text, "\n")
+
+	var b strings.Builder
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		b.WriteString(prefix + line)
+	}
+
+	return b.String()
 }
 
 func (p deployPlan) describeArgs() []string {
@@ -541,7 +624,31 @@ func preflight(ctx context.Context, out io.Writer, gcloud gcloudFunc, p deployPl
 		fmt.Fprintf(out, "  ✓ Cloud Run %s does not exist yet — it will be created\n", p.Service.CloudRun)
 	}
 
+	checkTelemetryAPI(ctx, out, gcloud, p)
+
 	return nil
+}
+
+// checkTelemetryAPI WARNS — it never stops the deploy — when Google's OTLP endpoint is not enabled in the project:
+// the service starts and serves either way, but Cloud Trace refuses its spans (each refused batch is logged and
+// dropped) until it is. Enabling it, like IAM, is the operator's once-per-project step.
+func checkTelemetryAPI(ctx context.Context, out io.Writer, gcloud gcloudFunc, p deployPlan) {
+	listed, err := gcloud(ctx, p.telemetryAPIArgs()...)
+	if err != nil {
+		fmt.Fprintf(out, "  ⚠ could not check the Telemetry API (%v) — traces reach Cloud Trace only once it is enabled\n",
+			err)
+
+		return
+	}
+
+	if !strings.Contains(listed, telemetryAPI) {
+		fmt.Fprintf(out, "  ⚠ the Telemetry API is not enabled in %s — the service runs, but Cloud Trace refuses its "+
+			"spans until `gcloud services enable %s --project=%s`\n", p.Project, telemetryAPI, p.Project)
+
+		return
+	}
+
+	fmt.Fprintf(out, "  ✓ Telemetry API enabled — the revision's spans go to Cloud Trace\n")
 }
 
 type cloudRunService struct {

@@ -37,6 +37,7 @@ import {
   FinancialAccountType,
 } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { type AccountFixture, financialAccountLogs, financialAccounts } from "./financialAccountFixtures";
+import { SourceType } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 import { dayKey, shops } from "./fixtures";
 import { accountReportExportScenario, resetAccountReportExportScenario } from "./financialAccountExportScenario";
 
@@ -65,6 +66,10 @@ type StubLog = {
   counterAccountId: bigint;
   /** Root or the System Administrator moved it from outside the team (`is_override`); absent reads false. */
   isOverride?: boolean;
+  /** The expense the row was posted from (`expense_id` — the history's *dari Biaya #N*); absent reads 0. */
+  expenseId?: bigint;
+  /** A withdrawal's settlement source (`settlement_source` — *Manual* / *Otomatis · Ekstensi Chrome*); absent is none. */
+  settlementSource?: SourceType;
 };
 
 // The signed-in person every hand row is recorded under — the stub's CheckAccess answers Ani.
@@ -102,6 +107,7 @@ function seedLogs(): StubLog[] {
     createdAt: atTen(dayKey(l.ago)),
     groupId: l.groupId ?? 0n,
     counterAccountId: l.counterAccountId ?? 0n,
+    settlementSource: l.settlementSource,
   }));
 }
 
@@ -130,19 +136,23 @@ export function unlinkShopForStory(shopId: bigint) {
 }
 
 /**
- * A STORY'S SETUP: a team with NO operational account — nothing a Paid from may pick (the expense and restock forms
- * cannot be sent). `resetFinancialAccounts` (preview's beforeEach) marks them back.
+ * A STORY'S SETUP: move a shop's withdrawals into another account — as FinancialAccountShopSet does, a shop names one
+ * (a-shop-has-one-account). For a list that needs one account with more links than the fixtures give it.
+ * `resetFinancialAccounts` (preview's beforeEach) puts the links back.
  */
-export function noOperationalAccountForStory(teamId: bigint) {
-  for (const a of accounts) if (a.teamId === teamId) a.operational = false;
+export function linkShopForStory(shopId: bigint, accountId: bigint) {
+  unlinkShopForStory(shopId);
+  for (const a of accounts) if (a.id === accountId) a.shopIds.push(shopId);
 }
 
 /**
- * A STORY'S SETUP: one account unmarked as operational — as an admin would, between a form loading its Paid from and
- * the person pressing Save. `resetFinancialAccounts` (preview's beforeEach) marks it back.
+ * A STORY'S SETUP: a team with NO active account at all — nothing a Paid from may pick (the expense and restock forms
+ * cannot be sent; the restock form's account box then says *create one*, the-account-box-points-to-the-accounts-page).
+ * Its accounts are archived, which takes them out of every picker. `resetFinancialAccounts` (preview's beforeEach)
+ * brings them back.
  */
-export function unmarkOperationalForStory(accountId: bigint) {
-  for (const a of accounts) if (a.id === accountId) a.operational = false;
+export function noAccountForStory(teamId: bigint) {
+  for (const a of accounts) if (a.teamId === teamId) a.status = FinancialAccountStatus.ARCHIVED;
 }
 
 /**
@@ -151,6 +161,20 @@ export function unmarkOperationalForStory(accountId: bigint) {
  */
 export function archiveAccountForStory(accountId: bigint) {
   for (const a of accounts) if (a.id === accountId) a.status = FinancialAccountStatus.ARCHIVED;
+}
+
+/**
+ * A STORY'S SETUP: one more account, as a manager would have opened it at Rp 0 — for a team the fixtures hold none of
+ * (the root team's own, the-root-team-manages-its-own-and-every-teams-money). Its balance is its rows' sum, so none.
+ * `resetFinancialAccounts` (preview's beforeEach) drops it.
+ */
+export function openAccountForStory(account: AccountFixture) {
+  accounts.push({
+    ...account,
+    shopIds: [...account.shopIds],
+    createdAt: atTen(dayKey(60)),
+    updatedAt: atTen(dayKey(30)),
+  });
 }
 
 /**
@@ -165,29 +189,63 @@ export function accountLogByForStory(logId: bigint, actorId: bigint, isOverride:
 }
 
 /**
- * Whether an account may pay a warehouse transfer's shipping — the team's own and ACTIVE, operational or not
- * (a-transfers-shipping-is-paid-from-any-active-account; inventory_v1 `checkActive`). `null` when it may; else the
- * server's FailedPrecondition sentence. Another team's account reads as one that never existed.
+ * A STORY'S SETUP: one more row on an account's book, as the server would post it — a row the expense listener posted
+ * from a Biaya record (`expenseId`, the history's *dari Biaya #N*: a Prive typed on Pengeluaran is a `capital` row, money
+ * in a `money_in` one) or a Setor Modal made on the account page (`expenseId` 0). Returns its id.
+ * `resetFinancialAccounts` (preview's beforeEach) drops it.
+ */
+export function postLogForStory(
+  accountId: bigint,
+  changeType: T,
+  change: number,
+  description: string,
+  occurredOn: string,
+  expenseId = 0n,
+): bigint {
+  const a = accounts.find((x) => x.id === accountId);
+  if (!a) throw new Error(`no account ${accountId} in the stub`);
+
+  const row = post(a, changeType, change, description, occurredOn);
+  row.expenseId = expenseId;
+
+  return row.id;
+}
+
+/**
+ * CAPITAL'S SECOND DOOR (prive-and-deposit-on-pengeluaran-are-the-accounts-capital): a Setor / Tarik Modal made on the
+ * account page is told on — the server publishes FinancialAccountCapitalRecorded for every team, and expense_service
+ * records a SELLING team's as Biaya's Setoran modal / Prive. The expense stub listens (expenseStub.ts registers at load,
+ * as the real listener subscribes), so a story walks from the account page to Biaya on the same act.
+ */
+export interface CapitalRecordedForStory {
+  logId: bigint;
+  teamId: bigint;
+  accountId: bigint;
+  /** Signed as the row's change: plus put in, minus taken out. */
+  change: number;
+  occurredOn: string;
+  note: string;
+  actorId: bigint;
+}
+
+const capitalListeners: ((act: CapitalRecordedForStory) => void)[] = [];
+
+/** The expense stub's subscription — once, at module load. */
+export function onCapitalRecordedForStory(listener: (act: CapitalRecordedForStory) => void) {
+  capitalListeners.push(listener);
+}
+
+/**
+ * Whether an account may pay — a restock, a Biaya, a transfer's shipping, a courier: the team's own, ACTIVE and never
+ * `unknown` (any-active-account-pays; inventory_v1 `checkActive`, expense_v1 `checkPayingAccount`). `null` when it may;
+ * else the server's FailedPrecondition sentence, naming it. Another team's account reads as one that never existed.
  */
 export function activeAccountRefusal(teamId: bigint, accountId: bigint): string | null {
   const a = accounts.find((x) => x.id === accountId && x.teamId === teamId);
   const why = "not one of the team's active accounts";
   if (!a) return `account #${accountId} is ${why}`;
   if (a.status === FinancialAccountStatus.ARCHIVED) return `${a.name} is archived — it is ${why}`;
-  return null;
-}
-
-/**
- * Whether an account may pay a team's expense — what expense_service asks financial_account in-process
- * (expense_v1/paying_accounts.go): the team's own, active, marked operational. `null` when it may; else the server's
- * FailedPrecondition sentence, naming it. Another team's account reads as one that never existed.
- */
-export function payingAccountRefusal(teamId: bigint, accountId: bigint): string | null {
-  const a = accounts.find((x) => x.id === accountId && x.teamId === teamId);
-  const why = "not one of the team's active operational accounts";
-  if (!a) return `account #${accountId} is ${why}`;
-  if (a.status === FinancialAccountStatus.ARCHIVED) return `${a.name} is archived — it is ${why}`;
-  if (!a.operational) return `${a.name} is ${why} — pick another, or ask an admin to mark it operational`;
+  if (a.type === FinancialAccountType.UNKNOWN) return `${a.name} has no bank named yet — it is ${why}`;
   return null;
 }
 
@@ -211,7 +269,6 @@ function wireAccount(a: StubAccount) {
     name: a.name,
     holderName: a.holderName,
     description: a.description,
-    operational: a.operational,
     shopIds: [...a.shopIds],
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
@@ -236,6 +293,8 @@ function wireLog(l: StubLog) {
     groupId: l.groupId,
     counterAccountId: l.counterAccountId,
     isOverride: l.isOverride ?? false,
+    expenseId: l.expenseId ?? 0n,
+    settlementSource: l.settlementSource ?? SourceType.UNSPECIFIED,
   };
 }
 
@@ -300,6 +359,20 @@ function mustBeUnregistered(provider: FinancialAccountProvider, accountNumber: s
     throw new ConnectError(
       `this account is already recorded${taken.status === FinancialAccountStatus.ARCHIVED ? " (archived)" : ""} — one real account, one row`,
       Code.AlreadyExists,
+    );
+  }
+}
+
+// An other provider goes with its own type only (bank-and-wallet-offer-other) — *Bank lain* with a bank account,
+// *Dompet lain* with a digital wallet — as the server's checkIdentity refuses any other pair.
+function mustPairOtherProvider(type: FinancialAccountType, provider: FinancialAccountProvider) {
+  if (
+    (provider === FinancialAccountProvider.OTHER_BANK && type !== FinancialAccountType.BANK_ACCOUNT) ||
+    (provider === FinancialAccountProvider.OTHER_WALLET && type !== FinancialAccountType.WALLET)
+  ) {
+    throw new ConnectError(
+      "provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet",
+      Code.InvalidArgument,
     );
   }
 }
@@ -375,7 +448,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
           ? a.status === FinancialAccountStatus.ARCHIVED
           : f?.includeArchived || a.status === FinancialAccountStatus.ACTIVE,
       )
-      .filter((a) => !f?.operationalOnly || a.operational)
       .filter((a) => !f?.types?.length || f.types.includes(a.type))
       .filter((a) => !f?.shopId || a.shopIds.includes(f.shopId))
       .filter((a) => matches(f?.q, a.name, a.holderName, a.accountNumber))
@@ -485,6 +557,7 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     if ((req.type === FinancialAccountType.UNKNOWN) !== (req.provider === FinancialAccountProvider.UNKNOWN)) {
       throw new ConnectError("type Lainnya and provider Lainnya go together", Code.InvalidArgument);
     }
+    mustPairOtherProvider(req.type, req.provider);
     if (req.type !== FinancialAccountType.CASH && req.type !== FinancialAccountType.UNKNOWN && req.accountNumber.trim() === "") {
       throw new ConnectError("a bank account or a wallet needs its number", Code.InvalidArgument);
     }
@@ -504,7 +577,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
       name: req.name.trim(),
       holderName: req.holderName.trim(),
       description: req.description,
-      operational: false,
       shopIds: [],
       createdAt: now,
       updatedAt: now,
@@ -538,6 +610,7 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
 
     if (req.target.case === "fillIn") {
       const t = req.target.value;
+      mustPairOtherProvider(t.type, t.provider);
       if (t.type !== FinancialAccountType.CASH && t.accountNumber.trim() === "") {
         throw new ConnectError("a bank account or a wallet needs its number", Code.InvalidArgument);
       }
@@ -595,7 +668,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     }
 
     a.status = FinancialAccountStatus.ARCHIVED;
-    a.operational = false;
     a.updatedAt = timestampFromDate(new Date());
 
     return { account: wireAccount(a) };
@@ -640,6 +712,19 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
       `Capital ${inward ? "in" : "out"}${note ? ` — ${note}` : ""}`,
       req.occurredOn,
     );
+
+    // After the row: the broker hears it (financial_account_v1/capital_recorded.go) — every team's.
+    for (const listener of capitalListeners) {
+      listener({
+        logId: row.id,
+        teamId: row.teamId,
+        accountId: row.accountId,
+        change: row.change,
+        occurredOn: row.occurredOn,
+        note,
+        actorId: row.actorId,
+      });
+    }
 
     return { log: wireLog(row) };
   },
@@ -686,21 +771,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
 
     return { account: wireAccount(a), previousAccountId: previous?.id ?? 0n };
   },
-
-  financialAccountOperationalSet: (req) => {
-    const a = teamAccount(req.teamId, req.accountId);
-    if (req.operational) {
-      mustBeActive(a);
-      if (a.type === FinancialAccountType.UNKNOWN) {
-        throw new ConnectError("an unknown account cannot pay for operations", Code.InvalidArgument);
-      }
-    }
-
-    a.operational = req.operational;
-    a.updatedAt = timestampFromDate(new Date());
-
-    return { account: wireAccount(a) };
-  },
 };
 
 // ── FinancialAccountAnalyticService — the Finance metrics ───────────────────────────────────────────
@@ -724,6 +794,7 @@ const CHANGE_FIELD: Record<number, string> = {
   [T.TRANSFER]: "transfer",
   [T.TEAM_PAYMENT]: "teamPayment",
   [T.CAPITAL]: "capital",
+  [T.MONEY_IN]: "moneyIn",
 };
 
 /** One key's figures — the AccountChangeMetric's fields by their JS names. */

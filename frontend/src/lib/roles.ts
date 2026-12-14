@@ -212,6 +212,24 @@ export function isTeamManager(role: Role | undefined): boolean {
   }
 }
 
+// editsWarehouseProfile mirrors the policy on WarehouseInfoUpdate, WarehouseClosureAdd and WarehouseClosureDelete — the
+// warehouse's hours, location and closures: its Owner and Admin, plus global root/admin
+// (the-warehouse-sets-its-own-hours-in-settings). Warehouse Staff edit none of it, and see no editor.
+//
+// ⚠ UX ONLY, like isTeamManager above: the access interceptor is the boundary.
+export function editsWarehouseProfile(role: Role | undefined): boolean {
+  switch (role) {
+    case Role.ROOT:
+    case Role.ADMINISTRATOR:
+    case Role.WAREHOUSE_OWNER:
+    case Role.WAREHOUSE_ADMIN:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
 // canImportSettlement mirrors the policy on both settlement imports and their file list — the
 // settlement write set, CS and up, since every imported row posts under the uploader's token
 // (cs-and-up-import-daily).
@@ -233,7 +251,7 @@ export function canImportSettlement(role: Role | undefined): boolean {
 }
 
 // canMoveAccountMoney mirrors the policy on every financial-account WRITE — create, edit, archive,
-// transfer, capital, reconcile, the shop and operational links: admin and up, team or warehouse
+// transfer, capital, reconcile, the shop link: admin and up, team or warehouse
 // (seeing-is-team-wide-moving-is-admin-and-up). Seeing the accounts and their balances is every member.
 //
 // ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
@@ -242,6 +260,18 @@ export function canMoveAccountMoney(role: Role | undefined): boolean {
   // NOT isTeamManager: the admin team's roles edit their team and hold no money policy
   // (admin-team-roles-manage-only-their-team).
   return isTeamManager(role) && role !== Role.ADMIN_OWNER && role !== Role.ADMIN_ADMINISTRATOR;
+}
+
+// canSetUpRacks mirrors RackCreate, RackUpdate and RackDelete (rack.proto): the warehouse's Owner and Admin, Root and the
+// Administrator. Staff READ the racks and MOVE goods between them (any-warehouse-member-may-move-goods) — they are offered
+// neither New Rack nor a row's Edit / Delete (placement.md given 9, *cannot create rack*).
+//
+// ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canSetUpRacks(role: Role | undefined): boolean {
+  return (
+    role === Role.ROOT || role === Role.ADMINISTRATOR || role === Role.WAREHOUSE_OWNER || role === Role.WAREHOUSE_ADMIN
+  );
 }
 
 // canManageOpname mirrors the stock count's ADMIN policies — OpnameSessionCreate, Cancel, RowList, RowSendBack,
@@ -254,6 +284,15 @@ export function canManageOpname(role: Role | undefined): boolean {
   return (
     role === Role.ROOT || role === Role.ADMINISTRATOR || role === Role.WAREHOUSE_OWNER || role === Role.WAREHOUSE_ADMIN
   );
+}
+
+// canAdjustStock mirrors StockAdjust (inventory.proto — *correcting to a counted figure is a manager action*): the
+// warehouse's Owner and Admin, Root and the Administrator. Staff record a broken unit at a stock count instead
+// (broken-is-recorded-by-a-count-or-a-quick-adjust) — the rack page's row menu offers them no *Adjust Stock*.
+//
+// ⚠ THIS IS UX ONLY, like every helper here. The access interceptor is the only real boundary.
+export function canAdjustStock(role: Role | undefined): boolean {
+  return canManageOpname(role);
 }
 
 // canDecideFound mirrors FoundRequestApprove: the warehouse's Owner and Admin, Root and the Administrator
@@ -284,9 +323,31 @@ export function canTransferMoney(role: Role | undefined): boolean {
   return canMoveAccountMoney(role) && role !== Role.WAREHOUSE_ADMIN;
 }
 
+// canManageSuppliers mirrors SupplierCreate, SupplierUpdate and SupplierDelete (supplier.proto) — and the supplier's
+// stores, SupplierChannelCreate / Update / Delete: Root, the Administrator, the selling Owner and Admin. Customer service
+// reads the suppliers (SupplierList) and keeps none: the acceptance gives creating, editing and deleting a supplier to
+// `selling:owner` · `selling:admin` alone (docs/acceptances/supplier/manage.md givens 1–7), so the CS is offered no
+// New Supplier, no Edit and no Delete (#159).
+//
+// ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canManageSuppliers(role: Role | undefined): boolean {
+  switch (role) {
+    case Role.ROOT:
+    case Role.ADMINISTRATOR:
+    case Role.SELLING_OWNER:
+    case Role.SELLING_ADMIN:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
 // canMoveExpenses mirrors ExpenseCreate and ExpenseAdjust (expense.proto): Root, the Administrator, the selling Owner and
-// Admin. Customer service is absent from every expense RPC — a person taking orders has no reason to see or move the
-// payroll number — so it is offered neither Record nor a row's Adjust / Cancel.
+// Admin, and the warehouse Owner and Admin (a-warehouse-records-its-expenses). Customer service and warehouse staff are
+// absent from every expense RPC — a person taking orders or packing them has no reason to see or move the payroll
+// number — so they are offered neither Record nor a row's Adjust / Cancel.
 //
 // ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
 // interceptor is the only real boundary. Never move a check from the backend into here.
@@ -296,6 +357,8 @@ export function canMoveExpenses(role: Role | undefined): boolean {
     case Role.ADMINISTRATOR:
     case Role.SELLING_OWNER:
     case Role.SELLING_ADMIN:
+    case Role.WAREHOUSE_OWNER:
+    case Role.WAREHOUSE_ADMIN:
       return true;
 
     default:
@@ -377,6 +440,27 @@ export function canRequestPayment(role: Role | undefined): boolean {
   return canSetLiabilityTerms(role) || role === Role.WAREHOUSE_ADMIN;
 }
 
+// canCancelPayment mirrors LiabilityPaymentCancel: the PAYING selling team's Owner and Admin, and Root and the
+// Administrator, who pass every policy (a-pending-payment-is-cancelled-by-its-selling-team) — never the CS, and never a
+// warehouse role: a warehouse's pending payment waits for its creditor, so the caller also checks the team is a selling
+// one, as the server does.
+//
+// ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canCancelPayment(role: Role | undefined, teamType: TeamType | undefined): boolean {
+  if (teamType !== TeamType.SELLING) return false;
+
+  switch (role) {
+    case Role.ROOT:
+    case Role.ADMINISTRATOR:
+    case Role.SELLING_OWNER:
+    case Role.SELLING_ADMIN:
+      return true;
+    default:
+      return false;
+  }
+}
+
 // canOverseeTeamAgents mirrors AgentConnectionTeamList, AgentConnectionTeamRevoke and TeamAgentPolicySet: the team's
 // OWNER, Root and the Administrator — connecting an agent sends the team's data to a third party, so who may is the
 // owner's decision, and the owner sees and revokes every connection reading the team
@@ -393,4 +477,28 @@ export function canOverseeTeamAgents(role: Role | undefined): boolean {
 // without asking. AgentConnect is the boundary; this only lets the connect page say why before the person tries.
 export function connectNeedsOwnersConsent(role: Role | undefined): boolean {
   return role === Role.SELLING_CS || role === Role.WAREHOUSE_STAFF;
+}
+
+// canReadNotifications mirrors NotificationList and NotificationUnreadCount (notification.proto): every role of a selling
+// and a warehouse team, Root and the Administrator — the roles that have the team's notification feed. The menu offers
+// *Notifikasi* to them alone (notifications-open-from-a-menu-item-and-their-page: *every team and role that has the
+// feed*); the admin team's own roles have none — nothing ever notifies the admin team, and the server refuses them.
+//
+// ⚠ THIS IS UX ONLY. Hiding a menu item hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canReadNotifications(role: Role | undefined): boolean {
+  switch (role) {
+    case Role.ROOT:
+    case Role.ADMINISTRATOR:
+    case Role.SELLING_OWNER:
+    case Role.SELLING_ADMIN:
+    case Role.SELLING_CS:
+    case Role.WAREHOUSE_OWNER:
+    case Role.WAREHOUSE_ADMIN:
+    case Role.WAREHOUSE_STAFF:
+      return true;
+
+    default:
+      return false;
+  }
 }

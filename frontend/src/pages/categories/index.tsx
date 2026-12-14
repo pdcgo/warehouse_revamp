@@ -10,6 +10,7 @@ import {
   IconButton,
   Menu,
   Portal,
+  Skeleton,
   Stack,
   Text,
   TreeView,
@@ -35,17 +36,17 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { FilterBar, FilterSearch } from "../../components/chrome/FilterBar";
+import { ClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import { type CategoryTreeNode, categoryTreeRoot } from "../../features/categories/categoryTree";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useIsMobile } from "../../layouts/shell";
 import { textCodec, useUrlState } from "../../lib/urlState";
 import { CreateCategoryDialog } from "./components/CreateCategoryDialog";
 import { MoveCategoryDialog } from "./components/MoveCategoryDialog";
 import { RenameCategoryDialog } from "./components/RenameCategoryDialog";
-import { CATEGORIES_PENDING } from "./pending";
-import { useCategories, useDeleteCategory } from "./queries";
-import { sampleProductCount } from "./sampleProductCounts";
+import { useBranchCountOption } from "./branchCountMock";
+import { categoryProducts, productCountShown } from "./productCounts";
+import { deleteBlockOf } from "./deleteBlock";
+import { useCategories, useCategoryProductCounts, useDeleteCategory } from "./queries";
 
 // A row's actions are their own clicks and keys — the tree under them must not open, close or move its focus.
 const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
@@ -55,6 +56,8 @@ const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
 // *Tambah Sub-kategori* did in an 11rem column (owner: a screenshot, *"bug"*), before the label became *＋ Sub-kategori*
 // (*"tidak ada teks yang lebih singkat?"*).
 const PRODUCTS_W = "6rem";
+// The mock of option C (own · whole branch) needs room for both figures — its own column width, the mock's alone.
+const PRODUCTS_BOTH_W = "10rem";
 const COUNT_W = "7rem";
 const ACTIONS_W = "11rem";
 
@@ -69,18 +72,24 @@ const ACTIONS_W = "11rem";
 //   Kategori                                                       [＋ Kategori Baru]
 //   Pohon kategori produk — satu untuk semua tim.
 //   [⌕ Cari kategori        ×]                                          [⇕ Buka Semua]
-//   Nama                              Sub-kategori   Produk ⚠1                  Aksi
-//   ▸ Elektronik                                 1         102   [＋ Sub-kategori] [⋯]
-//   ▸ Rumah Tangga                               1           9   [＋ Sub-kategori] [⋯]
-//   ⋯ → Ubah Nama · Pindahkan · Hapus (off, with its reason, while it has sub-categories)
+//   Nama                              Sub-kategori   Produk                     Aksi
+//   ▸ Makanan                                    1         120   [＋ Sub-kategori] [⋯]
+//   ▸ Minuman                                    —           0   [＋ Sub-kategori] [⋯]
+//   ⋯ → Ubah Nama · Pindahkan · Hapus (off, with its reason, while it has sub-categories or live products)
 //
 // Everything is read from the one full-tree read the page already made: the child counts, the search (the matches and
 // the path to each), the branches to open. The tree arrives SHUT — the top level — and one button opens or shuts all.
+//
+// PRODUK IS COUNTED (the-product-count-is-a-marked-sample, real since #115): ProductCategoryCounts gives every team's live
+// products filed on each node, and the page makes a branch's figure from them and the tree (productCounts.ts) — the
+// WHOLE BRANCH for now, the owner's Q3 (own vs whole branch) held as option A.
 export function CategoriesPage() {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const query = useCategories();
+  const productCounts = useCategoryProductCounts();
   const deleteCategory = useDeleteCategory();
+  const branchCount = useBranchCountOption();
 
   // THE SEARCH LIVES IN THE URL (a-lists-filters-live-in-the-url).
   const [q, setQ] = useUrlState("q", "", textCodec);
@@ -106,6 +115,15 @@ export function CategoriesPage() {
       }),
     [categories],
   );
+
+  // How many products each holds, its own and its whole branch's — from the WHOLE tree too, for the same reason; undefined
+  // until the count has landed.
+  const products = useMemo(
+    () => (productCounts.data ? categoryProducts(categories, productCounts.data) : undefined),
+    [categories, productCounts.data],
+  );
+  const productsError = productCounts.isError ? rpcError(productCounts.error) : "";
+  const productsW = branchCount === "C" ? PRODUCTS_BOTH_W : PRODUCTS_W;
 
   // How many sub-categories each has — from the WHOLE tree, so a search does not shrink the count beside a match.
   const childCount = useMemo(() => {
@@ -144,8 +162,9 @@ export function CategoriesPage() {
         title: t("catalog.categories.deletedToast", { name: category.name }),
       });
     } catch (err) {
-      // The server refuses a category that still has sub-categories (FailedPrecondition) — the menu says so first,
-      // but a sub-category added elsewhere since the tree was read still lands here.
+      // The server refuses a category that still has sub-categories or live products (FailedPrecondition) — the menu
+      // says so first, but a sub-category added or a product filed elsewhere since the page read still lands here. The
+      // page re-reads either way (useDeleteCategory), so its Hapus is then off with the reason.
       toaster.create({ type: "error", title: t("catalog.deleteFailed"), description: rpcError(err) });
     }
   }
@@ -154,7 +173,8 @@ export function CategoriesPage() {
   // a phone — and the rest in its ⋯: Ubah Nama, Pindahkan, Hapus.
   function actions(category: Category) {
     const id = category.id.toString();
-    const hasChildren = (childCount.get(id) ?? 0) > 0;
+    // Why Hapus is off — sub-categories first, then the live products filed on it (deleteBlock.ts).
+    const blocked = deleteBlockOf(childCount.get(id) ?? 0, products ? (products.get(id)?.own ?? 0) : undefined);
 
     return (
       <HStack
@@ -191,60 +211,73 @@ export function CategoriesPage() {
 
         {/* THE ITEMS ACT THROUGH THE MENU'S onSelect, never their own onClick — a disabled item's DOM click still fires
             (owner: *"hapus disabled masih bisa ku klik"*), while the menu never selects a disabled one. */}
-        <Menu.Root
-          onSelect={(e) => {
-            if (e.value === "rename") setRenaming(category);
-            if (e.value === "move") setMoving(category);
-            if (e.value === "delete" && !hasChildren) setDeleting(category);
-          }}
-        >
-          <Menu.Trigger asChild>
-            <IconButton
-              size="xs"
-              variant="ghost"
-              aria-label={t("catalog.categories.actionsLabel", { name: category.name })}
-              data-testid={`category-actions-${id}`}
+        {/* Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246). */}
+        <ClosingMenuLetsGoOfTheFocus>
+          {(letGo) => (
+            <Menu.Root
+              onOpenChange={letGo.onOpenChange}
+              onSelect={(e) => {
+                if (e.value === "rename") setRenaming(category);
+                if (e.value === "move") setMoving(category);
+                if (e.value === "delete" && !blocked) setDeleting(category);
+              }}
             >
-              <Icon as={MoreHorizontal} boxSize="4" />
-            </IconButton>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content>
-                <Menu.Item value="rename" data-testid={`rename-cat-${id}`}>
-                  <Icon as={Pencil} boxSize="4" />
-                  {t("catalog.categories.rename")}
-                </Menu.Item>
-                <Menu.Item value="move" data-testid={`move-cat-${id}`}>
-                  <Icon as={FolderInput} boxSize="4" />
-                  {t("catalog.categories.move")}
-                </Menu.Item>
-                {/* OFF WHILE IT HAS SUB-CATEGORIES, with its reason — the server would refuse it after the confirm. */}
-                <Menu.Item value="delete" color="fg.error" disabled={hasChildren} data-testid={`delete-cat-${id}`}>
-                  <Icon as={Trash2} boxSize="4" />
-                  <Stack gap="0">
-                    <Text>{t("catalog.delete")}</Text>
-                    {hasChildren && (
-                      <Text fontSize="xs" color="fg.muted" data-testid={`delete-blocked-${id}`}>
-                        {t("catalog.categories.deleteBlocked")}
-                      </Text>
-                    )}
-                  </Stack>
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
+              <Menu.Trigger asChild>
+                <IconButton
+                  size="xs"
+                  variant="ghost"
+                  aria-label={t("catalog.categories.actionsLabel", { name: category.name })}
+                  data-testid={`category-actions-${id}`}
+                >
+                  <Icon as={MoreHorizontal} boxSize="4" />
+                </IconButton>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content ref={letGo.contentRef}>
+                    <Menu.Item value="rename" data-testid={`rename-cat-${id}`}>
+                      <Icon as={Pencil} boxSize="4" />
+                      {t("catalog.categories.rename")}
+                    </Menu.Item>
+                    <Menu.Item value="move" data-testid={`move-cat-${id}`}>
+                      <Icon as={FolderInput} boxSize="4" />
+                      {t("catalog.categories.move")}
+                    </Menu.Item>
+                    {/* OFF WHILE IT HAS SUB-CATEGORIES OR LIVE PRODUCTS, with its reason — the server would refuse it after
+                        the confirm (a-category-holding-products-is-not-deleted). */}
+                    <Menu.Item value="delete" color="fg.error" disabled={blocked !== null} data-testid={`delete-cat-${id}`}>
+                      <Icon as={Trash2} boxSize="4" />
+                      <Stack gap="0">
+                        <Text>{t("catalog.delete")}</Text>
+                        {blocked && (
+                          <Text fontSize="xs" color="fg.muted" data-testid={`delete-blocked-${id}`} data-reason={blocked.reason}>
+                            {blocked.reason === "children"
+                              ? t("catalog.categories.deleteBlocked")
+                              : t("catalog.categories.deleteBlockedProducts", { count: blocked.count })}
+                          </Text>
+                        )}
+                      </Stack>
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
+          )}
+        </ClosingMenuLetsGoOfTheFocus>
       </HStack>
     );
   }
 
-  // One row, as a table's: the chevron (a branch) or its room (a leaf), the name, its sub-categories, its products (⚠ a
-  // sample), the actions. On a phone there is no heading row, so the counts say what they are, on one line.
+  // One row, as a table's: the chevron (a branch) or its room (a leaf), the name, its sub-categories, its products, the
+  // actions. On a phone there is no heading row, so the counts say what they are, on one line.
   function row(node: CategoryTreeNode, isBranch: boolean) {
     const category = node.category!;
     const count = childCount.get(node.id) ?? 0;
-    const products = sampleProductCount(category.id);
+    // What the Produk column reads — productCountShown makes the one choice (the owner's Q3); undefined while loading.
+    const held = products?.get(node.id) ?? (products ? { own: 0, branch: 0 } : undefined);
+    const shown = held ? productCountShown(held, branchCount) : undefined;
+    const figure = shown?.figure ?? null;
+    const total = shown?.total;
 
     return (
       <>
@@ -266,7 +299,11 @@ export function CategoriesPage() {
         </Text>
         {isMobile ? (
           <Text fontSize="xs" color="fg.muted" whiteSpace="nowrap" flexShrink={0} data-testid={`category-children-${node.id}`}>
-            {[count > 0 ? t("catalog.categories.childCount", { count }) : "", t("catalog.categories.productCount", { count: products })]
+            {[
+              count > 0 ? t("catalog.categories.childCount", { count }) : "",
+              figure !== null ? t("catalog.categories.productCount", { count: figure }) : shown ? "—" : "",
+              total !== undefined ? t("catalog.categories.productTotal", { count: total }) : "",
+            ]
               .filter(Boolean)
               .join(" · ")}
           </Text>
@@ -281,15 +318,26 @@ export function CategoriesPage() {
             >
               {count > 0 ? count : "—"}
             </Text>
-            <Text
-              w={PRODUCTS_W}
+            <Box
+              w={productsW}
               flexShrink={0}
               textAlign="end"
-              color={products > 0 ? undefined : "fg.subtle"}
+              whiteSpace="nowrap"
+              color={(figure ?? 0) > 0 || (total ?? 0) > 0 ? undefined : "fg.subtle"}
               data-testid={`category-products-${node.id}`}
             >
-              {products}
-            </Text>
+              {shown === undefined ? (
+                productsError ? (
+                  "—"
+                ) : (
+                  <Skeleton h="4" w="8" ms="auto" data-testid={`category-products-loading-${node.id}`} />
+                )
+              ) : (
+                [figure ?? "—", total !== undefined ? t("catalog.categories.productTotal", { count: total }) : ""]
+                  .filter((part) => part !== "")
+                  .join(" · ")
+              )}
+            </Box>
           </>
         )}
         {actions(category)}
@@ -352,11 +400,9 @@ export function CategoriesPage() {
             <Text w={COUNT_W} textAlign="end">
               {t("catalog.categories.childrenColumn")}
             </Text>
-            {/* ⚠ THE PRODUCTS ARE A SAMPLE — the mark on the column it belongs to. */}
-            <HStack w={PRODUCTS_W} gap="1" justify="end">
-              <Text>{t("catalog.categories.productsColumn")}</Text>
-              <NotImplemented list={CATEGORIES_PENDING} id="productCount" />
-            </HStack>
+            <Text w={productsW} textAlign="end">
+              {t("catalog.categories.productsColumn")}
+            </Text>
             <Text w={ACTIONS_W} textAlign="end">
               {t("catalog.actions")}
             </Text>
@@ -430,10 +476,6 @@ export function CategoriesPage() {
         <CreateCategoryDialog compact={isMobile} />
       </Flex>
 
-      {/* What this page cannot do yet — the product counts, invented. On a phone, with no heading row to carry the mark,
-          this strip is where it is said. */}
-      <NotImplementedSummary list={CATEGORIES_PENDING} />
-
       <FilterBar
         testId="categories-filter"
         active={q.trim() !== ""}
@@ -452,6 +494,12 @@ export function CategoriesPage() {
       {error && (
         <Text color="error.fg" data-testid="categories-error">
           {error}
+        </Text>
+      )}
+      {/* The tree still draws when only the count fails; its Produk column then waits, and this says why. */}
+      {productsError && (
+        <Text color="error.fg" data-testid="categories-products-error">
+          {productsError}
         </Text>
       )}
 

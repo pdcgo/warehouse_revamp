@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { CopyText } from "../../components/chrome/CopyText";
+import { restockTitleLead } from "./restockLabel";
 
 // A RESTOCK PAGE'S TITLE ROW — the product page's shape (owner: *"kalau menggunakan yang sesuai dengan produk detail, untuk
 // restok id tidak penting ditampilkan, kembali cuma icon saja, yang utama di restok adalah order id dan resi"*,
@@ -47,13 +48,11 @@ export function RestockTitleRow({
   withOrderId?: boolean;
 }) {
   const { t } = useTranslation();
-  const orderId = withOrderId ? request.invoiceRefId.trim() : "";
-  const receipt = request.receipt.trim();
+  // What heads the row: the order id; with none, the tracking number; with neither, the restock's number — the rule the
+  // browser tab names the restock by too (restockLabel.ts).
+  const { lead, orderId, receipt } = restockTitleLead(request, withOrderId);
   // The page's copy carries the test ids; the bar's carries none of the copy controls', so nothing is found twice.
   const id = (base: string) => (stuck ? undefined : base);
-
-  // What heads the row: the order id; with none, the tracking number; with neither, the restock's number.
-  const lead = orderId !== "" ? "orderId" : receipt !== "" ? "receipt" : "number";
 
   return (
     // On a phone the row is as tight as the bar's — every pixel beside the back arrow and the actions is the title's

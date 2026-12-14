@@ -7,6 +7,7 @@ import { ShippingBadge } from "../../../components/badges/ShippingBadge";
 import { TeamItem } from "../../../components/entity/TeamItem";
 import { UserItem } from "../../../components/entity/UserItem";
 import { useRestockActors } from "../../../features/restock/queries";
+import { RestockNoteTimeline } from "../../../features/restock/RestockNoteTimeline";
 import { useShipmentChannelsByIds } from "../../../features/shipment/queries";
 import { useTeamDetail } from "../../../features/teams/queries";
 // In the app's language and Jakarta time, never the browser's (a-date-speaks-the-apps-language,
@@ -22,9 +23,12 @@ import { formatUnixDate } from "../../../lib/datetime";
 // hilangkan"*, the-cod-paid-is-said-in-its-own-section).
 export function AcceptSummary({
   request,
+  teamId,
   narrow = false,
 }: {
   request: RestockRequest;
+  /** The receiving warehouse counting it in — the team the restock's notes are read as. */
+  teamId: bigint | undefined;
   /** In the info column beside the lines — the cards one under another. */
   narrow?: boolean;
 }) {
@@ -117,14 +121,15 @@ export function AcceptSummary({
               )}
             </SimpleGrid>
 
-            {request.note && (
-              <Stack gap="0.5" borderTopWidth="1px" borderColor="border" pt="card">
-                <Text fontSize="xs" color="fg.muted">
-                  {t("restock.accept.summary.note")}
-                </Text>
-                <Text data-testid="accept-note">{request.note}</Text>
-              </Stack>
-            )}
+            {/* THE RESTOCK'S NOTES, READ (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes as
+                one timeline, the last added on top: the person at the door reads what the selling team and the warehouse
+                said about this box, and adds none here — Terima reads the timeline with no add box. */}
+            <Stack gap="2" borderTopWidth="1px" borderColor="border" pt="card" data-testid="accept-notes">
+              <Text fontSize="xs" color="fg.muted">
+                {t("restock.accept.summary.notes")}
+              </Text>
+              <RestockNoteTimeline teamId={teamId} requestId={request.id} readOnly />
+            </Stack>
           </Stack>
         </Card.Body>
       </Card.Root>

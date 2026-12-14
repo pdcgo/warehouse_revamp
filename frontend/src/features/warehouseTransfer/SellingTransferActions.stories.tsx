@@ -4,6 +4,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { archiveAccountForStory } from "../../../.storybook/financialAccountStub";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
+import { layerHasTheFocus } from "../../components/chrome/layerStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { SellingTransferActions } from "./SellingTransferActions";
 import { storyTransfer } from "./storyTransfer";
 
@@ -65,7 +67,12 @@ export const AsAMenu: Story = { args: { variant: "menu" } };
 export const CancelCallsTheServer: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByTestId("transfer-action-cancel-601"));
-    await userEvent.type(await screen.findByTestId("transfer-cancel-reason"), "Salah gudang", { delay: 20 });
+    const reason = await screen.findByTestId("transfer-cancel-reason");
+    // Typed into once the confirm has the focus (layerHasTheFocus): its focus trap moves the focus to its × a frame after
+    // it opens, and a key before then lands there — the space of "Salah gudang" pressed it, closing the dialog unsaved
+    // (#422, #442).
+    await layerHasTheFocus(reason);
+    await userEvent.type(reason, "Salah gudang", { delay: 20 });
     await userEvent.click(screen.getByTestId("confirm-action"));
 
     await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.CANCELLED));
@@ -77,7 +84,10 @@ export const CancelCallsTheServer: Story = {
 export const ACostNeedsAnAccount: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByTestId("transfer-action-edit-cost-601"));
-    await userEvent.type(await screen.findByTestId("transfer-cost-amount"), "18000", { delay: 20 });
+    const amount = await screen.findByTestId("transfer-cost-amount");
+    // Typed into once the dialog has the focus: its focus trap takes it a frame after it opens (#422, #442).
+    await layerHasTheFocus(amount);
+    await userEvent.type(amount, "18000", { delay: 20 });
 
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeDisabled());
     // The cost posts into the paying account (built), so the field carries no pending mark.
@@ -85,15 +95,20 @@ export const ACostNeedsAnAccount: Story = {
   },
 };
 
-// Moving the shipping to another account is judged like a restock's: it must be one of the team's ACTIVE OPERATIONAL
-// accounts (a-transfer-names-its-paying-account). ShopeePay Melati is picked, then an admin unmarks it before Save: the
+// Moving the shipping to another account is judged like a restock's: it must be one of the team's ACTIVE accounts
+// (a-transfer-names-its-paying-account, any-active-account-pays). ShopeePay Melati is picked, then an admin archives it
+// before Save: the
 // server refuses, naming it, and the transfer keeps no cost and no account.
 export const ARefusedPayingAccountIsSaid: Story = {
   play: async ({ canvasElement }) => {
     const SHOPEEPAY = 1303n;
 
     await userEvent.click(within(canvasElement).getByTestId("transfer-action-edit-cost-601"));
-    await userEvent.type(await screen.findByTestId("transfer-cost-amount"), "18000", { delay: 20 });
+    const amount = await screen.findByTestId("transfer-cost-amount");
+    // Typed into once the dialog has the focus: its focus trap takes it a frame after it opens, and a focus moved in
+    // after the account list opened shut that list unpicked (#422, #442).
+    await layerHasTheFocus(amount);
+    await userEvent.type(amount, "18000", { delay: 20 });
 
     await userEvent.click(screen.getByTestId("transfer-cost-account"));
     const option = await screen.findByTestId(`transfer-cost-account-option-${SHOPEEPAY}`, {}, { timeout: 4000 });
@@ -104,13 +119,7 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeEnabled());
     await userEvent.click(screen.getByTestId("confirm-action"));
 
-    await expect(
-      await screen.findByText(
-        "ShopeePay Melati is archived — it is not one of the team's active accounts",
-        {},
-        { timeout: 4000 },
-      ),
-    ).toBeInTheDocument();
+    await toastSays("ShopeePay Melati is archived — it is not one of the team's active accounts");
     await expect(transferWire(601n).financeAccountId).toBe(0n);
     await expect(transferWire(601n).shipmentCost).toBe(0);
   },

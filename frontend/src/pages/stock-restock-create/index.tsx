@@ -335,9 +335,7 @@ export function StockRestockCreatePage() {
             <Box w="full">
               <FinancialAccountSelect
                 teamId={teamId}
-                // The existing restock's rule (dibayar-dari-rekening-operasional-tim): operational accounts only, and the one
-                // there is when there is one.
-                operationalOnly
+                // Any active account of the team (semua-rekening-aktif-tim-boleh-membayar), and the one there is when there is one.
                 autoPickSingle
                 value={paymentId}
                 placeholder={t(`${p}.paymentPlaceholder`)}

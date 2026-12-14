@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, CloseButton, Dialog, Flex, Icon, Portal, Stack, Text } from "@chakra-ui/react";
 import { CircleCheck, CircleX } from "lucide-react";
@@ -18,6 +18,7 @@ import { ScanInput } from "../../../features/picking/ScanInput";
 export function FindParcelDialog({ order, onClose }: { order: Order | null; onClose: () => void }) {
   const { t } = useTranslation();
   const [last, setLast] = useState<{ code: string; match: boolean } | null>(null);
+  const scanRef = useRef<HTMLInputElement>(null);
 
   // The tracking number typed at create (`receipt_code`). "" when nobody recorded one: the ref and the id still match.
   const resi = order?.receiptCode ?? "";
@@ -35,7 +36,8 @@ export function FindParcelDialog({ order, onClose }: { order: Order | null; onCl
   }
 
   return (
-    <Dialog.Root open={order !== null} onOpenChange={(e) => !e.open && close()}>
+    // The scan field takes the focus from the dialog — so the dialog first records where it was opened from (#246).
+    <Dialog.Root open={order !== null} onOpenChange={(e) => !e.open && close()} initialFocusEl={() => scanRef.current}>
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -68,7 +70,7 @@ export function FindParcelDialog({ order, onClose }: { order: Order | null; onCl
                   {t("warehouseOrders.find.help")}
                 </Text>
 
-                <ScanInput onScan={scan} testId="find-parcel-scan" />
+                <ScanInput onScan={scan} testId="find-parcel-scan" inputRef={scanRef} />
 
                 {last && (
                   <Flex

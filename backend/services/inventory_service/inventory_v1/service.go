@@ -39,10 +39,20 @@ type Service struct {
 	// (the-restocks-warehouse-opens-its-label-photo). See restock_photo_linker.go in the composition root. Nil answers
 	// RestockReceiptPhoto Unimplemented.
 	photos ReceiptPhotoLinker
-	// Whether the account a restock names is one of the team's ACTIVE OPERATIONAL accounts — asked of
-	// financial_account_service in-process (a-restock-names-its-paying-account). See paying_accounts.go here and
+	// Whether the account a restock names is one of the team's ACTIVE accounts, never `unknown` — asked of
+	// financial_account_service in-process (a-restock-names-its-paying-account, any-active-account-pays). See paying_accounts.go here and
 	// restock_accounts.go in the composition root.
 	accounts PayingAccounts
+	// What inventory asks selling_service about orders, in-process: which order each `return` transaction put back on the
+	// shelf, so a batch a return minted reads *Retur · order #<id>* (a-returns-batch-opens-its-order); and the lost order a
+	// found report names, with the note on its timeline (a-found-lost-parcel-is-a-found-stock-in). See return_orders.go
+	// here and in the composition root.
+	orders SellingOrders
+	// Where the selling restock list's file goes, and the names its rows need — document_service for the file, the
+	// supplier, team, shipment and user services for the names, AS THE CALLER
+	// (the-restock-list-exports-and-filters-by-courier). See export_store.go here and restock_exports.go in the
+	// composition root. Nil answers RestockRequestExport Unimplemented.
+	exports ExportStore
 }
 
 // SupplierChecker answers whether a supplier is LIVE — any selling team's
@@ -94,6 +104,8 @@ func NewService(
 	products ProductReader,
 	photos ReceiptPhotoLinker,
 	accounts PayingAccounts,
+	orders SellingOrders,
+	exports ExportStore,
 ) *Service {
 	// A nil poster drops COD obligations silently, which is the right default for a test receiving a
 	// box and the wrong one for production — the composition root always wires the real thing, and
@@ -126,10 +138,16 @@ func NewService(
 		products = factsUnchecked{}
 	}
 
-	// A nil account seam counts every account as active and operational — a test raising its own restock has no
+	// A nil account seam counts every account as one of the team's active ones — a test raising its own restock has no
 	// financial_account_service; the composition root always wires the real one.
 	if accounts == nil {
 		accounts = accountsUnchecked{}
+	}
+
+	// A nil order seam names no return's order and finds no lost order — a test reading batches has no selling_service;
+	// the composition root always wires the real one.
+	if orders == nil {
+		orders = noSellingOrders{}
 	}
 
 	return &Service{
@@ -141,6 +159,9 @@ func NewService(
 		events:    events,
 		products:  products,
 		photos:    photos,
+
+		orders:  orders,
+		exports: exports,
 	}
 }
 

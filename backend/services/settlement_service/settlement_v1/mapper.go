@@ -33,6 +33,9 @@ const (
 	sourceImporter = "importer"
 	sourceManual   = "manual"
 	sourceOrder    = "order"
+	// A platform's transaction posted one by one from the extension — the importer's ShopeeWalletSync
+	// (the-extension-syncs-shopee-wallet-transactions). Counted like an imported row.
+	sourceExtension = "extension"
 )
 
 var settlementTypeText = map[settlementv1.SettlementType]string{
@@ -54,12 +57,19 @@ var settlementTypeText = map[settlementv1.SettlementType]string{
 var settlementTypeEnum = reverseOf(settlementTypeText)
 
 var sourceTypeText = map[settlementv1.SourceType]string{
-	settlementv1.SourceType_SOURCE_TYPE_IMPORTER: sourceImporter,
-	settlementv1.SourceType_SOURCE_TYPE_MANUAL:   sourceManual,
-	settlementv1.SourceType_SOURCE_TYPE_ORDER:    sourceOrder,
+	settlementv1.SourceType_SOURCE_TYPE_IMPORTER:  sourceImporter,
+	settlementv1.SourceType_SOURCE_TYPE_MANUAL:    sourceManual,
+	settlementv1.SourceType_SOURCE_TYPE_ORDER:     sourceOrder,
+	settlementv1.SourceType_SOURCE_TYPE_EXTENSION: sourceExtension,
 }
 
 var sourceTypeEnum = reverseOf(sourceTypeText)
+
+// importedSource is whether a row came from a platform through settlement_importer — a file's line (importer) or a
+// synced wallet transaction (extension): its shop row counts for the shop's primary CS, and it has a statement line.
+func importedSource(sourceText string) bool {
+	return sourceText == sourceImporter || sourceText == sourceExtension
+}
 
 func reverseOf[E comparable](forward map[E]string) map[string]E {
 	back := make(map[string]E, len(forward))
@@ -77,6 +87,8 @@ func isInitialType(text string) bool {
 	return text == typeInitialTotal || text == typeInitialTotalCancel
 }
 
+// entryToProto carries both running balances (the-log-keeps-an-order-balance-and-a-shop-balance): the order's, unset on
+// a shop entry, and the shop's, on every row.
 func entryToProto(
 	log *settlement_service_models.SettlementLog,
 	actorName string,
@@ -91,7 +103,8 @@ func entryToProto(
 		SourceType:     sourceTypeEnum[log.SourceType],
 		SettlementType: settlementTypeEnum[log.SettlementType],
 		Change:         log.Change,
-		Balance:        log.Balance,
+		OrderBalance:   log.OrderBalance,
+		ShopBalance:    log.ShopBalance,
 		OccurredOn:     log.OccurredOn.Format(dateLayout),
 		PostedOn:       log.PostedOn.Format(dateLayout),
 		Note:           log.Note,

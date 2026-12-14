@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box } from "@chakra-ui/react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { typeNumber } from "../../components/inputs/numberInputStory";
 
 import { LockModeField, ProductLockControl, description } from "./ProductLock";
 import type { LockMode } from "./ProductLock";
@@ -97,7 +98,8 @@ export const AMinimumWritesItsNumber: Story = {
 
     await userEvent.click(panel.getByTestId("lock-field-mode-min"));
     await expect(panel.getByTestId("lock-save")).toBeDisabled();
-    await userEvent.type(panel.getByTestId("lock-field-minimum"), "15", { delay: 30 });
+    // A key at a time, the box settled after each — on a loaded PC the 5 of 15 was lost to zag's late write-back (#418).
+    await typeNumber(panel.getByTestId("lock-field-minimum"), "15");
     await userEvent.click(panel.getByTestId("lock-save"));
 
     await expect(args.onSave).toHaveBeenCalledWith({ crossLocked: false, reservedStock: 15 });

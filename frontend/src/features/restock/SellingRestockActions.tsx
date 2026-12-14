@@ -1,23 +1,10 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
-import {
-  Alert,
-  Button,
-  Field,
-  HStack,
-  Icon,
-  IconButton,
-  Menu,
-  Portal,
-  RadioGroup,
-  Stack,
-  Text,
-  Textarea,
-} from "@chakra-ui/react";
-import { Ban, MoreHorizontal, NotebookText, PackageX, Pencil, PencilLine } from "lucide-react";
+import { Button, Field, HStack, Icon, RadioGroup, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
+import { Ban, NotebookText, PackageX, Pencil, PencilLine, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -29,6 +16,8 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { formatRupiahNumber } from "../../lib/money";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { fromHere } from "../../lib/cameFrom";
 import { RestockNotesDialog } from "./RestockNotesDialog";
 
@@ -45,10 +34,19 @@ import { RestockNotesDialog } from "./RestockNotesDialog";
 //
 // …and, on the list only, Catatan in every status (`withNotes`, the-list-opens-the-notes-in-a-dialog): the notes are
 // read whatever the status, and the selling team's is edited while it is on its way. The restock's page shows them in a
-// section of its own, so it does not offer them.
+// section of its own, so it does not offer them. Likewise *Ubah Tag*, in every status, for whoever may tag the restock
+// (`onTags` — the list asks tagQueries `mayTagRestock`, the restock pages' gate; #234, ubah-tag-is-in-every-tagged-lists-
+// row-menu): it opens the restock pages' Tag box in the shared row-tag popup (RestockRowTags); the page has its own box.
 //
 // Signing for the box and accepting it are the WAREHOUSE's, and never appear here.
-export type SellingAction = "edit" | "editLines" | "cancel" | "markLost" | "notes";
+//
+// ON THE LIST, NO BUTTON (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the team's
+// work on a restock ends once it is sent, so none of these is a row's next step — every one is in the row's menu, opened
+// by the ⋯ at the row's end (`restock-actions-<id>`; the block's ⋯ sheet on a phone — a right-click opens nothing): the
+// edits first (Ubah, Ubah Baris, then Ubah Tag), then Catatan, then Tandai Hilang, Batalkan last in red after a rule
+// (`SellingRestockRowMenu` + `SellingRestockRowMenuDots`, `SellingRestockRowDots`). The restock's page keeps its buttons /
+// phone icons.
+export type SellingAction = "edit" | "editLines" | "cancel" | "markLost" | "notes" | "tags";
 
 export function sellingActions(status: RestockRequestStatus): SellingAction[] {
   switch (status) {
@@ -67,42 +65,23 @@ const LOOK: Record<SellingAction, { icon: LucideIcon; labelKey: string; slug: st
   cancel: { icon: Ban, labelKey: "restock.actions.cancel", slug: "cancel", danger: true },
   markLost: { icon: PackageX, labelKey: "restock.actions.markLost", slug: "mark-lost" },
   notes: { icon: NotebookText, labelKey: "restock.actions.notes", slug: "notes" },
+  tags: { icon: Tag, labelKey: "restock.tags.editItem", slug: "tags" },
 };
 
-export interface SellingRestockActionsProps {
-  request: RestockRequest;
-  teamId: bigint;
-  /**
-   * `menu` — one ⋯ trigger opening the actions (a list row). `buttons` — each action a labelled button (a desktop
-   * header, where there is room to name them). `compact` — a phone header's: each action its icon, past two all of them
-   * in one ⋯ (a-phone-header-action-is-an-icon).
-   */
-  variant: "menu" | "buttons" | "compact";
-  /**
-   * The screen's ⚠ mark for the cancel dialog's warning — nothing checks a cancellation yet
-   * (a-restock-cancel-warns-it-will-be-checked). Each screen numbers it in its own pending list.
-   */
-  cancelReviewMark?: ReactNode;
-  /** Appended to every test id — a second copy of the same actions (a sticky title bar) passes `-sticky`. */
-  idSuffix?: string;
-  /** Offer Catatan, in every status — the list's rows (the-list-opens-the-notes-in-a-dialog). */
+/** The row menu's reading order — the edits (Ubah Tag the last of them), the notes, the status move; the risky cancel the
+ *  menu draws last anyway. */
+const ROW_ORDER: SellingAction[] = ["edit", "editLines", "tags", "notes", "markLost", "cancel"];
+
+interface ActsOptions {
+  /** Offer Catatan, in every status — the list's rows. */
   withNotes?: boolean;
-  /** The screen's ⚠ marks for the notes dialog — who wrote the note, the warehouse's note. */
-  notesMarks?: { sellingBy?: ReactNode; late?: ReactNode; warehouse?: ReactNode };
+  /** Offer *Ubah Tag*, in every status — a list's row, given only when the reader may tag (`mayTagRestock`). It opens
+   *  the row's tag popup, which the list mounts. */
+  onTags?: () => void;
 }
 
-// The actions, and the two dialogs behind them. Nothing renders when the status allows nothing — a disabled button
-// would offer an act the server can only refuse.
-export function SellingRestockActions({
-  request,
-  teamId,
-  variant,
-  cancelReviewMark,
-  idSuffix = "",
-  withNotes = false,
-  notesMarks,
-}: SellingRestockActionsProps) {
-  const { t } = useTranslation();
+/** What this restock offers the reader now, what pressing one does, and the dialog of the one pressed. */
+function useSellingRestockActs(request: RestockRequest, teamId: bigint, { withNotes = false, onTags }: ActsOptions) {
   const navigate = useNavigate();
   const location = useLocation();
   const [dialog, setDialog] = useState<"" | "cancel" | "markLost" | "notes">("");
@@ -112,9 +91,9 @@ export function SellingRestockActions({
 
   const actions: SellingAction[] = [
     ...(writable ? sellingActions(request.status) : []),
+    ...(onTags ? (["tags"] as const) : []),
     ...(withNotes ? (["notes"] as const) : []),
   ];
-  if (actions.length === 0) return null;
 
   const id = request.id.toString();
 
@@ -125,6 +104,9 @@ export function SellingRestockActions({
         // The form returns here — the list, filters and all, or the restock's page (a-form-returns-where-it-was-opened).
         navigate(`/inventories/restock/${id}/edit`, { state: fromHere(location) });
         return;
+      case "tags":
+        onTags?.();
+        return;
       case "cancel":
       case "markLost":
       case "notes":
@@ -133,6 +115,49 @@ export function SellingRestockActions({
     }
   }
 
+  // Mounted only while open, so each opening starts from an unanswered question.
+  const dialogs = (
+    <>
+      {dialog === "cancel" && <CancelRestockDialog request={request} teamId={teamId} onClose={() => setDialog("")} />}
+      {dialog === "markLost" && <MarkLostDialog request={request} teamId={teamId} onClose={() => setDialog("")} />}
+      {dialog === "notes" && (
+        <RestockNotesDialog open onOpenChange={(open) => !open && setDialog("")} teamId={teamId} requestId={request.id} />
+      )}
+    </>
+  );
+
+  return { actions, run, dialogs };
+}
+
+export interface SellingRestockActionsProps {
+  request: RestockRequest;
+  teamId: bigint;
+  /**
+   * `buttons` — each action a labelled button (a desktop header, where there is room to name them). `compact` — a phone
+   * header's: each action its icon, past two all of them in one ⋯ (a-phone-header-action-is-an-icon). A list row draws
+   * its menu with `SellingRestockRowMenu` / `SellingRestockRowDots`.
+   */
+  variant: "buttons" | "compact";
+  /** Appended to every test id — a second copy of the same actions (a sticky title bar) passes `-sticky`. */
+  idSuffix?: string;
+  /** Offer Catatan, in every status (the-list-opens-the-notes-in-a-dialog). */
+  withNotes?: boolean;
+}
+
+// The actions, and the two dialogs behind them. Nothing renders when the status allows nothing — a disabled button
+// would offer an act the server can only refuse.
+export function SellingRestockActions({
+  request,
+  teamId,
+  variant,
+  idSuffix = "",
+  withNotes = false,
+}: SellingRestockActionsProps) {
+  const { t } = useTranslation();
+  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { withNotes });
+  if (actions.length === 0) return null;
+
+  const id = request.id.toString();
 
   return (
     <>
@@ -149,7 +174,7 @@ export function SellingRestockActions({
             onClick: () => run(action),
           }))}
         />
-      ) : variant === "buttons" ? (
+      ) : (
         <HStack gap="2" wrap="wrap">
           {actions.map((action) => (
             <Button
@@ -164,70 +189,107 @@ export function SellingRestockActions({
             </Button>
           ))}
         </HStack>
-      ) : (
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <IconButton
-              size="xs"
-              variant="ghost"
-              aria-label={t("restock.actions.menu")}
-              data-testid={`restock-actions-${id}${idSuffix}`}
-            >
-              <Icon as={MoreHorizontal} boxSize="4" />
-            </IconButton>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content>
-                {actions.map((action) => (
-                  <Menu.Item
-                    key={action}
-                    value={action}
-                    color={LOOK[action].danger ? "error.fg" : undefined}
-                    data-testid={`restock-action-${LOOK[action].slug}-${id}${idSuffix}`}
-                    onSelect={() => run(action)}
-                  >
-                    <Icon as={LOOK[action].icon} boxSize="4" />
-                    {t(LOOK[action].labelKey)}
-                  </Menu.Item>
-                ))}
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
       )}
 
-      {/* Mounted only while open, so each opening starts from an unanswered question. */}
-      {dialog === "cancel" && (
-        <CancelRestockDialog request={request} teamId={teamId} reviewMark={cancelReviewMark} onClose={() => setDialog("")} />
-      )}
-      {dialog === "markLost" && (
-        <MarkLostDialog request={request} teamId={teamId} onClose={() => setDialog("")} />
-      )}
-      {dialog === "notes" && (
-        <RestockNotesDialog
-          open
-          onOpenChange={(open) => !open && setDialog("")}
-          teamId={teamId}
-          requestId={request.id}
-          marks={notesMarks}
-        />
-      )}
+      {dialogs}
+    </>
+  );
+}
+
+/** A list row's items (`restock-action-<slug>-<id>`, as the ⋯ had them) in the menu's order, its title and dialogs. */
+function useRowItems(request: RestockRequest, teamId: bigint, onTags: (() => void) | undefined) {
+  const { t } = useTranslation();
+  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { withNotes: true, onTags });
+  const id = request.id.toString();
+  const items: RowMenuItem[] = ROW_ORDER.filter((action) => actions.includes(action)).map((action) => ({
+    id: action,
+    label: t(LOOK[action].labelKey),
+    icon: LOOK[action].icon,
+    danger: LOOK[action].danger,
+    testId: `restock-action-${LOOK[action].slug}-${id}`,
+    onSelect: () => run(action),
+  }));
+
+  return { title: t("restock.actions.rowMenuTitle", { id }), items, dialogs };
+}
+
+/**
+ * A DESKTOP ROW of the selling list: its ⋯ (`SellingRestockRowMenuDots`, in the row's last cell) — and only it — opens
+ * the restock's acts and Catatan; no button. The dialogs are mounted beside the row, so a click in one never opens the
+ * restock.
+ */
+export function SellingRestockRowMenu({
+  request,
+  teamId,
+  onTags,
+  children,
+}: {
+  request: RestockRequest;
+  teamId: bigint;
+  /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the list mounts the popup it opens. */
+  onTags?: () => void;
+  /** The row — one element taking a ref and props. */
+  children: ReactElement;
+}) {
+  const { title, items, dialogs } = useRowItems(request, teamId, onTags);
+
+  return (
+    <>
+      <RowMenu title={title} items={items} testId={`restock-menu-${request.id}`}>
+        {children}
+      </RowMenu>
+      {dialogs}
+    </>
+  );
+}
+
+/** A DESKTOP ROW's ⋯ (`restock-actions-<id>`, as before) — inside `SellingRestockRowMenu`'s row, its last cell. */
+export function SellingRestockRowMenuDots({ request }: { request: RestockRequest }) {
+  const { t } = useTranslation();
+
+  return <RowMenuDots label={t("restock.actions.menu")} testId={`restock-actions-${request.id}`} />;
+}
+
+const stop = (e: MouseEvent) => e.stopPropagation();
+
+/** A PHONE BLOCK's ⋯ (`restock-actions-<id>`, as before): the same items as a bottom sheet. */
+export function SellingRestockRowDots({
+  request,
+  teamId,
+  onTags,
+}: {
+  request: RestockRequest;
+  teamId: bigint;
+  /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the list mounts the sheet it opens. */
+  onTags?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { title, items, dialogs } = useRowItems(request, teamId, onTags);
+
+  return (
+    <>
+      <RowMenuButton title={title} items={items} label={t("restock.actions.menu")} testId={`restock-actions-${request.id}`} menuTestId={`restock-menu-${request.id}`} />
+      {/* The dialogs — portalled, but a click in one bubbles through React's tree to the block: it stops here. */}
+      <chakra.span display="contents" onClick={stop}>
+        {dialogs}
+      </chakra.span>
     </>
   );
 }
 
 // CANCEL — and it ASKS whether the money came back (a-restock-names-its-paying-account). Yes refunds the paying
 // account; no posts nothing. There is no default: either answer moves money differently, so the confirm waits.
+//
+// A CANCEL IS JUST A CANCEL (owner, 2026-12-09: *"cancel is just cancel, not diperiksa"* — the 🔄 on
+// a-restock-cancel-warns-it-will-be-checked): nobody reviews one, so the dialog warns of no check — its message and the
+// money question, nothing more. The "akan diperiksa" warning and its ⚠ `cancelReview` mark went with that answer.
 function CancelRestockDialog({
   request,
   teamId,
-  reviewMark,
   onClose,
 }: {
   request: RestockRequest;
   teamId: bigint;
-  reviewMark?: ReactNode;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -254,18 +316,6 @@ function CancelRestockDialog({
       confirmDisabled={answer === ""}
       onConfirm={confirm}
     >
-      {/* A CANCELLATION IS CHECKED (owner: *"untuk cancel order kasih warning akan diperiksa katanya"*,
-          a-restock-cancel-warns-it-will-be-checked) — said before the confirm, in the warning tone, so nobody cancels
-          thinking it goes unseen. Who checks it, and how, is not on this screen. */}
-      <Alert.Root status="warning" mb="field" data-testid="restock-cancel-review">
-        <Alert.Indicator />
-        <Alert.Title>
-          <HStack gap="1.5">
-            {t("restock.cancel.review")}
-            {reviewMark}
-          </HStack>
-        </Alert.Title>
-      </Alert.Root>
       <Field.Root required>
         <Field.Label>
           <HStack gap="1.5">

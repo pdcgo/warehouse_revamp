@@ -38,8 +38,9 @@ and its references grepped (RULE 12), never quietly edited away. The open set is
 | [a-batch-carries-its-owner](#a-batch-carries-its-owner) | `batches.team_id` is written at mint — the restock's team, or the source batch's at a transfer; no climb through restocks | chat, 2026-10-10 — as recommended |
 | [the-transfer-expense-event-waits-for-the-events-pass](#the-transfer-expense-event-waits-for-the-events-pass) | the shipping-expense event is built in one events pass with restock's | chat, 2026-10-10 — as recommended |
 | [balance-posts-the-transfers-on-site-debt-from-the-event](#balance-posts-the-transfers-on-site-debt-from-the-event) | B's accept saves the courier's charge on the transfer and never writes balance; balance posts the team's debt to B from *Warehouse Transfer Accepted*, once per transfer | chat, 2026-10-15 — answers [Q10](./warehouse_transfer_clarify.md#question), as recommended (option B) |
-| [a-transfers-shipping-is-paid-from-any-active-account](#a-transfers-shipping-is-paid-from-any-active-account) | a transfer's shipping is paid from any active account of the team, operational or not | owner | — |
-| [every-side-of-a-transfer-opens-its-label-photo](#every-side-of-a-transfer-opens-its-label-photo) | the sender, the receiver and the owning seller open a transfer's label photo, through a server check | owner, as recommended | — |
+| [a-transfers-shipping-is-paid-from-any-active-account](#a-transfers-shipping-is-paid-from-any-active-account) | a transfer's shipping is paid from any active account of the team, operational or not | owner, 2026-11-05 |
+| [every-side-of-a-transfer-opens-its-label-photo](#every-side-of-a-transfer-opens-its-label-photo) | the sender, the receiver and the owning seller open a transfer's label photo, through a server check | owner, as recommended, 2026-11-05 |
+| [the-transfer-lists-read-as-blocks-on-a-phone](#the-transfer-lists-read-as-blocks-on-a-phone) | both transfer lists read as one block per transfer on a phone, and the warehouse block names who opened it | owner, as recommended, 2026-11-14 |
 
 ---
 
@@ -387,6 +388,10 @@ flowchart LR
 | shown | on the team's stock screen, per product — *"3 in transit"* |
 | its value | the sum of those transfers' `total` |
 | a placement for it | none |
+
+✅ Built 2026-11-15 — the backend only: `InventoryService.OwnerStockByIds` and `OwnerStockStat` answer `in_transit_qty` / `in_transit_value` — per product and for the whole catalogue — from the items of the team's transfers with an out-leg in `created`, `process`, `shipped`, `arrived` or `lost` (a lost box stays in transit; `cancel` and `accepted` do not count), valued at the items' `total`; with the warehouse lens a transfer counts under its receiving warehouse; never added into ready; equal to the Analytic Transfer metric's in transit for the same day (`owner_stock_test.go` `TestOwnerStockInTransit_*`).
+
+✅ Built 2026-11-15 — the screens: the team's stock screens show it per product — the product list (a *Dalam transfer* column while any is in transit, a fact in each phone block), a tile above the list, and the product page (beside Dikirim, and per warehouse under the receiving warehouse's lens) ([in-transit-is-its-own-figure-beside-siap-and-dikirim](../../technical/frontend/products_decision.md#in-transit-is-its-own-figure-beside-siap-and-dikirim), [the-in-transit-column-shows-while-any-is-in-transit](../../technical/frontend/products_decision.md#the-in-transit-column-shows-while-any-is-in-transit)); e2e `the_goods_in_transit.spec.ts`.
 
 ## a-transfer-has-seven-statuses
 
@@ -1014,7 +1019,7 @@ warehouse — reads as a duplicate and is **dropped**. Asked where it is answere
 
 > In chat *(owner, 2026-11-05)* — *"A"*, then *"Sorry B"*, to: must a transfer's shipping be paid from an operational account? **B — no: any active account of the team.**
 
-**The verdict.** A warehouse transfer's `finance_account_id` must be one of the paying selling team's **active** accounts — operational or not. Unlike a restock or an expense ([operational-accounts-pay-for-operations](../financial_account/context_decision.md#operational-accounts-pay-for-operations)), the operational mark is not asked. It completes [a-transfer-names-its-paying-account](#a-transfer-names-its-paying-account), which named the account but not which accounts qualify.
+**The verdict.** A warehouse transfer's `finance_account_id` must be one of the paying selling team's **active** accounts — operational or not. Unlike a restock or an expense ([operational-accounts-pay-for-operations](../financial_account/context_decision.md#superseded-operational-accounts-pay-for-operations)), the operational mark is not asked. It completes [a-transfer-names-its-paying-account](#a-transfer-names-its-paying-account), which named the account but not which accounts qualify.
 
 | | |
 | --- | --- |
@@ -1025,6 +1030,8 @@ warehouse — reads as a duplicate and is **dropped**. Asked where it is answere
 
 ✅ **Built 2026-11-05** — `WarehouseTransferCreate` / `WarehouseTransferUpdate` through the inventory `PayingAccounts` seam (`accountAnswer.checkActive`, `inventory_v1/paying_accounts.go`); tests `TestWarehouseTransferCreate_RefusesAnAccountThatIsNotActive`, `TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive`.
 
+🔄 *(2026-12-04)* [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays) drops the operational mark everywhere — a restock and a Biaya now take any active account too, so this is no longer the exception.
+
 ---
 
 ## every-side-of-a-transfer-opens-its-label-photo
@@ -1034,3 +1041,25 @@ warehouse — reads as a duplicate and is **dropped**. Asked where it is answere
 **The verdict.** **All three sides** of the transfer open its label photo: the sending warehouse (A), the receiving warehouse (B) — to match the parcel when it arrives — and the selling team that owns the transfer, which paid for the shipping. Through a server check, exactly as a restock's ([the-restocks-warehouse-opens-its-label-photo](./restock_decision.md#the-restocks-warehouse-opens-its-label-photo)): the caller's team must be one of the three; any other team is refused. ⚠ Not built.
 
 ✅ Built 2026-11-05 — `WarehouseTransferService.WarehouseTransferLabelPhoto` (`inventory_v1/warehouse_transfer_label_photo.go`) through the restock's `ReceiptPhotoLinker` seam, owner = the sending warehouse; the button on all three detail screens (`TransferDetailCards.tsx` `LabelPhoto`); tests `warehouse_transfer_label_photo_test.go` (three sides + a refused fourth team), stories, e2e `transfers.spec.ts` *every side opens the label photo, a fourth team is refused*.
+
+---
+
+## the-transfer-lists-read-as-blocks-on-a-phone
+
+> Owner (Heri), in chat (2026-11-14): *"I accept it, A"* — to the Storybook prototype of both transfer lists at 390 px (`pages/warehouse-transfer-selling/stories/PhonePrototype.stories.tsx`, `pages/warehouse-transfer-warehouse/stories/PhonePrototype.stories.tsx`; screenshots of the list today, both blocks, the empty state with the filter sheet, and Indonesian). A: accept as shown, the warehouse block keeps *· by <name>* + the Root badge, and the warehouse desktop table gains the same by-line; B: drop the name; C: change something. (He first asked about a tab strategy, then: *"Oh sorry, i look false preview"* — he had read the before picture.)
+
+**The verdict.** On a phone (below `md`, down to 320 px) both transfer lists stop drawing their table:
+
+| | the phone list |
+| --- | --- |
+| header | the page title, *New Transfer* as a ＋ icon on its row ([a-phone-header-action-is-an-icon](../../technical/frontend/context_decision.md#a-phone-header-action-is-an-icon)) |
+| tabs | the eight status tabs on one row that slides sideways, no bar drawn, a tab never shrinks ([nothing-runs-past-a-phones-edge](../../technical/frontend/context_decision.md#nothing-runs-past-a-phones-edge)) |
+| filters | search in the row; the pickers in the bottom sheet, as today |
+| selling block | number · status · broken/missing · ⋯; the route (wraps); products and pieces, the value on the right; courier with *Shipping Rp …* or *No cost yet*; the date · by the person + the Root badge |
+| warehouse block | number · status; the date / the owning shop · by the person + the Root badge; to or from the other warehouse; courier and tracking number; products; the next action named at the bottom — no money |
+| empty | nothing yet, an empty tab, nothing matches with *Clear Filters* |
+| pager | the growing pager, centred, no page size |
+
+The **warehouse desktop table** names who opened each transfer too — the same *· by <name>* + badge under the owning team, as the restock inbound row does ([the-inbound-row-says-who-and-when](../../technical/frontend/restock_decision.md#the-inbound-row-says-who-and-when)). The desktop lists take the growing pager and the empty-list hint when built (rules already standing). ⚠ Not built — the prototype is still gated.
+
+✅ Built 2026-11-14 — both lists read `useIsMobile()` (the prototype gate `features/warehouseTransfer/phonePrototype.tsx` is deleted): on a phone the title with its ＋, the tabs on one sliding row, a block per transfer (`pages/warehouse-transfer-*/components/*TransferBlock.tsx`; the warehouse block's next act is the desktop row's own `WarehouseTransferActions`); on both shells the empty-list hint (nothing matches with *Clear Filters*, on All too) and the growing pager; the warehouse desktop table names who opened each transfer under the owning team, with the Root badge. No backend — the list already carried the creator and `created_by_is_override`. Stories `pages/warehouse-transfer-*/index.stories.tsx` (Mobile at 390) and `stories/Phone.stories.tsx` (390 and 320, long names, empty states, Indonesian, the block's Process / Ship / Sign run), `stories/Rows.stories.tsx` (*The row says who opened it*); e2e `transfers.spec.ts` *on a phone the lists read as blocks, and A processes one from its block*.

@@ -14,29 +14,34 @@ import {
   Stack,
   Tabs,
   Text,
-  useBreakpointValue,
 } from "@chakra-ui/react";
 import { Archive, ArrowLeft, PackagePlus, Pencil, RotateCcw, ShoppingCart, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { Fact, Section } from "../../components/chrome/DetailSection";
 import { SectionNav } from "../../components/chrome/SectionNav";
+import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
-import { useTeams } from "../../features/teams/queries";
+import { useScopedPath } from "../../features/team/RootTeamScope";
+import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import {
   useArchiveProduct,
   useProductActivity,
+  useProductDerived,
   useProductDetail,
   useDeleteProduct,
   useUnarchiveProduct,
   useSetProductLock,
+  useSetProductResearch,
 } from "../../features/products/queries";
-import { ProductLockControl } from "../../features/products/ProductLock";
+import { writesProducts } from "../../features/products/tags/productTags";
+import { ProductLockControl, totalReadyOfAnswer } from "../../features/products/ProductLock";
 import { pathToRoot } from "../../features/categories/categoryTree";
 import { STALE_STOCK_DAYS, daysAgo } from "../../features/products/stockAge";
 import type { OwnerStockRow } from "../../features/products/adapt";
@@ -46,32 +51,34 @@ import { formatMarkup, withMarkup } from "../../lib/markup";
 import { formatRupiah, formatRupiahRange } from "../../lib/money";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { FigureRows, type FigureRow } from "../../features/products/FigureRows";
 import { ProductStickyStrip, ProductTitleRow } from "../../features/products/ProductTitleRow";
 import { StockHighlight } from "../../features/products/StockHighlight";
-import { PRODUCT_DETAIL_PENDING } from "./pending";
 import { DailySection } from "../../features/products/DailySection";
-import { sampleDaily } from "../../features/products/dailySample";
 import { DerivedSection } from "../../features/products/DerivedSection";
-import { sampleDerived } from "../../features/products/derivedSample";
 import { HistorySection } from "../../features/products/HistorySection";
 import { ProductGallery } from "../../features/products/ProductGallery";
 import { orderFormFor, restockFormFor } from "../../features/products/presetProduct";
 import { type StartKind, StartFormDialog } from "../../features/products/StartFormDialog";
 import { SuppliersSection } from "../../features/products/SuppliersSection";
 import { WarehouseFilter, WarehouseNote } from "../../features/products/WarehouseLens";
-import { BatchSection } from "./components/BatchSection";
+// The Riwayat Produk card (#150) — the product's history lines, for whoever reads them (`readsProductHistory`).
+import { readsProductHistory } from "../../features/products/productLogs";
+import { ProductTagsBox } from "../../features/products/tags/ProductTagsBox";
+import { tagsOfProduct } from "../../features/products/tags/productTags";
+import { useProductTags } from "../../features/products/tags/tagQueries";
+import { BATCH_SECTION_FLOOR_PX, BatchSection } from "./components/BatchSection";
 import { PriceSection } from "./components/PriceSection";
+import { ProductLogSection } from "./components/ProductLogSection";
+import { ResearchSwitch } from "./components/ResearchSwitch";
 import { WhenOrNever } from "./components/parts";
 import {
   PRODUCT_MAIN_SECTIONS,
-  PRODUCT_SECTION_KEYS,
   PRODUCT_SECTIONS,
   WAREHOUSE_TABS,
   productSection,
   productSectionDomId,
+  sectionKeysFor,
 } from "./sections";
 import type { ProductSectionKey, WarehouseTab } from "./sections";
 
@@ -82,17 +89,33 @@ import type { ProductSectionKey, WarehouseTab } from "./sections";
 // (the-warehouse-picker-splits-the-page): in Info as the product's TOTAL across every warehouse, and under the warehouse
 // picker as that warehouse's. Unknown is a dash with the reason, never a 0 (#74).
 interface StockFigure {
-  key: "ready" | "ongoing" | "cost" | "age";
+  key: "ready" | "ongoing" | "inTransit" | "cost" | "age";
   label: string;
   value: ReactNode;
   line: string;
 }
 
-function useStockFigures(stock: OwnerStockRow | undefined, markupBps: number): StockFigure[] {
+function useStockFigures(stock: OwnerStockRow | undefined, markupBps: number, warehouseName?: string): StockFigure[] {
   const { t } = useTranslation();
   const pending = t("products.stat.pending");
   const days = stock && stock.oldestBatchUnix > 0n ? daysAgo(stock.oldestBatchUnix) : undefined;
   const stale = days !== undefined && days >= STALE_STOCK_DAYS;
+  // DALAM TRANSFER, after Dikirim (in-transit-is-its-own-figure-beside-siap-and-dikirim) — always, 0 pcs included
+  // (the-in-transit-column-shows-while-any-is-in-transit). Under a warehouse, the units on their way TO it.
+  const inTransitKnown = stock?.inTransitQty !== undefined;
+  const inTransit: StockFigure = {
+    key: "inTransit",
+    label: t("products.stat.inTransit"),
+    value: inTransitKnown ? t("products.stat.pcs", { n: stock!.inTransitQty!.toString() }) : "—",
+    // Under a warehouse, the units on their way TO it — the line says so.
+    line: inTransitKnown
+      ? `${formatRupiah(stock!.inTransitValue ?? 0)} · ${
+          warehouseName
+            ? t("products.stat.inTransitToHint", { warehouse: warehouseName })
+            : t("products.stat.inTransitHint")
+        }`
+      : pending,
+  };
 
   return [
     {
@@ -107,6 +130,7 @@ function useStockFigures(stock: OwnerStockRow | undefined, markupBps: number): S
       value: stock ? t("products.stat.pcs", { n: stock.ongoingQty.toString() }) : "—",
       line: stock ? `${formatRupiah(stock.ongoingValueEst)} · ${t("products.stat.ongoingHint")}` : pending,
     },
+    inTransit,
     {
       key: "cost",
       label: t("products.table.priceRange"),
@@ -137,13 +161,13 @@ function useStockFigures(stock: OwnerStockRow | undefined, markupBps: number): S
 }
 
 /**
- * THE OVERVIEW — the chosen warehouse's four figures as SMALL DETAILS, the list Info draws (owner: *"di overview tidak
+ * THE OVERVIEW — the chosen warehouse's figures as SMALL DETAILS, the list Info draws (owner: *"di overview tidak
  * perlu ada aman, dan pcs siap yang besar, cuma detail kecil aja di sana"*, `the-overview-is-small-details`): Siap,
- * Dikirim, Rentang HPP, Umur stok. The one large figure and its chip are Info's alone — the page has one thing that stands
+ * Dikirim, Dalam transfer (in-transit-is-its-own-figure-beside-siap-and-dikirim), Rentang HPP, Umur stok. The one large figure and its chip are Info's alone — the page has one thing that stands
  * out, not two. Inside the warehouse card's first tab, so no box of its own (never a card inside a card).
  */
-function OverviewFigures({ stock, markupBps }: { stock?: OwnerStockRow; markupBps: number }) {
-  const figures = useStockFigures(stock, markupBps);
+function OverviewFigures({ stock, markupBps, warehouseName }: { stock?: OwnerStockRow; markupBps: number; warehouseName?: string }) {
+  const figures = useStockFigures(stock, markupBps, warehouseName);
 
   return (
     <Box data-testid="pd-overview">
@@ -174,8 +198,9 @@ function TotalFigures({
   const figures = useStockFigures(stock, markupBps);
   const rows: FigureRow[] = [
     { key: "category", label: t("products.field.category"), value: category, testId: "product-detail-category" },
-    // Siap and Dikirim are the HIGHLIGHT above this list (the-stock-headline-stands-out), so the list carries the rest.
-    ...figures.filter((f) => f.key !== "ready" && f.key !== "ongoing"),
+    // Siap and Dikirim are the HIGHLIGHT above this list (the-stock-headline-stands-out), so the list carries the rest —
+    // and the in-transit figure rides in the highlight beside Dikirim, so it is not listed here either.
+    ...figures.filter((f) => f.key !== "ready" && f.key !== "ongoing" && f.key !== "inTransit"),
     // WHEN IT LAST MOVED, at the foot of the same list (owner: *"aktivitas masukkan ke info produk"*) — is it still
     // selling, and has stock come in behind the sales. Across every warehouse, as the rest of Info.
     {
@@ -214,12 +239,15 @@ function parseProductId(raw: string | undefined): bigint {
 // (`the-warehouse-picker-splits-the-page`):
 //
 //   every warehouse     INFO (the name, pictures, record, the four TOTAL figures), BATCH, PEMASOK ⚠ — and beside them
-//                       PENJUALAN TIM LAIN (markup, lock), AKTIVITAS, PRODUK TURUNAN ⚠
+//                       PENJUALAN TIM LAIN (markup, lock), AKTIVITAS, PRODUK TURUNAN
 //   ── the picker ──    the chosen warehouse's four figures
 //   that warehouse      HARGA MODAL (the cost layers), RIWAYAT HARIAN ⚠, RIWAYAT STOK
 export function ProductDetailPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
+  // Every link of the page keeps the root team's pick (`?team=`) — its back arrow, Ubah, the archive after a delete, Buat
+  // Pesanan (the root team's order form reads the same pick) — and is exactly as written in any other team.
+  const to = useScopedPath();
   // This page, handed to the form it opens — so the form's Back and Save return here (the-form-returns-where-it-was-opened).
   const location = useLocation();
   const { current } = useTeam();
@@ -251,10 +279,14 @@ export function ProductDetailPage() {
   // The product across every warehouse — Info's figures, the lock's badge, Aktivitas. The same entry as the lens's
   // while the lens is "every warehouse", so it is one read until a warehouse is chosen.
   const totalsQuery = useProductActivity({ teamId, productId: id, warehouseId: 0n });
+  // PRODUK TURUNAN — the return maps both ways, named (produk-turunan-is-the-return-map). Asked from the id in the
+  // address, beside the product's own read, so the section never waits for the record to land before it starts.
+  const derived = useProductDerived({ teamId, productId: id });
   const archiveProduct = useArchiveProduct();
   const restoreProduct = useUnarchiveProduct();
   const deleteProduct = useDeleteProduct();
   const setLock = useSetProductLock();
+  const setResearch = useSetProductResearch();
 
   const [archiving, setArchiving] = useState(false);
   // WHICH FORM IS BEING STARTED — the warehouse and quantity asked here first (the-order-and-restock-start-on-the-page).
@@ -263,10 +295,20 @@ export function ProductDetailPage() {
 
   const product = query.data?.product ?? null;
   const categories = query.data?.categories ?? [];
+  // THE TAG CARD'S api (the-team-code-and-product-tags-prototype-is-accepted) — the product's writers add and take off;
+  // everyone else reads its chips, which ride on ProductDetail (`Product.tags`), never a read of their own.
+  const tagsApi = useProductTags(product ? { id: product.id, teamId: product.teamId } : undefined);
+  // THE PRODUCT'S OWN TEAM'S MARKS — whether it is a research team, which is what shows the *Produk riset* switch
+  // (a-research-team-marks-its-research-products). Read by the PRODUCT's team id, never the current team context: Root
+  // and the Administrator stand in another team here.
+  const owningTeam = useTeamsByIds({ ids: product ? [product.teamId] : [] });
   const loading = query.isPending && id !== 0n;
 
   // A malformed id never reaches the server, so its message comes from here.
   const error = id === 0n ? "Invalid product id." : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE PRODUCT (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: product && !error ? product.name : undefined });
 
   // ARCHIVE. Nothing is deleted — the row keeps its id, its stock outlives it, and its past orders
   // still name it — which is why every word the user reads says Archive.
@@ -297,7 +339,7 @@ export function ProductDetailPage() {
     try {
       await deleteProduct.mutateAsync({ teamId, productId: target.id });
       toaster.create({ type: "success", title: t("products.toast.deleted", { productCode: target.productCode }) });
-      navigate("/products/archived");
+      navigate(to("/products/archived"));
     } catch (err) {
       toaster.create({ type: "error", title: t("products.toast.deleteFailed"), description: rpcError(err) });
     }
@@ -348,12 +390,32 @@ export function ProductDetailPage() {
     }
   }
 
+  // THE RISET SWITCH, edited in place as the lock is — a ProductUpdate carrying `research` alone. Resolves whether it
+  // took; the switch falls back to the stored mark when it did not, and the toast says why (the server's words).
+  async function saveResearch(target: Product, research: boolean): Promise<boolean> {
+    if (teamId === undefined) {
+      return false;
+    }
+
+    try {
+      await setResearch.mutateAsync({ teamId, productId: target.id, research });
+      toaster.create({ type: "success", title: t(research ? "products.research.savedOn" : "products.research.savedOff") });
+      return true;
+    } catch (err) {
+      toaster.create({ type: "error", title: t("products.research.failed"), description: rpcError(err) });
+      return false;
+    }
+  }
+
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────
-  // The side column only where there is room for it beside the nav: Chakra's `xl`, as on the order detail.
-  // `ssr: false` READS THE SCREEN ON THE FIRST RENDER. By default the hook answers its `base` value first and the real
-  // one a frame later, so a wide screen painted the one-column layout — Info the full width, its picture large — and then
-  // jumped (owner, on the product page: *"ukuran gambarnya tidak konsisten, besar di awal dan jadi sesuai … tiba-tiba"*).
-  const wide = useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false;
+  // THE SIDE CARDS BESIDE THE MAIN COLUMN ONLY WHERE THE PAGE AREA HOLDS BOTH (owner: *"A"*,
+  // the-product-pages-side-cards-stack-when-narrow) — measured on the area beside the nav, never the viewport's `xl`,
+  // which ignores the sidebar: at 1440 with the sidebar open the main column got 531px for a Batch table of ≈650. Below
+  // the floor the page draws its stacked layout, the side cards under Batch in their order; a phone is always stacked.
+  // MEASURED BEFORE THE FIRST PAINT (a callback ref, useSideBySide), so a wide screen never paints the one-column layout
+  // first and then jumps (owner, on the product page: *"ukuran gambarnya tidak konsisten, besar di awal dan jadi sesuai …
+  // tiba-tiba"* — the reason the old breakpoint read the screen on the first render).
+  const [areaRef, wide] = useSideBySide<HTMLDivElement>(BATCH_SECTION_FLOOR_PX);
 
   // ONLY THE NAME STICKS (owner: *"nama produk sticky, header kembali ke produk dan action tidak perlu sticky"*) — and only
   // once the name in Info has scrolled away, so the page never shows it twice. The bar is drawn OVER the page rather
@@ -362,14 +424,22 @@ export function ProductDetailPage() {
   // WHICH WAREHOUSE TAB IS OPEN — Overview first. Only that tab is mounted, so only its rows are read
   // (the-warehouse-zone-is-tabs): the cost layers and the movements wait until somebody opens them.
   const [warehouseTab, setWarehouseTab] = useState<WarehouseTab>("overview");
+  // THE RIWAYAT PRODUK CARD (#150) is drawn for the owning team's roles, Root and the Administrator — ProductLogList's
+  // (readsProductHistory); its nav entry comes and goes with it, so the scroll spy reads one of two stable lists.
+  const showsHistory = readsProductHistory(current?.role);
+  const sectionKeys = sectionKeysFor(showsHistory);
   const { active, scrollTo } = useScrollSpy(
     product !== null,
     stick.bar,
-    PRODUCT_SECTION_KEYS,
+    sectionKeys,
     productSectionDomId,
     wide ? PRODUCT_MAIN_SECTIONS : undefined,
   );
-  const navSections = PRODUCT_SECTIONS.map((s) => ({ key: s.key, label: t(s.navKey), icon: s.icon }));
+  const navSections = PRODUCT_SECTIONS.filter((s) => sectionKeys.includes(s.key)).map((s) => ({
+    key: s.key,
+    label: t(s.navKey),
+    icon: s.icon,
+  }));
 
   if (!current) {
     return (
@@ -395,7 +465,7 @@ export function ProductDetailPage() {
           variant="ghost"
           alignSelf="flex-start"
           data-testid="product-detail-back"
-          onClick={() => navigate("/products")}
+          onClick={() => navigate(to("/products"))}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("products.backToProducts")}
@@ -420,7 +490,9 @@ export function ProductDetailPage() {
   const archived = product.archived;
   const totalStock = totalsQuery.data?.stock;
   const lensStock = activityQuery.data?.stock;
-  const openEdit = () => navigate(`/products/${product.id}/edit`, { state: fromHere(location) });
+  // The product's total in transit, beside Dikirim in the highlight — always, as useStockFigures' row.
+  const totalInTransit = totalStock?.inTransitQty;
+  const openEdit = () => navigate(to(`/products/${product.id}/edit`), { state: fromHere(location) });
 
   /** A section card, keyed by its entry in `sections.ts` — its id, icon and title come from there. */
   const section = (key: ProductSectionKey, children: ReactNode, marks?: ReactNode) => {
@@ -439,14 +511,20 @@ export function ProductDetailPage() {
     );
   };
 
-  // ── PRODUK TURUNAN, filled with SAMPLE rows so its shape can be judged — with its ⚠ (sample). ──────────────────────
+  // ── PRODUK TURUNAN — the return maps, both ways and across teams: what this product was mapped from, and every team's
+  // own product mapped from it (produk-turunan-is-the-return-map). A refusal or a failure costs the section alone. ──────
   const derivedSection = section(
     "derived",
     <DerivedSection
-      derived={sampleDerived(product.id, product.name, product.productCode, product.defaultImageThumbnailUrl || product.defaultImageUrl)}
+      derived={derived.data}
+      loading={derived.isPending}
+      error={derived.isError ? rpcError(derived.error) : undefined}
     />,
-    <NotImplemented list={PRODUCT_DETAIL_PENDING} id="derived" />,
   );
+
+  // ── RIWAYAT PRODUK — the product's own changes, newest first (the-team-code-and-product-tags-prototype-is-accepted,
+  // *the history*), read in the OWNING team's scope: Root standing in another team reads it too. ──────────────────────
+  const historySection = showsHistory ? <ProductLogSection teamId={product.teamId} productId={product.id} /> : null;
 
   // ── INFO — the product across every warehouse: its name, the pictures, the record, and the four TOTAL figures. Not
   // read through the warehouse picker, which sits below the product-wide sections (the-warehouse-picker-splits-the-page).
@@ -463,7 +541,13 @@ export function ProductDetailPage() {
           ready={totalStock?.readyQty}
           line={
             totalStock
-              ? `${t("products.detail.highlight.ongoing", { n: totalStock.ongoingQty.toString() })} · ${t("products.detail.highlight.value", { value: formatRupiah(totalStock.readyValue) })}`
+              ? [
+                  t("products.detail.highlight.ongoing", { n: totalStock.ongoingQty.toString() }),
+                  ...(totalInTransit !== undefined
+                    ? [t("products.detail.highlight.inTransit", { n: totalInTransit.toString() })]
+                    : []),
+                  t("products.detail.highlight.value", { value: formatRupiah(totalStock.readyValue) }),
+                ].join(" · ")
               : t("products.stat.pending")
           }
         />
@@ -499,7 +583,7 @@ export function ProductDetailPage() {
         prefix="product-detail"
         backLabel={t("products.backToProducts")}
         // An archived product goes back to the archive it was opened from (the-archive-is-a-page-of-its-own).
-        onBack={() => navigate(archived ? "/products/archived" : "/products")}
+        onBack={() => navigate(to(archived ? "/products/archived" : "/products"))}
         name={product.name}
         titleRef={stick.title}
         sku={product.productCode}
@@ -525,8 +609,11 @@ export function ProductDetailPage() {
   const noStock = totalStock !== undefined && totalStock.readyQty === 0n;
   const openOrder = () => setStarting("order");
   const openRestock = () => setStarting("restock");
+  // From the root team's pick, Buat Pesanan and Restok open the root team's order and restock forms ON the picked team —
+  // each form keeps its selling team in the same `?team=` (root-manages-every-teams-orders-from-the-root-team,
+  // a-root-restock-picks-the-selling-team); inside a team `to` leaves the link as it was.
   const continueTo = (kind: StartKind, warehouse: bigint, quantity: number) =>
-    navigate((kind === "order" ? orderFormFor : restockFormFor)(product!.id, warehouse, quantity), {
+    navigate(to(kind === "order" ? orderFormFor(product!.id, warehouse, quantity) : restockFormFor(product!.id, warehouse, quantity)), {
       state: fromHere(location),
     });
 
@@ -607,8 +694,16 @@ export function ProductDetailPage() {
     <BatchSection teamId={teamId} productId={product.id} warehouseLabel={warehouseLabel} />,
   );
 
+  // ── TAG — the product's own tags (products-have-their-own-tag-list): `need_reprint_code` first and locked for everyone,
+  // admins included; a custom tag with its ×; *Tambah tag…* for the product's writers; Kelola tag produk for the admins.
+  // The first side card, beside Info (stacked: after Batch). ───────────────────────────────────────────────────────────
+  const tagsSection = section("tags", <ProductTagsBox productId={product.id} tags={tagsOfProduct(product)} api={tagsApi} />);
+
   // ── WHO ELSE MAY SELL IT — the markup and the lock. A minimum in force is badged on the TOTAL stock
-  // (one-lock-three-ways); an archived product only reads it. ──────────────────────────────────────────────────────────
+  // (one-lock-three-ways); an archived product only reads it. Then, only while the product's team is a research team, its
+  // *Produk riset* switch (a-research-team-marks-its-research-products) — ProductUpdate's roles change it, anyone else
+  // who sees the page reads it, and an archived product only reads it, as the lock. ─────────────────────────────────────
+  const researchTeam = owningTeam.data?.[product.teamId.toString()]?.research === true;
   const crossSection = section(
     "cross",
     <Stack gap="card">
@@ -621,13 +716,26 @@ export function ProductDetailPage() {
         <Box data-testid="product-detail-lock">
           <ProductLockControl
             product={product}
-            totalReady={totalStock?.readyQty}
+            // The total read named this product: no row for it is 0 — never stocked — and still reading is unknown (#267).
+            totalReady={totalReadyOfAnswer(totalsQuery.data !== undefined, totalStock)}
             editable={!archived && canWrite(current)}
             onSave={(fields) => saveLock(product, fields)}
             testId="product-detail-lock-control"
           />
         </Box>
       </Fact>
+      {researchTeam && (
+        <Box data-testid="product-detail-research">
+          <Fact label={t("products.research.label")}>
+            <ResearchSwitch
+              checked={product.research}
+              editable={!archived && canWrite(current) && writesProducts(current?.role)}
+              onSave={(research) => saveResearch(product, research)}
+              testId="product-detail-research-switch"
+            />
+          </Fact>
+        </Box>
+      )}
     </Stack>,
   );
 
@@ -661,30 +769,32 @@ export function ProductDetailPage() {
           {WAREHOUSE_TABS.map((key) => (
             <Tabs.Trigger key={key} value={key} flexShrink={0} whiteSpace="nowrap" data-testid={`pd-tab-${key}`}>
               {t(`products.detail.tab.${key}`)}
-              {(key === "suppliers" || key === "daily") && <NotImplemented list={PRODUCT_DETAIL_PENDING} id={key} />}
             </Tabs.Trigger>
           ))}
           <Tabs.Indicator />
         </Tabs.List>
 
-        {/* OVERVIEW — the warehouse's four figures, alone. */}
+        {/* OVERVIEW — the warehouse's five figures, alone. */}
         <Tabs.Content value="overview" data-testid="pd-panel-overview">
-          <OverviewFigures stock={lensStock} markupBps={product.crossMarkupBps} />
+          <OverviewFigures stock={lensStock} markupBps={product.crossMarkupBps} warehouseName={warehouseName} />
         </Tabs.Content>
 
         {/* PEMASOK — who supplies it, a tab of its own (owner: *"pemasok beda tab sama overview"*); the tab names it, so
-            the panel carries no heading, and its ⚠ rides on the tab, as Keluar Masuk Harian's does. With the store it was
-            bought at, and the owner's last cost (the-supplier-tab-names-the-store). */}
+            the panel carries no heading. With the store it was bought at, and the owner's last cost
+            (the-supplier-tab-names-the-store) — real (ProductSupplierGoods), in the picker's warehouse
+            (the-warehouse-picker-splits-the-page). */}
         <Tabs.Content value="suppliers" data-testid="pd-panel-suppliers">
-          <SuppliersSection teamId={teamId} productId={product.id} showCost />
+          <SuppliersSection teamId={teamId} productId={product.id} warehouseId={warehouseId} showCost />
         </Tabs.Content>
 
         <Tabs.Content value="price" data-testid="pd-panel-price">
           <PriceSection teamId={teamId} product={product} warehouseId={warehouseId} />
         </Tabs.Content>
 
+        {/* KELUAR MASUK HARIAN — the last fourteen days, real (ProductDailyMoves), in the picker's warehouse
+            (the-warehouse-picker-splits-the-page). */}
         <Tabs.Content value="daily" data-testid="pd-panel-daily">
-          <DailySection days={sampleDaily(product.id, Number(lensStock?.readyQty ?? 0n))} />
+          <DailySection teamId={teamId} productId={product.id} warehouseId={warehouseId} />
         </Tabs.Content>
 
         <Tabs.Content value="history" data-testid="pd-panel-history">
@@ -702,8 +812,6 @@ export function ProductDetailPage() {
       data-testid="product-detail-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
-      <NotImplementedSummary list={PRODUCT_DETAIL_PENDING} />
-
       {/* THE STICKY STRIP — the section chips on a phone (always), and the header bar under them, drawn over the page once
           the title has gone behind it. On a desktop the strip itself has no height: the bar overlays, nothing moves. */}
       <ProductStickyStrip
@@ -762,33 +870,36 @@ export function ProductDetailPage() {
             and Batch, with the short reference cards BESIDE Info on a wide screen (owner: *"info produk tidak penuh jadi
             penjualan tim lain ke bawah jadi disebelahnya"*). BELOW, the warehouse card and its tabs
             (the-warehouse-zone-is-tabs). A JS branch, so no card exists twice. */}
-        {wide ? (
-          <Stack gap="section" minW="0">
-            {title}
-            <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start" minW="0">
+        <Stack ref={areaRef} gap="section" minW="0" w="full">
+          {title}
+          {wide ? (
+            <Grid templateColumns={`minmax(0, 1fr) ${SIDE_COLUMN}`} gap="section" alignItems="start" minW="0">
               {/* The warehouse card is as wide as Info and Batch (owner: *"per gudang selebar batch dan info"*) — the
                   main column, the side cards beside it. */}
-              <Stack gap="section" minW="0">
+              <Stack gap="section" minW="0" data-testid="product-detail-main-column">
                 {infoSection}
                 {batchSection}
                 {warehouseSection}
               </Stack>
-              <Stack gap="section" minW="0">
+              <Stack gap="section" minW="0" data-testid="product-detail-side-column">
+                {tagsSection}
                 {crossSection}
                 {derivedSection}
+                {historySection}
               </Stack>
             </Grid>
-          </Stack>
-        ) : (
-          <Stack gap="section" minW="0" w="full">
-            {title}
-            {infoSection}
-            {batchSection}
-            {crossSection}
-            {derivedSection}
-            {warehouseSection}
-          </Stack>
-        )}
+          ) : (
+            <>
+              {infoSection}
+              {batchSection}
+              {tagsSection}
+              {crossSection}
+              {derivedSection}
+              {historySection}
+              {warehouseSection}
+            </>
+          )}
+        </Stack>
       </Grid>
     </Stack>
   );

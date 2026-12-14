@@ -42,6 +42,11 @@ type Product struct {
 	// nothing back.
 	ReservedStock uint32 `gorm:"column:reserved_stock"`
 
+	// THE PRODUCT'S RISET SWITCH (a-research-team-marks-its-research-products): the product's own mark, set only while
+	// its team is a research team (team_service's), and read as Riset only while it still is one — a team switched off
+	// keeps its products' marks here. Discover's division is computed from it and the team marks (product_v1.TeamMarks).
+	Research bool `gorm:"column:research"`
+
 	// Out of the list and every picker (ProductArchive), still resolvable by id. A product with no history is DELETED
 	// instead — its row removed (a-used-product-is-archived-never-deleted).
 	Archived  bool

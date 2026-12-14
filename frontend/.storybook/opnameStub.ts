@@ -101,6 +101,18 @@ export function opnameNoActiveSession() {
   for (const s of sessions) if (s.warehouseId === 11n && s.status === SS.ACTIVE) s.status = SS.CANCEL;
 }
 
+/** A `beforeEach`: every row of Gudang Cabang's session 21 counted at its book — a finalize that only releases the racks. */
+export function opnameAllMatch() {
+  for (const r of rows) {
+    if (r.sessionId !== 21n) continue;
+    r.count = r.system;
+    r.broken = 0n;
+    r.brokenNote = "";
+    r.lostNote = "";
+    r.surplusNote = "";
+  }
+}
+
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
 const notFound = () => new ConnectError("opname session not found", Code.NotFound);

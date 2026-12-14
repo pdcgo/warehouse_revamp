@@ -17,6 +17,10 @@ type Shop struct {
 
 	Description string
 
+	// URL is the link to the shop's storefront on its marketplace, for a person to open (a-shop-has-an-optional-url):
+	// "" = none, else an absolute http(s) link with a host (selling_v1's shopURL is the guard). Not unique, not searched.
+	URL string `gorm:"column:url"`
+
 	// Status is "open" or "closed" (ShopOpen, ShopClosed) — a shop is closed, never deleted
 	// (a-shop-is-closed-never-deleted). ClosedAt is when it closed; nil while it is open (a CHECK holds the two together).
 	// An empty Status is left to the column's default, open — a row written without one is an open shop.

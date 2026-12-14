@@ -57,7 +57,7 @@ the rest on asking, ✓ when ready ([a-save-button-says-what-it-waits-for](../..
 | --- | --- |
 | unit | 20 — `bundle_*_test.go`, one file per RPC |
 | stories | `Pages/Products/Bundles` (15), `BundleDetail` (11), `BundleEdit` (13), plus the order form's and the draft page's bundle stories. Suite 1463 green on two reruns; one run before them showed 1 failure that did not recur (that run was also 60% slower) |
-| e2e | [e2e/bundles.spec.ts](../../../frontend/e2e/bundles.spec.ts) — 6, against the real server: create, list, search, edit, delete, the empty-bundle refusal, and a CS narrowed to her own bundles through the real interceptor |
+| e2e | [e2e/product/bundle_selling_wants_to_manage.spec.ts](../../../frontend/e2e/bundles.spec.ts) — 6, against the real server: create, list, search, edit, delete, the empty-bundle refusal, and a CS narrowed to her own bundles through the real interceptor |
 | performance | `bundle_*_perf_test.go` (`perfaudit`). Only BundleList's search is heavy — [BundleList.md](../../../audits/services/product_service/performances/BundleList.md). Changed while building it: the search subquery scoped to the team (it had hoisted over every team), BundleUpdate down to 5 queries (`DELETE … RETURNING`) |
 | concurrency | `bundle_race_test.go` (`raceaudit`), `-count=20` — safe; [lock-order.md](../../../audits/services/product_service/concurrency/lock-order.md) |
 

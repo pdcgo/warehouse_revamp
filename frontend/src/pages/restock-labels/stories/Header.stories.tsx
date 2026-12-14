@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
 
+import { toastSays } from "../../../components/feedback/toastStory";
 import { FromTheList, LABELS_META, sheet, typeMeasure } from "./kit";
 
 // RESTOCK LABELS — the title's row: back to where the page was opened, and Cetak, which Ctrl+P is too. The page's stories
@@ -8,7 +9,7 @@ import { FromTheList, LABELS_META, sheet, typeMeasure } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockLabels/Header",
+  title: "Pages/Warehouse/Inventories/Restock/Labels/Header",
   ...LABELS_META,
 } satisfies Meta;
 
@@ -37,7 +38,7 @@ export const CtrlPPrintsTheLabels: Story = {
       for (const i of [0, 1, 2]) await typeMeasure(canvas.getByTestId(`labels-count-${i}`), "0");
       await waitFor(() => expect(canvas.getByTestId("labels-to-print-total")).toHaveTextContent("0 labels of 3 kinds"));
       await userEvent.keyboard("{Control>}p{/Control}");
-      await expect(await screen.findByText("No labels to print — every count is 0.")).toBeInTheDocument();
+      await toastSays("No labels to print — every count is 0.");
       await expect(print).toHaveBeenCalledTimes(1);
     } finally {
       window.print = original;

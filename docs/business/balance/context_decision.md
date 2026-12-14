@@ -32,6 +32,9 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [an-operating-cost-never-moves-a-team-balance](#an-operating-cost-never-moves-a-team-balance) | an operating cost — payroll, electricity, ads — is its own team's expense and never moves a team balance |
 | [an-orders-warehouse-fee-is-read-on-the-order](#an-orders-warehouse-fee-is-read-on-the-order) | an order's warehouse fee is kept on the order and read on its page, beside its settlement — no `order_id` filter on the entries |
 | [the-liability-day-is-the-jakarta-day](#the-liability-day-is-the-jakarta-day) | the liability daily view groups by the Jakarta day, not UTC | owner, as recommended | — |
+| [the-warehouse-statement-says-ongkir-cod](#the-warehouse-statement-says-ongkir-cod) | the warehouse's daily statement calls the courier money Ongkir COD / Courier COD | owner, as recommended | — |
+| [a-pending-payment-is-cancelled-by-its-selling-team](#a-pending-payment-is-cancelled-by-its-selling-team) | a pending payment can be cancelled by the paying selling team's owner or admin only; nothing moves, it stays in history, the team may pay again |
+| [the-couriers-charge-note-is-optional](#the-couriers-charge-note-is-optional) | the courier's charge note (*What it was for*) is optional everywhere it is asked — reverses an-incidental-line-must-say-what-it-was-for |
 
 ---
 
@@ -881,6 +884,7 @@ That is the price, and it is why this was not settled without asking.
 | ⚠ existing rows | a `cod_shipping` line written before today may have an **empty** note, and no migration can invent one. Validation binds new writes only |
 | handler | the pair rule in `restock_request_fulfill.go` goes — `protovalidate` covers it |
 
+🔄 *(2026-11-27, owner)* *"note "what it was for" is optional too"* — the courier's charge note is no longer required: [the-couriers-charge-note-is-optional](#the-couriers-charge-note-is-optional).
 
 ---
 
@@ -1112,6 +1116,8 @@ alone. ⚠ **It must be deleted in the same change that moves the charge**, or i
 **→ What is still open is the backend move**, and it is not mine to pick:
 [technical Q10](../../technical/balance/team_balance_design_clarify.md#question).
 
+🔄 *(2026-11-16, re-audit)* **Built** — the backend move this section left open: `liability_terms.product_markup_bp` is dropped with the terms log's two markup columns (liability `db_migrations/00010_drop_terms_product_markup.sql`; the field reserved in `proto/warehouse/liability/v1/liability.proto`), liability reads no markup — the product fee posts the order lines' frozen totals, priced at the product's own `cross_markup_bps` (`liability_service/liability_v1/order_fees.go`) — and `TermsEditDialog.tsx`'s pass-through bridge is deleted ([the-ledger-charges-the-frozen-line-total](../../technical/balance/team_balance_design_decision.md#the-ledger-charges-the-frozen-line-total)); the *What is NOT done* text above is history.
+
 ## an-accepted-payment-is-final
 
 > The owner, in chat *(2026-10-01)* — *"remove it, when accept it, its final and cannot change or
@@ -1156,6 +1162,8 @@ stateDiagram-v2
 ✅ **The tests that now hold the rule** are the ones that already existed:
 `TestPaymentConfirm_CannotBeConfirmedTwice` and `TestPaymentReject_RefusesAConfirmedPayment`. Between
 them, nothing can move a payment out of `accepted`.
+
+🔄 2026-11-18 — a new arm BEFORE the accept: [a-pending-payment-is-cancelled-by-its-selling-team](#a-pending-payment-is-cancelled-by-its-selling-team) lets the paying selling team's owner or admin take a still-pending claim back — `pending → cancelled`, posting nothing. `accepted` stays final: a cancel of an accepted payment is refused (FailedPrecondition), and the row lock makes a cancel racing an accept lose cleanly.
 
 ---
 
@@ -1217,6 +1225,8 @@ flowchart LR
 
 **What it costs — accepted.** Nothing in the system says an old figure is settled; a month already reported can still be
 argued over.
+
+🔄 *(2026-11-16, re-audit)* **Built** — the *false `found`* row's bound: `warehouse_stock_problems` exists (inventory `db_migrations/00035_opname_sessions.sql`), a lost unit writes its row (`inventory_service/inventory_mutations/post_problem.go` `PostShelfProblem`, and a count's shortage in `post_count.go`), and a surplus claims the oldest open `lost` problem before any new batch is minted — `LoadCountBook` reads `OpenLosses`, `SettleCount`'s FOUND step writes the claim lines (`inventory_mutations/post_count.go`; a found report through `post_found.go`) — [a-surplus-claims-a-lost-unit-first](../inventory/opname_decision.md#a-surplus-claims-a-lost-unit-first); the *⛔ not built* cell above is history.
 
 ## a-payment-always-moves-money
 
@@ -1409,3 +1419,39 @@ flowchart LR
 **The verdict.** Yes. The liability daily view groups by the **Jakarta day** with Jakarta-midnight bounds, like every other day in the system ([the-system-runs-on-jakarta-time](../../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)): an amount owed at 06:00 WIB lands on that WIB day, not the UTC day before. Its tests move with it. ⚠ Not built.
 
 ✅ Built 2026-11-05 — `liability_v1/liability_daily.go` groups by `(created_at AT TIME ZONE 'Asia/Jakarta')::date` and reads the period's dates as Jakarta midnights; tests `TestLiabilityDaily_AnAmountOwedBefore0700WIBLandsOnItsJakartaDay`, `TestLiabilityDaily_TheLastDayOfThePeriodCountsInFull` (now in WIB); perf `TestPerf_LiabilityDaily` — plan unchanged, not heavy ([rpc.md](../../services/liability_service/rpc.md#bucketing--the-jakarta-day)).
+
+---
+
+## the-warehouse-statement-says-ongkir-cod
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to: the warehouse's daily statement's old *COD* column and notice were renamed *Biaya kurir* / *Courier charges* (Team Balance's ledger word, [the-ledger-speaks-the-business-words](#the-ledger-speaks-the-business-words)); the restock screens call the same money *Ongkir COD* from the warehouse's side ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)). A: *Ongkir COD*, the warehouse's own word; B: keep *Biaya kurir*.
+
+**The verdict.** On the warehouse's daily statement the courier's money is **Ongkir COD** (id) / **Courier COD** (en) — the words its restock screens already use. *Handling fees* stays renamed *Biaya pesanan* / *Order fees*. Team Balance's ledger keeps its own *Biaya kurir …* rows. The page stays deferred ([the-daily-report-is-deferred](#the-daily-report-is-deferred)).
+
+---
+
+## a-pending-payment-is-cancelled-by-its-selling-team
+
+> Owner's acceptance checklist, [docs/acceptances/balance/payment.md](../../acceptances/balance/payment.md) (hfrada b63a43bb, 2026-11-17 — on `backup/inventory` the owner's): *`selling:owner · selling:admin` wants to take back a wrong payment (pending · wrong amount) / cancel payment / payment cancelled · warehouse no longer sees it to confirm · liability balance unchanged · operational account balance unchanged · selling team can make a new payment*; under the checklist's rule *"Only a role that CAN do it. A refused role gets no row"* ([guide.md](../../acceptances/guide.md)). Confirmed by the owner (2026-11-18, *"is decided right ?"*) when the agent asked it again.
+
+**The verdict.** A payment still **pending** (recorded, not yet accepted or rejected) can be **cancelled by the paying selling team's owner or admin** — no other role, and not a warehouse payer. A cancelled payment moves no money (none moved while pending), leaves the creditor's confirm list, stays in the history marked cancelled, and the team may pay again. It is a new arm *before* the accept, so [an-accepted-payment-is-final](#an-accepted-payment-is-final) is untouched. ⛔ Not built — backlog #81.
+
+✅ Built 2026-11-18 — `LiabilityPaymentCancel` with `LIABILITY_PAYMENT_STATUS_CANCELLED = 5` (3 stays reserved; no migration — `status` has no CHECK): policy Root, Administrator, Selling Owner, Selling Admin; the payer's own payment only (another team reads NotFound), only while `recorded` (accepted, rejected or cancelled → FailedPrecondition), the payer's type asked of team_service so Root inside a warehouse is refused too; the row `FOR UPDATE`, raced against confirm and reject. It posts nothing and publishes nothing, keeps the proof, drops out of the creditor's awaiting list, badge and filter, stays in both histories; paying again is a new Record. The pair detail's My payments offers **Batalkan** on a pending row to the selling Owner and Admin through a confirmation, and a cancelled row reads **Dibatalkan** in the rejected badge's tone ([rpc.md](../../services/liability_service/rpc.md#the-payer-takes-a-pending-claim-back--liabilitypaymentcancel-built-2026-11-18)).
+
+---
+
+## the-couriers-charge-note-is-optional
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"and note "what it was for" is optional too"* — in the same message as *"in delivery accept, sign for box is ambigue, change set arrived"* ([an-arrival-is-set-arrived](../../technical/frontend/context_decision.md#an-arrival-is-set-arrived)).
+
+**The verdict.** The note on the **courier's charge at the door** — *What it was for* / *Untuk apa* — is **optional**. A charge above 0 with no note is saved, at the arrival and at the accept alike.
+
+| | |
+| --- | --- |
+| reverses | [an-incidental-line-must-say-what-it-was-for](#an-incidental-line-must-say-what-it-was-for) (*"yes"* to Q12: every cost line requires a note) and the return's *the note required above 0* ([return_decision](../inventory/return_decision.md)) |
+| ⚠ my spec — where | everywhere the field is asked, since it is one rule: a restock's Set Arrived and accept, a reshipping's arrival, a warehouse transfer's accept, a return's accept — the screens stop holding the save back, the services stop refusing (`errInboundChargeNote`, `errTransferChargeNoteNeeded`, the restock's and the return's checks) |
+| unchanged | a note given is kept and shown as today; the charge itself |
+
+⛔ Not built — backlog #146.
+
+✅ Built 2026-11-27 (#146) — what the courier's charge was for is optional at a restock's Set Arrived and accept, a reshipping's Set Arrived and count-in, a transfer's accept and a return's accept: the services stop refusing (`errRestockCostNoteMissing`, `errInboundChargeNote`, `errTransferChargeNoteNeeded`, `errReturnChargeNoteMissing` removed) and inventory migration 00065 drops the transfer's row CHECK `warehouse_transfers_charge_has_note`; the screens stop holding the save (the shared courier form marks *Untuk apa* *(opsional)*, no error under it). An amount with no note is kept and owed as it is: the trail and timeline words name the amount alone (*courier's charge Rp 8.000*, *Courier charge Rp 15.000*), a note given reads as before, and Team Balance's postings never read the note. Pinned per site by Go tests (`…AChargeWithNoNote…`, inverted from the refusal tests) and the stories `TheNoteIsOptional`, `ACourierChargeNeedsNoNote`, `TheCourierAskNeedsNoNote`, `AChargeNeedsNoNote`, `AChargeWithNoNote`.

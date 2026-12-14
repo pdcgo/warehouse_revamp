@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Stack, Text } from "@chakra-ui/react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import {
@@ -12,6 +13,7 @@ import {
   relativeLabel,
   resolveRange,
 } from "./DateTimeRangePicker";
+import { formatUnixDateTime } from "../../lib/datetime";
 
 const meta = {
   title: "Components/Date & Time/DateTimeRangePicker",
@@ -74,6 +76,44 @@ export const AbsolutePaneCommitsOnApply: Story = {
       from: "2026-08-15T08:00",
       to: "2026-08-15T17:00",
     });
+  },
+};
+
+// A TYPED WINDOW IS JAKARTA'S CLOCK (a-table-date-is-short-and-every-time-is-wib, backlog #169): From 15:00 To 18:00
+// reads back as 15:00–18:00 WIB on the trigger and resolves to those two WIB seconds, whatever the viewer's zone.
+// Before, both ends were the VIEWER's clock. Run as a viewer outside WIB too (STORIES_TZ=UTC / Asia/Makassar).
+const FROM_15_WIB = 1_795_161_600n; // 2026-11-20T08:00:00Z
+const TO_18_WIB = 1_795_172_400n; // 2026-11-20T11:00:00Z
+
+export const ATypedWindowIsWib: Story = {
+  name: "Typed window is WIB",
+  render: (args) => {
+    const [value, setValue] = useState<DateTimeRange>(ALL_TIMES);
+    const window = resolveRange(value);
+
+    return (
+      <Stack>
+        <DateTimeRangePicker {...args} value={value} onChange={setValue} />
+        {/* What a list would filter on — the picker's own resolution. */}
+        <Text data-testid="dtrange-sent">{`${window.fromUnix}–${window.toUnix}`}</Text>
+      </Stack>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("dtrange"));
+    const from = await screen.findByTestId("dtrange-from");
+    await waitFor(() => expect(from).toBeVisible());
+    await userEvent.type(from, "2026-11-20T15:00");
+    await userEvent.type(await screen.findByTestId("dtrange-to"), "2026-11-20T18:00");
+    await userEvent.click(await screen.findByTestId("dtrange-apply"));
+
+    // SHOWN: the typed clocks, read back in WIB. SENT: those two WIB seconds.
+    const trigger = canvas.getByTestId("dtrange");
+    await waitFor(() => expect(trigger).toHaveTextContent(formatUnixDateTime(FROM_15_WIB)));
+    await expect(trigger).toHaveTextContent(formatUnixDateTime(TO_18_WIB));
+    await expect(canvas.getByTestId("dtrange-sent")).toHaveTextContent(`${FROM_15_WIB}–${TO_18_WIB}`);
   },
 };
 

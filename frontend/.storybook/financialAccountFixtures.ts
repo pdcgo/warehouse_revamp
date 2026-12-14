@@ -15,6 +15,7 @@ import {
   FinancialAccountStatus,
   FinancialAccountType,
 } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
+import { SourceType } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 
 export interface AccountFixture {
   id: bigint;
@@ -26,7 +27,6 @@ export interface AccountFixture {
   name: string;
   holderName: string;
   description: string;
-  operational: boolean;
   shopIds: bigint[];
   /** Days ago it was last reconciled — undefined is "never checked". */
   reconciledAgo?: number;
@@ -44,6 +44,9 @@ export interface LogFixture {
   ago: number;
   groupId?: bigint;
   counterAccountId?: bigint;
+  /** How a withdrawal's settlement row came — typed on Entri Toko, an uploaded file, the extension's sync; absent is
+   *  none, a row from before the source was kept (a-statement-row-says-how-it-came-where-from-and-who). */
+  settlementSource?: SourceType;
 }
 
 const ACTIVE = FinancialAccountStatus.ACTIVE;
@@ -61,21 +64,21 @@ export const financialAccounts: AccountFixture[] = [
     // of 6.500 was the difference.
     id: 1301n, teamId: 12n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BCA, status: ACTIVE,
     accountNumber: "1234567890", name: "BCA Operasional", holderName: "PT Melati Sejahtera",
-    description: "Withdrawals land here. Pay Toko Melati's fees into BCA 1234567890.", operational: true,
-    // Three shops and Operasional — four links, one past the column's three (the-linked-column-shows-three-then-more).
+    description: "Withdrawals land here. Pay Toko Melati's fees into BCA 1234567890.",
+    // Three shops — the column's three (the-linked-column-shows-three-then-more).
     shopIds: [21n, 22n, 23n], reconciledAgo: 1,
   },
   {
     // Payroll only. Never reconciled — "never checked" is the state worth seeing.
     id: 1302n, teamId: 12n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BCA, status: ACTIVE,
     accountNumber: "1234567891", name: "BCA Gaji", holderName: "PT Melati Sejahtera",
-    description: "Payroll.", operational: false, shopIds: [],
+    description: "Payroll.", shopIds: [],
   },
   {
     // BELOW ZERO — two restocks paid before the top-up landed (below-zero-is-warned-never-refused).
     id: 1303n, teamId: 12n, type: FinancialAccountType.WALLET, provider: P.SHOPEEPAY, status: ACTIVE,
     accountNumber: "081234567890", name: "ShopeePay Melati", holderName: "Ani Rahayu",
-    description: "", operational: true, shopIds: [], reconciledAgo: 9,
+    description: "", shopIds: [], reconciledAgo: 9,
   },
   {
     // UNKNOWN — Melati TikTok (shop 25) withdrew twice before anyone named its bank, so the listener made
@@ -83,13 +86,13 @@ export const financialAccounts: AccountFixture[] = [
     // the screens show the shop's name.
     id: 1304n, teamId: 12n, type: FinancialAccountType.UNKNOWN, provider: P.UNKNOWN, status: ACTIVE,
     accountNumber: "", name: "Unknown — shop #25", holderName: "", description: "",
-    operational: false, shopIds: [25n],
+    shopIds: [25n],
   },
   {
     // ARCHIVED at zero — the owner emptied it and closed it (an-account-is-archived-only-at-zero).
     id: 1305n, teamId: 12n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BNI,
     status: FinancialAccountStatus.ARCHIVED, accountNumber: "0987654321", name: "BNI Lama",
-    holderName: "PT Melati Sejahtera", description: "Closed in August.", operational: false, shopIds: [],
+    holderName: "PT Melati Sejahtera", description: "Closed in August.", shopIds: [],
   },
 
   // ── Gudang Pusat (11), a warehouse ──
@@ -97,19 +100,19 @@ export const financialAccounts: AccountFixture[] = [
     // The box the courier's ask is paid from, counted a week ago and right.
     id: 1306n, teamId: 11n, type: FinancialAccountType.CASH, provider: P.CASH, status: ACTIVE,
     accountNumber: "", name: "Kas Gudang", holderName: "", description: "The drawer at the loading dock.",
-    operational: true, shopIds: [], reconciledAgo: 7,
+    shopIds: [], reconciledAgo: 7,
   },
   {
     id: 1307n, teamId: 11n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BCA, status: ACTIVE,
     accountNumber: "5550001111", name: "BCA Gudang", holderName: "CV Gudang Pusat",
-    description: "Selling teams pay their fees here.", operational: false, shopIds: [], reconciledAgo: 3,
+    description: "Selling teams pay their fees here.", shopIds: [], reconciledAgo: 3,
   },
 
   // ── Toko Kenanga (13) — here so a number registered in ANOTHER team can be refused ──
   {
     id: 1308n, teamId: 13n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.JAGO, status: ACTIVE,
     accountNumber: "1029384756", name: "Jago Kenanga", holderName: "Kenanga Abadi", description: "",
-    operational: true, shopIds: [24n],
+    shopIds: [24n],
   },
 
   // ── Toko Melati (12), again — appended, never reordered ──
@@ -119,7 +122,7 @@ export const financialAccounts: AccountFixture[] = [
     // five days ago and right; opened before the report's window, so the window's movements are unchanged.
     id: 1309n, teamId: 12n, type: FinancialAccountType.CASH, provider: P.CASH, status: ACTIVE,
     accountNumber: "", name: "Kas Melati", holderName: "", description: "The petty-cash box at the counter.",
-    operational: false, shopIds: [], reconciledAgo: 5,
+    shopIds: [], reconciledAgo: 5,
   },
   {
     // AN ACCOUNT OUTSIDE THE LIST — Mandiri, registered by hand as type Lainnya, provider Lainnya
@@ -127,17 +130,18 @@ export const financialAccounts: AccountFixture[] = [
     // the real server does not accept the type yet. Empty — opened at zero before the report's window.
     id: 1310n, teamId: 12n, type: FinancialAccountType.UNKNOWN, provider: P.UNKNOWN, status: ACTIVE,
     accountNumber: "1370012345678", name: "Mandiri Usaha", holderName: "PT Melati Sejahtera",
-    description: "Mandiri — a bank outside the provider list.", operational: false, shopIds: [], reconciledAgo: 6,
+    description: "Mandiri — a bank outside the provider list.", shopIds: [], reconciledAgo: 6,
   },
   // ── Toko Anggrek (15) — what stock_thoni's restock is paid from (stockFixtures.ts). Appended, never reordered. ──
   {
     id: 1501n, teamId: 15n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BCA, status: ACTIVE,
     accountNumber: "5550001111", name: "BCA Anggrek", holderName: "CV Anggrek", description: "Pays the suppliers.",
-    operational: true, shopIds: [],
+    shopIds: [],
   },
   {
-    id: 1502n, teamId: 15n, type: FinancialAccountType.CASH, provider: P.CASH, status: ACTIVE,
-    accountNumber: "", name: "Kas Anggrek", holderName: "", description: "", operational: false, shopIds: [],
+    // Archived — an older restock was paid from it, and the create form offers only BCA Anggrek, so it is pre-picked.
+    id: 1502n, teamId: 15n, type: FinancialAccountType.CASH, provider: P.CASH, status: FinancialAccountStatus.ARCHIVED,
+    accountNumber: "", name: "Kas Anggrek", holderName: "", description: "", shopIds: [],
   },
 ];
 
@@ -163,7 +167,8 @@ export const financialAccountLogs: LogFixture[] = [
   { id: 1408n, accountId: 1308n, changeType: T.OPENING_BALANCE, change: 750_000, description: "Opening balance", actorId: ANI, ago: 20 },
 
   // BCA Operasional's month
-  { id: 1409n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 3_500_000, description: "Withdrawal from shop #21", actorId: LISTENER, ago: 35 },
+  // Imported from Melati Official's statement file by Ani (a-statement-row-says-how-it-came-where-from-and-who).
+  { id: 1409n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 3_500_000, description: "Withdrawal from shop #21", actorId: ANI, ago: 35, settlementSource: SourceType.IMPORTER },
   { id: 1410n, accountId: 1301n, changeType: T.RESTOCK, change: -2_750_000, description: "Restock R-1021 — PT Sumber Makmur", actorId: LISTENER, ago: 32 },
   { id: 1411n, accountId: 1306n, changeType: T.RESTOCK, change: -150_000, description: "Courier's ask — restock R-1021", actorId: LISTENER, ago: 32 },
   { id: 1412n, accountId: 1301n, changeType: T.TRANSFER, change: -3_000_000, description: "To BCA Gaji — September payroll", actorId: ANI, ago: 27, groupId: 1n, counterAccountId: 1302n },
@@ -179,7 +184,8 @@ export const financialAccountLogs: LogFixture[] = [
   { id: 1422n, accountId: 1301n, changeType: T.TRANSFER, change: -500_000, description: "To ShopeePay Melati — top-up", actorId: ANI, ago: 6, groupId: 3n, counterAccountId: 1303n },
   { id: 1423n, accountId: 1303n, changeType: T.TRANSFER, change: 500_000, description: "From BCA Operasional — top-up", actorId: ANI, ago: 6, groupId: 3n, counterAccountId: 1301n },
   { id: 1424n, accountId: 1304n, changeType: T.WITHDRAWAL, change: 2_500_000, description: "Withdrawal from shop #25", actorId: LISTENER, ago: 4 },
-  { id: 1425n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 2_000_000, description: "Withdrawal from shop #21", actorId: LISTENER, ago: 3 },
+  // Synced from Seller Centre's wallet by Ani through the Chrome extension.
+  { id: 1425n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 2_000_000, description: "Withdrawal from shop #21", actorId: ANI, ago: 3, settlementSource: SourceType.EXTENSION },
   { id: 1426n, accountId: 1303n, changeType: T.RESTOCK, change: -400_000, description: "Restock R-1044 — PT Sumber Makmur", actorId: LISTENER, ago: 2 },
   { id: 1427n, accountId: 1301n, changeType: T.CAPITAL, change: 1_000_000, description: "Capital in — the owner's top-up", actorId: ANI, ago: 2 },
   { id: 1428n, accountId: 1301n, changeType: T.ADJUSTMENT, change: -6_500, description: "Reconcile — the app showed Rp 11.443.500 · bank fee", actorId: ANI, ago: 1 },

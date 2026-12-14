@@ -31,13 +31,10 @@ import type { Team } from "../../../gen/warehouse/team/v1/team_pb";
 import { TeamItem } from "../../../components/entity/TeamItem";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { useIsMobile } from "../../../layouts/shell";
-import { formatUnixDateShort, formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateShort, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
-import { POST, blockTextOf, decidedTextOf, isWithdrawn } from "./found";
+import { POST, blockTextOf, decidedTextOf, isWithdrawn, orderPathOf } from "./found";
 import { FoundRequestStatusBadge } from "./FoundRequestStatusBadge";
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 export interface FoundRequestDetailProps {
   /** The request to read; null = shut. */
@@ -128,7 +125,11 @@ function Body({
   const why = r.status === FoundRequestStatus.WAITING ? blockTextOf(r, t) : "";
 
   const batchCell = (l: FoundRequest["lines"][number]) =>
-    l.type === FoundRequestPostType.MINT
+    l.type === FoundRequestPostType.ORDER_MINT
+      ? l.batchId > 0n
+        ? t("foundRequest.lines.orderBatchId", { id: l.batchId.toString() })
+        : t("foundRequest.lines.orderBatch")
+      : l.type === FoundRequestPostType.MINT
       ? l.batchId > 0n
         ? t("foundRequest.lines.newBatchId", { id: l.batchId.toString() })
         : t("foundRequest.lines.newBatch")
@@ -174,7 +175,7 @@ function Body({
           </Table.Header>
           <Table.Body>
             {r.lines.map((l, i) => (
-              <Table.Row key={i} css={LIGHTS_UP} data-testid={`found-detail-line-${i}`}>
+              <Table.Row key={i} data-testid={`found-detail-line-${i}`}>
                 <Table.Cell>
                   <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
                 </Table.Cell>
@@ -217,11 +218,17 @@ function Body({
         <Text fontWeight="bold" data-testid="found-detail-units">
           {t("foundRequest.card.units", { count: Number(r.stockCount), rack: r.rackCode })}
         </Text>
-        <Text color="fg.muted" data-testid="found-detail-reported">
+        {/* A LOST ORDER'S PARCEL (a-found-lost-parcel-is-a-found-stock-in) — the request names the order, a way there. */}
+        {r.orderId > 0n && (
+          <Link asChild color="brand.fg" fontWeight="bold" data-testid="found-detail-order">
+            <RouterLink to={orderPathOf(r)}>{t("foundRequest.card.fromOrder", { id: r.orderId.toString() })}</RouterLink>
+          </Link>
+        )}
+        <Text color="fg.muted" data-testid="found-detail-reported" title={formatUnixDateTimeShortHover(r.reportedAtUnix)}>
           {t("foundRequest.card.reported", { name: nameOf(r.reportedById), when: formatUnixDateTimeShort(r.reportedAtUnix) })}
         </Text>
         {r.status !== FoundRequestStatus.WAITING && (
-          <Text color="fg.muted" data-testid="found-detail-decided">
+          <Text color="fg.muted" data-testid="found-detail-decided" title={formatUnixDateTimeShortHover(r.decidedAtUnix)}>
             {decidedTextOf(r, t, nameOf(r.decidedById), formatUnixDateTimeShort(r.decidedAtUnix))}
           </Text>
         )}

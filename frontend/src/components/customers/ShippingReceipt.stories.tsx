@@ -6,6 +6,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 // A courier's tracking number, in the shape they actually come in.
 const RESI = "JP2026081500471183";
 
+import { toastSays } from "../feedback/toastStory";
 import { ShippingReceipt, description } from "./ShippingReceipt";
 import { emptyReceipt } from "../orders/ReceiptUpload";
 import type { ReceiptValue } from "../orders/ReceiptUpload";
@@ -271,8 +272,7 @@ export const RefusesAFileOver15MB: Story = {
     await pick(new File([new Uint8Array(limit + 1)], "too-big.pdf", { type: "application/pdf" }));
 
     // Portalled, and it slides in — present before it is visible.
-    const toast = await screen.findByText("That file is larger than 15 MB");
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays("That file is larger than 15 MB");
     await expect(args.onChange).not.toHaveBeenCalled();
 
     await pick(new File([new Uint8Array(limit)], "label.pdf", { type: "application/pdf" }));

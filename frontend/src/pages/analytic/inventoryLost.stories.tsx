@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { inventoryAnalyticLatency } from "../../../.storybook/inventoryAnalyticStub";
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { AnalyticPage } from "./index";
 
@@ -27,7 +28,7 @@ const Monthly = at(`?g=monthly&m=${LOST}&r=2026-01-01..2026-10-31`);
 const OrdersForSatria = at("?g=daily&m=metrics/orders/created&shop=13&r=2026-10-01..2026-10-07");
 
 const meta = {
-  title: "Pages/Analytic/Lost stock",
+  title: "Pages/Every Team/Analytic/Lost stock",
   component: ByProduct,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],
@@ -61,7 +62,8 @@ async function sumsToHeadline(canvas: ReturnType<typeof within>) {
   );
 }
 
-// THE PICKER — Lost stock is a leaf of Inventory, its two fields Lost units and Lost amount.
+// THE PICKER — Lost stock is a leaf of Inventory, its two fields Lost units and Lost amount — headed *Units* and *Amount*
+// under the metric's name *Lost stock* (the-analytic-table-heads-each-metric-over-its-fields).
 export const LostIsUnderInventory: Story = {
   render: () => <Nothing />,
   play: async ({ canvasElement }) => {
@@ -79,8 +81,9 @@ export const LostIsUnderInventory: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("analytic-chip-metrics-inventory-lost")).toHaveTextContent("Lost stock"));
     await expect(lost).toHaveAttribute("data-state", "checked");
-    await waitFor(() => expect(canvas.getByTestId("analytic-sort-lost_count")).toHaveTextContent("Lost units"));
-    await expect(canvas.getByTestId("analytic-sort-lost_amount")).toHaveTextContent("Lost amount");
+    await waitFor(() => expect(canvas.getByTestId("analytic-sort-lost_count")).toHaveTextContent("Units"));
+    await expect(canvas.getByTestId("analytic-sort-lost_amount")).toHaveTextContent("Amount");
+    await expect(canvas.getByTestId("analytic-head-metric-metrics-inventory-lost")).toHaveTextContent("Lost stock");
     await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(1));
   },
 };
@@ -170,6 +173,42 @@ export const LostHasNoShopFilter: Story = {
   },
 };
 
+// AN ID GROUP TO A TIME GROUP (#43) — by warehouse, then Monthly. While the months load, the warehouses stay on screen
+// behind the overlay (HARD RULE 10), still named as warehouses — never read as dates: the page once fell over here with
+// "Invalid time value" (keyLabel formatted the kept rows' ids by the new group). Then the months replace them.
+export const SwitchingWarehouseToMonthly: Story = {
+  render: () => <ByWarehouse />,
+  beforeEach: [
+    () => {
+      inventoryAnalyticLatency.ms = 600;
+
+      return () => {
+        inventoryAnalyticLatency.ms = 0;
+      };
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Gudang Pusat"), { timeout: 6000 });
+
+    await userEvent.click(canvas.getByTestId("analytic-group"));
+    await waitFor(() => expect(canvas.getByTestId("analytic-group-option-monthly")).toBeVisible());
+    await userEvent.click(canvas.getByTestId("analytic-group-option-monthly"));
+
+    // The months are on their way: the page stands, the warehouses still there and still named.
+    await expect(canvas.getByTestId("analytic-page")).toBeVisible();
+    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Gudang Pusat");
+    await expect(canvas.getByTestId("analytic-row-14")).toHaveTextContent("Gudang Cabang");
+
+    // Then the months, each named as one.
+    await waitFor(() => expect(canvas.queryByTestId("analytic-row-11")).toBeNull(), { timeout: 6000 });
+    const months = canvas.getAllByTestId(/^analytic-row-2026-\d{2}-01$/);
+    await expect(months.length).toBeGreaterThan(0);
+    for (const row of months) await expect(row).toHaveTextContent(/(Aug|Sep|Oct) 2026/);
+    await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(months.length);
+  },
+};
+
 // ON A PHONE — each warehouse a block of its two figures.
 export const Mobile: Story = {
   render: () => <ByWarehouse />,
@@ -179,7 +218,8 @@ export const Mobile: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Gudang Pusat"));
-    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Lost amount");
+    await expect(within(canvas.getByTestId("analytic-row-11")).getByTestId("analytic-sub-metric-metrics-inventory-lost")).toHaveTextContent("Lost stock");
+    await expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Amount");
   },
 };
 

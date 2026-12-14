@@ -6,16 +6,30 @@
 //   an-adjustment-counts-on-the-day-it-fixes     the adjustment copies the expense's team, shop, kind and DAY.
 //   the totals are the whole filtered period, not the page; a kind with nothing is absent.
 //   the list is newest occurred_at first, id breaking the tie (expenseOrderClause).
-//   who may: ROOT, ADMINISTRATOR, SELLING_OWNER, SELLING_ADMIN read and write; the admin team's monitor reads
-//   (NO_SIDE_EFFECTS); anyone else is PermissionDenied. A missing row, or another team's, is NotFound.
+//   who may: ROOT, ADMINISTRATOR, SELLING_OWNER, SELLING_ADMIN, WAREHOUSE_OWNER, WAREHOUSE_ADMIN read and write
+//   (a-warehouse-records-its-expenses); the admin team's monitor reads (NO_SIDE_EFFECTS); anyone else — a selling CS,
+//   warehouse staff — is PermissionDenied. A missing row, or another team's, is NotFound.
 //   the request validation the interceptor runs (expense.proto): kind set, amount > 0, a YYYY-MM-DD day, note ≤ 500,
 //                                                and finance_account_id > 0 (an-expense-must-name-the-account-that-paid);
 //                                                STOCK_LOSS is refused — stock loss is recorded by inventory, not typed.
-//   an-expense-names-a-shop-only-for-ads         an ADS expense names its shop, and only an ADS expense names one —
-//                                                InvalidArgument either way. Rows already stored keep whatever shop.
-//   an-expense-must-name-the-account-that-paid  the account is the team's ACTIVE OPERATIONAL one, asked of the
-//                                                financial account stub (payingAccountRefusal) — else
-//                                                FailedPrecondition, naming it. STOCK_LOSS names none.
+//   expense-types-sit-under-groups              a TYPE is required; it decides the group (sent as the kind, which
+//                                                must then be the type's group). The list filters by a group or one
+//                                                type; the totals are signed by the type's direction — money in minus —
+//                                                with Biaya · Uang masuk · Modal beside the total, per type and the
+//                                                group's rows from before the types (expense_v1/expense_types.go).
+//   an-expense-names-a-shop-only-for-ads         the Iklan marketplace TYPE may name its shop (optional since 2026-11-30 —
+//                                                0 is ads for no single shop), and only it — a shop on any other type is
+//                                                InvalidArgument. Rows already stored keep whatever shop.
+//   a-warehouse-records-its-expenses            a WAREHOUSE team (fixtures' `teams`) records Gaji, Operasional and
+//                                                Lainnya: an Iklan type, Prive or Setoran modal is InvalidArgument,
+//                                                in the server's words (expense_create.go's sellingTypesRule), asked
+//                                                first. The ROOT team (1, not in `teams`) the same, in the rule's own
+//                                                words (the-root-team-manages-its-own-and-every-teams-money): Iklan and
+//                                                the capital pair are a selling team's alone.
+//   an-expense-must-name-the-account-that-paid  the account is any of the team's ACTIVE ones, for every type
+//                                                (any-active-account-pays), asked of the financial account stub
+//                                                (activeAccountRefusal) — else FailedPrecondition, naming it.
+//                                                STOCK_LOSS names none.
 //   a-correction-follows-the-expenses-account   an adjustment copies its expense's account; an old expense has none.
 //
 // ExpenseDaily stays in stubTransport.ts, on its own day series — the daily statement's figures are reviewed artefacts.
@@ -24,15 +38,27 @@
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 
-import { ExpenseKind, ExpenseListDataType, type ExpenseService } from "../src/gen/warehouse/expense/v1/expense_pb";
+import {
+  ExpenseKind,
+  ExpenseListDataType,
+  ExpenseOrigin,
+  type ExpenseService,
+  ExpenseType,
+} from "../src/gen/warehouse/expense/v1/expense_pb";
+import { typeDef } from "../src/features/expense/expenseTypes";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
+import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { type ExpenseFixture, FIRST_NEW_EXPENSE_ID, expenseFixtures } from "./expenseFixtures";
-import { payingAccountRefusal } from "./financialAccountStub";
+import { activeAccountRefusal, onCapitalRecordedForStory } from "./financialAccountStub";
+import { teams } from "./fixtures";
 import { sessionScenario } from "./sessionScenario";
 import { SELF_ID } from "./userStub";
 
 let rows: ExpenseFixture[] = [];
 let nextId = FIRST_NEW_EXPENSE_ID;
+
+/** The root team — head office; TeamAccessList offers it to Root and the Administrator, the fixtures' `teams` never. */
+const ROOT_TEAM_ID = 1n;
 
 /** What the last write carried — a story pins what the form SENT, not only what the list shows after. */
 export const expenseScenario = {
@@ -41,6 +67,7 @@ export const expenseScenario = {
     | {
         teamId: bigint;
         kind: ExpenseKind;
+        type: ExpenseType;
         amount: number;
         occurredAt: string;
         shopId: bigint;
@@ -54,6 +81,19 @@ export const expenseScenario = {
   faultNextAdjust: false,
 };
 
+/**
+ * A STORY'S SETUP: more rows on the book, as the server stored them — the typed month the expense-types stories read
+ * (features/expense/expenseTypesStoryKit.tsx). `resetExpenseStub` (preview's beforeEach) drops them.
+ */
+export function addExpensesForStory(extra: readonly ExpenseFixture[]) {
+  rows.push(...structuredClone([...extra]));
+}
+
+/** A STORY'S CHECK: how many rows a team holds on Biaya (adjustments included) — what the server would list. */
+export function expenseCountForStory(teamId: bigint): number {
+  return rows.filter((r) => r.teamId === teamId).length;
+}
+
 export function resetExpenseStub() {
   rows = structuredClone(expenseFixtures);
   nextId = FIRST_NEW_EXPENSE_ID;
@@ -64,6 +104,34 @@ export function resetExpenseStub() {
 }
 
 resetExpenseStub();
+
+/**
+ * CAPITAL'S SECOND DOOR — expense_service's listener (expense_v1/capital_from_account.go), played: a SELLING team's Setor /
+ * Tarik Modal on the account page is ONE Biaya row — Setoran modal (in) / Prive (out), origin ACCOUNT_PAGE, the account
+ * row's amount, day, note and who, linked to it (once per row). A warehouse team's is dropped. Nothing posts back.
+ */
+onCapitalRecordedForStory((act) => {
+  if (teams.find((team) => team.id === act.teamId)?.type !== TeamType.SELLING) return;
+  if (rows.some((r) => r.accountLogId === act.logId)) return;
+
+  const def = typeDef(act.change < 0 ? ExpenseType.PRIVE : ExpenseType.CAPITAL_DEPOSIT)!;
+  rows.push({
+    id: nextId++,
+    teamId: act.teamId,
+    shopId: 0n,
+    kind: def.group,
+    type: def.id,
+    amount: Math.abs(act.change),
+    occurredAt: act.occurredOn,
+    note: act.note,
+    createdBy: act.actorId,
+    createdAtUnix: now(),
+    adjustsExpenseId: 0n,
+    financeAccountId: act.accountId,
+    origin: ExpenseOrigin.ACCOUNT_PAGE,
+    accountLogId: act.logId,
+  });
+});
 
 /**
  * SOMEBODY ELSE corrects an expense, behind the screen's back — called from a story's play() between opening a dialog
@@ -98,7 +166,14 @@ export function expenseByForStory(createdBy: Record<string, bigint>, overrides: 
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
-const WRITERS = new Set<Role>([Role.ROOT, Role.ADMINISTRATOR, Role.SELLING_OWNER, Role.SELLING_ADMIN]);
+const WRITERS = new Set<Role>([
+  Role.ROOT,
+  Role.ADMINISTRATOR,
+  Role.SELLING_OWNER,
+  Role.SELLING_ADMIN,
+  Role.WAREHOUSE_OWNER,
+  Role.WAREHOUSE_ADMIN,
+]);
 const isMonitor = () => sessionScenario.role === Role.ADMIN_OWNER || sessionScenario.role === Role.ADMIN_ADMINISTRATOR;
 
 function mayRead() {
@@ -123,7 +198,41 @@ function netOf(r: ExpenseFixture): number {
 }
 
 function wire(r: ExpenseFixture) {
-  return { ...r, netAmount: netOf(r) };
+  // `accountLogId` is the stub's own link, never served.
+  const { accountLogId: _link, ...served } = r;
+
+  return { ...served, type: r.type ?? ExpenseType.UNSPECIFIED, origin: r.origin ?? ExpenseOrigin.UNSPECIFIED, netAmount: netOf(r) };
+}
+
+/** A row's figure signed by its type's direction — money in minus (expense_list.go's signedAmountSQL). */
+const signedOf = (r: ExpenseFixture): number => (typeDef(r.type)?.direction === "in" ? -r.amount : r.amount);
+
+/** The totals the server sends: by group, by type, the group's untyped rows, and the card's three figures. */
+function totalsOf(matched: ExpenseFixture[]) {
+  const byKind: Record<number, number> = {};
+  const byType: Record<number, number> = {};
+  const byKindUntyped: Record<number, number> = {};
+  let spending = 0;
+  let moneyIn = 0;
+  let capital = 0;
+
+  for (const r of matched) {
+    const signed = signedOf(r);
+    byKind[r.kind] = (byKind[r.kind] ?? 0) + signed;
+    const def = typeDef(r.type);
+    if (!def) {
+      byKindUntyped[r.kind] = (byKindUntyped[r.kind] ?? 0) + signed;
+      spending += r.amount;
+      continue;
+    }
+
+    byType[def.id] = (byType[def.id] ?? 0) + signed;
+    if (def.capital) capital += signed;
+    else if (def.direction === "in") moneyIn += r.amount;
+    else spending += r.amount;
+  }
+
+  return { total: spending - moneyIn + capital, byKind, byType, byKindUntyped, spending, moneyIn, capital };
 }
 
 export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
@@ -136,20 +245,20 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
     const from = req.filter?.from ?? "";
     const to = req.filter?.to ?? "";
     const kind = req.filter?.kind ?? ExpenseKind.UNSPECIFIED;
+    const type = req.filter?.type ?? ExpenseType.UNSPECIFIED;
     const shopId = req.filter?.shopId ?? 0n;
 
     const matched = rows
       .filter((r) => r.teamId === req.teamId)
       .filter((r) => (from === "" || r.occurredAt >= from) && (to === "" || r.occurredAt <= to))
       .filter((r) => kind === ExpenseKind.UNSPECIFIED || r.kind === kind)
+      .filter((r) => type === ExpenseType.UNSPECIFIED || r.type === type)
       .filter((r) => shopId === 0n || r.shopId === shopId)
       // occurred_at DESC, id DESC — an adjustment sits just above the expense it corrects.
       .sort((a, b) => (a.occurredAt === b.occurredAt ? (a.id > b.id ? -1 : 1) : a.occurredAt > b.occurredAt ? -1 : 1));
 
-    // The WHOLE period, adjustments included (each carries its expense's kind) — never the page.
-    const byKind: Record<number, number> = {};
-    for (const r of matched) byKind[r.kind] = (byKind[r.kind] ?? 0) + r.amount;
-    const total = matched.reduce((sum, r) => sum + r.amount, 0);
+    // The WHOLE period, adjustments included (each carries its expense's kind and type) — never the page.
+    const totals = totalsOf(matched);
 
     const limit = req.page.limit || 20;
     const current = req.page.page || 1;
@@ -169,7 +278,7 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
         : [],
       ids: window.map((r) => r.id),
       pageInfo: { currentPage: current, totalPage: Math.max(1, Math.ceil(matched.length / limit)), totalItems: BigInt(matched.length) },
-      totals: { total, byKind },
+      totals,
     };
   },
 
@@ -177,21 +286,39 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
     mayWrite();
     // The request validation (expense.proto) — what the interceptor answers before the service runs.
     if (req.teamId === 0n) throw invalid("team_id: value must be greater than 0");
-    if (req.kind === ExpenseKind.UNSPECIFIED || !(req.kind in ExpenseKind)) throw invalid("kind: value must not be in list [0]");
     if (req.kind === ExpenseKind.STOCK_LOSS) throw invalid("kind: stock loss is recorded by inventory, not typed");
     if (!(req.amount > 0)) throw invalid("amount: value must be greater than 0");
     if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(req.occurredAt)) throw invalid("a date must be YYYY-MM-DD");
     if ([...req.note].length > 500) throw invalid("note: value length must be at most 500 characters");
     if (req.financeAccountId === 0n) throw invalid("finance_account_id: value must be greater than 0");
-    // The service's own rules (expense_create.go): the ads-only shop, then the account that paid.
-    if (req.kind === ExpenseKind.ADS && req.shopId === 0n) throw invalid("an ads expense names its shop");
-    if (req.kind !== ExpenseKind.ADS && req.shopId !== 0n) throw invalid("only an ads expense names a shop");
-    const refused = payingAccountRefusal(req.teamId, req.financeAccountId);
+    // The service's own rules (expense_create.go): the type and its group, what a warehouse may record, the
+    // marketplace-ads-only shop (optional there), then the account that paid — any active one, for every type.
+    const def = typeDef(req.type);
+    if (!def) throw invalid("an expense needs its type — pick one under its group");
+    if (req.kind !== ExpenseKind.UNSPECIFIED && req.kind !== def.group) throw invalid("the kind is not the type's group");
+    if (teams.find((team) => team.id === req.teamId)?.type === TeamType.WAREHOUSE) {
+      if (def.group === ExpenseKind.ADS) throw invalid("a warehouse records no ads expense — it sells nothing and has no shops");
+      if (def.capital) {
+        throw invalid("a warehouse records Prive and Setoran modal on its account page, as Setor / Tarik Modal — not on Biaya");
+      }
+    } else if (req.teamId === ROOT_TEAM_ID) {
+      if (def.group === ExpenseKind.ADS) {
+        throw invalid("only a selling team records an ads expense — this team sells nothing and has no shops");
+      }
+      if (def.capital) {
+        throw invalid(
+          "only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page",
+        );
+      }
+    }
+    if (!def.namesShop && req.shopId !== 0n) throw invalid("only a marketplace ads expense names a shop");
+    const refused = activeAccountRefusal(req.teamId, req.financeAccountId);
     if (refused !== null) throw new ConnectError(refused, Code.FailedPrecondition);
 
     expenseScenario.lastCreate = {
       teamId: req.teamId,
       kind: req.kind,
+      type: req.type,
       amount: req.amount,
       occurredAt: req.occurredAt,
       shopId: req.shopId,
@@ -203,7 +330,8 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
       id: nextId++,
       teamId: req.teamId,
       shopId: req.shopId,
-      kind: req.kind,
+      kind: def.group,
+      type: def.id,
       amount: req.amount,
       occurredAt: req.occurredAt,
       note: req.note,

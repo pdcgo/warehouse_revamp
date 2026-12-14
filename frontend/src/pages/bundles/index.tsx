@@ -2,7 +2,7 @@ import { useState } from "react";
 import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Flex, HStack, Heading, Icon, Spinner, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Button, Flex, HStack, Heading, Icon, Spinner, Stack, Table, Text } from "@chakra-ui/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -18,6 +18,7 @@ import { canChangeBundle, canCreateBundle } from "../../lib/roles";
 import { useDebounced } from "../../lib/useDebounced";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
@@ -27,9 +28,6 @@ import { BundleSortSelect } from "./components/BundleSortSelect";
 import { ActorName } from "../../components/entity/ActorName";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER (`a-table-row-lights-up`) — every cell, by Chakra's `_hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // BundlesPage — the CURRENT selling team's bundles: picking recipes, "2 Kopi + 1 Teh", used while an order is filled
 // in (docs/business/product/product_bundle.md).
@@ -62,6 +60,8 @@ export function BundlesPage() {
   const [sort, setSort] = useState<SortState<BundleSortKey> | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  // The bundle whose Delete is being confirmed — the confirm is mounted once, beside the list, never inside a row.
+  const [deleting, setDeleting] = useState<BundleRecord | null>(null);
 
   const term = useDebounced(q.trim());
   const teamId = isSelling ? current?.teamId : undefined;
@@ -112,37 +112,32 @@ export function BundlesPage() {
   const mayChange = (bundle: BundleRecord) =>
     canWrite(current) && canChangeBundle({ role: current.role, createdByUserId: bundle.createdByUserId, me });
 
-  // Edit and Delete — two actions, so they stay inline and labelled, as the supplier list's do.
-  function actions(bundle: BundleRecord) {
-    if (!mayChange(bundle)) return null;
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): a bundle has no
+  // status step, so the row keeps no button — Ubah, then Hapus (risky: red, last, after a rule) open from the row's ⋯ (a
+  // right-click is the browser's own) and from the block's ⋯ on a phone. Only for whoever may change THIS bundle (canChangeBundle): a CS her own
+  // ones, an admin every one; otherwise no menu, no ⋯.
+  //
+  //   ┌ Bundel Paket Dapur ┐
+  //   │ ✎ Ubah             │   the bundle's edit page
+  //   │ ────────────────── │
+  //   │ 🗑 Hapus            │
+  //   └────────────────────┘
+  function menuItems(bundle: BundleRecord): RowMenuItem[] {
+    if (!mayChange(bundle)) return [];
 
-    return (
-      <HStack justify="end" gap="1.5">
-        <Button
-          size="xs"
-          variant="outline"
-          data-testid={`edit-bundle-${bundle.id}`}
-          onClick={() => navigate(`/products/bundles/${bundle.id}/edit`)}
-        >
-          <Icon as={Pencil} boxSize="4" />
-          {t("bundles.edit")}
-        </Button>
-
-        <ConfirmDialog
-          title={t("bundles.deleteTitle")}
-          message={t("bundles.deleteConfirm", { name: bundle.name })}
-          confirmLabel={t("bundles.delete")}
-          onConfirm={() => remove(bundle)}
-          trigger={
-            <Button size="xs" variant="outline" colorPalette="error" data-testid={`delete-bundle-${bundle.id}`}>
-              <Icon as={Trash2} boxSize="4" />
-              {t("bundles.delete")}
-            </Button>
-          }
-        />
-      </HStack>
-    );
+    return [
+      {
+        id: "edit",
+        label: t("bundles.edit"),
+        icon: Pencil,
+        testId: `edit-bundle-${bundle.id}`,
+        onSelect: () => navigate(`/products/bundles/${bundle.id}/edit`),
+      },
+      { id: "delete", label: t("bundles.delete"), icon: Trash2, testId: `delete-bundle-${bundle.id}`, danger: true, onSelect: () => setDeleting(bundle) },
+    ];
   }
+
+  const menuTitle = (bundle: BundleRecord) => t("bundles.rowMenuTitle", { name: bundle.name });
 
   const open = (bundle: BundleRecord) => navigate(`/products/bundles/${bundle.id}`);
 
@@ -169,17 +164,23 @@ export function BundlesPage() {
               p="3"
               gap="1.5"
               cursor="pointer"
-              _hover={{ bg: "bg.muted" }}
               _active={{ bg: "bg.muted" }}
               onClick={() => open(bundle)}
             >
-              <Text fontWeight="bold">{bundle.name}</Text>
+              <Flex align="start" gap="2">
+                <Text fontWeight="bold" flex="1" minW="0">
+                  {bundle.name}
+                </Text>
+                {/* The row's ⋯ — its menu as a bottom sheet (nothing for whoever may not change it). */}
+                <RowMenuButton
+                  title={menuTitle(bundle)}
+                  items={menuItems(bundle)}
+                  label={t("bundles.table.actions")}
+                  testId={`bundle-actions-${bundle.id}`}
+                  menuTestId={`bundle-row-menu-${bundle.id}`}
+                />
+              </Flex>
               <BundleLinesText bundle={bundle} products={products.data} testId={`bundle-row-${bundle.id}-lines`} />
-              {mayChange(bundle) && (
-                <Box pt="1" onClick={(e) => e.stopPropagation()}>
-                  {actions(bundle)}
-                </Box>
-              )}
             </Stack>
           ))}
         </Stack>
@@ -213,36 +214,32 @@ export function BundlesPage() {
 
         <Table.Body>
           {bundles.map((bundle) => (
-            <Table.Row
-              key={bundle.id.toString()}
-              data-testid={`bundle-row-${bundle.id}`}
-              cursor="pointer"
-              css={LIGHTS_UP}
-              onClick={() => open(bundle)}
-            >
-              <Table.Cell maxW="16rem">
-                {/* Two lines, one context: the bundle, and what it is for. */}
-                <Stack gap="0">
-                  <Text fontWeight="bold">{bundle.name}</Text>
-                  {bundle.description && (
-                    <Text fontSize="xs" color="fg.muted" lineClamp={1}>
-                      {bundle.description}
-                    </Text>
-                  )}
-                </Stack>
-              </Table.Cell>
-              <Table.Cell maxW="28rem">
-                <BundleLinesText bundle={bundle} products={products.data} testId={`bundle-row-${bundle.id}-lines`} />
-              </Table.Cell>
-              <Table.Cell data-testid={`bundle-row-${bundle.id}-creator`}>
-                <ActorName name={creatorName(bundle)} isOverride={bundle.isOverride} />
-              </Table.Cell>
-              <Table.Cell whiteSpace="nowrap">{formatUnixRelative(bundle.updatedAtUnix)}</Table.Cell>
-              {/* Stop the row's navigate from firing when a row action is used. */}
-              <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                {actions(bundle)}
-              </Table.Cell>
-            </Table.Row>
+            <RowMenu key={bundle.id.toString()} title={menuTitle(bundle)} items={menuItems(bundle)} testId={`bundle-row-menu-${bundle.id}`}>
+              <Table.Row data-testid={`bundle-row-${bundle.id}`} cursor="pointer" onClick={() => open(bundle)}>
+                <Table.Cell maxW="16rem">
+                  {/* Two lines, one context: the bundle, and what it is for. */}
+                  <Stack gap="0">
+                    <Text fontWeight="bold">{bundle.name}</Text>
+                    {bundle.description && (
+                      <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+                        {bundle.description}
+                      </Text>
+                    )}
+                  </Stack>
+                </Table.Cell>
+                <Table.Cell maxW="28rem">
+                  <BundleLinesText bundle={bundle} products={products.data} testId={`bundle-row-${bundle.id}-lines`} />
+                </Table.Cell>
+                <Table.Cell data-testid={`bundle-row-${bundle.id}-creator`}>
+                  <ActorName name={creatorName(bundle)} isOverride={bundle.isOverride} />
+                </Table.Cell>
+                <Table.Cell whiteSpace="nowrap">{formatUnixRelative(bundle.updatedAtUnix)}</Table.Cell>
+                {/* The row's ⋯ — nothing drawn for whoever may not change this bundle. */}
+                <Table.Cell textAlign="end">
+                  <RowMenuDots label={t("bundles.table.actions")} testId={`bundle-actions-${bundle.id}`} />
+                </Table.Cell>
+              </Table.Row>
+            </RowMenu>
           ))}
         </Table.Body>
       </Table.Root>
@@ -321,6 +318,20 @@ export function BundlesPage() {
             testId="bundles-pager"
           />
         </>
+      )}
+
+      {/* DELETE confirms — opened from a row's menu, mounted here beside the list. */}
+      {deleting && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          title={t("bundles.deleteTitle")}
+          message={t("bundles.deleteConfirm", { name: deleting.name })}
+          confirmLabel={t("bundles.delete")}
+          onConfirm={() => remove(deleting)}
+        />
       )}
     </Stack>
   );

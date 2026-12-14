@@ -10,6 +10,7 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
+	v11 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -26,7 +27,8 @@ const (
 )
 
 // What KIND of place holds the money. Picked on the form, apart from `provider` — a mismatched pair
-// saves (type-and-provider-are-picked-apart).
+// saves (type-and-provider-are-picked-apart), except an OTHER provider, which goes with its own type only
+// (bank-and-wallet-offer-other).
 type FinancialAccountType int32
 
 const (
@@ -38,7 +40,7 @@ const (
 	// named none (a-shop-with-no-account-gets-an-unknown-one), or one a person opened on New Account for an
 	// account outside the three types (the-type-decides-the-provider). NOT the same as UNSPECIFIED, which is
 	// "not sent". Either way it is allowed what any unknown account is — no transfer into it, no reconcile,
-	// no operational mark — and leaves `unknown` only through FinancialAccountIdentify.
+	// never offered as Paid from — and leaves `unknown` only through FinancialAccountIdentify.
 	FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_UNKNOWN FinancialAccountType = 4
 )
 
@@ -101,6 +103,12 @@ const (
 	FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY FinancialAccountProvider = 5
 	// See FINANCIAL_ACCOUNT_TYPE_UNKNOWN.
 	FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN FinancialAccountProvider = 6
+	// *Bank lain* — a bank outside the list, last in a bank account's providers (bank-and-wallet-offer-other). An
+	// ordinary bank account whose NAME says which bank; only with type BANK_ACCOUNT, refused with any other type.
+	FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK FinancialAccountProvider = 7
+	// *Dompet lain* — a wallet outside the list, last in a digital wallet's providers (bank-and-wallet-offer-other).
+	// Only with type WALLET, refused with any other type.
+	FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET FinancialAccountProvider = 8
 )
 
 // Enum value maps for FinancialAccountProvider.
@@ -113,15 +121,19 @@ var (
 		4: "FINANCIAL_ACCOUNT_PROVIDER_JAGO",
 		5: "FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY",
 		6: "FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN",
+		7: "FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK",
+		8: "FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET",
 	}
 	FinancialAccountProvider_value = map[string]int32{
-		"FINANCIAL_ACCOUNT_PROVIDER_UNSPECIFIED": 0,
-		"FINANCIAL_ACCOUNT_PROVIDER_CASH":        1,
-		"FINANCIAL_ACCOUNT_PROVIDER_BCA":         2,
-		"FINANCIAL_ACCOUNT_PROVIDER_BNI":         3,
-		"FINANCIAL_ACCOUNT_PROVIDER_JAGO":        4,
-		"FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY":   5,
-		"FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN":     6,
+		"FINANCIAL_ACCOUNT_PROVIDER_UNSPECIFIED":  0,
+		"FINANCIAL_ACCOUNT_PROVIDER_CASH":         1,
+		"FINANCIAL_ACCOUNT_PROVIDER_BCA":          2,
+		"FINANCIAL_ACCOUNT_PROVIDER_BNI":          3,
+		"FINANCIAL_ACCOUNT_PROVIDER_JAGO":         4,
+		"FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY":    5,
+		"FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN":      6,
+		"FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK":   7,
+		"FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET": 8,
 	}
 )
 
@@ -227,23 +239,29 @@ const (
 	// Broker — the balance service's acceptance, out of the payer and into the creditor
 	// (a-team-payment-posts-on-accept). Never reversed (a-team-payment-is-never-reversed).
 	FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_TEAM_PAYMENT FinancialAccountChangeType = 8
-	// By hand — the business owner's own money, in or out (capital-joins-the-types).
+	// By hand — the business owner's own money, in or out (capital-joins-the-types). Since 2026-11-20 also from the
+	// broker: Prive (out) and Setoran modal (in) typed on Biaya write this same row
+	// (prive-and-deposit-on-pengeluaran-are-the-accounts-capital), the log naming the expense (`expense_id`).
 	FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL FinancialAccountChangeType = 9
+	// Broker — money IN typed on Biaya (Piutang luar diterima, Uang masuk lain), INTO the account it entered
+	// (money-in-on-biaya-is-its-own-change-type): never a plus-sign `expense`, so the expense rows stay spending only.
+	FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN FinancialAccountChangeType = 10
 )
 
 // Enum value maps for FinancialAccountChangeType.
 var (
 	FinancialAccountChangeType_name = map[int32]string{
-		0: "FINANCIAL_ACCOUNT_CHANGE_TYPE_UNSPECIFIED",
-		1: "FINANCIAL_ACCOUNT_CHANGE_TYPE_EXPENSE",
-		2: "FINANCIAL_ACCOUNT_CHANGE_TYPE_ADS_EXPENSE",
-		3: "FINANCIAL_ACCOUNT_CHANGE_TYPE_ADJUSTMENT",
-		4: "FINANCIAL_ACCOUNT_CHANGE_TYPE_WITHDRAWAL",
-		5: "FINANCIAL_ACCOUNT_CHANGE_TYPE_RESTOCK",
-		6: "FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE",
-		7: "FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER",
-		8: "FINANCIAL_ACCOUNT_CHANGE_TYPE_TEAM_PAYMENT",
-		9: "FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL",
+		0:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_UNSPECIFIED",
+		1:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_EXPENSE",
+		2:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_ADS_EXPENSE",
+		3:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_ADJUSTMENT",
+		4:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_WITHDRAWAL",
+		5:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_RESTOCK",
+		6:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE",
+		7:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER",
+		8:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_TEAM_PAYMENT",
+		9:  "FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL",
+		10: "FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN",
 	}
 	FinancialAccountChangeType_value = map[string]int32{
 		"FINANCIAL_ACCOUNT_CHANGE_TYPE_UNSPECIFIED":     0,
@@ -256,6 +274,7 @@ var (
 		"FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER":        7,
 		"FINANCIAL_ACCOUNT_CHANGE_TYPE_TEAM_PAYMENT":    8,
 		"FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL":         9,
+		"FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN":        10,
 	}
 )
 
@@ -648,9 +667,6 @@ type FinancialAccount struct {
 	// *Atas nama* — whose name the bank prints (an-account-has-a-name-and-a-holder).
 	HolderName  string `protobuf:"bytes,8,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
 	Description string `protobuf:"bytes,9,opt,name=description,proto3" json:"description,omitempty"`
-	// Marked in `operational_accounts` — a restock's *Paid from* picks among these
-	// (operational-accounts-pay-for-operations).
-	Operational bool `protobuf:"varint,10,opt,name=operational,proto3" json:"operational,omitempty"`
 	// The shops whose `shop_accounts` row names this account — they withdraw into it. A shop names one
 	// account (a-shop-has-one-account); an account takes many shops.
 	ShopIds       []uint64               `protobuf:"varint,11,rep,packed,name=shop_ids,json=shopIds,proto3" json:"shop_ids,omitempty"`
@@ -751,13 +767,6 @@ func (x *FinancialAccount) GetDescription() string {
 		return x.Description
 	}
 	return ""
-}
-
-func (x *FinancialAccount) GetOperational() bool {
-	if x != nil {
-		return x.Operational
-	}
-	return false
 }
 
 func (x *FinancialAccount) GetShopIds() []uint64 {
@@ -865,8 +874,6 @@ type FinancialAccountListFilter struct {
 	// Default false = active only — what every picker asks. The accounts page sets it, because an
 	// archived account is restored from there.
 	IncludeArchived bool `protobuf:"varint,2,opt,name=include_archived,json=includeArchived,proto3" json:"include_archived,omitempty"`
-	// Only accounts marked operational — the restock form's *Paid from*.
-	OperationalOnly bool `protobuf:"varint,3,opt,name=operational_only,json=operationalOnly,proto3" json:"operational_only,omitempty"`
 	// Empty = every type.
 	Types []FinancialAccountType `protobuf:"varint,4,rep,packed,name=types,proto3,enum=warehouse.financial_account.v1.FinancialAccountType" json:"types,omitempty"`
 	// The account this shop withdraws into — at most one (a-shop-has-one-account). 0 = no filter.
@@ -918,13 +925,6 @@ func (x *FinancialAccountListFilter) GetQ() string {
 func (x *FinancialAccountListFilter) GetIncludeArchived() bool {
 	if x != nil {
 		return x.IncludeArchived
-	}
-	return false
-}
-
-func (x *FinancialAccountListFilter) GetOperationalOnly() bool {
-	if x != nil {
-		return x.OperationalOnly
 	}
 	return false
 }
@@ -1998,9 +1998,20 @@ type FinancialAccountLog struct {
 	// THE ACTOR WAS AN OVERRIDE — `actor_id` is Root or the System Administrator and moved it inside a team they hold no role in (an-override-is-stamped-in-every-service);
 	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
 	// From `financial_account_logs.is_override`; a row an event wrote carries the act's own flag.
-	IsOverride    bool `protobuf:"varint,13,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	IsOverride bool `protobuf:"varint,13,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	// THE EXPENSE THIS ROW WAS POSTED FROM — an `expense_records` id of expense_service, for every row its listener posts
+	// (an expense, a correction, a Prive or Setoran modal typed on Biaya, money in); 0 for every other row. The account
+	// history's *dari Biaya #N* (the-expense-types-prototype-is-accepted). From `financial_account_logs.expense_id`.
+	ExpenseId uint64 `protobuf:"varint,14,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`
+	// HOW A WITHDRAWAL CAME — the source of the settlement row the withdrawal listener posted it from
+	// (`SettlementLogPosted.source_type`): MANUAL, typed on Entri Toko — the statement reads *Manual* although a withdrawal
+	// is a listener's type; IMPORTER, an uploaded statement file — *Otomatis · Impor file*; EXTENSION, the Chrome
+	// extension's wallet sync — *Otomatis · Ekstensi Chrome* (a-statement-row-says-how-it-came-where-from-and-who). It is
+	// settlement's own enum, so a later third-party app is one value there and one name on the screen. UNSPECIFIED on every
+	// other row, and on a withdrawal posted before it was kept (no backfill). From `financial_account_logs.settlement_source`.
+	SettlementSource v11.SourceType `protobuf:"varint,15,opt,name=settlement_source,json=settlementSource,proto3,enum=warehouse.settlement.v1.SourceType" json:"settlement_source,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *FinancialAccountLog) Reset() {
@@ -2122,6 +2133,20 @@ func (x *FinancialAccountLog) GetIsOverride() bool {
 		return x.IsOverride
 	}
 	return false
+}
+
+func (x *FinancialAccountLog) GetExpenseId() uint64 {
+	if x != nil {
+		return x.ExpenseId
+	}
+	return 0
+}
+
+func (x *FinancialAccountLog) GetSettlementSource() v11.SourceType {
+	if x != nil {
+		return x.SettlementSource
+	}
+	return v11.SourceType(0)
 }
 
 type FinancialAccountLogListRequest struct {
@@ -2519,7 +2544,8 @@ type FinancialAccountCreateRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	// UNKNOWN is type *Lainnya* (the-type-decides-the-provider): the type sets its provider, so the two come
-	// as a PAIR — UNKNOWN with UNKNOWN, refused otherwise — and its number is optional.
+	// as a PAIR — UNKNOWN with UNKNOWN, refused otherwise — and its number is optional. OTHER_BANK goes only with
+	// BANK_ACCOUNT and OTHER_WALLET only with WALLET (bank-and-wallet-offer-other).
 	Type       FinancialAccountType     `protobuf:"varint,2,opt,name=type,proto3,enum=warehouse.financial_account.v1.FinancialAccountType" json:"type,omitempty"`
 	Provider   FinancialAccountProvider `protobuf:"varint,3,opt,name=provider,proto3,enum=warehouse.financial_account.v1.FinancialAccountProvider" json:"provider,omitempty"`
 	Name       string                   `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
@@ -3737,11 +3763,12 @@ func (x *FinancialAccountShopSetResponse) GetPreviousAccountId() uint64 {
 	return 0
 }
 
+// FinancialAccountOperationalSet — DELETED (any-active-account-pays, backlog #248). It marked or unmarked an account in
+// `operational_accounts`, the table a team's *Paid from* once picked among; any active account pays now, and the table
+// is dropped (financial_account 00007). Protobuf cannot reserve a service method or a message NAME, so the two messages
+// stay as empty tombstones: their names cannot be defined again, and every field number and name they had is reserved.
 type FinancialAccountOperationalSetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	AccountId     uint64                 `protobuf:"varint,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Operational   bool                   `protobuf:"varint,3,opt,name=operational,proto3" json:"operational,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3776,30 +3803,8 @@ func (*FinancialAccountOperationalSetRequest) Descriptor() ([]byte, []int) {
 	return file_warehouse_financial_account_v1_financial_account_proto_rawDescGZIP(), []int{46}
 }
 
-func (x *FinancialAccountOperationalSetRequest) GetTeamId() uint64 {
-	if x != nil {
-		return x.TeamId
-	}
-	return 0
-}
-
-func (x *FinancialAccountOperationalSetRequest) GetAccountId() uint64 {
-	if x != nil {
-		return x.AccountId
-	}
-	return 0
-}
-
-func (x *FinancialAccountOperationalSetRequest) GetOperational() bool {
-	if x != nil {
-		return x.Operational
-	}
-	return false
-}
-
 type FinancialAccountOperationalSetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Account       *FinancialAccount      `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3834,18 +3839,11 @@ func (*FinancialAccountOperationalSetResponse) Descriptor() ([]byte, []int) {
 	return file_warehouse_financial_account_v1_financial_account_proto_rawDescGZIP(), []int{47}
 }
 
-func (x *FinancialAccountOperationalSetResponse) GetAccount() *FinancialAccount {
-	if x != nil {
-		return x.Account
-	}
-	return nil
-}
-
 var File_warehouse_financial_account_v1_financial_account_proto protoreflect.FileDescriptor
 
 const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\n" +
-	"6warehouse/financial_account/v1/financial_account.proto\x12\x1ewarehouse.financial_account.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\xdc\x04\n" +
+	"6warehouse/financial_account/v1/financial_account.proto\x12\x1ewarehouse.financial_account.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\x1a(warehouse/settlement/v1/settlement.proto\"\xcd\x04\n" +
 	"\x10FinancialAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12H\n" +
@@ -3856,14 +3854,13 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\x04name\x18\a \x01(\tR\x04name\x12\x1f\n" +
 	"\vholder_name\x18\b \x01(\tR\n" +
 	"holderName\x12 \n" +
-	"\vdescription\x18\t \x01(\tR\vdescription\x12 \n" +
-	"\voperational\x18\n" +
-	" \x01(\bR\voperational\x12\x19\n" +
+	"\vdescription\x18\t \x01(\tR\vdescription\x12\x19\n" +
 	"\bshop_ids\x18\v \x03(\x04R\ashopIds\x129\n" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9f\x03\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtJ\x04\b\n" +
+	"\x10\vR\voperational\"\x9f\x03\n" +
 	"\x1bFinancialAccountListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12R\n" +
 	"\x06filter\x18\x02 \x01(\v2:.warehouse.financial_account.v1.FinancialAccountListFilterR\x06filter\x12R\n" +
@@ -3871,14 +3868,13 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\fdata_request\x18\x04 \x03(\x0e2<.warehouse.financial_account.v1.FinancialAccountListDataTypeR\vdataRequest\x12A\n" +
 	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x9d\x02\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x8a\x02\n" +
 	"\x1aFinancialAccountListFilter\x12\x15\n" +
 	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12)\n" +
-	"\x10include_archived\x18\x02 \x01(\bR\x0fincludeArchived\x12)\n" +
-	"\x10operational_only\x18\x03 \x01(\bR\x0foperationalOnly\x12T\n" +
+	"\x10include_archived\x18\x02 \x01(\bR\x0fincludeArchived\x12T\n" +
 	"\x05types\x18\x04 \x03(\x0e24.warehouse.financial_account.v1.FinancialAccountTypeB\b\xbaH\x05\x92\x01\x02\x10\x04R\x05types\x12\x17\n" +
 	"\ashop_id\x18\x05 \x01(\x04R\x06shopId\x12#\n" +
-	"\rarchived_only\x18\x06 \x01(\bR\farchivedOnly\"\xfa\x01\n" +
+	"\rarchived_only\x18\x06 \x01(\bR\farchivedOnlyJ\x04\b\x03\x10\x04R\x10operational_only\"\xfa\x01\n" +
 	"\x1eFinancialAccountListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12S\n" +
@@ -3950,7 +3946,7 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"type_total\x18\x02 \x01(\v2=.warehouse.financial_account.v1.FinancialAccountTypeTotalListH\x00R\ttypeTotalB\x03\n" +
 	"\x01d\"~\n" +
 	" FinancialAccountOverviewResponse\x12Z\n" +
-	"\x05items\x18\x01 \x03(\v2D.warehouse.financial_account.v1.FinancialAccountOverviewResponseItemR\x05items\"\x96\x04\n" +
+	"\x05items\x18\x01 \x03(\v2D.warehouse.financial_account.v1.FinancialAccountOverviewResponseItemR\x05items\"\x87\x05\n" +
 	"\x13FinancialAccountLog\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12\x1d\n" +
@@ -3970,7 +3966,10 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\bgroup_id\x18\v \x01(\x04R\agroupId\x12,\n" +
 	"\x12counter_account_id\x18\f \x01(\x04R\x10counterAccountId\x12\x1f\n" +
 	"\vis_override\x18\r \x01(\bR\n" +
-	"isOverride\"\xb3\x03\n" +
+	"isOverride\x12\x1d\n" +
+	"\n" +
+	"expense_id\x18\x0e \x01(\x04R\texpenseId\x12P\n" +
+	"\x11settlement_source\x18\x0f \x01(\x0e2#.warehouse.settlement.v1.SourceTypeR\x10settlementSource\"\xb3\x03\n" +
 	"\x1eFinancialAccountLogListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12]\n" +
 	"\x06filter\x18\x02 \x01(\v2=.warehouse.financial_account.v1.FinancialAccountLogListFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12U\n" +
@@ -4001,12 +4000,12 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\x1fFinancialAccountLogListResponse\x12Y\n" +
 	"\x05items\x18\x01 \x03(\v2C.warehouse.financial_account.v1.FinancialAccountLogListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xbf\x04\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xc3\x04\n" +
 	"\x1dFinancialAccountCreateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12Z\n" +
 	"\x04type\x18\x02 \x01(\x0e24.warehouse.financial_account.v1.FinancialAccountTypeB\x10\xbaH\r\x82\x01\n" +
-	"\x10\x01\x18\x01\x18\x02\x18\x03\x18\x04R\x04type\x12j\n" +
-	"\bprovider\x18\x03 \x01(\x0e28.warehouse.financial_account.v1.FinancialAccountProviderB\x14\xbaH\x11\x82\x01\x0e\x10\x01\x18\x01\x18\x02\x18\x03\x18\x04\x18\x05\x18\x06R\bprovider\x12\x1d\n" +
+	"\x10\x01\x18\x01\x18\x02\x18\x03\x18\x04R\x04type\x12n\n" +
+	"\bprovider\x18\x03 \x01(\x0e28.warehouse.financial_account.v1.FinancialAccountProviderB\x18\xbaH\x15\x82\x01\x12\x10\x01\x18\x01\x18\x02\x18\x03\x18\x04\x18\x05\x18\x06\x18\a\x18\bR\bprovider\x12\x1d\n" +
 	"\x04name\x18\x04 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18xR\x04name\x12(\n" +
 	"\vholder_name\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x18xR\n" +
 	"holderName\x12.\n" +
@@ -4036,10 +4035,10 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\afill_in\x18\x03 \x01(\v28.warehouse.financial_account.v1.FinancialAccountIdentityH\x00R\x06fillIn\x121\n" +
 	"\x14move_into_account_id\x18\x04 \x01(\x04H\x00R\x11moveIntoAccountId:\f\x92\xb5\x18\b\n" +
 	"\x06\x01\x02\x03\x04\x06\tB\x0f\n" +
-	"\x06target\x12\x05\xbaH\x02\b\x01\"\xd7\x02\n" +
+	"\x06target\x12\x05\xbaH\x02\b\x01\"\xdb\x02\n" +
 	"\x18FinancialAccountIdentity\x12X\n" +
-	"\x04type\x18\x01 \x01(\x0e24.warehouse.financial_account.v1.FinancialAccountTypeB\x0e\xbaH\v\x82\x01\b\x10\x01\x18\x01\x18\x02\x18\x03R\x04type\x12h\n" +
-	"\bprovider\x18\x02 \x01(\x0e28.warehouse.financial_account.v1.FinancialAccountProviderB\x12\xbaH\x0f\x82\x01\f\x10\x01\x18\x01\x18\x02\x18\x03\x18\x04\x18\x05R\bprovider\x12.\n" +
+	"\x04type\x18\x01 \x01(\x0e24.warehouse.financial_account.v1.FinancialAccountTypeB\x0e\xbaH\v\x82\x01\b\x10\x01\x18\x01\x18\x02\x18\x03R\x04type\x12l\n" +
+	"\bprovider\x18\x02 \x01(\x0e28.warehouse.financial_account.v1.FinancialAccountProviderB\x16\xbaH\x13\x82\x01\x10\x10\x01\x18\x01\x18\x02\x18\x03\x18\x04\x18\x05\x18\a\x18\bR\bprovider\x12.\n" +
 	"\x0eaccount_number\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18(R\raccountNumber\x12(\n" +
 	"\vholder_name\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18xR\n" +
 	"holderName\x12\x1d\n" +
@@ -4106,21 +4105,16 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\x06\x01\x02\x03\x04\x06\t\"\x9d\x01\n" +
 	"\x1fFinancialAccountShopSetResponse\x12J\n" +
 	"\aaccount\x18\x01 \x01(\v20.warehouse.financial_account.v1.FinancialAccountR\aaccount\x12.\n" +
-	"\x13previous_account_id\x18\x02 \x01(\x04R\x11previousAccountId\"\xa5\x01\n" +
-	"%FinancialAccountOperationalSetRequest\x12$\n" +
-	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
-	"\n" +
-	"account_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\taccountId\x12 \n" +
-	"\voperational\x18\x03 \x01(\bR\voperational:\f\x92\xb5\x18\b\n" +
-	"\x06\x01\x02\x03\x04\x06\t\"t\n" +
-	"&FinancialAccountOperationalSetResponse\x12J\n" +
-	"\aaccount\x18\x01 \x01(\v20.warehouse.financial_account.v1.FinancialAccountR\aaccount*\xcf\x01\n" +
+	"\x13previous_account_id\x18\x02 \x01(\x04R\x11previousAccountId\"[\n" +
+	"%FinancialAccountOperationalSetRequestJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\ateam_idR\n" +
+	"account_idR\voperational\"7\n" +
+	"&FinancialAccountOperationalSetResponseJ\x04\b\x01\x10\x02R\aaccount*\xcf\x01\n" +
 	"\x14FinancialAccountType\x12&\n" +
 	"\"FINANCIAL_ACCOUNT_TYPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dFINANCIAL_ACCOUNT_TYPE_WALLET\x10\x01\x12'\n" +
 	"#FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT\x10\x02\x12\x1f\n" +
 	"\x1bFINANCIAL_ACCOUNT_TYPE_CASH\x10\x03\x12\"\n" +
-	"\x1eFINANCIAL_ACCOUNT_TYPE_UNKNOWN\x10\x04*\xaa\x02\n" +
+	"\x1eFINANCIAL_ACCOUNT_TYPE_UNKNOWN\x10\x04*\x82\x03\n" +
 	"\x18FinancialAccountProvider\x12*\n" +
 	"&FINANCIAL_ACCOUNT_PROVIDER_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fFINANCIAL_ACCOUNT_PROVIDER_CASH\x10\x01\x12\"\n" +
@@ -4128,11 +4122,13 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\x1eFINANCIAL_ACCOUNT_PROVIDER_BNI\x10\x03\x12#\n" +
 	"\x1fFINANCIAL_ACCOUNT_PROVIDER_JAGO\x10\x04\x12(\n" +
 	"$FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY\x10\x05\x12&\n" +
-	"\"FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN\x10\x06*\x8e\x01\n" +
+	"\"FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN\x10\x06\x12)\n" +
+	"%FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK\x10\a\x12+\n" +
+	"'FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET\x10\b*\x8e\x01\n" +
 	"\x16FinancialAccountStatus\x12(\n" +
 	"$FINANCIAL_ACCOUNT_STATUS_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fFINANCIAL_ACCOUNT_STATUS_ACTIVE\x10\x01\x12%\n" +
-	"!FINANCIAL_ACCOUNT_STATUS_ARCHIVED\x10\x02*\xe6\x03\n" +
+	"!FINANCIAL_ACCOUNT_STATUS_ARCHIVED\x10\x02*\x92\x04\n" +
 	"\x1aFinancialAccountChangeType\x12-\n" +
 	")FINANCIAL_ACCOUNT_CHANGE_TYPE_UNSPECIFIED\x10\x00\x12)\n" +
 	"%FINANCIAL_ACCOUNT_CHANGE_TYPE_EXPENSE\x10\x01\x12-\n" +
@@ -4143,7 +4139,9 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"-FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE\x10\x06\x12*\n" +
 	"&FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER\x10\a\x12.\n" +
 	"*FINANCIAL_ACCOUNT_CHANGE_TYPE_TEAM_PAYMENT\x10\b\x12)\n" +
-	"%FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL\x10\t*\xac\x01\n" +
+	"%FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL\x10\t\x12*\n" +
+	"&FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN\x10\n" +
+	"*\xac\x01\n" +
 	"\x1cFinancialAccountListDataType\x120\n" +
 	",FINANCIAL_ACCOUNT_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12,\n" +
 	"(FINANCIAL_ACCOUNT_LIST_DATA_TYPE_GENERAL\x10\x01\x12,\n" +
@@ -4171,7 +4169,7 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\x10CapitalDirection\x12!\n" +
 	"\x1dCAPITAL_DIRECTION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14CAPITAL_DIRECTION_IN\x10\x01\x12\x19\n" +
-	"\x15CAPITAL_DIRECTION_OUT\x10\x022\xd2\x11\n" +
+	"\x15CAPITAL_DIRECTION_OUT\x10\x022\xa0\x10\n" +
 	"\x17FinancialAccountService\x12\x96\x01\n" +
 	"\x14FinancialAccountList\x12;.warehouse.financial_account.v1.FinancialAccountListRequest\x1a<.warehouse.financial_account.v1.FinancialAccountListResponse\"\x03\x90\x02\x01\x12\x99\x01\n" +
 	"\x15FinancialAccountByIds\x12<.warehouse.financial_account.v1.FinancialAccountByIdsRequest\x1a=.warehouse.financial_account.v1.FinancialAccountByIdsResponse\"\x03\x90\x02\x01\x12\xa2\x01\n" +
@@ -4185,8 +4183,7 @@ const file_warehouse_financial_account_v1_financial_account_proto_rawDesc = "" +
 	"\x18FinancialAccountTransfer\x12?.warehouse.financial_account.v1.FinancialAccountTransferRequest\x1a@.warehouse.financial_account.v1.FinancialAccountTransferResponse\x12\x9a\x01\n" +
 	"\x17FinancialAccountCapital\x12>.warehouse.financial_account.v1.FinancialAccountCapitalRequest\x1a?.warehouse.financial_account.v1.FinancialAccountCapitalResponse\x12\xa0\x01\n" +
 	"\x19FinancialAccountReconcile\x12@.warehouse.financial_account.v1.FinancialAccountReconcileRequest\x1aA.warehouse.financial_account.v1.FinancialAccountReconcileResponse\x12\x9a\x01\n" +
-	"\x17FinancialAccountShopSet\x12>.warehouse.financial_account.v1.FinancialAccountShopSetRequest\x1a?.warehouse.financial_account.v1.FinancialAccountShopSetResponse\x12\xaf\x01\n" +
-	"\x1eFinancialAccountOperationalSet\x12E.warehouse.financial_account.v1.FinancialAccountOperationalSetRequest\x1aF.warehouse.financial_account.v1.FinancialAccountOperationalSetResponseBbZ`github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1b\x06proto3"
+	"\x17FinancialAccountShopSet\x12>.warehouse.financial_account.v1.FinancialAccountShopSetRequest\x1a?.warehouse.financial_account.v1.FinancialAccountShopSetResponseBbZ`github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1b\x06proto3"
 
 var (
 	file_warehouse_financial_account_v1_financial_account_proto_rawDescOnce sync.Once
@@ -4272,6 +4269,7 @@ var file_warehouse_financial_account_v1_financial_account_proto_goTypes = []any{
 	(v1.GeneralSort)(0),           // 66: warehouse.common.v1.GeneralSort
 	(*v1.GeneralMapItem)(nil),     // 67: warehouse.common.v1.GeneralMapItem
 	(*v1.PageInfo)(nil),           // 68: warehouse.common.v1.PageInfo
+	(v11.SourceType)(0),           // 69: warehouse.settlement.v1.SourceType
 }
 var file_warehouse_financial_account_v1_financial_account_proto_depIdxs = []int32{
 	0,  // 0: warehouse.financial_account.v1.FinancialAccount.type:type_name -> warehouse.financial_account.v1.FinancialAccountType
@@ -4310,34 +4308,34 @@ var file_warehouse_financial_account_v1_financial_account_proto_depIdxs = []int3
 	3,  // 33: warehouse.financial_account.v1.FinancialAccountLog.change_type:type_name -> warehouse.financial_account.v1.FinancialAccountChangeType
 	63, // 34: warehouse.financial_account.v1.FinancialAccountLog.occurred_at:type_name -> google.protobuf.Timestamp
 	63, // 35: warehouse.financial_account.v1.FinancialAccountLog.created_at:type_name -> google.protobuf.Timestamp
-	33, // 36: warehouse.financial_account.v1.FinancialAccountLogListRequest.filter:type_name -> warehouse.financial_account.v1.FinancialAccountLogListFilter
-	34, // 37: warehouse.financial_account.v1.FinancialAccountLogListRequest.sort:type_name -> warehouse.financial_account.v1.FinancialAccountLogListFilterSort
-	8,  // 38: warehouse.financial_account.v1.FinancialAccountLogListRequest.data_request:type_name -> warehouse.financial_account.v1.FinancialAccountLogListDataType
-	64, // 39: warehouse.financial_account.v1.FinancialAccountLogListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	3,  // 40: warehouse.financial_account.v1.FinancialAccountLogListFilter.change_types:type_name -> warehouse.financial_account.v1.FinancialAccountChangeType
-	65, // 41: warehouse.financial_account.v1.FinancialAccountLogListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	9,  // 42: warehouse.financial_account.v1.FinancialAccountLogListFilterSort.log:type_name -> warehouse.financial_account.v1.FinancialAccountLogSort
-	62, // 43: warehouse.financial_account.v1.FinancialAccountLogMapItem.map_data:type_name -> warehouse.financial_account.v1.FinancialAccountLogMapItem.MapDataEntry
-	35, // 44: warehouse.financial_account.v1.FinancialAccountLogListResponseItem.log:type_name -> warehouse.financial_account.v1.FinancialAccountLogMapItem
-	36, // 45: warehouse.financial_account.v1.FinancialAccountLogListResponse.items:type_name -> warehouse.financial_account.v1.FinancialAccountLogListResponseItem
-	68, // 46: warehouse.financial_account.v1.FinancialAccountLogListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	0,  // 47: warehouse.financial_account.v1.FinancialAccountCreateRequest.type:type_name -> warehouse.financial_account.v1.FinancialAccountType
-	1,  // 48: warehouse.financial_account.v1.FinancialAccountCreateRequest.provider:type_name -> warehouse.financial_account.v1.FinancialAccountProvider
-	11, // 49: warehouse.financial_account.v1.FinancialAccountCreateResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
-	11, // 50: warehouse.financial_account.v1.FinancialAccountUpdateResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
-	43, // 51: warehouse.financial_account.v1.FinancialAccountIdentifyRequest.fill_in:type_name -> warehouse.financial_account.v1.FinancialAccountIdentity
-	0,  // 52: warehouse.financial_account.v1.FinancialAccountIdentity.type:type_name -> warehouse.financial_account.v1.FinancialAccountType
-	1,  // 53: warehouse.financial_account.v1.FinancialAccountIdentity.provider:type_name -> warehouse.financial_account.v1.FinancialAccountProvider
-	11, // 54: warehouse.financial_account.v1.FinancialAccountIdentifyResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
-	11, // 55: warehouse.financial_account.v1.FinancialAccountArchiveResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
-	11, // 56: warehouse.financial_account.v1.FinancialAccountRestoreResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
-	31, // 57: warehouse.financial_account.v1.FinancialAccountTransferResponse.logs:type_name -> warehouse.financial_account.v1.FinancialAccountLog
-	10, // 58: warehouse.financial_account.v1.FinancialAccountCapitalRequest.direction:type_name -> warehouse.financial_account.v1.CapitalDirection
-	31, // 59: warehouse.financial_account.v1.FinancialAccountCapitalResponse.log:type_name -> warehouse.financial_account.v1.FinancialAccountLog
-	31, // 60: warehouse.financial_account.v1.FinancialAccountReconcileResponse.log:type_name -> warehouse.financial_account.v1.FinancialAccountLog
-	63, // 61: warehouse.financial_account.v1.FinancialAccountReconcileResponse.reconciled_at:type_name -> google.protobuf.Timestamp
-	11, // 62: warehouse.financial_account.v1.FinancialAccountShopSetResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
-	11, // 63: warehouse.financial_account.v1.FinancialAccountOperationalSetResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
+	69, // 36: warehouse.financial_account.v1.FinancialAccountLog.settlement_source:type_name -> warehouse.settlement.v1.SourceType
+	33, // 37: warehouse.financial_account.v1.FinancialAccountLogListRequest.filter:type_name -> warehouse.financial_account.v1.FinancialAccountLogListFilter
+	34, // 38: warehouse.financial_account.v1.FinancialAccountLogListRequest.sort:type_name -> warehouse.financial_account.v1.FinancialAccountLogListFilterSort
+	8,  // 39: warehouse.financial_account.v1.FinancialAccountLogListRequest.data_request:type_name -> warehouse.financial_account.v1.FinancialAccountLogListDataType
+	64, // 40: warehouse.financial_account.v1.FinancialAccountLogListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	3,  // 41: warehouse.financial_account.v1.FinancialAccountLogListFilter.change_types:type_name -> warehouse.financial_account.v1.FinancialAccountChangeType
+	65, // 42: warehouse.financial_account.v1.FinancialAccountLogListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	9,  // 43: warehouse.financial_account.v1.FinancialAccountLogListFilterSort.log:type_name -> warehouse.financial_account.v1.FinancialAccountLogSort
+	62, // 44: warehouse.financial_account.v1.FinancialAccountLogMapItem.map_data:type_name -> warehouse.financial_account.v1.FinancialAccountLogMapItem.MapDataEntry
+	35, // 45: warehouse.financial_account.v1.FinancialAccountLogListResponseItem.log:type_name -> warehouse.financial_account.v1.FinancialAccountLogMapItem
+	36, // 46: warehouse.financial_account.v1.FinancialAccountLogListResponse.items:type_name -> warehouse.financial_account.v1.FinancialAccountLogListResponseItem
+	68, // 47: warehouse.financial_account.v1.FinancialAccountLogListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	0,  // 48: warehouse.financial_account.v1.FinancialAccountCreateRequest.type:type_name -> warehouse.financial_account.v1.FinancialAccountType
+	1,  // 49: warehouse.financial_account.v1.FinancialAccountCreateRequest.provider:type_name -> warehouse.financial_account.v1.FinancialAccountProvider
+	11, // 50: warehouse.financial_account.v1.FinancialAccountCreateResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
+	11, // 51: warehouse.financial_account.v1.FinancialAccountUpdateResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
+	43, // 52: warehouse.financial_account.v1.FinancialAccountIdentifyRequest.fill_in:type_name -> warehouse.financial_account.v1.FinancialAccountIdentity
+	0,  // 53: warehouse.financial_account.v1.FinancialAccountIdentity.type:type_name -> warehouse.financial_account.v1.FinancialAccountType
+	1,  // 54: warehouse.financial_account.v1.FinancialAccountIdentity.provider:type_name -> warehouse.financial_account.v1.FinancialAccountProvider
+	11, // 55: warehouse.financial_account.v1.FinancialAccountIdentifyResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
+	11, // 56: warehouse.financial_account.v1.FinancialAccountArchiveResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
+	11, // 57: warehouse.financial_account.v1.FinancialAccountRestoreResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
+	31, // 58: warehouse.financial_account.v1.FinancialAccountTransferResponse.logs:type_name -> warehouse.financial_account.v1.FinancialAccountLog
+	10, // 59: warehouse.financial_account.v1.FinancialAccountCapitalRequest.direction:type_name -> warehouse.financial_account.v1.CapitalDirection
+	31, // 60: warehouse.financial_account.v1.FinancialAccountCapitalResponse.log:type_name -> warehouse.financial_account.v1.FinancialAccountLog
+	31, // 61: warehouse.financial_account.v1.FinancialAccountReconcileResponse.log:type_name -> warehouse.financial_account.v1.FinancialAccountLog
+	63, // 62: warehouse.financial_account.v1.FinancialAccountReconcileResponse.reconciled_at:type_name -> google.protobuf.Timestamp
+	11, // 63: warehouse.financial_account.v1.FinancialAccountShopSetResponse.account:type_name -> warehouse.financial_account.v1.FinancialAccount
 	11, // 64: warehouse.financial_account.v1.FinancialAccountRowMapItem.MapDataEntry.value:type_name -> warehouse.financial_account.v1.FinancialAccount
 	21, // 65: warehouse.financial_account.v1.FinancialAccountByIdsResponse.ItemsEntry.value:type_name -> warehouse.financial_account.v1.FinancialAccountByIdsResponseList
 	25, // 66: warehouse.financial_account.v1.FinancialAccountBalanceMapItem.MapDataEntry.value:type_name -> warehouse.financial_account.v1.FinancialAccountBalanceItem
@@ -4355,23 +4353,21 @@ var file_warehouse_financial_account_v1_financial_account_proto_depIdxs = []int3
 	51, // 78: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountCapital:input_type -> warehouse.financial_account.v1.FinancialAccountCapitalRequest
 	53, // 79: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountReconcile:input_type -> warehouse.financial_account.v1.FinancialAccountReconcileRequest
 	55, // 80: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountShopSet:input_type -> warehouse.financial_account.v1.FinancialAccountShopSetRequest
-	57, // 81: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountOperationalSet:input_type -> warehouse.financial_account.v1.FinancialAccountOperationalSetRequest
-	17, // 82: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountList:output_type -> warehouse.financial_account.v1.FinancialAccountListResponse
-	22, // 83: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountByIds:output_type -> warehouse.financial_account.v1.FinancialAccountByIdsResponse
-	30, // 84: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountOverview:output_type -> warehouse.financial_account.v1.FinancialAccountOverviewResponse
-	37, // 85: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountLogList:output_type -> warehouse.financial_account.v1.FinancialAccountLogListResponse
-	39, // 86: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountCreate:output_type -> warehouse.financial_account.v1.FinancialAccountCreateResponse
-	41, // 87: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountUpdate:output_type -> warehouse.financial_account.v1.FinancialAccountUpdateResponse
-	44, // 88: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountIdentify:output_type -> warehouse.financial_account.v1.FinancialAccountIdentifyResponse
-	46, // 89: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountArchive:output_type -> warehouse.financial_account.v1.FinancialAccountArchiveResponse
-	48, // 90: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountRestore:output_type -> warehouse.financial_account.v1.FinancialAccountRestoreResponse
-	50, // 91: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountTransfer:output_type -> warehouse.financial_account.v1.FinancialAccountTransferResponse
-	52, // 92: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountCapital:output_type -> warehouse.financial_account.v1.FinancialAccountCapitalResponse
-	54, // 93: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountReconcile:output_type -> warehouse.financial_account.v1.FinancialAccountReconcileResponse
-	56, // 94: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountShopSet:output_type -> warehouse.financial_account.v1.FinancialAccountShopSetResponse
-	58, // 95: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountOperationalSet:output_type -> warehouse.financial_account.v1.FinancialAccountOperationalSetResponse
-	82, // [82:96] is the sub-list for method output_type
-	68, // [68:82] is the sub-list for method input_type
+	17, // 81: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountList:output_type -> warehouse.financial_account.v1.FinancialAccountListResponse
+	22, // 82: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountByIds:output_type -> warehouse.financial_account.v1.FinancialAccountByIdsResponse
+	30, // 83: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountOverview:output_type -> warehouse.financial_account.v1.FinancialAccountOverviewResponse
+	37, // 84: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountLogList:output_type -> warehouse.financial_account.v1.FinancialAccountLogListResponse
+	39, // 85: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountCreate:output_type -> warehouse.financial_account.v1.FinancialAccountCreateResponse
+	41, // 86: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountUpdate:output_type -> warehouse.financial_account.v1.FinancialAccountUpdateResponse
+	44, // 87: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountIdentify:output_type -> warehouse.financial_account.v1.FinancialAccountIdentifyResponse
+	46, // 88: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountArchive:output_type -> warehouse.financial_account.v1.FinancialAccountArchiveResponse
+	48, // 89: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountRestore:output_type -> warehouse.financial_account.v1.FinancialAccountRestoreResponse
+	50, // 90: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountTransfer:output_type -> warehouse.financial_account.v1.FinancialAccountTransferResponse
+	52, // 91: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountCapital:output_type -> warehouse.financial_account.v1.FinancialAccountCapitalResponse
+	54, // 92: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountReconcile:output_type -> warehouse.financial_account.v1.FinancialAccountReconcileResponse
+	56, // 93: warehouse.financial_account.v1.FinancialAccountService.FinancialAccountShopSet:output_type -> warehouse.financial_account.v1.FinancialAccountShopSetResponse
+	81, // [81:94] is the sub-list for method output_type
+	68, // [68:81] is the sub-list for method input_type
 	68, // [68:68] is the sub-list for extension type_name
 	68, // [68:68] is the sub-list for extension extendee
 	0,  // [0:68] is the sub-list for field type_name

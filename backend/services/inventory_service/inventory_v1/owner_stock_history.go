@@ -39,7 +39,8 @@ func (s *Service) OwnerStockHistory(
 		SELECT l.id, l.transaction_id AS movement_id, b.product_id, l.warehouse_id, l.batch_id,
 		       l.change_type, l.change_count AS delta,
 		       SUM(l.change_count) OVER (PARTITION BY l.warehouse_id ORDER BY l.id) AS balance,
-		       l.description AS reason, ` + refExpr("l") + ` AS ref, l.actor_id AS actor_user_id, l.created_at
+		       l.description AS reason, ` + refExpr("l") + ` AS ref, l.actor_id AS actor_user_id, l.created_at,
+		       ` + priceExprs("l") + `
 		FROM batch_logs l
 		JOIN batches b ON b.id = l.batch_id
 		WHERE b.team_id = ? AND b.product_id = ?`
@@ -94,13 +95,22 @@ func (s *Service) OwnerStockHistory(
 		ActorUserID uint64
 		CreatedAt   time.Time
 		IsOverride  bool
+		// Who received a sample row's units — #108's recipientExpr, read on the page as the override flag is; empty on
+		// every other row (a-sample-keeps-its-recipient).
+		Recipient string
+
+		PriceUnitBefore float64
+		PriceUnitAfter  float64
+		ValueChange     float64
 	}
 
 	var rows []row
 
 	err = db.
-		// The override flag is read on the PAGE only — outside the window, one transaction probe per row returned.
-		Raw("SELECT p.*, "+overrideExpr("p.movement_id")+" AS is_override FROM ("+
+		// The override flag and a sample's recipient are read on the PAGE only — outside the window and past the OFFSET,
+		// one transaction probe per row returned (the recipient's for a sample row only).
+		Raw("SELECT p.*, "+overrideExpr("p.movement_id")+" AS is_override, "+
+			recipientExpr("p.change_type", "p.movement_id")+" AS recipient FROM ("+
 			"SELECT * FROM ("+inner+") x"+where+" ORDER BY id DESC LIMIT ? OFFSET ?) p ORDER BY p.id DESC",
 			append(append([]any{}, args...), int(page.GetLimit()), pageOffset(page))...).
 		Scan(&rows).
@@ -120,7 +130,7 @@ func (s *Service) OwnerStockHistory(
 			ProductId:     r.ProductID,
 			WarehouseId:   r.WarehouseID,
 			BatchId:       r.BatchID,
-			Kind:          kindOf(r.ChangeType, r.Delta),
+			Kind:          productPageKindOf(r.ChangeType, r.Delta),
 			Delta:         r.Delta,
 			Balance:       r.Balance,
 			Reason:        r.Reason,
@@ -128,7 +138,34 @@ func (s *Service) OwnerStockHistory(
 			ActorUserId:   r.ActorUserID,
 			CreatedAtUnix: r.CreatedAt.Unix(),
 			IsOverride:    r.IsOverride,
+			Recipient:     r.Recipient,
+
+			PriceUnitBefore: r.PriceUnitBefore,
+			PriceUnitAfter:  r.PriceUnitAfter,
+			ValueChange:     r.ValueChange,
 		})
+	}
+
+	// KOREKSI JUMLAH TERIMA — the label on a correction's rows (a-wrong-stock-in-is-a-received-count-correction).
+	var keys []labelKey
+
+	for i := range rows {
+		if countCorrectionTypes[rows[i].ChangeType] {
+			keys = append(keys, labelKey{TransactionID: rows[i].MovementID, ProductID: rows[i].ProductID})
+		}
+	}
+
+	if len(keys) > 0 {
+		labels, labelErr := countCorrectionLabels(db, keys)
+		if labelErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, labelErr)
+		}
+
+		for i := range rows {
+			if countCorrectionTypes[rows[i].ChangeType] {
+				movements[i].ReceivedCountCorrection = labels[labelKey{TransactionID: rows[i].MovementID, ProductID: rows[i].ProductID}]
+			}
+		}
 	}
 
 	items, ids := ownerHistoryItems(movements, req.Msg.GetDataRequest())
@@ -138,4 +175,24 @@ func (s *Service) OwnerStockHistory(
 		Ids:      ids,
 		PageInfo: pageInfo(page, total),
 	}), nil
+}
+
+// productPageKindOf is kindOf as the PRODUCT PAGES' histories have always read it: the selling product page's Stock
+// History (OwnerStockHistory) and Discover's Riwayat Stok (DiscoverStockHistory) answer an order's units coming back as
+// RETURN and a broken or a found unit as ADJUST — the kinds they answered before #143 split CANCEL, BROKEN and FOUND
+// out for the WAREHOUSE's Stock History (docs/acceptances/inventory/transaction.md givens 2–3). Their decisions name no
+// word for the new kinds (the-product-history-names-the-transaction: Retur, Penyesuaian; stock-history-is-everyones,
+// the-discover-history-names-no-batch), so they must not gain one on the wire. Folded here, in their handlers — the
+// warehouse's read (StockHistory) keeps kindOf's own answer.
+func productPageKindOf(changeType string, change int64) inventoryv1.MovementKind {
+	kind := kindOf(changeType, change)
+
+	switch kind {
+	case inventoryv1.MovementKind_MOVEMENT_KIND_CANCEL:
+		return inventoryv1.MovementKind_MOVEMENT_KIND_RETURN
+	case inventoryv1.MovementKind_MOVEMENT_KIND_BROKEN, inventoryv1.MovementKind_MOVEMENT_KIND_FOUND:
+		return inventoryv1.MovementKind_MOVEMENT_KIND_ADJUST
+	}
+
+	return kind
 }

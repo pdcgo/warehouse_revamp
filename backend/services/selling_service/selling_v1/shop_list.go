@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"gorm.io/gorm"
 
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	marketplacev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"
@@ -18,6 +19,8 @@ import (
 // ones or all (a-shop-is-closed-never-deleted: closed shops show by a filter). `q` filters by name or shop code; `marketplace` by the shop's marketplace; `primary_user_id` by its primary CS and
 // `no_primary` to the shops with none (the-primary-cs-is-a-flag-on-a-grant) — the last two exclude
 // each other. `writable` narrows it to the shops the caller may write on — what a picker for a write offers.
+// `with_status_counts` also answers how many shops are open and closed under all of that but the status — the /shops
+// tabs' counts (open-and-closed-shops-are-tabs), beside the page in the same call.
 func (s *Service) ShopList(
 	ctx context.Context,
 	req *connect.Request[sellingv1.ShopListRequest],
@@ -36,15 +39,6 @@ func (s *Service) ShopList(
 		WithContext(ctx).
 		Model(&selling_service_models.Shop{}).
 		Where("team_id = ?", req.Msg.GetTeamId())
-
-	// THE STATUS — open by default; both on ALL. Every branch is served by shops_team_status_idx (team_id, status).
-	switch filter.GetStatus() {
-	case sellingv1.ShopListStatus_SHOP_LIST_STATUS_CLOSED:
-		query = query.Where("status = ?", selling_service_models.ShopClosed)
-	case sellingv1.ShopListStatus_SHOP_LIST_STATUS_ALL:
-	default:
-		query = query.Where("status = ?", selling_service_models.ShopOpen)
-	}
 
 	if q := strings.TrimSpace(filter.GetQ()); q != "" {
 		pattern := "%" + escapeLike(q) + "%"
@@ -80,6 +74,32 @@ func (s *Service) ShopList(
 		if !isManager(team, root) {
 			query = query.Where("EXISTS (SELECT 1 FROM shop_users su WHERE su.shop_id = shops.id AND su.user_id = ?)", caller)
 		}
+	}
+
+	// Everything but the status, kept reusable: the tabs' counts read it as it is, the page narrows it by the status.
+	filtered := query.Session(&gorm.Session{})
+
+	// THE TABS' COUNTS (open-and-closed-shops-are-tabs) — only when asked, so the pickers' reads cost nothing more.
+	var counts *sellingv1.ShopListStatusCounts
+
+	if req.Msg.GetWithStatusCounts() {
+		var err error
+
+		counts, err = shopStatusCounts(filtered)
+		if err != nil {
+			return nil, dbError(err)
+		}
+	}
+
+	query = filtered
+
+	// THE STATUS — open by default; both on ALL. Every branch is served by shops_team_status_idx (team_id, status).
+	switch filter.GetStatus() {
+	case sellingv1.ShopListStatus_SHOP_LIST_STATUS_CLOSED:
+		query = query.Where("status = ?", selling_service_models.ShopClosed)
+	case sellingv1.ShopListStatus_SHOP_LIST_STATUS_ALL:
+	default:
+		query = query.Where("status = ?", selling_service_models.ShopOpen)
 	}
 
 	var total int64
@@ -118,5 +138,37 @@ func (s *Service) ShopList(
 			TotalPage:   totalPages(total, page.GetLimit()),
 			TotalItems:  uint64(total),
 		},
+		StatusCounts: counts,
 	}), nil
+}
+
+// shopStatusCounts counts the filtered shops by status in ONE grouped read — never a count per status. Only `open` and
+// `closed` are counted, exactly the rows the Open and Closed lists hold; on (team_id, status) the team's own rows alone.
+func shopStatusCounts(filtered *gorm.DB) (*sellingv1.ShopListStatusCounts, error) {
+	var rows []struct {
+		Status string
+		N      uint64
+	}
+
+	err := filtered.
+		Select("status, COUNT(*) AS n").
+		Group("status").
+		Scan(&rows).
+		Error
+	if err != nil {
+		return nil, err
+	}
+
+	counts := &sellingv1.ShopListStatusCounts{}
+
+	for _, row := range rows {
+		switch row.Status {
+		case selling_service_models.ShopOpen:
+			counts.Open = row.N
+		case selling_service_models.ShopClosed:
+			counts.Closed = row.N
+		}
+	}
+
+	return counts, nil
 }

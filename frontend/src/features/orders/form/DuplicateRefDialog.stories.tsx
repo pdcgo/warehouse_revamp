@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { escapeFrom } from "../../../components/chrome/layerStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { formatUnixDate } from "../../../lib/datetime";
 import { DuplicateRefDialog, description } from "./DuplicateRefDialog";
@@ -74,6 +75,21 @@ export const ADraftOnTheRefWarns: Story = {
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(within(dialog).getByTestId("duplicate-ref-draft-201")).toHaveTextContent(
       `created ${formatUnixDate(yesterday - DAY)}`,
+    );
+  },
+};
+
+// FROM THE ROOT TEAM (backlog #186) — the New Order's picked selling team rides on the draft link (`&team=`), so the new
+// tab opens that team's form with the draft, not the root team's picker.
+export const ADraftLinkCarriesThePickedTeam: Story = {
+  args: { finding: DRAFT, pickedTeamId: 12n },
+  play: async () => {
+    const dialog = await screen.findByTestId("duplicate-ref-dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+
+    await expect(within(dialog).getByTestId("duplicate-ref-draft-link-201")).toHaveAttribute(
+      "href",
+      "/orders/new?draft=201&team=12",
     );
   },
 };
@@ -212,7 +228,9 @@ export const TryAgainFindsNothingYet: Story = {
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(within(dialog).getByTestId("duplicate-ref-create-anyway")).toHaveTextContent("Send Again");
 
-    await userEvent.keyboard("{Escape}");
+    // Esc once the warning hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the warning
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(dialog);
     await waitFor(() => expect(args.onDismiss).toHaveBeenCalledTimes(1));
     await expect(args.onGoBack).not.toHaveBeenCalled();
   },

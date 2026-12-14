@@ -11,8 +11,8 @@ import { ScanInput } from "../../../features/picking/ScanInput";
 import { useShopsByIds } from "../../../features/shops/queries";
 import { useIsMobile } from "../../../layouts/shell";
 import { beep } from "../../../lib/beep";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
-import { WarehouseStatusBadge } from "./WarehouseStatusBadge";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
+import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 export const description =
   "Scan Label: the crew scans a parcel's label — its tracking number, marketplace ref or order id — and the code is looked up on the server among this warehouse's orders. One live order opens its pick page; several are listed and none opens; none, or only cancelled ones, is the wrong sound and a message.";
@@ -27,7 +27,7 @@ type Answer =
 // SCAN LABEL OPENS THE PICK PAGE (scan-label-opens-the-pick-page) — the crew's way into an order, from the list's header:
 //
 //   scan ──▶ lookupLabel (this warehouse's orders: tracking number · marketplace ref · id, cancelled skipped)
-//              ├ one live order       → its pick page opens: racks for the walk, then the item scans, then Set Picked
+//              ├ one live order       → its pick page opens: racks for the walk, then the item scans, then Mark Packed
 //              ├ several              → all listed, NONE opened — the crew asks the selling team or the warehouse
 //              │                        admin (two-orders-on-one-label-are-shown-not-chosen), then opens the one to work
 //              └ none / only cancelled → the wrong sound and a sentence; nothing opens
@@ -48,6 +48,7 @@ export function ScanLabelDialog({
   const [answer, setAnswer] = useState<Answer | null>(null);
   // The newest scan wins: an answer to an earlier one that lands late is dropped.
   const latest = useRef(0);
+  const scanRef = useRef<HTMLInputElement>(null);
 
   const several = answer?.state === "several" ? answer.live : [];
   const shops = useShopsByIds({ shopIds: several.map((order) => order.shopId) }).data;
@@ -92,7 +93,14 @@ export function ScanLabelDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => !e.open && close()} size={isMobile ? "full" : "lg"} placement="center">
+    // The scan field takes the focus from the dialog — so the dialog first records where it was opened from (#246).
+    <Dialog.Root
+      open={open}
+      onOpenChange={(e) => !e.open && close()}
+      size={isMobile ? "full" : "lg"}
+      placement="center"
+      initialFocusEl={() => scanRef.current}
+    >
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -110,7 +118,12 @@ export function ScanLabelDialog({
                   {t("warehouseOrders.scanLabel.help")}
                 </Text>
 
-                <ScanInput onScan={(code) => void scan(code)} testId="scan-label-input" label={t("warehouseOrders.scanLabel.title")} />
+                <ScanInput
+                  onScan={(code) => void scan(code)}
+                  testId="scan-label-input"
+                  label={t("warehouseOrders.scanLabel.title")}
+                  inputRef={scanRef}
+                />
 
                 {answer && (
                   <Box data-testid="scan-label-result" data-state={answer.state}>
@@ -174,7 +187,7 @@ export function ScanLabelDialog({
                                 <WarehouseStatusBadge status={order.status} />
                               </Flex>
                               {/* What tells them apart: the shop, when it was written down, how many units. */}
-                              <Text fontSize="sm" color="fg.muted" lineClamp={1}>
+                              <Text fontSize="sm" color="fg.muted" lineClamp={1} title={formatUnixDateTimeShortHover(order.createdAtUnix)}>
                                 {[
                                   shops?.get(order.shopId.toString())?.name ?? "—",
                                   formatUnixDateTimeShort(order.createdAtUnix),

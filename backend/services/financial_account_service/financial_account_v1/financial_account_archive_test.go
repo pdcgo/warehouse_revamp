@@ -45,25 +45,3 @@ func TestFinancialAccountArchive_OnlyAtZero(t *testing.T) {
 		t.Fatalf("status = %q, %v", stored.Status, err)
 	}
 }
-
-// An archived account pays for nothing — its operational mark goes with it.
-func TestFinancialAccountArchive_DropsTheOperationalMark(t *testing.T) {
-	db := san_testdb.DB(t)
-	svc := newService(t, db)
-
-	a := mustCreate(t, svc, cash(teamA, "Kas", 0))
-
-	_, err := svc.FinancialAccountOperationalSet(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{TeamId: teamA, AccountId: a.GetId(), Operational: true}))
-	if err != nil {
-		t.Fatalf("mark: %v", err)
-	}
-
-	resp, err := svc.FinancialAccountArchive(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountArchiveRequest{TeamId: teamA, AccountId: a.GetId()}))
-	if err != nil {
-		t.Fatalf("archive: %v", err)
-	}
-
-	if resp.Msg.GetAccount().GetOperational() {
-		t.Fatal("an archived account is still operational")
-	}
-}

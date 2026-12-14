@@ -126,10 +126,7 @@ export function SeriesTable({
         </Table.Header>
         <Table.Body>
           {points.map((point) => (
-            // A ROW LIGHTS UP UNDER THE POINTER (owner: *"tabel report kasih hover per row"*) — eleven figures across, the
-            // eye needs a rail to stay on one period. Set on every cell, so the held edge cells light up with the rest; by
-            // Chakra's `_hover`, which a story can drive with `data-hover` where a synthetic pointer sets no `:hover`.
-            <Table.Row key={point.at} css={{ _hover: { "& > td": { bg: "bg.muted" } } }} data-testid={`account-report-series-row-${point.at}`}>
+            <Table.Row key={point.at} data-testid={`account-report-series-row-${point.at}`}>
               <Table.Cell whiteSpace="nowrap" {...stickyLeft}>
                 {periodLabel(point.at, grain)}
               </Table.Cell>

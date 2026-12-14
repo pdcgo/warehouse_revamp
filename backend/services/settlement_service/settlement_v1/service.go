@@ -139,8 +139,9 @@ var (
 		errors.New("this order has no settlement account"),
 	)
 
-	// The shop is frozen onto the account by the FIRST post. A later post naming a different one is
-	// not a shop change — an order does not move between shops — it is a caller with the wrong order.
+	// The shop is set on the account by the FIRST post, and moved only when the order's shop is fixed
+	// (MoveOrderShop, an-orders-shop-is-fixed-and-counted-on-the-day). A post naming another shop is a
+	// caller with the wrong order — or an old shop's line arriving after the fix.
 	errWrongShop = connect.NewError(
 		connect.CodeInvalidArgument,
 		errors.New("this order's settlement belongs to another shop"),
@@ -184,6 +185,14 @@ var (
 	errSaleAlreadyOpen = connect.NewError(
 		connect.CodeFailedPrecondition,
 		errors.New("this order already has a live initial_total — reverse it before posting another"),
+	)
+
+	// THE SALE IS NOT A TEAM ADMIN'S TO AUTHOR (#initial-total-is-postable-by-cs-and-owners): root, the
+	// administrator, the selling owner and CS may type an `initial_total`; the selling admin may post every other
+	// type, and reverse any row, but not add a sale figure.
+	errSaleNotTeamAdmins = connect.NewError(
+		connect.CodePermissionDenied,
+		errors.New("a team admin cannot add an initial_total (the sale estimate) — the owner or customer service records it"),
 	)
 
 	// A cancel undoes the LIVE sale and can never undo more than it, or the live sale goes negative and

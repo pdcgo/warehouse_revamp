@@ -7,7 +7,7 @@ import { SUPPLIER_DISCOVER_DETAIL_META, AtSinar } from "./kit";
 // ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/DiscoverSupplierDetail/States",
+  title: "Pages/Selling/Suppliers/Discover Supplier/Detail/States",
   ...SUPPLIER_DISCOVER_DETAIL_META,
 } satisfies Meta;
 

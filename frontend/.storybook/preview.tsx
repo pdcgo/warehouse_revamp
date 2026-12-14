@@ -11,7 +11,6 @@ import { PendingMarksProvider } from "../src/features/pending/PendingMarks";
 import { Toaster } from "../src/components/feedback/Toaster";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { clearToken, setToken } from "../src/features/auth/tokenStorage";
-import { invalidateShippingCatalogue } from "../src/features/shipping/catalogue";
 import {
   resetLiabilityPayments,
   resetLiabilityTerms,
@@ -24,8 +23,11 @@ import { TeamProvider } from "../src/features/team/TeamContext";
 import { resetFinancialAccounts } from "./financialAccountStub";
 import { resetSessionScenario } from "./sessionScenario";
 import { resetDuplicateRefStub } from "./duplicateRefStub";
+import { resetSettlementScenario } from "./settlementScenario";
 import { resetOrderAnswerStub } from "./orderAnswerStub";
 import { resetUserStub } from "./userStub";
+import { resetTeamCodeStub } from "./teamCodeStub";
+import { resetTeamMarkStub } from "./teamMarkStub";
 import { resetSupplierStub } from "./supplierStub";
 import { resetSupplierGoodsStub } from "./supplierGoodsStub";
 import { resetShopStub } from "./shopStub";
@@ -35,20 +37,32 @@ import { resetProductStub } from "./productStub";
 import { resetRestockStub } from "./restockStub";
 import { resetStockStub } from "./stockStub";
 import { resetWarehouseTransferStub } from "./warehouseTransferStub";
+import { resetCustomShipmentStub } from "./customShipmentStub";
 import { resetOpnameStub } from "./opnameStub";
 import { resetFoundRequestStub } from "./foundRequestStub";
 import { resetExpenseStub } from "./expenseStub";
 import { resetWarehouseStockStub } from "./warehouseStockListStub";
+import { resetProductReprintStub } from "./productReprintStub";
 import { resetBundleStub } from "./bundleStub";
 import { resetProductScenario } from "./productScenario";
 import { resetRackStub } from "./rackStub";
 import { resetBatchStub } from "./batchStub";
 import { resetReturnConfigurationStub, resetReturnMapStub } from "./returnConfigurationStub";
 import { resetWarehouseFeeStub } from "./warehouseFeeStub";
+import { resetAppStub } from "./appStub";
 import { resetAgentStub } from "./agentStub";
+import { resetNotificationStub } from "./notificationStub";
 import { SYSTEM_FONT_STACK, system } from "../src/theme";
 import i18n from "../src/i18n/config";
 import type { Lang } from "../src/i18n/language";
+import { configure } from "storybook/test";
+
+// A FIND WAITS 5 s, NOT TESTING LIBRARY'S 1 s (#348). A wait right after a server read — a debounced search (250 ms,
+// then the read), a scan's look-up — is met well inside a second on a quiet machine, but not under a full run's load:
+// the 2026-12-09 full runs went red on supplier-discover's "Not the team's name" that way (3/3 alone), and holding
+// every searched read for 1.5 s turned 81 stories red. A wait already met returns at once, so only a failing story pays
+// the 5 s; a wait that must give up sooner says so itself (`{ timeout: N }`).
+configure({ asyncUtilTimeout: 5000 });
 
 // The toolbar's Language, as the app's Lang. Anything but "id" is English — the default every story's
 // play() asserts against.
@@ -373,19 +387,22 @@ const preview: Preview = {
     // leave every later story in Indonesian.
     localStorage.removeItem("warehouse.lang");
     await i18n.changeLanguage(langOf(context.globals));
-    // The courier catalogue is a MODULE-LEVEL session cache, not a query — it is loaded once and
-    // shared by every ShippingBadge on a page (features/shipping/catalogue.ts). Module state
-    // survives between stories in one browser tab, so without this a later story would render from
-    // an earlier story's fetch and its loading state would be untestable.
-    invalidateShippingCatalogue();
-    // Same reasoning for the persisted color-mode override: a story that toggles the mode would
-    // otherwise decide the mode for every story that runs after it.
+    // (The courier catalogue needs no reset here since #121: it is a query now, and every story gets a fresh
+    // QueryClient — StoryProviders above.)
+    // The persisted color-mode override: module and storage state survive between stories in one browser tab, so a
+    // story that toggles the mode would otherwise decide the mode for every story that runs after it.
     localStorage.removeItem("wh-color-mode");
     // …and for the legacy sidebar's collapse preference, which is persisted on purpose (an operator
     // sets it once) and would otherwise leave every later sidebar story rendering collapsed.
     localStorage.removeItem("legacy-sidebar-collapsed");
     // …and the desktop sidebar's, persisted the same way (the-sidebar-collapses-to-its-icons).
     localStorage.removeItem("wh-sidebar-collapsed");
+    // …and every Analytic report a story left remembered (the-last-report-is-remembered-on-the-device) — one per person
+    // per team, so the next bare /analytic story would open it instead of the team's default.
+    for (const name of Object.keys(localStorage)) if (name.startsWith("analytic.report.")) localStorage.removeItem(name);
+    // …and the print page's labels printed in the last day (a-printed-label-is-remembered-for-a-day): a story that prints
+    // would otherwise open every later print page with those orders unticked — the list's stories open it too.
+    localStorage.removeItem("print-receipts.printed.v1");
     // …and for the auth token, so a `signedIn` story cannot leave the next one authenticated. The
     // selected team is sessionStorage, and is cleared with it.
     clearToken();
@@ -409,6 +426,8 @@ const preview: Preview = {
     resetSessionScenario();
     // …and the duplicate-ref lookup's extra orders, its failure switch and its call log (duplicateRefStub.ts).
     resetDuplicateRefStub();
+    // …and the order page's settlement reads and their refusal switch (settlementScenario.ts).
+    resetSettlementScenario();
     // …and OrderCreate's scripted answers — a held (slow) Create is dropped, so it never lands in the next story.
     resetOrderAnswerStub();
     resetUserStub();
@@ -426,6 +445,8 @@ const preview: Preview = {
     resetRestockStub();
     resetStockStub();
     resetWarehouseTransferStub();
+    // …and the custom shipments (and what their stub heard and said — customShipmentScenario.ts).
+    resetCustomShipmentStub();
     // …and the stock count, which every count, send-back and finalize writes to.
     resetOpnameStub();
     // …and the found requests, which an Adjust found, an approval or a rejection writes to.
@@ -434,6 +455,8 @@ const preview: Preview = {
     resetExpenseStub();
     // …and the Stock screen's one switch — a warehouse that has held nothing.
     resetWarehouseStockStub();
+    // …and the reprint of changed codes, which a story's Cetak writes to (backlog #151).
+    resetProductReprintStub();
     // …and the bundles, which a create, an edit or a delete writes to — and any product a story locked or archived.
     resetBundleStub();
     resetProductScenario();
@@ -447,8 +470,15 @@ const preview: Preview = {
     resetReturnMapStub();
     // …and the warehouses' fees, which the settings card saves.
     resetWarehouseFeeStub();
+    resetAppStub();
     // …and the AI agents' connections and each team's switch, which a connect, a revoke or the switch writes.
     resetAgentStub();
+    // …and the notification feed, which a tap or Tandai Semua Dibaca marks read (notificationStub.ts).
+    resetNotificationStub();
+    // …and the team codes a team code edit saved (#150), with the former codes it kept.
+    resetTeamCodeStub();
+    // …and the Prioritas / Riset marks a Teams page story set on a fixture team (#343).
+    resetTeamMarkStub();
     // …and the upload store, so a file attached in one story is not still "uploaded" in the next. It
     // also installs the fetch shim that answers the signed-URL PUT in the middle of every upload.
     stubUploads();
@@ -462,6 +492,10 @@ const preview: Preview = {
       options: {
         ...MINIMAL_VIEWPORTS,
         desktop1440: { name: "Desktop 1440", styles: { width: "1440px", height: "900px" }, type: "desktop" },
+        // The restock warehouse page's table beside the open sidebar (`FitsBesideTheOpenSidebar`, backlog #48).
+        desktop1600: { name: "Desktop 1600", styles: { width: "1600px", height: "900px" }, type: "desktop" },
+        // The restock detail pages beside the open sidebar on a wide screen (the-delivery-card-stacks-when-the-page-is-narrow).
+        desktop1920: { name: "Desktop 1920", styles: { width: "1920px", height: "1080px" }, type: "desktop" },
       },
     },
     controls: { matchers: { color: /(background|color)$/i, date: /Date$/i } },
@@ -507,6 +541,111 @@ const preview: Preview = {
           // page is mounted inside it.
           "Layouts",
           "Pages",
+          [
+            // THE PAGES FOLLOW THE APP'S MENU (owner, 2026-12-10: *"semuanya kepencar-pencar"*) — a team type first,
+            // because each team type has a menu of its own (menuSectionsFor, src/layouts/nav.ts), then its menu groups
+            // and their lines in the sidebar's order, then a line's screens: its list, one record, then what is done
+            // from it. A screen every team has is kept once, under Every Team. The warehouse's order screens stay one
+            // folder (the-warehouse-order-pages-share-one-folder), Warehouse › Orders.
+            //
+            // ⚠ Written out in full: Storybook reads this object STATICALLY from the file, so a shared constant here
+            // would not be resolved. A line's screens not listed sort by their folder's path — Accept before List.
+            "Warehouse",
+            [
+              "Products",
+              ["List", "Detail", "Reprint Labels", "*"],
+              "Orders",
+              ["List", "Detail", "Print Labels", "Pick", "*"],
+              "Inventories",
+              [
+                "Restock",
+                ["List", "Detail", "Accept", "Labels", "*"],
+                "Transfers",
+                ["List", "Detail", "Accept", "*"],
+                "Custom Shipments",
+                ["List", "Pick", "*"],
+                "Returns",
+                ["List", "Detail", "Accept", "*"],
+                "Batches",
+                ["List", "Detail", "*"],
+                "Racks",
+                ["List", "Detail", "*"],
+                "Stock Opname",
+                ["List", "Detail", "Count", "Finalize", "*"],
+                "Found Stock",
+                "*",
+              ],
+              "Statement",
+              "*",
+            ],
+            "Selling",
+            [
+              "Products",
+              [
+                "My Product",
+                ["List", "Detail", "Form", "*"],
+                "Discover Product",
+                ["List", "Detail", "*"],
+                "Bundles",
+                ["List", "Detail", "Edit", "*"],
+                "*",
+              ],
+              "Inventories",
+              [
+                "Restock",
+                ["List", "Detail", "Form", "Reshipping Form", "*"],
+                "Transfers",
+                ["List", "Detail", "Form", "*"],
+                "Custom Shipments",
+                ["List", "Detail", "Form", "Inbound", "*"],
+                "*",
+              ],
+              "Suppliers",
+              [
+                "My Supplier",
+                ["List", "Detail", "*"],
+                "Discover Supplier",
+                ["List", "Detail", "*"],
+                "Supplier Report",
+                "*",
+              ],
+              "Shops",
+              ["List", "Detail", "*"],
+              "Orders",
+              ["List", "Detail", "Form", "Drafts", "*"],
+              "Settlement",
+              [
+                "List",
+                "Report",
+                "Imports",
+                ["Detail", "*"],
+                "Shop Entries",
+                // An order's own settlement — its ledger, as the order's page shows it.
+                "Ledger Panel",
+                "Add Entry",
+                "On Order Detail",
+                "Order Page",
+                "*",
+              ],
+              "*",
+            ],
+            "Root",
+            ["Teams", ["List", "Detail", "Warehouse Edit", "*"], "Categories", "Shipping", "Products", "Inventory", "*"],
+            "Every Team",
+            [
+              "Notifications",
+              "Analytic",
+              "Accounts",
+              ["List", "Detail", "Report", "Expenses", "Liability", ["List", "Detail", "*"], "*"],
+              "Users",
+              ["List", "Detail", "*"],
+              "Settings",
+              "Apps",
+              "*",
+            ],
+            "Outside the Menu",
+            "*",
+          ],
           // ⚠ THE WORKBENCH IS THE LIVE APP ONLY (owner). `src/legacy/` and `src/legacy_warehouse/` —
           // the two adopted UIs — used to carry ~185 story files of their own and had their own
           // sections here. They are a staging area, not a design system: nobody reviewed them in the

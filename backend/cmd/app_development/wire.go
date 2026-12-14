@@ -6,12 +6,15 @@ package main
 import (
 	"github.com/google/wire"
 
+	app_v1 "github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 	category_v1 "github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_v1"
 	document_v1 "github.com/pdcgo/warehouse_revamp/backend/services/document_service/document_v1"
 	expense_v1 "github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
 	financial_account_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	liability_v1 "github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
+	notification_v1 "github.com/pdcgo/warehouse_revamp/backend/services/notification_service/notification_v1"
 	product_v1 "github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_v1"
 	region_v1 "github.com/pdcgo/warehouse_revamp/backend/services/region_service/region_v1"
 	selling_v1 "github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
@@ -21,6 +24,7 @@ import (
 	stock_v1 "github.com/pdcgo/warehouse_revamp/backend/services/stock_service/stock_v1"
 	supplier_v1 "github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_v1"
 	team_v1 "github.com/pdcgo/warehouse_revamp/backend/services/team_service/team_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 	user_v1 "github.com/pdcgo/warehouse_revamp/backend/services/user_service/user_v1"
 	warehouse_v1 "github.com/pdcgo/warehouse_revamp/backend/services/warehouse_service/warehouse_v1"
 )
@@ -38,6 +42,9 @@ func InitializeApp() (*App, error) {
 		NewDocumentConfig,
 		NewRoleResolver,
 		NewInternalHTTPClient,
+		// The trace propagator and, with `tracing.otlp_endpoint`, the exporter — before the mux, which takes its
+		// interceptor (a-trace-runs-from-the-click-to-the-listener).
+		NewTracing,
 
 		// Cross-service Connect clients. Reads are local queries; WRITES to another service's
 		// table go through its RPC, so its invariants are not bypassed.
@@ -50,15 +57,27 @@ func InitializeApp() (*App, error) {
 		NewAgentStore,
 		user_v1.NewAgentService,
 		NewAgentEndpoints,
-		// Which teams the admin team monitors — see team_kinds.go.
+		// Which teams the admin team monitors — and which apps a team sees: ONE read of a team's type, see team_kinds.go.
 		NewTeamKinds,
+		wire.Bind(new(access_interceptors.TeamKinds), new(*teamKinds)),
 		team_v1.NewService,
+		// team_service's ProductCodeRecomposer → product_service's set-based recompose, in the team code change's tx (#149).
+		NewProductCodeRecomposer,
+		// Biteship's tracking client, from the config's `biteship` (nil with no key) — see shipment_v1/tracker.go.
+		wire.FieldsOf(new(*Config), "Biteship"),
+		shipment_v1.NewTracker,
 		shipment_v1.NewService,
 		product_v1.NewService,
 		// What product_service's Delete asks first — see product_history.go.
 		NewProductHistory,
 		// The team code every product code is composed from, asked of team_service — see product_team_codes.go.
 		NewProductTeamCodes,
+		// What the list's lock-now and stock-age filters ask of inventory — see product_stock_narrower.go.
+		NewProductStockNarrower,
+		// The category subtree Discover's Kategori asks of category_service — see product_categories.go.
+		NewProductCategoryTree,
+		// Which teams are Prioritas and research teams, asked of team_service — see product_team_marks.go.
+		NewProductTeamMarks,
 		selling_v1.NewService,
 		// Whether a user runs a team, for ShopAccessCheck — see role_reader.go.
 		NewRoleReader,
@@ -78,11 +97,18 @@ func InitializeApp() (*App, error) {
 		NewPubsubClient,
 		NewEventSender,
 		category_v1.NewService,
+		// Whether live products are still filed on a category, asked of product_service before a delete — see
+		// category_filed_products.go.
+		NewCategoryFiledProducts,
 		document_v1.NewService,
 		inventory_v1.NewService,
+		// Which order a return's batch came back from — asked of selling_service in-process. See return_orders.go.
+		NewInventoryReturnOrders,
 		// Whether a restock's supplier is live — asked of supplier_service. See supplier_deps.go.
 		NewSupplierClient,
 		NewInventorySupplierChecker,
+		// Where the selling restock list's file goes, and the names its rows need — see restock_exports.go.
+		NewRestockExportStore,
 		liability_v1.NewService,
 		// Whether a payment's *Paid from* / *Received into* is the team's own live account — asked of
 		// financial_account_service under the caller's token. See liability_deps.go.
@@ -92,8 +118,9 @@ func InitializeApp() (*App, error) {
 		// token. See liability_deps.go.
 		NewLiabilityTeamNamer,
 		settlement_v1.NewService,
-		// Who an imported shop row counts for — the shop's primary CS, asked over Connect under the
-		// caller's token. See shop_primary.go.
+		// Who an imported shop row counts for — the shop's primary CS — and whether every shop-addressed row's shop is
+		// the team's (settlement-and-expense-ask-the-shop-first), asked over Connect under the caller's token. See
+		// shop_primary.go.
 		NewShopClient,
 		NewShopPrimary,
 		// Where the order learns its settlement account opened — orders.settlement_opened_at, stamped in-process by
@@ -130,6 +157,9 @@ func InitializeApp() (*App, error) {
 		// And which side of Analytic a team's expenses sit on, Seller or Warehouse — a local read of the team's type,
 		// see expense_team_sides.go.
 		NewExpenseTeamSides,
+		// And whether the shop an expense names is the team's — ShopAccessCheck over the same shop client
+		// (settlement-and-expense-ask-the-shop-first), see expense_shops.go.
+		NewExpenseShops,
 		// The restock's paying account is asked the same question of the same service — see restock_accounts.go.
 		NewRestockPayingAccounts,
 		// The money a team holds — its accounts, their logs, the withdrawal listener. Its one outside question,
@@ -147,6 +177,9 @@ func InitializeApp() (*App, error) {
 		// supplier_goods_reader.go.
 		NewSupplierGoodsReader,
 		NewSupplierExportStore,
+		// What product_service knows of a supplier's products — the Produk tab's names, SKUs, pictures and its search.
+		// In-process, see supplier_products.go.
+		NewSupplierProductCatalog,
 		// What a warehouse charges per order (warehouse-prices-balance-records); its one outside question, a warehouse's
 		// name for a refusal, is asked of team_service — see warehouse_deps.go.
 		warehouse_v1.NewService,
@@ -167,6 +200,31 @@ func InitializeApp() (*App, error) {
 		NewStockTeamTypes,
 		NewStockPayingAccounts,
 		NewStockSupplierStores,
+		// The apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them). Their files
+		// are document_service's APP_FILEs (app_file_linker.go); the scoped team's type is teamKinds' read; the
+		// uploaders' names the user read — see app_deps.go.
+		app_v1.NewService,
+		NewAppFileLinker,
+		wire.Bind(new(app_v1.TeamTypes), new(*teamKinds)),
+		NewAppUserNames,
+		// The teams' notification feeds (the-bell-is-a-teams-notification-feed). Its one outside question, since when a
+		// person is a member of the team, is a local read of user_service's membership row — see notification_deps.go.
+		// Each written notification is pushed (the-notifications-are-pushed-through-fcm, backlog #334): to the receiving
+		// team's members' devices — its members and name read at the composition root — through FCM when
+		// FIREBASE_PROJECT_ID names a project, else the fake (notification_deps.go).
+		notification_v1.NewService,
+		NewNotificationMembers,
+		notification_v1.NewPushSender,
+		NewNotificationPushTeams,
+		NewNotificationPushTransport,
+		// Its push handlers' questions (backlog #331 P1b): the names an item freezes — the TeamByIds reader liability's
+		// creditor names use — and the warehouse(s) of a cancelled restock or transfer, read from inventory's rows; see
+		// notification_lookups.go.
+		wire.Struct(new(notification_service.Lookups), "*"),
+		NewNotificationTeamNamer,
+		NewNotificationRecords,
+		wire.Bind(new(notification_service.RestockWarehouses), new(*notificationRecords)),
+		wire.Bind(new(notification_service.TransferWarehouses), new(*notificationRecords)),
 
 		NewServeMux,
 		NewServer,

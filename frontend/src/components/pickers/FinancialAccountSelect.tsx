@@ -13,13 +13,22 @@ export interface FinancialAccountSelectProps {
   /** Selected account id (0n = none). */
   value?: bigint;
   onChange?: (accountId: bigint) => void;
-  /** Only accounts marked operational — a restock's *Paid from* (operational-accounts-pay-for-operations). */
-  operationalOnly?: boolean;
   /** Accounts that may not be picked here — a transfer's *to* leaves out its *from*. */
   excludeIds?: bigint[];
   /** Pick the only option when there is exactly one — the restock form's pre-fill. */
   autoPickSingle?: boolean;
   placeholder?: string;
+  /**
+   * What the trigger says when there is nothing to pick — the restock form's short *No account yet*, its account box
+   * saying under it who can fix that (the-account-box-points-to-the-accounts-page). Default: the picker's own line for
+   * the case.
+   */
+  emptyText?: string;
+  /**
+   * While there is nothing to pick, read the accounts again when the person comes back to the tab — the restock form's
+   * helper opens Financial Accounts in a new tab (a-helper-link-opens-a-new-tab).
+   */
+  rereadOnReturn?: boolean;
   disabled?: boolean;
   testId?: string;
 }
@@ -39,23 +48,25 @@ const tailOf = (accountNumber: string) => (accountNumber.length > 4 ? `•••
 //
 // Offers ACTIVE accounts only (an archived account is out of every picker), and NEVER an `unknown` one:
 // it is nobody's Paid from and no transfer's destination until its bank is named
-// (a-shop-with-no-account-gets-an-unknown-one).
+// (a-shop-with-no-account-gets-an-unknown-one). Every *Paid from* offers all of them — no account is marked for paying
+// (any-active-account-pays).
 export const description =
-  "Picks one of the team's active accounts — name, provider and the number's last four, never a balance. Leaves out unknown accounts; can narrow to operational ones and pre-pick a single option.";
+  "Picks one of the team's active accounts — name, provider and the number's last four, never a balance. Leaves out unknown accounts; can pre-pick a single option.";
 
 export function FinancialAccountSelect({
   teamId,
   value,
   onChange,
-  operationalOnly = false,
   excludeIds = [],
   autoPickSingle = false,
   placeholder,
+  emptyText: emptyTextProp,
+  rereadOnReturn = false,
   disabled,
   testId = "financial-account-select",
 }: FinancialAccountSelectProps) {
   const { t } = useTranslation();
-  const query = useFinancialAccountOptions({ teamId, operationalOnly });
+  const query = useFinancialAccountOptions({ teamId, rereadOnReturn });
 
   const excluded = excludeIds.map(String).join(",");
   const accounts = useMemo(
@@ -63,7 +74,7 @@ export function FinancialAccountSelect({
     [query.data, excluded],
   );
 
-  // The restock form's pre-fill: ONE operational account is the answer, so asking would be ceremony.
+  // The restock form's pre-fill: ONE account is the answer, so asking would be ceremony.
   // Only once the list has resolved, and never over a value somebody already chose.
   useEffect(() => {
     if (autoPickSingle && query.isSuccess && accounts.length === 1 && (!value || value === 0n)) {
@@ -84,9 +95,9 @@ export function FinancialAccountSelect({
     [accounts],
   );
 
-  // NOTHING TO PICK says why, and what to do about it — an empty dropdown reads as a broken control.
-  // For *Paid from* the fix is an admin's: marking an operational account is admin and up.
-  const emptyText = operationalOnly ? t("financialAccounts.select.noOperational") : t("financialAccounts.select.empty");
+  // NOTHING TO PICK says so — an empty dropdown reads as a broken control. A form whose fix is someone else's (the
+  // restock form) passes its own words and says beside it who can fix that.
+  const emptyText = emptyTextProp ?? t("financialAccounts.select.empty");
 
   return (
     <Select.Root

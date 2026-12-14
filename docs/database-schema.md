@@ -18,15 +18,17 @@ the database.
 ```mermaid
 erDiagram
     teams ||--o| team_infos : "has 1 to 1"
+    teams ||--o{ team_former_codes : "the codes it held once, ON DELETE CASCADE (00011)"
 
     teams {
         bigserial   id          PK
         text        type        "root admin warehouse or selling"
         text        name        "required"
-        text        team_code   UK "required unique"
+        text        team_code   UK "required unique - a SELLING team's changes through TeamCodeUpdate (#149)"
         text        description
         text        image_url   "compact team picture, empty if none"
-        boolean     priority_product "granted by ROOT — the team's WHOLE catalogue is priority"
+        boolean     priority_product "set by Root or the Administrator (TeamPrioritySet) — the team's WHOLE catalogue is priority"
+        boolean     research    "a research team (00012, TeamResearchSet) — only its products can be marked Riset"
         boolean     deleted     "soft delete"
         timestamptz created_at
         timestamptz updated_at
@@ -41,16 +43,22 @@ erDiagram
         timestamptz updated_at
     }
 
+    team_former_codes {
+        text        team_code  PK "a code the team moved on from - never given to another team"
+        bigint      team_id    FK "-> teams(id), ON DELETE CASCADE - team_former_codes_team_idx"
+        timestamptz retired_at
+    }
+
 ```
 
 - **`teams`** — one row per team (a warehouse *is* a team). Root-ness is
   structural: `CHECK ((type = 'root') = (id = 1))` ties `id = 1` and `type = 'root'` together so the
   hardcoded root-team scope in the access interceptor can never drift from the data. Indexes:
-  `UNIQUE (team_code)`, a partial `(type) WHERE deleted = FALSE`, and a partial
-  `(id) WHERE priority_product AND NOT deleted`.
-  - **`priority_product`** — the priority-product feature, granted by **ROOT**, applying to the team's
+  `UNIQUE (team_code)`, a partial `(type) WHERE deleted = FALSE`, a partial
+  `(id) WHERE priority_product AND NOT deleted`, and a partial `(id) WHERE research AND NOT deleted` (00012).
+  - **`priority_product`** — the priority-product feature, set by **Root or the Administrator**, applying to the team's
     **whole catalogue**: every product it owns is a priority product to everybody discovering products.
-    It backs the product picker's *Priority Product* tab.
+    It backs the product picker's *Priority Product* tab and Discover's *Prioritas* chip.
 
     On the **team** rather than on each product, because the decision is about a team — one write,
     and automatically true of everything the team adds later, with no backfill when a team is granted
@@ -62,10 +70,20 @@ erDiagram
     `team_service` and cross-service joins are forbidden (HARD RULE 3). The caller reads the priority
     **team ids** from `TeamList(filter.priority_product_only)` and passes them to `ProductDiscover` as
     `owner_team_ids` / `exclude_owner_team_ids`, so `product_service` filters by ids it was handed and
-    never learns what "priority" means. One flag, one owner, two independent schemas.
+    never learns what "priority" means. One flag, one owner, two independent schemas. Discover's own
+    *division* chips read the same ids through the composition root (`product_team_marks.go`, below).
 
-    ⚠ **How root SETS it is not designed yet** (owner) — the column and the read path landed first, so
-    no RPC writes it today.
+    **Set through `TeamPrioritySet`** (backlog #342,
+    [an-administrator-marks-a-team-prioritas](technical/frontend/products_decision.md#an-administrator-marks-a-team-prioritas)):
+    Root and the Administrator only, unscoped, selling teams only; one conditional `UPDATE … WHERE priority_product <>
+    <value>`, so the mark the team has already writes nothing and a change moves `updated_at`, as every team edit does.
+  - **`research`** (`00012`, backlog #342,
+    [a-research-team-marks-its-research-products](technical/frontend/products_decision.md#a-research-team-marks-its-research-products))
+    — a research team: only its products can be marked *Riset* (`products.research`, below), and a product reads Riset
+    only while its team is one — switched off, the products keep their marks stored and none reads as Riset. Set through
+    `TeamResearchSet`, `TeamPrioritySet`'s policy and rules; in `teams`, never `team_infos`, for `priority_product`'s
+    reason. `product_service` reads the research team ids through `TeamList(filter.research_only)` at the composition
+    root, never this column.
 - **`team_infos`** — 1:1 with `teams` (`UNIQUE (team_id)`, which is what makes `TeamInfoUpdate` a
   real `ON CONFLICT` upsert).
   - **No return warehouse and no return user (00009).** The return warehouse is the order context's
@@ -79,6 +97,14 @@ erDiagram
     may still choose another, and the server keeps refusing an order that names none. A server-side
     fallback would quietly undo that refusal — which exists so a warehouse-less order cannot reach the
     database at all.
+- **`team_former_codes`** (`00011`, backlog #149) — the codes a team **once held**
+  ([a-team-code-change-recomposes-its-product-codes](business/product/context_decision.md#a-team-code-change-recomposes-its-product-codes)):
+  a selling team's code can be edited (`TeamCodeUpdate`, which recomposes its products in the same transaction), and the
+  code it moved on from stays taken — *a team code once used is never given to another team*, so an old sticker can
+  only mean this team's product. `TeamCreate` and `TeamCodeUpdate` refuse a code another team holds (`teams.team_code`)
+  or once held (here), naming that team; the team may take its OWN former code back, and its row then leaves this table
+  (the code is current again — a code is never current and former at once). Keyed by the code; `team_former_codes_team_idx
+  (team_id)` serves `team_v1.FormerCodesOf`, the `san product recompose-codes` guard and `san seed`'s team lookup.
 - **`warehouse_infos`** — ⛔ **dropped** (`00010`): the warehouse profile moved to warehouse_service
   ([the-warehouse-profile-lives-in-warehouse-service](business/teams/warehouse/context_decision.md#the-warehouse-profile-lives-in-warehouse-service)).
 
@@ -237,7 +263,21 @@ erDiagram
         boolean     is_deleted "default false — soft delete"
         timestamptz created_at
         timestamptz updated_at "set on edit, delete, restore"
+        text        tracking_url "default empty = none — https, holds {resi}, CHECK"
+        text        biteship_courier_code "00004 - the code Biteship knows the courier by, default empty = not trackable, CHECK a-z 0-9 _ up to 50"
     }
+    shipment_trackings {
+        bigserial   id           PK
+        text        courier_code "a channel's biteship_courier_code - UNIQUE with resi"
+        text        resi         "trimmed, case kept - UNIQUE with courier_code"
+        text        status       "Biteship's latest status, snake_case"
+        text        link         "Biteship's link to the courier page, default empty"
+        jsonb       history      "the events as Biteship sent them - at, status, note - default empty array"
+        timestamptz read_at      "when Biteship answered - the 30-minute window counts from it"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    shipment_channels ||..o{ shipment_trackings : "biteship_courier_code = courier_code, no FK"
 ```
 
 - **`shipment_channels`** — the courier catalogue, one row per COURIER (never courier + service level).
@@ -248,6 +288,22 @@ erDiagram
 - **The unique index on `code` is PLAIN, not partial.** A deleted channel keeps its code, and creating
   that code again is refused in favour of restore — a partial index would let a second `jne` split the
   orders and the third-party app's mapping between two ids.
+- **`tracking_url`** (00003, [the-tracking-link-prototype-is-accepted](business/shipment/context_decision.md#the-tracking-link-prototype-is-accepted))
+  — the courier's own tracking page, `{resi}` where the number goes; `''` = none (the order's resi stays copy-only).
+  CHECK `shipment_channels_tracking_url_shape`: `''`, or starting `https://` (any case) AND holding `{resi}`
+  ([a-tracking-link-must-carry-the-resi](business/shipment/context_decision.md#a-tracking-link-must-carry-the-resi)); the
+  handler also refuses a link that is no address. No backfill — every courier starts with none, root types each.
+- **`biteship_courier_code`** (00004, [an-orders-tracking-is-read-through-biteship](business/shipment/context_decision.md#an-orders-tracking-is-read-through-biteship))
+  — the code Biteship knows the courier by; `''` = Biteship cannot track it (its orders keep the link only). Seeded by
+  the migration, deleted rows included: `jne`, `jnt`, `sicepat`, `anteraja`, `idexpress`, `pos`, `jntcargo` under the
+  same code, `gosend` → `gojek`, `grabexpress` → `grab`; `spx`, `lex` and every other row `''`. CHECK
+  `shipment_channels_biteship_courier_code_shape`: lower-case letters, digits and `_`, up to 50. Root keeps it.
+- **`shipment_trackings`** (00004) — Biteship's last answer for one courier code + resi, and when it was read: a copy
+  read in the last 30 minutes, or one whose status is final, answers `ShipmentTrackingGet` without a lookup. UNIQUE
+  `shipment_trackings_courier_resi_key (courier_code, resi)` is both the read's one lookup and the upsert's `ON
+  CONFLICT` target, so two opens at the same second leave one row. Keyed by the Biteship CODE, not the channel id — no
+  FK; two channels mapped to one code share a copy. `history` is a JSON array, `[]` when empty, read with its line and
+  never searched. Grows with every resi looked up (one row each); nothing deletes it yet.
 
 ## shipping_service — REMOVED
 
@@ -269,6 +325,10 @@ erDiagram
     products ||--o{ product_images : "product_id"
     bundles ||--o{ bundle_products : "bundle_id"
     products ||--o{ bundle_products : "product_id"
+    products ||--o{ product_tag_links : "product_id, ON DELETE CASCADE (00010)"
+    product_tags ||--o{ product_tag_links : "tag_id, ON DELETE CASCADE (00010)"
+    products ||--o{ product_logs : "product_id, ON DELETE CASCADE (00011)"
+    products ||--o{ product_reprint_waits : "product_id, ON DELETE CASCADE (00011)"
 
     products {
         bigserial   id                          PK
@@ -282,6 +342,7 @@ erDiagram
         int         cross_markup_bps            "CROSS: markup another team pays over our cost, basis points (1250 = 12.50%), 0 = none"
         boolean     cross_locked                "CROSS: true = ours only, absent from ProductDiscover so no other team can order it"
         int         reserved_stock              "hold-back buffer in units, available = on_hand - reserved_stock, 0 = none"
+        boolean     research                    "the product's own Riset switch (00014) - reads Riset only while its team is a research team"
         boolean     archived                     "out of the list and the pickers, still read by id (00007, was deleted)"
         timestamptz created_at
         timestamptz updated_at
@@ -314,6 +375,43 @@ erDiagram
         bigint    product_id FK "-> products(id)"
         int       quantity   "units in ONE bundle, 1 to 9999"
     }
+
+    product_tags {
+        bigserial   id                     PK
+        text        name                   "the products' ONE list: unique on lower(name); trimmed, inner spaces folded (CHECK), at most 60"
+        text        type                   "system / custom - CHECK"
+        text        app_task               "the app's task owning a SYSTEM tag; '' otherwise - unique where set, only on system (CHECK)"
+        bigint      created_by_user_id     "0 = the migration / the app"
+        boolean     created_by_is_override
+        timestamptz created_at
+        timestamptz updated_at             "a rename"
+    }
+
+    product_tag_links {
+        bigint      product_id           PK "FK products"
+        bigint      tag_id               PK "FK product_tags - also product_tag_links_tag_idx (tag_id, product_id)"
+        bigint      added_by_user_id     "who put it on; 0 = the app"
+        boolean     added_by_is_override "Root or the Administrator from outside"
+        timestamptz added_at
+    }
+
+    product_logs {
+        bigserial   id          PK
+        bigint      product_id  FK "-> products(id), ON DELETE CASCADE - product_logs_product_idx (product_id, id DESC)"
+        text        kind        "code_changed or updated (00013) - product_logs_kind_shape_check"
+        text        old_code    "code_changed: the code it carried, whole - product_logs_old_code_idx (lower(old_code)) (00012); updated: empty"
+        text        new_code    "code_changed: the code it took, whole; updated: empty"
+        bigint      actor_id    "who changed the team code or saved the edit, user_service id, no FK; 0 = none recorded"
+        boolean     is_override "Root or the Administrator from outside - always true on an updated line"
+        jsonb       changes     "updated: each changed field, field + old + new, never empty; code_changed: [] (00013)"
+        timestamptz created_at
+    }
+
+    product_reprint_waits {
+        bigint      product_id   PK "FK products, ON DELETE CASCADE"
+        bigint      warehouse_id PK "a warehouse team, opaque cross-service id, no FK - product_reprint_waits_warehouse_idx"
+        timestamptz since
+    }
 ```
 
 - **`products`** — a team's catalogue items. Every RPC is team-scoped (`team_id` carries
@@ -331,6 +429,14 @@ erDiagram
   rows survive the migration. `default_image_url` / `default_image_thumbnail_url` are the
   **denormalised cover** (mirror of the first `product_images` row) so a list renders a picture
   without a join.
+  **`research`** (`00014`, backlog #342,
+  [a-research-team-marks-its-research-products](technical/frontend/products_decision.md#a-research-team-marks-its-research-products))
+  is the product's own *Riset* switch, set through `ProductUpdate` (its roles) and only CHANGED while its team is a
+  research team (`teams.research`, read from team_service at the write); a team switched off keeps the marks stored.
+  It is never the product's division: Discover computes that from it and the team marks the composition root hands
+  over — Prioritas `team_id = ANY(<priority teams>)`, Riset `research AND team_id = ANY(<research teams>)`, Umum
+  neither — on `products_team_active_idx`; no index of its own (a partial index on the marked rows, measured in
+  `discover_division_perf_test.go` with and without in one process, gained −1.7 ms in one run and nothing in a second).
 - **`product_images`** — a product's gallery, **up to 5** (enforced by the handler + proto, not the
   DB), ordered by `position` (0 = cover). `url`/`thumbnail_url` are produced by the two-phase
   `document_service` upload (resource type `PRODUCT_IMAGE`, served at a stable public URL) and stored
@@ -346,6 +452,52 @@ erDiagram
   `CHECK (quantity BETWEEN 1 AND 9999)`. Whose product it is comes from `products.team_id` — **no copy** on the line.
   `product_id` is a real FK (same service); a product is only ever archived, so the FK never blocks, and an archived
   product's line keeps naming it. `bundle_products_product_idx (product_id)` serves the search's join.
+- **`product_tags`** (`00010`, backlog #147) — **the products' own tag list**
+  ([products-have-their-own-tag-list](business/product/context_decision.md#products-have-their-own-tag-list)), apart
+  from the orders' (`order_tags`) and the restocks' (`tags`): one list for every team, the same rules —
+  `product_tags_name_key ON product_tags (lower(name))` makes a name one tag (a create is `INSERT … ON CONFLICT
+  ((lower(name))) DO NOTHING`, then the holder is read; a rename onto a taken name is AlreadyExists), and the name's
+  shape is a CHECK. **`need_reprint_code`** is seeded by `00010` with `app_task` `product.code.reprint`
+  (`product_tags_app_task_key`), found by its task, never by name, and locked for everyone — the app puts it on and
+  takes it off (backlog #149, #151).
+- **`product_tag_links`** — the pair is the key, so a tag is on a product once and a second put-on is no change
+  (`ON CONFLICT DO NOTHING`). Its PK leads with `product_id` (a page's tags in one read; the lists' `EXISTS (…
+  l.tag_id = ANY(…))` filter, ANY of — never a duplicated row); `product_tag_links_tag_idx (tag_id, product_id)` serves a
+  rare tag's filter, the admins' per-tag count and the delete's take-off. Both FKs cascade: a tag delete takes it off
+  every product, a `ProductDelete` (a never-used product) takes its links. A put-on holds the product and the tag `FOR
+  KEY SHARE`, so neither delete can slip between its check and its link (`product_tags_race_test.go`). No trail rows.
+- **`product_logs`** (`00011`, backlog #149) — a product's **history**, one line per change, append-only: today
+  `code_changed`, written for every product a team code change recomposes (`ABC-SHOE-42` → `XYZ-SHOE-42`, archived
+  ones too), with who changed it and whether they were an override
+  ([a-team-code-change-recomposes-its-product-codes](business/product/context_decision.md#a-team-code-change-recomposes-its-product-codes)).
+  `ProductLogList` reads it newest first, paged, by `product_logs_product_idx (product_id, id DESC)`; `old_code` is the
+  product's FORMER code: the pick pages' item scan takes it (`ProductCodesByIds`, #152) and the product search finds
+  it whole (`lower(old_code) = lower(q)`, by `product_logs_old_code_idx (lower(old_code))` — `00012`, a pure index,
+  [the audit](../audits/services/product_service/performances/ProductList.md)). `ProductDelete` (a never-used product)
+  takes its lines by the cascade.
+  Since `00013` (backlog #179 part B,
+  [a-root-edit-of-a-product-writes-a-riwayat-line](business/product/context_decision.md#a-root-edit-of-a-product-writes-a-riwayat-line))
+  a second kind, `updated`: `ProductUpdate` called by Root or the Administrator from OUTSIDE the team
+  (`san_auth.IsOverride`) writes one in the edit's own transaction when something changed — `changes` holds each changed
+  field (`product_code`, `name`, `description`, `category`, `images`, `cross_markup`, `cross_locked`, `reserved_stock`,
+  `research` — #342) with
+  its old and new value as text (ids, basis points and units in decimal, a lock as true/false), the description and the
+  pictures named only (both empty); the codes are empty and `is_override` true. The team's own edits write none. ⚠ Build
+  detail: the changes are a JSONB array ON the line, not a child table — only ever read with it (the page read above),
+  never searched or joined. One shape CHECK per kind replaces the column CHECKs: a `code_changed` line needs both codes
+  and `changes = []`; an `updated` line no codes and a non-empty array — so a code correction never reads as a former code
+  (every former-code read keeps `kind = 'code_changed'`).
+- **`product_reprint_waits`** (`00011`) — one row per (product, warehouse) whose shelves held units of the product at the
+  change (`product_placements.stock_count > 0`, read from inventory in the same transaction): its printed stickers no
+  longer match the code. While a product has a row, it carries `need_reprint_code`; #151's reprint deletes a warehouse's
+  row and the tag comes off with the last. A product on no shelf gets no row and no tag. A second change before the
+  reprint re-sets the rows to the warehouses holding stock then. `product_reprint_waits_warehouse_idx (warehouse_id,
+  product_id)` is #151's per-warehouse list and count.
+  **Built 2026-11-27 (#151):** inventory's `ProductReprintRecord` deletes the printing warehouse's rows for the products
+  printed with their LIVE code, then takes `need_reprint_code` off each that has no row left (`NOT EXISTS`, same
+  transaction); a transfer accepted while a product still has a row adds the receiving warehouse's (`INSERT … SELECT …
+  ON CONFLICT DO NOTHING`, only for lines that shelved units). Every writer of the rows — the code change, the record,
+  the arrival — takes the owning team's product-code advisory lock first, so they serialize per team. No migration.
 
 ---
 
@@ -360,6 +512,8 @@ erDiagram
     orders ||--|| order_addresses : "order_id, exactly one"
     orders ||--o{ order_items : "order_id"
     orders ||--o{ order_timeline_logs : "order_id"
+    orders ||--o{ order_tag_links : "order_id, ON DELETE CASCADE (00055)"
+    order_tags ||--o{ order_tag_links : "tag_id, ON DELETE CASCADE (00055)"
     order_drafts ||--|| order_draft_addresses : "order_draft_id, exactly one"
     order_drafts ||--o{ order_draft_items : "draft_id"
     team_return_configurations
@@ -372,6 +526,7 @@ erDiagram
         text        shop_code   "required, unique per team among OPEN shops (00043)"
         text        marketplace "Marketplace enum as text (shopee, tokopedia, …); no CHECK"
         text        description
+        text        url         "the storefront's link, '' = none (00059)"
         text        status      "open or closed - CHECK; replaced deleted (00043)"
         timestamptz closed_at   "set exactly while closed - CHECK"
         timestamptz created_at
@@ -399,8 +554,10 @@ erDiagram
         text        order_external_ref_id "the MARKETPLACE'S own id for this order, verbatim; '' = none. Indexed with team_id for the statement lookup (00014). NOT unique — a duplicate is warned by the order form, never refused (a-duplicate-ref-is-warned-not-refused)"
         text        idempotency_key     "UK - the key the submit that created it minted (00035). NOT NULL, UNIQUE. Older dev rows filled as order:id. The key its stock take is filed under"
         bigint      transaction_id      "the inventory transaction its stock take wrote (00036) - no FK, another service's id. NULL = none recorded, no backfill"
-        bigint      return_transaction_id "the inventory return transaction its accepted return was put back on the shelf in (00049) - no FK, another service's id. NULL = not accepted back, no backfill"
+        bigint      return_transaction_id "the inventory return transaction its accepted return was put back on the shelf in (00049) - no FK, another service's id. NULL = not accepted back, no backfill. Partial index orders_return_transaction_idx on the non-NULLs (00050)"
         timestamptz settlement_opened_at "when its settlement account opened (00040) - stamped once by settlement in-process at the first initial_total. NULL = NOT YET. Partial index orders_settlement_not_opened_idx on the NULLs"
+        timestamptz label_printed_at   "when the print page's Print last put its label in a PDF (00054) - OrderLabels record_print, included orders only. NULL = never printed there; no backfill"
+        timestamptz receipt_changed_at "when Edit Resi last changed its number or file (00054). NULL = never. After label_printed_at, on pending/processed/packed = Cetak ulang label (partial index orders_reprint_label_idx, recreated by 00057)"
         bigint      created_by_user_id  "who created it — from the TOKEN at placement, never the request (00013). settlement copies it onto the account; 0 = not recorded"
         boolean     is_override         "the creator was Root or the Administrator, not a member - set at placement, never updated (00033)"
         text        receipt_document_id "the shipping receipt — an opaque document_service id, no FK; '' = none"
@@ -452,6 +609,7 @@ erDiagram
         bigint      actor_id   "who wrote it — opaque user_service id, no FK; 0 = not recorded"
         boolean     is_override "the actor was Root or the Administrator, not a member of the scoped team (00033)"
         bigint      accepting_warehouse_id "the warehouse that accepted the return - on the return_completed row only, 0 elsewhere; opaque, no FK (00034)"
+        boolean     forced     "Paksa Dikemas - the warehouse moved processed to packed without the item scan; true on such a packed row only (00058)"
         timestamptz created_at "when it happened — the row is written at that moment"
     }
 
@@ -461,15 +619,20 @@ erDiagram
         bigint      author_user_id "personal — only the author lists it; opaque, no FK"
         boolean     is_override    "the author pushed it as Root or the Administrator, not a member - follows the push (00033)"
         text        source         "which app pushed it"
-        text        external_id    "the marketplace's own id — UNIQUE with team_id and source; indexed (team_id, shop_id, external_id) for the duplicate-ref lookup (00037)"
+        text        external_id    "the marketplace's own id — UNIQUE with team_id and source; indexed (team_id, shop_id, external_id) for the duplicate-ref lookup (00037) and (team_id, external_id) for the side panel's marks (00060); searched with ILIKE through the GIN trigram index order_drafts_search_trgm_idx (00064)"
         jsonb       touched_fields "field names a human has edited; the push writes only what is absent here"
         bigint      shop_id        "0 until known — no FK, can go stale"
         bigint      warehouse_id   "0 until known — no FK, can go stale"
-        text        buyer_username "the buyer's marketplace username (00021), trimmed — '' = none. Promote copies it. The customer and the address are its order_draft_addresses row since 00046"
+        text        buyer_username "the buyer's marketplace username (00021), trimmed — '' = none. Promote copies it. The customer and the address are its order_draft_addresses row since 00046. Searched with ILIKE through order_drafts_search_trgm_idx (00064)"
         bigint      shipment_channel_id "the courier as the app converted it or a person picked it (00044) - 0 = not known yet, allowed on a draft. Its own touched mark"
         double      platform_total "what the buyer paid on the platform, as pushed or typed (a double since 00041, kept as typed) (00022; marketplace_total until 00026). 0 allowed on a draft — Promote copies it, and refuses a 0"
         timestamptz platform_created_at        "when the buyer ordered on the storefront, as pushed or corrected (00020). NULL allowed on a draft — Promote refuses it"
         timestamptz platform_shipment_deadline "the marketplace's ship-by time (00020). Optional everywhere"
+        text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique - searched with ILIKE through order_drafts_search_trgm_idx (00064)"
+        text        receipt_document_id "the LABEL FILE the resi is printed on (00062) - a document_service id, no FK, not verified - '' = none. Push writes it only when sent, the resi's rules; its own touched mark (receipt). The order form's File resi starts with it"
+        text        receipt_filename    "its name when uploaded - a snapshot, '' with no file (00062)"
+        text        receipt_mime_type   "image or PDF - a snapshot, '' with no file (00062)"
+        text        marketplace         "the marketplace the app read it on (00063) - the shops table's codes, '' = not known, filled from the draft's shop by 00063. Push writes it only when sent - never touched, OrderDraftUpdate does not take it. The order form's Marketplace starts with it"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -477,7 +640,7 @@ erDiagram
     order_draft_addresses {
         bigserial   id             PK
         bigint      order_draft_id FK "-> order_drafts(id), ON DELETE CASCADE, UNIQUE (order_draft_addresses_draft_unique) - exactly one per draft, written in its transaction (00046)"
-        text        customer_name  "best effort - '' allowed, a draft is incomplete by definition; Create requires it"
+        text        customer_name  "best effort - '' allowed, a draft is incomplete by definition; Create requires it. Searched with ILIKE through the GIN trigram index order_draft_addresses_customer_trgm_idx (customer_name, customer_phone) (00064)"
         text        customer_phone
         text        provinsi_name  "NAMES ONLY (an-address-is-plain-names), as the app read them - no region codes kept"
         text        kabupaten_name
@@ -493,7 +656,7 @@ erDiagram
         bigserial   id            PK
         bigint      draft_id      FK "-> order_drafts(id), ON DELETE CASCADE"
         text        external_sku  "what the app scraped, never overwritten"
-        text        external_name "what the app scraped, never overwritten. NO product_id since 00047 - a draft stores no mapping (a-draft-stores-no-mapping)"
+        text        external_name "what the app scraped, never overwritten. NO product_id since 00047 - a draft stores no mapping (a-draft-stores-no-mapping). Searched with ILIKE through the GIN trigram index order_draft_items_name_trgm_idx (00064)"
         int         quantity      "no CHECK, unlike order_items — a scrape may not have read it"
         double      unit_price    "what the marketplace charged per unit, as scraped — the owner's platform_price; kept as read, not rounded (00042); deleted with the draft"
         timestamptz created_at
@@ -517,6 +680,18 @@ erDiagram
         timestamptz updated_at        "mirrors created_at — the row is written once"
     }
 
+    order_shop_changes {
+        bigserial   id              PK "a fix of the order's shop (00051) - append-only"
+        bigint      order_id        FK "-> orders(id), ON DELETE CASCADE"
+        bigint      team_id         "the order's selling team - the re-fold's day read"
+        bigint      from_shop_id    FK "-> shops(id) - the shop it was filed under"
+        bigint      to_shop_id      FK "-> shops(id) - CHECK <> from_shop_id"
+        bigint      timeline_log_id FK "-> order_timeline_logs(id) - the note row the fix wrote"
+        bigint      actor_id        "opaque user id, 0 = not recorded"
+        boolean     is_override
+        timestamptz created_at
+    }
+
     order_event_logs {
         text        id         PK "the EVENT id - order-placed:N, order-status-changed:LOG (00030)"
         bytea       raw        "the event as received, protojson"
@@ -527,18 +702,52 @@ erDiagram
     order_daily_reports {
         bigserial        id           PK
         date             day          "the move s Jakarta day (00030)"
-        text             metric       "created, cancelled, return_created, return_arrived, lost_created, warehouse_fee (00038)"
+        text             metric       "created, cancelled, return_created, return_arrived, lost_created, warehouse_fee (00038), moves_confirmed, moves_back_to_pending, moves_packed (moves_picked until 00057), moves_handed_over, moves_shipped, moves_problem, moves_completed (00052), moves_disputes_resolved (00053)"
         bigint           team_id      "the seller - UNIQUE with day, metric, shop, warehouse, user"
         bigint           shop_id
         bigint           warehouse_id
         bigint           user_id      "the order s creator, 0 = none recorded"
         bigint           order_count  "warehouse_fee - signed fee transactions"
-        double_precision total        "sum of total_cost - warehouse_fee - signed fee amount"
-        double_precision mp_total     "sum of platform_total - 0 on warehouse_fee (double since 00041)"
+        double_precision total        "sum of total_cost - warehouse_fee - signed fee amount - moves_* 0"
+        double_precision mp_total     "sum of platform_total - 0 on warehouse_fee and moves_* (double since 00041)"
         timestamptz      last_updated
+    }
+
+    order_tags {
+        bigserial   id                     PK
+        text        name                   "THE ORDERS' OWN list (00055): unique on lower(name); kept trimmed, inner spaces folded (CHECK), at most 60"
+        text        type                   "system / custom - CHECK; no app task (no app-owned order tags)"
+        bigint      created_by_user_id
+        boolean     created_by_is_override
+        timestamptz created_at
+        timestamptz updated_at             "a rename"
+    }
+
+    order_tag_links {
+        bigint      order_id             PK "FK orders"
+        bigint      tag_id               PK "FK order_tags - also order_tag_links_tag_idx (tag_id, order_id)"
+        bigint      added_by_user_id     "who put it on"
+        boolean     added_by_is_override "Root or the Administrator from outside"
+        timestamptz added_at
     }
 ```
 
+- **`order_tags`**, **`order_tag_links`** (`00055`, built 2026-11-20, backlog #100) — an order's TAGS
+  ([orders-have-their-own-tag-list](business/order/context_decision.md#orders-have-their-own-tag-list),
+  [the-order-tags-prototype-is-accepted](technical/frontend/order_list_decision.md#the-order-tags-prototype-is-accepted)).
+  **The orders' own list**, apart from the restocks' (inventory's `tags`): the same name may sit in both, and one list
+  serves every team. `order_tags_name_key ON order_tags (lower(name))` makes a name one tag — a create is `INSERT … ON
+  CONFLICT ((lower(name))) DO NOTHING` and then reads the holder, so two people making one new name at once get one tag
+  (`order_tags_race_test.go`); a rename onto another tag's name fails on it (AlreadyExists). The name's shape — trimmed,
+  inner white space folded — is a CHECK. `type` is `system` (Root / the Administrator make, put on and take off) or
+  `custom`; there is **no app task** — the app owns no order tag for now. A link is one tag on one order (the pair is the
+  key), with who put it on; deleting a tag cascades off every order (`OrderTagDelete` locks the tag row FOR UPDATE first,
+  a put-on holds it FOR KEY SHARE). **`order_tag_links_tag_idx (tag_id, order_id)`** — a pure index
+  ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+  the lists' Tag filter from a rare tag, the admins' per-tag count and the delete's take-off. Over 50 000 orders
+  (`order_tags_perf_test.go`, tags on 1/7, 1/53 and 1/503 of the orders) a rare tag's list reads 4.7 ms instead of
+  7.8 ms for a seller and its count 1.6 instead of 2.3 ms; every case stays under 31 ms, generic plans included. The
+  Down drops both tables.
 - **`order_addresses`** *(00045, 2026-11-06)* — an order's buyer and where the parcel goes, as plain names
   ([an-address-is-plain-names](business/order/context_decision.md#an-address-is-plain-names)): exactly one row per order,
   `order_id` UNIQUE, written in the order's own transaction by `placeOrder`
@@ -565,6 +774,16 @@ erDiagram
   `orders_ref_receipt_trgm_idx (order_external_ref_id gin_trgm_ops, receipt gin_trgm_ops)` — the OrderList audit's
   finding 1, split over the two tables since 00045. The down migration drops the indexes and keeps the extension (the
   database's, not this service's).
+- **The drafts list's search indexes** *(00064, 2026-12-11)* — three GIN trigram indexes for OrderDraftList's
+  `ILIKE '%term%'` search
+  ([the-drafts-list-searches-and-filters-by-shop](technical/frontend/order_draft_decision.md#the-drafts-list-searches-and-filters-by-shop)):
+  `order_drafts_search_trgm_idx (external_id, buyer_username, receipt_code)`,
+  `order_draft_addresses_customer_trgm_idx (customer_name, customer_phone)` and
+  `order_draft_items_name_trgm_idx (external_name)`, each `gin_trgm_ops`. The search reads them ids first for a term
+  with a run of three letters or digits: 600–920 ms → 4–11 ms at 50 000 drafts × 3 lines
+  ([audit](../audits/services/selling_service/performances/OrderDraftList.md)). A pure index: every writer stays within
+  noise. An edit of a searched column (the buyer's name, phone, username, resi) is no longer a HOT update. `CREATE
+  EXTENSION IF NOT EXISTS pg_trgm` again (00048 made it); the down migration drops only the three indexes.
 - **`shops`** — a selling team's marketplace storefronts (#66). Team-scoped (`team_id` carries
   `use_scope`), so a shop is only ever reachable within its owning team. 🔄 *(00043, 2026-11-06)* a shop
   is **closed, never deleted**
@@ -581,7 +800,11 @@ erDiagram
   encodings (#120). Deliberately **without** a `CHECK` IN-list: the mapper + proto validation guard
   the value, and an IN-list is just one more place to drift when the enum grows (the trap behind #80).
   No credentials are stored — "just shop info". selling_service also owns orders (the #23
-  decomposition).
+  decomposition). 🔄 *(00059, 2026-12-01)* `url` — the storefront's link on its marketplace, for a person to open
+  ([a-shop-has-an-optional-url](business/shop/context_decision.md#a-shop-has-an-optional-url)): `TEXT NOT NULL
+  DEFAULT ''`, `''` = none. ShopCreate / ShopUpdate write it trimmed, and only an absolute `http://` or `https://`
+  link with a host, up to 500 characters (`selling_v1/shop_url.go`) — no CHECK, the rule is the service's. No index,
+  not unique, not searched by ShopList's `q`.
 - **`shop_users`** — which users may work on a shop (#86); one row per (shop, user) grant, `UNIQUE
   (shop_id, user_id)`. `user_id` is an **opaque** user_service id (no FK). The RPCs are scoped
   through the shop's team (the request carries the team_id, and the handler verifies the shop
@@ -625,6 +848,11 @@ erDiagram
     Not always `orders.warehouse_id` — the parcel comes back to the configured return warehouse, or to whichever an old
     label names — so a mismatch with `team_return_configurations` is visible here. 0 on every other row, and on none
     written before the column.
+  - **`forced`** (`00058`) — *Paksa Dikemas*: the warehouse moved a confirmed order to `packed` WITHOUT the item scan
+    ([a-warehouse-may-force-an-order-to-picked-without-scanning](business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning),
+    its 🔄 *Stored as a mark*). Written by `OrderStatusChange` with `forced`, which allows it only on a warehouse's
+    `processed → packed`; true on that `packed` row only, false on every other row and on every row before the column.
+    The history reads *Dikemas · dipaksa, tanpa scan · oleh <who>*. No index: nothing reads by it yet.
   - **Statuses repeat**: a warehouse hands an order back to `pending` and confirms it again, so `pending` and
     `processed` can each appear twice. No unique key on `(order_id, status)`.
   - **A NOTE IS A ROW WITH NO STATUS** ([a-note-is-a-timeline-row](technical/frontend/order_detail_decision.md#a-note-is-a-timeline-row)):
@@ -664,7 +892,7 @@ erDiagram
   RULE 3) and no index (nothing reads orders by it); on the wire as `Order.return_transaction_id`. NULL = not accepted
   back — a developer's order accepted before the stock half names none, no backfill
   ([revamp-has-no-real-orders-yet](business/order/context_decision.md#revamp-has-no-real-orders-yet)). The Down drops the
-  column.
+  column. Indexed since `00050` (below), when the batch screens began reading orders by it.
 - **`orders.settlement_opened_at`** (`00040`) — when the order's settlement account OPENED
   ([a-missing-account-is-found-by-its-opened-at](business/settlement/context_decision.md#a-missing-account-is-found-by-its-opened-at)).
   `TIMESTAMPTZ NULL`; **NULL = not yet** — the open failed, is dead-lettered, or never ran, and the order committed all the
@@ -680,11 +908,32 @@ erDiagram
   order with an `initial_total` in settlement's `settlement_logs` gets that row's earliest `created_at`, so NULL means
   missing on a dev database too — a one-off READ of settlement's table, guarded by `to_regclass` so a fresh database
   (selling migrated before settlement) applies it as a no-op. The Down drops the index and the column.
+- **`orders.label_printed_at`**, **`orders.receipt_changed_at`** (`00054`) — *Cetak ulang label*
+  ([a-changed-label-asks-the-warehouse-to-reprint](business/inventory/order_decision.md#a-changed-label-asks-the-warehouse-to-reprint)).
+  `TIMESTAMPTZ NULL` both, both the database's clock. `label_printed_at` is the print page's Print (`OrderLabels` with
+  `record_print`) on each order its PDF included — the moment the label files were read, never moved back;
+  `receipt_changed_at` is `OrderReceiptUpdate` changing the number or the file. An order is marked while
+  `label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN ('pending', 'processed',
+  'packed')` (00057 recreated it from `'picked'`) — on the wire `Order.reprint_label`, and the handover refuses it
+  ([a-parcel-marked-for-reprint-is-not-handed-over](business/inventory/order_decision.md#a-parcel-marked-for-reprint-is-not-handed-over)).
+  **No backfill**: nothing printed before `00054` carries a record, so nothing is marked until a print is recorded.
+  **`orders_reprint_label_idx`** — `(id) WHERE` that condition, partial: it holds only the marked orders, newest first, so
+  OrderList's `reprint_label` filter reads 3.7 ms instead of 27.3 ms over 50 000 orders with 38 marked (OrderStat 10.7 →
+  1.5 ms; [OrderList](../audits/services/selling_service/performances/OrderList.md) History). The Down drops the index
+  and both columns.
 - **`orders_return_team_idx`** (`00034`) — `(team_id) WHERE status IN ('return', 'return_completed')`, partial: the index of
   the third reader every order read now has, the selling team's configured return warehouse, which reads that team's
   returns only (`orderReaders`, [a-return-may-land-in-another-warehouse](business/order/context_decision.md#a-return-may-land-in-another-warehouse)).
   Without it that arm read every order of the configured teams and the planner fell back to a sequential scan of
   `orders` on every warehouse's list; with it the scope is one BitmapOr of three index scans.
+- **`orders_return_transaction_idx`** (`00050`, backlog #62, 2026-11-16) — `(return_transaction_id) WHERE
+  return_transaction_id IS NOT NULL`, partial: only an order whose return was accepted names one. The read is inventory's
+  batch screens naming a return's batch *Retur · order #<id>*
+  ([a-returns-batch-opens-its-order](technical/frontend/batches_decision.md#a-returns-batch-opens-its-order)) — selling's
+  `OrderIDsByReturnTransactions`, one statement per page of batches. 200 return transactions over 200 000 orders: 0.62 ms
+  with it, 43 ms (a parallel sequential scan of `orders`) without (`TestPerf_ReturnOrders`). A pure index
+  ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)).
+  The Down drops it.
 - **An order freezes what its goods COST** (#74) — `order_items.unit_cost` per line, and `orders.goods_cost` (`cogs`
   until `00027`) as what the goods cost the SELLER: Σ the lines' frozen `total`, so a borrowed line counts WITH its
   owner's markup ([the-cross-charge-lives-on-the-line](business/order/context_decision.md#the-cross-charge-lives-on-the-line)).
@@ -800,7 +1049,7 @@ erDiagram
     so a person's typed figure stays protected). Not back-filled; no index.
 - **`orders.receipt`** (`00018`) — the TRACKING NUMBER printed on the slip, beside the `receipt_*` columns that name
   the FILE it is printed on. The owner's `orders.receipt`; on the wire `Order.receipt_code`, because the proto's
-  `receipt` is the file. Written at create; the seller's *Edit Resi* (pending, processed, picked —
+  `receipt` is the file. Written at create; the seller's *Edit Resi* (pending, processed, packed —
   the-seller-edits-the-resi-until-handover) is built: OrderReceiptUpdate (2026-10-29).
   The list's search reaches it with ILIKE, which no b-tree serves (see audits/…/OrderList.md).
 - **`is_override`** (`00033`) on `orders`, `order_timeline_logs` and `order_drafts` — the actor beside it was Root or the
@@ -814,10 +1063,13 @@ erDiagram
 - **`orders`** / **`order_items`** — the SELLING side of an order (#67): who ordered, from which
   shop, and the frozen money (exact, never rounded). Team-scoped (`team_id` opaque); `shop_id` is a real FK
   (same service). `status` is the `OrderStatus` enum as text — the eleven of the status diagram
-  (`pending`, `processed`, `picked`, `shipping`, `shipped`, `completed`, `problem`, `lost`, `return`,
+  (`pending`, `processed`, `packed`, `shipping`, `shipped`, `completed`, `problem`, `lost`, `return`,
   `return_completed`, `cancel`), default `pending` since 00015, which moved every old row:
   `placed → pending`, `confirmed`/`picking → processed`, `packed → picked`, `shipped → shipping` (the old
-  `shipped` was the handover), `cancelled → cancel`. No `CHECK` (mapper + proto guard it). `order_items` snapshots each line (`product_id` opaque; `product_code` — `sku` until 00032 — and `name` frozen
+  `shipped` was the handover), `cancelled → cancel`. **00057** renamed `picked` back to **`packed`** in `orders.status`,
+  `order_timeline_logs.status`, `order_daily_reports.metric` (`moves_picked → moves_packed`, its CHECK) and the
+  claimed `OrderStatusChanged` events in `order_event_logs.raw`, and recreated `orders_reprint_label_idx`
+  ([the-picked-status-is-renamed-packed-inside-too](business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)). No `CHECK` (mapper + proto guard it). `order_items` snapshots each line (`product_id` opaque; `product_code` — `sku` until 00032 — and `name` frozen
   at order time, and the take's money — no marketplace price), `ON DELETE CASCADE`. `OrderCreate` does **not** touch inventory (that is #69), and
   COGS/margin are the revenue side (#74). The UI is #68.
 - **The order's delivery address is a SNAPSHOT** (#118) — the ten `provinsi_*` … `address_line`
@@ -866,6 +1118,43 @@ erDiagram
     carries no `source`, so the unique key above could not seek on `external_id` and the read walked the team's whole
     backlog. Not unique — two apps may push one ref into one shop
     ([audit](../audits/services/selling_service/performances/OrderDraftByExternalRefs.md)).
+  - **`order_drafts_team_external_idx` (`team_id, external_id`, `00060`)** is the same read asked WITHOUT a shop — the
+    San Warehouse Extension's side panel marking each Shopee order it shows
+    ([the-panel-marks-what-is-already-in-our-system](technical/frontend/san_warehouse_extension_decision.md#the-panel-marks-what-is-already-in-our-system)):
+    the 00037 key puts `shop_id` between the team and the ref, so with no shop the read walked every draft. Not unique;
+    00037's index stays for the form's per-shop ask
+    ([audit](../audits/services/selling_service/performances/OrderDraftByExternalRefs.md)).
+  - **`receipt_code`** (`00061`, `TEXT NOT NULL DEFAULT ''`) — the draft's RESI, the courier's tracking number as the app
+    read it off the marketplace or a person corrected it
+    ([the 2026-12-08 line of its-parts-talk-through-connectrpc-service-worker](technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)
+    — the draft carries the resi after all). Trimmed, up to 64 characters — the order's own rule
+    (`OrderCreateRequest.receipt_code`, `orders.receipt`) — kept in the service, no `CHECK`. `OrderDraftPush` writes it
+    only when the request SETS it (unset keeps it — unlike the draft's other fields), under the untouched-only rule;
+    `OrderDraftUpdate` writes it and marks `receipt_code` touched. The order form opened from the draft starts with it in
+    its Resi field, and placing sends what that field holds. Not unique and no index: nothing reads drafts by their resi,
+    and placing keeps whatever the order form checks. Rows from before it read `''`. 🔄 *(00064, 2026-12-11)* the drafts
+    list's search reads it now — through the GIN trigram index `order_drafts_search_trgm_idx`, an infix `ILIKE`, never an
+    equality; still not unique.
+  - **`receipt_document_id`, `receipt_filename`, `receipt_mime_type`** (`00062`, each `TEXT NOT NULL DEFAULT ''`) — the
+    draft's LABEL FILE, the document the resi is printed on, as the extension's side panel uploaded it or a person
+    replaced it
+    ([the-panel-uploads-the-label-file](technical/frontend/san_warehouse_extension_decision.md#the-panel-uploads-the-label-file)).
+    The order's own shape (`orders.receipt_document_id` and its two labels, `00010`): an opaque document_service id, no
+    FK and not verified (as `OrderCreateRequest.receipt` is not), plus a snapshot of its name and kind. Written under
+    the resi's rules: `OrderDraftPush` only when the request SETS `receipt` (unset keeps the draft's file), untouched
+    only; `OrderDraftUpdate` writes it and marks `receipt` touched; an empty document id clears all three. The order
+    form opened from the draft starts its File resi with it, and placing sends it as `OrderCreateRequest.receipt`. No
+    index: nothing reads drafts by their file. Rows from before it read `''`.
+  - **`marketplace`** (`00063`, `TEXT NOT NULL DEFAULT ''`) — which marketplace the app read the order on: the
+    extension's side panel sends its tab's, Shopee or TikTok Shop
+    ([an-extension-draft-carries-its-marketplace](technical/frontend/san_warehouse_extension_decision.md#an-extension-draft-carries-its-marketplace)).
+    The shops table's own codes (`shops.marketplace`, `san_marketplace`), `''` = not known — kept in the service and the
+    enum's `defined_only`, no `CHECK` (the #80 drift trap). `OrderDraftPush` writes it on a new draft and on a re-push
+    only when the request sends one (not `UNSPECIFIED`) — the resi's presence rule — and never marks it touched: it is
+    the tab's fact, not a person's edit, and `OrderDraftUpdate` does not take it. `00063` filled it from `shops` for every
+    draft that names a shop; one with no shop, or whose shop is gone, read `''`. The order form opened from the draft
+    starts its Marketplace filter with it (the draft's shop's marketplace winning when they disagree). Not the order's:
+    an order's marketplace is its shop's. No index: nothing reads drafts by it.
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on
@@ -922,6 +1211,27 @@ erDiagram
     ([a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day](business/analytic/rpc_provide_decision.md#a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day)).
     `order_count` is the fee transactions, `total` the fee amount, `mp_total` 0. Written in the same claim as the
     `created` / `cancelled` row; orders folded before 00038 are not refolded.
+  - **A move counts under the shop the order was in AT the move** (00051): the from-shop of the first
+    `order_shop_changes` row after the move's timeline row, else `orders.shop_id` — so a fix of the order's shop never
+    re-files a past day, in the fold or the re-fold.
+  - **`moves_*` rows are Order status moves' eight COUNTS** (00052 widens the `metric` CHECK, 00053 adds
+    `moves_disputes_resolved`;
+    [the-order-status-moves-prototype-is-accepted](business/analytic/rpc_provide_decision.md#the-order-status-moves-prototype-is-accepted)):
+    one value per status an order moved INTO — `moves_confirmed` (processed), `moves_back_to_pending` (pending, after the
+    placement's own row), `moves_packed` (`moves_picked` until 00057), `moves_handed_over` (shipping), `moves_shipped`, `moves_problem`,
+    `moves_completed` (from shipped or a resolved problem), and `moves_disputes_resolved` (00053 — a resolve, problem →
+    completed, counted BESIDE its `moves_completed`, which keeps every resolve; the previous status row on the order's
+    timeline tells a resolve) — folded from `OrderStatusChanged` on the move's own day under
+    the order's creator; `order_count` the moves, `total` and `mp_total` always 0 (counts only). Same key and indexes as
+    the five; not backfilled — a move made before 00052 has no row, a resolve before 00053 its `moves_completed` only
+    ([the-order-metrics-count-from-the-fold-onward](business/order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward)).
+- **`order_shop_changes`** (00051) — one row per FIX OF AN ORDER'S SHOP
+  ([an-orders-shop-is-fixed-and-counted-on-the-day](business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day),
+  `OrderShopUpdate`): the shop it was filed under, the one it moved to, and the note row (`Toko: A → B`) it wrote, all
+  under the order's row lock. **Append-only.** Read by the order metrics: the as-of lookup `(order_id, timeline_log_id)`
+  — which shop a past move counts under — and the re-fold's `(team_id, created_at)` day read; the fix itself counts on
+  its own day, every metric the order had counted −1 under the old shop and +1 under the new.
+  `CHECK (from_shop_id <> to_shop_id)`: naming the shop it is in writes nothing.
 
 `backend/services/category_service/db_migrations/`
 
@@ -960,7 +1270,7 @@ erDiagram
     documents {
         text        id            PK "uuid"
         bigint      team_id       "owning team, opaque cross-service id, no FK"
-        text        resource_type "general | profile_picture | product_image | order_receipt | payment_proof | settlement_statement | order_export | table_export | order_labels (CHECK)"
+        text        resource_type "general | profile_picture | product_image | order_receipt | payment_proof | settlement_statement | order_export | table_export | order_labels | app_file | app_icon (CHECK)"
         text        object_key    "storage path, incoming then assets on confirm"
         text        mime_type
         bigint      size_bytes
@@ -1002,7 +1312,16 @@ erDiagram
   And `order_labels` (`00011`) — several orders' shipping labels merged into ONE PDF for the warehouse that prints them
   ([a-warehouse-prints-the-labels-of-orders-it-ships](technical/frontend/warehouse_order_list_decision.md#a-warehouse-prints-the-labels-of-orders-it-ships)):
   written ACTIVE by the order service's `OrderLabels` under the WAREHOUSE's team (never uploaded — `RequestUpload`
-  refuses the type), its object straight under `assets/`; private, since every label on it names a buyer. A partial index on `created_by_id` WHERE `resource_type = 'profile_picture'` (`00007`) serves
+  refuses the type), its object straight under `assets/`; private, since every label on it names a buyer. And `app_file`
+  (`00013`) — one version's file of an app the root team publishes, e.g. the San Warehouse Extension's .zip
+  ([root-publishes-apps-and-the-teams-download-them](business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them)):
+  private, filed under the ROOT TEAM, uploaded only by Root, up to 50 MiB (every other type 15 MiB), read by the teams the
+  app is shown to through the app service's in-process door (`AppFileURL`), never a share, and kept until Root deletes it. And
+  `app_icon` (`00014`) — an app's icon
+  ([apps-get-a-detail-page-an-icon-and-a-markdown-guide](business/apps/context_decision.md#apps-get-a-detail-page-an-icon-and-a-markdown-guide)):
+  PUBLIC like a profile picture (its `public_url` set at confirm and copied onto the app), filed under the ROOT TEAM,
+  uploaded only by Root, a PNG, JPEG or WebP up to 1 MiB, never swept — deleted when Root replaces or removes it or
+  deletes the app. A partial index on `created_by_id` WHERE `resource_type = 'profile_picture'` (`00007`) serves
   `ProfilePictureErase` ([erase-deletes-the-photo-file](business/user/context_decision.md#erase-deletes-the-photo-file)),
   which deletes every photo one person uploaded — removing their share rows first, deliberately, since `RESTRICT`
   would otherwise refuse it. The three GENERATED types (`order_labels`, `table_export`, `order_export`) are swept
@@ -1040,8 +1359,6 @@ erDiagram
 
 ```mermaid
 erDiagram
-    legacy_suppliers ||--o{ legacy_supplier_channels : "supplier_id"
-
     placements {
         bigserial   id           PK "the screen says Racks (00028 renamed racks)"
         bigint      warehouse_id "the WAREHOUSE team it stands in, opaque, no FK"
@@ -1053,56 +1370,30 @@ erDiagram
         timestamptz updated_at
     }
 
-    legacy_suppliers {
-        bigserial   id          PK
-        bigint      team_id     "MOVED to supplier_service.suppliers by san supplier move, ids kept"
-        text        code
-        text        name
-        text        contact
-        text        province
-        text        city
-        text        address
-        text        description
-        boolean     deleted     "soft delete"
-        timestamptz created_at
-        timestamptz updated_at
-    }
-
-    legacy_supplier_channels {
-        bigserial   id          PK
-        bigint      supplier_id FK "-> legacy_suppliers(id), ON DELETE CASCADE"
-        text        type        "online/offline"
-        text        marketplace
-        text        name
-        text        url
-        text        contact
-        text        location
-        timestamptz created_at
-        timestamptz updated_at
-    }
-
     restocks ||--o{ restock_items : "restock_id"
     restocks ||--o{ restock_logs : "restock_id"
+    restock_logs ||--o{ restock_log_changes : "what an edit changed (00049)"
     restock_items ||--o{ restock_problem_items : "restock_id, product_id"
+    restock_items ||--o{ restock_count_corrections : "corrected after accept (00043)"
 
     restocks {
         bigserial   id                 PK
         bigint      team_id            "SELLING team that raised it, opaque, no FK (requesting_team_id until 00030)"
         bigint      warehouse_id       "target WAREHOUSE team that accepts it, opaque, no FK"
         text        status             "ongoing / arrived / accepted / lost / cancelled (mapper-guarded, #80)"
-        text        invoice_ref_id     "the store's INVOICE reference (order_ref until 00030)"
-        text        receipt            "optional: courier tracking number (resi)"
+        text        invoice_ref_id     "the store's INVOICE reference (order_ref until 00030), held by one restock of the team not cancelled (00048)"
+        text        receipt            "optional: courier tracking number (resi), held by one restock of the team not cancelled (00048)"
         text        receipt_file       "a photo of the label; '' = none"
         bigint      shipment_id        "the courier, opaque shipment_service id, no FK; 0 = not named"
         bigint      finance_account_id "the account that paid, opaque financial_account_service id; 0 = raised before it was required"
-        bigint      transaction_id     "the accept's inventory transaction; 0 until accepted"
+        bigint      transaction_id     "the accept's inventory transaction; 0 until accepted. Indexed (00041)"
         float8      shipment_cost      "the freight the selling team paid, CHECK >= 0 (shipping_cost until 00030)"
         float8      subtotal           "00030: sum of line totals, written by every create and edit"
         float8      total              "00030: subtotal + shipment_cost, never the courier's charge"
         float8      warehouse_additional_cost "the courier's ONE charge at the door, CHECK >= 0; outside the total, inside the unit price"
-        text        warehouse_additional_cost_note "what the charge was for — required above 0 by the contract"
+        text        warehouse_additional_cost_note "what the charge was for — optional, '' = none"
+        text        warehouse_additional_cost_file "the courier's slip photo (00052): the warehouse's document_service upload id, kept by the accept only beside a charge above 0; '' = none"
         text        payment_type       "RestockPaymentType as text (shopee_pay/bank_account); read-only history"
-        text        note               "the selling team's note on the whole restock"
         bigint      created_by_user_id "who RAISED it, opaque user_service id, no FK; 0 = not recorded"
         bigint      arrived_by_user_id "who SIGNED for the box; 0 = not signed"
         bigint      accepted_by_user_id "who COUNTED it; 0 = not accepted yet"
@@ -1123,8 +1414,18 @@ erDiagram
         text        to_status          "the same as from_status for an edit"
         bigint      actor_user_id      "who did it, opaque user_service id, no FK; 0 = not recorded"
         boolean     is_override        "the actor was Root or the Administrator, not a member of the scoped team (00034)"
-        text        description        "what moved it, or what an edit changed"
+        text        description        "what moved it; an edit's is the bare word edited, its changes under it"
         timestamptz created_at         "WHEN IT HAPPENED, set by the writer; 00030 folded the backfill's at into it"
+    }
+
+    restock_log_changes {
+        bigserial   id                 PK "the order the edit wrote them in"
+        bigint      restock_log_id     FK "-> restock_logs(id), ON DELETE CASCADE"
+        text        field              "CHECK: warehouse, receipt, receipt_file, shipment, invoice_ref, finance_account, shipment_cost, note, warehouse_note (00053), line_added, line_removed, line_count, line_total, line_note, line_supplier, line_store"
+        bigint      product_id         "the line's product; 0 for the restock's own field (CHECKed against field)"
+        text        product_name       "the line's name as the restock carried it at the edit; empty for the restock's own"
+        text        before_value       "decimal count or amount, decimal id, or words; empty = none"
+        text        after_value        "the same; empty = none"
     }
 
     restock_items {
@@ -1154,13 +1455,36 @@ erDiagram
         float8      price_unit          "the LANDED unit price, filled at accept, CHECK >= 0"
         float8      total               "price_unit x count, CHECK >= 0"
         text        note                "the warehouse's optional note"
+        text        photo_file          "the broken units' photo (00052): the warehouse's document_service upload id at Terima; '' = none; CHECK only a broken row holds one"
+        timestamptz created_at
+    }
+
+    restock_count_corrections {
+        bigserial   id              PK
+        bigint      restock_id      FK "indexed with id - the detail's read"
+        bigint      restock_item_id FK "the line"
+        bigint      product_id
+        bigint      warehouse_id    "the receiving warehouse"
+        bigint      team_id         "the selling team - the goods' owner"
+        bigint      transaction_id  FK "the adjustment - indexed, the history's label"
+        bigint      batch_id        FK "the line's batch the units moved in - indexed"
+        bigint      placement_id    FK "the named rack"
+        bigint      from_count      "the line's received count before"
+        bigint      to_count        "and after"
+        bigint      units_out       "from minus to - CHECKed, never 0; below 0 = units in"
+        double      price_unit      "the batch's price, exact"
+        double      total           "signed like units_out"
+        text        reason          "required, not blank"
+        bigint      actor_user_id
+        boolean     is_override     "Root or the Administrator from outside"
         timestamptz created_at
     }
 
     warehouse_products {
-        bigserial   id           PK
-        bigint      warehouse_id "opaque team_service id (a WAREHOUSE team), no FK"
-        bigint      product_id   "opaque product_service id, no FK"
+        bigserial   id            PK
+        bigint      warehouse_id  "opaque team_service id (a WAREHOUSE team), no FK"
+        bigint      product_id    "opaque product_service id, no FK"
+        bigint      owner_team_id "the product's owner, its selling team - NOT NULL, above 0, no FK"
         timestamptz created_at
     }
 ```
@@ -1178,6 +1502,13 @@ erDiagram
   - `UNIQUE (warehouse_id, product_id)` — the arrangement exists once. Writers upsert with
     `ON CONFLICT DO NOTHING`, because a second restock request for a product a warehouse already
     stocks is the normal case, not an error worth failing the request over.
+  - **`owner_team_id`** (inventory 00047, [the-warehouse-link-names-its-owner-team](business/inventory/context_decision.md#the-warehouse-link-names-its-owner-team))
+    — the team that OWNS the product, its selling team. Every writer names it: a restock's create and update (the
+    restock's team), a transfer's create (the transfer's team, for the receiver's link), an order's return (the selling
+    team its batches are minted for). A product has one owner, so the key stays `(warehouse_id, product_id)` and an
+    upsert never overwrites a stored owner: a writer naming ANOTHER team is logged as a warning and the row kept. The
+    migration filled existing rows from inventory's own rows naming the product (batches, restock lines, transfer lines,
+    stock lines) and refuses while any link has two owners or none. No index: nothing reads the column yet.
   - It lives in **inventory_service** because this service already owns warehouse×product facts
     (`batches` and `product_placements` are keyed on that pair) and owns the restock flow that writes it — so no
     cross-service write is needed to maintain it (HARD RULE 3).
@@ -1187,14 +1518,18 @@ erDiagram
   batch), `stock_owner_movements` (→ the owner's `batch_logs`, the owner being `batches.team_id`) and
   `restock_received_placements` (→ the restock accept's own rack rows). Its down half is not reversible: nothing is in
   production and development data is reseeded (no-switch-over-the-ledgers-replace-todays-tables).
-- **`legacy_suppliers`** / **`legacy_supplier_channels`** — **MOVED OUT** (the-supplier-gets-its-own-service).
-  They were `suppliers` and `supplier_channels`; `00023_legacy_suppliers` renamed them — and their indexes and
-  sequences, whose names are schema-wide — so supplier_service's `00001` can create its own under the decided
-  names (every service shares one database). Nothing in inventory_service reads them any more: only
-  `san supplier move` does, copying their rows into supplier_service with the ids kept
-  (existing-suppliers-move-with-their-ids). ⚠ A **later** migration drops them, once the move has run on every
-  database — dropping them in 00023 would have lost the rows before the command could read them.
-  inventory_service is therefore pinned before supplier_service in every apply order.
+- **`legacy_suppliers`** / **`legacy_supplier_channels`** — **DROPPED** (`00046_drop_legacy_suppliers`). They were
+  `suppliers` and `supplier_channels`; `00023_legacy_suppliers` renamed them — and their indexes and sequences, whose
+  names are schema-wide — so supplier_service's `00001` could create its own under the decided names (every service
+  shares one database; the-supplier-gets-its-own-service), and `san supplier move` copied their rows into
+  supplier_service with the ids kept (existing-suppliers-move-with-their-ids). Once the move had run on every database,
+  `00046` dropped both, with their keys, indexes and sequences, and the command was retired. ⚠ Its guard REFUSES —
+  nothing dropped — on a database holding a legacy row that is not in supplier_service as the move writes it (a
+  supplier under its id, same team and `created_at`; an online store under its id, same supplier and `created_at`;
+  an offline store was folded into its supplier, never a row): *"run san supplier move first"*, from a checkout before
+  `00046`. A fresh database has no legacy row and passes. Its Down recreates the two tables EMPTY under 00023's names,
+  so 00023's own Down still works. inventory_service stays pinned before supplier_service in every apply order
+  (00023 still frees the names).
 - **`placements`** (`racks` until `00028`) — the physical places inside one warehouse (#129); the screen still says
   Racks (the-racks-page-is-the-placement-list). Scoped to the `warehouse_id`, which **is** a team, carrying
   `use_scope`; opaque, no FK. `code` is the label someone reads off the shelf, saved **trimmed and lowercase**
@@ -1225,6 +1560,20 @@ erDiagram
   product appears once per restock, so the product finds its line, and the composite FK to
   `restock_items (restock_id, product_id)` says so. One row per kind (`UNIQUE (restock_id, product_id, problem_type)`);
   `00030` merged the older rows of one kind on one line.
+- **The photos taken at the door** (`00052`, built 2026-11-16) — `restock_problem_items.photo_file` is a line's broken
+  units' photo, on its BROKEN row, so one per line (a-broken-product-carries-a-photo; the CHECK
+  `restock_problem_items_photo_is_broken` refuses one on a missing row); `restocks.warehouse_additional_cost_file` is the
+  courier's slip, kept with the charge it belongs to and only with a charge above 0 (the-courier-slip-has-an-optional-photo).
+  Each is a document_service document id of the RECEIVING WAREHOUSE's upload (an `order_receipt`, the label photo's
+  type, uploaded the moment it is picked); '' = none, and old rows read ''. Never opened by the id: `RestockDoorPhotos`
+  checks the caller is a side of the restock and asks document_service, in-process, to sign it for the warehouse that
+  uploaded it.
+- **`restock_count_corrections`** (`00043`) — KOREKSI JUMLAH TERIMA: the receiving warehouse corrects an ACCEPTED line's
+  `received_count` (the-received-count-prototype-is-accepted). One append-only row per line per correction, never a
+  problem row (those hold one missing row per product and are the accept's) and never a trail row (it must not read as
+  the selling team's edit). The stock record is its `adjustment` transaction's `restock_correction` batch and rack rows;
+  a line's *Kurang* = its accept's missing row + Σ `units_out`; `from_count` of its first row is the accept's count
+  (*dikoreksi dari*). Money at the batch's price (a-stock-in-correction-keeps-the-batch-price).
 - **Where the good units went** is the accept's own rack rows in `product_placement_logs` — there is no unplaced pile
   (there-is-no-unplaced-pile). `restock_received_placements` held this until `00029` dropped it.
 - **`restock_logs`** — the trail, one append-only row per status change and per edit, from and to status
@@ -1232,6 +1581,14 @@ erDiagram
   same instant. It replaced `restock_request_events` in `00024`; `00030` keyed it by `restock_id` and folded its `at`
   into `created_at` (the backfilled rows keep their moment). The columns on `restocks` stay too: the list filters and
   sorts on them, and a filter cannot reach into a child table cheaply.
+- **`restock_log_changes`** (`00049`) — WHAT AN EDIT CHANGED, one append-only row per field it moved, before and after,
+  under the edit's `restock_logs` row and written in the edit's transaction
+  ([edits-are-in-the-same-trail](business/inventory/restock_decision.md#edits-are-in-the-same-trail)): *Kaos 10 → 12, extra
+  stock* is a `line_count` and a `line_note` row. A line is named by its product and the name the restock carried for it
+  (its own snapshot — a line removed later still reads); the restock's own fields have product 0. Values are text (a count
+  or an amount in decimal, an id in decimal, words verbatim; empty = none). A new table, so `restock_logs` itself is
+  untouched; NO backfill — an edit written before `00049` has no rows here and reads as the bare *edited* it always did.
+  Read by `RestockRequestDetail` only, one preload over the trail's ids on `restock_log_changes_log_idx (restock_log_id, id)`.
 - **`restock_logs.is_override`** (`00034`) — the row's actor was Root or the Administrator, inside the team the call was
   scoped to (the seller's for a create or an edit, the warehouse's for an arrive or an accept) with no role there
   ([an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service)).
@@ -1243,6 +1600,25 @@ erDiagram
   body; opaque user_service ids with no FK, names resolved at read time. Nothing is backfilled — a restock raised
   before `00018` keeps `0` / `NULL`. The timestamps are what the list's date-range filter ranges on
   (`RestockDateField`); partial indexes on `(team_id, accepted_at)` and `(team_id, cancelled_at)` serve it.
+- **A restock keeps no note of its own** (`00069`, backlog #218 —
+  [a-restocks-notes-are-a-timeline-added-to-never-edited](business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)):
+  its notes are its timeline, [`restock_notes`](#a-restocks-notes-a-timeline-00068). The old one-per-writer notes —
+  `note` (`00006`) with `note_by_user_id` / `note_by_is_override` / `note_at` (`00050`), and `warehouse_note` with its
+  three (`00053`) — were dropped by `00069`. The trail's old *note* / *warehouse_note* change rows stay: `00053`'s word in
+  `restock_log_changes_field_check` is kept, and the Riwayat still reads them.
+- **A resi or an Order ID is held by ONE restock of the team** (`00048`,
+  [a-reference-in-use-stops-the-restock-form](technical/frontend/restock_decision.md#a-reference-in-use-stops-the-restock-form))
+  — two partial unique expression indexes, `restocks_receipt_in_use_idx ON restocks (team_id, lower(btrim(receipt)))`
+  and `restocks_invoice_ref_in_use_idx ON restocks (team_id, lower(btrim(invoice_ref_id)))`, each `WHERE status <>
+  'cancelled' AND btrim(<column>) <> ''`: each reference on its own, letter case and the spaces around it aside, any status
+  but cancelled, an empty one holding nothing, another team's restock not compared. A create or an ongoing edit that
+  would make a second holder fails at its own write — of two concurrent saves the second waits on the first and fails —
+  and inventory_v1 answers AlreadyExists naming the holder (`restock_reference_in_use.go`). The migration REFUSES on a
+  database already holding such a pair and lists each (team, reference, value, restocks with their status).
+- **A resi ANOTHER team's restock holds is found, never refused** (`00070`, backlog #344 — the 🔄 2026-12-09 of
+  [a-reference-in-use-stops-the-restock-form](technical/frontend/restock_decision.md#a-reference-in-use-stops-the-restock-form))
+  — [`restocks_receipt_any_team_idx`](#a-resi-another-team-holds-found-in-one-probe-00070), the resi alone under
+  00048's predicate; not unique.
 - **A line's supplier and store** (`supplier_id`, `supplier_channel_id`) are opaque supplier_service ids, both
   optional, the store one of the supplier's (a-line-may-name-a-supplier-without-a-channel). The handler asks
   supplier_service that a newly named one is live; one a line already holds is not re-checked, so deleting a supplier
@@ -1290,7 +1666,7 @@ erDiagram
         bigint      warehouse_id
         bigint      team_id              "the owner, never changed"
         bigint      product_id
-        bigint      transaction_id       FK "the transaction that minted it"
+        bigint      transaction_id       FK "the transaction that minted it - indexed (00044)"
         float8      price_unit
         bigint      stock_count          "CHECK >= 0"
         float8      stock_valuation      "the truth; exactly 0 at 0 units"
@@ -1336,7 +1712,7 @@ erDiagram
     idempotency_order_check {
         bigserial   id              PK
         text        idempotency_key "UNIQUE - the order form's K"
-        bigint      transaction_id  FK "NULL = released before anything was taken"
+        bigint      transaction_id  FK "NULL = released before anything was taken. Indexed (00041)"
         timestamptz created_at
     }
     product_placement_logs {
@@ -1377,6 +1753,30 @@ erDiagram
 - **A supplier's goods are read by supplier** — `00039` `batches_supplier_idx ON batches (supplier_id, supplier_channel_id,
   warehouse_id)`: `SupplierGoods` (the supplier pages' Terjual / Siap / Gudang terkait) sums the batches minted with a
   supplier's id, grouped by store or warehouse; without it every read scanned every batch.
+- **A supplier's goods of one product are found by store** — `00063` `batches_supplier_product_idx ON batches
+  (supplier_id, supplier_channel_id, product_id, warehouse_id)`, beside `batches_supplier_idx`: a supplier page's Produk tab
+  (`SupplierStoreProductGoods`) looks each row's batches up by supplier, store and product (and the Gudang terkait chip's
+  warehouse); without the product every row walked all the store's batches — a big supplier's 200 rows 0.7–1.3 s → 41–77 ms.
+  Full, not partial: Siap sums emptied batches too. Under a chip the cached generic plan still picks `batches_supplier_idx`
+  (a pure index — `a-pure-index-is-added-without-asking`;
+  [SupplierGoods.md](../audits/services/inventory_service/performances/SupplierGoods.md) Finding 3).
+- **A product's every batch is read by its owner** — `00062` `batches_owner_product_all_idx ON batches (team_id,
+  product_id)`, beside the take's partial `batches_owner_product_idx`: Pemasok (`ProductSupplierGoods`) and Riwayat Stok
+  (`OwnerStockHistory`, `DiscoverStockHistory`) read a product's batches across EVERY warehouse, emptied ones included;
+  without it the read was a seq scan or a non-leading index scan (a pure index — `a-pure-index-is-added-without-asking`;
+  [OwnerStockHistory.md](../audits/services/inventory_service/performances/OwnerStockHistory.md) Finding 2).
+- **What a history row came from is found by transaction** — `00041` `idempotency_order_check_transaction_idx ON
+  idempotency_order_check (transaction_id)` and `restocks_transaction_idx ON restocks (transaction_id)`: every stock
+  history row names its order key or restock receipt (`ledger_history.go`'s `refExpr`), and the owner's history works
+  that out for every row of the product; without them each row scanned both tables — 12.5 s for a product with 3 000
+  takes, ~19 ms with them ([OwnerStockHistory.md](../audits/services/inventory_service/performances/OwnerStockHistory.md)).
+- **A warehouse's accepted restocks are read by month** — `00051` `restocks_warehouse_accepted_at_idx ON restocks
+  (warehouse_id, accepted_at) WHERE accepted_at IS NOT NULL`, the warehouse side's twin of `restocks_accepted_at_idx
+  (team_id, accepted_at)`: the warehouse list's *Ongkir COD dibayar* card (`RestockCodPaidStat`,
+  [the-warehouse-sees-the-cod-it-paid](technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)) sums
+  the courier's charge over the restocks a warehouse accepted this month; with only `restocks_warehouse_idx` it read every
+  restock ever sent there — 21.7 ms → 0.56 ms for a month at 50 000 restocks into one warehouse. A pure index
+  ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)).
 - **Written set-based** — a write locks each ledger's rows in one statement, works the rows out in memory, and stores
   each table with one `UPDATE … FROM unnest(…)` or one multi-row `INSERT`, however many lines
   ([ledger-writes-are-set-based](technical/stock/design_decision.md#ledger-writes-are-set-based)).
@@ -1403,7 +1803,7 @@ erDiagram
         bigint      team_id                        "the selling team that owns the goods"
         bigint      from_warehouse_id              "A - CHECK not to_warehouse_id"
         bigint      to_warehouse_id                "B"
-        text        status                         "created process shipped arrived accepted cancel lost"
+        text        status                         "created process shipped arrived accepted cancel lost - in transit: created to arrived and lost, partial index (00045)"
         text        note
         float8      total                          "sum of the items' totals"
         bigint      shipment_id                    "0 = none"
@@ -1412,7 +1812,7 @@ erDiagram
         float8      shipment_cost                  "the team's expense - CHECK 0 or an account"
         bigint      finance_account_id             "0 when the cost is 0"
         bigint      cost_revision                  "bumped by each edit that moves money - the edit's event id"
-        float8      warehouse_additional_cost      "the courier's charge at B - CHECK 0 or a note"
+        float8      warehouse_additional_cost      "the courier's charge at B - its note optional since 00065"
         text        warehouse_additional_cost_note
         bigint      outbound_transaction_id        FK "the transfer_out"
         bigint      inbound_transaction_id         FK "the transfer_in, NULL until accepted"
@@ -1444,6 +1844,27 @@ erDiagram
         float8      total        "priced from the layers it came off, newest first"
         timestamptz created_at
     }
+    warehouse_transfer_count_corrections {
+        bigserial   id               PK
+        bigint      transfer_id      FK "indexed with id"
+        bigint      transfer_item_id FK
+        bigint      product_id
+        bigint      warehouse_id     "B, the receiver"
+        bigint      team_id          "the owning team"
+        bigint      transaction_id   FK "the adjustment - indexed"
+        bigint      batch_id         FK "B's batch this piece moved in - indexed"
+        bigint      layer_batch_id   FK "the source batch at A it stands for"
+        bigint      placement_id     FK
+        bigint      from_count       "the LINE's count before"
+        bigint      to_count         "and after"
+        bigint      units_out        "THIS piece's - one row per batch moved"
+        double      price_unit
+        double      total
+        text        reason
+        bigint      actor_user_id
+        boolean     is_override
+        timestamptz created_at
+    }
     warehouse_transfer_logs {
         bigserial   id            PK
         bigint      transfer_id   FK
@@ -1456,6 +1877,7 @@ erDiagram
     }
     warehouse_transfers ||--|{ warehouse_transfer_items : "sends"
     warehouse_transfers ||--o{ warehouse_transfer_problem_items : "found wrong at B"
+    warehouse_transfer_items ||--o{ warehouse_transfer_count_corrections : "corrected at B (00043)"
     warehouse_transfers ||--|{ warehouse_transfer_logs : "trail"
     warehouse_transfers }o--|| inventory_transactions : "out-leg"
     warehouse_transfers }o--o| inventory_transactions : "in-leg"
@@ -1463,8 +1885,24 @@ erDiagram
 
 - **Money is `double precision`** like the ledgers', and the contract carries it as `double`, unrounded
   (money-is-double-in-the-api-too).
+- **`warehouse_transfer_count_corrections`** (`00043`) — the transfer's KOREKSI JUMLAH TERIMA at B, as
+  `restock_count_corrections`, but a line may move SEVERAL of B's batches (one per source layer), so one correction of
+  a line is one row per batch it moved: `from_count` / `to_count` are the line's, `units_out` the piece's, and
+  `layer_batch_id` the source batch the piece's batch stands for — so a batch a correction minted for a layer that had
+  none at the accept is found again by the next. `transfer_correction` batch and rack rows.
 - **Indexed for each side's list**, newest first: `(team_id, id DESC)`, `(from_warehouse_id, id DESC)`,
   `(to_warehouse_id, id DESC)`.
+- **The team's transfers in transit have their own index** — `00045` `warehouse_transfers_in_transit_idx ON
+  warehouse_transfers (team_id, to_warehouse_id) WHERE outbound_transaction_id IS NOT NULL AND status IN ('created',
+  'process', 'shipped', 'arrived', 'lost')`, partial: the in-transit figure of `OwnerStockByIds` / `OwnerStockStat`
+  ([the-transfer-is-where-goods-in-transit-are](business/inventory/warehouse_transfer_decision.md#the-transfer-is-where-goods-in-transit-are))
+  reads a team's few open transfers, under the receiving warehouse with the lens; without it every read walked the
+  team's whole transfer history, and the stat's sum scanned the table (4–5 ms → 1–2 ms at 10 000 transfers a team,
+  [rpc.md](services/inventory_service/rpc.md#in-transit)).
+- **The courier's charge needs no note** (`00065`) — `warehouse_transfers_charge_has_note` (`00027`: a charge above 0
+  carried a note) is dropped: what the charge was for is optional
+  ([the-couriers-charge-note-is-optional](business/balance/context_decision.md#the-couriers-charge-note-is-optional)),
+  as on `restocks` and `custom_shipments`, whose note columns never had a CHECK.
 - **`warehouse_transfer_logs.is_override`** (`00034`) — that act's actor was Root or the Administrator with no role in
   the team the call was scoped to
   ([an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service)).
@@ -1590,6 +2028,9 @@ erDiagram
 - **Which door a problem came through** is whether `opname_session_final_transactions` lists its transaction: listed, a
   count's finalize; not listed, a report at the shelf
   ([a-session-lists-its-final-transactions](business/inventory/opname_decision.md#a-session-lists-its-final-transactions)).
+- **A recount's shortfall is a third writer** (backlog #226): `StockAdjust`'s recount writes a count's `lost` rows, one
+  per batch it took, on its own `adjustment` transaction (not listed — a report at the shelf); `transaction_id` is then
+  not a `problem` transaction.
 - **No override flag on the session** ([finalizing-is-the-agreement](business/inventory/opname_decision.md#finalizing-is-the-agreement)):
   a finalize by Root is stamped on every transaction it writes (`inventory_transactions.is_override`).
 - **"Last counted"** on the rack, placement and batch screens is the later of a recount's `adjustment` rack row and the
@@ -1625,6 +2066,8 @@ erDiagram
         bigint      transaction_id                 FK "the found transaction - CHECK set exactly when approved"
         bigint      minted_batch_id                FK "the batch the approval minted, if any"
         bigint      settled_by_counting_session_id FK "CHECK set exactly when settled"
+        bigint      order_id                       "the LOST order whose parcel it is - selling's, no FK (00054)"
+        bigint      order_take_transaction_id      FK "that order's take - prices the mint; CHECK both or neither"
     }
     placements ||--o{ found_requests : "found on"
     inventory_transactions |o--o| found_requests : "approved as"
@@ -1640,6 +2083,12 @@ erDiagram
 - **The request row is the approval's first lock**: two approvals, or an approval and a rejection, queue on it and the
   second finds it no longer waiting.
 - `team_id`, `product_id`, `warehouse_id` and the people are other services' ids — no FK, as everywhere in this service.
+- **A found naming a lost order** (`00054`, 2026-11-18,
+  [a-found-lost-parcel-is-a-found-stock-in](business/order/context_decision.md#a-found-lost-parcel-is-a-found-stock-in)):
+  `order_id` (no FK — selling's) and `order_take_transaction_id` (FK to the order's take, `ON DELETE RESTRICT`) are set
+  together or not at all (`found_requests_order_names_its_take`). `found_requests_order_idx` on `(order_id, product_id)
+  WHERE order_id IS NOT NULL` reads the founds already naming the order — what bounds the next one by what the take
+  drew. The approval locks the take's row, so two approvals of one order's founds queue there.
 
 ### Lost stock, by day (`00037`)
 
@@ -1650,6 +2099,9 @@ The report `metrics/inventory/lost` reads (built 2026-11-05 —
 batch's price to its Jakarta day's row, **in the same transaction** (`inventory_mutations.foldLost`, the transaction's
 last lock). A broken row never does; a transfer or restock lost on the way writes other tables and never reaches it. A
 Found claim never lowers it — rows only grow.
+A Stock Adjust **recount's shortfall** writes the count's own `lost` rows — one per batch taken, on the recount's
+`adjustment` transaction — and folds them the same way (backlog #226,
+[a-recount-shortfall-is-written-off-and-owed](business/inventory/adjustment_decision.md#a-recount-shortfall-is-written-off-and-owed)).
 
 ```mermaid
 erDiagram
@@ -1725,6 +2177,499 @@ erDiagram
 - **No index added**: the claim is read by its primary key, the door rows by `transaction_id` through the one-per-kind
   unique index, whose leading column it is.
 
+### The four inventory metrics' reports (`00042`)
+
+What Restock, Transfer, Returned stock and Ready stock read (built 2026-11-12 —
+[the-inventory-metrics-prototype-is-accepted](business/analytic/rpc_provide_decision.md#the-inventory-metrics-prototype-is-accepted),
+[a-transfer-counts-each-side-on-its-own-day](business/analytic/rpc_provide_decision.md#a-transfer-counts-each-side-on-its-own-day),
+[ready-stock-is-folded-in-the-stock-changes-own-step](business/analytic/rpc_provide_decision.md#ready-stock-is-folded-in-the-stock-changes-own-step)).
+Keyed like Lost stock's: Jakarta day × warehouse × owning team × product × supplier. Both are written **in the stock
+change's own transaction, as its last statements** (`inventory_ledgers.StockTransaction`): every `batch_logs` row the
+ledger writes is noted on the transaction's report and summed per key, then one upsert per table, keys sorted, door
+rows first. A ledger write outside a stock transaction is refused, so no writer can skip it.
+
+```mermaid
+erDiagram
+    inventory_stock_daily_changes {
+        date        day          PK "the Jakarta day of the stock transaction - its log rows carry the same instant"
+        bigint      warehouse_id PK "where the batch sits"
+        bigint      team_id      PK "the batch's owner - the Seller group"
+        bigint      product_id   PK
+        bigint      supplier_id  PK "the batch's own, 0 when none"
+        text        change_type  PK "batch_logs' own CHECK list"
+        bigint      change_count "signed - out is negative"
+        double      change_value "signed, the exact sum of the log rows"
+        timestamptz last_updated
+    }
+    inventory_door_daily_reports {
+        date        day           PK "the accept's Jakarta day"
+        bigint      warehouse_id  PK "the receiving or the return warehouse"
+        bigint      team_id       PK "the restocking team, or the ordering team of a return"
+        bigint      product_id    PK "a borrowed return line under its mapped own product"
+        bigint      supplier_id   PK "the restock line's, or the return layer's batch's"
+        text        source        PK "restock return - CHECK"
+        bigint      broken_count  "CHECK 0 or more"
+        bigint      missing_count "signed since 00043 - a received-count correction's own day"
+        timestamptz last_updated
+    }
+    batch_logs }o--|| inventory_stock_daily_changes : "every row sums into"
+    restock_problem_items }o--|| inventory_door_daily_reports : "a restock's door"
+    order_return_problem_items }o--|| inventory_door_daily_reports : "a return's door"
+```
+
+- **`inventory_stock_daily_changes`** — Σ `change_count` / `change_value` = Σ `batch_logs` per key, day and type, by
+  construction (asserted after every writer: `ledgerMatchesReport`). Restock reads `restock` and `restock_correction`,
+  Transfer `transfer_out` (negated — a cancel's reversal nets on its own day), `transfer_in` and `transfer_correction`
+  (a received-count correction on ITS day, signed — `00043`), Returned stock `return`, Ready stock every type:
+  a past day's position is **today's batches − the changes after it**. The supplier list's Terjual band (2026-11-15,
+  `SupplierIDsByFigure`) reads its `order` rows per `supplier_id` — the ledger's Terjual to the unit. The migration replays the ledger's changes so far
+  into it (exact — the same sums), so a past day reads right; door rows count from the build, as Lost stock's.
+- **Primary keys**, no surrogate id: the fold's `ON CONFLICT DO UPDATE` target, one index fewer on every stock write. Two
+  writers into one row queue on it and both add.
+- **The readers**: `(warehouse_id, day, change_type)` and `(team_id, day, change_type)` — one
+  `warehouse_id = T OR team_id = T` condition, a BitmapOr of the two; the type rides last so a movement's read is judged
+  in the index. The door table has `(warehouse_id, day)` and `(team_id, day)`.
+- **In transit** has no table: it is read live from `warehouse_transfers` and the out-leg's `batch_logs` rows (created
+  on or before the edge, accepted or cancelled after it).
+- Logical links only (no FK): the reports are derived.
+
+### Restock tags (`00055`)
+
+Built 2026-11-18, backlog #87 —
+[a-restock-tag-is-system-or-custom](business/inventory/restock_decision.md#a-restock-tag-is-system-or-custom),
+[custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](business/inventory/restock_decision.md#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps),
+[a-restock-problem-is-a-system-tag](business/inventory/restock_decision.md#a-restock-problem-is-a-system-tag),
+[the-restock-tags-prototype-is-accepted](technical/frontend/restock_decision.md#the-restock-tags-prototype-is-accepted).
+
+```mermaid
+erDiagram
+    tags ||--o{ restock_tags : "tag_id, ON DELETE CASCADE"
+    restocks ||--o{ restock_tags : "restock_id, ON DELETE CASCADE"
+
+    tags {
+        bigserial   id                     PK
+        text        name                   "ONE app-wide list: unique on lower(name); kept trimmed, inner spaces folded (CHECK), at most 60"
+        text        type                   "system / custom - CHECK"
+        text        app_task               "the app's task owning a SYSTEM tag; '' otherwise - unique where set, only on system (CHECK)"
+        bigint      created_by_user_id     "0 = the migration / the app"
+        boolean     created_by_is_override
+        timestamptz created_at
+        timestamptz updated_at             "a rename"
+    }
+    restock_tags {
+        bigint      restock_id           PK "FK restocks"
+        bigint      tag_id               PK "FK tags - also restock_tags_tag_idx (tag_id, restock_id)"
+        bigint      added_by_user_id     "who put it on; 0 = the app (Terima's problem tags)"
+        boolean     added_by_is_override "Root or the Administrator from outside"
+        timestamptz added_at
+    }
+```
+
+- **One tag list for the app**, not one per team: a custom tag made by any team is every team's, and a restock's tags are
+  the restock's — both sides see, filter and tag them. `tags_name_key ON tags (lower(name))` is what makes a name one tag:
+  a create is `INSERT … ON CONFLICT ((lower(name))) DO NOTHING` and then reads the holder, so two people making the same
+  new name at once get one tag (`restock_tags_race_test.go`); a rename onto another tag's name fails on it
+  (AlreadyExists). The name's shape — trimmed, inner white space folded — is a CHECK, so "  lebaran   2026" can only be
+  stored as "lebaran 2026".
+- **The app's problem tags** are seeded by `00055`: *Barang kurang* (`app_task` `restock.problem.missing`) and *Barang
+  rusak* (`restock.problem.broken`), found by their task through `tags_app_task_key`, never by name. Locked for everyone
+  (the handlers refuse a hand on them); `RestockRequestAccept` writes their `restock_tags` rows in its own transaction.
+  `00055`'s data step gave them to the restocks already accepted with a problem row (count > 0), as of the accept (0 rows
+  on the test database).
+- **`restock_tags`** — the pair is the key, so a tag is on a restock once and a second put-on is no change (`ON CONFLICT
+  DO NOTHING`). Its PK leads with `restock_id` (a page's tags in one read, `withRestockTags`; the list's
+  `EXISTS (… WHERE rt.restock_id = restocks.id AND rt.tag_id IN (…))` filter, ANY of — never a duplicated row);
+  `restock_tags_tag_idx (tag_id, restock_id)` serves a rare tag's filter, the admins' per-tag count and the delete's
+  take-off (EXPLAIN in `restock_tags_perf_test.go`: at 50 000 restocks a rare tag's list 7.7 → 3.7 ms, the take-off
+  1.69 → 0.11 ms; a pure index — a-pure-index-is-added-without-asking).
+- **Delete** locks the tag `FOR UPDATE` and removes it; the cascade takes it off every restock. A put-on holds the tag
+  `FOR KEY SHARE` first, so a delete waits for it and takes that row off too — never a row left on a deleted tag.
+- No trail rows: putting a tag on or taking it off is not an edit of the restock (its row says who and when).
+
+### A restock's notes, a timeline (`00068`)
+
+Built 2026-12-01, backlog #209 (P1, additive) —
+[a-restocks-notes-are-a-timeline-added-to-never-edited](business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited).
+
+```mermaid
+erDiagram
+    restocks ||--o{ restock_notes : "restock_id, ON DELETE CASCADE"
+
+    restock_notes {
+        bigserial   id                 PK "the order the notes were added in - the timeline reads id DESC"
+        bigint      restock_id         "FK restocks - restock_notes_restock_idx (restock_id, id DESC)"
+        text        side               "selling / warehouse - CHECK: the raising team or the receiving warehouse"
+        text        note               "never empty, at most 1000 characters - CHECK"
+        bigint      created_by_user_id "opaque user_service id, no FK - 0 = not recorded (before 00050)"
+        boolean     is_override        "Root or the Administrator from outside"
+        timestamptz created_at
+    }
+```
+
+- **Added once, never edited or removed** — by anyone, Root included. A restock has any number; both teams read both
+  sides' notes newest first (`RestockRequestNoteList`, one count + one page on `restock_notes_restock_idx`). Adding one
+  (`RestockRequestNoteAdd`) writes no `restock_logs` row: the timeline is its own history, writer and time included.
+- **P1 was ADDITIVE** (#209): the old `restocks` note columns stayed and every write of them also added a row here, so
+  the table holds every note written since `00068`. Since `00069` (#218) it is a restock's ONLY notes: the raise's note
+  (trimmed, a blank one adds none) is the first row, `RestockRequestNoteAdd` adds the rest; no edit adds one.
+- **`00068`'s data step** moved the notes already written: each non-empty `note` → a *selling* row and each non-empty
+  `warehouse_note` → a *warehouse* row, with the stored writer, override mark and `COALESCE(<note>_at,
+  restocks.created_at)` — a note from before `00050` keeps writer 0 and the restock's raise time; nothing is invented.
+  Inserted oldest first (then selling before warehouse), so id order is time order. Down: `DROP TABLE` (run after
+  `00069`'s Down, the old columns hold each side's latest note again).
+- `restock_notes_restock_idx` is the decision's own index: at 2 000 restocks × 20 notes the timeline's count and page
+  read ~0.2 ms each on it vs a 4–6 ms scan without it; the add's INSERT stays inside the noise
+  (`restock_request_note_list_perf_test.go`).
+
+### A restock's old notes dropped (`00069`)
+
+Built 2026-12-02, backlog #218 (P3) —
+[a-restocks-notes-are-a-timeline-added-to-never-edited](business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited).
+
+- **Up** drops the 8 `restocks` note columns — `note`, `note_by_user_id`, `note_by_is_override`, `note_at`,
+  `warehouse_note`, `warehouse_note_by_user_id`, `warehouse_note_by_is_override`, `warehouse_note_at` — with their two
+  CHECKs (`restocks_note_by_user_id_check`, `restocks_warehouse_note_by_user_id_check`); no index named them. Nothing is
+  copied: `00068` moved every note already written into `restock_notes`, and every later write of the old notes was also
+  added there (#209's dual write).
+- **Down** re-adds them as `00006`, `00050` and `00053` defined them and fills each side from its LATEST timeline note
+  (the highest `id` — the order they were added in): the words, the writer, the override mark and the time; a side with
+  no note reads `''` / `0` / `false` / `NULL`. Pinned by `TestRestockNotesMigration_DownPutsEachSidesLatestNoteBack`
+  (the statements cut from the file and run in the test's transaction).
+
+### A resi another team holds, found in one probe (`00070`)
+
+Built 2026-12-09, backlog #344 — the 🔄 2026-12-09 (owner B, *warn but allow*) of
+[a-reference-in-use-stops-the-restock-form](technical/frontend/restock_decision.md#a-reference-in-use-stops-the-restock-form).
+
+- **Up** `CREATE INDEX restocks_receipt_any_team_idx ON restocks (lower(btrim(receipt))) WHERE status <> 'cancelled'
+  AND btrim(receipt) <> ''` — 00048's expression and predicate word for word, without `team_id`, and NOT unique: two
+  teams may hold one resi (the per-team rule stays 00048's). `RestockReceiptHeldByOtherTeam` asks *every team but this
+  one*, which 00048's index (leading with `team_id`) could only answer by walking it whole; this one answers in one
+  probe (200 000 restocks: 0.03–0.07 ms with it, a Seq Scan of 9–235 ms without —
+  [rpc.md](services/inventory_service/rpc.md#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09)). It indexes
+  only columns 00048 already does, so no HOT update stops being HOT; the writers timed with and without it are within
+  noise.
+- **Down** drops the index.
+
+### Restock before the accept, on the door report (`00056`)
+
+Built 2026-11-19, backlog #85 —
+[the-restock-before-the-accept-prototype-is-accepted](business/analytic/rpc_provide_decision.md#the-restock-before-the-accept-prototype-is-accepted),
+[a-cancelled-restock-takes-its-ordered-back-on-its-day](business/analytic/rpc_provide_decision.md#a-cancelled-restock-takes-its-ordered-back-on-its-day),
+[a-lost-box-that-turns-up-takes-its-lost-back-on-its-day](business/analytic/rpc_provide_decision.md#a-lost-box-that-turns-up-takes-its-lost-back-on-its-day).
+Analytic's Restock reads a restock's facts that are not stock — what is ORDERED, what is LOST ON THE WAY, the courier's
+COD — from the door report `00042` already keeps for the accept, keyed the same (day × warehouse × owning team × product
+× supplier × `source`): no second report, no second fold. `00056` adds five columns, all 0 on the rows already there.
+
+```mermaid
+erDiagram
+    inventory_door_daily_reports {
+        date        day           PK "the restock write's Jakarta day - its stock transaction's clock"
+        bigint      warehouse_id  PK "where the restock goes - an edit moving it writes the old and the new"
+        bigint      team_id       PK "the restocking team"
+        bigint      product_id    PK
+        bigint      supplier_id   PK "the restock line's, 0 when none"
+        text        source        PK "restock return - the five columns below are 0 on a return row - CHECK"
+        bigint      broken_count  "the accept's door"
+        bigint      missing_count "the accept's door, signed since 00043"
+        bigint      ordered_count "signed - create plus, each edit its difference, a cancel minus"
+        double      ordered_value "signed - the lines' share of the restock's total, goods and shipping"
+        bigint      lost_count    "signed - mark lost plus, a lost box signed for as arrived minus"
+        double      lost_value    "signed - as ordered"
+        double      cod_amount    "the accept's courier charge, Terima's final figure - CHECK 0 or more"
+        timestamptz last_updated
+    }
+    restocks ||--o{ inventory_door_daily_reports : "create, edit, cancel, lost, sign, accept add to"
+```
+
+- **Who writes**: `RestockRequestCreate` (+ ordered), `RestockRequestUpdate` (− ordered as stored, + as written — they
+  net per key, so an unchanged line adds nothing and a warehouse change moves the line from the old warehouse's row to
+  the new one's, both on the edit day), `RestockRequestCancel` (− ordered), `RestockRequestMarkLost` (+ lost),
+  `RestockRequestArrive` from lost (− lost), `RestockRequestAccept` (+ COD, beside broken / missing). Each now runs in
+  `inventory_ledgers.StockTransaction` and notes its facts (`NoteRestockFacts`), written as the transaction's last
+  statement — one upsert, keys sorted; a key that nets to nothing is not written.
+- **A line's value** is its share of the restock's total: its goods plus the shipping over the units ORDERED
+  (`total + shipment_cost × count / Σ count`), the landed price's spread; the COD spreads the same way, so the lines of
+  one restock add up to its total and every Restock row's sum is the headline. Never the courier's charge in the total
+  (`the-couriers-charge-stays-out-of-total`). Exact doubles.
+- **No history replayed**: like the door rows of `00042` and Lost stock (`lost-stock-is-not-backfilled`), the five count
+  from the build — a restock raised before it and edited, cancelled, lost or accepted after shows only that later step.
+- **No index added**: Restock reads its door rows through the same `(warehouse_id, day)` / `(team_id, day)` indexes
+  (perf: [MetricData.md](../audits/services/inventory_service/performances/MetricData.md)).
+
+### Custom shipments (`00057`, `00058`, `00059`)
+
+Built 2026-11-19, backlog #88 P1 (the tables), P2 (the lists' indexes, `00058`) and P6 (the goods-missing note, `00059`) —
+[a-custom-shipment-is-a-parcel-that-is-not-an-order](business/custom_shipments/context_decision.md#a-custom-shipment-is-a-parcel-that-is-not-an-order),
+[the-selling-team-asks-the-warehouse-ships](business/custom_shipments/context_decision.md#the-selling-team-asks-the-warehouse-ships),
+[the-courier-is-paid-by-the-team-or-by-the-warehouse](business/custom_shipments/context_decision.md#the-courier-is-paid-by-the-team-or-by-the-warehouse),
+[the-custom-shipments-prototype-is-accepted](business/custom_shipments/context_decision.md#the-custom-shipments-prototype-is-accepted).
+A parcel the warehouse sends that is not a marketplace order: a **sample** of the owning team's units, or a **reship** of
+a received restock's broken units back to its supplier. Three new tables; no existing table altered.
+
+```mermaid
+erDiagram
+    custom_shipments ||--o{ custom_shipment_items : "custom_shipment_id"
+    custom_shipments ||--o{ custom_shipment_logs : "custom_shipment_id"
+    custom_shipment_logs ||--o{ custom_shipment_missing_lines : "a goods-missing row's lines - custom_shipment_log_id"
+    custom_shipment_items ||--o{ custom_shipment_missing_lines : "custom_shipment_item_id"
+    inventory_transactions |o--o| custom_shipments : "a sample's take - transaction_id"
+    restock_items |o--o{ custom_shipment_items : "a reship's line - restock_item_id"
+
+    custom_shipments {
+        bigserial   id                     PK
+        bigint      team_id                "the owning selling team - custom_shipments_team_idx (team_id, id DESC), custom_shipments_team_status_idx (team_id, status, id DESC)"
+        bigint      warehouse_id           "ships from, a reship's is its restock's - custom_shipments_warehouse_idx (warehouse_id, id DESC), custom_shipments_warehouse_status_idx (warehouse_id, status, id DESC)"
+        text        kind                   "sample / restock_reship - CHECK"
+        text        status                 "requested / picked / handed_over / cancelled - CHECK"
+        bigint      restock_id             "a reship's restock, 0 on a sample - CHECK by kind"
+        bigint      supplier_id            "a reship's lines' supplier, 0 = none, 0 on a sample"
+        text        recipient_name         "free text, required"
+        text        recipient_phone
+        text        recipient_address
+        bigint      shipment_channel_id    "the courier - shipment_service's, no FK"
+        text        payer                  "team / warehouse - CHECK"
+        bigint      finance_account_id     "team payer's account, required - 0 for warehouse (CHECK)"
+        double      shipping_cost          "team - its cost, warehouse - typed at the handover"
+        bigint      cost_revision          "bumped by each money-moving cost edit"
+        text        resi
+        text        note
+        bigint      transaction_id         "FK inventory_transactions - a sample's take, NULL on a reship"
+        double      total                  "a sample's taken value, 0 on a reship"
+        text        idempotency_key        "unique per team - custom_shipments_idempotency_key"
+        bigint      created_by_user_id
+        bigint      picked_by_user_id
+        timestamptz picked_at
+        bigint      handed_over_by_user_id
+        timestamptz handed_over_at
+        bigint      cancelled_by_user_id
+        timestamptz cancelled_at
+        timestamptz updated_at
+        timestamptz created_at
+    }
+    custom_shipment_items {
+        bigserial   id                 PK
+        bigint      custom_shipment_id "FK - unique with product_id"
+        bigint      product_id
+        text        product_code       "snapshot at create - custom_shipment_items_search_trgm_idx, GIN trigram on LOWER(product_code), LOWER(name)"
+        text        name               "snapshot at create"
+        bigint      quantity           "above 0"
+        double      total              "a sample line's taken value, 0 on a reship"
+        bigint      restock_item_id    "FK restock_items - a reship's line, partial index where set"
+        text        broken_note        "the line's Terima note, copied"
+        timestamptz created_at
+    }
+    custom_shipment_logs {
+        bigserial   id                 PK
+        bigint      custom_shipment_id "FK - custom_shipment_logs_shipment_idx (custom_shipment_id, id)"
+        text        from_status        "empty on the create's row - CHECK"
+        text        to_status          "CHECK - a cost edit has from = to"
+        text        kind               "status / cost_edit / goods_missing - 00059, CHECK custom_shipment_logs_kind_shape"
+        bigint      actor_user_id
+        boolean     is_override        "Root or the Administrator from outside"
+        text        description        "a goods-missing row - the warehouse's optional note"
+        timestamptz created_at
+    }
+    custom_shipment_missing_lines {
+        bigserial   id                      PK
+        bigint      custom_shipment_log_id  "FK custom_shipment_logs - unique with item and rack"
+        bigint      custom_shipment_item_id "FK custom_shipment_items - custom_shipment_missing_lines_item_idx"
+        bigint      rack_id                 "the take's rack, 0 - a reship's line, never on a rack"
+        bigint      quantity                "above 0 - at most what the take drew there, a reship at most the line"
+        timestamptz created_at
+    }
+```
+
+- **A sample's stock is NOT here**: its units leave in ITS `sample` transaction at create (`transaction_id`) — the
+  ledgers hold the batches and racks it drew, `StockPickLocations` reads the racks back. `total` and each line's `total`
+  are what the take drew (a-sample-is-a-stock-out-at-batch-value).
+- **A reship moves no ledger**: broken units never entered a batch or a rack. A line is counted against its restock
+  line's broken row; `custom_shipment_items_restock_item_idx (restock_item_id) WHERE restock_item_id IS NOT NULL`
+  serves the create's *units live reships carry* sum, taken under the restock row's lock.
+- **CHECKs carry the shape**: a sample names no restock and no supplier; a reship names its restock and has no take and
+  no value (`custom_shipments_kind_shape`); a team payer names its account, a warehouse payer none
+  (`custom_shipments_payer_account`).
+- **One key per team** (`custom_shipments_idempotency_key`, unique `(team_id, idempotency_key)`): a double tap cannot take
+  a sample's stock twice — the create refuses the used key (AlreadyExists) before any take.
+- **List indexes**: each side's newest first, the transfer's shape (`(team_id, id DESC)`, `(warehouse_id, id DESC)`).
+  `00058` (P2, a-pure-index-is-added-without-asking, measured in `custom_shipment_list_perf_test.go` at 70 000 parcels)
+  adds the status to both keys — `(team_id, status, id DESC)`, `(warehouse_id, status, id DESC)` — so a status tab's
+  count reads only that tab (the warehouse's queue 7.2 → 1.8 ms; without them the count seq-scanned the table), and a
+  pg_trgm GIN index over the lines' `LOWER(product_code)`, `LOWER(name)` for the list's free text (3+ characters
+  144–241 → 19–40 ms; a shorter term has no trigram and keeps the old plan —
+  [audit](../audits/services/inventory_service/performances/CustomShipmentList.md)). `CREATE EXTENSION IF NOT EXISTS
+  pg_trgm` — the database's extension, which selling `00048` may have made first; its Down keeps it.
+- **The goods-missing note (`00059`, P6 —
+  [missing-goods-leave-a-note-on-the-custom-shipment](business/custom_shipments/context_decision.md#missing-goods-leave-a-note-on-the-custom-shipment))**
+  is a trail row of its own kind and nothing else: the parcel stays `requested`, no stock, no status, no money. A cost
+  edit and a note are both from = to, so `custom_shipment_logs.kind` says which — back-filled from the shape (from = to →
+  `cost_edit`, every other row `status`), held by `custom_shipment_logs_kind_shape` (a step moves, a cost edit does not,
+  a note only `requested → requested`). Its lines are `custom_shipment_missing_lines`, one per parcel line and rack
+  (`custom_shipment_missing_lines_once`); codes and names are read from the line and the placement at read time.
+- **A cancelled reship's noted units are gone**
+  ([missing-reship-units-are-not-offered-again](business/custom_shipments/context_decision.md#missing-reship-units-are-not-offered-again)):
+  the create's cap and the reship choices add, per restock line, the most any one note on a CANCELLED reship named of
+  it — `custom_shipment_missing_lines_item_idx (custom_shipment_item_id)`, read under the restock row's lock. The list's
+  open note (the latest goods-missing row of a requested parcel) reads the trail's own key
+  `custom_shipment_logs_shipment_idx`; a partial index on `kind = 'goods_missing'` was measured and gave nothing
+  (543 vs 552 µs a queue page) — not added.
+
+### Restock resolutions and the inbound parcel (`00060`)
+
+Built 2026-11-20, backlog #101 P1 —
+[a-restock-problem-is-settled-by-resolution-rows](business/inventory/restock_decision.md#a-restock-problem-is-settled-by-resolution-rows),
+[a-suppliers-reshipping-comes-in-as-a-custom-shipment](business/custom_shipments/context_decision.md#a-suppliers-reshipping-comes-in-as-a-custom-shipment)
+(each with its 🔄 lines). Two new tables (the owner's, restock.md §*Table Should We Have In Restock* item 4, and the
+link); `restocks`, `custom_shipments`, `custom_shipment_items` and `custom_shipment_logs` altered — every new column
+defaulted or NULL, every widened CHECK still true of the old rows.
+
+```mermaid
+erDiagram
+    restocks ||--o{ restock_resolutions : "restock_id"
+    restock_resolutions ||--o| restock_custom_shipments : "resolution_id - unique"
+    custom_shipments ||--o| restock_custom_shipments : "custom_shipment_id - unique"
+    restocks ||--o{ restock_custom_shipments : "restock_id"
+    inventory_transactions |o--o| restock_custom_shipments : "a reshipping's Terima stock-in"
+
+    restock_resolutions {
+        bigserial   id                     PK
+        bigint      restock_id             "FK restocks - unique with idempotency_key (restock_resolutions_restock_key)"
+        text        resolution_type        "refund / return / reshipping - CHECK"
+        double      refund_amount          "a refund's money above 0, else 0 - CHECK restock_resolutions_refund_shape"
+        bigint      finance_account_id     "a refund's account (financial_account_service, no FK), else 0"
+        text        note
+        text        idempotency_key        "the form's key - a double tap is AlreadyExists"
+        bigint      created_by_user_id
+        boolean     created_by_is_override
+        timestamptz created_at
+    }
+    restock_custom_shipments {
+        bigserial   id                       PK
+        bigint      restock_id               "FK restocks"
+        bigint      resolution_id            "FK restock_resolutions - one per row"
+        bigint      custom_shipment_id       "FK custom_shipments - one per parcel"
+        bigint      inventory_transaction_id "FK inventory_transactions - a reshipping's stock-in at Terima, NULL until then and on a return"
+        timestamptz created_at
+    }
+```
+
+- **`restocks`** + `settled_at` (NULL = not settled), `settled_by_user_id`, `settled_by_is_override` — *Tandai Selesai*;
+  an inbound Terima with short or broken units sets them back to NULL / 0 / false (the reopen).
+- **`custom_shipments`** goes both ways: kind `supplier_reshipping` (the INBOUND parcel), statuses `on_the_way`,
+  `arrived`, `received`, `lost`; + `charge_note`, `arrived_by_user_id` / `arrived_at`, `received_by_user_id` /
+  `received_at`, `lost_by_user_id` / `lost_at`, `lost_reason`. `custom_shipments_kind_shape` now holds each kind's
+  statuses too (outbound kinds the outbound four and a recipient — the old `recipient_name <> ''` moved into it; the
+  inbound kind its restock, no take, payer `warehouse`, the inbound four). The door charge is `shipping_cost` (noted at
+  Tiba, final at Terima).
+- **`custom_shipment_items`** + `price_unit` (the seller's, values the stock-in, moves no money), `received` / `broken`
+  (NULL until Terima — `custom_shipment_items_count_shape`: both or neither, received ≤ quantity, broken ≤ received) and
+  `rack_id` (the good units' rack, 0 when none).
+- **`custom_shipment_logs`**: from / to take the inbound statuses; two more kinds — `resi_edit` (on_the_way, from = to)
+  and `price_edit` (on_the_way or arrived, from = to).
+- **No new list index**: a page's resolution counts are one grouped read on `restock_resolutions_restock_key`
+  (restock_id leads it); the parcels' links one read on the link's unique `custom_shipment_id`.
+
+---
+
+### A supplier's running sold totals (`00066`)
+
+Built 2026-11-28, backlog #116 P1 —
+[a-supplier-keeps-running-sold-totals](business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals). One new
+table, nothing else altered. Written **in the order take's and every rollback's own stock transaction, as its very last
+statements** (`inventory_ledgers.StockTransaction`, after the two report tables above): every `order` batch row the
+ledger writes is noted per order transaction and key, then ONE upsert, keys sorted, and — when a rollback removed a
+key's last order — one re-read of it ([rpc.md](services/inventory_service/rpc.md#a-suppliers-running-sold-totals--the-last-statement-of-every-take-and-rollback-built-2026-11-28-backlog-116-p1)).
+Read since #132 (2026-11-28) by the sold figures (`SupplierGoods`), the Produk tab's sold half (`SupplierStoreProductGoods`)
+and the Terjual band (`SupplierIDsByFigure`) — the first two by the primary key (`supplier_id` first), the band in one
+pass over the table — never the order rows.
+
+```mermaid
+erDiagram
+    inventory_supplier_sold_totals {
+        bigint      supplier_id     PK "the batch's supplier - CHECK above 0, a batch naming none is not counted"
+        bigint      store_id        PK "the batch's supplier_channel_id - 0 = no store"
+        bigint      product_id      PK "the batch's product"
+        bigint      warehouse_id    PK "where the batch sits - a take draws in one warehouse"
+        bigint      sold_units      "units the standing orders took - Terjual"
+        bigint      orders          "standing orders on this key"
+        bigint      orders_store    "the same, counted once per order on the first product of its supplier, store and warehouse"
+        bigint      orders_supplier "the same, counted once per order on the first store and product of its supplier and warehouse"
+        timestamptz last_order_at   "the newest standing order's take time - Pesanan terakhir, NULL when none stands"
+    }
+    batch_logs }o--|| inventory_supplier_sold_totals : "its order rows sum into"
+```
+
+- **The figures are the old reads'**: per ORDER TRANSACTION its `order` rows on the key's batches net below 0 while it
+  stands and to 0 once rolled back; `sold_units` = − Σ those nets, `orders` = the transactions still below 0. A take
+  of two products of one supplier is ONE of its *transaksi*: summing per-key `orders` over a store or the supplier
+  would count it twice, so `orders_store` / `orders_supplier` count it once, on the lowest product of its (supplier,
+  store, warehouse) and the lowest (store, product) of its (supplier, warehouse). A take draws in ONE warehouse, so a
+  store's or a supplier's whole count is these summed over warehouses.
+- **The backfill** (in the migration, once): the same netting over the order rows already in the ledger, the same marks
+  — equal to the writer's rows (`TestSoldTotals_TheBackfillEqualsTheWriter` runs the migration's own statement). A key
+  whose every order was rolled back keeps a row of zeros and no last order, as the writer leaves it.
+- **Primary key only**, no surrogate id and no second index: one index on every take's and rollback's path; the
+  updated columns are in no index, so its updates are HOT (8 371 of 8 382 in the committed probe). No CHECK on the
+  counters: a report row never refuses a cancel.
+- **The last order** only rises on a take (`GREATEST`); a rollback whose take was a key's last order re-reads that key's
+  newest standing order from the ledger, in its own statement after the upsert holds the row
+  (`batches_supplier_product_idx`, then each batch's order rows by `batch_logs_batch_idx`).
+
+### Custom shipment tags (`00067`)
+
+Built 2026-12-01, backlog #192 (the backend; the screens are #193) —
+[custom-shipments-have-their-own-tag-list](business/custom_shipments/context_decision.md#custom-shipments-have-their-own-tag-list),
+on the rules of [orders-have-their-own-tag-list](business/order/context_decision.md#orders-have-their-own-tag-list) and
+[custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](business/inventory/restock_decision.md#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
+The custom shipments' OWN tag list — apart from the restocks' `tags` above, selling's `order_tags` and product's
+`product_tags` — and one parcel's tags. Two new tables; no existing table altered, nothing seeded.
+
+```mermaid
+erDiagram
+    custom_shipment_tags ||--o{ custom_shipment_tag_links : "tag_id, ON DELETE CASCADE"
+    custom_shipments ||--o{ custom_shipment_tag_links : "custom_shipment_id, ON DELETE CASCADE"
+
+    custom_shipment_tags {
+        bigserial   id                     PK
+        text        name                   "ONE list for every team: unique on lower(name); kept trimmed, inner spaces folded (CHECK), at most 60"
+        text        type                   "system / custom - CHECK"
+        text        app_task               "the app's task owning a SYSTEM tag; '' otherwise - unique where set, only on system (CHECK); none yet"
+        bigint      created_by_user_id     "0 = the app"
+        boolean     created_by_is_override
+        timestamptz created_at
+        timestamptz updated_at             "a rename"
+    }
+    custom_shipment_tag_links {
+        bigint      custom_shipment_id   PK "FK custom_shipments"
+        bigint      tag_id               PK "FK custom_shipment_tags - also custom_shipment_tag_links_tag_idx (tag_id, custom_shipment_id)"
+        bigint      added_by_user_id     "who put it on; 0 = the app"
+        boolean     added_by_is_override "Root or the Administrator from outside"
+        timestamptz added_at
+    }
+```
+
+- **One list for every team**, the order tags' shape on another domain: `custom_shipment_tags_name_key ON (lower(name))`
+  makes a name one tag — a create is `INSERT … ON CONFLICT ((lower(name))) DO NOTHING` and then reads the holder, so two
+  people making one new name at once get one tag (`custom_shipment_tags_race_test.go`); a rename onto another tag's name
+  fails on it (AlreadyExists). The name's shape — trimmed, inner white space folded — is a CHECK. A restock, order or
+  product tag's name is free here.
+- **`app_task`** is kept as the restocks' and the products' lists keep it (`custom_shipment_tags_app_task_key`, unique
+  where set, only on a system tag) — but the app puts no tag on a parcel yet (the decision's ⚠ row *app tags*), so the
+  migration seeds nothing and every tag reads `''`. A tag with one would be locked for everyone, admins included.
+- **`custom_shipment_tag_links`** — the pair is the key, so a tag is on a parcel once and a second put-on is no change
+  (`ON CONFLICT DO NOTHING`; two sides putting one tag on at once write one row — race-tested). Its PK leads with
+  `custom_shipment_id`: a page's tags in one read (`withCustomShipmentTags`, 17 rows in 0.04 ms at volume) and the
+  list's `EXISTS (… WHERE cstl.custom_shipment_id = custom_shipments.id AND cstl.tag_id IN (…))` filter, ANY of — never a
+  duplicated row. `custom_shipment_tag_links_tag_idx (tag_id, custom_shipment_id)` (a-pure-index-is-added-without-asking)
+  serves a rare tag's filter from the tag, the admins' per-tag count and the delete's take-off — measured in
+  `custom_shipment_tags_perf_test.go` (60 000 parcels, 51 900 links), dropped and re-made in one process on one seed:
+  a rare tag's count 5.9 → 0.78 ms (the seller) and 4.7 → 0.57 ms (the warehouse), its page 1.3 → 0.28 ms; the
+  delete's take-off of ~1 100 links 11.4 → 3.8 ms; its one writer, a put-on + take-off pair, 5.6 → 5.0 ms (no write cost
+  past the noise).
+- **Delete** locks the tag `FOR UPDATE` and removes it; the cascade takes it off every parcel. A put-on holds the tag
+  `FOR KEY SHARE` first, so a delete waits for it and takes that row off too — never a row left on a deleted tag.
+- No trail rows: putting a tag on or taking it off is not a move of the parcel (its row says who and when).
+
 ---
 
 ## region_service
@@ -1758,11 +2703,15 @@ erDiagram
 - **Indexes:** `parent_code` (the cascading picker's only query), `LOWER(name) text_pattern_ops`
   (case-insensitive **prefix** typeahead — a leading-wildcard "contains" search would need `pg_trgm`),
   and `level` (a scoped search: "find a kecamatan named X").
-- **The 91 599 rows are NOT in the migration.** They are generated from pinned upstream dumps and
-  loaded separately — `go run ./tools/san region build-seed` then `… region load-seed` (idempotent
-  upsert; ~5 s). Postgres runs in Docker and cannot read a host file, so a server-side `COPY … FROM
-  '<path>'` inside the migration would not work; this mirrors how the category taxonomy is seeded
-  from a file. See
+- **The 91 599 rows ARE a migration** — `00003_seed_regions.sql`, generated from the pinned upstream
+  dumps' CSV by `go run ./tools/san region build-seed` and never hand-edited, so every database
+  `migrate up-all` reaches has them ([the-regions-are-seeded-by-a-migration](technical/development/workflow_decision.md#the-regions-are-seeded-by-a-migration)).
+  Batched `INSERT … ON CONFLICT (code) DO UPDATE` that skips an unchanged row (a database
+  `region load-seed` filled first changes nothing); its down deletes exactly those codes, and
+  `00001`'s down still drops the table. **A new edition is a NEW migration**, never an edit of
+  `00003`. The **test databases** migrate the same way and then empty `regions` (the templates load a
+  five-row fixture with `load-seed --replace`, `san_testdb` truncates), so no test sees the whole
+  country. ~6–7 s of a fresh `migrate up-all`. See
   [the seed README](../backend/services/region_service/db_migrations/seed/README.md).
 - **Consumers snapshot, they do not FK.** A saved address (an order's customer address, a warehouse
   address) freezes the codes **+** names **+** kode pos on its own record, so history cannot mutate
@@ -1782,6 +2731,7 @@ erDiagram
     categories ||--o{ products : "category_id, opaque via RPC"
     teams ||--o{ suppliers : "team_id, opaque via RPC"
     suppliers ||--o{ restock_items : "supplier_id, opaque via RPC"
+    documents ||--o| app_versions : "document_id, opaque via the in-process app-file door"
 ```
 
 `user_team_roles.team_id`, `products.team_id`, `documents.team_id`,
@@ -1820,7 +2770,8 @@ erDiagram
         bigserial   id          PK
         bigint      team_id     "the scope, opaque cross-service id; ONE team per row"
         bigint      shop_id     "the shop an ADS expense ran for, opaque - required on ADS, refused on every other kind; 0 = none"
-        int         kind        "ExpenseKind enum number — mapped in the handler, no DB CHECK"
+        int         kind        "ExpenseKind enum number — mapped in the handler, no DB CHECK; the type's GROUP, written from it"
+        int         type        "ExpenseType enum number, no DB CHECK; 0 = recorded before the types, or a STOCK_LOSS (00007)"
         double      amount      "stored exact as written — > 0 on an expense, signed and never 0 on an adjustment. A double since 00005"
         date        occurred_at "the date the cost BELONGS TO, chosen by the person"
         text        note        "what it actually was"
@@ -1828,8 +2779,15 @@ erDiagram
         boolean     is_override "the typist was Root or the Administrator, not a member (00003)"
         bigint      adjusts_expense_id "0 on an expense; on an adjustment, the expense it corrects — never another adjustment"
         bigint      finance_account_id "the account that paid, opaque financial_account id - an adjustment copies its expense's; 0 = before Paid from, or a STOCK_LOSS (00004)"
+        smallint    origin      "ExpenseOrigin - 0 typed on Biaya, 1 the account page's Setor / Tarik Modal; CHECK 0-1 (00008)"
+        bigint      account_log_id "the by-hand capital row an origin-1 expense IS, opaque financial_account_logs id; UNIQUE when set, 0 otherwise (00008)"
         timestamptz created_at
         timestamptz updated_at
+    }
+    expense_event_logs {
+        text        event_id         PK "the claim - a redelivered event records nothing"
+        bigint      occurred_at_unix
+        timestamptz received_at
     }
     expense_metric_daily_reports {
         bigserial   id           PK
@@ -1838,6 +2796,8 @@ erDiagram
         bigint      seller_id    "team_id when the team sells, else 0 - the Seller group"
         bigint      warehouse_id "team_id when the team is a warehouse, else 0 - the Warehouse group"
         int         kind         "a TYPED ExpenseKind only - ADS 1 to OTHER 4, CHECK, never STOCK_LOSS"
+        smallint    flow         "0 spending, 1 money in, 2 capital out (Prive), 3 capital in (Setoran modal) - part of the key, CHECK 0-3 (00007)"
+        int         type         "ExpenseType - one field per type in Analytic, 0 = a row from before the types - part of the key, CHECK >= 0 (00009)"
         bigint      shop_id      "an ads expense's shop, 0 on every other kind"
         bigint      user_id      "who made the entry - the typer, or the corrector"
         double      amount       "the signed exact sum of the rows that count here"
@@ -1848,6 +2808,12 @@ erDiagram
 
 - **`expense_records`** (#161/#167) — money the business spent that **no order caused**: ads budget,
   payroll, rent. `revenue_service` already knows what an order earned; this is everything else.
+  - **`type`** (`00007`, #99 — [expense-types-sit-under-groups](business/financial_account/context_decision.md#expense-types-sit-under-groups))
+    is the type a person picked; `kind` is its group, written from it. Each type's group, direction (out / in), capital
+    flag and shop rule are `expense_v1/expense_types.go`'s fixed table, never a column. The amount stays positive and
+    the type says the direction: money in (Piutang luar diterima, Setoran modal, Uang masuk lain) counts minus in the
+    totals. Old rows keep `type = 0` — no backfill. `expense_metric_daily_reports.flow` keeps spending, money in and the
+    two capital flows on rows of their own, so the metric's group fields stay spending only.
   - **A PERSON TYPES IT**, and every decision here follows from that. A revenue row is written by the
     system from an order and frozen (#153); a cost row is entered by hand about a period, so it can be
     wrong — hence correctable, hence `created_by`. It is corrected by a **new row**, never an edit
@@ -1881,6 +2847,16 @@ erDiagram
     `0` on every row made before the column and on a `STOCK_LOSS` (inventory's internal call, no cash moved) — nothing
     posts for 0. Each new row is published (`ExpenseCreated` / `ExpenseAdjusted`) and financial_account_service posts it
     as `expense`, or `ads_expense` for ADS.
+  - **`origin` and `account_log_id`** (`00008`, #99 P2 — capital's second door,
+    [prive-and-deposit-on-pengeluaran-are-the-accounts-capital](business/financial_account/context_decision.md#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)):
+    a SELLING team's Setor / Tarik Modal made on the account page is a row here too — Setoran modal / Prive, `origin = 1`
+    (the Biaya row's *Dicatat di halaman akun*), written by the capital listener (`expense_v1/capital_from_account.go`)
+    from financial_account's `FinancialAccountCapitalRecorded`, or brought in once by `san expense import-capital`.
+    `account_log_id` names the account's by-hand capital row it IS (no FK across services): a partial UNIQUE index
+    (`WHERE account_log_id > 0`) makes one account row one expense whoever brings it, and the listener inserts
+    `ON CONFLICT DO NOTHING`. CHECK `(origin = 1) = (account_log_id > 0)`. Nothing is published for such a row — the
+    account row is the act's own — while its corrections publish `ExpenseAdjusted` as any typed row's. Every row before
+    reads `origin = 0`.
   - **`amount` is `double precision`** since `00005` (every-ledger-moves-to-double-rounded-when-frozen) — `BIGINT` before.
     `ExpenseCreate` / `ExpenseAdjust` store it EXACT ([the-backend-never-rounds-money](business/order/context_decision.md#the-backend-never-rounds-money)), a stock loss's FIFO fraction included; Create
     refuses one that is not finite and above 0, Adjust a correction of 0 (float dust counts as 0). Sums equal their rows
@@ -1897,7 +2873,8 @@ erDiagram
   - **Written in the expense row's own transaction** (`expense_v1/metric_fold.go`, called by `ExpenseCreate` and
     `ExpenseAdjust`) — never from the events, which a STOCK_LOSS and an expense made before *Paid from* never publish
     ([expense-figures-are-read-from-its-own-records](business/analytic/rpc_provide_decision.md#expense-figures-are-read-from-its-own-records)).
-    One `INSERT … ON CONFLICT (day, team_id, kind, shop_id, user_id) DO UPDATE SET amount = amount + EXCLUDED.amount`.
+    One `INSERT … ON CONFLICT (day, team_id, kind, flow, type, shop_id, user_id) DO UPDATE SET amount = amount +
+    EXCLUDED.amount` (`flow` joined the key in `00007`, `type` in `00009`).
   - **The day.** An expense counts on its own `occurred_at`; a correction — a cancel too — on the Jakarta day it is
     MADE ([an-expense-correction-counts-on-the-day-it-is-made](business/analytic/rpc_provide_decision.md#an-expense-correction-counts-on-the-day-it-is-made)),
     so a past day never changes here, while `expense_records` keeps the correction on the expense's day for the Expenses
@@ -1912,6 +2889,15 @@ erDiagram
     composition root (`cmd/app_development/expense_team_sides.go`).
   - Indexed on the upsert key (which starts with `day`, so root's read of every team over a window uses it) and on
     `(team_id, day)` for a team's own read. No backfill (revamp-has-no-real-orders-yet).
+  - **`type`** (`00009`, backlog #107 — acceptance [analytic/expense_metric.md](acceptances/analytic/expense_metric.md)
+    givens 6–22) — the ExpenseType of the row's expenses, so *Expenses* reads one field per type; part of the key. Every
+    row written before `00009` is type 0: it counts in its group and the total, in no type field. No backfill in the
+    migration — `san report refold --report expense-daily --team <id> --date <day>` rebuilds a team's day from
+    `expense_records` with the fold's own key ([san.md](tools/san.md#report-refold)). Down merges the types back into
+    one row per old key.
+- **`expense_event_logs`** (`00008`) — the capital listener's claims, `san_event.NewDedup`'s shape (one row per event
+  handled, indexed on `received_at` for a retention sweep): a redelivered `FinancialAccountCapitalRecorded` records
+  nothing, and a warehouse team's is claimed and dropped.
 
 ---
 
@@ -1983,7 +2969,7 @@ erDiagram
         bigint      payer_team_id    "who paid — NOT interchangeable with the creditor"
         bigint      creditor_team_id "who was paid, and the ONLY team that may confirm"
         double      amount           "stored exact as recorded, ALWAYS POSITIVE — direction is the two ids"
-        text        status           "recorded, confirmed, rejected or reversed"
+        text        status           "recorded, confirmed, rejected, cancelled or reversed"
         text        note             "the payers hint for the human confirming"
         text        reason           "why it was REJECTED or REVERSED — the status says which"
         bigint      recorded_by      "who claimed it — opaque user id"
@@ -2043,6 +3029,10 @@ erDiagram
     entry shares the other four values with the entry it undoes.
   - `CHECK (team_id <> counterparty_id)` — a team owing itself could only come from a bug upstream,
     and a ledger is the wrong place to discover one quietly.
+  - **`liability_logs_team_created_idx (team_id, created_at)`** (`00015`) — the daily statement's period read
+    (`LiabilityDaily`, `team_id = ? AND created_at` in a Jakarta window, at a day, month or year grain); the pair index
+    cannot narrow by time. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+    a month's read 22.6 → 2.5 ms at 575 000 legs ([audit](../audits/services/liability_service/performances/LiabilityDaily.md)).
 - **The override stamps** (`00013`, beside `liability_terms_logs.override` from `00008`) — each actor column says
   whether that actor was Root or the Administrator inside a team they hold no role in
   ([an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service)).
@@ -2140,6 +3130,10 @@ erDiagram
     touched the ledger. Before `rejected` existed, a creditor facing a payment that never landed could
     only leave it pending forever or confirm-then-reverse — two real movements for money that never
     moved. `balance_context.md` §Payment Flow draws both arms and the lifecycle makes both terminal.
+  - **`cancelled` is the PAYER taking a pending claim back** (`LiabilityPaymentCancel`,
+    [a-pending-payment-is-cancelled-by-its-selling-team](business/balance/context_decision.md#a-pending-payment-is-cancelled-by-its-selling-team)):
+    only from `recorded`, and like `rejected` it posts **nothing** and leaves `reason`, `confirmed_by` and
+    `confirmed_at` empty. No migration — `status` has no CHECK.
   - **One `reason` column serves both**, because the `status` already says which act filled it. Two
     columns would leave one permanently NULL on every row. It was `reversal_reason` while only one act
     could write it (migration `00007`).
@@ -2185,7 +3179,7 @@ platform never itemises. So the balance **never reaches zero, and that is correc
 
 **Every rupiah here is `double precision` since `00010`** (2026-11-06,
 [every-ledger-moves-to-double-rounded-when-frozen](business/order/context_decision.md#every-ledger-moves-to-double-rounded-when-frozen)) —
-the log's `change`/`balance`, both accounts, both daily reports' sixteen figures and both state reports' `close_balance`;
+the log's `change` and its two running balances (`order_balance`, `shop_balance` — `00014`), both accounts, both daily reports' sixteen figures and both state reports' `close_balance`;
 never `numeric`. `SettlementPost` stores `change` **exact** as it posts ([the-backend-never-rounds-money](business/order/context_decision.md#the-backend-never-rounds-money), 2026-11-06 — it rounded to
 whole rupiah before), so every column below is a sum of exact doubles and the reports equal the log within the tolerance.
 Comparisons in code go through `san_money.Equal` / `IsZero`, never `==`; an unrecorded sale is `abs(initial_total) <
@@ -2204,7 +3198,8 @@ erDiagram
     text source_type "importer, manual or order"
     text settlement_type "one of thirteen"
     double change "signed. POSITIVE IS MONEY TOWARD US. Exact as posted, never rounded (00010)"
-    double balance "running, after this row"
+    double order_balance "the ORDER's running position after this row - the gap in the profit. NULL on a shop row (00014, was balance)"
+    double shop_balance "the SHOP's running total after this row over every row of the shop but the estimate - initial_total and its cancel carry it unchanged (00014)"
     text unique_id "caller-generated. UNIQUE across the whole log"
     date occurred_on "the Jakarta day the money belongs to"
     date posted_on "the Jakarta day we learned it — CURRENT_DATE on a session pinned to Asia/Jakarta (00009)"
@@ -2225,11 +3220,22 @@ erDiagram
   }
 
   shop_settlements {
-    bigint shop_id PK "the row a shop-addressed writer LOCKS"
+    bigint shop_id PK "the row EVERY writer of the shop LOCKS - after the order's row (00014)"
     bigint team_id
-    double last_balance "the shop DIRECT movements only — not its whole position"
+    double last_balance "the shop balance now - every row of the shop but the estimate (00014); not its position"
     timestamptz created_at
     timestamptz updated_at
+  }
+
+  order_settlement_shop_moves {
+    bigint change_id PK "selling's order_shop_changes id - opaque, no FK - THE CLAIM (00012)"
+    bigint order_id
+    bigint team_id
+    bigint from_shop_id "the shop the ACCOUNT was on"
+    bigint to_shop_id "the shop it is on now - equal when nothing moved"
+    bigint order_from_shop_id "the shop the ORDER left, as selling made the fix - 0 unknown (00013)"
+    bigint order_to_shop_id "the shop the ORDER was filed under - 0 unknown (00013)"
+    timestamptz created_at
   }
 
   order_settlements ||--|{ settlement_logs : projects
@@ -2252,11 +3258,20 @@ account keyed by order.
 
 ⚠ **BOTH ACCOUNTS EXIST TO BE LOCKED**, not merely read. Each is a read-modify-write on a running
 balance, so without a row to take `FOR UPDATE` two concurrent posts read the same previous value and
-the second erases the first. Proven absent for both grains in `post_entry_race_test.go`.
+the second erases the first. Proven absent for both grains in `post_entry_race_test.go`. Since `00014` **every** row
+moves its shop's balance, so every post locks the shop's row — an order row AFTER its order's row, an order's shop move
+both shops' rows in shop-id order: one lock order everywhere, so two writers never deadlock.
 
-⛔ **`shop_settlements.last_balance` IS NOT THE SHOP'S POSITION.** It sums the shop's DIRECT rows only.
-The order-addressed rows carry the same `shop_id` and fold into the same daily report, so
-`shop_settlement_daily_reports.close_balance` is a different and larger number. Two figures, one word.
+⛔ **`shop_settlements.last_balance` IS NOT THE SHOP'S POSITION.** Since `00014`
+([the-log-keeps-an-order-balance-and-a-shop-balance](business/settlement/context_decision.md#the-log-keeps-an-order-balance-and-a-shop-balance))
+it is the **shop balance** — Σ `change` over every row of the shop, order rows and shop entries alike, **leaving out the
+estimate** (`initial_total`, `initial_total_cancel`): the flow of money in the shop. The report's
+`shop_settlement_daily_reports.close_balance` (*Position to date*) folds the estimate too, so it is a different number.
+Each row keeps both running figures: `order_balance` (the order's, NULL on a shop row) and `shop_balance` (the shop's).
+
+`00014` renamed `balance` to `order_balance` (NULL on a shop row), added `shop_balance` and recomputed it for every
+existing row (running per shop, by id), and set every shop's account to its last row's value — a shop with only order
+rows got an account too.
 
 ### The sign convention, and the one place it flips
 
@@ -2269,8 +3284,9 @@ The order-addressed rows carry the same `shop_id` and fold into the same daily r
 Both state figures are recomputable from the log alone, which is what makes the ledger auditable:
 
 ```
-last_balance  =  SUM(change) over every row
-initial_total = −SUM(change) over { initial_total, initial_total_cancel }
+order  last_balance  =  SUM(change) over the order's rows
+order  initial_total = −SUM(change) over { initial_total, initial_total_cancel }
+shop   last_balance  =  SUM(change) over the shop's rows but { initial_total, initial_total_cancel }
 ```
 
 The second line is why a **cancel needs no special case**: its `change` is the exact opposite of the
@@ -2409,6 +3425,23 @@ erDiagram
 - **`order_settlements` is not stamped.** Its `created_by_user_id` is the ORDER's creator copied from selling, not who
   acted here — that act's stamp is selling's `orders.is_override`.
 
+### An order's account moves with its shop (`00012`)
+
+- **`order_settlement_shop_moves`** — one row per `OrderShopChanged` settlement applied
+  ([an-orders-shop-is-fixed-and-counted-on-the-day](business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day)).
+  The key is the CLAIM: a redelivery inserts nothing and moves nothing, and a fix whose id is below one already applied
+  for the order moves nothing either. Indexed `(order_id, change_id)` — the *later fix applied?* read under the account's
+  lock.
+- **`order_settlements.shop_id` is no longer frozen by the first post**: `MoveOrderShop` moves it to the order's new
+  shop. `settlement_logs.shop_id` stays frozen per row — the move is a pair of rows per settlement type (out of the old
+  shop, into the new), never an UPDATE of a row.
+- **The order's own move on every claim (`00013`, #222)** — `order_from_shop_id` / `order_to_shop_id`, the event's
+  `from_shop_id` / `to_shop_id` as selling made the fix, kept whatever the account did (a fix before the account
+  existed, an older fix overtaken). The order event that OPENS the account opens it under the latest claim's
+  `order_to_shop_id` (by `change_id`); an order event naming a shop the account is not on lands on it when that shop is
+  any claim's `order_from_shop_id`. Both reads go by `(order_id, change_id)`. Existing claims were filled from the
+  account's from / to; one written before its account existed holds 0 / 0 (unknown).
+
 ### Two things the schema deliberately does NOT hold
 
 - **A non-null `order_id`.** It WAS `NOT NULL` until
@@ -2442,7 +3475,8 @@ erDiagram
     bigint team_id "the scope — opaque, no FK"
     bigint shop_id "the shop picked — opaque selling_service id"
     text platform "shopee or tiktok — the shop's marketplace picks it"
-    text document_id "document_service's stored bytes — opaque, no FK"
+    text kind "file or extension — an extension sync stores no document - 00006"
+    text document_id "document_service's stored bytes — opaque, no FK. Empty for an extension sync"
     text content_sha256 "the stored file's name. NOT unique — the same file twice is two rows"
     date period_from "the statement's own range, NULL until read"
     date period_to
@@ -2465,17 +3499,18 @@ erDiagram
     bigserial id PK
     bigint uploaded_file_id FK "uploaded_files"
     int line_no "the order read — the stream's step"
-    text sheet "Rincian Transaksi, Order details or Withdrawal records"
-    text unique_id "the ledger key — platform, sheet and the reader's hash"
+    text sheet "Rincian Transaksi, Order details, Withdrawal records - or Saldo Saya / Transaksi for a synced Shopee / TikTok row"
+    text unique_id "the ledger key — platform, sheet and the reader's hash, or shopee:wallet:<transaction_id> / tiktok:statement:<statement_detail_id>"
     text order_ref "as the file wrote it"
     text platform_type
     text description
     text settlement_type "settlement's text — empty when unmapped"
     double change "the reader's figure as a double (00004), never rounded - a real fraction is held, stored 0"
     date occurred_on
+    timestamptz occurred_at "the moment itself - the two sources' date line compares it - 00006, older lines carry 23:59:59 WIB of their day"
     bigint order_id "0 means the shop"
     text outcome "posted, existing, held or skipped"
-    text reason "no_order, unmapped_type, fractional_amount, refused, repeats_order_details, failed_withdrawal, several_orders"
+    text reason "no_order, unmapped_type, fractional_amount, refused, repeats_order_details, failed_withdrawal, several_orders, before_file_line, other_shop, synced_by_extension"
     text detail "a refusal's message, a fraction as written, a withdrawal's status"
     bigint settlement_log_id "the ledger row it posted or found — 0 when held or skipped"
     text found_order_ids "several_orders - the live orders the ref found, comma-joined ascending, else empty - 00003"
@@ -2491,6 +3526,8 @@ erDiagram
 | **no FK across services** | `team_id`, `shop_id`, `order_id`, `document_id`, `settlement_log_id` are other services' ids, kept as given |
 | **`found_order_ids` is a record, not a key** (`00003`) | a ref on two or more live orders posts to the shop and names them ([two-live-orders-on-a-ref-post-to-the-shop](business/settlement/settlement_importer_decision.md#two-live-orders-on-a-ref-post-to-the-shop)). TEXT, comma-joined ascending, `''` otherwise — selling's ids, never joined or filtered on; the file page filters by `reason` |
 | **no override stamp yet** | the import RPCs are server STREAMS, whose ctx carries no scope or role, so [an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service) has nothing to read here. The rows it posts are stamped by `SettlementPost` (`settlement_logs.is_override`) |
+| **an extension sync is kept like an upload** (`00006`) | each `ShopeeWalletSync` call is an `uploaded_files` row of `kind = 'extension'` — no stored document, so `document_id` and `content_sha256` are `''` (the empty value the file page already reads as "no original"); its lines carry `sheet = 'Saldo Saya'` and the key `shopee:wallet:<transaction_id>` ([the-extension-syncs-shopee-wallet-transactions](business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions)). `kind` is CHECKed to `file` / `extension`, default `file`. A `TiktokStatementSync` call is the same, `platform = 'tiktok'`, its lines on `sheet = 'Transaksi'` under `tiktok:statement:<statement_detail_id>` — an order's commission beside it under the key plus `:affiliate_fee` ([the-extension-syncs-tiktok-statement-transactions](business/settlement/settlement_importer_decision.md#the-extension-syncs-tiktok-statement-transactions), no column changed) |
+| **the two sources' date line** (`00006`) | `occurred_at` is a line's moment. The shop's FILE line = the newest `occurred_at` of its Shopee `file` lines that posted or were already there — a synced transaction at or before it is refused; the SYNC line = the earliest of its `extension` lines that posted or were already there — a Shopee file row at or after it is skipped (`synced_by_extension`). A line written before `00006` was backfilled to 23:59:59 WIB of its `occurred_on`, the latest it can have been, so a file line is never drawn earlier than the truth. **TikTok's line is drawn the same way BY JAKARTA DAY** (its file gives a date only — `occurred_at` is midnight in the file's stated UTC+7): the file line reads only the `Order details` lines, a synced row on or before its day is refused, and a TikTok file's `Order details` rows on or after the sync line's day are skipped — its `Withdrawal records` never |
 
 | index | answers |
 | --- | --- |
@@ -2499,6 +3536,10 @@ erDiagram
 | `uploaded_files_team_shop_created_idx` (team_id, shop_id, created_at DESC, id DESC) | the same, one shop's |
 | `uploaded_file_lines_file_outcome_idx` (uploaded_file_id, outcome, line_no) | one file's page — its lines by outcome, in the file's order |
 | `uploaded_file_lines_settlement_log_idx` (settlement_log_id, id) **WHERE settlement_log_id <> 0** | the statement a ledger row came from (`00005`) — `StatementLinesBySettlementLogIds`, asked in-process by settlement's Shop Entries, one page of ids at a time |
+| `uploaded_file_lines_file_at_idx` (uploaded_file_id, occurred_at) **WHERE outcome IN ('posted', 'existing') AND occurred_at IS NOT NULL** (`00006`) | the date line's two reads — one probe per upload of the shop (a LATERAL `ORDER BY occurred_at LIMIT 1`); measured 31–36 → 5.6–9.1 ms (file line) and 11.0 → 6.0 ms (sync line), no cost on a line's insert ([audit](../audits/services/settlement_importer_service/performances/ShopeeWalletSync.md)) |
+| `uploaded_file_lines_wallet_key_idx` (unique_id) **WHERE sheet = 'Saldo Saya'** (`00006`) | `ShopeeWalletSyncState`'s "synced already" — the rows on screen by key, among synced lines only; 61.5 → 1.1–2.4 ms for 200 keys |
+| `uploaded_file_lines_tiktok_statement_key_idx` (unique_id) **WHERE sheet = 'Transaksi'** (`00008`) | `TiktokStatementSyncState`'s "synced already" — the TikTok rows on screen by key, among the TikTok sync's lines only; the key read 45.5 → 0.6 ms for 200 keys (Parallel Seq Scan → index scan), the whole state call 71.9 → 7.2 ms at 2,006 sync calls; every writer of the table (both imports, both syncs) within noise — a TikTok sync line's insert 651 → 679 µs |
+| `uploaded_file_lines_shop_ref_idx` (uploaded_file_id) INCLUDE (order_ref, settlement_log_id) **WHERE outcome = 'posted' AND reason IN ('no_order', 'several_orders')** (`00007`) | Entri Toko's search over a line's order ref ([shop-entries-search-the-reference](technical/frontend/settlement_report_decision.md#shop-entries-search-the-reference)) — `SettlementLogIdsByOrderRef`, only the lines that posted their row to the shop for their ref (~9%); 640–700 → 52–71 ms for a ref at a year of a big team's lines; the import and the sync (lines are written once, never updated) within noise |
 
 ---
 
@@ -2519,13 +3560,12 @@ as it posts ([the-backend-never-rounds-money](business/order/context_decision.md
 erDiagram
   financial_accounts ||--o{ financial_account_logs : "every move of its balance"
   financial_accounts ||--o{ shop_accounts : "the shops that withdraw into it"
-  financial_accounts ||--o| operational_accounts : "marked: it pays for operations"
   financial_accounts ||--o{ financial_account_daily_reports : "one row per day it moved"
   financial_accounts {
     bigserial id PK
     bigint team_id "the scope — opaque, no FK"
     text type "wallet, bank_account, cash or unknown"
-    text provider "cash, bca, bni, jago, shopeepay or unknown"
+    text provider "cash, bca, bni, jago, shopeepay, other_bank, other_wallet or unknown"
     text status "active or archived — archived only at zero"
     text account_number "a bank number or a wallet phone — empty for cash and unknown"
     text name "unique in the team, case-blind"
@@ -2540,7 +3580,7 @@ erDiagram
     bigserial id PK
     bigint team_id
     bigint account_id FK "financial_accounts — the scope of balance_after"
-    text change_type "expense, ads_expense, adjustment, withdrawal, restock, opening_balance, transfer, team_payment, capital"
+    text change_type "expense, ads_expense, adjustment, withdrawal, restock, opening_balance, transfer, team_payment, capital, money_in (00004)"
     double change "signed — positive is money INTO the account"
     double balance_after "the previous row's plus this change, in ENTRY order"
     text description "the cause in words — no source id"
@@ -2549,6 +3589,8 @@ erDiagram
     timestamptz occurred_at "when the money MOVED — the analytics day, in Jakarta"
     bigint group_id "both legs of one transfer — 0 for a single-leg row"
     bigint counter_account_id "a transfer's other account — 0 otherwise"
+    bigint expense_id "the expense_records id the expense listener posted it from, no FK — 0 otherwise (00004)"
+    text settlement_source "a withdrawal's settlement source in settlement's words — manual, importer, extension; empty otherwise and before 00006 (no CHECK: a later app is one enum value)"
     timestamptz created_at "when it was recorded"
   }
   shop_accounts {
@@ -2556,13 +3598,6 @@ erDiagram
     bigint team_id
     bigint shop_id "UNIQUE — a shop names one account; opaque selling_service id"
     bigint account_id FK "financial_accounts"
-    timestamptz updated_at
-    timestamptz created_at
-  }
-  operational_accounts {
-    bigserial id PK
-    bigint team_id
-    bigint account_id FK "UNIQUE — financial_accounts"
     timestamptz updated_at
     timestamptz created_at
   }
@@ -2580,6 +3615,7 @@ erDiagram
     double transfer
     double team_payment
     double capital
+    double money_in "money in typed on Biaya (00004)"
     double change "the day's net — close minus open"
     double open_balance "the account's balance as the day opened — SHIFTED by a late row"
     double close_balance
@@ -2608,6 +3644,10 @@ the event's `actor_id`: a `withdrawal` the settlement row's stamp (`SettlementLo
 confirmer's (`LiabilityPaymentAccepted`, from `liability_payments.confirmed_is_override`). Rows from before the column,
 or from an event published before the field, read false.
 
+**`other_bank` / `other_wallet`** (`00005`) — *Bank lain* and *Dompet lain*, a bank or a wallet outside the list ([bank-and-wallet-offer-other](business/financial_account/context_decision.md#bank-and-wallet-offer-other)): `financial_accounts_provider_known` widened to take them. Each goes with its own type only (`other_bank` with `bank_account`, `other_wallet` with `wallet`) — the server's `checkIdentity` refuses any other pair, as it refuses half of the `unknown` pair; the table checks the vocabulary, not the pairs. The number stays unique per provider, so every bank outside the list shares `other_bank`.
+
+**`operational_accounts` is gone** (`00007`, backlog #248) — the table `00001` made for the accounts a team marked as paying for its operations. Every form naming the account that paid offers every active account of the team ([any-active-account-pays](business/financial_account/context_decision.md#any-active-account-pays)), so nothing marks one; the table was dropped with its rows (dev data only). The migration's Down recreates it empty, so `00001`'s own Down still finds it.
+
 | index | answers |
 | --- | --- |
 | `financial_accounts_provider_number_unique` (provider, account_number) WHERE account_number <> '' | one real account, one row, across ALL teams — a cash box and an unknown account exempt ([a-real-account-is-recorded-once](business/financial_account/context_decision.md#a-real-account-is-recorded-once)) |
@@ -2615,7 +3655,6 @@ or from an event published before the field, read false.
 | `financial_accounts_team_status_idx` (team_id, status) | the accounts page and every picker |
 | `financial_account_logs_account_id_idx` (account_id, id) | one account's statement newest first — and the previous row a post reads |
 | `shop_accounts_shop_unique` (shop_id) | a shop names one account ([a-shop-has-one-account](business/financial_account/context_decision.md#a-shop-has-one-account)) — also what makes two first withdrawals of a new shop make ONE unknown account |
-| `operational_accounts_account_unique` (account_id) | an account is marked once |
 | `financial_account_daily_reports_account_day_unique` (account_id, day) | the upsert's conflict target, the previous-day lookup and the later-day shift |
 | `financial_account_daily_reports_team_day_idx` (team_id, day) | a team's series and its rankings |
 
@@ -2751,6 +3790,8 @@ each sells through (docs/business/supplier/context_decision.md, the-supplier-get
 ```mermaid
 erDiagram
     suppliers ||--o{ supplier_channels : "supplier_id"
+    suppliers ||--o{ supplier_channel_products : "supplier_id, no FK"
+    supplier_channels |o--o{ supplier_channel_products : "channel_id, NULL = no store, no FK"
     supplier_sale_orders ||--o{ supplier_sale_order_parts : "order_id, no FK - written together"
 
     suppliers {
@@ -2777,12 +3818,26 @@ erDiagram
         timestamptz updated_at
     }
 
+    supplier_channel_products {
+        bigserial   id                 PK
+        bigint      team_id            "the RESTOCKING team - the product owner, opaque"
+        bigint      supplier_id        "the LINE supplier, no FK"
+        bigint      channel_id         "the line store, NULL = the supplier with no store, no FK"
+        bigint      product_id         "the restocking team product, opaque"
+        timestamptz first_restocked_at "the EARLIEST accept naming it - LEAST"
+        timestamptz last_restocked_at  "the LATEST accept naming it - GREATEST, never lowered"
+        bigint      last_restock_id    "that latest accept restock, opaque"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     supplier_product_daily_reports {
         bigserial   id                        PK
         date        day                       "the accept, Jakarta day"
-        bigint      supplier_id               "the restock supplier, no FK, a deleted one kept"
+        bigint      supplier_id               "the LINE supplier, no FK, a deleted one kept"
         bigint      product_id                "the RESTOCKING team product, opaque"
         bigint      team_id                   "the RESTOCKING team, not the supplier owner"
+        bigint      warehouse_id              "received at, 00006 - 0 = folded before it was recorded"
         bigint      restock_count             "units accepted as good stock"
         double      restock_valuation         "at the line price, exact as the fold values it - a double since 00003"
         bigint      shipping_lost_count       "short in an accepted parcel"
@@ -2798,6 +3853,7 @@ erDiagram
         bigint      supplier_id  "the batch supplier, no FK"
         bigint      product_id   "the batch product, opaque"
         bigint      team_id      "the batch team - the RESTOCKING team"
+        bigint      warehouse_id "taken from, the take's - 00006"
         bigint      sales_count  "units sold, SIGNED - a cancel subtracts on its day"
         double      sales_value  "their share of the platform total, exact"
         timestamptz last_updated
@@ -2816,6 +3872,7 @@ erDiagram
         bigint      supplier_id PK
         bigint      product_id  PK
         bigint      team_id     PK
+        bigint      warehouse_id PK "taken from - the cancel subtracts there"
         bigint      units       "what the placement added"
         double      value       "taken back exactly by the cancel"
     }
@@ -2844,8 +3901,9 @@ erDiagram
   rows. Deleting a supplier does **not** mark its stores: they hide with it.
 - `channel_type` is the shared `warehouse.marketplace.v1.Marketplace` code **as text**, mapped by
   `pkgs/san_marketplace` — the same encoding `selling_service.shops.marketplace` uses; no `CHECK` IN-list (#80).
-- Ids: the move inserts the legacy rows **with their ids**, then sets both sequences past the largest id, so a
-  supplier created afterwards never takes one a restock already holds.
+- Ids: the move (`san supplier move`, retired once inventory `00046` dropped the legacy tables) inserted the legacy rows
+  **with their ids**, then set both sequences past the largest id, so a supplier created afterwards never takes one a
+  restock already holds.
 
 | index | serves |
 | --- | --- |
@@ -2858,11 +3916,13 @@ A supplier's figures are a FOLD of inventory_service's *Restock Accepted* event 
 the-figures-screens-are-accepted) — every table here is DERIVED and rebuilt by `AnalyticReplayCompute`; nothing on a
 write path reads them.
 
-- **The key is the owner's** — unique (`day`, `supplier_id`, `product_id`, `team_id`), the fold's upsert target
-  (the-report-is-keyed-by-team-not-by-store). All six figures are movements, so the upsert ADDS and no later day
+- **The key is the owner's** — unique (`day`, `supplier_id`, `product_id`, `team_id`, `warehouse_id`), the fold's upsert
+  target (the-report-is-keyed-by-team-not-by-store); the warehouse since 00006, below. All six figures are movements, so the upsert ADDS and no later day
   changes — there is no balance to carry, unlike settlement's.
-- **`supplier_id` is the RESTOCK's** while restock lines name no store
-  (the-supplier-comes-from-the-restock-until-lines-name-a-store); no FK, because a deleted supplier's figures stay.
+- **`supplier_id` is each LINE's own** since 2026-11-14 — restock lines record their supplier and store (inventory
+  00023/00024) and the event carries both per line, so the fold credits a line's own supplier and a restock mixing
+  suppliers credits each (the-supplier-comes-from-the-restock-until-lines-name-a-store, its switch); a line naming no
+  supplier credits none. No FK, because a deleted supplier's figures stay.
 - **The dedup row is the event's id**, never the broker's message id — a republish, a replay and the backfill all
   collide on `restock-accepted:<id>`. It is pruned 45 days after receipt (`AnalyticMaintenanceRun`).
 - **`supplier_service_metadata`** holds three keys: `process_event_lock` (`{"lock":true|false}`, seeded false — the
@@ -2872,8 +3932,8 @@ write path reads them.
 
 | index | serves |
 | --- | --- |
-| `supplier_product_daily_reports_key_idx` UNIQUE (day, supplier_id, product_id, team_id) | the fold's upsert · the replay's delete · every window scan — the ranking |
-| `supplier_product_daily_reports_supplier_day_idx` (supplier_id, day) | one supplier over a window — the Statistics tab's series and by-product table |
+| `supplier_product_daily_reports_key_idx` UNIQUE (day, supplier_id, product_id, team_id, warehouse_id) | the fold's upsert · the replay's delete · every window scan — the ranking |
+| `supplier_product_daily_reports_supplier_day_idx` (supplier_id, day) | one supplier over a window — the Statistics tab's series and by-product table; under a warehouse chip, a filter on its rows |
 | `supplier_event_logs_day_idx` (day) · `_created_idx` (created_at) | the replay's delete · the prune |
 
 ### Penjualan — `00004_supplier_sales`
@@ -2882,8 +3942,8 @@ What a supplier's goods SOLD for (penjualan-is-the-selling-value-on-the-order-da
 and `OrderCancelled` by the sales fold — DERIVED, like the restock figures, and in tables of its own because
 `AnalyticReplayCompute` deletes and re-seeks only the restock subscription.
 
-- **`supplier_sale_daily_reports`** is keyed as the restock rows are (`day`, `supplier_id`, `product_id`, `team_id`) and
-  read with them as one UNION ALL by `metrics/suppliers`. SIGNED: the order's day adds, the cancel's day subtracts.
+- **`supplier_sale_daily_reports`** is keyed as the restock rows are (`day`, `supplier_id`, `product_id`, `team_id`,
+  `warehouse_id`) and read with them as one UNION ALL by `metrics/suppliers`. SIGNED: the order's day adds, the cancel's day subtracts.
 - **`supplier_sale_orders`** is the claim — one row per order, locked FOR UPDATE by both events, so either may arrive
   first; **`supplier_sale_order_parts`** keeps what the placement added, so the cancel takes back exactly that.
 - The supplier, product and team are the BATCH's that the order's take drew (inventory's ledger, read in-process at the
@@ -2891,13 +3951,51 @@ and `OrderCancelled` by the sales fold — DERIVED, like the restock figures, an
 
 | index | serves |
 | --- | --- |
-| `supplier_sale_daily_reports_key_idx` UNIQUE (day, supplier_id, product_id, team_id) | the sales fold's upsert · every window scan |
+| `supplier_sale_daily_reports_key_idx` UNIQUE (day, supplier_id, product_id, team_id, warehouse_id) | the sales fold's upsert · every window scan |
 | `supplier_sale_daily_reports_supplier_day_idx` (supplier_id, day) | one supplier over a window — the Statistics tab |
-| `supplier_sale_orders_pkey` (order_id) · `supplier_sale_order_parts_pkey` (order_id, supplier_id, product_id, team_id) | the claim · the cancel's read of its parts |
+| `supplier_sale_orders_pkey` (order_id) · `supplier_sale_order_parts_pkey` (order_id, supplier_id, product_id, team_id, warehouse_id) | the claim · the cancel's read of its parts |
 
-**Not here yet:** `supplier_channel_products` — the store-to-product link
-(restock-accepted-links-the-product-to-its-channel) needs a store on each restock line, which the restock does not
-record yet.
+### The warehouse — `00006_supplier_reports_carry_the_warehouse`
+
+Both reports and the sale parts carry the WAREHOUSE (the-supplier-reports-carry-the-warehouse), last in every key, so a
+supplier page's Gudang terkait chip narrows its Statistik (a-supplier-page-is-scoped-by-its-warehouses) and no chip is
+the sum over every warehouse — the figures as they read before.
+
+- **Restock rows: the warehouse the restock was received at** — `RestockAccepted.warehouse_id`; a received-count
+  correction files under its own `warehouse_id` (the receiving warehouse). **Sale rows and parts: the warehouse the take
+  drew from** — inventory's take (one warehouse per order, read in-process with the batches), else `OrderPlaced`'s
+  `warehouse_id`; the cancel subtracts from its parts' warehouse. Values stay at the line price, Penjualan included.
+- **Added at 0, never truncated**: the claims a refold reads are pruned after 45 days and the parts need inventory's
+  take, so the migration cannot rebuild them — it adds the column with DEFAULT 0, drops the default (every write must
+  name a warehouse) and leaves the history to `san supplier backfill-warehouses`, which re-folds every day still holding
+  a 0 row from its claims, re-files each sale part from its take, and prints every supplier's totals BEFORE == AFTER.
+  A row it cannot place stays at 0 — counted with no chip, under no warehouse's chip.
+- **The supplier-day index serves the chip**: one supplier's rows over a window, the warehouse a filter on them — no
+  index of its own (perf at volume in `rpc.md`, `metrics/suppliers`).
+
+### The links — `00005_supplier_channel_products`
+
+A supplier's products (products-hang-off-a-channel): one row per product per store it was bought from, and per supplier
+with NO store for a line naming the supplier alone (a-line-with-no-store-links-under-the-supplier) — what the Produk tab
+lists. Restock lines record their store since inventory 00024 and their supplier since 00023, and `RestockAccepted`
+carries both per line.
+
+- **Written only by the accepted restock** (restock-accepted-links-the-product-to-its-channel): the `RestockAccepted`
+  fold upserts every line naming a supplier — broken and short lines included (every-accepted-line-links-its-own-product)
+  — in the SAME transaction as the figures, behind the same claim, so a redelivery writes nothing; the day re-fold links
+  the lost accepts it claims; `san supplier backfill-links` rebuilds the past (repeatable). No RPC writes or removes one.
+- **It remembers its accepts** (a-link-remembers-its-last-restock): `first_restocked_at` takes the LEAST and
+  `last_restocked_at` (with `last_restock_id`) the GREATEST of every accept naming it, so a late or repeated event never
+  lowers it and a backfill after the live fold still dates it right; an upsert that moves no date leaves the row untouched.
+- **`team_id` and `supplier_id` are immutable facts of the link** (a product never changes team, a store never changes
+  supplier) — the Tim filter and the supplier's page need no other service.
+- **No foreign key**, on purpose: the fold must never refuse an accept's figures over a reference check, and suppliers
+  and stores are never removed (soft delete) — a link of a deleted store or supplier stays, hidden with it.
+
+| index | serves |
+| --- | --- |
+| `supplier_channel_products_key` UNIQUE (supplier_id, channel_id, product_id, team_id) NULLS NOT DISTINCT | the fold's upsert (a store-less link conflicts like any other) · the Produk tab's store filter |
+| `supplier_channel_products_newest_idx` (supplier_id, last_restocked_at DESC, id DESC) | the Produk tab's page — one supplier's links, newest restock first |
 
 ---
 
@@ -2938,7 +4036,7 @@ erDiagram
 ```
 
 - **`warehouse_infos`** (`00002`) — the warehouse PROFILE, moved whole from team_service ([the-warehouse-profile-lives-in-warehouse-service](business/teams/warehouse/context_decision.md#the-warehouse-profile-lives-in-warehouse-service)): both weekly grids
-  as JSONB (validated by the handler) and the location. One row per warehouse; none reads as closed every day.
+  as JSONB (validated by the handler) and the location. One row per warehouse; none (or a receiving grid open on no day) means its hours are not set, which is not closed (a-warehouse-with-no-hours-is-not-closed).
 - **`warehouse_closures`** (`00002`) — one-off closures, whole days in Asia/Jakarta with a reason ([a-warehouse-records-its-holidays](business/teams/warehouse/context_decision.md#a-warehouse-records-its-holidays)). Indexed on
   `(warehouse_id, last_day)` — the profile and the receiving status read the ones still to come. They refuse nothing:
   `WarehouseReceivingStatus` only says a warehouse is closed, why and from when ([a-closed-day-warns-and-never-refuses](business/teams/warehouse/context_decision.md#a-closed-day-warns-and-never-refuses)).
@@ -2960,3 +4058,198 @@ erDiagram
   - **All five steps are built** ([the-flat-rate-is-dropped-last](business/teams/warehouse/context_decision.md#the-flat-rate-is-dropped-last)):
     an order freezes this table's fee and the ledger posts what the order froze; step 5 dropped
     `liability_terms.handling_fee` (liability `00011`). This table is the only fee rate there is.
+
+## app_service
+
+`backend/services/app_service/db_migrations/`
+
+```mermaid
+erDiagram
+    apps ||--o{ app_versions : "its versions - ON DELETE CASCADE"
+    apps |o--o| app_versions : "latest_version_id - its newest, ON DELETE SET NULL"
+
+    apps {
+        bigserial   id                PK
+        text        name              "trimmed, 1 to 80 - UNIQUE lower(name)"
+        text        description       "what it does, up to 300 (00002 - was 1000)"
+        text        kind              "download or connector - 00003, set once, never changed"
+        text        key               "a connector's fixed key - mcp - empty for an uploaded app, UNIQUE when set"
+        boolean     show_root         "shown to the root team type"
+        boolean     show_selling      "shown to selling teams"
+        boolean     show_warehouse    "shown to warehouses - CHECK at least one tick"
+        bigint      latest_version_id "FK app_versions - the newest, NULL = none yet"
+        timestamptz latest_version_at "the newest version's created_at"
+        integer     version_count     "its versions, kept under the app row lock"
+        text        icon_document_id  "document_service's public app_icon - UNIQUE when set, opaque, no FK, NULL = none"
+        text        icon_url          "the icon's public URL, copied when set - empty = none, CHECK paired with the id"
+        text        usage             "Cara pakai, Markdown, up to 5000 - read only by AppGet"
+        bigint      created_by_id     "Root - user_service, opaque, no FK"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    app_versions {
+        bigserial   id            PK
+        bigint      app_id        FK "ON DELETE CASCADE"
+        text        version       "trimmed, 1 to 40 - UNIQUE (app_id, lower(version))"
+        text        note          "what changed, up to 1000"
+        text        document_id   "document_service's app_file - UNIQUE, opaque, no FK"
+        text        filename      "copied from the file"
+        bigint      size_bytes    "copied from the file"
+        text        mime_type     "copied from the file"
+        bigint      created_by_id "the uploader - user_service, opaque, no FK"
+        timestamptz created_at    "the upload time - the history's order"
+    }
+```
+
+- **`apps`** (`00001`) — an app Root publishes
+  ([root-publishes-apps-and-the-teams-download-them](business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them)):
+  its name (required, trimmed, unique whatever the case — `apps_name_key` on `lower(name)`), description and the team
+  types it is shown to as **three booleans**, `CHECK (show_root OR show_selling OR show_warehouse)`. The proto maps them
+  to `repeated TeamType show_to`.
+  - **The newest version is kept on the row** — `latest_version_id` / `latest_version_at` and `version_count`, recomputed
+    from `app_versions` in every version write's transaction while it holds the app row (`FOR UPDATE`). The list reads
+    a row and its newest version in ONE query, and a team never sees an app whose `latest_version_id` is NULL — only
+    Root in the root team does — unless it is a built-in connector (`00003`, below).
+  - **Three partial indexes, one per team type's view** — `apps_root_list`, `apps_selling_list`, `apps_warehouse_list`
+    on `(latest_version_at DESC, id DESC) WHERE show_<type> AND latest_version_id IS NOT NULL`. Measured at 300 apps ×
+    20 versions: a team's page reads its index (0.05 ms) instead of a scan of every version and a sort (0.69 ms); the
+    version write's cost of them stays in the noise (`app_perf_test.go`). 🔄 `00003` rebuilds all three, same names, with
+    the built-in connector inside and first: `((kind = 'connector') DESC, latest_version_at DESC, id DESC) WHERE
+    show_<type> AND (latest_version_id IS NOT NULL OR kind = 'connector')` — the predicate is the reads' own SQL fragment
+    word for word, so a team's list still reads its index.
+  - **Two kinds of app** (`00003`,
+    [the-mcp-is-a-built-in-app](business/apps/context_decision.md#the-mcp-is-a-built-in-app)): `kind` is `download` —
+    Root's uploaded app, every app before `00003` and every app `AppCreate` makes — or `connector`, a BUILT-IN app a
+    migration makes, with no file and no versions, shown to its ticked team types although it has none and never
+    deleted (the handlers refuse it). `key` is a connector's fixed name the screens find it by — `mcp` — and `''` for an
+    uploaded app: `apps_key_kind` holds `(kind = 'connector') = (key <> '')`, `apps_key_valid` a plain lowercase word,
+    `apps_key_key` one app per key (UNIQUE, partial on `key <> ''`), `apps_connector_bare` a connector with no newest
+    version and a count of 0 (so even a version row inserted by hand can never become its newest — the recompute would
+    fail). **`00003` inserts the MCP app** — key `mcp`, *Agen AI (MCP)*, all three ticks, its Cara pakai in Indonesian,
+    `created_by_id` 0 (made by the migration) — so every database has it from its first start; a database where an
+    uploaded app already holds that name stops the migration with a message to rename it.
+  - **The icon and Cara pakai** (`00002`,
+    [apps-get-a-detail-page-an-icon-and-a-markdown-guide](business/apps/context_decision.md#apps-get-a-detail-page-an-icon-and-a-markdown-guide)):
+    `icon_document_id` names document_service's PUBLIC `app_icon` (opaque, no FK) and `icon_url` keeps its public URL,
+    copied when Root sets it (as a profile keeps `avatar_url`), so the list reads the icon off its own row — no join, no
+    call per row. `apps_icon_pair` holds both or neither; `apps_icon_document_key` (UNIQUE, partial on `icon_document_id
+    IS NOT NULL`) is one icon, one app, so replacing or deleting one app's icon never takes another's. `usage` — the
+    Cara pakai guide, Markdown, `apps_usage_len` ≤ 5000 — is read only by `AppGet`; the list's query names every column
+    but it. `apps_description_len` is ≤ 300 (was ≤ 1000; not in production, no data step).
+- **`app_versions`** (`00001`) — one uploaded version, **never edited** (a fix is a new upload). Its file is
+  document_service's private `app_file` of the root team, named by `document_id` (opaque — no FK across services);
+  filename, size and type are copied from it at create.
+  - `UNIQUE (app_id, lower(version))` — one version text per app, whatever the case.
+  - `UNIQUE (document_id)` — one file, one version: deleting a version can never take another version's file.
+  - `app_versions_history (app_id, created_at DESC, id DESC)` — the history, newest first, and the newest a version
+    write recomputes.
+- **Hard delete**, as documents are: a deleted version or app is gone, its file deleted from storage FIRST
+  ([app_service rpc.md](services/app_service/rpc.md)). `apps_latest_fk` is `ON DELETE SET NULL` so deleting the newest
+  version (or the app, whose versions go by CASCADE) never trips the FK; the handler then recomputes the newest from what
+  is left. No events, no `is_override` — the writes are unscoped and Root's alone.
+
+## notification_service
+
+`backend/services/notification_service/db_migrations/`
+
+```mermaid
+erDiagram
+    notification_heads ||--o{ notifications : "numbers each team's items - seq, under its row lock"
+    notifications ||--o{ notification_reads : "who read it - ON DELETE CASCADE"
+    notification_heads ||--o{ notification_read_marks : "a person's mark-all reads the committed head"
+    notification_push_settings |o--o{ notification_devices : "a person's switch - no row is ON"
+
+    notification_heads {
+        bigint      team_id  PK "the RECEIVING team - team_service, opaque, no FK"
+        bigint      last_seq    "the last number handed out in the team"
+    }
+
+    notifications {
+        bigserial   id              PK
+        bigint      team_id            "the RECEIVING team - opaque, no FK - CHECK not the actor"
+        bigint      seq                "the team's running number - UNIQUE (team_id, seq)"
+        smallint    kind               "NotificationKind - CHECK above 0, no list"
+        text        event_id           "the domain event's envelope id - UNIQUE (event_id, team_id)"
+        bigint      record_id          "the restock, transfer, parcel, order or payment"
+        bigint      actor_team_id      "the acting team - opaque, no FK"
+        text        actor_team_name    "its name when written - frozen"
+        bigint      other_team_id      "a transfer's other warehouse, 0 otherwise"
+        text        other_team_name    "its name when written, empty otherwise"
+        timestamptz occurred_at        "when the act happened - the order, member-since and the 3-month sweep"
+        timestamptz created_at
+    }
+
+    notification_reads {
+        bigint      notification_id PK "FK notifications ON DELETE CASCADE"
+        bigint      user_id         PK "the person - user_service, opaque, no FK"
+        timestamptz read_at
+    }
+
+    notification_read_marks {
+        bigint      team_id          PK "opaque, no FK"
+        bigint      user_id          PK "opaque, no FK"
+        bigint      read_through_seq    "every item numbered up to it reads as read - only moves forward"
+        timestamptz updated_at
+    }
+
+    notification_devices {
+        bigserial   id           PK
+        bigint      user_id         "the person holding the token - user_service, opaque, no FK"
+        text        token           "the FCM registration token - UNIQUE, one row per token"
+        smallint    platform        "NotificationDevicePlatform - CHECK above 0"
+        timestamptz created_at
+        timestamptz last_used_at    "the app's last register of it - the 3-month sweep counts from it, in no index"
+    }
+
+    notification_push_settings {
+        bigint      user_id    PK "the person - opaque, no FK"
+        boolean     push_on       "the Notifikasi push switch"
+        timestamptz updated_at
+    }
+```
+
+- **`notifications`** (`00001`) — one item of a RECEIVING team's feed
+  ([the-bell-is-a-teams-notification-feed](business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)):
+  another team's act that concerns it, written once from one domain event by the service's in-process `Notify`. What it
+  shows is frozen at write time — its kind, the record's id, the acting team's id and name, a transfer's other warehouse
+  — and **no money**. `notifications_not_the_actor` (`team_id <> actor_team_id`): an act never notifies its own team.
+  - `notifications_event_team_key` UNIQUE `(event_id, team_id)` — one event notifies each receiving team once (a
+    transfer's A and B are two rows); a redelivery or a replay writes nothing (`ON CONFLICT … DO NOTHING`).
+  - `notifications_team_seq_key` UNIQUE `(team_id, seq)` — one number per team, and the unread count's range (`seq`
+    past the person's mark).
+  - `notifications_team_list (team_id, occurred_at DESC, id DESC)` — the feed's page, newest first.
+  - `notifications_occurred_idx (occurred_at, id)` — the daily sweep's oldest-first pick across every team.
+- **`notification_heads`** (`00001`) — one row per team ever notified, its last running number. `Notify` takes it
+  `FOR UPDATE` before it numbers its rows, so one team's numbers are handed out in COMMIT order — what lets
+  `NotificationMarkAllRead` store the committed head as a watermark without ever covering an item whose write had not
+  committed (a plain `max(id)` could: a sequence hands id 10 to a write that commits after id 11's). See
+  [notification_service rpc.md](services/notification_service/rpc.md#tandai-semua-dibaca--the-committed-head-no-lock).
+- **`notification_reads`** (`00001`) — one person read one item (the tap). Read is per PERSON. Deleted with its
+  notification (`ON DELETE CASCADE`), so the sweep's one `DELETE` takes them. `notification_reads_user_idx (user_id,
+  notification_id)` — a person's own reads in one index scan for the list's `read` and the unread count. Measured at
+  110,000 notifications / 170,000 read rows (`notification_perf_test.go`): the list's page 11.1 → 3.4 ms, the worst
+  unread count 11.6 → 4.0 ms, a marked member's count 9.1 → 0.7 ms (each a scan of every team's reads before); its
+  writers stay in the noise — the tap 0.5 / 0.3 ms, the sweep's 100-row batch 2.9 / 2.9 ms.
+- **`notification_read_marks`** (`00001`) — a person's last *Tandai semua dibaca* in one team: every item numbered up to
+  `read_through_seq` reads as read for them. Written `GREATEST(old, new)` — it never moves back.
+- **Read for a person** = they marked it, OR their mark covers its number, OR it happened before their membership of
+  the team began (`user_team_roles.created_at`, user_service's — read in-process by the composition root, never joined
+  here). A person who is not a member (Root acting inside the team, the admin team's monitor) reads every item as read.
+- **Kept 3 months**
+  ([notifications-and-device-tokens-are-cleaned-up-after-three-months](business/notification/context_decision.md#notifications-and-device-tokens-are-cleaned-up-after-three-months)):
+  the server's daily sweep deletes every notification that happened more than 3 months ago, read or unread. The heads
+  and the marks stay — a team's numbers only grow.
+- **`notification_devices`** (`00002`) — one FCM registration token a person's pushes go to
+  ([the-notifications-are-pushed-through-fcm](business/notification/context_decision.md#the-notifications-are-pushed-through-fcm)),
+  its own row with its platform and **last-used** time
+  ([notifications-and-device-tokens-are-cleaned-up-after-three-months](business/notification/context_decision.md#notifications-and-device-tokens-are-cleaned-up-after-three-months)).
+  - `notification_devices_token_key` UNIQUE `(token)` — a token belongs to ONE person: `NotificationDeviceRegister`'s
+    `ON CONFLICT (token) DO UPDATE` refreshes it, or moves it to whoever registers it next.
+  - `notification_devices_user_idx (user_id)` — a team's members' devices for one push, a person's 20-device cap,
+    sign-out. `last_used_at` is in no index, so the register on every open changes no indexed column (a HOT update when
+    the page has room). Measured at 75,000 devices
+    (`push_perf_test.go`): a 200-member team's devices 3.2 ms (a bitmap scan of this index), a register 1.8 ms.
+  - Removed at sign-out, at once when FCM reports the token dead, and by the daily sweep once unused for 3 months.
+- **`notification_push_settings`** (`00002`) — a person's *Notifikasi push* switch. NO ROW = ON (the default); a row is
+  written the first time they set it. A push skips every device of a person whose row says off.

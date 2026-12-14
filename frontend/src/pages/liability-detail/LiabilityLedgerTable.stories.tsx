@@ -3,7 +3,9 @@ import { create } from "@bufbuild/protobuf";
 import { expect, within } from "storybook/test";
 
 import { liabilityEntries } from "../../../.storybook/fixtures";
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { LiabilityLogSchema, LiabilitySourceType } from "../../gen/warehouse/liability/v1/liability_pb";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { LiabilityLedgerTable } from "./components/LiabilityLedgerTable";
 
 // ONE DIRECTION OF A RELATIONSHIP'S LEDGER — the receivable or the payable tab of the liability
@@ -18,6 +20,7 @@ import { LiabilityLedgerTable } from "./components/LiabilityLedgerTable";
 //   | EveryCauseReadsInItsBusinessWords | each source type is the business's word + the record it came from |
 //   | TheWholeLedgerRunsRowToRow | the All tab: both directions in their order, each balance the one below plus its amount |
 //   | OnAPhoneEachEntryIsABlock | a block per entry, the balance after on its second line       |
+//   | AnOldEntryGivesItsClockOnHover | past 6 months the day and its year, the full moment on hover (#403) |
 
 // The page's own fixtures — the same rows the liability detail story serves.
 const rows = liabilityEntries.map((e) => create(LiabilityLogSchema, e));
@@ -39,7 +42,7 @@ const found = create(LiabilityLogSchema, {
 });
 
 const meta = {
-  title: "Pages/Liability/Ledger Table",
+  title: "Pages/Every Team/Accounts/Liability/Detail/Ledger Table",
   component: LiabilityLedgerTable,
   args: { rows: receivable, emptyText: "Nothing is owed to you in this period." },
 } satisfies Meta<typeof LiabilityLedgerTable>;
@@ -103,8 +106,23 @@ const productFee = create(LiabilityLogSchema, {
   createdAtUnix: 1_756_050_000n,
 });
 
+// …and the courier a warehouse paid at a custom shipment's handover (*Gudang bayar*, backlog #88): `custom_shipment_fee`,
+// keyed by the parcel — named by the parcel's own screen title, so the reader finds the record.
+const customShipmentFee = create(LiabilityLogSchema, {
+  id: 597n,
+  teamId: 11n,
+  counterpartyId: 12n,
+  amount: 12_000,
+  sourceType: LiabilitySourceType.CUSTOM_SHIPMENT_FEE,
+  sourceId: 804n,
+  reversal: false,
+  groupId: 13n,
+  balanceAfter: 12_000,
+  createdAtUnix: 1_756_040_000n,
+});
+
 export const EveryCauseReadsInItsBusinessWords: Story = {
-  args: { rows: [productFee, ...rows] },
+  args: { rows: [productFee, customShipmentFee, ...rows] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const table = canvas.getByTestId("liability-ledger-table");
@@ -115,6 +133,7 @@ export const EveryCauseReadsInItsBusinessWords: Story = {
       "Courier at a restock · restock #7001",
       "Courier at a return · order #8811",
       "Courier on a transfer · transfer #3101",
+      "Courier on a custom shipment · parcel #804",
       "Goods broken · movement #6001",
       "Goods lost · movement #6101",
       "Goods found again · movement #6102",
@@ -126,6 +145,20 @@ export const EveryCauseReadsInItsBusinessWords: Story = {
     // The find and the cancelled order's fee give money back, and say so.
     await expect(canvas.getByTestId("liability-detail-reversal-507")).toBeInTheDocument();
     await expect(canvas.getByTestId("liability-detail-reversal-509")).toBeInTheDocument();
+  },
+};
+
+// …in Indonesian too: *Biaya kurir kirim paket · paket #804* — the warehouse's word for the courier money (*Biaya kurir …*,
+// as the restock's, the return's and the transfer's) and the parcel by its screen's own name (*Kirim Paket*, *Paket #N*).
+export const ACustomShipmentsCourierReadsInIndonesian: Story = {
+  name: "A custom shipment's courier reads in Indonesian",
+  args: { rows: [customShipmentFee] },
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId(`liability-detail-entry-${customShipmentFee.id}`)).toHaveTextContent(
+      "Biaya kurir kirim paket · paket #804",
+    );
   },
 };
 
@@ -169,5 +202,55 @@ export const OnAPhoneEachEntryIsABlock: Story = {
     await expect(canvas.getByTestId("liability-detail-entry-501")).toHaveTextContent("Order fee · order #9001");
     await expect(canvas.getByTestId("liability-detail-balance-after-501")).toHaveTextContent("Balance after Rp 8.700.000");
     await expect(canvas.getByTestId("liability-detail-entry-503")).toHaveTextContent("−Rp 450.000");
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: an entry
+// from last week is inside the line, June's is past it.
+const OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000); // 14 Jun 2026 09:10 WIB
+const RECENT = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000); // 30 Dec 2026 10:00 WIB
+
+const lastWeeksFee = create(LiabilityLogSchema, {
+  id: 596n,
+  teamId: 11n,
+  counterpartyId: 12n,
+  amount: 30_000,
+  sourceType: LiabilitySourceType.ORDER_FEE,
+  sourceId: 9011n,
+  reversal: false,
+  groupId: 14n,
+  balanceAfter: 75_000,
+  createdAtUnix: RECENT,
+});
+const junesFee = create(LiabilityLogSchema, {
+  id: 595n,
+  teamId: 11n,
+  counterpartyId: 12n,
+  amount: 45_000,
+  sourceType: LiabilitySourceType.ORDER_FEE,
+  sourceId: 9010n,
+  reversal: false,
+  groupId: 15n,
+  balanceAfter: 45_000,
+  createdAtUnix: OLD,
+});
+
+/** June's entry reads `14 Jun 2026`, its full moment on hover; last week's reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldEntryGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  args: { rows: [lastWeeksFee, junesFee] },
+  beforeEach: () => moveTheClock("2027-01-02T03:00:00Z"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const old = canvas.getByTestId("liability-detail-when-595");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(OLD));
+    await expect(formatUnixDateTime(OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("liability-detail-when-596");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

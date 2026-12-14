@@ -8,11 +8,11 @@ import { rpcError } from "../../../api/clients";
 import type { ExpenseRecord } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { CurrencyInput } from "../../../components/inputs/CurrencyInput";
 import { toaster } from "../../../components/feedback/Toaster";
-import { expenseKindLabel } from "../../../components/pickers/ExpenseKindSelect";
 import { formatDayShort } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
 import { useAdjustExpense } from "../queries";
 import { useExpenseAccountName } from "./accountName";
+import { fullTypeLabel, typeDef } from "../../../features/expense/expenseTypes";
 
 type Direction = "reduce" | "add";
 
@@ -92,7 +92,8 @@ export function AdjustExpenseDialog({ teamId, expense, onClose }: AdjustExpenseD
                   {/* Which expense, and what it counts for now — the figure the correction moves. */}
                   <Text fontSize="sm" color="fg.muted" data-testid="adjust-expense-now">
                     {t("expenses.adjustFor", {
-                      kind: expenseKindLabel(t, expense.kind),
+                      // Group › Type (expense-types-sit-under-groups); a row from before the types, its group alone.
+                      kind: fullTypeLabel(t, expense.kind, typeDef(expense.type)),
                       date: formatDayShort(expense.occurredAt),
                       now: formatRupiah(expense.netAmount),
                     })}

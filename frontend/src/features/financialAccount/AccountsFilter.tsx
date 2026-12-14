@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Combobox, HStack, Span, useFilter, useListCollection } from "@chakra-ui/react";
 
 import type { FinancialAccountProvider } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { ComboboxTextOnFill } from "../../components/pickers/ComboboxTextOnFill";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { ProviderBadge } from "./badges";
 import { useFinancialAccounts } from "./queries";
@@ -48,7 +49,11 @@ export function AccountsFilter({
     filter: contains,
   });
 
-  // The ShopSelect fix: the collection fills in, then the Root remounts, so a prefilled value is not left blank.
+  // The collection fills in, then the field's selection is read again from it (ComboboxTextOnFill, below) — NEVER a
+  // remount (#394, as ShopSelect and TeamSelect since #388): a `key` (loading → ready) threw the focused field away,
+  // and a dialog whose focus started here lost it to the page. A multi-pick's field holds no
+  // picked text (the placeholder says what is picked, from `items`), so the read refreshes the selected items and, with
+  // a pick restored from the URL, empties a search typed while the accounts load — as the remount did.
   const [filled, setFilled] = useState(false);
   useEffect(() => {
     if (!accounts.isSuccess) return;
@@ -66,7 +71,6 @@ export function AccountsFilter({
 
   return (
     <Combobox.Root
-      key={filled ? "ready" : "loading"}
       collection={collection}
       multiple
       closeOnSelect={false}
@@ -77,6 +81,7 @@ export function AccountsFilter({
       onValueChange={(e) => onChange(e.value)}
       data-testid={testId}
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control>
         {/* The field shows what is picked as its placeholder: a multi-pick keeps the input for the search. */}
         <Combobox.Input

@@ -2,7 +2,8 @@
 
 // Performance audit for OrderDraftByExternalRefs (the audit-rpc-performance skill) — the order form's one-ref ask and
 // the contract's cap (50 refs), over 50 000 drafts in ONE team (an app pushing all day and nobody pruning — drafts
-// never expire), three sources (two apps and the form's `manual`), five shops.
+// never expire), three sources (two apps and the form's `manual`), five shops — and the side panel's ask WITHOUT a shop
+// (the-panel-marks-what-is-already-in-our-system): a Shopee list page's 40 order numbers, team-wide.
 //
 //	go test -tags perfaudit -run TestPerf_OrderDraftByExternalRefs -v ./backend/services/selling_service/selling_v1/
 package selling_v1_test
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_perf"
@@ -21,8 +24,10 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
-func TestPerf_OrderDraftByExternalRefs(t *testing.T) {
-	db, probe := san_perf.Wrap(san_testdb.DB(t))
+// seedDraftBacklog seeds 50 000 drafts in team 2 (ten authors, three sources — two apps and `manual` — five shops)
+// and 10 000 in team 3, on refs "2511" + ten digits.
+func seedDraftBacklog(t *testing.T, db *gorm.DB) {
+	t.Helper()
 
 	const (
 		team  uint64 = 2
@@ -57,27 +62,44 @@ func TestPerf_OrderDraftByExternalRefs(t *testing.T) {
 	}
 
 	san_perf.SeedRows(t, db, drafts)
+}
+
+// spreadRefs is n of the seeded refs, 997 apart — across shops, sources and authors.
+func spreadRefs(n int) []string {
+	out := make([]string, 0, n)
+	for k := range n {
+		out = append(out, fmt.Sprintf("2511%010d", k*997))
+	}
+
+	return out
+}
+
+// The asks the audit times: the order form's (one shop, 1 ref / the 50-ref cap) and the side panel's (no shop, a Shopee
+// list page's 40 order numbers).
+var draftRefAsks = []struct {
+	name string
+	shop uint64
+	refs []string
+}{
+	{"1 ref (the form)", 31, []string{fmt.Sprintf("2511%010d", 12_345)}},
+	{"50 refs (the cap)", 31, spreadRefs(50)},
+	{"40 refs, no shop (the side panel)", 0, spreadRefs(40)},
+}
+
+func TestPerf_OrderDraftByExternalRefs(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+
+	const team uint64 = 2
+
+	seedDraftBacklog(t, db)
 
 	svc := newService(t, db)
 	ctx := asUser(7)
 
-	for _, tc := range []struct {
-		name string
-		refs []string
-	}{
-		{"1 ref (the form)", []string{fmt.Sprintf("2511%010d", 12_345)}},
-		{"50 refs (the cap)", func() []string {
-			out := make([]string, 0, 50)
-			for k := range 50 {
-				out = append(out, fmt.Sprintf("2511%010d", k*997))
-			}
-
-			return out
-		}()},
-	} {
+	for _, tc := range draftRefAsks {
 		req := &sellingv1.OrderDraftByExternalRefsRequest{
 			TeamId: team,
-			Filter: &sellingv1.OrderDraftByExternalRefsFilter{ShopId: 31, Refs: tc.refs},
+			Filter: &sellingv1.OrderDraftByExternalRefsFilter{ShopId: tc.shop, Refs: tc.refs},
 		}
 
 		// Warm-up: schema reflection and pool setup are not this RPC's cost.
@@ -115,4 +137,143 @@ func TestPerf_OrderDraftByExternalRefs(t *testing.T) {
 			san_perf.Explain(t, db, q.SQL)
 		}
 	}
+}
+
+// THE SIDE PANEL'S INDEX, BEFORE AND AFTER (selling 00060, order_drafts_team_external_idx) — in ONE process on ONE
+// seed: the three asks and every writer of order_drafts, timed WITH the index, then with it DROPPED inside this test's
+// transaction (the before), then with it back — so the two "with" passes show the run's own drift.
+//
+// The writers: OrderDraftPush creating a draft (an INSERT: one more index entry) and re-pushing it (an UPDATE of
+// neither team_id nor external_id, and no partial index on the table — HOT-eligible either way), OrderDraftUpdate, and
+// OrderDraftDelete (OrderCreate's finalize deletes its draft with the same one-row DELETE, which touches no index).
+//
+//	go test -tags perfaudit -run TestPerf_OrderDraftTeamExternalIdx_BeforeAfter -v ./backend/services/selling_service/selling_v1/
+func TestPerf_OrderDraftTeamExternalIdx_BeforeAfter(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+
+	const (
+		team   uint64 = 2
+		author uint64 = 7
+		writes        = 40
+	)
+
+	seedDraftBacklog(t, db)
+
+	svc := newService(t, db)
+	ctx := asUser(author)
+	quiet := db.Session(&gorm.Session{Logger: logger.Discard})
+
+	median := func(n int, call func(i int) error) time.Duration {
+		walls := make([]time.Duration, 0, n)
+
+		for i := range n {
+			var err error
+
+			probe.Reset()
+
+			wall, _ := probe.Measure(func() {
+				err = call(i)
+			})
+			if err != nil {
+				t.Fatalf("call %d: %v", i, err)
+			}
+
+			walls = append(walls, wall)
+		}
+
+		return san_perf.Median(walls)
+	}
+
+	pass := func(label string) {
+		for _, tc := range draftRefAsks {
+			req := &sellingv1.OrderDraftByExternalRefsRequest{
+				TeamId: team,
+				Filter: &sellingv1.OrderDraftByExternalRefsFilter{ShopId: tc.shop, Refs: tc.refs},
+			}
+
+			_, err := svc.OrderDraftByExternalRefs(ctx, connect.NewRequest(req)) // warm-up
+			if err != nil {
+				t.Fatalf("%s warm-up: %v", tc.name, err)
+			}
+
+			wall := median(9, func(int) error {
+				_, err := svc.OrderDraftByExternalRefs(ctx, connect.NewRequest(req))
+
+				return err
+			})
+
+			t.Logf("[%s] READ %s: median wall %v", label, tc.name, wall)
+
+			if tc.shop == 0 {
+				for _, q := range probe.Queries() {
+					if strings.HasPrefix(strings.TrimSpace(q.SQL), "SELECT") {
+						san_perf.Explain(t, db, q.SQL)
+					}
+				}
+			}
+		}
+
+		ids := make([]uint64, writes)
+		ref := func(i int) string { return fmt.Sprintf("PANEL-%s-%03d", strings.ReplaceAll(label, " ", "-"), i) }
+
+		push := func(i int) error {
+			msg := scrape()
+			msg.TeamId = team
+			msg.ExternalId = ref(i)
+
+			res, err := svc.OrderDraftPush(ctx, connect.NewRequest(msg))
+			if err == nil {
+				ids[i] = res.Msg.GetDraft().GetId()
+			}
+
+			return err
+		}
+
+		t.Logf("[%s] WRITE OrderDraftPush (create): median wall %v", label, median(writes, push))
+		t.Logf("[%s] WRITE OrderDraftPush (re-push, update): median wall %v", label, median(writes, push))
+
+		t.Logf("[%s] WRITE OrderDraftUpdate: median wall %v", label, median(writes, func(i int) error {
+			name := fmt.Sprintf("Budi %d", i)
+			_, err := svc.OrderDraftUpdate(ctx, connect.NewRequest(&sellingv1.OrderDraftUpdateRequest{
+				TeamId:       team,
+				DraftId:      ids[i],
+				CustomerName: &name,
+			}))
+
+			return err
+		}))
+
+		t.Logf("[%s] WRITE OrderDraftDelete: median wall %v", label, median(writes, func(i int) error {
+			_, err := svc.OrderDraftDelete(ctx, connect.NewRequest(&sellingv1.OrderDraftDeleteRequest{
+				TeamId:   team,
+				DraftIds: []uint64{ids[i]},
+			}))
+
+			return err
+		}))
+	}
+
+	pass("with index")
+
+	// The before: the index dropped under a SAVEPOINT, and the savepoint rolled back after — the MIGRATION's index comes
+	// back. (Re-creating it here would not do: an index built in this transaction over its own HOT-updated rows is
+	// flagged `indcheckxmin`, and this transaction's planner may not use it — the read then seq-scans as if absent.)
+	err := quiet.Exec("SAVEPOINT before_the_panel_index").Error
+	if err != nil {
+		t.Fatalf("savepoint: %v", err)
+	}
+
+	err = quiet.Exec("DROP INDEX order_drafts_team_external_idx").Error
+	if err != nil {
+		t.Fatalf("drop the index (the before): %v", err)
+	}
+
+	pass("WITHOUT index (before)")
+
+	err = quiet.Exec("ROLLBACK TO SAVEPOINT before_the_panel_index").Error
+	if err != nil {
+		t.Fatalf("rollback to the savepoint: %v", err)
+	}
+
+	pass("with index again")
 }

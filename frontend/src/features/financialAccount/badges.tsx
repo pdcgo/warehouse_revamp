@@ -19,6 +19,9 @@ const PROVIDER_PALETTE: Record<number, string> = {
   [P.SHOPEEPAY]: "orange",
   [P.CASH]: "green",
   [P.UNKNOWN]: "gray",
+  // A bank or wallet outside the list names itself in the account's name — its badge stays neutral.
+  [P.OTHER_BANK]: "gray",
+  [P.OTHER_WALLET]: "gray",
 };
 
 export function ProviderBadge({ provider }: { provider: P }) {

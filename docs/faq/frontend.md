@@ -75,9 +75,9 @@ Chakra's composable `Select` over `NativeSelect`.
 
 Four more UI rules that come up in review constantly:
 
-- **Many row actions → an overflow `Menu`.** Roughly three or more actions collapse behind a kebab
-  `IconButton` (`MoreHorizontal`). **Every menu item carries a leading icon.** One or two actions
-  may stay inline.
+- **A row's actions are two groups** ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](../technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)).
+  Crucial: ONE short-labelled step button at the row's right end; everything else in the `RowMenu` ⋯ right after it
+  (a right-click opens nothing of ours; a phone's ⋯ is a bottom sheet) — no ✎ in a cell. **Every menu item carries a leading icon.**
 - **Destructive actions always confirm** — delete, suspend, remove, reset — through
   [`ConfirmDialog`](../../frontend/src/components/feedback/ConfirmDialog.tsx). Never a bare
   one-click destructive button.
@@ -107,8 +107,10 @@ in the field (`ShopSelect`, `TeamSelect`), an unbounded one searches the server,
 ⚠ Two traps both search selects already solve — copy them with the component:
 
 - a combobox whose collection fills in **late** renders **blank** when it was prefilled (Zag derives
-  the input text at init and on `value` change only) → `key={filled ? "ready" : "loading"}` on the
-  Root, remounting once when the list lands;
+  the input text at init and on `value` change only) → `<ComboboxTextOnFill filled={…}>` inside the Root
+  (`components/pickers/ComboboxTextOnFill.tsx`) reads the text again in place once the list lands — never a
+  `key` (loading → ready) on the Root: the remount throws the field away, and with it the focus a dialog
+  started on it (#388, #394; the four tag filters' `seeding → ready`, #398);
 - **clearing emits the "none" sentinel** (`0n` / `undefined`), never nothing — otherwise the field
   empties while the parent still filters on the old id;
 - **opened again after a pick it shows the WHOLE list**, never the one picked — spread
@@ -228,8 +230,9 @@ renders both: two `<Outlet/>`s (every page mounted twice), two `navigation` land
 every `data-testid` the e2e reach for.
 
 **Everything that thinks is shared**: `nav.ts` builds the menu from the team's type and your role,
-answers "where am I" (longest-prefix) and decides the bottom bar; `shell.ts` owns the breakpoint and
-the page canvas. A rule living in one shell is a rule the other one breaks.
+answers "where am I" (longest-prefix) and decides the bottom bar; `shell.ts` owns the breakpoint. No page has
+a background of its own ([every-page-is-on-one-canvas](../technical/frontend/context_decision.md#every-page-is-on-one-canvas)).
+A rule living in one shell is a rule the other one breaks.
 
 ---
 
@@ -284,6 +287,9 @@ Run `npm run test:stories` after any component change — see [How do I run Stor
 | popovers/listboxes animate in | `await waitFor(() => expect(el).toBeVisible())` before clicking — until then `pointer-events: none` rejects it |
 | some pickers portal, some deliberately do not | `screen` for portalled (TeamSelect, RoleSelect); `within(canvasElement)` for inline ones (RackSelect, ShopSelect, CategorySelect — they must work inside modal Dialogs) |
 | a controlled input needs real state | a story pinning `value` to a constant re-renders the field back after every keystroke. Use `userEvent.type(el, "…", { delay: 40 })` — at machine speed a controlled input drops characters |
+| a number box (QuantityInput, MeasureInput — zag's NumberInput) takes 2+ digits | a delay is not enough: the box writes each key back a frame later and puts the caret back where it was, so on a loaded PC a later digit lands first — "57" for 75, "02" for 20. Type it with `typeNumber(box, "75")` from `components/inputs/numberInputStory.ts` (a key at a time, the box settled after each — #410, #418), and read a box a page reset with `waitFor`, not a one-shot `expect` |
+| a field is typed into right after a dialog opens or a pick shuts a list | zag moves the focus a frame later — a dialog's focus trap into the dialog (often to its ×), a Select's shut list back to its trigger, a combobox back to its input, a popover or picker dialog back to its opener — so on a loaded PC the keys typed before then land there: "15" for 15000, a note cut short, "7" for 7.5. Open with `layerHears(dialog)`, pick with `pickOption(trigger, option)` (a combobox: `comboboxPickSettled(list)`) from `components/chrome/layerStory.ts`, and after a picker dialog shuts wait until its opener has the focus (#425). Only TYPING into a just-opened dialog (no Esc, no click outside, no list opened in it): `layerHasTheFocus(<a field in it>)` is enough — the focus wait alone, a frame only while the focus is not in yet, none of `layerHears`' arming frames (#442) |
+| a field another field switches on (Rusak once Diterima is set, a rack picker once the line is counted), or what a count draws | a number box hands its value to the page from a microtask, so the page's render is one React schedules after the key — on a busy browser the story's next step comes first. Wait for the field (`waitFor(() => expect(el).toBeEnabled())`, the restock accept kit's `typeCount`), read what the count draws with `waitFor`/`findBy`, and before leaving a box whose clamp you test wait for the page to have drawn the typed value (its out-of-range mark): zag clamps the value React last drew (#429, the late-TASK probe) |
 | module-level caches survive between stories | the shipping catalogue and colour-mode storage are reset in `preview.tsx`'s `beforeEach` |
 
 The API is stubbed **at the transport** (`.storybook/stubTransport.ts`), not per hook — so the

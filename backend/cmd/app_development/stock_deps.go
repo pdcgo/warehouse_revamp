@@ -61,9 +61,8 @@ func (a *stockPayingAccounts) Account(ctx context.Context, teamID, accountID uin
 	}
 
 	return stock_v1.PayingAccount{
-		Name:        row.GetName(),
-		Active:      row.GetStatus() == financial_accountv1.FinancialAccountStatus_FINANCIAL_ACCOUNT_STATUS_ACTIVE,
-		Operational: row.GetOperational(),
+		Name:   row.GetName(),
+		Active: row.GetStatus() == financial_accountv1.FinancialAccountStatus_FINANCIAL_ACCOUNT_STATUS_ACTIVE,
 	}, true, nil
 }
 

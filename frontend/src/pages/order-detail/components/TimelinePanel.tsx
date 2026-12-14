@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Box, Card, Flex, Icon, Separator, Text, Timeline } from "@chakra-ui/react";
+import { Box, Card, Flex, Icon, Separator, Text, Timeline, chakra } from "@chakra-ui/react";
 import {
   AlertTriangle,
   Ban,
@@ -22,7 +22,7 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { PublicUser } from "../../../gen/warehouse/user/v1/user_pb";
 import { UserItem } from "../../../components/entity/UserItem";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
-import { statusLogs, timelineFromKey } from "../../../features/orders/timelineLogs";
+import { statusLogs, timelineFromKey, timelineSlug, timelineTitleKey } from "../../../features/orders/timelineLogs";
 import { formatUnixDateTime } from "../../../lib/datetime";
 
 export interface TimelinePanelProps {
@@ -45,7 +45,7 @@ export interface TimelinePanelProps {
 const LOOK: Partial<Record<OrderStatus, { icon: LucideIcon; palette?: string }>> = {
   [OrderStatus.PENDING]: { icon: ShoppingCart },
   [OrderStatus.PROCESSED]: { icon: CheckCircle2 },
-  [OrderStatus.PICKED]: { icon: PackageCheck },
+  [OrderStatus.PACKED]: { icon: PackageCheck },
   [OrderStatus.SHIPPING]: { icon: Truck },
   [OrderStatus.SHIPPED]: { icon: Navigation },
   [OrderStatus.COMPLETED]: { icon: CircleCheck, palette: "green" },
@@ -66,41 +66,9 @@ export function timelineIcon(log: OrderTimelineLog, index: number): LucideIcon {
   return LOOK[log.status]?.icon ?? Clock;
 }
 
-/**
- * The i18n key per event kind.
- *
- * ⚠ EXPORTED because the order-detail PREVIEW and the seller's rail render the same events. Two screens
- * naming the same event differently is exactly what one shared map prevents. Prefer
- * `timelineTitleKey`, which also tells a placement from a hand-back.
- */
-export const TIMELINE_TITLE: Partial<Record<OrderStatus, string>> = {
-  [OrderStatus.PENDING]: "orders.timeline.placed",
-  [OrderStatus.PROCESSED]: "orders.timeline.confirmed",
-  [OrderStatus.PICKED]: "orders.timeline.picked",
-  [OrderStatus.SHIPPING]: "orders.timeline.shipping",
-  [OrderStatus.SHIPPED]: "orders.timeline.shipped",
-  [OrderStatus.COMPLETED]: "orders.timeline.completed",
-  [OrderStatus.PROBLEM]: "orders.timeline.problem",
-  [OrderStatus.LOST]: "orders.timeline.lost",
-  [OrderStatus.RETURN]: "orders.timeline.return",
-  [OrderStatus.RETURN_COMPLETED]: "orders.timeline.returnCompleted",
-  [OrderStatus.CANCEL]: "orders.timeline.cancelled",
-};
-
-/**
- * The i18n key for one STATUS row, given its place among the status rows (`statusLogs`).
- *
- * ⚠ A `pending` IS TWO DIFFERENT ROWS: the order being placed — always the first status row — or the warehouse
- * handing it back (goods on no rack, the platform cancelled), which carries a note saying why. A row with no status
- * at all is a NOTE, and is not on the timeline: it is in Catatan (a-note-is-a-timeline-row).
- */
-export function timelineTitleKey(log: OrderTimelineLog, index: number): string {
-  if (log.status === OrderStatus.PENDING && index > 0) {
-    return "orders.timeline.handedBack";
-  }
-
-  return TIMELINE_TITLE[log.status] ?? "orders.timeline.unknown";
-}
+// The row names and test ids per status — `timelineTitleKey`, `timelineSlug` — live in features/orders/timelineLogs.ts:
+// this tab, the seller's rail and the warehouse's order page name the same events, and one map is what keeps three
+// screens from naming them differently.
 
 // WHAT IS STILL OWED, per status — the step that has not happened yet.
 //
@@ -110,7 +78,7 @@ export function timelineTitleKey(log: OrderTimelineLog, index: number): string {
 const AWAITING_KEY: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "orders.timeline.awaitingConfirm",
   [OrderStatus.PROCESSED]: "orders.timeline.awaitingPick",
-  [OrderStatus.PICKED]: "orders.timeline.awaitingShip",
+  [OrderStatus.PACKED]: "orders.timeline.awaitingShip",
   [OrderStatus.SHIPPING]: "orders.timeline.awaitingShipped",
   [OrderStatus.SHIPPED]: "orders.timeline.awaitingDelivery",
   [OrderStatus.RETURN]: "orders.timeline.awaitingReturn",
@@ -210,6 +178,8 @@ function LogStep({
   const { t } = useTranslation();
   const testId = `order-timeline-${timelineSlug(log)}`;
   const fromKey = timelineFromKey(log.from);
+  // Who forced it, as the history line names them — the person, or the id that did not resolve.
+  const forcedBy = actor ? actor.name || actor.username : fallback;
 
   return (
     <Timeline.Item data-testid={testId}>
@@ -253,10 +223,20 @@ function LogStep({
           )}
 
           <Box>
-            <Timeline.Title>{title}</Timeline.Title>
-            {/* Date AND TIME. Several orders are confirmed in one morning and picked the same
+            <Timeline.Title>
+              {title}
+              {/* PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*): the
+                  move made without the item scan reads *Dikemas · dipaksa, tanpa scan · oleh <who>*. */}
+              {log.forced && (
+                <chakra.span color="warning.fg" data-testid={`${testId}-forced`}>
+                  {" · "}
+                  {forcedBy ? t("orders.timeline.forced", { who: forcedBy }) : t("orders.timeline.forcedNoActor")}
+                </chakra.span>
+              )}
+            </Timeline.Title>
+            {/* Date AND TIME. Several orders are confirmed in one morning and packed the same
                 afternoon — the day alone cannot put those in order, and "how long did it sit between
-                confirmed and picked" is the question this tab is opened to answer. */}
+                confirmed and packed" is the question this tab is opened to answer. */}
             {/* WHICH SIDE, then when. The two teams act on one order, and "was this the warehouse or us?" is
                 half of what this tab is opened to answer. */}
             <Timeline.Description data-testid={`${testId}-when`}>
@@ -274,24 +254,3 @@ function LogStep({
     </Timeline.Item>
   );
 }
-
-// The testid segment per status row. Stable strings rather than the enum's number, so a selector reads
-// `order-timeline-shipped` and survives the enum gaining a value.
-/** Exported so the seller's timeline RAIL carries the same testids this tab's steps do. */
-export function timelineSlug(log: OrderTimelineLog): string {
-  return SLUG[log.status] ?? "unknown";
-}
-
-const SLUG: Partial<Record<OrderStatus, string>> = {
-  [OrderStatus.PENDING]: "pending",
-  [OrderStatus.PROCESSED]: "processed",
-  [OrderStatus.PICKED]: "picked",
-  [OrderStatus.SHIPPING]: "shipping",
-  [OrderStatus.SHIPPED]: "shipped",
-  [OrderStatus.COMPLETED]: "completed",
-  [OrderStatus.PROBLEM]: "problem",
-  [OrderStatus.LOST]: "lost",
-  [OrderStatus.RETURN]: "return",
-  [OrderStatus.RETURN_COMPLETED]: "return_completed",
-  [OrderStatus.CANCEL]: "cancel",
-};

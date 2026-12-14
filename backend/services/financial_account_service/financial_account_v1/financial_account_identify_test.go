@@ -157,3 +157,64 @@ func TestFinancialAccountIdentify_FillInIsNeverLainnyaAgain(t *testing.T) {
 		t.Fatalf("code = %v, want InvalidArgument", code)
 	}
 }
+
+// bank-and-wallet-offer-other: Tentukan Rekening's fill-in offers the same lists, so an unknown account can become a
+// *Bank lain* account — same id, rows kept — while *Bank lain* on a wallet is refused there too, writing nothing.
+func TestFinancialAccountIdentify_FillInAsAnOtherBank(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+	unknown := unknownWithWithdrawals(t, db, svc)
+
+	_, err := identify(svc, unknown, &financial_accountv1.FinancialAccountIdentity{
+		Type:          financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_WALLET,
+		Provider:      financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK,
+		AccountNumber: "1370000008",
+		Name:          "Half a pair",
+	})
+	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
+		t.Fatalf("Bank lain on a wallet: code = %v, want InvalidArgument", code)
+	}
+
+	got, err := identify(svc, unknown, &financial_accountv1.FinancialAccountIdentity{
+		Type:          financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT,
+		Provider:      financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK,
+		AccountNumber: "1370000008",
+		HolderName:    "PT Melati",
+		Name:          "Mandiri TikTok",
+	})
+	if err != nil {
+		t.Fatalf("fill in as Bank lain: %v", err)
+	}
+
+	if got.GetId() != unknown ||
+		got.GetType() != financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT ||
+		got.GetProvider() != financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK ||
+		got.GetName() != "Mandiri TikTok" {
+		t.Fatalf("filled = %+v", got)
+	}
+
+	if len(logs(t, db, unknown)) != 2 || balance(t, db, unknown) != 4_200_000 {
+		t.Fatal("the withdrawals did not stay with it")
+	}
+}
+
+// bank-and-wallet-offer-other: a wallet outside the list fills in as *Dompet lain*.
+func TestFinancialAccountIdentify_FillInAsAnOtherWallet(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+	unknown := unknownWithWithdrawals(t, db, svc)
+
+	got, err := identify(svc, unknown, &financial_accountv1.FinancialAccountIdentity{
+		Type:          financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_WALLET,
+		Provider:      financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET,
+		AccountNumber: "081300000009",
+		Name:          "GoPay TikTok",
+	})
+	if err != nil {
+		t.Fatalf("fill in as Dompet lain: %v", err)
+	}
+
+	if got.GetProvider() != financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET {
+		t.Fatalf("filled = %+v", got)
+	}
+}

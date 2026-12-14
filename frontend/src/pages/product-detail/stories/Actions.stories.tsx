@@ -9,7 +9,7 @@ import { AtTepung, PRODUCT_DETAIL_META, loaded } from "./kit";
 // about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Actions",
+  title: "Pages/Selling/Products/My Product/Detail/Actions",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

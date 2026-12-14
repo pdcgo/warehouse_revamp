@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Pencil } from "lucide-react";
 
 import { CourierCharge } from "../../../features/restock/CourierCharge";
+import type { DoorPhoto } from "../../../features/restock/doorPhoto";
 import { formatRupiahNumber } from "../../../lib/money";
 
 // THE COURIER'S COD CHARGE ON TERIMA — WHAT WAS PAID, AS TEXT; CHANGED ON ASKING (owner: *"di paket ongkir hilangkan, di
@@ -26,14 +27,13 @@ export function ChargeSection({
   amount,
   charge,
   note,
-  noteMissing,
   onAmount,
   onNote,
   photo,
   onPhoto,
+  photoUploadTo,
   team,
   mark,
-  photoMark,
 }: {
   asked: boolean;
   onAsked: (asked: boolean) => void;
@@ -42,20 +42,22 @@ export function ChargeSection({
   /** The charge it comes to — 0 when none. */
   charge: number;
   note: string;
-  noteMissing: boolean;
   onAmount: (value: string) => void;
   onNote: (value: string) => void;
-  photo: File | null;
-  onPhoto: (file: File | null) => void;
+  /** The courier's slip (the-courier-slip-has-an-optional-photo) — kept with the charge, uploaded as it is picked. */
+  photo: DoorPhoto | null;
+  onPhoto: (photo: DoorPhoto | null) => void;
+  /** The team the slip is kept under — the warehouse counting the box in. */
+  photoUploadTo: bigint;
   /** The selling team that owes it back. */
   team: string;
   mark?: ReactNode;
-  photoMark?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
-  // Ada with an amount and its note, or Tidak ada — anything else is still being filled, and the form stays open.
-  const complete = !asked || (charge > 0 && note.trim() !== "");
+  // Ada with an amount, or Tidak ada — anything else is still being filled, and the form stays open. The note is
+  // optional (the-couriers-charge-note-is-optional).
+  const complete = !asked || charge > 0;
 
   if (editing) {
     return (
@@ -65,13 +67,12 @@ export function ChargeSection({
           onAsked={onAsked}
           amount={amount}
           note={note}
-          noteMissing={noteMissing}
           onAmount={onAmount}
           onNote={onNote}
           photo={photo}
           onPhoto={onPhoto}
+          photoUploadTo={photoUploadTo}
           mark={mark}
-          photoMark={photoMark}
         />
         <Button
           size="xs"

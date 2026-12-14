@@ -48,3 +48,5 @@ small, mechanical change to `reloadAccount`; **I would make it.**
 | Date | Median | Statements | Change |
 | --- | --- | --- | --- |
 | 2026-10-01 | 3.4 ms | 6 | first audit |
+
+🔄 *(2026-12-10, backlog #248 — not re-measured)* `operational_accounts` is dropped ([any-active-account-pays](../../../../docs/business/financial_account/context_decision.md#any-active-account-pays)): the answer is re-read in TWO queries now — the row and its shops — one fewer than above (Archive also no longer deletes the mark); the ONE-statement recommendation would save one query, not two.

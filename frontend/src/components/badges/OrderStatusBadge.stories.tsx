@@ -24,7 +24,7 @@ export const Processed: Story = { args: { status: OrderStatus.PROCESSED } };
 export const Cancel: Story = { args: { status: OrderStatus.CANCEL } };
 
 // Every status side by side, in the status diagram's order — the view that makes the palette decision
-// reviewable. Processed and picked SHARE sky on purpose (both inside the building) and shipping is cyan
+// reviewable. Processed and packed SHARE sky on purpose (both inside the building) and shipping is cyan
 // (handed over), and problem and lost share purple — all the owner's calls, which only read as deliberate
 // when you can see them next to each other.
 export const AllStatuses: Story = {

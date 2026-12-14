@@ -192,7 +192,7 @@ func TestShopeeOrderImport_MakesCustomerServicesMovesAndListsTheRest(t *testing.
 	delivered := seedImportOrder(t, db, shop, "2610201E5F6G7H", "shipped")
 	returned := seedImportOrder(t, db, shop, "2610212J8K9L0M", "shipped")
 	inTransit := seedImportOrder(t, db, shop, "2610212N1P2Q3R", "shipping")
-	notHandedOver := seedImportOrder(t, db, shop, "2610223S4T5U6V", "picked")
+	notHandedOver := seedImportOrder(t, db, shop, "2610223S4T5U6V", "packed")
 	pending := seedImportOrder(t, db, shop, "2610223W7X8Y9Z", "pending")
 	seedImportOrder(t, db, shop, "2610224A1C3E5G", "cancel")
 
@@ -215,7 +215,7 @@ func TestShopeeOrderImport_MakesCustomerServicesMovesAndListsTheRest(t *testing.
 		delivered:     "completed",
 		returned:      "return",
 		inTransit:     "shipped",
-		notHandedOver: "picked",
+		notHandedOver: "packed",
 		pending:       "pending",
 	} {
 		if got := statusOf(t, db, id); got != want {
@@ -225,7 +225,7 @@ func TestShopeeOrderImport_MakesCustomerServicesMovesAndListsTheRest(t *testing.
 
 	wantLine(t, run, "2610201E5F6G7H", "shipped → completed")
 	wantLine(t, run, "2610201A2B3C4D", "already completed")
-	wantLine(t, run, "2610223S4T5U6V", "not handed over yet: still picked here")
+	wantLine(t, run, "2610223S4T5U6V", "not handed over yet: still packed here")
 	wantLine(t, run, "2610223W7X8Y9Z", "cancelled on the platform (Batal)")
 	wantLine(t, run, "2610224A1C3E5G", "cancelled on the platform, and no live order here")
 	wantLine(t, run, "2610235H7J9K2L", "cancelled on the platform, and no live order here")

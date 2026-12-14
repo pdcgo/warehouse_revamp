@@ -47,9 +47,19 @@ func (s *Service) BatchList(
 			q = q.Where("b.supplier_id = ?", supplierID)
 		}
 
+		// WHOSE GOODS (the-batch-list-filters-by-team): the selling team written on the batch at mint
+		// (a-batch-carries-its-owner) — inventory's own column, so the rows, the count and the header figures narrow in
+		// the same statements, and no page is ever short of a team's batches on another page.
+		if ownerTeamID := filter.GetOwnerTeamId(); ownerTeamID != 0 {
+			q = q.Where("b.team_id = ?", ownerTeamID)
+		}
+
 		switch filter.GetExpiry() {
 		case inventoryv1.BatchExpiryFilter_BATCH_EXPIRY_FILTER_EXPIRING_SOON:
-			q = q.Where("b.expired_at IS NOT NULL AND b.expired_at < ?", soonCutoff(time.Now()))
+			// Batches WITH UNITS LEFT only (expiry-is-a-report: "batches with units left whose expired_at falls within a
+			// window") — an emptied batch has nothing left to expire. Written as the partial index's own predicate
+			// (`batches_expiry_idx`, 00025: stock_count > 0 AND expired_at IS NOT NULL) so the planner can use it.
+			q = q.Where("b.stock_count > 0 AND b.expired_at IS NOT NULL AND b.expired_at < ?", soonCutoff(time.Now()))
 		case inventoryv1.BatchExpiryFilter_BATCH_EXPIRY_FILTER_NO_EXPIRY:
 			q = q.Where("b.expired_at IS NULL")
 		}
@@ -99,7 +109,8 @@ func (s *Service) BatchList(
 	}
 
 	// Over the WHOLE filtered set, not this page: the header's "ready value" and "expiring soon" count every batch the
-	// filter matched.
+	// filter matched. Expiring soon counts batches WITH UNITS LEFT only, as the filter does (expiry-is-a-report); it
+	// rides the ready value's own read of the filtered rows, so it costs no statement of its own.
 	var agg struct {
 		ReadyValue   float64
 		ExpiringSoon int64
@@ -108,7 +119,7 @@ func (s *Service) BatchList(
 	err = base().
 		Select(`
 			COALESCE(SUM(b.stock_valuation), 0) AS ready_value,
-			COALESCE(SUM(CASE WHEN b.expired_at IS NOT NULL AND b.expired_at < ? THEN 1 ELSE 0 END), 0) AS expiring_soon`,
+			COALESCE(SUM(CASE WHEN b.stock_count > 0 AND b.expired_at IS NOT NULL AND b.expired_at < ? THEN 1 ELSE 0 END), 0) AS expiring_soon`,
 			soonCutoff(time.Now())).
 		Scan(&agg).
 		Error
@@ -120,6 +131,14 @@ func (s *Service) BatchList(
 	for i := range rows {
 		batches = append(batches, batchRowToProto(&rows[i]))
 	}
+
+	err = s.withProductRacks(ctx, warehouseID, batches)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	// A return's batch names its order — one call for the page (a-returns-batch-opens-its-order).
+	s.withReturnOrders(ctx, rows, batches)
 
 	items, ids := batchListItems(batches, req.Msg.GetDataRequest())
 
@@ -134,6 +153,67 @@ func (s *Service) BatchList(
 		ReadyValueTotal:   agg.ReadyValue,
 		ExpiringSoonCount: uint64(agg.ExpiringSoon),
 	}), nil
+}
+
+// withProductRacks names, on each batch of the page with units left, the racks its PRODUCT sits on in the warehouse now
+// (the-expiry-report-is-the-batch-list: the report's rows name their racks, as expiry-is-a-report asks) — so the crew
+// reading *Kedaluwarsa ≤ 30 hari* knows where to go. A rack counts per product, never per batch
+// (`product_placements`), so two batches of one product name the same racks. Only racks with units on them — a rack the
+// product left is not a place to look (ProductPlaces' rule) — by code, the pick walk's order. An emptied batch names
+// none: nothing of it is left to find.
+//
+// ONE statement for the page, whatever its size (no read per row), and none when no row has units left.
+func (s *Service) withProductRacks(ctx context.Context, warehouseID uint64, batches []*inventoryv1.StockBatch) error {
+	productIDs := make([]uint64, 0, len(batches))
+	seen := make(map[uint64]struct{}, len(batches))
+
+	for _, b := range batches {
+		if b.GetReady() <= 0 {
+			continue
+		}
+
+		if _, dup := seen[b.GetProductId()]; dup {
+			continue
+		}
+
+		seen[b.GetProductId()] = struct{}{}
+		productIDs = append(productIDs, b.GetProductId())
+	}
+
+	if len(productIDs) == 0 {
+		return nil
+	}
+
+	var rows []struct {
+		ProductID uint64
+		Code      string
+	}
+
+	err := s.db.
+		WithContext(ctx).
+		Table("product_placements AS pp").
+		Select("pp.product_id, r.code").
+		Joins("JOIN placements r ON r.id = pp.placement_id").
+		Where("pp.warehouse_id = ? AND pp.product_id IN ? AND pp.stock_count > 0", warehouseID, productIDs).
+		Order("pp.product_id, r.code").
+		Scan(&rows).
+		Error
+	if err != nil {
+		return err
+	}
+
+	codes := make(map[uint64][]string, len(productIDs))
+	for _, r := range rows {
+		codes[r.ProductID] = append(codes[r.ProductID], r.Code)
+	}
+
+	for _, b := range batches {
+		if b.GetReady() > 0 {
+			b.RackCodes = codes[b.GetProductId()]
+		}
+	}
+
+	return nil
 }
 
 // soonCutoff is the "expiring ≤ 30 days" boundary, EXCLUSIVE: the Jakarta midnight that starts the 31st day after

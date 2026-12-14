@@ -15,7 +15,8 @@ package eventsv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v12 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1"
+	v13 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1"
+	v12 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
 	v11 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -133,6 +134,7 @@ type Event struct {
 	//	*Event_OrderStatusChanged
 	//	*Event_OrderReturnAccepted
 	//	*Event_InventoryTxCancel
+	//	*Event_OrderShopChanged
 	//	*Event_SettlementLogPosted
 	//	*Event_RestockAccepted
 	//	*Event_RestockCreated
@@ -142,9 +144,17 @@ type Event struct {
 	//	*Event_WarehouseTransferUpdated
 	//	*Event_WarehouseTransferCancelled
 	//	*Event_WarehouseTransferAccepted
+	//	*Event_RestockReceivedCountCorrected
+	//	*Event_CustomShipmentCreated
+	//	*Event_CustomShipmentCostUpdated
+	//	*Event_CustomShipmentCancelled
+	//	*Event_CustomShipmentHandedOver
+	//	*Event_RestockRefunded
+	//	*Event_CustomShipmentReceived
 	//	*Event_LiabilityPaymentAccepted
 	//	*Event_ExpenseCreated
 	//	*Event_ExpenseAdjusted
+	//	*Event_FinancialAccountCapitalRecorded
 	Message       isEvent_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -276,6 +286,15 @@ func (x *Event) GetInventoryTxCancel() *InventoryTxCancel {
 	return nil
 }
 
+func (x *Event) GetOrderShopChanged() *OrderShopChanged {
+	if x != nil {
+		if x, ok := x.Message.(*Event_OrderShopChanged); ok {
+			return x.OrderShopChanged
+		}
+	}
+	return nil
+}
+
 func (x *Event) GetSettlementLogPosted() *SettlementLogPosted {
 	if x != nil {
 		if x, ok := x.Message.(*Event_SettlementLogPosted); ok {
@@ -357,6 +376,69 @@ func (x *Event) GetWarehouseTransferAccepted() *WarehouseTransferAccepted {
 	return nil
 }
 
+func (x *Event) GetRestockReceivedCountCorrected() *RestockReceivedCountCorrected {
+	if x != nil {
+		if x, ok := x.Message.(*Event_RestockReceivedCountCorrected); ok {
+			return x.RestockReceivedCountCorrected
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetCustomShipmentCreated() *CustomShipmentCreated {
+	if x != nil {
+		if x, ok := x.Message.(*Event_CustomShipmentCreated); ok {
+			return x.CustomShipmentCreated
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetCustomShipmentCostUpdated() *CustomShipmentCostUpdated {
+	if x != nil {
+		if x, ok := x.Message.(*Event_CustomShipmentCostUpdated); ok {
+			return x.CustomShipmentCostUpdated
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetCustomShipmentCancelled() *CustomShipmentCancelled {
+	if x != nil {
+		if x, ok := x.Message.(*Event_CustomShipmentCancelled); ok {
+			return x.CustomShipmentCancelled
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetCustomShipmentHandedOver() *CustomShipmentHandedOver {
+	if x != nil {
+		if x, ok := x.Message.(*Event_CustomShipmentHandedOver); ok {
+			return x.CustomShipmentHandedOver
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetRestockRefunded() *RestockRefunded {
+	if x != nil {
+		if x, ok := x.Message.(*Event_RestockRefunded); ok {
+			return x.RestockRefunded
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetCustomShipmentReceived() *CustomShipmentReceived {
+	if x != nil {
+		if x, ok := x.Message.(*Event_CustomShipmentReceived); ok {
+			return x.CustomShipmentReceived
+		}
+	}
+	return nil
+}
+
 func (x *Event) GetLiabilityPaymentAccepted() *LiabilityPaymentAccepted {
 	if x != nil {
 		if x, ok := x.Message.(*Event_LiabilityPaymentAccepted); ok {
@@ -384,13 +466,22 @@ func (x *Event) GetExpenseAdjusted() *ExpenseAdjusted {
 	return nil
 }
 
+func (x *Event) GetFinancialAccountCapitalRecorded() *FinancialAccountCapitalRecorded {
+	if x != nil {
+		if x, ok := x.Message.(*Event_FinancialAccountCapitalRecorded); ok {
+			return x.FinancialAccountCapitalRecorded
+		}
+	}
+	return nil
+}
+
 type isEvent_Message interface {
 	isEvent_Message()
 }
 
 type Event_MemberRemoved struct {
 	// Variants are numbered in a block per context: user 100–199, selling 200–299, settlement 300–399,
-	// inventory 400–499, liability 500–599, expense 600–699.
+	// inventory 400–499, liability 500–599, expense 600–699, financial account 700–799.
 	MemberRemoved *MemberRemoved `protobuf:"bytes,100,opt,name=member_removed,json=memberRemoved,proto3,oneof"`
 }
 
@@ -412,6 +503,10 @@ type Event_OrderReturnAccepted struct {
 
 type Event_InventoryTxCancel struct {
 	InventoryTxCancel *InventoryTxCancel `protobuf:"bytes,204,opt,name=inventory_tx_cancel,json=inventoryTxCancel,proto3,oneof"`
+}
+
+type Event_OrderShopChanged struct {
+	OrderShopChanged *OrderShopChanged `protobuf:"bytes,205,opt,name=order_shop_changed,json=orderShopChanged,proto3,oneof"`
 }
 
 type Event_SettlementLogPosted struct {
@@ -450,6 +545,34 @@ type Event_WarehouseTransferAccepted struct {
 	WarehouseTransferAccepted *WarehouseTransferAccepted `protobuf:"bytes,407,opt,name=warehouse_transfer_accepted,json=warehouseTransferAccepted,proto3,oneof"`
 }
 
+type Event_RestockReceivedCountCorrected struct {
+	RestockReceivedCountCorrected *RestockReceivedCountCorrected `protobuf:"bytes,408,opt,name=restock_received_count_corrected,json=restockReceivedCountCorrected,proto3,oneof"`
+}
+
+type Event_CustomShipmentCreated struct {
+	CustomShipmentCreated *CustomShipmentCreated `protobuf:"bytes,409,opt,name=custom_shipment_created,json=customShipmentCreated,proto3,oneof"`
+}
+
+type Event_CustomShipmentCostUpdated struct {
+	CustomShipmentCostUpdated *CustomShipmentCostUpdated `protobuf:"bytes,410,opt,name=custom_shipment_cost_updated,json=customShipmentCostUpdated,proto3,oneof"`
+}
+
+type Event_CustomShipmentCancelled struct {
+	CustomShipmentCancelled *CustomShipmentCancelled `protobuf:"bytes,411,opt,name=custom_shipment_cancelled,json=customShipmentCancelled,proto3,oneof"`
+}
+
+type Event_CustomShipmentHandedOver struct {
+	CustomShipmentHandedOver *CustomShipmentHandedOver `protobuf:"bytes,412,opt,name=custom_shipment_handed_over,json=customShipmentHandedOver,proto3,oneof"`
+}
+
+type Event_RestockRefunded struct {
+	RestockRefunded *RestockRefunded `protobuf:"bytes,413,opt,name=restock_refunded,json=restockRefunded,proto3,oneof"`
+}
+
+type Event_CustomShipmentReceived struct {
+	CustomShipmentReceived *CustomShipmentReceived `protobuf:"bytes,414,opt,name=custom_shipment_received,json=customShipmentReceived,proto3,oneof"`
+}
+
 type Event_LiabilityPaymentAccepted struct {
 	LiabilityPaymentAccepted *LiabilityPaymentAccepted `protobuf:"bytes,500,opt,name=liability_payment_accepted,json=liabilityPaymentAccepted,proto3,oneof"`
 }
@@ -460,6 +583,10 @@ type Event_ExpenseCreated struct {
 
 type Event_ExpenseAdjusted struct {
 	ExpenseAdjusted *ExpenseAdjusted `protobuf:"bytes,601,opt,name=expense_adjusted,json=expenseAdjusted,proto3,oneof"`
+}
+
+type Event_FinancialAccountCapitalRecorded struct {
+	FinancialAccountCapitalRecorded *FinancialAccountCapitalRecorded `protobuf:"bytes,700,opt,name=financial_account_capital_recorded,json=financialAccountCapitalRecorded,proto3,oneof"`
 }
 
 func (*Event_MemberRemoved) isEvent_Message() {}
@@ -473,6 +600,8 @@ func (*Event_OrderStatusChanged) isEvent_Message() {}
 func (*Event_OrderReturnAccepted) isEvent_Message() {}
 
 func (*Event_InventoryTxCancel) isEvent_Message() {}
+
+func (*Event_OrderShopChanged) isEvent_Message() {}
 
 func (*Event_SettlementLogPosted) isEvent_Message() {}
 
@@ -492,11 +621,27 @@ func (*Event_WarehouseTransferCancelled) isEvent_Message() {}
 
 func (*Event_WarehouseTransferAccepted) isEvent_Message() {}
 
+func (*Event_RestockReceivedCountCorrected) isEvent_Message() {}
+
+func (*Event_CustomShipmentCreated) isEvent_Message() {}
+
+func (*Event_CustomShipmentCostUpdated) isEvent_Message() {}
+
+func (*Event_CustomShipmentCancelled) isEvent_Message() {}
+
+func (*Event_CustomShipmentHandedOver) isEvent_Message() {}
+
+func (*Event_RestockRefunded) isEvent_Message() {}
+
+func (*Event_CustomShipmentReceived) isEvent_Message() {}
+
 func (*Event_LiabilityPaymentAccepted) isEvent_Message() {}
 
 func (*Event_ExpenseCreated) isEvent_Message() {}
 
 func (*Event_ExpenseAdjusted) isEvent_Message() {}
+
+func (*Event_FinancialAccountCapitalRecorded) isEvent_Message() {}
 
 // MemberRemoved announces that a person left ONE team (removing-a-member-drops-their-shop-access).
 //
@@ -608,8 +753,9 @@ type SettlementLogPosted struct {
 	// POSITIVE IS MONEY TOWARD US. An event published while it was an int64 still reads: protojson carried it as a
 	// quoted number, which a double field accepts.
 	Change float64 `protobuf:"fixed64,10,opt,name=change,proto3" json:"change,omitempty"`
-	// The account's position after this row. Audit only — no report folds it.
-	Balance float64 `protobuf:"fixed64,11,opt,name=balance,proto3" json:"balance,omitempty"`
+	// The ORDER's position after this row (the row's `order_balance`) — UNSET on a shop-addressed row. Audit only — no
+	// report folds it. Was `balance`, same number.
+	OrderBalance *float64 `protobuf:"fixed64,11,opt,name=order_balance,json=orderBalance,proto3,oneof" json:"order_balance,omitempty"`
 	// YYYY-MM-DD. The day the report BUCKETS on (#posted-on-buckets-the-report) — a string, so no
 	// consumer re-derives a day from an instant in some other timezone.
 	PostedOn string `protobuf:"bytes,12,opt,name=posted_on,json=postedOn,proto3" json:"posted_on,omitempty"`
@@ -620,7 +766,10 @@ type SettlementLogPosted struct {
 	// WHO THE PER-USER REPORT COUNTS A SHOP ROW FOR — the shop's primary CS on an IMPORTED shop row, written
 	// on the row by settlement (#settlement-asks-the-shop-for-its-primary-cs). 0 = the row's actor counts it.
 	// Carried, never re-asked: a replay folds the person the row was written with.
-	UserId        uint64 `protobuf:"varint,16,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId uint64 `protobuf:"varint,16,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// The SHOP's running total after this row (the row's `shop_balance`) — every row of the shop but the estimate
+	// (initial_total and its cancel), which carries it unchanged. Audit only — no report folds it.
+	ShopBalance   float64 `protobuf:"fixed64,18,opt,name=shop_balance,json=shopBalance,proto3" json:"shop_balance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -732,9 +881,9 @@ func (x *SettlementLogPosted) GetChange() float64 {
 	return 0
 }
 
-func (x *SettlementLogPosted) GetBalance() float64 {
-	if x != nil {
-		return x.Balance
+func (x *SettlementLogPosted) GetOrderBalance() float64 {
+	if x != nil && x.OrderBalance != nil {
+		return *x.OrderBalance
 	}
 	return 0
 }
@@ -770,6 +919,13 @@ func (x *SettlementLogPosted) GetNote() string {
 func (x *SettlementLogPosted) GetUserId() uint64 {
 	if x != nil {
 		return x.UserId
+	}
+	return 0
+}
+
+func (x *SettlementLogPosted) GetShopBalance() float64 {
+	if x != nil {
+		return x.ShopBalance
 	}
 	return 0
 }
@@ -1408,7 +1564,8 @@ type OrderReturnAccepted struct {
 	TimelineLogId uint64 `protobuf:"varint,6,opt,name=timeline_log_id,json=timelineLogId,proto3" json:"timeline_log_id,omitempty"`
 	// What the courier asked at the door, exact rupiah; 0 = nothing, which posts nothing — the common case.
 	CourierCharge float64 `protobuf:"fixed64,7,opt,name=courier_charge,json=courierCharge,proto3" json:"courier_charge,omitempty"`
-	// What it was for (an-incidental-line-must-say-what-it-was-for). Set whenever the charge is.
+	// What it was for — optional (the-couriers-charge-note-is-optional): "" when none was given, and always "" with no
+	// charge.
 	CourierChargeNote string `protobuf:"bytes,8,opt,name=courier_charge_note,json=courierChargeNote,proto3" json:"courier_charge_note,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -1500,6 +1657,130 @@ func (x *OrderReturnAccepted) GetCourierChargeNote() string {
 	return ""
 }
 
+// OrderShopChanged announces that an order's SHOP WAS FIXED — filed under the wrong shop, moved to another shop of the
+// same team and marketplace (an-orders-shop-is-fixed-and-counted-on-the-day) — and the fix COMMITTED.
+//
+// Published by selling_service after OrderShopUpdate's transaction commits, after the commit and non-fatal, as
+// OrderStatusChanged is. Two consumers, each its own subscription:
+//
+//   - selling_service's order-metrics fold counts the move ON THE DAY OF THE FIX: every metric the order had been
+//     counted in before the fix (the moves on its timeline before `timeline_log_id`) −1 with the order's figures under
+//     the old shop and +1 under the new one. Past days are never re-filed.
+//   - settlement_service moves the order's account to the new shop: the account's shop, and a pair of rows per
+//     settlement type — out of the old shop, into the new — on the day it learns of it, so the new shop's statement
+//     imports and the shop reports move with it.
+//
+// ⚠ `event_id` is `order-shop-changed:<change_id>` — one per fix, so a redelivery and a replay collide in every
+// consumer's dedup. `occurred_at` is the fix's own instant (its timeline row's), the day the move counts on
+// (a-fact-counts-on-the-day-it-happened). Fixes of one order are serialised by the order's row lock, so a later fix
+// always has a larger `change_id`: a consumer that already applied a later one ignores an older one delivered late.
+type OrderShopChanged struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The SELLING team that owns the order, and the order.
+	TeamId  uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	OrderId uint64 `protobuf:"varint,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// The shop the order was filed under, and the one it is filed under now — both the team's, one marketplace.
+	FromShopId uint64 `protobuf:"varint,3,opt,name=from_shop_id,json=fromShopId,proto3" json:"from_shop_id,omitempty"`
+	ToShopId   uint64 `protobuf:"varint,4,opt,name=to_shop_id,json=toShopId,proto3" json:"to_shop_id,omitempty"`
+	// The `order_shop_changes` row the fix wrote — what the event id is derived from, and how fixes of one order are
+	// ordered.
+	ChangeId uint64 `protobuf:"varint,5,opt,name=change_id,json=changeId,proto3" json:"change_id,omitempty"`
+	// The note row the fix wrote on the order's timeline: the moves BEFORE it are the ones the fix carries over.
+	TimelineLogId uint64 `protobuf:"varint,6,opt,name=timeline_log_id,json=timelineLogId,proto3" json:"timeline_log_id,omitempty"`
+	// WHO FIXED IT (every-entry-names-who-posted-it) — 0 when unattended — and whether as Root or the Administrator from
+	// outside the team (an-override-is-stamped-in-every-service). Stamped on settlement's moving rows.
+	ActorId         uint64 `protobuf:"varint,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride bool   `protobuf:"varint,8,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *OrderShopChanged) Reset() {
+	*x = OrderShopChanged{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderShopChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderShopChanged) ProtoMessage() {}
+
+func (x *OrderShopChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderShopChanged.ProtoReflect.Descriptor instead.
+func (*OrderShopChanged) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *OrderShopChanged) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetFromShopId() uint64 {
+	if x != nil {
+		return x.FromShopId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetToShopId() uint64 {
+	if x != nil {
+		return x.ToShopId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetChangeId() uint64 {
+	if x != nil {
+		return x.ChangeId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetTimelineLogId() uint64 {
+	if x != nil {
+		return x.TimelineLogId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *OrderShopChanged) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
 // RestockAccepted announces that a warehouse COUNTED AND ACCEPTED a restock, and the accept COMMITTED.
 //
 // Published by inventory_service after RestockRequestFulfill's transaction commits. supplier_service folds it into a
@@ -1518,8 +1799,10 @@ type RestockAccepted struct {
 	TeamId uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	// The warehouse team that counted it.
 	WarehouseId uint64 `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
-	// The RESTOCK's supplier, 0 = none — every line counts for it until restock lines name a store
-	// (the-supplier-comes-from-the-restock-until-lines-name-a-store). With 0 there is nothing to fold.
+	// The one supplier EVERY line names, 0 when they disagree or one names none. supplier_service no longer folds by it:
+	// each line counts for its OWN supplier (the-supplier-comes-from-the-restock-until-lines-name-a-store — switched
+	// 2026-11-14), and a line naming none counts for nobody. Kept for a consumer reading the restock as a whole; a line
+	// reading 0 beside a non-zero value here is an event from before lines carried their supplier.
 	SupplierId uint64 `protobuf:"varint,4,opt,name=supplier_id,json=supplierId,proto3" json:"supplier_id,omitempty"`
 	// YYYY-MM-DD — the accept's JAKARTA day, the day the figures bucket on. A string, so no consumer re-derives a day
 	// from an instant in some other timezone.
@@ -1544,7 +1827,7 @@ type RestockAccepted struct {
 
 func (x *RestockAccepted) Reset() {
 	*x = RestockAccepted{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[10]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1556,7 +1839,7 @@ func (x *RestockAccepted) String() string {
 func (*RestockAccepted) ProtoMessage() {}
 
 func (x *RestockAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[10]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1569,7 +1852,7 @@ func (x *RestockAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockAccepted.ProtoReflect.Descriptor instead.
 func (*RestockAccepted) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{10}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RestockAccepted) GetRestockId() uint64 {
@@ -1669,8 +1952,9 @@ type RestockAcceptedLine struct {
 	// Units short in the box — the MISSING problem row (a-short-unit-at-the-door-is-missing). Renamed in place from
 	// lost_count.
 	MissingCount int64 `protobuf:"varint,7,opt,name=missing_count,json=missingCount,proto3" json:"missing_count,omitempty"`
-	// The line's own supplier and store (a-line-names-the-channel-it-was-bought-from); 0 = not named. Until restock lines
-	// store them, the restock-level supplier_id above is what a fold reads.
+	// The line's own supplier and store (a-line-names-the-channel-it-was-bought-from); 0 = not named. supplier_service
+	// credits the line's figures to this supplier, and links its product to this store — or to the supplier with no store
+	// (restock-accepted-links-the-product-to-its-channel, a-line-with-no-store-links-under-the-supplier).
 	SupplierId        uint64 `protobuf:"varint,8,opt,name=supplier_id,json=supplierId,proto3" json:"supplier_id,omitempty"`
 	SupplierChannelId uint64 `protobuf:"varint,9,opt,name=supplier_channel_id,json=supplierChannelId,proto3" json:"supplier_channel_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
@@ -1679,7 +1963,7 @@ type RestockAcceptedLine struct {
 
 func (x *RestockAcceptedLine) Reset() {
 	*x = RestockAcceptedLine{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[11]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1691,7 +1975,7 @@ func (x *RestockAcceptedLine) String() string {
 func (*RestockAcceptedLine) ProtoMessage() {}
 
 func (x *RestockAcceptedLine) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[11]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +1988,7 @@ func (x *RestockAcceptedLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockAcceptedLine.ProtoReflect.Descriptor instead.
 func (*RestockAcceptedLine) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{11}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RestockAcceptedLine) GetItemId() uint64 {
@@ -1770,6 +2054,139 @@ func (x *RestockAcceptedLine) GetSupplierChannelId() uint64 {
 	return 0
 }
 
+// RestockReceivedCountCorrected announces that the receiving warehouse CORRECTED an accepted restock's received count
+// (KOREKSI JUMLAH TERIMA), and the correction COMMITTED. supplier_service folds it into the supplier's restock figures ON
+// THE CORRECTION'S DAY, signed (a-received-count-correction-counts-on-its-own-day): too many typed → restock −N and lost
+// on the way +N; too few → the reverse. The accept's day never changes.
+//
+// It carries the line's ordered count and total — a figure's value is units × total ÷ ordered, as for the accept — and
+// SIGNED counts: `accepted_count` is the change in good units (−N out), `missing_count` the change in missing (+N),
+// `broken_count` 0. Team Balance does not listen: nothing is owed between the teams for a door unit.
+//
+// ⚠ `event_id` is `restock-count-corrected:<transaction_id>` — one per correction act (its `adjustment` transaction), so
+// a republish and a re-fold's claim collide in the fold's dedup.
+type RestockReceivedCountCorrected struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RestockId uint64                 `protobuf:"varint,1,opt,name=restock_id,json=restockId,proto3" json:"restock_id,omitempty"`
+	// The SELLING team that bought — the figures' team.
+	TeamId uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The warehouse that corrected it.
+	WarehouseId uint64 `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	// The one supplier every line of the restock names, as RestockAccepted.supplier_id — the fold reads each line's own.
+	SupplierId uint64 `protobuf:"varint,4,opt,name=supplier_id,json=supplierId,proto3" json:"supplier_id,omitempty"`
+	// YYYY-MM-DD — the correction's JAKARTA day, the day the figures move on.
+	CorrectedOn string `protobuf:"bytes,5,opt,name=corrected_on,json=correctedOn,proto3" json:"corrected_on,omitempty"`
+	// The corrected lines only, counts signed as above.
+	Lines           []*RestockAcceptedLine `protobuf:"bytes,6,rep,name=lines,proto3" json:"lines,omitempty"`
+	CorrectedAtUnix int64                  `protobuf:"varint,7,opt,name=corrected_at_unix,json=correctedAtUnix,proto3" json:"corrected_at_unix,omitempty"`
+	// The correction's `adjustment` transaction.
+	TransactionId   uint64 `protobuf:"varint,8,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	ActorId         uint64 `protobuf:"varint,9,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride bool   `protobuf:"varint,10,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RestockReceivedCountCorrected) Reset() {
+	*x = RestockReceivedCountCorrected{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockReceivedCountCorrected) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockReceivedCountCorrected) ProtoMessage() {}
+
+func (x *RestockReceivedCountCorrected) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockReceivedCountCorrected.ProtoReflect.Descriptor instead.
+func (*RestockReceivedCountCorrected) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RestockReceivedCountCorrected) GetRestockId() uint64 {
+	if x != nil {
+		return x.RestockId
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetSupplierId() uint64 {
+	if x != nil {
+		return x.SupplierId
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetCorrectedOn() string {
+	if x != nil {
+		return x.CorrectedOn
+	}
+	return ""
+}
+
+func (x *RestockReceivedCountCorrected) GetLines() []*RestockAcceptedLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *RestockReceivedCountCorrected) GetCorrectedAtUnix() int64 {
+	if x != nil {
+		return x.CorrectedAtUnix
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetTransactionId() uint64 {
+	if x != nil {
+		return x.TransactionId
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *RestockReceivedCountCorrected) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
 // RestockCreated announces a restock was RAISED — the money left the paying account then
 // (a-created-restock-tells-the-financial-account, a-restock-must-name-the-account-that-paid).
 //
@@ -1781,7 +2198,7 @@ type RestockCreated struct {
 	// The selling team that raised it.
 	TeamId      uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	WarehouseId uint64 `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
-	// The operational account that paid.
+	// The account that paid — one of the team's active accounts.
 	FinanceAccountId uint64 `protobuf:"varint,4,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// Goods plus shipping — never the courier's charge, which the warehouse paid
 	// (the-couriers-charge-stays-out-of-total). `double`, as inventory stores it (money-is-double-in-the-api-too).
@@ -1794,7 +2211,7 @@ type RestockCreated struct {
 
 func (x *RestockCreated) Reset() {
 	*x = RestockCreated{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[12]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1806,7 +2223,7 @@ func (x *RestockCreated) String() string {
 func (*RestockCreated) ProtoMessage() {}
 
 func (x *RestockCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[12]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1819,7 +2236,7 @@ func (x *RestockCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockCreated.ProtoReflect.Descriptor instead.
 func (*RestockCreated) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{12}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RestockCreated) GetRestockId() uint64 {
@@ -1891,7 +2308,7 @@ type RestockCancelled struct {
 
 func (x *RestockCancelled) Reset() {
 	*x = RestockCancelled{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[13]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1903,7 +2320,7 @@ func (x *RestockCancelled) String() string {
 func (*RestockCancelled) ProtoMessage() {}
 
 func (x *RestockCancelled) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[13]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1916,7 +2333,7 @@ func (x *RestockCancelled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockCancelled.ProtoReflect.Descriptor instead.
 func (*RestockCancelled) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{13}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RestockCancelled) GetRestockId() uint64 {
@@ -1990,7 +2407,7 @@ type RestockUpdated struct {
 
 func (x *RestockUpdated) Reset() {
 	*x = RestockUpdated{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[14]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2419,7 @@ func (x *RestockUpdated) String() string {
 func (*RestockUpdated) ProtoMessage() {}
 
 func (x *RestockUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[14]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2432,7 @@ func (x *RestockUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockUpdated.ProtoReflect.Descriptor instead.
 func (*RestockUpdated) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{14}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RestockUpdated) GetRestockId() uint64 {
@@ -2104,7 +2521,7 @@ type WarehouseTransferCreated struct {
 
 func (x *WarehouseTransferCreated) Reset() {
 	*x = WarehouseTransferCreated{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[15]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2533,7 @@ func (x *WarehouseTransferCreated) String() string {
 func (*WarehouseTransferCreated) ProtoMessage() {}
 
 func (x *WarehouseTransferCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[15]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2546,7 @@ func (x *WarehouseTransferCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarehouseTransferCreated.ProtoReflect.Descriptor instead.
 func (*WarehouseTransferCreated) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *WarehouseTransferCreated) GetTransferId() uint64 {
@@ -2210,7 +2627,7 @@ type WarehouseTransferUpdated struct {
 
 func (x *WarehouseTransferUpdated) Reset() {
 	*x = WarehouseTransferUpdated{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[16]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2222,7 +2639,7 @@ func (x *WarehouseTransferUpdated) String() string {
 func (*WarehouseTransferUpdated) ProtoMessage() {}
 
 func (x *WarehouseTransferUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[16]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2235,7 +2652,7 @@ func (x *WarehouseTransferUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarehouseTransferUpdated.ProtoReflect.Descriptor instead.
 func (*WarehouseTransferUpdated) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WarehouseTransferUpdated) GetTransferId() uint64 {
@@ -2312,7 +2729,7 @@ type WarehouseTransferCancelled struct {
 
 func (x *WarehouseTransferCancelled) Reset() {
 	*x = WarehouseTransferCancelled{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[17]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2324,7 +2741,7 @@ func (x *WarehouseTransferCancelled) String() string {
 func (*WarehouseTransferCancelled) ProtoMessage() {}
 
 func (x *WarehouseTransferCancelled) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[17]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2337,7 +2754,7 @@ func (x *WarehouseTransferCancelled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarehouseTransferCancelled.ProtoReflect.Descriptor instead.
 func (*WarehouseTransferCancelled) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WarehouseTransferCancelled) GetTransferId() uint64 {
@@ -2409,7 +2826,7 @@ type WarehouseTransferAccepted struct {
 
 func (x *WarehouseTransferAccepted) Reset() {
 	*x = WarehouseTransferAccepted{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[18]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2421,7 +2838,7 @@ func (x *WarehouseTransferAccepted) String() string {
 func (*WarehouseTransferAccepted) ProtoMessage() {}
 
 func (x *WarehouseTransferAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[18]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2434,7 +2851,7 @@ func (x *WarehouseTransferAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarehouseTransferAccepted.ProtoReflect.Descriptor instead.
 func (*WarehouseTransferAccepted) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *WarehouseTransferAccepted) GetTransferId() uint64 {
@@ -2493,6 +2910,722 @@ func (x *WarehouseTransferAccepted) GetAcceptedAtUnix() int64 {
 	return 0
 }
 
+// CustomShipmentCreated announces a parcel CREATED by its selling team — and, for a TEAM payer, the courier cost typed
+// with it (0 = typed later, or never). A WAREHOUSE payer's carries no account and 0: nothing is posted until the
+// handover. `event_id` is `custom-shipment-created:<custom_shipment_id>`.
+type CustomShipmentCreated struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CustomShipmentId uint64                 `protobuf:"varint,1,opt,name=custom_shipment_id,json=customShipmentId,proto3" json:"custom_shipment_id,omitempty"`
+	// The owning selling team — the one that pays.
+	TeamId uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The warehouse it ships from.
+	WarehouseId uint64                  `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	Kind        v12.CustomShipmentKind  `protobuf:"varint,4,opt,name=kind,proto3,enum=warehouse.inventory.v1.CustomShipmentKind" json:"kind,omitempty"`
+	Payer       v12.CustomShipmentPayer `protobuf:"varint,5,opt,name=payer,proto3,enum=warehouse.inventory.v1.CustomShipmentPayer" json:"payer,omitempty"`
+	// TEAM payer: the account that pays and the cost, rupiah; a listener posts nothing for 0. WAREHOUSE payer: 0 and 0.
+	FinanceAccountId uint64  `protobuf:"varint,6,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
+	Amount           float64 `protobuf:"fixed64,7,opt,name=amount,proto3" json:"amount,omitempty"`
+	// Who created it — read from the stored parcel — and whether as Root or the Administrator from outside the team
+	// (an-override-is-stamped-in-every-service).
+	ActorId         uint64 `protobuf:"varint,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride bool   `protobuf:"varint,9,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	CreatedAtUnix   int64  `protobuf:"varint,10,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CustomShipmentCreated) Reset() {
+	*x = CustomShipmentCreated{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomShipmentCreated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomShipmentCreated) ProtoMessage() {}
+
+func (x *CustomShipmentCreated) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomShipmentCreated.ProtoReflect.Descriptor instead.
+func (*CustomShipmentCreated) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CustomShipmentCreated) GetCustomShipmentId() uint64 {
+	if x != nil {
+		return x.CustomShipmentId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCreated) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCreated) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCreated) GetKind() v12.CustomShipmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v12.CustomShipmentKind(0)
+}
+
+func (x *CustomShipmentCreated) GetPayer() v12.CustomShipmentPayer {
+	if x != nil {
+		return x.Payer
+	}
+	return v12.CustomShipmentPayer(0)
+}
+
+func (x *CustomShipmentCreated) GetFinanceAccountId() uint64 {
+	if x != nil {
+		return x.FinanceAccountId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCreated) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *CustomShipmentCreated) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCreated) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *CustomShipmentCreated) GetCreatedAtUnix() int64 {
+	if x != nil {
+		return x.CreatedAtUnix
+	}
+	return 0
+}
+
+// CustomShipmentCostUpdated announces *Ubah Ongkir* — a TEAM payer's edit that changed the cost or the account, until the
+// handover. Not sent for an edit that changed neither. Both sides are carried, as WarehouseTransferUpdated: the same
+// account means post new − old; a different account means the old one gets old_amount back and the new one pays
+// new_amount. `event_id` is `custom-shipment-cost-updated:<custom_shipment_id>:<cost_revision>` — one per edit that
+// moved money.
+type CustomShipmentCostUpdated struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	CustomShipmentId    uint64                 `protobuf:"varint,1,opt,name=custom_shipment_id,json=customShipmentId,proto3" json:"custom_shipment_id,omitempty"`
+	TeamId              uint64                 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	OldFinanceAccountId uint64                 `protobuf:"varint,3,opt,name=old_finance_account_id,json=oldFinanceAccountId,proto3" json:"old_finance_account_id,omitempty"`
+	NewFinanceAccountId uint64                 `protobuf:"varint,4,opt,name=new_finance_account_id,json=newFinanceAccountId,proto3" json:"new_finance_account_id,omitempty"`
+	OldAmount           float64                `protobuf:"fixed64,5,opt,name=old_amount,json=oldAmount,proto3" json:"old_amount,omitempty"`
+	NewAmount           float64                `protobuf:"fixed64,6,opt,name=new_amount,json=newAmount,proto3" json:"new_amount,omitempty"`
+	ActorId             uint64                 `protobuf:"varint,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride     bool                   `protobuf:"varint,8,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	UpdatedAtUnix       int64                  `protobuf:"varint,9,opt,name=updated_at_unix,json=updatedAtUnix,proto3" json:"updated_at_unix,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *CustomShipmentCostUpdated) Reset() {
+	*x = CustomShipmentCostUpdated{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomShipmentCostUpdated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomShipmentCostUpdated) ProtoMessage() {}
+
+func (x *CustomShipmentCostUpdated) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomShipmentCostUpdated.ProtoReflect.Descriptor instead.
+func (*CustomShipmentCostUpdated) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CustomShipmentCostUpdated) GetCustomShipmentId() uint64 {
+	if x != nil {
+		return x.CustomShipmentId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetOldFinanceAccountId() uint64 {
+	if x != nil {
+		return x.OldFinanceAccountId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetNewFinanceAccountId() uint64 {
+	if x != nil {
+		return x.NewFinanceAccountId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetOldAmount() float64 {
+	if x != nil {
+		return x.OldAmount
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetNewAmount() float64 {
+	if x != nil {
+		return x.NewAmount
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCostUpdated) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *CustomShipmentCostUpdated) GetUpdatedAtUnix() int64 {
+	if x != nil {
+		return x.UpdatedAtUnix
+	}
+	return 0
+}
+
+// CustomShipmentCancelled announces a parcel called off by its selling team while REQUESTED
+// (a-custom-shipment-is-cancelled-only-while-requested): a TEAM payer's posted cost comes back to the account that paid;
+// a WAREHOUSE payer had nothing posted. `event_id` is `custom-shipment-cancelled:<custom_shipment_id>` — a parcel is
+// cancelled once.
+type CustomShipmentCancelled struct {
+	state            protoimpl.MessageState  `protogen:"open.v1"`
+	CustomShipmentId uint64                  `protobuf:"varint,1,opt,name=custom_shipment_id,json=customShipmentId,proto3" json:"custom_shipment_id,omitempty"`
+	TeamId           uint64                  `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	WarehouseId      uint64                  `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	Kind             v12.CustomShipmentKind  `protobuf:"varint,4,opt,name=kind,proto3,enum=warehouse.inventory.v1.CustomShipmentKind" json:"kind,omitempty"`
+	Payer            v12.CustomShipmentPayer `protobuf:"varint,5,opt,name=payer,proto3,enum=warehouse.inventory.v1.CustomShipmentPayer" json:"payer,omitempty"`
+	// The account that paid and the amount it gets back; 0 = nothing was posted.
+	FinanceAccountId uint64  `protobuf:"varint,6,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
+	Amount           float64 `protobuf:"fixed64,7,opt,name=amount,proto3" json:"amount,omitempty"`
+	ActorId          uint64  `protobuf:"varint,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride  bool    `protobuf:"varint,9,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	CancelledAtUnix  int64   `protobuf:"varint,10,opt,name=cancelled_at_unix,json=cancelledAtUnix,proto3" json:"cancelled_at_unix,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CustomShipmentCancelled) Reset() {
+	*x = CustomShipmentCancelled{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomShipmentCancelled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomShipmentCancelled) ProtoMessage() {}
+
+func (x *CustomShipmentCancelled) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomShipmentCancelled.ProtoReflect.Descriptor instead.
+func (*CustomShipmentCancelled) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CustomShipmentCancelled) GetCustomShipmentId() uint64 {
+	if x != nil {
+		return x.CustomShipmentId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCancelled) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCancelled) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCancelled) GetKind() v12.CustomShipmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v12.CustomShipmentKind(0)
+}
+
+func (x *CustomShipmentCancelled) GetPayer() v12.CustomShipmentPayer {
+	if x != nil {
+		return x.Payer
+	}
+	return v12.CustomShipmentPayer(0)
+}
+
+func (x *CustomShipmentCancelled) GetFinanceAccountId() uint64 {
+	if x != nil {
+		return x.FinanceAccountId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCancelled) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *CustomShipmentCancelled) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *CustomShipmentCancelled) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *CustomShipmentCancelled) GetCancelledAtUnix() int64 {
+	if x != nil {
+		return x.CancelledAtUnix
+	}
+	return 0
+}
+
+// CustomShipmentHandedOver announces the warehouse handed the parcel to the courier — final. For a WAREHOUSE payer it
+// carries the real cost the warehouse paid on the spot, typed at the handover (0 allowed): the selling team owes the
+// warehouse that through Team Balance, nothing for 0, as a restock's courier charge at the door
+// (the-warehouse-cost-is-the-couriers-charge-at-the-door) — under a source type of its own, since a parcel's id collides
+// with a restock's or a transfer's (a-transfer-charge-is-a-transfer-fee). A TEAM payer's carries 0: its cost was posted
+// as an expense already. `event_id` is `custom-shipment-handed-over:<custom_shipment_id>` — a parcel is handed over once.
+type CustomShipmentHandedOver struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CustomShipmentId uint64                 `protobuf:"varint,1,opt,name=custom_shipment_id,json=customShipmentId,proto3" json:"custom_shipment_id,omitempty"`
+	// The selling team — the debtor of a WAREHOUSE payer's cost.
+	TeamId uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The warehouse that shipped it — the creditor of a WAREHOUSE payer's cost.
+	WarehouseId uint64                  `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	Kind        v12.CustomShipmentKind  `protobuf:"varint,4,opt,name=kind,proto3,enum=warehouse.inventory.v1.CustomShipmentKind" json:"kind,omitempty"`
+	Payer       v12.CustomShipmentPayer `protobuf:"varint,5,opt,name=payer,proto3,enum=warehouse.inventory.v1.CustomShipmentPayer" json:"payer,omitempty"`
+	// WAREHOUSE payer: the courier cost the warehouse paid, rupiah; 0 = it paid nothing. TEAM payer: 0.
+	WarehouseCost float64 `protobuf:"fixed64,6,opt,name=warehouse_cost,json=warehouseCost,proto3" json:"warehouse_cost,omitempty"`
+	// Who handed it over — read from the stored parcel, never from the envelope's identity.
+	ActorId          uint64 `protobuf:"varint,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride  bool   `protobuf:"varint,8,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	HandedOverAtUnix int64  `protobuf:"varint,9,opt,name=handed_over_at_unix,json=handedOverAtUnix,proto3" json:"handed_over_at_unix,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CustomShipmentHandedOver) Reset() {
+	*x = CustomShipmentHandedOver{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomShipmentHandedOver) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomShipmentHandedOver) ProtoMessage() {}
+
+func (x *CustomShipmentHandedOver) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomShipmentHandedOver.ProtoReflect.Descriptor instead.
+func (*CustomShipmentHandedOver) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *CustomShipmentHandedOver) GetCustomShipmentId() uint64 {
+	if x != nil {
+		return x.CustomShipmentId
+	}
+	return 0
+}
+
+func (x *CustomShipmentHandedOver) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *CustomShipmentHandedOver) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *CustomShipmentHandedOver) GetKind() v12.CustomShipmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v12.CustomShipmentKind(0)
+}
+
+func (x *CustomShipmentHandedOver) GetPayer() v12.CustomShipmentPayer {
+	if x != nil {
+		return x.Payer
+	}
+	return v12.CustomShipmentPayer(0)
+}
+
+func (x *CustomShipmentHandedOver) GetWarehouseCost() float64 {
+	if x != nil {
+		return x.WarehouseCost
+	}
+	return 0
+}
+
+func (x *CustomShipmentHandedOver) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *CustomShipmentHandedOver) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *CustomShipmentHandedOver) GetHandedOverAtUnix() int64 {
+	if x != nil {
+		return x.HandedOverAtUnix
+	}
+	return 0
+}
+
+// RestockRefunded announces a REFUND resolution recorded on a problem or lost restock (backlog #101,
+// a-restock-problem-is-settled-by-resolution-rows): money came back from the supplier into the account the row names.
+// financial_account_service posts it as a `restock` row INTO that account — the way a cancelled restock's money comes
+// back (restock-is-never-typed-by-hand, RestockCancelled): its balance up, its history naming the restock.
+//
+// Published by inventory_service after RestockResolutionCreate commits. `event_id` is
+// `restock-refunded:<resolution_id>` — one per refund row, so a redelivery or a republish posts once.
+type RestockRefunded struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RestockId uint64                 `protobuf:"varint,1,opt,name=restock_id,json=restockId,proto3" json:"restock_id,omitempty"`
+	// The resolution row.
+	ResolutionId uint64 `protobuf:"varint,2,opt,name=resolution_id,json=resolutionId,proto3" json:"resolution_id,omitempty"`
+	// The selling team whose account it is.
+	TeamId uint64 `protobuf:"varint,3,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The account the money went into — one of the team's active accounts, checked by inventory before the write.
+	FinanceAccountId uint64 `protobuf:"varint,4,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
+	// Above 0, rupiah, exact (money-is-double-in-the-api-too).
+	Amount float64 `protobuf:"fixed64,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	// Who recorded it — read from the stored row, never from the envelope's identity.
+	ActorId         uint64 `protobuf:"varint,6,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride bool   `protobuf:"varint,7,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	RefundedAtUnix  int64  `protobuf:"varint,8,opt,name=refunded_at_unix,json=refundedAtUnix,proto3" json:"refunded_at_unix,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RestockRefunded) Reset() {
+	*x = RestockRefunded{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockRefunded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockRefunded) ProtoMessage() {}
+
+func (x *RestockRefunded) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockRefunded.ProtoReflect.Descriptor instead.
+func (*RestockRefunded) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RestockRefunded) GetRestockId() uint64 {
+	if x != nil {
+		return x.RestockId
+	}
+	return 0
+}
+
+func (x *RestockRefunded) GetResolutionId() uint64 {
+	if x != nil {
+		return x.ResolutionId
+	}
+	return 0
+}
+
+func (x *RestockRefunded) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RestockRefunded) GetFinanceAccountId() uint64 {
+	if x != nil {
+		return x.FinanceAccountId
+	}
+	return 0
+}
+
+func (x *RestockRefunded) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *RestockRefunded) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *RestockRefunded) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *RestockRefunded) GetRefundedAtUnix() int64 {
+	if x != nil {
+		return x.RefundedAtUnix
+	}
+	return 0
+}
+
+// CustomShipmentReceived announces an INBOUND parcel (a supplier's reshipping, backlog #101) counted in at Terima — final.
+// It carries the courier's charge at the door as Terima finalised it: the warehouse paid it, so the selling team owes it
+// back through Team Balance, nothing for 0 — the restock's door charge path
+// (the-courier-charge-is-noted-at-tiba-and-final-at-terima: posted only from the count-in, never at Tiba), under the
+// parcels' own source type `custom_shipment_fee` keyed by the parcel (an inbound parcel is never handed over, so its id
+// never carries a handover's charge too). `event_id` is `custom-shipment-received:<custom_shipment_id>` — counted in once.
+type CustomShipmentReceived struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CustomShipmentId uint64                 `protobuf:"varint,1,opt,name=custom_shipment_id,json=customShipmentId,proto3" json:"custom_shipment_id,omitempty"`
+	// The selling team — the debtor of the charge.
+	TeamId uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The warehouse it came to — the creditor.
+	WarehouseId uint64 `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	// The restock it settles, and its resolution row.
+	RestockId    uint64 `protobuf:"varint,4,opt,name=restock_id,json=restockId,proto3" json:"restock_id,omitempty"`
+	ResolutionId uint64 `protobuf:"varint,5,opt,name=resolution_id,json=resolutionId,proto3" json:"resolution_id,omitempty"`
+	// The courier's charge at the door, rupiah; 0 = none.
+	DoorCharge float64 `protobuf:"fixed64,6,opt,name=door_charge,json=doorCharge,proto3" json:"door_charge,omitempty"`
+	// Who counted it in — read from the stored parcel.
+	ActorId         uint64 `protobuf:"varint,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride bool   `protobuf:"varint,8,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	ReceivedAtUnix  int64  `protobuf:"varint,9,opt,name=received_at_unix,json=receivedAtUnix,proto3" json:"received_at_unix,omitempty"`
+	// The stock-in the count made — 0 when no unit was good.
+	TransactionId uint64 `protobuf:"varint,10,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomShipmentReceived) Reset() {
+	*x = CustomShipmentReceived{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomShipmentReceived) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomShipmentReceived) ProtoMessage() {}
+
+func (x *CustomShipmentReceived) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomShipmentReceived.ProtoReflect.Descriptor instead.
+func (*CustomShipmentReceived) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CustomShipmentReceived) GetCustomShipmentId() uint64 {
+	if x != nil {
+		return x.CustomShipmentId
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetRestockId() uint64 {
+	if x != nil {
+		return x.RestockId
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetResolutionId() uint64 {
+	if x != nil {
+		return x.ResolutionId
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetDoorCharge() float64 {
+	if x != nil {
+		return x.DoorCharge
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *CustomShipmentReceived) GetReceivedAtUnix() int64 {
+	if x != nil {
+		return x.ReceivedAtUnix
+	}
+	return 0
+}
+
+func (x *CustomShipmentReceived) GetTransactionId() uint64 {
+	if x != nil {
+		return x.TransactionId
+	}
+	return 0
+}
+
 // LiabilityPaymentAccepted announces that a CREDITOR accepted a team payment — they looked at their bank and the
 // money was there (a-team-payment-posts-on-accept). Published by liability_service after LiabilityPaymentConfirm
 // commits; the financial accounts post one `team_payment` row out of `from_account_id` and one into
@@ -2523,7 +3656,7 @@ type LiabilityPaymentAccepted struct {
 
 func (x *LiabilityPaymentAccepted) Reset() {
 	*x = LiabilityPaymentAccepted{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[19]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2535,7 +3668,7 @@ func (x *LiabilityPaymentAccepted) String() string {
 func (*LiabilityPaymentAccepted) ProtoMessage() {}
 
 func (x *LiabilityPaymentAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[19]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2548,7 +3681,7 @@ func (x *LiabilityPaymentAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentAccepted.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentAccepted) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *LiabilityPaymentAccepted) GetPaymentId() uint64 {
@@ -2617,8 +3750,8 @@ type ExpenseCreated struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ExpenseId uint64                 `protobuf:"varint,1,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`
 	TeamId    uint64                 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	Kind      v12.ExpenseKind        `protobuf:"varint,3,opt,name=kind,proto3,enum=warehouse.expense.v1.ExpenseKind" json:"kind,omitempty"`
-	// The account that paid — one of the team's operational accounts when the expense was recorded.
+	Kind      v13.ExpenseKind        `protobuf:"varint,3,opt,name=kind,proto3,enum=warehouse.expense.v1.ExpenseKind" json:"kind,omitempty"`
+	// The account that paid — one of the team's active accounts when the expense was recorded.
 	FinanceAccountId uint64 `protobuf:"varint,4,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// Exact rupiah (the-backend-never-rounds-money), always positive: the money that went out.
 	Amount float64 `protobuf:"fixed64,5,opt,name=amount,proto3" json:"amount,omitempty"`
@@ -2630,13 +3763,18 @@ type ExpenseCreated struct {
 	ActorId         uint64 `protobuf:"varint,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	ActorIsOverride bool   `protobuf:"varint,9,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
 	CreatedAtUnix   int64  `protobuf:"varint,10,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The expense's TYPE (expense-types-sit-under-groups) — UNSPECIFIED on none published today but an old expense's
+	// correction. The account posts by it: the Iklan group as `ads_expense`, Prive / Setoran modal as `capital` (out −,
+	// in +), Piutang luar diterima and Uang masuk lain as `money_in` INTO the account
+	// (money-in-on-biaya-is-its-own-change-type), every other type as `expense`. `amount` stays positive either way.
+	Type          v13.ExpenseType `protobuf:"varint,11,opt,name=type,proto3,enum=warehouse.expense.v1.ExpenseType" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExpenseCreated) Reset() {
 	*x = ExpenseCreated{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[20]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2648,7 +3786,7 @@ func (x *ExpenseCreated) String() string {
 func (*ExpenseCreated) ProtoMessage() {}
 
 func (x *ExpenseCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[20]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2661,7 +3799,7 @@ func (x *ExpenseCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExpenseCreated.ProtoReflect.Descriptor instead.
 func (*ExpenseCreated) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ExpenseCreated) GetExpenseId() uint64 {
@@ -2678,11 +3816,11 @@ func (x *ExpenseCreated) GetTeamId() uint64 {
 	return 0
 }
 
-func (x *ExpenseCreated) GetKind() v12.ExpenseKind {
+func (x *ExpenseCreated) GetKind() v13.ExpenseKind {
 	if x != nil {
 		return x.Kind
 	}
-	return v12.ExpenseKind(0)
+	return v13.ExpenseKind(0)
 }
 
 func (x *ExpenseCreated) GetFinanceAccountId() uint64 {
@@ -2734,6 +3872,13 @@ func (x *ExpenseCreated) GetCreatedAtUnix() int64 {
 	return 0
 }
 
+func (x *ExpenseCreated) GetType() v13.ExpenseType {
+	if x != nil {
+		return x.Type
+	}
+	return v13.ExpenseType(0)
+}
+
 // ExpenseAdjusted announces a correction of an expense — an adjustment, or the screen's Batalkan, which is an adjustment
 // of minus what the expense still counts for (every-correction-is-a-signed-adjustment).
 //
@@ -2748,7 +3893,7 @@ type ExpenseAdjusted struct {
 	ExpenseId    uint64 `protobuf:"varint,2,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`
 	TeamId       uint64 `protobuf:"varint,3,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	// The expense's kind, copied — ADS posts as `ads_expense`.
-	Kind v12.ExpenseKind `protobuf:"varint,4,opt,name=kind,proto3,enum=warehouse.expense.v1.ExpenseKind" json:"kind,omitempty"`
+	Kind v13.ExpenseKind `protobuf:"varint,4,opt,name=kind,proto3,enum=warehouse.expense.v1.ExpenseKind" json:"kind,omitempty"`
 	// The expense's account, copied.
 	FinanceAccountId uint64 `protobuf:"varint,5,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// Exact rupiah, SIGNED, never 0 — the correction itself, not a new total: minus is less was spent.
@@ -2760,13 +3905,16 @@ type ExpenseAdjusted struct {
 	ActorId         uint64 `protobuf:"varint,9,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	ActorIsOverride bool   `protobuf:"varint,10,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
 	CreatedAtUnix   int64  `protobuf:"varint,11,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The expense's TYPE, copied — the correction posts as the same change type, on the same account, signed the same way
+	// (a correction down of a money-in takes money back out). UNSPECIFIED for an expense from before the types.
+	Type          v13.ExpenseType `protobuf:"varint,12,opt,name=type,proto3,enum=warehouse.expense.v1.ExpenseType" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExpenseAdjusted) Reset() {
 	*x = ExpenseAdjusted{}
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[21]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2778,7 +3926,7 @@ func (x *ExpenseAdjusted) String() string {
 func (*ExpenseAdjusted) ProtoMessage() {}
 
 func (x *ExpenseAdjusted) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_events_v1_event_proto_msgTypes[21]
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2791,7 +3939,7 @@ func (x *ExpenseAdjusted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExpenseAdjusted.ProtoReflect.Descriptor instead.
 func (*ExpenseAdjusted) Descriptor() ([]byte, []int) {
-	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ExpenseAdjusted) GetAdjustmentId() uint64 {
@@ -2815,11 +3963,11 @@ func (x *ExpenseAdjusted) GetTeamId() uint64 {
 	return 0
 }
 
-func (x *ExpenseAdjusted) GetKind() v12.ExpenseKind {
+func (x *ExpenseAdjusted) GetKind() v13.ExpenseKind {
 	if x != nil {
 		return x.Kind
 	}
-	return v12.ExpenseKind(0)
+	return v13.ExpenseKind(0)
 }
 
 func (x *ExpenseAdjusted) GetFinanceAccountId() uint64 {
@@ -2871,6 +4019,142 @@ func (x *ExpenseAdjusted) GetCreatedAtUnix() int64 {
 	return 0
 }
 
+func (x *ExpenseAdjusted) GetType() v13.ExpenseType {
+	if x != nil {
+		return x.Type
+	}
+	return v13.ExpenseType(0)
+}
+
+// FinancialAccountCapitalRecorded announces a Setor / Tarik Modal made on the ACCOUNT PAGE — one by-hand `capital` row of
+// `financial_account_logs` (capital-joins-the-types), already posted: the account's balance has moved.
+//
+// Published by financial_account_service after FinancialAccountCapital commits, for EVERY team — the account service
+// knows no team types. expense_service records a SELLING team's as the same one record on Biaya — Setoran modal (in) or
+// Prive (out), origin ACCOUNT_PAGE, linked to this row (`log_id`) — and posts nothing back: the account row is the act's
+// own (prive-and-deposit-on-pengeluaran-are-the-accounts-capital — one act, one record, two doors). A WAREHOUSE team's is
+// acked and dropped: its Setor / Tarik Modal stays on the account page alone.
+//
+// `event_id` is `financial-account-capital:<log_id>` — one per row, so a republish collides in the listener's claim, and
+// `log_id` is the listener's second key (one expense per row, whoever brings it — the live door or the one-time import
+// `san expense import-capital`, which builds this same message from the row).
+type FinancialAccountCapitalRecorded struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// financial_account_logs.id — the by-hand capital row.
+	LogId     uint64 `protobuf:"varint,1,opt,name=log_id,json=logId,proto3" json:"log_id,omitempty"`
+	TeamId    uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	AccountId uint64 `protobuf:"varint,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Exact rupiah (the-backend-never-rounds-money), SIGNED as the row's `change`: plus = money put in (setoran modal),
+	// minus = money taken out (prive). Never 0.
+	Change float64 `protobuf:"fixed64,4,opt,name=change,proto3" json:"change,omitempty"`
+	// The day the money moved (YYYY-MM-DD, Jakarta), as the person chose it — the row's `occurred_at`.
+	OccurredOn string `protobuf:"bytes,5,opt,name=occurred_on,json=occurredOn,proto3" json:"occurred_on,omitempty"`
+	// What the person typed in the dialog's note — the row's description without its *Capital in — * / *Capital out — *
+	// lead. Empty when none was typed.
+	Note string `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
+	// Who made it, and whether as Root or the Administrator from outside the team (an-override-is-stamped-in-every-service)
+	// — the row's `actor_id` / `is_override`.
+	ActorId         uint64 `protobuf:"varint,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorIsOverride bool   `protobuf:"varint,8,opt,name=actor_is_override,json=actorIsOverride,proto3" json:"actor_is_override,omitempty"`
+	// When the row was written — the expense's *recorded on*.
+	CreatedAtUnix int64 `protobuf:"varint,9,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinancialAccountCapitalRecorded) Reset() {
+	*x = FinancialAccountCapitalRecorded{}
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinancialAccountCapitalRecorded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinancialAccountCapitalRecorded) ProtoMessage() {}
+
+func (x *FinancialAccountCapitalRecorded) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_events_v1_event_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinancialAccountCapitalRecorded.ProtoReflect.Descriptor instead.
+func (*FinancialAccountCapitalRecorded) Descriptor() ([]byte, []int) {
+	return file_warehouse_events_v1_event_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *FinancialAccountCapitalRecorded) GetLogId() uint64 {
+	if x != nil {
+		return x.LogId
+	}
+	return 0
+}
+
+func (x *FinancialAccountCapitalRecorded) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *FinancialAccountCapitalRecorded) GetAccountId() uint64 {
+	if x != nil {
+		return x.AccountId
+	}
+	return 0
+}
+
+func (x *FinancialAccountCapitalRecorded) GetChange() float64 {
+	if x != nil {
+		return x.Change
+	}
+	return 0
+}
+
+func (x *FinancialAccountCapitalRecorded) GetOccurredOn() string {
+	if x != nil {
+		return x.OccurredOn
+	}
+	return ""
+}
+
+func (x *FinancialAccountCapitalRecorded) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *FinancialAccountCapitalRecorded) GetActorId() uint64 {
+	if x != nil {
+		return x.ActorId
+	}
+	return 0
+}
+
+func (x *FinancialAccountCapitalRecorded) GetActorIsOverride() bool {
+	if x != nil {
+		return x.ActorIsOverride
+	}
+	return false
+}
+
+func (x *FinancialAccountCapitalRecorded) GetCreatedAtUnix() int64 {
+	if x != nil {
+		return x.CreatedAtUnix
+	}
+	return 0
+}
+
 var file_warehouse_events_v1_event_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MessageOptions)(nil),
@@ -2896,9 +4180,9 @@ var File_warehouse_events_v1_event_proto protoreflect.FileDescriptor
 
 const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x1fwarehouse/events/v1/event.proto\x12\x13warehouse.events.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/descriptor.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"warehouse/expense/v1/expense.proto\x1a!warehouse/role_base/v1/role.proto\x1a(warehouse/settlement/v1/settlement.proto\"#\n" +
+	"\x1fwarehouse/events/v1/event.proto\x12\x13warehouse.events.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/descriptor.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"warehouse/expense/v1/expense.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a!warehouse/role_base/v1/role.proto\x1a(warehouse/settlement/v1/settlement.proto\"#\n" +
 	"\vEventConfig\x12\x14\n" +
-	"\x05topic\x18\x01 \x01(\tR\x05topic\"\x93\x10\n" +
+	"\x05topic\x18\x01 \x01(\tR\x05topic\"\xe9\x17\n" +
 	"\x05Event\x12\"\n" +
 	"\bevent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aeventId\x12C\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\n" +
@@ -2911,7 +4195,8 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\x0forder_cancelled\x18\xc9\x01 \x01(\v2#.warehouse.events.v1.OrderCancelledH\x00R\x0eorderCancelled\x12\\\n" +
 	"\x14order_status_changed\x18\xca\x01 \x01(\v2'.warehouse.events.v1.OrderStatusChangedH\x00R\x12orderStatusChanged\x12_\n" +
 	"\x15order_return_accepted\x18\xcb\x01 \x01(\v2(.warehouse.events.v1.OrderReturnAcceptedH\x00R\x13orderReturnAccepted\x12Y\n" +
-	"\x13inventory_tx_cancel\x18\xcc\x01 \x01(\v2&.warehouse.events.v1.InventoryTxCancelH\x00R\x11inventoryTxCancel\x12_\n" +
+	"\x13inventory_tx_cancel\x18\xcc\x01 \x01(\v2&.warehouse.events.v1.InventoryTxCancelH\x00R\x11inventoryTxCancel\x12V\n" +
+	"\x12order_shop_changed\x18\xcd\x01 \x01(\v2%.warehouse.events.v1.OrderShopChangedH\x00R\x10orderShopChanged\x12_\n" +
 	"\x15settlement_log_posted\x18\xac\x02 \x01(\v2(.warehouse.events.v1.SettlementLogPostedH\x00R\x13settlementLogPosted\x12R\n" +
 	"\x10restock_accepted\x18\x90\x03 \x01(\v2$.warehouse.events.v1.RestockAcceptedH\x00R\x0frestockAccepted\x12O\n" +
 	"\x0frestock_created\x18\x91\x03 \x01(\v2#.warehouse.events.v1.RestockCreatedH\x00R\x0erestockCreated\x12U\n" +
@@ -2920,10 +4205,18 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\x1awarehouse_transfer_created\x18\x94\x03 \x01(\v2-.warehouse.events.v1.WarehouseTransferCreatedH\x00R\x18warehouseTransferCreated\x12n\n" +
 	"\x1awarehouse_transfer_updated\x18\x95\x03 \x01(\v2-.warehouse.events.v1.WarehouseTransferUpdatedH\x00R\x18warehouseTransferUpdated\x12t\n" +
 	"\x1cwarehouse_transfer_cancelled\x18\x96\x03 \x01(\v2/.warehouse.events.v1.WarehouseTransferCancelledH\x00R\x1awarehouseTransferCancelled\x12q\n" +
-	"\x1bwarehouse_transfer_accepted\x18\x97\x03 \x01(\v2..warehouse.events.v1.WarehouseTransferAcceptedH\x00R\x19warehouseTransferAccepted\x12n\n" +
+	"\x1bwarehouse_transfer_accepted\x18\x97\x03 \x01(\v2..warehouse.events.v1.WarehouseTransferAcceptedH\x00R\x19warehouseTransferAccepted\x12~\n" +
+	" restock_received_count_corrected\x18\x98\x03 \x01(\v22.warehouse.events.v1.RestockReceivedCountCorrectedH\x00R\x1drestockReceivedCountCorrected\x12e\n" +
+	"\x17custom_shipment_created\x18\x99\x03 \x01(\v2*.warehouse.events.v1.CustomShipmentCreatedH\x00R\x15customShipmentCreated\x12r\n" +
+	"\x1ccustom_shipment_cost_updated\x18\x9a\x03 \x01(\v2..warehouse.events.v1.CustomShipmentCostUpdatedH\x00R\x19customShipmentCostUpdated\x12k\n" +
+	"\x19custom_shipment_cancelled\x18\x9b\x03 \x01(\v2,.warehouse.events.v1.CustomShipmentCancelledH\x00R\x17customShipmentCancelled\x12o\n" +
+	"\x1bcustom_shipment_handed_over\x18\x9c\x03 \x01(\v2-.warehouse.events.v1.CustomShipmentHandedOverH\x00R\x18customShipmentHandedOver\x12R\n" +
+	"\x10restock_refunded\x18\x9d\x03 \x01(\v2$.warehouse.events.v1.RestockRefundedH\x00R\x0frestockRefunded\x12h\n" +
+	"\x18custom_shipment_received\x18\x9e\x03 \x01(\v2+.warehouse.events.v1.CustomShipmentReceivedH\x00R\x16customShipmentReceived\x12n\n" +
 	"\x1aliability_payment_accepted\x18\xf4\x03 \x01(\v2-.warehouse.events.v1.LiabilityPaymentAcceptedH\x00R\x18liabilityPaymentAccepted\x12O\n" +
 	"\x0fexpense_created\x18\xd8\x04 \x01(\v2#.warehouse.events.v1.ExpenseCreatedH\x00R\x0eexpenseCreated\x12R\n" +
-	"\x10expense_adjusted\x18\xd9\x04 \x01(\v2$.warehouse.events.v1.ExpenseAdjustedH\x00R\x0fexpenseAdjusted\x1a;\n" +
+	"\x10expense_adjusted\x18\xd9\x04 \x01(\v2$.warehouse.events.v1.ExpenseAdjustedH\x00R\x0fexpenseAdjusted\x12\x84\x01\n" +
+	"\"financial_account_capital_recorded\x18\xbc\x05 \x01(\v24.warehouse.events.v1.FinancialAccountCapitalRecordedH\x00R\x1ffinancialAccountCapitalRecorded\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x10\n" +
@@ -2932,7 +4225,7 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x04R\x06userId\x12\x19\n" +
 	"\bactor_id\x18\x03 \x01(\x04R\aactorId:\x14\x8a\xb5\x18\x10\n" +
-	"\x0emember-removed\"\x88\x05\n" +
+	"\x0emember-removed\"\xcd\x05\n" +
 	"\x13SettlementLogPosted\x12\x15\n" +
 	"\x06log_id\x18\x01 \x01(\x04R\x05logId\x12\x1b\n" +
 	"\tunique_id\x18\x02 \x01(\tR\buniqueId\x12\x19\n" +
@@ -2946,16 +4239,18 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\vsource_type\x18\t \x01(\x0e2#.warehouse.settlement.v1.SourceTypeR\n" +
 	"sourceType\x12\x16\n" +
 	"\x06change\x18\n" +
-	" \x01(\x01R\x06change\x12\x18\n" +
-	"\abalance\x18\v \x01(\x01R\abalance\x12\x1b\n" +
+	" \x01(\x01R\x06change\x12(\n" +
+	"\rorder_balance\x18\v \x01(\x01H\x00R\forderBalance\x88\x01\x01\x12\x1b\n" +
 	"\tposted_on\x18\f \x01(\tR\bpostedOn\x12\x1f\n" +
 	"\voccurred_on\x18\r \x01(\tR\n" +
 	"occurredOn\x12\x1f\n" +
 	"\vreverses_id\x18\x0e \x01(\x04R\n" +
 	"reversesId\x12\x12\n" +
 	"\x04note\x18\x0f \x01(\tR\x04note\x12\x17\n" +
-	"\auser_id\x18\x10 \x01(\x04R\x06userId:\x1b\x8a\xb5\x18\x17\n" +
-	"\x15settlement-log-posted\"\xa9\x04\n" +
+	"\auser_id\x18\x10 \x01(\x04R\x06userId\x12!\n" +
+	"\fshop_balance\x18\x12 \x01(\x01R\vshopBalance:\x1b\x8a\xb5\x18\x17\n" +
+	"\x15settlement-log-postedB\x10\n" +
+	"\x0e_order_balance\"\xa9\x04\n" +
 	"\vOrderPlaced\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x1d\n" +
@@ -3017,7 +4312,19 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\x0ftimeline_log_id\x18\x06 \x01(\x04R\rtimelineLogId\x12%\n" +
 	"\x0ecourier_charge\x18\a \x01(\x01R\rcourierCharge\x12.\n" +
 	"\x13courier_charge_note\x18\b \x01(\tR\x11courierChargeNote:\x1b\x8a\xb5\x18\x17\n" +
-	"\x15order-return-accepted\"\xf8\x03\n" +
+	"\x15order-return-accepted\"\xac\x02\n" +
+	"\x10OrderShopChanged\x12\x17\n" +
+	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +
+	"\border_id\x18\x02 \x01(\x04R\aorderId\x12 \n" +
+	"\ffrom_shop_id\x18\x03 \x01(\x04R\n" +
+	"fromShopId\x12\x1c\n" +
+	"\n" +
+	"to_shop_id\x18\x04 \x01(\x04R\btoShopId\x12\x1b\n" +
+	"\tchange_id\x18\x05 \x01(\x04R\bchangeId\x12&\n" +
+	"\x0ftimeline_log_id\x18\x06 \x01(\x04R\rtimelineLogId\x12\x19\n" +
+	"\bactor_id\x18\a \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\b \x01(\bR\x0factorIsOverride:\x18\x8a\xb5\x18\x14\n" +
+	"\x12order-shop-changed\"\xf8\x03\n" +
 	"\x0fRestockAccepted\x12\x1d\n" +
 	"\n" +
 	"restock_id\x18\x01 \x01(\x04R\trestockId\x12\x17\n" +
@@ -3047,7 +4354,22 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\rmissing_count\x18\a \x01(\x03R\fmissingCount\x12\x1f\n" +
 	"\vsupplier_id\x18\b \x01(\x04R\n" +
 	"supplierId\x12.\n" +
-	"\x13supplier_channel_id\x18\t \x01(\x04R\x11supplierChannelId\"\x8b\x02\n" +
+	"\x13supplier_channel_id\x18\t \x01(\x04R\x11supplierChannelId\"\xc0\x03\n" +
+	"\x1dRestockReceivedCountCorrected\x12\x1d\n" +
+	"\n" +
+	"restock_id\x18\x01 \x01(\x04R\trestockId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
+	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12\x1f\n" +
+	"\vsupplier_id\x18\x04 \x01(\x04R\n" +
+	"supplierId\x12!\n" +
+	"\fcorrected_on\x18\x05 \x01(\tR\vcorrectedOn\x12>\n" +
+	"\x05lines\x18\x06 \x03(\v2(.warehouse.events.v1.RestockAcceptedLineR\x05lines\x12*\n" +
+	"\x11corrected_at_unix\x18\a \x01(\x03R\x0fcorrectedAtUnix\x12%\n" +
+	"\x0etransaction_id\x18\b \x01(\x04R\rtransactionId\x12\x19\n" +
+	"\bactor_id\x18\t \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\n" +
+	" \x01(\bR\x0factorIsOverride:&\x8a\xb5\x18\"\n" +
+	" restock-received-count-corrected\"\x8b\x02\n" +
 	"\x0eRestockCreated\x12\x1d\n" +
 	"\n" +
 	"restock_id\x18\x01 \x01(\x04R\trestockId\x12\x17\n" +
@@ -3124,7 +4446,83 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\x1ewarehouse_additional_cost_note\x18\x06 \x01(\tR\x1bwarehouseAdditionalCostNote\x12\x19\n" +
 	"\bactor_id\x18\a \x01(\x04R\aactorId\x12(\n" +
 	"\x10accepted_at_unix\x18\b \x01(\x03R\x0eacceptedAtUnix:!\x8a\xb5\x18\x1d\n" +
-	"\x1bwarehouse-transfer-accepted\"\xd4\x02\n" +
+	"\x1bwarehouse-transfer-accepted\"\xd8\x03\n" +
+	"\x15CustomShipmentCreated\x12,\n" +
+	"\x12custom_shipment_id\x18\x01 \x01(\x04R\x10customShipmentId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
+	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12>\n" +
+	"\x04kind\x18\x04 \x01(\x0e2*.warehouse.inventory.v1.CustomShipmentKindR\x04kind\x12A\n" +
+	"\x05payer\x18\x05 \x01(\x0e2+.warehouse.inventory.v1.CustomShipmentPayerR\x05payer\x12,\n" +
+	"\x12finance_account_id\x18\x06 \x01(\x04R\x10financeAccountId\x12\x16\n" +
+	"\x06amount\x18\a \x01(\x01R\x06amount\x12\x19\n" +
+	"\bactor_id\x18\b \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\t \x01(\bR\x0factorIsOverride\x12&\n" +
+	"\x0fcreated_at_unix\x18\n" +
+	" \x01(\x03R\rcreatedAtUnix:\x1d\x8a\xb5\x18\x19\n" +
+	"\x17custom-shipment-created\"\x9d\x03\n" +
+	"\x19CustomShipmentCostUpdated\x12,\n" +
+	"\x12custom_shipment_id\x18\x01 \x01(\x04R\x10customShipmentId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x123\n" +
+	"\x16old_finance_account_id\x18\x03 \x01(\x04R\x13oldFinanceAccountId\x123\n" +
+	"\x16new_finance_account_id\x18\x04 \x01(\x04R\x13newFinanceAccountId\x12\x1d\n" +
+	"\n" +
+	"old_amount\x18\x05 \x01(\x01R\toldAmount\x12\x1d\n" +
+	"\n" +
+	"new_amount\x18\x06 \x01(\x01R\tnewAmount\x12\x19\n" +
+	"\bactor_id\x18\a \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\b \x01(\bR\x0factorIsOverride\x12&\n" +
+	"\x0fupdated_at_unix\x18\t \x01(\x03R\rupdatedAtUnix:\"\x8a\xb5\x18\x1e\n" +
+	"\x1ccustom-shipment-cost-updated\"\xe0\x03\n" +
+	"\x17CustomShipmentCancelled\x12,\n" +
+	"\x12custom_shipment_id\x18\x01 \x01(\x04R\x10customShipmentId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
+	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12>\n" +
+	"\x04kind\x18\x04 \x01(\x0e2*.warehouse.inventory.v1.CustomShipmentKindR\x04kind\x12A\n" +
+	"\x05payer\x18\x05 \x01(\x0e2+.warehouse.inventory.v1.CustomShipmentPayerR\x05payer\x12,\n" +
+	"\x12finance_account_id\x18\x06 \x01(\x04R\x10financeAccountId\x12\x16\n" +
+	"\x06amount\x18\a \x01(\x01R\x06amount\x12\x19\n" +
+	"\bactor_id\x18\b \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\t \x01(\bR\x0factorIsOverride\x12*\n" +
+	"\x11cancelled_at_unix\x18\n" +
+	" \x01(\x03R\x0fcancelledAtUnix:\x1f\x8a\xb5\x18\x1b\n" +
+	"\x19custom-shipment-cancelled\"\xc7\x03\n" +
+	"\x18CustomShipmentHandedOver\x12,\n" +
+	"\x12custom_shipment_id\x18\x01 \x01(\x04R\x10customShipmentId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
+	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12>\n" +
+	"\x04kind\x18\x04 \x01(\x0e2*.warehouse.inventory.v1.CustomShipmentKindR\x04kind\x12A\n" +
+	"\x05payer\x18\x05 \x01(\x0e2+.warehouse.inventory.v1.CustomShipmentPayerR\x05payer\x12%\n" +
+	"\x0ewarehouse_cost\x18\x06 \x01(\x01R\rwarehouseCost\x12\x19\n" +
+	"\bactor_id\x18\a \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\b \x01(\bR\x0factorIsOverride\x12-\n" +
+	"\x13handed_over_at_unix\x18\t \x01(\x03R\x10handedOverAtUnix:!\x8a\xb5\x18\x1d\n" +
+	"\x1bcustom-shipment-handed-over\"\xbd\x02\n" +
+	"\x0fRestockRefunded\x12\x1d\n" +
+	"\n" +
+	"restock_id\x18\x01 \x01(\x04R\trestockId\x12#\n" +
+	"\rresolution_id\x18\x02 \x01(\x04R\fresolutionId\x12\x17\n" +
+	"\ateam_id\x18\x03 \x01(\x04R\x06teamId\x12,\n" +
+	"\x12finance_account_id\x18\x04 \x01(\x04R\x10financeAccountId\x12\x16\n" +
+	"\x06amount\x18\x05 \x01(\x01R\x06amount\x12\x19\n" +
+	"\bactor_id\x18\x06 \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\a \x01(\bR\x0factorIsOverride\x12(\n" +
+	"\x10refunded_at_unix\x18\b \x01(\x03R\x0erefundedAtUnix:\x16\x8a\xb5\x18\x12\n" +
+	"\x10restock-refunded\"\x9f\x03\n" +
+	"\x16CustomShipmentReceived\x12,\n" +
+	"\x12custom_shipment_id\x18\x01 \x01(\x04R\x10customShipmentId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
+	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12\x1d\n" +
+	"\n" +
+	"restock_id\x18\x04 \x01(\x04R\trestockId\x12#\n" +
+	"\rresolution_id\x18\x05 \x01(\x04R\fresolutionId\x12\x1f\n" +
+	"\vdoor_charge\x18\x06 \x01(\x01R\n" +
+	"doorCharge\x12\x19\n" +
+	"\bactor_id\x18\a \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\b \x01(\bR\x0factorIsOverride\x12(\n" +
+	"\x10received_at_unix\x18\t \x01(\x03R\x0ereceivedAtUnix\x12%\n" +
+	"\x0etransaction_id\x18\n" +
+	" \x01(\x04R\rtransactionId:\x1e\x8a\xb5\x18\x1a\n" +
+	"\x18custom-shipment-received\"\xd4\x02\n" +
 	"\x18LiabilityPaymentAccepted\x12\x1d\n" +
 	"\n" +
 	"payment_id\x18\x01 \x01(\x04R\tpaymentId\x12\"\n" +
@@ -3135,7 +4533,7 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\rto_account_id\x18\x06 \x01(\x04R\vtoAccountId\x12\x19\n" +
 	"\bactor_id\x18\a \x01(\x04R\aactorId\x12*\n" +
 	"\x11actor_is_override\x18\b \x01(\bR\x0factorIsOverride: \x8a\xb5\x18\x1c\n" +
-	"\x1aliability-payment-accepted\"\x85\x03\n" +
+	"\x1aliability-payment-accepted\"\xbc\x03\n" +
 	"\x0eExpenseCreated\x12\x1d\n" +
 	"\n" +
 	"expense_id\x18\x01 \x01(\x04R\texpenseId\x12\x17\n" +
@@ -3149,8 +4547,9 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\bactor_id\x18\b \x01(\x04R\aactorId\x12*\n" +
 	"\x11actor_is_override\x18\t \x01(\bR\x0factorIsOverride\x12&\n" +
 	"\x0fcreated_at_unix\x18\n" +
-	" \x01(\x03R\rcreatedAtUnix:\x15\x8a\xb5\x18\x11\n" +
-	"\x0fexpense-created\"\xac\x03\n" +
+	" \x01(\x03R\rcreatedAtUnix\x125\n" +
+	"\x04type\x18\v \x01(\x0e2!.warehouse.expense.v1.ExpenseTypeR\x04type:\x15\x8a\xb5\x18\x11\n" +
+	"\x0fexpense-created\"\xe3\x03\n" +
 	"\x0fExpenseAdjusted\x12#\n" +
 	"\radjustment_id\x18\x01 \x01(\x04R\fadjustmentId\x12\x1d\n" +
 	"\n" +
@@ -3165,8 +4564,22 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\bactor_id\x18\t \x01(\x04R\aactorId\x12*\n" +
 	"\x11actor_is_override\x18\n" +
 	" \x01(\bR\x0factorIsOverride\x12&\n" +
-	"\x0fcreated_at_unix\x18\v \x01(\x03R\rcreatedAtUnix:\x16\x8a\xb5\x18\x12\n" +
-	"\x10expense-adjusted:f\n" +
+	"\x0fcreated_at_unix\x18\v \x01(\x03R\rcreatedAtUnix\x125\n" +
+	"\x04type\x18\f \x01(\x0e2!.warehouse.expense.v1.ExpenseTypeR\x04type:\x16\x8a\xb5\x18\x12\n" +
+	"\x10expense-adjusted\"\xd6\x02\n" +
+	"\x1fFinancialAccountCapitalRecorded\x12\x15\n" +
+	"\x06log_id\x18\x01 \x01(\x04R\x05logId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x03 \x01(\x04R\taccountId\x12\x16\n" +
+	"\x06change\x18\x04 \x01(\x01R\x06change\x12\x1f\n" +
+	"\voccurred_on\x18\x05 \x01(\tR\n" +
+	"occurredOn\x12\x12\n" +
+	"\x04note\x18\x06 \x01(\tR\x04note\x12\x19\n" +
+	"\bactor_id\x18\a \x01(\x04R\aactorId\x12*\n" +
+	"\x11actor_is_override\x18\b \x01(\bR\x0factorIsOverride\x12&\n" +
+	"\x0fcreated_at_unix\x18\t \x01(\x03R\rcreatedAtUnix:(\x8a\xb5\x18$\n" +
+	"\"financial-account-capital-recorded:f\n" +
 	"\fevent_config\x12\x1f.google.protobuf.MessageOptions\x18ц\x03 \x01(\v2 .warehouse.events.v1.EventConfigR\veventConfigBLZJgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1;eventsv1b\x06proto3"
 
 var (
@@ -3181,73 +4594,103 @@ func file_warehouse_events_v1_event_proto_rawDescGZIP() []byte {
 	return file_warehouse_events_v1_event_proto_rawDescData
 }
 
-var file_warehouse_events_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_warehouse_events_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_warehouse_events_v1_event_proto_goTypes = []any{
-	(*EventConfig)(nil),                 // 0: warehouse.events.v1.EventConfig
-	(*Event)(nil),                       // 1: warehouse.events.v1.Event
-	(*MemberRemoved)(nil),               // 2: warehouse.events.v1.MemberRemoved
-	(*SettlementLogPosted)(nil),         // 3: warehouse.events.v1.SettlementLogPosted
-	(*OrderPlaced)(nil),                 // 4: warehouse.events.v1.OrderPlaced
-	(*OrderPlacedLine)(nil),             // 5: warehouse.events.v1.OrderPlacedLine
-	(*OrderCancelled)(nil),              // 6: warehouse.events.v1.OrderCancelled
-	(*InventoryTxCancel)(nil),           // 7: warehouse.events.v1.InventoryTxCancel
-	(*OrderStatusChanged)(nil),          // 8: warehouse.events.v1.OrderStatusChanged
-	(*OrderReturnAccepted)(nil),         // 9: warehouse.events.v1.OrderReturnAccepted
-	(*RestockAccepted)(nil),             // 10: warehouse.events.v1.RestockAccepted
-	(*RestockAcceptedLine)(nil),         // 11: warehouse.events.v1.RestockAcceptedLine
-	(*RestockCreated)(nil),              // 12: warehouse.events.v1.RestockCreated
-	(*RestockCancelled)(nil),            // 13: warehouse.events.v1.RestockCancelled
-	(*RestockUpdated)(nil),              // 14: warehouse.events.v1.RestockUpdated
-	(*WarehouseTransferCreated)(nil),    // 15: warehouse.events.v1.WarehouseTransferCreated
-	(*WarehouseTransferUpdated)(nil),    // 16: warehouse.events.v1.WarehouseTransferUpdated
-	(*WarehouseTransferCancelled)(nil),  // 17: warehouse.events.v1.WarehouseTransferCancelled
-	(*WarehouseTransferAccepted)(nil),   // 18: warehouse.events.v1.WarehouseTransferAccepted
-	(*LiabilityPaymentAccepted)(nil),    // 19: warehouse.events.v1.LiabilityPaymentAccepted
-	(*ExpenseCreated)(nil),              // 20: warehouse.events.v1.ExpenseCreated
-	(*ExpenseAdjusted)(nil),             // 21: warehouse.events.v1.ExpenseAdjusted
-	nil,                                 // 22: warehouse.events.v1.Event.MetadataEntry
-	(*timestamppb.Timestamp)(nil),       // 23: google.protobuf.Timestamp
-	(*v1.Identity)(nil),                 // 24: warehouse.role_base.v1.Identity
-	(v11.SettlementType)(0),             // 25: warehouse.settlement.v1.SettlementType
-	(v11.SourceType)(0),                 // 26: warehouse.settlement.v1.SourceType
-	(v12.ExpenseKind)(0),                // 27: warehouse.expense.v1.ExpenseKind
-	(*descriptorpb.MessageOptions)(nil), // 28: google.protobuf.MessageOptions
+	(*EventConfig)(nil),                     // 0: warehouse.events.v1.EventConfig
+	(*Event)(nil),                           // 1: warehouse.events.v1.Event
+	(*MemberRemoved)(nil),                   // 2: warehouse.events.v1.MemberRemoved
+	(*SettlementLogPosted)(nil),             // 3: warehouse.events.v1.SettlementLogPosted
+	(*OrderPlaced)(nil),                     // 4: warehouse.events.v1.OrderPlaced
+	(*OrderPlacedLine)(nil),                 // 5: warehouse.events.v1.OrderPlacedLine
+	(*OrderCancelled)(nil),                  // 6: warehouse.events.v1.OrderCancelled
+	(*InventoryTxCancel)(nil),               // 7: warehouse.events.v1.InventoryTxCancel
+	(*OrderStatusChanged)(nil),              // 8: warehouse.events.v1.OrderStatusChanged
+	(*OrderReturnAccepted)(nil),             // 9: warehouse.events.v1.OrderReturnAccepted
+	(*OrderShopChanged)(nil),                // 10: warehouse.events.v1.OrderShopChanged
+	(*RestockAccepted)(nil),                 // 11: warehouse.events.v1.RestockAccepted
+	(*RestockAcceptedLine)(nil),             // 12: warehouse.events.v1.RestockAcceptedLine
+	(*RestockReceivedCountCorrected)(nil),   // 13: warehouse.events.v1.RestockReceivedCountCorrected
+	(*RestockCreated)(nil),                  // 14: warehouse.events.v1.RestockCreated
+	(*RestockCancelled)(nil),                // 15: warehouse.events.v1.RestockCancelled
+	(*RestockUpdated)(nil),                  // 16: warehouse.events.v1.RestockUpdated
+	(*WarehouseTransferCreated)(nil),        // 17: warehouse.events.v1.WarehouseTransferCreated
+	(*WarehouseTransferUpdated)(nil),        // 18: warehouse.events.v1.WarehouseTransferUpdated
+	(*WarehouseTransferCancelled)(nil),      // 19: warehouse.events.v1.WarehouseTransferCancelled
+	(*WarehouseTransferAccepted)(nil),       // 20: warehouse.events.v1.WarehouseTransferAccepted
+	(*CustomShipmentCreated)(nil),           // 21: warehouse.events.v1.CustomShipmentCreated
+	(*CustomShipmentCostUpdated)(nil),       // 22: warehouse.events.v1.CustomShipmentCostUpdated
+	(*CustomShipmentCancelled)(nil),         // 23: warehouse.events.v1.CustomShipmentCancelled
+	(*CustomShipmentHandedOver)(nil),        // 24: warehouse.events.v1.CustomShipmentHandedOver
+	(*RestockRefunded)(nil),                 // 25: warehouse.events.v1.RestockRefunded
+	(*CustomShipmentReceived)(nil),          // 26: warehouse.events.v1.CustomShipmentReceived
+	(*LiabilityPaymentAccepted)(nil),        // 27: warehouse.events.v1.LiabilityPaymentAccepted
+	(*ExpenseCreated)(nil),                  // 28: warehouse.events.v1.ExpenseCreated
+	(*ExpenseAdjusted)(nil),                 // 29: warehouse.events.v1.ExpenseAdjusted
+	(*FinancialAccountCapitalRecorded)(nil), // 30: warehouse.events.v1.FinancialAccountCapitalRecorded
+	nil,                                     // 31: warehouse.events.v1.Event.MetadataEntry
+	(*timestamppb.Timestamp)(nil),           // 32: google.protobuf.Timestamp
+	(*v1.Identity)(nil),                     // 33: warehouse.role_base.v1.Identity
+	(v11.SettlementType)(0),                 // 34: warehouse.settlement.v1.SettlementType
+	(v11.SourceType)(0),                     // 35: warehouse.settlement.v1.SourceType
+	(v12.CustomShipmentKind)(0),             // 36: warehouse.inventory.v1.CustomShipmentKind
+	(v12.CustomShipmentPayer)(0),            // 37: warehouse.inventory.v1.CustomShipmentPayer
+	(v13.ExpenseKind)(0),                    // 38: warehouse.expense.v1.ExpenseKind
+	(v13.ExpenseType)(0),                    // 39: warehouse.expense.v1.ExpenseType
+	(*descriptorpb.MessageOptions)(nil),     // 40: google.protobuf.MessageOptions
 }
 var file_warehouse_events_v1_event_proto_depIdxs = []int32{
-	23, // 0: warehouse.events.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
-	22, // 1: warehouse.events.v1.Event.metadata:type_name -> warehouse.events.v1.Event.MetadataEntry
-	24, // 2: warehouse.events.v1.Event.identity:type_name -> warehouse.role_base.v1.Identity
+	32, // 0: warehouse.events.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
+	31, // 1: warehouse.events.v1.Event.metadata:type_name -> warehouse.events.v1.Event.MetadataEntry
+	33, // 2: warehouse.events.v1.Event.identity:type_name -> warehouse.role_base.v1.Identity
 	2,  // 3: warehouse.events.v1.Event.member_removed:type_name -> warehouse.events.v1.MemberRemoved
 	4,  // 4: warehouse.events.v1.Event.order_placed:type_name -> warehouse.events.v1.OrderPlaced
 	6,  // 5: warehouse.events.v1.Event.order_cancelled:type_name -> warehouse.events.v1.OrderCancelled
 	8,  // 6: warehouse.events.v1.Event.order_status_changed:type_name -> warehouse.events.v1.OrderStatusChanged
 	9,  // 7: warehouse.events.v1.Event.order_return_accepted:type_name -> warehouse.events.v1.OrderReturnAccepted
 	7,  // 8: warehouse.events.v1.Event.inventory_tx_cancel:type_name -> warehouse.events.v1.InventoryTxCancel
-	3,  // 9: warehouse.events.v1.Event.settlement_log_posted:type_name -> warehouse.events.v1.SettlementLogPosted
-	10, // 10: warehouse.events.v1.Event.restock_accepted:type_name -> warehouse.events.v1.RestockAccepted
-	12, // 11: warehouse.events.v1.Event.restock_created:type_name -> warehouse.events.v1.RestockCreated
-	13, // 12: warehouse.events.v1.Event.restock_cancelled:type_name -> warehouse.events.v1.RestockCancelled
-	14, // 13: warehouse.events.v1.Event.restock_updated:type_name -> warehouse.events.v1.RestockUpdated
-	15, // 14: warehouse.events.v1.Event.warehouse_transfer_created:type_name -> warehouse.events.v1.WarehouseTransferCreated
-	16, // 15: warehouse.events.v1.Event.warehouse_transfer_updated:type_name -> warehouse.events.v1.WarehouseTransferUpdated
-	17, // 16: warehouse.events.v1.Event.warehouse_transfer_cancelled:type_name -> warehouse.events.v1.WarehouseTransferCancelled
-	18, // 17: warehouse.events.v1.Event.warehouse_transfer_accepted:type_name -> warehouse.events.v1.WarehouseTransferAccepted
-	19, // 18: warehouse.events.v1.Event.liability_payment_accepted:type_name -> warehouse.events.v1.LiabilityPaymentAccepted
-	20, // 19: warehouse.events.v1.Event.expense_created:type_name -> warehouse.events.v1.ExpenseCreated
-	21, // 20: warehouse.events.v1.Event.expense_adjusted:type_name -> warehouse.events.v1.ExpenseAdjusted
-	25, // 21: warehouse.events.v1.SettlementLogPosted.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
-	26, // 22: warehouse.events.v1.SettlementLogPosted.source_type:type_name -> warehouse.settlement.v1.SourceType
-	5,  // 23: warehouse.events.v1.OrderPlaced.lines:type_name -> warehouse.events.v1.OrderPlacedLine
-	11, // 24: warehouse.events.v1.RestockAccepted.lines:type_name -> warehouse.events.v1.RestockAcceptedLine
-	27, // 25: warehouse.events.v1.ExpenseCreated.kind:type_name -> warehouse.expense.v1.ExpenseKind
-	27, // 26: warehouse.events.v1.ExpenseAdjusted.kind:type_name -> warehouse.expense.v1.ExpenseKind
-	28, // 27: warehouse.events.v1.event_config:extendee -> google.protobuf.MessageOptions
-	0,  // 28: warehouse.events.v1.event_config:type_name -> warehouse.events.v1.EventConfig
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	28, // [28:29] is the sub-list for extension type_name
-	27, // [27:28] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	10, // 9: warehouse.events.v1.Event.order_shop_changed:type_name -> warehouse.events.v1.OrderShopChanged
+	3,  // 10: warehouse.events.v1.Event.settlement_log_posted:type_name -> warehouse.events.v1.SettlementLogPosted
+	11, // 11: warehouse.events.v1.Event.restock_accepted:type_name -> warehouse.events.v1.RestockAccepted
+	14, // 12: warehouse.events.v1.Event.restock_created:type_name -> warehouse.events.v1.RestockCreated
+	15, // 13: warehouse.events.v1.Event.restock_cancelled:type_name -> warehouse.events.v1.RestockCancelled
+	16, // 14: warehouse.events.v1.Event.restock_updated:type_name -> warehouse.events.v1.RestockUpdated
+	17, // 15: warehouse.events.v1.Event.warehouse_transfer_created:type_name -> warehouse.events.v1.WarehouseTransferCreated
+	18, // 16: warehouse.events.v1.Event.warehouse_transfer_updated:type_name -> warehouse.events.v1.WarehouseTransferUpdated
+	19, // 17: warehouse.events.v1.Event.warehouse_transfer_cancelled:type_name -> warehouse.events.v1.WarehouseTransferCancelled
+	20, // 18: warehouse.events.v1.Event.warehouse_transfer_accepted:type_name -> warehouse.events.v1.WarehouseTransferAccepted
+	13, // 19: warehouse.events.v1.Event.restock_received_count_corrected:type_name -> warehouse.events.v1.RestockReceivedCountCorrected
+	21, // 20: warehouse.events.v1.Event.custom_shipment_created:type_name -> warehouse.events.v1.CustomShipmentCreated
+	22, // 21: warehouse.events.v1.Event.custom_shipment_cost_updated:type_name -> warehouse.events.v1.CustomShipmentCostUpdated
+	23, // 22: warehouse.events.v1.Event.custom_shipment_cancelled:type_name -> warehouse.events.v1.CustomShipmentCancelled
+	24, // 23: warehouse.events.v1.Event.custom_shipment_handed_over:type_name -> warehouse.events.v1.CustomShipmentHandedOver
+	25, // 24: warehouse.events.v1.Event.restock_refunded:type_name -> warehouse.events.v1.RestockRefunded
+	26, // 25: warehouse.events.v1.Event.custom_shipment_received:type_name -> warehouse.events.v1.CustomShipmentReceived
+	27, // 26: warehouse.events.v1.Event.liability_payment_accepted:type_name -> warehouse.events.v1.LiabilityPaymentAccepted
+	28, // 27: warehouse.events.v1.Event.expense_created:type_name -> warehouse.events.v1.ExpenseCreated
+	29, // 28: warehouse.events.v1.Event.expense_adjusted:type_name -> warehouse.events.v1.ExpenseAdjusted
+	30, // 29: warehouse.events.v1.Event.financial_account_capital_recorded:type_name -> warehouse.events.v1.FinancialAccountCapitalRecorded
+	34, // 30: warehouse.events.v1.SettlementLogPosted.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
+	35, // 31: warehouse.events.v1.SettlementLogPosted.source_type:type_name -> warehouse.settlement.v1.SourceType
+	5,  // 32: warehouse.events.v1.OrderPlaced.lines:type_name -> warehouse.events.v1.OrderPlacedLine
+	12, // 33: warehouse.events.v1.RestockAccepted.lines:type_name -> warehouse.events.v1.RestockAcceptedLine
+	12, // 34: warehouse.events.v1.RestockReceivedCountCorrected.lines:type_name -> warehouse.events.v1.RestockAcceptedLine
+	36, // 35: warehouse.events.v1.CustomShipmentCreated.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	37, // 36: warehouse.events.v1.CustomShipmentCreated.payer:type_name -> warehouse.inventory.v1.CustomShipmentPayer
+	36, // 37: warehouse.events.v1.CustomShipmentCancelled.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	37, // 38: warehouse.events.v1.CustomShipmentCancelled.payer:type_name -> warehouse.inventory.v1.CustomShipmentPayer
+	36, // 39: warehouse.events.v1.CustomShipmentHandedOver.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	37, // 40: warehouse.events.v1.CustomShipmentHandedOver.payer:type_name -> warehouse.inventory.v1.CustomShipmentPayer
+	38, // 41: warehouse.events.v1.ExpenseCreated.kind:type_name -> warehouse.expense.v1.ExpenseKind
+	39, // 42: warehouse.events.v1.ExpenseCreated.type:type_name -> warehouse.expense.v1.ExpenseType
+	38, // 43: warehouse.events.v1.ExpenseAdjusted.kind:type_name -> warehouse.expense.v1.ExpenseKind
+	39, // 44: warehouse.events.v1.ExpenseAdjusted.type:type_name -> warehouse.expense.v1.ExpenseType
+	40, // 45: warehouse.events.v1.event_config:extendee -> google.protobuf.MessageOptions
+	0,  // 46: warehouse.events.v1.event_config:type_name -> warehouse.events.v1.EventConfig
+	47, // [47:47] is the sub-list for method output_type
+	47, // [47:47] is the sub-list for method input_type
+	46, // [46:47] is the sub-list for extension type_name
+	45, // [45:46] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_events_v1_event_proto_init() }
@@ -3262,6 +4705,7 @@ func file_warehouse_events_v1_event_proto_init() {
 		(*Event_OrderStatusChanged)(nil),
 		(*Event_OrderReturnAccepted)(nil),
 		(*Event_InventoryTxCancel)(nil),
+		(*Event_OrderShopChanged)(nil),
 		(*Event_SettlementLogPosted)(nil),
 		(*Event_RestockAccepted)(nil),
 		(*Event_RestockCreated)(nil),
@@ -3271,10 +4715,19 @@ func file_warehouse_events_v1_event_proto_init() {
 		(*Event_WarehouseTransferUpdated)(nil),
 		(*Event_WarehouseTransferCancelled)(nil),
 		(*Event_WarehouseTransferAccepted)(nil),
+		(*Event_RestockReceivedCountCorrected)(nil),
+		(*Event_CustomShipmentCreated)(nil),
+		(*Event_CustomShipmentCostUpdated)(nil),
+		(*Event_CustomShipmentCancelled)(nil),
+		(*Event_CustomShipmentHandedOver)(nil),
+		(*Event_RestockRefunded)(nil),
+		(*Event_CustomShipmentReceived)(nil),
 		(*Event_LiabilityPaymentAccepted)(nil),
 		(*Event_ExpenseCreated)(nil),
 		(*Event_ExpenseAdjusted)(nil),
+		(*Event_FinancialAccountCapitalRecorded)(nil),
 	}
+	file_warehouse_events_v1_event_proto_msgTypes[3].OneofWrappers = []any{}
 	file_warehouse_events_v1_event_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -3282,7 +4735,7 @@ func file_warehouse_events_v1_event_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_events_v1_event_proto_rawDesc), len(file_warehouse_events_v1_event_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   32,
 			NumExtensions: 1,
 			NumServices:   0,
 		},

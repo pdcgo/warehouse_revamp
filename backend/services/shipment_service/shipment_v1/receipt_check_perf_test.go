@@ -33,7 +33,7 @@ const maxFile = 2097152
 func TestPerf_ReceiptCheck(t *testing.T) {
 	// A real, probed database — not because the RPC needs one, but to PROVE it issues no query.
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
-	svc := shipment_v1.NewService(db)
+	svc := shipment_v1.NewService(db, nil)
 	ctx := context.Background()
 
 	// The handler's one log line per call would bury the measurements.

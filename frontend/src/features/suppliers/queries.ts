@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supplierChannelClient, supplierClient } from "../../api/clients";
-import { key, listQuery } from "../../api/queryClient";
+import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import { SupplierListScope, SupplierRowSort } from "../../gen/warehouse/supplier/v1/supplier_pb";
@@ -21,6 +21,7 @@ import {
   supplierByIdsRowData,
   supplierChannelRowData,
   supplierChannelsFromList,
+  supplierListRowData,
   supplierListWithChannelsData,
 } from "./adapt";
 import { figureBand } from "./figureRanges";
@@ -56,6 +57,12 @@ export function useSuppliers(args: {
   sort?: SortState<SupplierSortKey> | null;
   /** Terjual and Siap's range pills — narrowed on the server, before the page (the-range-pills-are-a-fixed-set). */
   ranges?: FigureRangePicks;
+  /**
+   * The Gudang filter — only the suppliers whose goods were received at this warehouse, narrowed on the server before
+   * the page (`the-warehouse-filters-before-the-team`); the figures stay the supplier's whole
+   * (`the-warehouse-filter-narrows-only-the-rows`). `0n` / absent = any warehouse.
+   */
+  warehouseId?: bigint;
   page: number;
   pageSize: number;
 }) {
@@ -63,6 +70,7 @@ export function useSuppliers(args: {
   const channelType = args.channelType ?? Marketplace.UNSPECIFIED;
   const sort = args.sort ?? null;
   const ranges = args.ranges ?? NO_FIGURE_RANGES;
+  const warehouseId = args.warehouseId ?? 0n;
 
   return useQuery({
     // A search, a filter, a sort and a page refine the same question, so the previous rows stay up while it runs
@@ -74,6 +82,7 @@ export function useSuppliers(args: {
       sort: sort ? `${sort.by}:${sort.dir}` : "",
       sold: ranges.sold,
       ready: ranges.ready,
+      warehouse: warehouseId.toString(),
       page,
       pageSize,
     }),
@@ -87,6 +96,7 @@ export function useSuppliers(args: {
           channelType,
           sold: figureBand("sold", ranges.sold),
           ready: figureBand("ready", ranges.ready),
+          warehouseId,
         },
         sort: sort
           ? {
@@ -110,6 +120,38 @@ export function useSuppliers(args: {
   });
 }
 
+// How many suppliers the PICKER loads. A team buys from a handful — dozens at most — so the whole list is fetched and
+// filtered in the browser. Said plainly because it IS a cap: a team with more suppliers than this would find the surplus
+// silently unselectable. The fix that day is SupplierList's `q` driving a server-side search — not today's trade,
+// because a server-side search starts empty and the supplier an edit form holds would not be in it to resolve
+// (SupplierSelect's fill note).
+export const SUPPLIER_OPTIONS_LIMIT = 200;
+
+// THE PICKER FEED — SupplierSelect's options (#121): this team's OWN live suppliers, whole, by name. Another team's are
+// Discover's question; a deleted one is never offered (a-deleted-supplier-is-kept-for-its-figures — SupplierList leaves
+// it out). `referenceQuery` (HARD RULE 10's one buy-out, by name): it is read to choose a supplier, not worked from, and
+// the picker mounts on every restock form. Under the team's `suppliers` prefix, so a supplier added, renamed or deleted
+// on My Supplier (useInvalidateSuppliers) is in — or out of — every picker straight away.
+export function useSupplierOptions(args: { teamId: bigint }) {
+  const { teamId } = args;
+
+  return useQuery({
+    ...referenceQuery,
+    queryKey: key.suppliers(teamId, { options: true }),
+    enabled: teamId > 0n,
+    queryFn: async () => {
+      const res = await supplierClient.supplierList({
+        teamId,
+        filter: { scope: SupplierListScope.OWN },
+        dataRequest: supplierListRowData(),
+        page: { page: 1, limit: SUPPLIER_OPTIONS_LIMIT },
+      });
+
+      return suppliersFromList(res.items, res.ids);
+    },
+  });
+}
+
 // Suppliers by id, for a caller that already HOLDS the ids — a restock naming its vendor.
 //
 // Distinct from useSupplier, and the difference is the point: SupplierDetail answers a LIVE supplier only,
@@ -117,12 +159,21 @@ export function useSuppliers(args: {
 // marked `deleted` (a-deleted-supplier-is-kept-for-its-figures) — whoever keeps it — which is what lets the
 // crew accepting a delivery name the vendor printed on the carton in front of them.
 export function useSuppliersByIds(args: { teamId: bigint | undefined; supplierIds: bigint[] }) {
-  const { teamId } = args;
-  const supplierIds = [...new Set(args.supplierIds.filter((id) => id > 0n))].sort();
-
   return useQuery({
+    ...suppliersByIdsQuery(args.teamId, args.supplierIds),
+    enabled: args.teamId !== undefined && args.supplierIds.some((id) => id > 0n),
+  });
+}
+
+/**
+ * The same read as an options object — the Analytic export names its file's rows through
+ * `queryClient.fetchQuery(suppliersByIdsQuery(teamId, ids))`, sharing this cache entry. ⚠ Not without a team or an id.
+ */
+export function suppliersByIdsQuery(teamId: bigint | undefined, ids: bigint[]) {
+  const supplierIds = [...new Set(ids.filter((id) => id > 0n))].sort();
+
+  return {
     queryKey: key.suppliers(teamId, { byIds: supplierIds.map(String).join(",") }),
-    enabled: teamId !== undefined && supplierIds.length > 0,
     queryFn: async () => {
       const res = await supplierClient.supplierByIds({
         teamId: teamId!,
@@ -132,7 +183,7 @@ export function useSuppliersByIds(args: { teamId: bigint | undefined; supplierId
 
       return suppliersFromByIds(res);
     },
-  });
+  };
 }
 
 // Stores by id, DELETED ONES INCLUDED and marked — what a restock line reads to show where it was bought, badged when the
@@ -168,8 +219,8 @@ export function useSupplier(args: { teamId: bigint | undefined; supplierId: bigi
   });
 }
 
-// A supplier's WHOLE store list, in one large page — the 200 the contract allows. Kept for the Products tab:
-// its sample rows (sampleProducts.ts) are made from every store, not from the window the Channels tab shows.
+// A supplier's WHOLE store list, in one large page — the 200 the contract allows. Kept for the Products tab: its store
+// filter offers every store (SupplierStoreSelect), not the window the Channels tab shows.
 // A supplier has a handful of stores, so the cap is not reached in practice.
 //
 // Kept as its OWN query rather than folded into useSupplier: the two fail independently (a store-list error
@@ -201,10 +252,13 @@ export function useSupplierChannelPage(args: {
   supplierId: bigint;
   q: string;
   channelType: Marketplace;
+  /** The page's Gudang terkait chip — only the stores whose goods were received there; 0n = every warehouse. */
+  warehouseId?: bigint;
   page: number;
   pageSize: number;
 }) {
   const { teamId, supplierId, q, channelType, page, pageSize } = args;
+  const warehouseId = args.warehouseId ?? 0n;
 
   return useQuery({
     // A search, a type and a page refine the same question (HARD RULE 10) — the browser keeps the rows up
@@ -215,6 +269,7 @@ export function useSupplierChannelPage(args: {
       channelsPaged: true,
       q,
       channelType,
+      warehouseId: warehouseId.toString(),
       page,
       pageSize,
     }),
@@ -222,7 +277,7 @@ export function useSupplierChannelPage(args: {
     queryFn: async () => {
       const res = await supplierChannelClient.supplierChannelList({
         teamId: teamId!,
-        filter: { supplierId, q, channelType },
+        filter: { supplierId, q, channelType, warehouseId },
         dataRequest: supplierChannelRowData(),
         page: { page, limit: pageSize },
       });
@@ -260,8 +315,8 @@ export function useInvalidateSuppliers() {
 //
 //   - A RestockRequest stores `supplier_id` alone (restock_request.proto) — no denormalised name — so
 //     renaming a supplier cannot stale a cached restock row.
-//   - SupplierSelect, which shows a supplier's name outside this domain, fetches it itself in an
-//     effect and holds no query cache entry, so there is nothing there to invalidate.
+//   - SupplierSelect, which shows a supplier's name outside this domain, reads `useSupplierOptions` above (#121) —
+//     under this same `suppliers` prefix, so a supplier added, renamed or deleted reaches every picker already open.
 //   - The restock screens DO cache one, but through `useSuppliersByIds` above — so it sits under this
 //     same `suppliers` prefix and a rename already reaches it.
 //

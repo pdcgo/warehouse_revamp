@@ -7,12 +7,15 @@
 //	san db         the test database
 //	san region     reference data
 //	san user       operations on real data, through the real services
-//	san supplier   supplier_service one-shots — the move, the figures backfill
+//	san supplier   supplier_service one-shots — the figures backfill, the links backfill, the warehouses backfill
 //	san product    product_service one-shots — the product-code recompose
 //	san shop       selling_service one-shots — the rollout grant of every current CS
 //	san remote     serve this checkout to a coding agent (Connect RPC + MCP)
 //	san dev        set up and run the local stack — docker, the API and the UI, in one terminal
 //	san deploy     ship one service to Cloud Run — Cloud Build compiles it, nothing is migrated
+//	san test       measured testing — the change measured, the affected specs, the smoke set, the full run
+//	san audit      measurements that assert nothing — the frontend speed audit on a seat of its own
+//	san pipeline   run a pipeline file — our own CI/CD (san_ops_pipeline), e.g. ./pipeline/stable.yaml
 //
 // # Why one binary and not two
 //
@@ -82,6 +85,7 @@ func main() {
 			userCommand(),
 			supplierCommand(),
 			productCommand(),
+			expenseCommand(),
 			shopCommand(),
 			reportCommand(),
 			documentCommand(),
@@ -93,6 +97,18 @@ func main() {
 
 			// The local stack.
 			devCommand(),
+
+			// The PDC Developer Extension (typescripts/dev_extension) — a machine command: no database.
+			extensionCommand(),
+
+			// Measured testing — the full suites wait for a measured yes. Machine commands: no database.
+			testCommand(),
+
+			// Measurements of the running app on a seat of its own — they assert nothing (frontend speed, #119).
+			auditCommand(),
+
+			// Pipeline files run by san_ops_pipeline (san-runs-a-pipeline-file-later) — a machine command: no database.
+			pipelineCommand(),
 		},
 	}
 

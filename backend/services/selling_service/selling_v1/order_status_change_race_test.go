@@ -94,8 +94,8 @@ func rawStatus(t *testing.T, db *gorm.DB, orderID uint64) string {
 
 // ── OrderStatusChange ─────────────────────────────────────────────────────────────────────────────
 
-// Eight crew scan the same parcel at once (processed → picked): exactly one moves it, the other seven are
-// told it is already picked, and the history has ONE picked row — never the move written twice.
+// Eight crew scan the same parcel at once (processed → packed): exactly one moves it, the other seven are
+// told it is already packed, and the history has ONE packed row — never the move written twice.
 func TestRace_OrderStatusChange_SameMoveAtOnce(t *testing.T) {
 	h := orderRaceHarness(t)
 	svc := newService(t, h.DB())
@@ -110,7 +110,7 @@ func TestRace_OrderStatusChange_SameMoveAtOnce(t *testing.T) {
 		results := make([]*sellingv1.OrderStatusChangeResult, n)
 
 		res := h.Race(t, n, func(i int) error {
-			got, err := raceMove(svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+			got, err := raceMove(svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 			results[i] = got
 
 			return err
@@ -130,8 +130,8 @@ func TestRace_OrderStatusChange_SameMoveAtOnce(t *testing.T) {
 			switch {
 			case r.GetMoved():
 				moved++
-			case !strings.Contains(r.GetRefusedReason(), "already picked"):
-				t.Fatalf("round %d: caller %d refused for %q — want \"already picked\"", round, i, r.GetRefusedReason())
+			case !strings.Contains(r.GetRefusedReason(), "already packed"):
+				t.Fatalf("round %d: caller %d refused for %q — want \"already packed\"", round, i, r.GetRefusedReason())
 			}
 		}
 
@@ -139,14 +139,14 @@ func TestRace_OrderStatusChange_SameMoveAtOnce(t *testing.T) {
 			t.Fatalf("round %d: %d callers moved the order — want exactly one", round, moved)
 		}
 
-		if got := eventCount(t, h.DB(), orderID, "picked"); got != 1 {
-			t.Fatalf("round %d: %d picked rows on the history — want one", round, got)
+		if got := eventCount(t, h.DB(), orderID, "packed"); got != 1 {
+			t.Fatalf("round %d: %d packed rows on the history — want one", round, got)
 		}
 	}
 }
 
-// THE PROOF THE ORDER'S ROW LOCK HOLDS, and that B RE-READS after it. A has moved the order to picked and not
-// committed; B's same move must wait on the row, then see A's picked and be refused — not move it again from
+// THE PROOF THE ORDER'S ROW LOCK HOLDS, and that B RE-READS after it. A has moved the order to packed and not
+// committed; B's same move must wait on the row, then see A's packed and be refused — not move it again from
 // the processed it would have read before the lock.
 func TestInterleave_OrderStatusChange_SecondWaitsAndReReads(t *testing.T) {
 	h := orderRaceHarness(t)
@@ -160,7 +160,7 @@ func TestInterleave_OrderStatusChange_SecondWaitsAndReReads(t *testing.T) {
 
 	pick := func(dst **sellingv1.OrderStatusChangeResult) func(tx *gorm.DB) error {
 		return func(tx *gorm.DB) error {
-			got, err := raceMove(newService(t, tx), testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+			got, err := raceMove(newService(t, tx), testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 			*dst = got
 
 			return err
@@ -186,13 +186,13 @@ func TestInterleave_OrderStatusChange_SecondWaitsAndReReads(t *testing.T) {
 		t.Fatalf("A was refused: %s", a.GetRefusedReason())
 	}
 
-	if b.GetMoved() || !strings.Contains(b.GetRefusedReason(), "already picked") {
+	if b.GetMoved() || !strings.Contains(b.GetRefusedReason(), "already packed") {
 		t.Fatalf("B after the wait: moved=%v reason=%q — it acted on the status it read BEFORE the lock",
 			b.GetMoved(), b.GetRefusedReason())
 	}
 
-	if got := eventCount(t, h.DB(), orderID, "picked"); got != 1 {
-		t.Fatalf("%d picked rows on the history — want one", got)
+	if got := eventCount(t, h.DB(), orderID, "packed"); got != 1 {
+		t.Fatalf("%d packed rows on the history — want one", got)
 	}
 }
 
@@ -279,7 +279,7 @@ func TestRace_OrderStatusChange_OppositeBatchOrders(t *testing.T) {
 
 		res := h.Race(t, 2, func(i int) error {
 			_, err := svc.OrderStatusChange(context.Background(), connect.NewRequest(&sellingv1.OrderStatusChangeRequest{
-				TeamId: testWarehouse, OrderIds: batches[i], To: sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+				TeamId: testWarehouse, OrderIds: batches[i], To: sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 			}))
 
 			return err
@@ -294,8 +294,8 @@ func TestRace_OrderStatusChange_OppositeBatchOrders(t *testing.T) {
 		}
 
 		for _, id := range []uint64{first, second} {
-			if got := eventCount(t, h.DB(), id, "picked"); got != 1 {
-				t.Fatalf("round %d: order %d has %d picked rows — want one", round, id, got)
+			if got := eventCount(t, h.DB(), id, "packed"); got != 1 {
+				t.Fatalf("round %d: order %d has %d packed rows — want one", round, id, got)
 			}
 		}
 	}

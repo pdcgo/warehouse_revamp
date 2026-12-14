@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, CloseButton, Dialog, Flex, HStack, Icon, Portal, Separator, Span, Stack, Table, Text } from "@chakra-ui/react";
 import { CircleCheck } from "lucide-react";
@@ -18,21 +17,21 @@ import { LineSupplier, useLineSuppliers } from "../../../features/restock/LineSu
 import { PhotoView } from "../../../features/restock/PhotoView";
 import { BoxStats } from "../../../features/restock/BoxStats";
 import { LineNoteIcon } from "../../../features/restock/LineNoteIcon";
-import { brokenPhotoSample } from "../../../features/restock/photoSamples";
 import { useProductsByIds } from "../../../features/products/queries";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { formatRupiahNumber } from "../../../lib/money";
 import { useIsMobile } from "../../../layouts/shell";
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
+import { type LineCorrectionView, lineCorrection } from "../../../features/receivedCount/corrections";
+import { missingMark } from "../../../features/receivedCount/marks";
+import { useRestockActors } from "../../../features/restock/queries";
+import { RootTeamBadge } from "../../../components/entity/ActorName";
 
 export interface ProductsPanelProps {
   request: RestockRequest;
   /** The READING team — whose catalogue the covers are looked up in. */
   teamId: bigint | undefined;
-  /** The page's mark on the broken photo — a sample until the received line carries one. */
-  brokenPhotoMark?: ReactNode;
+  /** The broken units' photos the warehouse kept at Terima — each line's link, by product id (RestockDoorPhotos). */
+  brokenPhotos: ReadonlyMap<string, string>;
 }
 
 // PRODUCTS — WHAT WAS ORDERED, WHERE IT WAS BOUGHT, AND WHAT THE BOX HELD.
@@ -55,17 +54,20 @@ export interface ProductsPanelProps {
 // Before the warehouse counts, the count columns read "—" — NOT COUNTED YET — never the 0 the fields hold, which would
 // say "nothing arrived" about a box nobody has opened.
 //
-// THE SCREEN RULES (the-restock-detail-follows-the-screen-rules): a row lights up under the pointer; no cell is over two
+// THE SCREEN RULES (the-restock-detail-follows-the-screen-rules): no cell is over two
 // lines — the line's note is an icon beside the product, its words in the tooltip; a problem's note shares the line of
 // what it was worth — and on a phone each line is a block (a-phone-reads-each-line-as-a-block).
 //
-// THE BROKEN UNITS' PHOTO (a-broken-product-carries-a-photo) — in the Penyesuaian dialog under the broken row, and as a
-// thumbnail in a phone's block. ⚠ A SAMPLE (photoSamples.ts): nothing stores one yet.
-export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPanelProps) {
+// THE BROKEN UNITS' PHOTO (the-detail-pages-show-the-broken-photo) — in the Penyesuaian dialog under the broken row, and
+// as a thumbnail in a phone's block: the one the warehouse kept at Terima. A line without one shows none.
+export function ProductsPanel({ request, teamId, brokenPhotos }: ProductsPanelProps) {
   const { t } = useTranslation();
 
   const counted = request.status === RestockRequestStatus.ACCEPTED;
   const items = request.items;
+  // A line Koreksi Jumlah Terima corrected (the-received-count-prototype-is-accepted): its own *Kurang (koreksi)* badge,
+  // and in its detail what it is worth at the batch price — this team's money (a-stock-in-correction-keeps-the-batch-price).
+  const correctionOf = (item: RestockRequestItem) => lineCorrection(item, request.countCorrections);
 
   const covers = useProductsByIds({
     teamId,
@@ -75,6 +77,9 @@ export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPane
 
   const isMobile = useIsMobile();
   const coverOf = (item: RestockRequestItem) => covers.data?.get(item.productId.toString());
+  // A line's broken photo — only where it has broken units and kept one.
+  const photoOf = (item: RestockRequestItem) =>
+    brokenQuantity(item) > 0n ? (brokenPhotos.get(item.productId.toString()) ?? "") : "";
 
   // The page's Produk SECTION draws the card and the title (the-restock-detail-is-the-product-pages-shape) — never a card
   // inside a card.
@@ -91,7 +96,8 @@ export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPane
                   item={item}
                   counted={counted}
                   cover={coverOf(item)}
-                  photoMark={brokenPhotoMark}
+                  photo={photoOf(item)}
+                  correction={correctionOf(item)}
                   supplier={
                     <LineSupplier
                       supplierId={item.supplierId}
@@ -106,7 +112,9 @@ export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPane
             </Stack>
           ) : (
           /* The table scrolls, not the page — see the three layers in index.tsx (minW="0" on the panel, maxW on the
-             card, this scroll area). */
+             card, this scroll area). It does not at a desktop width: its narrowest (≈779px) is the page's
+             PRODUCTS_FLOOR_PX, and where the area cannot hold it beside the info column, the info goes below
+             (the-delivery-card-stacks-when-the-page-is-narrow). A new column means measuring that again. */
           <Table.ScrollArea>
             <Table.Root size="sm" data-testid="restock-detail-items">
               <Table.Header>
@@ -135,7 +143,7 @@ export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPane
                   const cover = covers.data?.get(item.productId.toString());
 
                   return (
-                    <Table.Row key={item.id.toString()} css={LIGHTS_UP} data-testid={`restock-detail-item-${item.productId}`}>
+                    <Table.Row key={item.id.toString()} data-testid={`restock-detail-item-${item.productId}`}>
                       {/* The product, two lines — its note, when it has one, is the icon at its end. */}
                       <Table.Cell minW="64">
                         <ProductListItem
@@ -160,7 +168,7 @@ export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPane
                       </Table.Cell>
                       <Table.Cell textAlign="end">{item.count.toString()}</Table.Cell>
                       <Table.Cell>
-                        <AdjustmentCell item={item} counted={counted} photoMark={brokenPhotoMark} />
+                        <AdjustmentCell item={item} counted={counted} photo={photoOf(item)} correction={correctionOf(item)} />
                       </Table.Cell>
                       <Table.Cell textAlign="end">{formatRupiahNumber(unitPrice(item))}</Table.Cell>
                       <Table.Cell textAlign="end">{formatRupiahNumber(lineTotal(item))}</Table.Cell>
@@ -184,7 +192,19 @@ export function ProductsPanel({ request, teamId, brokenPhotoMark }: ProductsPane
 //
 // A counted cell is a button: it opens the line's detail in a dialog — ordered, came, good, and each problem with what it
 // was worth (filled by the system) and the warehouse's note (AdjustmentDialog).
-function AdjustmentCell({ item, counted, photoMark }: { item: RestockRequestItem; counted: boolean; photoMark?: ReactNode }) {
+function AdjustmentCell({
+  item,
+  counted,
+  photo,
+  correction,
+}: {
+  item: RestockRequestItem;
+  counted: boolean;
+  /** The broken units' photo link — "" when none was kept. */
+  photo: string;
+  /** The line's received-count correction: its own *Kurang (koreksi)* badge, its money in the dialog. */
+  correction?: LineCorrectionView;
+}) {
   const { t } = useTranslation();
   const pid = item.productId;
 
@@ -198,7 +218,9 @@ function AdjustmentCell({ item, counted, photoMark }: { item: RestockRequestItem
 
   const broken = brokenQuantity(item);
   const missing = missingQuantity(item);
-  const asOrdered = broken === 0n && missing === 0n;
+  const asOrdered = broken === 0n && missing === 0n && !correction;
+  // The door's own Kurang — the correction's units are their own badge.
+  const doorMissing = missing - (correction?.netOut ?? 0n);
 
   return (
     <Dialog.Root size="sm" lazyMount unmountOnExit>
@@ -227,26 +249,39 @@ function AdjustmentCell({ item, counted, photoMark }: { item: RestockRequestItem
                   {t("restock.problem.broken")} {broken.toString()}
                 </Badge>
               )}
-              {missing > 0n && (
+              {doorMissing > 0n && (
                 <Badge colorPalette="warning" size="sm">
-                  {t("restock.problem.missing")} {missing.toString()}
+                  {t("restock.problem.missing")} {doorMissing.toString()}
+                </Badge>
+              )}
+              {correction && (
+                <Badge colorPalette="warning" variant="outline" size="sm" data-testid={`restock-detail-correction-badge-${pid}`}>
+                  {t("receivedCount.badge", { count: signed(correction.netOut) })}
                 </Badge>
               )}
             </HStack>
           )}
         </Button>
       </Dialog.Trigger>
-      <AdjustmentDialog item={item} photoMark={photoMark} />
+      <AdjustmentDialog item={item} photo={photo} correction={correction} />
     </Dialog.Root>
   );
 }
 
 // THE LINE'S ADJUSTMENT, IN FULL — a small receipt: ordered, came, good, then each problem with what it was worth and why.
 // The problems' worth is the LANDED price (the-problem-price-is-filled-by-the-system), not the line's unit price.
-function AdjustmentDialog({ item, photoMark }: { item: RestockRequestItem; photoMark?: ReactNode }) {
+function AdjustmentDialog({
+  item,
+  photo,
+  correction,
+}: {
+  item: RestockRequestItem;
+  /** The broken units' photo link — "" when none was kept. */
+  photo: string;
+  correction?: LineCorrectionView;
+}) {
   const { t } = useTranslation();
   const pid = item.productId;
-  const photo = brokenPhotoSample(item);
 
   const row = (label: string, value: string, testId: string, strong = false) => (
     <Flex justify="space-between" gap="3" fontWeight={strong ? "bold" : undefined}>
@@ -258,7 +293,10 @@ function AdjustmentDialog({ item, photoMark }: { item: RestockRequestItem; photo
   );
 
   const problem = (type: RestockProblemType, label: string, testId: string) => {
-    const count = type === RestockProblemType.BROKEN ? brokenQuantity(item) : missingQuantity(item);
+    // The door's own Kurang here; a correction's units are their own row below.
+    const fixed = type === RestockProblemType.MISSING && correction ? correction : undefined;
+    const count =
+      (type === RestockProblemType.BROKEN ? brokenQuantity(item) : missingQuantity(item)) - (fixed?.netOut ?? 0n);
     if (count === 0n) {
       return row(label, "—", testId);
     }
@@ -273,7 +311,7 @@ function AdjustmentDialog({ item, photoMark }: { item: RestockRequestItem; photo
           </Text>
         </Flex>
         <Text fontSize="xs" color="fg.muted" textAlign="end" data-testid={`${testId}-value`}>
-          {t("restock.detail.problemWorth", { amount: formatRupiahNumber(problemValue(item, type)) })}
+          {t("restock.detail.problemWorth", { amount: formatRupiahNumber(problemValue(item, type) - (fixed?.value ?? 0)) })}
         </Text>
         {note && (
           <Text fontSize="xs" color="fg.muted" textAlign="end" whiteSpace="pre-wrap" wordBreak="break-word" data-testid={`${testId}-note`}>
@@ -289,7 +327,6 @@ function AdjustmentDialog({ item, photoMark }: { item: RestockRequestItem; photo
               title={t("restock.detail.brokenPhoto.title")}
               alt={t("restock.detail.brokenPhoto.alt", { name: item.name })}
               subject={item.name}
-              mark={photoMark}
               testId={`restock-detail-broken-photo-${pid}`}
             />
           </Flex>
@@ -300,7 +337,7 @@ function AdjustmentDialog({ item, photoMark }: { item: RestockRequestItem; photo
 
   return (
     <Portal>
-      {/* A row lights up and a page may open from it — no click in here reaches it. */}
+      {/* A page may open from the row — no click in here reaches it. */}
       <Dialog.Backdrop onClick={(e) => e.stopPropagation()} />
       <Dialog.Positioner onClick={(e) => e.stopPropagation()}>
         <Dialog.Content data-testid={`restock-detail-adjustment-${pid}-dialog`}>
@@ -318,11 +355,18 @@ function AdjustmentDialog({ item, photoMark }: { item: RestockRequestItem; photo
           <Dialog.Body pb="6">
             <Stack gap="2" fontSize="sm">
               {row(t("restock.detail.ordered"), item.count.toString(), `restock-detail-ordered-${pid}`)}
-              {row(t("restock.detail.received"), item.receivedCount.toString(), `restock-detail-received-${pid}`)}
+              {row(
+                t("restock.detail.received"),
+                correction
+                  ? `${item.receivedCount} (${t("receivedCount.was", { count: correction.was.toString() })})`
+                  : item.receivedCount.toString(),
+                `restock-detail-received-${pid}`,
+              )}
               {row(t("restock.detail.good"), goodQuantity(item).toString(), `restock-detail-good-${pid}`, true)}
               <Separator />
               {problem(RestockProblemType.BROKEN, t("restock.problem.broken"), `restock-detail-broken-${pid}`)}
               {problem(RestockProblemType.MISSING, t("restock.problem.missing"), `restock-detail-missing-${pid}`)}
+              {correction && <CorrectionRows correction={correction} testId={`restock-detail-correction-${pid}`} />}
             </Stack>
           </Dialog.Body>
         </Dialog.Content>
@@ -340,28 +384,32 @@ function LineBlock({
   counted,
   cover,
   supplier,
-  photoMark,
+  photo,
+  correction,
 }: {
   item: RestockRequestItem;
   counted: boolean;
   cover?: { defaultImageUrl?: string; defaultImageThumbnailUrl?: string };
   supplier: React.ReactNode;
-  photoMark?: ReactNode;
+  /** The broken units' photo link — "" when none was kept. */
+  photo: string;
+  /** The line's received-count correction. */
+  correction?: LineCorrectionView;
 }) {
   const { t } = useTranslation();
   const broken = brokenQuantity(item);
   const missing = missingQuantity(item);
   const pid = item.productId;
-  const photo = brokenPhotoSample(item);
 
   const problem = (type: RestockProblemType, count: bigint, label: string, testId: string) => {
-    if (count === 0n) return null;
+    const corrected = type === RestockProblemType.MISSING ? correction : undefined;
+    if (count === 0n && !corrected) return null;
     const note = problemNotes(item, type);
 
     return (
       <Text fontSize="sm" color="error.fg" data-testid={testId}>
         <Span fontWeight="semibold" data-testid={`${testId}-count`}>
-          {label} {count.toString()}
+          {label} {corrected ? missingMark(t, count, corrected.netOut) : count.toString()}
         </Span>
         <Span color="fg.muted" data-testid={`${testId}-value`}>
           {" · "}
@@ -404,6 +452,11 @@ function LineBlock({
           <Span color="fg" fontWeight={item.receivedCount !== item.count ? "semibold" : undefined} data-testid={`restock-detail-received-${pid}`}>
             {item.receivedCount.toString()}
           </Span>
+          {correction && (
+            <Span color="fg.muted" data-testid={`restock-detail-received-${pid}-was`}>
+              {" "}({t("receivedCount.was", { count: correction.was.toString() })})
+            </Span>
+          )}
           {" · "}
           {t("restock.detail.good")}{" "}
           <Span color="fg" data-testid={`restock-detail-good-${pid}`}>
@@ -418,7 +471,6 @@ function LineBlock({
           title={t("restock.detail.brokenPhoto.title")}
           alt={t("restock.detail.brokenPhoto.alt", { name: item.name })}
           subject={item.name}
-          mark={photoMark}
           testId={`restock-detail-broken-photo-${pid}`}
         />
       )}
@@ -426,6 +478,46 @@ function LineBlock({
       {item.note && (
         <Text fontSize="sm" color="fg.muted" data-testid={`restock-detail-line-note-${pid}`}>
           {t("restock.detail.lineNote", { note: item.note })}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+/** A signed count: "+2", "−1". */
+function signed(n: bigint): string {
+  return n > 0n ? `+${n}` : n < 0n ? `−${-n}` : "0";
+}
+
+// A RECEIVED-COUNT CORRECTION, AS THE SELLING TEAM READS IT (a-stock-in-correction-keeps-the-batch-price): the units the
+// warehouse took out as Kurang (koreksi) and what they were worth at the batch's price — the selling team bears them, as
+// if typed short at accept — or the units it put back, and the loss that came off; then why and who (the line's newest).
+function CorrectionRows({ correction, testId }: { correction: LineCorrectionView; testId: string }) {
+  const { t } = useTranslation();
+  const last = correction.last;
+  const actors = useRestockActors(last ? [last.actorUserId] : []);
+  const actor = last ? actors.data?.get(last.actorUserId.toString()) : undefined;
+  const name = actor?.name || (last ? t("restock.table.userRef", { id: last.actorUserId.toString() }) : "");
+  const out = correction.netOut;
+  const value = correction.value ?? 0;
+
+  return (
+    <Stack gap="0.5" data-testid={testId}>
+      <Flex justify="space-between" gap="3">
+        <Text color="fg.muted">{t("receivedCount.missingCorrection")}</Text>
+        <Text fontWeight="bold" color="warning.fg" data-testid={`${testId}-count`}>
+          {signed(out)}
+        </Text>
+      </Flex>
+      <Text fontSize="xs" color="fg.muted" textAlign="end" data-testid={`${testId}-value`}>
+        {out >= 0n
+          ? t("receivedCount.borne", { amount: formatRupiahNumber(value) })
+          : t("receivedCount.lifted", { amount: formatRupiahNumber(-value) })}
+      </Text>
+      {last && (
+        <Text fontSize="xs" color="fg.muted" textAlign="end" whiteSpace="pre-wrap" wordBreak="break-word" data-testid={`${testId}-why`}>
+          “{last.reason}” — {name}
+          {last.isOverride && <RootTeamBadge size="xs" ms="1" />}
         </Text>
       )}
     </Stack>

@@ -8,8 +8,9 @@
 //   And the headline: the same metrics read with group SUMMARY and no keys (the-headline-is-the-metric-grouped-by-summary).
 //
 // A metric with a `schema` is SERVED: its service answers MetricSearch / MetricData over the wire — the five order
-// metrics and Warehouse Fee by selling_service, the two settlement metrics by settlement_service, the two Finance
-// metrics by financial_account_service, Lost stock by inventory_service, Ads expense and Expenses by expense_service.
+// metrics, Order status moves and Warehouse Fee by selling_service, the two settlement metrics by settlement_service, the two Finance
+// metrics by financial_account_service, Lost stock and the four inventory metrics (Restock, Transfer, Returned stock,
+// Ready stock) by inventory_service, Ads expense and Expenses by expense_service.
 // Every live metric is served; a PROTOTYPE (catalogue.ts) is still a SAMPLE (sample.ts), answered here by the same two
 // steps, until its service ships. The steps do not change between the two.
 
@@ -74,6 +75,12 @@ export interface ReportRequest {
 }
 
 export interface ReportResult {
+  /**
+   * The group these rows are keys of. A screen keeps the last answer on screen while the next loads (HARD RULE 10), so
+   * right after a group change it still holds the OLD group's keys — warehouse ids under a page that already says
+   * Monthly. They are drawn and named by this group, never the new one: an id read as a day is not a date (#43).
+   */
+  groupBy?: TableGroup;
   /** The rows, in order — exactly the keys step 1 sent (the-rows-are-the-keys-step-one-sends). */
   keys: ReportKey[];
   /** Read limit + 1 — no total (a-page-says-whether-another-follows). */
@@ -173,10 +180,14 @@ const ROOT_READER = "1";
 
 /**
  * May `reader` (the caller's team) read the fact? A fact naming an `owner` (the expense prototypes) is read by that team
- * and by root alone. Without a reader — the Storybook stubs, which scope their own — every fact counts.
+ * and by root alone; one naming `readers` (an order status move — the order stub passes its caller) by those teams and
+ * root. Without a reader — the Storybook stubs that scope their own — every fact counts.
  */
 function readable(fact: Fact, reader: string | undefined): boolean {
-  return reader === undefined || reader === ROOT_READER || fact.owner === undefined || fact.owner === reader;
+  if (reader === undefined || reader === ROOT_READER) return true;
+  if (fact.readers !== undefined) return fact.readers.includes(reader);
+
+  return fact.owner === undefined || fact.owner === reader;
 }
 
 /**
@@ -378,15 +389,54 @@ function clientOf(def: MetricDef): MetricClient {
 
 // ── the composer ────────────────────────────────────────────────────────────────────────────────
 
+/** One served service's MetricData answer, as the two steps read it. */
+type MetricDataAnswer = Awaited<ReturnType<MetricClient["metricData"]>>;
+
 /**
  * The report for a team. `teamId` is the caller's SCOPE — what every served RPC is authorised in, and what decides
- * whose orders it reads (a-warehouse-reads-the-orders-it-ships).
+ * whose orders it reads (a-warehouse-reads-the-orders-it-ships). `onKeys` hears the page's keys the moment step 1 has
+ * them, before step 2 fills them — what the screen names its rows by needs nothing else (#134).
+ *
+ * `headline: false` asks no headline: the Excel export reads the report page after page
+ * (the-analytic-report-downloads-as-excel) and takes the headline once, with its first page — every later page is the
+ * same filters' same SUMMARY again. Its `summary` then holds only the samples', and `asOfUnix` is unset.
  */
-export async function loadReport(req: ReportRequest, teamId: bigint): Promise<ReportResult> {
+export async function loadReport(
+  req: ReportRequest,
+  teamId: bigint,
+  onKeys?: (keys: ReportKey[]) => void,
+  opts: { headline?: boolean } = {},
+): Promise<ReportResult> {
   const defs = req.metricIds.map(metricById).filter((d): d is MetricDef => d !== undefined);
   if (defs.length === 0) return EMPTY_REPORT;
 
   const offset = (req.page - 1) * req.pageSize;
+
+  const byService = new Map<string, MetricDef[]>();
+  for (const def of defs.filter((d) => d.schema)) byService.set(def.service, [...(byService.get(def.service) ?? []), def]);
+  const served = [...byService.values()];
+  const filters = wireFilters(req.filters);
+
+  // THE HEADLINES NEED NO KEYS (#134, the-speed-audits-old-findings-are-fixed-smallest-first) — each service's SUMMARY is
+  // asked at once, beside step 1's search, instead of after it. Awaited with step 2 below, so a failed headline still
+  // fails the report; handled here, so it is never an unhandled rejection while the search is out.
+  const headlines: Promise<(MetricDataAnswer | undefined)[]> =
+    opts.headline === false
+      ? Promise.resolve(served.map(() => undefined))
+      : Promise.all(
+          served.map((defsOf) => {
+            const rowsGroup = HEADLINE_OF_ROWS.has(defsOf[0]!.service) ? { rowsGroup: PB_GROUP[req.groupBy] } : {};
+
+            return clientOf(defsOf[0]!).metricData({
+              teamId,
+              groupBy: PbGroupType.SUMMARY,
+              filters,
+              metricIds: defsOf.map((d) => d.metricId),
+              ...rowsGroup,
+            });
+          }),
+        );
+  headlines.catch(() => undefined);
 
   // STEP 1 — one search, in the service that owns the sorted field. A time group sorted by its period asks no one.
   let keys: ReportKey[];
@@ -425,6 +475,8 @@ export async function loadReport(req: ReportRequest, teamId: bigint): Promise<Re
     hasNext = false;
   }
 
+  onKeys?.(keys);
+
   // STEP 2 — every service fills the same keys, under the same filters. A sample answers here; a served service
   // answers every one of its metrics in one call per question (one-call-answers-every-asked-metric).
   const cells: ReportResult["cells"] = {};
@@ -436,49 +488,56 @@ export async function loadReport(req: ReportRequest, teamId: bigint): Promise<Re
   }
 
   const asOfs: bigint[] = [];
-  const byService = new Map<string, MetricDef[]>();
-  for (const def of defs.filter((d) => d.schema)) byService.set(def.service, [...(byService.get(def.service) ?? []), def]);
 
-  await Promise.all(
-    [...byService.values()].map(async (served) => {
-      const client = clientOf(served[0]!);
-      const metricIds = served.map((d) => d.metricId);
-      const filters = wireFilters(req.filters);
-
-      const rowsGroup = HEADLINE_OF_ROWS.has(served[0]!.service) ? { rowsGroup: PB_GROUP[req.groupBy] } : {};
-
-      const [headline, filled] = await Promise.all([
-        client.metricData({ teamId, groupBy: PbGroupType.SUMMARY, filters, metricIds, ...rowsGroup }),
+  const [heads, fills] = await Promise.all([
+    headlines,
+    Promise.all(
+      served.map((defsOf) =>
         keys.length > 0
-          ? client.metricData({ teamId, groupBy: PB_GROUP[req.groupBy], filters, keys: wireKeys(req.groupBy, keys), metricIds })
+          ? clientOf(defsOf[0]!).metricData({
+              teamId,
+              groupBy: PB_GROUP[req.groupBy],
+              filters,
+              keys: wireKeys(req.groupBy, keys),
+              metricIds: defsOf.map((d) => d.metricId),
+            })
           : undefined,
-      ]);
+      ),
+    ),
+  ]);
 
-      if (headline.asOfUnix > 0n) asOfs.push(headline.asOfUnix);
+  served.forEach((defsOf, s) => {
+    const headline = heads[s];
+    const filled = fills[s];
 
-      served.forEach((def, i) => {
-        summary[def.metricId] = answerOf(def.schema!, headline.metricDatas[i]!).summary ?? {};
+    if (headline && headline.asOfUnix > 0n) asOfs.push(headline.asOfUnix);
 
-        const items = filled ? (answerOf(def.schema!, filled.metricDatas[i]!).items ?? {}) : {};
-        cells[def.metricId] = Object.fromEntries(keys.map((key) => [key, items[key] ?? {}]));
-      });
-    }),
-  );
+    defsOf.forEach((def, i) => {
+      if (headline) summary[def.metricId] = answerOf(def.schema!, headline.metricDatas[i]!).summary ?? {};
+
+      const items = filled ? (answerOf(def.schema!, filled.metricDatas[i]!).items ?? {}) : {};
+      cells[def.metricId] = Object.fromEntries(keys.map((key) => [key, items[key] ?? {}]));
+    });
+  });
 
   const asOfUnix = asOfs.length > 0 ? asOfs.reduce((a, b) => (b < a ? b : a)) : undefined;
 
-  return { keys, hasNext, cells, summary, asOfUnix };
+  return { groupBy: req.groupBy, keys, hasNext, cells, summary, asOfUnix };
 }
 
 /**
  * THE COLUMNS A REPORT CAN SHOW — each metric without the fields its headline came back without. A served metric leaves
  * a field UNSET when the reader may not see it (a-warehouse-sees-no-seller-money: "the screen only drops a column that
- * came back unset"), so the column goes rather than reading 0. Before an answer, every field stays.
+ * came back unset"), so the column goes rather than reading 0. Before an answer every field stays — but a WAREHOUSE
+ * reader's screen already leaves out what its contract never gives a warehouse (`warehouseHidden`), so no tile, column
+ * or sort of a seller's money shows even for the moment before the first answer.
  */
-export function answeredFields(defs: MetricDef[], result: ReportResult): MetricDef[] {
+export function answeredFields(defs: MetricDef[], result: ReportResult, readerIsWarehouse = false): MetricDef[] {
   return defs.map((def) => {
     const headline = result.summary[def.metricId];
-    if (headline === undefined) return def;
+    if (headline === undefined) {
+      return readerIsWarehouse ? { ...def, fields: def.fields.filter((f) => !f.warehouseHidden) } : def;
+    }
 
     return { ...def, fields: def.fields.filter((f) => f.name in headline) };
   });

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { RadioPills } from "../../components/inputs/RadioPills";
 import { PhotoPick } from "./PhotoPick";
+import type { DoorPhoto } from "./doorPhoto";
 
 /** The longest the charge's note may be — the contract's `max_len` (`warehouse_additional_cost_note`). */
 const MAX_CHARGE_NOTE = 200;
@@ -14,7 +15,8 @@ const MAX_CHARGE_NOTE = 200;
 // The warehouse pays it on the spot and the selling team owes it back
 // (the-warehouse-cost-is-the-couriers-charge-at-the-door). It is entered at EITHER of the warehouse's two acts
 // (the-cod-can-be-noted-when-the-box-arrives): noted at Tandai Tiba, when the courier asks for it, and final at Terima —
-// so it lives here, in the domain, and both the sign dialog and the accept page draw it.
+// so it lives here, in the domain, and both the sign dialog and the accept page draw it. Both KEEP it: Tiba's on the
+// restock, which Terima opens with and replaces (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
 //
 // ASKED FIRST, THEN FILLED (owner: *"default formnya ongkir dsb itu disabled, baru enabled saat interaksi tertentu"*,
 // the-charge-is-asked-for-before-it-is-filled) — a RADIO PILL, the owner's pick over a tick (*"desain kurir meminta ongkir
@@ -23,28 +25,29 @@ const MAX_CHARGE_NOTE = 200;
 //   Ongkir COD dari kurir
 //   (• Tidak ada) (  Ada  )                ← the default: nothing to fill, nothing checked, nothing sent
 //   (  Tidak ada) (• Ada  )
-//     Jumlah *  [ Rp 15.000 ]   Untuk apa *  [ biaya COD … ] 0/200   Foto nota (opsional) [📷]
+//     Jumlah *  [ Rp 15.000 ]   Untuk apa (opsional)  [ biaya COD … ] 0/200   Foto nota (opsional) [📷]
 //
 // The fields are HIDDEN until Ada, not disabled: the dialog is narrow, and a disabled field still reads as something to
-// fill. On Ada, the amount and the note are REQUIRED — the person has said there was a charge; the photo stays optional.
+// fill. On Ada, the amount is REQUIRED — the person has said there was a charge; the note and the photo are optional
+// (the-couriers-charge-note-is-optional: *"note "what it was for" is optional too"*), so an amount alone saves.
 // The note is a textarea (owner: *"catatannya textarea"*): what the charge was for is a sentence, not a word.
 //
 // It is NOT part of the restock's total (the-couriers-charge-stays-out-of-total): the summary shows it on its own line,
 // owed by the selling team. It IS in the unit price, so every HPP on the accept page moves as it is typed.
 //
 // A PHOTO OF THE COURIER'S SLIP, optional (owner: *"kurasa masuk akal kalau opsional"*,
-// the-courier-slip-has-an-optional-photo) — under the amount and the note, at both acts. ⚠ Not kept (PhotoPick).
+// the-courier-slip-has-an-optional-photo) — under the amount and the note, at both acts, and kept at both: uploaded as it
+// is picked (`photoUploadTo`, PhotoPick), under the warehouse.
 export function CourierCharge({
   asked,
   onAsked,
   amount,
   note,
-  noteMissing,
   onAmount,
   onNote,
   photo = null,
   onPhoto,
-  photoMark,
+  photoUploadTo,
   hint,
   mark,
   testId = "accept-courier",
@@ -54,22 +57,20 @@ export function CourierCharge({
   onAsked: (asked: boolean) => void;
   amount: string;
   note: string;
-  /** Say under the note that it is missing — the caller decides when (once there is an amount). */
-  noteMissing: boolean;
   onAmount: (value: string) => void;
   onNote: (value: string) => void;
   /** The slip's photo — shown only where `onPhoto` is given. */
-  photo?: File | null;
-  onPhoto?: (file: File | null) => void;
-  /** A pending mark beside the photo, where the charge itself IS kept but the photo is not. */
-  photoMark?: ReactNode;
+  photo?: DoorPhoto | null;
+  onPhoto?: (photo: DoorPhoto | null) => void;
+  /** The team the slip is kept under — given (Tiba, Terima), it is uploaded as it is picked; absent, only shown. */
+  photoUploadTo?: bigint;
   /** What this act means for the charge — the accept page's by default. */
   hint?: string;
   /** A pending mark beside the title, where the charge is not kept yet. */
   mark?: ReactNode;
   /**
    * Prefix for the test ids: `<testId>`, `<testId>-asked` (the pills), `<testId>-asked-none`, `<testId>-asked-yes`,
-   * `<testId>-charge`, `<testId>-note`, `<testId>-note-count`, `<testId>-note-error`, `<testId>-photo`.
+   * `<testId>-charge`, `<testId>-note`, `<testId>-note-optional`, `<testId>-note-count`, `<testId>-photo`.
    */
   testId?: string;
 }) {
@@ -110,10 +111,13 @@ export function CourierCharge({
               <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
             </Field.Root>
 
-            <Field.Root required invalid={noteMissing} flex="1" minW={{ base: "full", md: "16rem" }} maxW="32rem">
+            {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
+            <Field.Root flex="1" minW={{ base: "full", md: "16rem" }} maxW="32rem">
               <Field.Label>
-                {t("restock.accept.courier.note")}
-                <Field.RequiredIndicator />
+                {t("restock.accept.courier.note")}{" "}
+                <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
+                  {t("restock.accept.courier.optional")}
+                </Text>
               </Field.Label>
               <Textarea
                 value={note}
@@ -124,16 +128,10 @@ export function CourierCharge({
                 data-testid={`${testId}-note`}
                 onChange={(e) => onNote(e.target.value)}
               />
-              {noteMissing ? (
-                <Field.ErrorText data-testid={`${testId}-note-error`}>
-                  {t("restock.accept.courier.noteRequired")}
-                </Field.ErrorText>
-              ) : (
-                // How much of the limit is used (a-limited-field-shows-its-count).
-                <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
-                  {note.length}/{MAX_CHARGE_NOTE}
-                </Field.HelperText>
-              )}
+              {/* How much of the limit is used (a-limited-field-shows-its-count). */}
+              <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
+                {note.length}/{MAX_CHARGE_NOTE}
+              </Field.HelperText>
             </Field.Root>
           </Flex>
 
@@ -146,10 +144,10 @@ export function CourierCharge({
                 </Text>
               </Field.Label>
               <PhotoPick
-                file={photo}
+                value={photo}
                 onChange={onPhoto}
+                uploadTo={photoUploadTo}
                 alt={t("restock.accept.courier.photoAlt")}
-                mark={photoMark}
                 testId={`${testId}-photo`}
               />
             </Field.Root>

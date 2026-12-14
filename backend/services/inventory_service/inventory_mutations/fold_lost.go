@@ -14,8 +14,9 @@ import (
 
 // THE LOST-STOCK FOLD (inventory-lost-counts-the-warehouses-custody-losses, inventory-lost-is-gross) — every `lost`
 // warehouse_stock_problems row adds its units and their value at the batch's price to its day's
-// `inventory_lost_daily_reports` row, IN THE SAME TRANSACTION. Both doors call it: a count's finalize (its shortage
-// written off as lost) and a Stock Adjust "lost". A broken row is never counted; nor is a transfer or a restock parcel
+// `inventory_lost_daily_reports` row, IN THE SAME TRANSACTION. Every door calls it: a count's finalize (its shortage
+// written off as lost), a Stock Adjust "lost", and a Stock Adjust recount's shortfall (its own `lost` rows,
+// a-recount-shortfall-is-written-off-and-owed). A broken row is never counted; nor is a transfer or a restock parcel
 // lost on the way — those are other tables, written by other paths.
 //
 // Why in-process and not an event: inventory owns the problem rows AND the report, so one transaction keeps them equal

@@ -3,6 +3,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderActionBar } from "./OrderActionBar";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
 
 // #11 — the detail page's buttons for the moves that had none (rowActions.ts): a shipped order may be marked a problem,
 // a problem order returned or written off. Forward actions first, destructive ones last (splitActions); three fit, so
@@ -11,7 +13,7 @@ import { OrderActionBar } from "./OrderActionBar";
 // every-allowed-move-has-a-button: shipped also offers Mark as Lost — four, so the two destructive ones (Return Goods,
 // Mark as Lost) fold into ⋯ — and completed offers Return Goods, alone and inline.
 const meta = {
-  title: "Pages/Order/OrderActionBar",
+  title: "Pages/Selling/Orders/Detail/ActionBar",
   component: OrderActionBar,
   parameters: { signedIn: true },
   beforeEach: asTeam(12n),
@@ -50,7 +52,7 @@ export const ShippedOffersLost: Story = {
     await expect(screen.getByText(/Mark order #106 as lost\?/)).toBeInTheDocument();
     await userEvent.click(confirm);
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Lost")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Lost");
   },
 };
 
@@ -66,7 +68,7 @@ export const CompletedOffersReturn: Story = {
     await expect(screen.getByText(/Return the goods on order #106\?/)).toBeInTheDocument();
     await userEvent.click(confirm);
     // A toast from an earlier story may still be on screen — at least one says so.
-    await expect((await screen.findAllByText("Order moved to Return")).length).toBeGreaterThan(0);
+    await toastSays("Order moved to Return");
   },
 };
 
@@ -86,5 +88,13 @@ export const ProblemOnAPhone: Story = {
   args: { stage: "problem", compact: true },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId("order-action-more")).toBeInTheDocument();
+  },
+};
+
+/** ⋯ › MARK AS LOST'S CONFIRM GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const LostGivesTheFocusBack: Story = {
+  name: "Mark as Lost's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    await menuDialogGivesTheFocusBack(within(canvasElement).getByTestId("order-action-more"), "order-action-markLost");
   },
 };

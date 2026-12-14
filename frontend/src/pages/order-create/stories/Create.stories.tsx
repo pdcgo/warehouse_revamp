@@ -12,10 +12,10 @@ import {
   fillPlaceableOrder,
   fillSellPrice,
   mapDraftLines,
-  passTheChecks,
   pickCourier,
   pickOrderDate,
   pickProduct,
+  submitPastTheChecks,
 } from "./kit";
 
 // ORDER CREATE — what Create needs, the checks it asks, where it goes, and the idempotency key every submit mints.
@@ -23,7 +23,7 @@ import {
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Order/OrderCreate/Create",
+  title: "Pages/Selling/Orders/Form/Create",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 
@@ -126,7 +126,8 @@ export const ARefusedTakeNamesItsReasonAndTheLine: Story = {
 // ── THE CHECKS AT CREATE (owner) ────────────────────────────────────────────────────────────────
 
 // THE SAME NUMBER IN BOTH BOXES IS ALLOWED (the-order-id-may-be-the-tracking-number): some marketplaces use the order
-// id AS the tracking number, so nothing compares the two, and the order is placed.
+// id AS the tracking number, so nothing compares the two — not an error, not a warning — and Create places the order
+// with no checks dialog on the way.
 export const TheSameNumberInBothBoxesPlaces: Story = {
   name: "Same number twice",
   play: async ({ canvasElement }) => {
@@ -157,15 +158,14 @@ export const TheSameNumberInBothBoxesPlaces: Story = {
     await waitFor(() => expect(create).toBeEnabled());
     await userEvent.click(create);
 
-    // If anything else asks first (a thin margin), it is a WARNING with a way through. Nothing here is an error.
-    const dialog = await screen.findByTestId("order-checks-dialog").catch(() => null);
-    if (dialog) {
-      const place = within(dialog).getByTestId("order-checks-place");
-      await waitFor(() => expect(place).toBeVisible());
-      await userEvent.click(place);
-    }
-
-    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
+    // The order opens — or the checks ask first, which they must not: the sell price clears the margin floor and
+    // nothing else is in question. Waited on whichever comes, never on a clock (#436: a wait for a dialog that never
+    // came was five of this story's nine seconds).
+    await waitFor(() =>
+      expect(screen.queryByTestId("order-checks-dialog") ?? screen.queryByTestId("at-order-detail")).not.toBeNull(),
+    );
+    await expect(screen.queryByTestId("order-checks-dialog")).toBeNull();
+    await expect(screen.getByTestId("at-order-detail")).toBeInTheDocument();
   },
 };
 
@@ -318,15 +318,13 @@ export const EverySubmitMintsANewKey: Story = {
     const canvas = within(canvasElement);
 
     const create = await fillPlaceableOrder(canvasElement, "SP-KEY-0001");
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
     await expect(await canvas.findByTestId("order-create-refusal")).toHaveAttribute("data-reason", "notEnoughStock");
 
     // The shelf has it now: the same form, submitted again.
     takeRefusalScenario.refusal = undefined;
     await waitFor(() => expect(create).toBeEnabled());
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument());
 
     const [first, second] = orderKeyScenario.sent;
@@ -351,8 +349,7 @@ export const FinalizingADraftSendsItsOwnKey: Story = {
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");
     await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
-    await userEvent.click(create);
-    await passTheChecks();
+    await submitPastTheChecks(create);
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(orderKeyScenario.sent).toHaveLength(1);
@@ -376,8 +373,7 @@ export const AUsedKeyIsRefused: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await fillPlaceableOrder(canvasElement, "SP-KEY-0002"));
-    await passTheChecks();
+    await submitPastTheChecks(await fillPlaceableOrder(canvasElement, "SP-KEY-0002"));
 
     const refusal = await canvas.findByTestId("order-create-refusal");
     await expect(refusal).toHaveAttribute("data-reason", "keyUsed");

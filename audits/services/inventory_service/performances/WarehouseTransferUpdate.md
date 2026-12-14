@@ -35,3 +35,5 @@ None. The account is asked on every edit that names one, changed or not — the 
 
 - concurrency — see [concurrency/WarehouseTransferUpdate.md](../concurrency/WarehouseTransferUpdate.md)
 - `warehouse_transfers` was not seeded to volume — its reads are by primary key
+
+🔄 *(2026-12-10, backlog #248 — not re-measured)* the `operational_accounts` read above is gone: since #247 the paying account's check asks only whether it is ACTIVE and not `unknown` ([any-active-account-pays](../../../../docs/business/financial_account/context_decision.md#any-active-account-pays)), and #248 dropped the table.

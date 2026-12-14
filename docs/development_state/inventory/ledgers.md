@@ -262,7 +262,7 @@ No `batch_id` — a rack never knows its batch ([expiry-is-a-report](../../busin
 | column | type | rule | fixed by |
 | --- | --- | --- | --- |
 | `id` | id | | [context.md](../../business/inventory/context.md) §Table that must we have |
-| `team_id` | xid | the product's owner — ⚠ named `owner_team_id` in design.md (open) | context.md |
+| `owner_team_id` | xid | the product's owner, its selling team — ✅ built 2026-11-15 (inventory 00047), named as design.md has it | [the-warehouse-link-names-its-owner-team](../../business/inventory/context_decision.md#the-warehouse-link-names-its-owner-team) |
 | `warehouse_id` | xid | | context.md |
 | `product_id` | xid | | context.md |
 | `created_at` | ts | | context.md |
@@ -308,8 +308,8 @@ So `batch_logs.change_type` = {order, revaluation, return, restock, adjustment, 
 | `sample` | `PostSample` | take, FIFO | the page's rack (staff) | owner, 1 tx per team | ❌ |
 | `transfer_out` | `PostTransferOut` | take, FIFO, at A | system picks, fewest first | transfer's team | ✅ cancel while `created` |
 | `transfer_in` | `PostTransferIn` | mint 1 per source batch with good units | staff name racks at B | transfer's team | ❌ |
-| `adjustment` | `PostAdjustment` | ⚠ the recount and the wrong-stock-in correction are undesigned ([adjustment-md-is-retired](../../business/inventory/adjustment_decision.md#adjustment-md-is-retired)) | staff | owner | ❌ |
-| `revaluation` | `PostRevaluation` | 1 row, `change_count` 0, + price log | none | owner | ❌ |
+| `adjustment` | `PostAdjustment` · `PostCountCorrection` ✅ *(2026-11-13, Koreksi Jumlah Terima)* | ⚠ the recount is undesigned ([adjustment-md-is-retired](../../business/inventory/adjustment_decision.md#adjustment-md-is-retired)); a received-count correction takes out of / adds into the line's batch(es) at the batch's price, rows typed `restock_correction` / `transfer_correction` ([a-stock-in-correction-keeps-the-batch-price](../../business/inventory/adjustment_decision.md#a-stock-in-correction-keeps-the-batch-price)) | staff · the named rack | owner | ❌ |
+| `revaluation` | `PostRevaluation` ✅ *(2026-11-12, Koreksi Harga)* | 1 row, `change_count` 0, value = units left × Δ, + price log; the batch row locked alone (`LockBatch`), priced by `Revalue` | none | owner | ❌ |
 | `problem` | `PostCountFinalize` · `PostShelfProblem` | take FIFO, broken before lost, + problem rows (a shelf report: its named batch) | reported rack / per-rack correction | owner | ❌ |
 | `found` | `PostCountFinalize` | claim oldest lost into its batch, rest mint at last price | rack rows `found` | owner | ❌ |
 | `move` | `PostMove` · `PostCountFinalize` | none | 1 source −, ≥1 destination + (a count: its racks' residuals) | owner, 1 tx per team | ❌ → move again |
@@ -427,7 +427,7 @@ Mutation names: [one-mutation-per-operation](../../business/inventory/context_de
 
 **Owner doc lags a decision**
 
-1. `warehouse_products`: `team_id` (context.md) vs `owner_team_id` (design.md); the UNIQUE key is only in design.md — open contradiction [the-link-names-its-team-two-ways](../../business/inventory/context_clarify.md#the-link-names-its-team-two-ways).
+1. ✅ `warehouse_products`: `team_id` (context.md) vs `owner_team_id` (design.md) — decided `owner_team_id`, `UNIQUE (warehouse_id, product_id)` kept ([the-warehouse-link-names-its-owner-team](../../business/inventory/context_decision.md#the-warehouse-link-names-its-owner-team)); **built 2026-11-15**: inventory 00047 adds it filled and NOT NULL, all four writers name the owner.
 2. `inventory_transactions.recipient` is decided but missing from transaction.md.
 3. `batches.supplier_id` is decided but missing from batch.md.
 4. `batch_logs.price_unit_after` is decided but missing from batch.md; batch.md's *Restock Flow Example* draws a mint writing only `batch_price_logs`.
@@ -448,7 +448,7 @@ Mutation names: [one-mutation-per-operation](../../business/inventory/context_de
 **Undecided — blocks or bends a build step**
 
 15. Count finalize: how per-rack corrections are split across a team's `problem` / `found` / `move` tx so each balances per product (rule 14) is not designed. → **built as**: broken off its drafts' racks; lost off the racks still short after their broken, found onto those still over, in rack id order; the rest nets 0 and is the move ([opname.md § Choices](opname.md#choices-made-in-the-build-where-the-decisions-are-silent)).
-16. Revaluation's item: items are *"always positive, one per product"*, but a revaluation moves 0 units and a markdown has negative value — whether it writes an item, and its sign, is undecided.
+16. Revaluation's item: items are *"always positive, one per product"*, but a revaluation moves 0 units and a markdown has negative value — whether it writes an item, and its sign, is undecided. → **built as** (2026-11-12): one item, quantity 0, total = \|units left × Δ\| — positive as every item; the batch row carries the sign, and `Verify`'s item = \|Σ the batch rows\| holds.
 17. A found claim into a batch revalued since the loss adds value at the old row price, so `stock_valuation ÷ stock_count` ≠ `price_unit`; what `price_unit_after` says on a reopened batch is undecided. → **built as**: the claim adds count × the row's price; `price_unit` and `price_unit_after` stay the batch's own.
 18. *Oldest batch* key: `created_at` or `id`? Is a transfer_in batch at B as old as its mint, or as its source batch?
 19. `batch_price_logs` has no `transaction_id`, so *"the two rows of one change"* join only by batch + time; and a mint's `delta_price_unit` is undefined (new − 0?).
@@ -464,7 +464,7 @@ Mutation names: [one-mutation-per-operation](../../business/inventory/context_de
 29. Denormalised scopes with no CHECK: `product_placements.team_id`/`warehouse_id` (the placement fixes the warehouse, the product fixes the team); `batches.(warehouse_id, product_id)` repeats `warehouse_products`.
 30. Get-or-create races (ledger template Critique 4): the destination rack row *"created at 0 first"* and the `warehouse_products` upsert both need `INSERT … ON CONFLICT DO NOTHING` — ✅ built: `inventory_ledgers/rack_rows.go` and `inventory_v1/warehouse_product.go`.
 31. Money type drift: opname_clarify's proposed `warehouse_stock_problems.price_unit` is `numeric`; [stock-money-is-float64-compared-at-4-digits](../../technical/stock/design_decision.md#stock-money-is-float64-compared-at-4-digits) makes it `double`.
-32. The build: `racks` (00007) becomes `placements` — stored codes are case-sensitive as typed, so lowercase collisions must be merged before the migration ([rack-codes-are-saved-lowercase](../../business/inventory/placement_decision.md#rack-codes-are-saved-lowercase)); `warehouse_products` (00011) exists without a team column; `stock_levels`, `stock_movements`, `stock_batches`, `stock_shelf_batches`, `stock_owner_movements` are dropped.
+32. The build: `racks` (00007) becomes `placements` — stored codes are case-sensitive as typed, so lowercase collisions must be merged before the migration ([rack-codes-are-saved-lowercase](../../business/inventory/placement_decision.md#rack-codes-are-saved-lowercase)); `warehouse_products` (00011) gained its owner column in 00047 (`owner_team_id`, 2026-11-15); `stock_levels`, `stock_movements`, `stock_batches`, `stock_shelf_batches`, `stock_owner_movements` are dropped.
 
 ## 2026-11-06 — stock reads carry the unrounded double (money-type change, part 2)
 
@@ -488,3 +488,52 @@ The lost fold writes the exact Σ (no `san_money.Whole`); losses reach liability
 (a tolerance key) but reads the layer's exact stored price (`MIN(price_unit)`) instead of the 4-place key. The restock
 accept's log note writes the courier's charge with `san_money.Text`. Test
 `TestStockAdjust_AFractionalLossReachesTheLedgersExact` (owner owed 6.666,666…).
+
+## 2026-11-12 — Koreksi Harga: the `revaluation` type is written ([the-correct-price-prototype-is-accepted](../../business/inventory/context_decision.md#the-correct-price-prototype-is-accepted))
+
+`InventoryService.BatchRevalue` → `inventory_mutations.PostRevaluation` → `inventory_ledgers.LockBatch` + `Revalue` (the
+batch writes' `Flush` never changes a price, so the price change has its own ledger function). One transaction: the batch
+row `FOR UPDATE` first and alone; refused under it for another team's batch, no units left, a stale form
+(`expected_price_unit`) and the same price; then the `revaluation` transaction (`is_override` stamped), its `batch_logs`
+row (0 units, `change_valuation` = units left × Δ, `price_unit_after` = the new price), its `batch_price_logs` row, the
+batch's price and value, and one item (open point 16). No migration — the type, `price_unit_after`, `batch_price_logs`
+and the override flag existed. The reads: `ledger_history.go` maps `revaluation` to `MOVEMENT_KIND_REVALUATION` and gives
+every batch row its price before / after and value change (a correction's price before = after − value ÷ units: no join
+to `batch_price_logs`, which has no transaction id — open point 19); `BatchDetail` reads Tiba at the accepted price and
+Rusak / Hilang / Terpakai from their own rows. Inventory `00041`: two pure indexes for the history's by-transaction
+lookups ([OwnerStockHistory.md](../../../audits/services/inventory_service/performances/OwnerStockHistory.md)). Tests:
+`batch_revalue_test.go`, `batch_revalue_race_test.go` (lock-order.md § Koreksi Harga), the read tests in
+`batch_backend_test.go`, `stock_history_batch_test.go`, `owner_stock_history_test.go`; e2e
+`the_owner_corrects_a_batch_price.spec.ts`.
+
+## 2026-11-12 — every stock transaction writes its daily change rows (inventory `00042`)
+
+[ready-stock-is-folded-in-the-stock-changes-own-step](../../business/analytic/rpc_provide_decision.md#ready-stock-is-folded-in-the-stock-changes-own-step),
+for the four inventory metrics on Analytic ([analytic state](../analytic/rpc_provide.md#2026-11-12--restock-transfer-returned-stock-and-ready-stock-served--the-backend-phase-1-screens-next)).
+`inventory_ledgers/stock_report.go`: `StockTransaction(db, fn)` runs `fn` in one transaction carrying a `StockReport`; the
+three `batch_logs` writers — `MintBatches`, `BatchWrites.Flush`, `Revalue` — note each log row on it (units and value
+per warehouse, owner, product, supplier, change type) and stamp the row with the transaction's time; a restock or return
+accept notes its door rows (`NoteDoor`). After `fn`, the wrapper writes ONE upsert of `inventory_door_daily_reports`, then
+ONE of `inventory_stock_daily_changes` (keys summed and sorted, ≤ 1 000 a statement) — the transaction's last locks. A
+log write outside one is refused (`ErrNoStockReport`), so a new stock writer fails its first test instead of skipping the
+report. `TxNow(tx)` is that clock: the transfer accept / cancel stamp their status with it, so a status and its stock land
+on one Jakarta day; `WithNow(ctx, t)` sets it in tests.
+
+| | |
+| --- | --- |
+| wrapped (15) | `OrderTransactionCreate`, `releaseByKey` (`OrderTransactionRelease`, `InventoryTxCancel`, `OrderCancelled`), `RestockRequestAccept`, `WarehouseTransferCreate` / `Accept` / `Cancel`, `OrderTransactionReturn`, `StockAdjust`, `OpnameSessionFinalize`, `FoundRequestApprove`, `RackSample`, `RackMove`, `BatchRevalue`, `RestockReceivedCountCorrect`, `WarehouseTransferReceivedCountCorrect` |
+| migration | `00042_inventory_metric_reports.sql` — both tables, reader indexes `(team_id, day, change_type)` / `(warehouse_id, day, change_type)`, and the change table replayed from `batch_logs` (Ready reads a past day backwards). ⚠ Applied to the dev database too (`san dev setup`, 2026-11-12) |
+| invariant | Σ `inventory_stock_daily_changes` = Σ `batch_logs` per key, Jakarta day and change type — `ledgerMatchesReport` in every metric book and `TestStockReport_EveryWriterFoldsItsChanges` |
+| cost | the order take 12 → 13 statements, committed median +0.5 ms (1 line) / +0.9 ms (20 lines) ([OrderTransactionCreate.md](../../../audits/services/inventory_service/performances/OrderTransactionCreate.md#after-the-ready-fold-2026-11-12)) |
+| race suites | `ledgerTables` and selling's `orderRaceTables` wipe both report tables; `stock_report_race_test.go` (raceaudit) |
+
+## 2026-11-13 — Koreksi Jumlah Terima: a received-count correction is an `adjustment` ([the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted))
+
+`RestockReceivedCountCorrect` / `WarehouseTransferReceivedCountCorrect` → `inventory_mutations.PostCountCorrection`
+(`post_received_count.go`) → `LockBatchesWith` (the pieces' batches, id order), `EnsureAndLockRacks`, the count locks,
+`TakeFromLocked` (a named batch, new in `batch_ledger.go`) / `AddAtPrice`, `NoteDoorCorrection` (new in
+`stock_report.go`: the door's missing SIGNED). `00043` adds the change types `restock_correction` and
+`transfer_correction` to `batch_logs`, `product_placement_logs` and `inventory_stock_daily_changes` — the history reads
+them as ADJUST with a `received_count_correction` label, the metrics as accepted / received on the correction's day — drops the
+door's `missing_count >= 0`, and adds the two correction tables; `00044` indexes `batches (transaction_id)`.
+`ledgerMatchesReport` holds after every correction test.

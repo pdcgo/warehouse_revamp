@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { personName } from "../../lib/users";
 import { shopClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -8,7 +7,7 @@ import { ShopByIdsDataType, ShopRowSort } from "../../gen/warehouse/selling/v1/s
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { peopleFor } from "../users/queries";
 import { shopListRowData, shopsFromList } from "./adapt";
-import { SHOP_LIST_STATUS, type ShopStatusFilter } from "./status";
+import { SHOP_LIST_STATUS, type ShopStatusFilter, shopStatusCounts } from "./status";
 
 /** The two columns the contract can order a team's shops by. */
 export type ShopSortKey = "name" | "code";
@@ -65,11 +64,14 @@ export function useShops(args: {
           : undefined,
         dataRequest: shopListRowData(),
         page: { page, limit: pageSize },
+        // The tabs' counts ride on this same read (open-and-closed-shops-are-tabs) — no second call for them.
+        withStatusCounts: true,
       });
 
       return {
         shops: shopsFromList(res.items, res.ids),
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
+        statusCounts: shopStatusCounts(res.statusCounts),
       };
     },
   });
@@ -140,11 +142,14 @@ export function useShop(args: { teamId: bigint | undefined; shopId: bigint }) {
   });
 }
 
-// THE PRIMARY CS FILTER'S PEOPLE — the people who are a primary CS on one of this team's shops, named, A to Z
+// THE PRIMARY CS FILTER'S PEOPLE — the people who are a primary CS on one of this team's shops
 // (a-who-filter-lists-the-people-on-its-rows: the list's own service answers, never the team's member list). There is
 // no ShopList answer for "the primaries on my rows", so it reads every shop — the one page of 100 the shop picker
 // reads — and gathers theirs. Under `shops`, so moving a primary re-reads it.
-export function useShopPrimaries(args: { teamId: bigint | undefined }) {
+//
+// Their IDS (#133): the shop list names them, A to Z, in its ONE read of the screen's people together with the rows'
+// primaries (useScreenPeople, useNamedPeople "byName") — a read of its own here was the page's second UserByIDs.
+export function useShopPrimaryIds(args: { teamId: bigint | undefined }) {
   const { teamId } = args;
 
   return useQuery({
@@ -159,12 +164,8 @@ export function useShopPrimaries(args: { teamId: bigint | undefined }) {
         dataRequest: shopListRowData(),
         page: { page: 1, limit: 100 },
       });
-      const ids = [...new Set(shopsFromList(res.items, res.ids).map((shop) => shop.primaryUserId))].filter(
-        (id) => id > 0n,
-      );
-      const people = await peopleFor(ids);
 
-      return people.sort((a, b) => personName(a).localeCompare(personName(b)));
+      return [...new Set(shopsFromList(res.items, res.ids).map((shop) => shop.primaryUserId))].filter((id) => id > 0n);
     },
   });
 }
@@ -190,12 +191,46 @@ export function useShopUsers(args: { teamId: bigint | undefined; shopId: bigint 
   });
 }
 
+// A TEAM'S SHOPS AS ITS DETAIL PAGE LISTS THEM (pages/team-detail ShopsSection, #79) — the first 50, asked with no
+// filter, exactly as that section always asked. Its own key: a different question from the managed list's filtered
+// pages and the picker's every-shop feed, so neither's answer can become this one's rows. A record list on the plain
+// always-fresh default, under `shops` so a shop write re-reads it.
+export function useTeamShops(args: { teamId: bigint }) {
+  const { teamId } = args;
+
+  return useQuery({
+    queryKey: key.shops(teamId, { teamDetail: true, page: 1, pageSize: 50 }),
+    enabled: teamId > 0n,
+    queryFn: async () => {
+      const res = await shopClient.shopList({ teamId, dataRequest: shopListRowData(), page: { page: 1, limit: 50 } });
+
+      return shopsFromList(res.items, res.ids);
+    },
+  });
+}
+
 // Broad: an edit changes the row in the list AND the detail page, and a close changes every page
 // after it. One invalidation covers both screens.
+//
+// `keepAccess` spares the reads of WHO MAY WORK ON A SHOP — the shop page's grants and the primary-CS dialog's people,
+// each a ShopUserList + UserByIDs: a write that changes only the shop row (its primary CS) leaves them true, and asking
+// them again would be two requests after the save for nothing (the speed audit's after-save count).
 export function useInvalidateShops() {
   const client = useQueryClient();
 
-  return () => client.invalidateQueries({ queryKey: ["shops"] });
+  return (opts?: { keepAccess?: boolean }) =>
+    client.invalidateQueries(
+      opts?.keepAccess
+        ? { queryKey: ["shops"], predicate: (query) => !isShopAccessRead(query.queryKey) }
+        : { queryKey: ["shops"] },
+    );
+}
+
+/** A read of who holds a shop: its key's params name `grants` (the shop page's) or `users` (the primary-CS dialog's). */
+function isShopAccessRead(queryKey: readonly unknown[]): boolean {
+  const params = queryKey[2];
+
+  return typeof params === "object" && params !== null && ("grants" in params || "users" in params);
 }
 
 // ── Writes (#177) ───────────────────────────────────────────────────────────────────────────────
@@ -224,6 +259,11 @@ interface SaveShopVars {
   shopCode: string;
   marketplace: Marketplace;
   description: string;
+  /**
+   * The storefront's link (a-shop-has-an-optional-url). A create sends it ("" = none); an edit sends it only when it
+   * changed — absent leaves the stored link alone, "" clears it.
+   */
+  url?: string;
 }
 
 // Create or edit a shop. ONE hook for both, because the edit form IS the create form re-opened on an
@@ -263,12 +303,16 @@ export function useReopenShop() {
 
 // Make primary — the shop's primary CS moves to another of its granted users. The shop row carries
 // `primary_user_id`, so the list and the shop's page both change.
+//
+// THE ONE WRITE of it (the-primary-cs-reads-the-same-everywhere): the list's Ganti CS Utama dialog and the shop page's
+// ☆ confirm both move the primary here, so both screens refresh alike — and each answers only once its screen has
+// re-read. Who holds the shop does not change, so the access reads are kept (`keepAccess`).
 export function useSetShopPrimary() {
   const invalidate = useInvalidateShops();
 
   return useMutation({
     mutationFn: (vars: { teamId: bigint; shopId: bigint; userId: bigint }) => shopClient.shopUserSetPrimary(vars),
-    onSuccess: () => invalidate(),
+    onSuccess: () => invalidate({ keepAccess: true }),
   });
 }
 
@@ -285,12 +329,20 @@ export const NO_SHOPS: ShopNames = new Map();
  * `referenceQuery`: it LABELS rows; a shop's name changing is cosmetic, and the page re-reads on every mount anyway.
  */
 export function useShopsByIds(args: { shopIds: bigint[] }) {
-  const ids = [...new Set(args.shopIds.filter((id) => id > 0n).map(String))].sort();
+  return useQuery({ ...shopsByIdsQuery(args.shopIds), enabled: args.shopIds.some((id) => id > 0n) });
+}
 
-  return useQuery({
+/**
+ * The same read as an options object, for a reader that names rows outside a component — the Analytic export names
+ * every page of its file through `queryClient.fetchQuery(shopsByIdsQuery(ids))`, sharing this cache entry (as
+ * teamsByIdsQuery does for the supplier discover list). ⚠ Not with an empty set: ShopByIds needs one id at least.
+ */
+export function shopsByIdsQuery(shopIds: bigint[]) {
+  const ids = [...new Set(shopIds.filter((id) => id > 0n).map(String))].sort();
+
+  return {
     ...referenceQuery,
     queryKey: key.shops(undefined, { byIds: ids.join(",") }),
-    enabled: ids.length > 0,
     queryFn: async (): Promise<ShopNames> => {
       const res = await shopClient.shopByIds({
         filter: { ids: ids.map((id) => BigInt(id)) },
@@ -309,5 +361,5 @@ export function useShopsByIds(args: { shopIds: bigint[] }) {
 
       return out;
     },
-  });
+  };
 }

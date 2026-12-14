@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
 import { dayAgo } from "../../../.storybook/supplierFigureFixtures";
 import { supplierExportScenario } from "../../../.storybook/supplierExportScenario";
+import { supplierAnalyticClient } from "../../api/clients";
+import { toastSays } from "../../components/feedback/toastStory";
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
+import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatRupiah } from "../../lib/money";
 import { SupplierStatistics, description } from "./SupplierStatistics";
 
@@ -22,6 +25,10 @@ import { SupplierStatistics, description } from "./SupplierStatistics";
 //
 // …and sold, on the same days (Penjualan, penjualan-is-the-selling-value-on-the-order-day): 30 Beras Rp 1.950.000, 50 Gula
 // Rp 975.000, 20 Beras Rp 1.300.000 — 100 units, Rp 4.225.000 in the window.
+//
+// By warehouse (the-supplier-reports-carry-the-warehouse): the Beras was received at, and sold from, Gudang Pusat (11) —
+// 70 · Rp 3.500.000, 1 short, 3 broken, 50 sold for Rp 3.250.000; the Gula at Gudang Cabang (14) — 60 · Rp 900.000,
+// 3 broken, 50 sold for Rp 975.000.
 
 const MELATI = teams.find((t) => t.id === 12n)!;
 
@@ -74,6 +81,9 @@ export const Monthly: Story = {
 
 // Another team keeps it — Toko Kenanga's UD Makmur Jaya, as read from Discover.
 export const AnotherTeamsSupplier: Story = { args: { supplierId: 34n } };
+
+// The page's Gudang terkait chip on Gudang Pusat — the tab reads that warehouse's rows only.
+export const UnderAWarehouseChip: Story = { args: { warehouseId: 11n } };
 
 // ── The rules worth failing on ──────────────────────────────────────────────────────────────────
 
@@ -199,8 +209,11 @@ export const TwoViewsOverTimeFirst: Story = {
     await expect(canvas.getByTestId("statistics-grain")).toBeVisible();
 
     await openByProduct(canvas);
-    await expect(canvas.queryByTestId("statistics-series")).toBeNull();
+    // The grain is drawn by the view itself — gone in the render that switched it, so one read holds.
     await expect(canvas.queryByTestId("statistics-grain")).toBeNull();
+    // The Over Time panel leaves on its exit (unmountOnExit): a frame or more after the switch, later on a loaded PC —
+    // wait for it to go rather than read it once.
+    await waitFor(() => expect(canvas.queryByTestId("statistics-series")).toBeNull(), { timeout: 3000 });
     // The headline is the window, on both views.
     await expect(canvas.getByTestId("statistics-summary")).toBeVisible();
   },
@@ -268,18 +281,20 @@ export const TheGrainIsRightOfTheWindow: Story = {
   },
 };
 
-// A ROW LIGHTS UP under the pointer, every cell of it — driven by `data-hover`, which Chakra's `_hover` honours; a
-// synthetic pointer sets no CSS `:hover`.
-export const AFiguresRowLightsUp: Story = {
+// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
+// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
+// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+export const AFiguresRowDoesNotLightUp: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     const row = canvas.getByTestId(`statistics-series-row-${dayAgo(2)}`);
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[cells.length - 1]!).backgroundColor).toBe(getComputedStyle(cells[0]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 
@@ -481,6 +496,59 @@ export const ByProductReadsItsSales: Story = {
   },
 };
 
+// ── Under a warehouse chip (the-supplier-reports-carry-the-warehouse) ─────────────────────────────────────────────
+
+// A CHIP NARROWS EVERY FIGURE: under Gudang Pusat the headline is its Beras alone — received there, sold from there, at
+// the same line prices — and Per Produk lists the Beras only; Toko Kenanga's Gula went to Gudang Cabang.
+export const AWarehouseChipNarrowsEveryFigure: Story = {
+  args: { warehouseId: 11n },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("statistics-summary-restocked-value")).toHaveTextContent(rp(3_500_000n));
+    await expect(canvas.getByTestId("statistics-summary-restocked-units")).toHaveTextContent("70 units");
+    await expect(canvas.getByTestId("statistics-summary-sales-value")).toHaveTextContent(rp(3_250_000n));
+    await expect(canvas.getByTestId("statistics-summary-sales-units")).toHaveTextContent("50 units");
+    await expect(canvas.getByTestId("statistics-summary-broken-value")).toHaveTextContent(rp(150_000n));
+    // Five days ago was the Gula's day — at Gudang Cabang, so a quiet day here.
+    await expect(within(canvas.getByTestId(`statistics-series-row-${dayAgo(5)}`)).queryByText(rp(900_000n))).toBeNull();
+
+    const table = await openByProduct(canvas);
+    await waitFor(() => {
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["statistics-product-row-12|74"]);
+    });
+  },
+};
+
+// …WITH NO CHIP, THE SUM OVER EVERY WAREHOUSE — Gudang Pusat's and Gudang Cabang's together are the tab's figures as
+// they read before the reports carried the warehouse (TheHeadlineIsTheWholeWindow).
+export const NoChipIsTheSumOfTheWarehouses: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("statistics-summary-restocked-value")).toHaveTextContent(rp(3_500_000n + 900_000n));
+    await expect(canvas.getByTestId("statistics-summary-sales-value")).toHaveTextContent(rp(3_250_000n + 975_000n));
+  },
+};
+
+// THE CHIP REACHES THE SERVER — every read and the Export carry it as a warehouse filter, after the window.
+export const TheExportCarriesTheChip: Story = {
+  args: { warehouseId: 14n },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("statistics-summary-restocked-value")).toHaveTextContent(rp(900_000n));
+
+    await userEvent.click(canvas.getByTestId("statistics-export"));
+    await waitFor(() => expect(supplierExportScenario.figures).toHaveLength(1));
+
+    const asked = supplierExportScenario.figures[0]!;
+    await expect(asked.filters.map((f) => f.f.case)).toEqual(["dateRangeFilter", "warehouseFilter", "supplierFilter"]);
+    await expect(asked.filters[1]!.f.value).toMatchObject({ warehouseId: 14n });
+  },
+};
+
 // THE VIEW AS A FILE (each-supplier-tab-exports-its-own-table): Export asks for the view on screen over the tab's own
 // filters — Per Periode at its grain, then, switched, Per Produk — and the file downloads as the stream ends.
 export const ExportsTheViewOnScreen: Story = {
@@ -495,11 +563,136 @@ export const ExportsTheViewOnScreen: Story = {
     await expect(byPeriod.teamId).toBe(MELATI.id);
     await expect(byPeriod.filters.map((f) => f.f.case)).toEqual(["dateRangeFilter", "supplierFilter"]);
     await expect(byPeriod.filters[1]!.f.value).toMatchObject({ supplierId: 31n });
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
 
     await openByProduct(canvas);
     await userEvent.click(canvas.getByTestId("statistics-export"));
     await waitFor(() => expect(supplierExportScenario.figures).toHaveLength(2));
     await expect(supplierExportScenario.figures[1]!.groupBy).toBe(GroupType.PRODUCT);
+  },
+};
+
+// ── A year at most (a-metric-reads-at-most-a-year; backlog #131) ──────────────────────────────────────────────────
+
+// Each figures read is watched — MetricData and MetricSearch, passed through to the stub — so a story can say which
+// windows the tab asked supplier_service for.
+function watchTheReads() {
+  const data = spyOn(supplierAnalyticClient, "metricData");
+  const search = spyOn(supplierAnalyticClient, "metricSearch");
+
+  return () => {
+    data.mockRestore();
+    search.mockRestore();
+  };
+}
+
+type WatchedRead = { mock: { calls: [{ filters?: { f: { case?: string; value?: { dateMin?: string } } }[] }][] } };
+
+/** The first day of every window the tab asked for, one per read — MetricData's, then MetricSearch's. */
+function windowsAsked(): string[] {
+  return [supplierAnalyticClient.metricData, supplierAnalyticClient.metricSearch]
+    .flatMap((read) => (read as unknown as WatchedRead).mock.calls)
+    .map(([req]) => req.filters?.find((item) => item.f.case === "dateRangeFilter")?.f.value?.dateMin ?? "");
+}
+
+const HEADLINE_CARDS = ["total", "restocked", "sales", "lost", "broken"] as const;
+
+/** Nothing of a window on screen: every headline card `—`, not one period row. */
+async function nothingOfAWindowIsShown(canvas: ReturnType<typeof within>) {
+  for (const card of HEADLINE_CARDS) {
+    await waitFor(() => expect(canvas.getByTestId(`statistics-summary-${card}-value`)).toHaveTextContent("—"));
+  }
+  await expect(canvas.queryAllByTestId(/^statistics-series-row-/)).toHaveLength(0);
+}
+
+// A RANGE OVER A YEAR IS NOT SENT — supplier_service refuses it at every grain, so the tab does not ask, as the Supplier
+// Report does not. Today and the 400 days before it — 401 days — picked on the calendar AFTER a loaded window: the line
+// under the picker says a year at most, nothing is asked for that window, and NOTHING of the last window stays on
+// screen — the headline `—`, no period row (a disabled read kept its last answer as its placeholder, so last month's
+// figures would stand under a picker naming the 401-day window); the Export is off. A valid range loads again.
+const TODAY = dayAgo(0);
+const OVER_A_YEAR_FROM = dayAgo(400);
+
+export const ARangeOverAYearIsNotSent: Story = {
+  name: "A Range over a Year Is Not Sent",
+  beforeEach: watchTheReads,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    // The loaded window the longer range must not keep showing.
+    await waitFor(() => expect(canvas.getByTestId(`statistics-series-row-${dayAgo(2)}`)).toBeVisible(), { timeout: 3000 });
+
+    await userEvent.click(canvas.getByTestId("statistics-range"));
+    // The panel portals — it is on `screen`, not in the canvas — and animates in before it takes a click.
+    const end = await screen.findByTestId(`statistics-range-day-${TODAY}`);
+    await waitFor(() => expect(end).toBeVisible());
+    await userEvent.click(end);
+    for (let i = 0; i < 24 && screen.queryByTestId(`statistics-range-day-${OVER_A_YEAR_FROM}`) === null; i++) {
+      await userEvent.click(screen.getByTestId("statistics-range-prev"));
+    }
+    await userEvent.click(screen.getByTestId(`statistics-range-day-${OVER_A_YEAR_FROM}`));
+    await userEvent.click(screen.getByTestId("statistics-range-apply"));
+
+    await waitFor(() =>
+      expect(canvas.getByTestId("statistics-range-invalid")).toHaveTextContent(
+        "That range covers 401 days. A report reads at most 366 — pick a year at most.",
+      ),
+    );
+    await nothingOfAWindowIsShown(canvas);
+    await expect(canvas.getByTestId("statistics-export")).toBeDisabled();
+    // Not sent: no read named that window.
+    await expect(windowsAsked().filter((from) => from === OVER_A_YEAR_FROM)).toEqual([]);
+
+    // The last year — a valid window — loads again, and is asked for.
+    const lastYear = jakartaWindowOf({ kind: "relative", months: 12 });
+    await userEvent.click(canvas.getByTestId("statistics-range"));
+    const quick = await screen.findByTestId("statistics-range-quick-12m");
+    await waitFor(() => expect(quick).toBeVisible());
+    await userEvent.click(quick);
+
+    await waitFor(() => expect(canvas.getByTestId("statistics-summary-restocked-value")).not.toHaveTextContent("—"), {
+      timeout: 3000,
+    });
+    await expect(canvas.queryByTestId("statistics-range-invalid")).toBeNull();
+    await waitFor(() => expect(canvas.getByTestId(`statistics-series-row-${dayAgo(2)}`)).toBeVisible(), { timeout: 3000 });
+    await expect(canvas.getByTestId("statistics-export")).toBeEnabled();
+    await expect(windowsAsked()).toContain(lastYear.from);
+  },
+};
+
+// …AND A HAND-EDITED URL IS THE SAME: `stat.range` naming 2024 and 2025 — 731 days — opens on the line and asks
+// nothing. The range is kept as the URL has it, never trimmed to a year.
+const AtAUrlOverAYear = routedPage(
+  [
+    {
+      path: "/inventories/suppliers/:supplierId",
+      element: (
+        <>
+          <SupplierStatistics supplierId={31n} />
+          <LocationProbe />
+        </>
+      ),
+    },
+  ],
+  "/inventories/suppliers/31?stat.range=2024-01-01..2025-12-31",
+);
+
+export const ARangeOverAYearInTheUrlIsNotSent: Story = {
+  name: "A Range over a Year in the URL Is Not Sent",
+  parameters: { dataRouter: true },
+  beforeEach: watchTheReads,
+  render: () => <AtAUrlOverAYear />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(
+      () =>
+        expect(canvas.getByTestId("statistics-range-invalid")).toHaveTextContent(
+          "That range covers 731 days. A report reads at most 366 — pick a year at most.",
+        ),
+      { timeout: 3000 },
+    );
+    await nothingOfAWindowIsShown(canvas);
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("stat.range=2024-01-01..2025-12-31");
+    await expect(windowsAsked()).toEqual([]);
   },
 };

@@ -2,6 +2,8 @@ package settlement_v1
 
 import (
 	"context"
+	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -25,6 +27,10 @@ import (
 // a-shop-entry-reverses-inline — the write is SettlementPost), the statement it came from (asked of the importer,
 // StatementSources) and the poster's and uploader's names (UserNames). The root team reads every team's rows, as the
 // report's reads do (scopeOf).
+//
+// THE SEARCH (shop-entries-search-the-reference) narrows the rows, the count and the totals alike: `q` matches the note
+// or the order ref of the row's statement line — the importer names those rows (SettlementLogIDsByOrderRef), since the
+// ref lives on its line, not here.
 func (s *Service) ShopSettlementEntryList(
 	ctx context.Context,
 	req *connect.Request[settlementv1.ShopSettlementEntryListRequest],
@@ -43,6 +49,12 @@ func (s *Service) ShopSettlementEntryList(
 
 		types = append(types, text)
 	}
+
+	// The search, trimmed — empty is no search (shop-entries-search-the-reference); refIDs is the importer's answer for
+	// it, filled once the request is known to be valid.
+	q := strings.TrimSpace(filter.GetQ())
+
+	var refIDs []uint64
 
 	// A fresh statement per query: the totals and the page must not share one GORM statement.
 	scope := func() *gorm.DB {
@@ -71,6 +83,25 @@ func (s *Service) ShopSettlementEntryList(
 			query = query.Where("posted_on <= ?", raw)
 		}
 
+		// THE SEARCH (shop-entries-search-the-reference): the note — an imported or synced row's note IS its statement
+		// description — or a row the importer named by its line's order ref. Absent, the read is unchanged.
+		if q != "" {
+			like := "%" + escapeLike(q) + "%"
+
+			if len(refIDs) > 0 {
+				// A SUBQUERY, not `id = ANY(CAST(? AS bigint[]))`: Postgres hashes an ANY array only when it is a constant —
+				// a custom plan — while the subquery is built once per run and hashed (`hashed SubPlan`) whether the cached
+				// plan is custom or generic.
+				query = query.Where(
+					`(note ILIKE ? ESCAPE '\' OR id IN (SELECT unnest(CAST(? AS bigint[]))))`,
+					like,
+					bigintArray(refIDs),
+				)
+			} else {
+				query = query.Where(`note ILIKE ? ESCAPE '\'`, like)
+			}
+		}
+
 		return query
 	}
 
@@ -83,6 +114,17 @@ func (s *Service) ShopSettlementEntryList(
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	// THE ORDER REF LIVES ON THE IMPORTER'S LINE, never on the row, so the importer names the rows it matches — one ask,
+	// scoped to the same team and shop, before the two reads below share its answer.
+	if q != "" {
+		ids, err := s.statements.SettlementLogIDsByOrderRef(ctx, msg.GetTeamId(), filter.GetShopId(), q)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, err)
+		}
+
+		refIDs = ids
 	}
 
 	// ONE PASS for the three figures over the whole filtered set — never the page.
@@ -129,6 +171,15 @@ func (s *Service) ShopSettlementEntryList(
 		return nil, err
 	}
 
+	// THE SHOP BALANCE TODAY (shop-entries-show-the-shop-balance): the shops' accounts, summed over the shops in the
+	// filter — the picked one, or every shop the scope reads. Never narrowed by the kind, the window or the search: the
+	// accounts hold today's balance, whatever rows the page lists. One account per shop, so the read is as small as the
+	// team's shop list (`shop_settlements_team_idx`; the primary key for one shop).
+	shopBalance, err := s.shopBalanceTotal(ctx, msg.GetTeamId(), filter.GetShopId())
+	if err != nil {
+		return nil, dbError(err)
+	}
+
 	ids := make([]uint64, 0, len(rows))
 	for i := range rows {
 		ids = append(ids, rows[i].ID)
@@ -147,9 +198,35 @@ func (s *Service) ShopSettlementEntryList(
 			TotalPage:   totalPages(totals.Entries, limit),
 			TotalItems:  uint64(totals.Entries),
 		},
-		TotalReceived:  totals.Received,
-		TotalWithdrawn: totals.Withdrawn,
+		TotalReceived:    totals.Received,
+		TotalWithdrawn:   totals.Withdrawn,
+		TotalShopBalance: shopBalance,
 	}), nil
+}
+
+// shopBalanceTotal is Σ `shop_settlements.last_balance` over the shops a ShopSettlementEntryList reads: the team's (the
+// root team: every team's), narrowed to one shop when one is picked — the same scope the rows are read under.
+func (s *Service) shopBalanceTotal(ctx context.Context, teamID, shopID uint64) (float64, error) {
+	query := s.db.
+		WithContext(ctx).
+		Model(&settlement_service_models.ShopSettlement{})
+
+	if teamID != san_auth.RootTeamID {
+		query = query.Where("team_id = ?", teamID)
+	}
+
+	if shopID != 0 {
+		query = query.Where("shop_id = ?", shopID)
+	}
+
+	var total float64
+
+	err := query.
+		Select("COALESCE(SUM(last_balance), 0)").
+		Scan(&total).
+		Error
+
+	return total, err
 }
 
 // shopEntries dresses a page of rows: who reversed each (one read by `reverses_id`), the statement each came from (one
@@ -190,11 +267,11 @@ func (s *Service) shopEntries(
 		reversedBy[r.ReversesID] = r.ID
 	}
 
-	// Only an imported row has a line to ask about.
+	// Only an imported row has a line to ask about — a file's, or a synced transaction's.
 	imported := make([]uint64, 0, len(rows))
 
 	for i := range rows {
-		if rows[i].SourceType == sourceImporter {
+		if importedSource(rows[i].SourceType) {
 			imported = append(imported, rows[i].ID)
 		}
 	}
@@ -275,4 +352,20 @@ func statementReason(text string) settlementv1.ShopEntryStatementReason {
 	default:
 		return settlementv1.ShopEntryStatementReason_SHOP_ENTRY_STATEMENT_REASON_SHOP_LINE
 	}
+}
+
+// escapeLike makes q literal inside a LIKE pattern: a `%` or `_` someone types is a character, not a wildcard.
+func escapeLike(q string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+}
+
+// bigintArray is ids as ONE Postgres array literal, `{1,2,3}` — one bound value however many the importer named,
+// where `IN ?` would spend one bind parameter per id.
+func bigintArray(ids []uint64) string {
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		parts = append(parts, strconv.FormatUint(id, 10))
+	}
+
+	return "{" + strings.Join(parts, ",") + "}"
 }

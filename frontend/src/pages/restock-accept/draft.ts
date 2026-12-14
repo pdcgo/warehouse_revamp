@@ -12,6 +12,8 @@ import {
   toBroken,
   toCount,
 } from "../../features/restock/counting";
+import { keptPhoto } from "../../features/restock/doorPhoto";
+import type { DoorPhoto } from "../../features/restock/doorPhoto";
 
 // WHAT THE PERSON AT THE DOOR HAS TYPED for one line, and everything the screen works out from it — in one pure place,
 // so the line card, the header's progress, the Accept button and the payload cannot disagree about what "ready" means.
@@ -20,11 +22,16 @@ import {
 // press Accept on a count the server refuses is the worst moment to be told:
 //
 //   received   typed, required — what is IN THE BOX, broken included (any-warehouse-member-counts-what-arrived)
-//   broken     typed, optional — blank is none; never above received
+//   broken     typed, optional — blank is none; never above received. Recorded as broken only: its count, note and
+//              photo — no rack, no placement (a-restocks-broken-units-are-just-broken-for-now)
 //   good       = received − broken → stock, on placements that hold EXACTLY that many (there-is-no-unplaced-pile)
 //   missing    = ordered − received, worked out, never typed (a-short-unit-at-the-door-is-missing)
 //   over       received above ordered is refused — the selling team edits first (accept-refuses-more-than-the-line-says)
 //   placements each named once per line; the handler refuses a placement twice
+//   expiry     typed, optional — the date read off the box (the-warehouse-types-the-expiry-at-the-accept); sent only
+//              when the line has good units, since a line with none mints no batch for it to land on
+//   photo      picked, optional — the broken units' (a-broken-product-carries-a-photo), uploaded as it is picked; sent
+//              only when the line has broken units, since only their row keeps it
 
 /** One placement row: where some of the good units go. `place` is a placement id string, "" = not chosen yet. */
 export interface PlacementDraft {
@@ -32,9 +39,6 @@ export interface PlacementDraft {
   place: string;
   quantity: string;
 }
-
-/** The two choices for a line's broken units (a-broken-product-may-go-on-a-rack). */
-export type BrokenTo = "discard" | "rack";
 
 export interface LineDraft {
   /** "" = not counted yet, which is NOT 0 — a blank blocks Accept. */
@@ -45,17 +49,15 @@ export interface LineDraft {
   brokenNote: string;
   missingNote: string;
   /**
-   * A photo of the broken units — optional, one per line (a-broken-product-carries-a-photo). ⚠ Held on screen only:
-   * the received line has no photo, so it is never sent.
+   * A photo of the broken units — optional, one per line (a-broken-product-carries-a-photo): uploaded under the warehouse
+   * as it is picked, and its document sent on the received line, kept on the line's broken row.
    */
-  brokenPhoto: File | null;
+  brokenPhoto: DoorPhoto | null;
   /**
-   * Where the broken units go (a-broken-product-may-go-on-a-rack): thrown away — the default — or put on a rack, which
-   * then needs one. ⚠ Held on screen only: the received line has no place for broken units, so it is never sent.
+   * The expiry read off the box, `yyyy-mm-dd` — "" = none (the-warehouse-types-the-expiry-at-the-accept): optional, one
+   * per line, the soonest printed date when the box mixes several. Goes on the batch the line's good units mint.
    */
-  brokenTo: BrokenTo;
-  /** The placement chosen for the broken units; "" = none yet. */
-  brokenPlace: string;
+  expiresOn: string;
   placements: PlacementDraft[];
   /**
    * The FIRST row holds whatever the other rows do not — the good units, until the line is split — until somebody
@@ -78,8 +80,7 @@ export function emptyLine(): LineDraft {
     brokenNote: "",
     missingNote: "",
     brokenPhoto: null,
-    brokenTo: "discard",
-    brokenPlace: "",
+    expiresOn: "",
     placements: [{ key: "first", place: "", quantity: "" }],
     firstFollows: true,
   };
@@ -112,8 +113,6 @@ export interface LineState {
   toPlace: bigint;
   needsPlace: boolean;
   duplicate: boolean;
-  /** Broken units put on a rack, and no rack chosen yet (a-broken-product-may-go-on-a-rack). */
-  brokenNeedsPlace: boolean;
   ready: boolean;
 }
 
@@ -166,15 +165,10 @@ export function lineState(item: RestockRequestItem, draft: LineDraft, landed: nu
   const toPlace = relevant ? good - placed : 0n;
   const needsPlace = relevant && rows.some((row) => row.needsPlace);
   const duplicate = relevant && rows.some((row) => row.duplicate);
-  // Put on a rack, the broken units need one — a choice that names no rack is not finished.
-  const brokenNeedsPlace = counted && !brokenOver && broken > 0n && draft.brokenTo === "rack" && draft.brokenPlace === "";
 
-  const ready =
-    counted &&
-    over === 0n &&
-    !brokenOver &&
-    !brokenNeedsPlace &&
-    (!relevant || (toPlace === 0n && !needsPlace && !duplicate));
+  // The broken units ask for nothing more than their count: no rack, so nothing of theirs holds the line up
+  // (a-restocks-broken-units-are-just-broken-for-now).
+  const ready = counted && over === 0n && !brokenOver && (!relevant || (toPlace === 0n && !needsPlace && !duplicate));
 
   return {
     counted,
@@ -191,14 +185,12 @@ export function lineState(item: RestockRequestItem, draft: LineDraft, landed: nu
     toPlace,
     needsPlace,
     duplicate,
-    brokenNeedsPlace,
     ready,
   };
 }
 
 // The line as RestockRequestReceivedLine — only called once every line is ready, so every number here is one the
-// handler accepts. A note is sent only beside a row it can belong to. The broken photo and the broken units' rack are
-// NOT — the message has no field for either.
+// handler accepts. A note — and the broken units' photo — is sent only beside a row it can belong to.
 export function receivedLine(
   item: RestockRequestItem,
   draft: LineDraft,
@@ -216,5 +208,9 @@ export function receivedLine(
             .filter((row) => row.effective > 0n && row.place !== "")
             .map((row) => ({ placementId: BigInt(row.place), quantity: row.effective }))
         : [],
+    // On the batch the good units mint; a line with none mints no batch, so its date has nowhere to land and is not sent.
+    expiresOn: st.good > 0n ? draft.expiresOn : "",
+    // On the line's broken row; a line with none writes no such row, so its photo is not sent.
+    brokenPhotoFile: st.broken > 0n ? keptPhoto(draft.brokenPhoto) : "",
   };
 }

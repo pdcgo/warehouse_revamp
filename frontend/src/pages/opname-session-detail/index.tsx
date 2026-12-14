@@ -49,9 +49,12 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { RackSelect } from "../../components/pickers/RackSelect";
+import { useRacks } from "../../features/racks/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { canManageOpname } from "../../lib/roles";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 const ROW_TABS = [
   { value: "all", status: OpnameRowStatus.UNSPECIFIED, labelKey: "opnameSession.detail.tabs.all" },
@@ -88,15 +91,26 @@ export function OpnameSessionDetailPage() {
   const status = ROW_TABS.find((x) => x.value === tab)!.status;
 
   const detail = useOpnameSession({ teamId, sessionId });
+  // THE TAB NAMES THE COUNT (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once it
+  // is drawn; the section alone while it loads, fails, is not found or is not this person's to read (the branches below).
+  const named = detail.data?.session;
+  usePageTitle({ record: named && canManageOpname(current?.role) ? `#${named.id.toString()}` : undefined });
   const rows = useOpnameRows({ teamId, sessionId, placementId, status, onlyDifferences, q, page, pageSize });
   const sendBack = useSendBackOpnameRow();
   const cancel = useCancelOpnameSession();
   const teams = useTeamsByIds({ ids: (rows.data?.rows ?? []).map((r) => r.teamId) });
+  // THE RACK FILTER'S RACKS, read beside the session (#134, the-speed-audits-old-findings-are-fixed-smallest-first): they
+  // need only the warehouse, but the filter mounts under the session once it is named — the speed audit's
+  // OpnameSessionDetail → UserByIDs → RackList. Handed to the picker, which then reads none of its own.
+  const racks = useRacks({ warehouseId: teamId ?? 0n, enabled: teamId !== undefined && canManageOpname(current?.role) });
 
   const refilter = (apply: () => void) => {
     apply();
     setPage(1);
   };
+
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("opnameSession.selectTeam")}</Text>;
@@ -196,7 +210,7 @@ export function OpnameSessionDetailPage() {
             <OpnamePlanBadge plan={session.plan} />
             {isMobile && active && writable && (
               <Box ms="auto">
-                <Menu.Root>
+                <Menu.Root onOpenChange={letGo.onOpenChange}>
                   <Menu.Trigger asChild>
                     <IconButton size="xs" variant="ghost" aria-label={t("opnameSession.detail.actions")} data-testid="opname-detail-menu">
                       <Icon as={MoreHorizontal} boxSize="4" />
@@ -204,7 +218,7 @@ export function OpnameSessionDetailPage() {
                   </Menu.Trigger>
                   <Portal>
                     <Menu.Positioner>
-                      <Menu.Content>
+                      <Menu.Content ref={letGo.contentRef}>
                         <Menu.Item value="count" onClick={() => navigate(`/inventories/opname/sessions/${sessionId}/count`)}>
                           <Icon as={ClipboardList} boxSize="4" />
                           {t("opnameSession.active.count")}
@@ -217,7 +231,7 @@ export function OpnameSessionDetailPage() {
                           <Icon as={Flag} boxSize="4" />
                           {t("opnameSession.detail.finalize")}
                         </Menu.Item>
-                        <Menu.Item value="cancel" color="fg.error" onClick={() => setCancelling(true)}>
+                        <Menu.Item value="cancel" color="fg.error" data-testid="opname-detail-menu-cancel" onClick={() => setCancelling(true)}>
                           <Icon as={XCircle} boxSize="4" />
                           {t("opnameSession.detail.cancel")}
                         </Menu.Item>
@@ -298,6 +312,7 @@ export function OpnameSessionDetailPage() {
         <FilterField w="14rem" testId="opname-detail-rack-filter">
           <RackSelect
             warehouseId={teamId}
+            racks={racks}
             value={rack}
             onChange={(v) => refilter(() => setRack(v))}
             placeholder={t("opnameSession.detail.rackAll")}
@@ -396,7 +411,7 @@ export function OpnameSessionDetailPage() {
                     </Table.Header>
                     <Table.Body>
                       {list.map((row) => (
-                        <Table.Row key={row.id.toString()} _hover={{ bg: "bg.subtle" }} data-testid={`opname-row-${row.id}`}>
+                        <Table.Row key={row.id.toString()} data-testid={`opname-row-${row.id}`}>
                           <Table.Cell fontWeight="medium" whiteSpace="nowrap">
                             {row.placementCode}
                           </Table.Cell>

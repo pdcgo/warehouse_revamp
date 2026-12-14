@@ -1,5 +1,16 @@
 package document_v1
 
+import "github.com/pdcgo/warehouse_revamp/backend/services/document_service/docstore"
+
+// SetStore swaps the service's object store and hands back the one it replaced — a test wraps the real store to make
+// a delete fail (AppFileDelete's files-before-rows order).
+func SetStore(s *Service, store docstore.ObjectStore) docstore.ObjectStore {
+	old := s.store
+	s.store = store
+
+	return old
+}
+
 // RunEvery is the daily sweep's ticker, for the test of its timing without a database.
 var RunEvery = runEvery
 

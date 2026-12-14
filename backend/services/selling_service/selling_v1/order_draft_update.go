@@ -167,6 +167,21 @@ func applyDraftEdit(
 		touched[draftFieldPlatformShipmentDeadline] = true
 	}
 
+	// The resi, as a person read it — trimmed, the order's rule. "" (or spaces alone) clears it and still marks it
+	// touched, as a cleared username does: the app's next push leaves it alone either way.
+	if msg.ReceiptCode != nil {
+		draft.ReceiptCode = strings.TrimSpace(msg.GetReceiptCode())
+		updates["receipt_code"] = draft.ReceiptCode
+		touched[draftFieldReceiptCode] = true
+	}
+
+	// The label file, as a person attached, replaced or removed it (the-panel-uploads-the-label-file) — an empty
+	// document id removes it and still marks it touched, as a cleared resi does: the app's next push leaves it either way.
+	if msg.Receipt != nil {
+		setDraftReceipt(draft, msg.GetReceipt(), updates)
+		touched[draftFieldReceipt] = true
+	}
+
 	if msg.GetItems() != nil {
 		err = applyDraftLines(tx, msg.GetItems().GetLines(), draft)
 		if err != nil {

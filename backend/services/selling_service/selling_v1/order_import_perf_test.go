@@ -36,7 +36,7 @@ func TestPerf_OrderImport(t *testing.T) {
 	}
 
 	// The imported shop holds a fifth of the rows, two thirds of them shipping; the rest spread over every status.
-	statuses := []string{"pending", "processed", "picked", "shipped", "completed", "return", "cancel"}
+	statuses := []string{"pending", "processed", "packed", "shipped", "completed", "return", "cancel"}
 	rows := make([]selling_service_models.Order, 0, 50_000)
 	var shipping []string
 

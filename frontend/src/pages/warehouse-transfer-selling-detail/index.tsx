@@ -6,12 +6,13 @@ import { ArrowLeft } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { useTeam } from "../../features/team/TeamContext";
 import { useWarehouseTransfer } from "../../features/warehouseTransfer/queries";
-import { parseTransferId, problemUnits } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_PATH, parseTransferId, problemUnits } from "../../features/warehouseTransfer/summary";
 import { SellingTransferActions } from "../../features/warehouseTransfer/SellingTransferActions";
 import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimeline";
 import { ParcelCard, RouteCard, TransferLinesCard } from "../../features/warehouseTransfer/TransferDetailCards";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 
 // WarehouseTransferSellingDetailPage — one transfer as its OWNER reads it: where it goes, the trip and what it costs,
 // the lines with their values, and the trail. The team's acts sit in the header (SellingTransferActions); the
@@ -29,8 +30,11 @@ export function WarehouseTransferSellingDetailPage() {
   const transfer = query.data ?? null;
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("warehouseTransfer.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE TRANSFER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: transfer && !query.isError ? `#${transfer.id.toString()}` : undefined });
 
-  const back = () => navigate("/inventories/transfer");
+  const back = () => navigate(TRANSFER_PATH);
 
   if (!current) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;

@@ -5,7 +5,7 @@ import { Handshake } from "lucide-react";
 import type { LiabilityLog } from "../../../gen/warehouse/liability/v1/liability_pb";
 import { formatRupiah } from "../../../lib/money";
 import { causeKey } from "../format";
-import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ActorName } from "../../../components/entity/ActorName";
 import { useActors } from "../../../features/users/queries";
@@ -75,7 +75,7 @@ export function LiabilityLedgerTable({
             </Flex>
             <Flex justify="space-between" align="center" gap="3" mt="0.5">
               <HStack gap="2" minW="0">
-                <Text fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                <Text fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(e.createdAtUnix)}>
                   {formatUnixDateTimeShort(e.createdAtUnix)}
                 </Text>
                 {e.reversal && (
@@ -120,7 +120,13 @@ export function LiabilityLedgerTable({
             data-testid={`liability-detail-entry-${e.id}`}
           >
             {/* A table date is short and Jakarta time (a-table-date-is-short-and-every-time-is-wib). */}
-            <Table.Cell whiteSpace="nowrap">{formatUnixDateTimeShort(e.createdAtUnix)}</Table.Cell>
+            <Table.Cell
+              whiteSpace="nowrap"
+              title={formatUnixDateTimeShortHover(e.createdAtUnix)}
+              data-testid={`liability-detail-when-${e.id}`}
+            >
+              {formatUnixDateTimeShort(e.createdAtUnix)}
+            </Table.Cell>
             <Table.Cell>
               <Flex align="center" gap="2">
                 <Text>{t(causeKey(e.sourceType), { id: e.sourceId.toString() })}</Text>

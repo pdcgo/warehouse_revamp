@@ -14,6 +14,7 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatUnixRelative } from "../../lib/datetime";
 import { canChangeBundle } from "../../lib/roles";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -21,6 +22,7 @@ import { toaster } from "../../components/feedback/Toaster";
 import { BundleStockCard } from "./components/BundleStockCard";
 import { bundleMakes } from "./makes";
 import { ActorName } from "../../components/entity/ActorName";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 function parseId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -58,6 +60,9 @@ export function BundleDetailPage() {
 
   const detail = useBundle({ teamId, bundleId: id });
   const bundle = detail.data ?? null;
+  // THE TAB NAMES THE BUNDLE (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails, is not found or the team is not a selling one.
+  usePageTitle({ record: isSelling && bundle ? bundle.name : undefined });
   const productIds = bundle?.lines.map((l) => l.productId) ?? [];
 
   const products = useBundleProducts({ teamId, productIds });
@@ -84,6 +89,9 @@ export function BundleDetailPage() {
       <Icon as={ArrowLeft} boxSize="4" />
     </IconButton>
   );
+
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
 
   if (!current || !isSelling) {
     return (
@@ -142,7 +150,7 @@ export function BundleDetailPage() {
   // EDIT AND DELETE — labelled buttons beside the name on a desktop; on a phone the header is one row, so both fold into
   // `⋯` (`the-phone-header-is-one-row`).
   const actions = !mayChange ? null : isMobile ? (
-    <Menu.Root>
+    <Menu.Root onOpenChange={letGo.onOpenChange}>
       <Menu.Trigger asChild>
         <IconButton size="xs" variant="ghost" aria-label={t("bundles.form.more")} data-testid="bundle-detail-more">
           <Icon as={MoreHorizontal} boxSize="4" />
@@ -150,7 +158,7 @@ export function BundleDetailPage() {
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content>
+          <Menu.Content ref={letGo.contentRef}>
             <Menu.Item value="edit" data-testid="bundle-detail-edit" onClick={edit}>
               <Icon as={Pencil} boxSize="4" />
               {t("bundles.edit")}
@@ -176,8 +184,10 @@ export function BundleDetailPage() {
     </HStack>
   );
 
+  // THE PAGE FILLS THE CANVAS (`the-bundle-pages-fill-the-canvas`) — no maxW, as the product form; a cap left the right
+  // of a wide screen empty.
   return (
-    <Stack gap="section" maxW="5xl" data-testid="bundle-detail-page">
+    <Stack gap="section" data-testid="bundle-detail-page">
       <Stack gap="1">
         <Flex align="center" gap="card">
           {back}

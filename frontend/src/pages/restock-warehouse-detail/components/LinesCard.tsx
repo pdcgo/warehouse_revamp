@@ -19,12 +19,10 @@ import {
 } from "../../../features/restock/summary";
 import { LineNoteIcon } from "../../../features/restock/LineNoteIcon";
 import { PhotoView } from "../../../features/restock/PhotoView";
-import { brokenPhotoSample, brokenRackSample } from "../../../features/restock/photoSamples";
 import { useIsMobile } from "../../../layouts/shell";
 import { formatRupiahNumber } from "../../../lib/money";
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
+import { type LineCorrectionView, lineCorrection } from "../../../features/receivedCount/corrections";
+import { missingMark } from "../../../features/receivedCount/marks";
 
 // THE LINES, AS THE WAREHOUSE COUNTED THEM — what was ordered, what the box held, and WHERE the good units went. The Produk
 // section's content: the page's Section draws the card and its title, so this draws none (never a card inside a card).
@@ -48,27 +46,35 @@ const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 //
 // THE SCREEN RULES (the-warehouse-restock-detail-follows-the-screen-rules): no cell is over two lines — the line's note is
 // an icon beside the product, a problem's note shares the line of what it was worth (one-context-per-column-and-never-three-
-// lines); a row lights up; on a phone each line is a block (a-phone-reads-each-line-as-a-block).
+// lines); on a phone each line is a block (a-phone-reads-each-line-as-a-block).
 //
-// THE BROKEN UNITS' PHOTO (a-broken-product-carries-a-photo) — a thumbnail beside the broken count, opening it whole.
-// WHERE THE BROKEN UNITS WENT (the-detail-pages-show-the-slip-and-the-broken-rack) — a line under the good units' places
-// when they were put on a rack. ⚠ Both SAMPLES (photoSamples.ts); the rack goes against a business decision.
+// IT FITS BESIDE THE OPEN SIDEBAR (backlog #48): the products column is what is left of the screen after the sidebar, the
+// nav and Kiriman's 20rem — 681px at 1600. So no cell holds the table wider than its words must: the product takes no
+// fixed width (its name is cut on its one line), a problem's note gives way to a sliver with its words in the tooltip,
+// and the places wrap between racks. The counts and the worth stay whole.
+// Its narrowest (≈660px) is the page's PRODUCTS_FLOOR_PX (../index.tsx): where the page area cannot hold it beside Kiriman,
+// Kiriman goes below (the-delivery-card-stacks-when-the-page-is-narrow). A new column means measuring that again.
+//
+// THE BROKEN UNITS' PHOTO (the-detail-pages-show-the-broken-photo) — a thumbnail beside the broken count, opening it
+// whole: the one this warehouse kept at Terima; a line without one shows none.
+// NO RACK FOR THE BROKEN UNITS: they are just broken (a-restocks-broken-units-are-just-broken-for-now) — the Tempat
+// cell names where the GOOD units went, and nothing more.
 export function LinesCard({
   request,
-  brokenPhotoMark,
-  brokenRackMark,
+  brokenPhotos,
 }: {
   request: RestockRequest;
-  /** The page's mark on the broken photo — a sample until the received line carries one. */
-  brokenPhotoMark?: ReactNode;
-  /** The page's mark on the broken units' rack — a sample until the received line carries one. */
-  brokenRackMark?: ReactNode;
+  /** The broken units' photos kept at Terima — each line's link, by product id (RestockDoorPhotos). */
+  brokenPhotos: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
 
   const counted = request.status === RestockRequestStatus.ACCEPTED;
   const items = request.items;
+  // A line Koreksi Jumlah Terima corrected (the-received-count-prototype-is-accepted): *dikoreksi dari 20* under its
+  // count, its Kurang "2 (koreksi)" — units only here (a-warehouse-sees-no-seller-money).
+  const correctionOf = (item: RestockRequestItem) => lineCorrection(item, request.countCorrections);
 
   const rackCodes = useRackCodes({ warehouseId: request.warehouseId, enabled: counted });
   const codes = rackCodes.data ?? {};
@@ -97,7 +103,7 @@ export function LinesCard({
   };
 
   const photoOf = (item: RestockRequestItem) => {
-    const url = brokenPhotoSample(item);
+    const url = brokenQuantity(item) > 0n ? (brokenPhotos.get(item.productId.toString()) ?? "") : "";
 
     return url ? (
       <PhotoView
@@ -105,24 +111,10 @@ export function LinesCard({
         title={t("restock.detail.brokenPhoto.title")}
         alt={t("restock.detail.brokenPhoto.alt", { name: item.name })}
         subject={item.name}
-        mark={brokenPhotoMark}
         testId={`restock-detail-broken-photo-${item.productId}`}
       />
     ) : null;
   };
-  const rackOf = (item: RestockRequestItem) => {
-    const rack = brokenRackSample(item, codes);
-
-    return rack ? (
-      <HStack gap="1.5" data-testid={`restock-detail-broken-rack-${item.productId}`}>
-        <Text fontSize="xs" color="error.fg">
-          {t("restock.detail.brokenRack", { count: Number(brokenQuantity(item)), rack })}
-        </Text>
-        {brokenRackMark}
-      </HStack>
-    ) : null;
-  };
-
 
   return (
     <Stack gap="card" minW="0">
@@ -138,7 +130,7 @@ export function LinesCard({
               counted={counted}
               places={counted ? placementLabel(t, item, codes) : ""}
               photo={photoOf(item)}
-              rack={rackOf(item)}
+              correction={correctionOf(item)}
             />
           ))}
         </Stack>
@@ -162,13 +154,14 @@ export function LinesCard({
             </Table.Header>
             <Table.Body>
               {items.map((item) => (
-                <Table.Row key={item.id.toString()} css={LIGHTS_UP} data-testid={`restock-detail-item-${item.productId}`}>
-                  <Table.Cell minW="64">{productOf(item)}</Table.Cell>
+                <Table.Row key={item.id.toString()} data-testid={`restock-detail-item-${item.productId}`}>
+                  <Table.Cell>{productOf(item)}</Table.Cell>
                   <Table.Cell textAlign="end">{item.count.toString()}</Table.Cell>
                   <CountCell
                     counted={counted}
                     value={item.receivedCount}
                     bold={counted && item.receivedCount !== item.count}
+                    was={correctionOf(item)?.was}
                     testId={`restock-detail-received-${item.productId}`}
                   />
                   <CountCell counted={counted} value={goodQuantity(item)} testId={`restock-detail-good-${item.productId}`} />
@@ -178,14 +171,16 @@ export function LinesCard({
                     photo={photoOf(item)}
                     testId={`restock-detail-broken-${item.productId}`}
                   />
-                  <ProblemCell item={item} type={RestockProblemType.MISSING} testId={`restock-detail-missing-${item.productId}`} />
+                  <ProblemCell
+                    item={item}
+                    type={RestockProblemType.MISSING}
+                    correction={correctionOf(item)}
+                    testId={`restock-detail-missing-${item.productId}`}
+                  />
                   {counted && (
-                    // Two lines at most: where the good units went, then — when they were put on a rack — the broken ones.
-                    <Table.Cell data-testid={`restock-detail-placement-${item.productId}`}>
-                      <Stack gap="0.5">
-                        <Text>{placementLabel(t, item, codes) || "—"}</Text>
-                        {rackOf(item)}
-                      </Stack>
+                    // Where the good units went — the places wrap between racks.
+                    <Table.Cell whiteSpace="normal" data-testid={`restock-detail-placement-${item.productId}`}>
+                      {placementLabel(t, item, codes) || "—"}
                     </Table.Cell>
                   )}
                 </Table.Row>
@@ -199,10 +194,34 @@ export function LinesCard({
   );
 }
 
-function CountCell({ counted, value, bold, testId }: { counted: boolean; value: bigint; bold?: boolean; testId: string }) {
+function CountCell({
+  counted,
+  value,
+  bold,
+  was,
+  testId,
+}: {
+  counted: boolean;
+  value: bigint;
+  bold?: boolean;
+  /** The count the accept wrote, when Koreksi Jumlah Terima changed it: *dikoreksi dari 20* under it. */
+  was?: bigint;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+
   return (
     <Table.Cell textAlign="end" color={counted ? undefined : "fg.muted"} data-testid={testId}>
-      {counted ? (
+      {counted && was !== undefined ? (
+        <Stack gap="0" align="end">
+          <Text as="span" fontWeight={bold ? "semibold" : "normal"}>
+            {value.toString()}
+          </Text>
+          <Text as="span" fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`${testId}-was`}>
+            {t("receivedCount.was", { count: was.toString() })}
+          </Text>
+        </Stack>
+      ) : counted ? (
         <Text as="span" fontWeight={bold ? "semibold" : "normal"}>
           {value.toString()}
         </Text>
@@ -215,21 +234,31 @@ function CountCell({ counted, value, bold, testId }: { counted: boolean; value: 
 
 // How many, then — on ONE second line — what they were worth (system-filled) and this warehouse's note, cut when long. A
 // zero is an em dash. A broken row's photo sits beside its count, so the cell grows no line.
+//
+// THE WORTH IS NEVER CUT (backlog #46): it stays whole on its line and the column fits it — only the note gives way, cut
+// with its words in the tooltip. A one-line clamp over both used to wrap the worth away (*worth Rp…*).
+//
+// A received-count correction's units carry no money here: their worth is the selling team's
+// (a-warehouse-sees-no-seller-money — `missing_by_correction_total` is unset for a warehouse), so the worth line is the
+// door's alone, and absent when the door counted none.
 function ProblemCell({
   item,
   type,
   photo,
+  correction,
   testId,
 }: {
   item: RestockRequestItem;
   type: RestockProblemType;
   photo?: ReactNode;
+  /** The line's received-count correction: its Kurang reads "1 + 2 (koreksi)". */
+  correction?: LineCorrectionView;
   testId: string;
 }) {
   const { t } = useTranslation();
   const count = type === RestockProblemType.BROKEN ? brokenQuantity(item) : missingQuantity(item);
 
-  if (count === 0n) {
+  if (count === 0n && !correction) {
     return (
       <Table.Cell textAlign="end" color="fg.muted" data-testid={testId}>
         —
@@ -238,6 +267,7 @@ function ProblemCell({
   }
 
   const note = problemNotes(item, type);
+  const worth = hasWorth(item, type);
 
   return (
     <Table.Cell textAlign="end" data-testid={testId}>
@@ -245,23 +275,36 @@ function ProblemCell({
         <HStack gap="2" justify="end">
           {photo}
           <Text as="span" fontWeight="semibold" color="error.fg" data-testid={`${testId}-count`}>
-            {count.toString()}
+            {correction ? missingMark(t, count, correction.netOut) : count.toString()}
           </Text>
         </HStack>
-        <Text fontSize="xs" color="fg.muted" lineClamp={1} maxW="14rem" title={note || undefined}>
-          <Span data-testid={`${testId}-value`}>
-            {t("restock.detail.problemWorth", { amount: formatRupiahNumber(problemValue(item, type)) })}
-          </Span>
-          {note && (
-            <Span data-testid={`${testId}-note`}>
-              {" · "}
-              {note}
-            </Span>
-          )}
-        </Text>
+        {(worth || note) && (
+          <HStack gap="1" justify="end" minW="0" maxW="14rem" fontSize="xs" color="fg.muted" title={note || undefined}>
+            {worth && (
+              <Span whiteSpace="nowrap" flexShrink={0} data-testid={`${testId}-value`}>
+                {t("restock.detail.problemWorth", { amount: formatRupiahNumber(problemValue(item, type)) })}
+              </Span>
+            )}
+            {/* Cut on its one line, but by a clamp that may break anywhere rather than `truncate`: the note then holds
+                the column no wider than the worth, and still shows whole where the table has room (backlog #48). */}
+            {note && (
+              <Span lineClamp={1} wordBreak="break-all" minW="0" data-testid={`${testId}-note`}>
+                {worth && "· "}
+                {note}
+              </Span>
+            )}
+          </HStack>
+        )}
       </Stack>
     </Table.Cell>
   );
+}
+
+// Whether a problem cell has a worth to say: the door counted some of it, or the read carried the correction's money.
+function hasWorth(item: RestockRequestItem, type: RestockProblemType): boolean {
+  if (item.problems.some((p) => p.type === type)) return true;
+
+  return type === RestockProblemType.MISSING && item.missingByCorrectionTotal !== undefined;
 }
 
 // ONE LINE ON A PHONE (a-phone-reads-each-line-as-a-block) — the product with its picture at full width, how many were
@@ -272,32 +315,36 @@ function LineBlock({
   counted,
   places,
   photo,
-  rack,
+  correction,
 }: {
   item: RestockRequestItem;
   product: ReactNode;
   counted: boolean;
   places: string;
   photo: ReactNode;
-  rack: ReactNode;
+  /** The line's received-count correction — see ProblemCell. */
+  correction?: LineCorrectionView;
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
 
   const problem = (type: RestockProblemType, label: string, testId: string) => {
     const count = type === RestockProblemType.BROKEN ? brokenQuantity(item) : missingQuantity(item);
-    if (count === 0n) return null;
+    const corrected = type === RestockProblemType.MISSING ? correction : undefined;
+    if (count === 0n && !corrected) return null;
     const note = problemNotes(item, type);
 
     return (
       <Text fontSize="sm" color="error.fg" data-testid={testId}>
         <Span fontWeight="semibold" data-testid={`${testId}-count`}>
-          {label} {count.toString()}
+          {label} {corrected ? missingMark(t, count, corrected.netOut) : count.toString()}
         </Span>
-        <Span color="fg.muted" data-testid={`${testId}-value`}>
-          {" · "}
-          {formatRupiahNumber(problemValue(item, type))}
-        </Span>
+        {hasWorth(item, type) && (
+          <Span color="fg.muted" data-testid={`${testId}-value`}>
+            {" · "}
+            {formatRupiahNumber(problemValue(item, type))}
+          </Span>
+        )}
         {note && (
           <Span color="fg.muted" data-testid={`${testId}-note`}>
             {" · "}
@@ -322,6 +369,11 @@ function LineBlock({
           <Span color="fg" fontWeight={item.receivedCount !== item.count ? "semibold" : undefined} data-testid={`restock-detail-received-${pid}`}>
             {item.receivedCount.toString()}
           </Span>
+          {correction && (
+            <Span color="fg.muted" data-testid={`restock-detail-received-${pid}-was`}>
+              {" "}({t("receivedCount.was", { count: correction.was.toString() })})
+            </Span>
+          )}
           {" · "}
           {t("restock.detail.good")}{" "}
           <Span color="fg" data-testid={`restock-detail-good-${pid}`}>
@@ -338,7 +390,6 @@ function LineBlock({
           <Span color="fg">{places}</Span>
         </Text>
       )}
-      {rack}
       {item.note && (
         <Text fontSize="sm" color="fg.muted" data-testid={`restock-detail-line-note-${pid}`}>
           {t("restock.detail.lineNote", { note: item.note })}

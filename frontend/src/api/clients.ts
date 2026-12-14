@@ -13,12 +13,14 @@ import { WarehouseFeeService } from "../gen/warehouse/warehouse/v1/warehouse_fee
 import { WarehouseInfoService } from "../gen/warehouse/warehouse/v1/warehouse_info_pb";
 import { ShipmentChannelService } from "../gen/warehouse/shipment/v1/shipment_pb";
 import { ReceiptService } from "../gen/warehouse/shipment/v1/receipt_pb";
+import { ShipmentTrackingService } from "../gen/warehouse/shipment/v1/tracking_pb";
 import { CategoryService } from "../gen/warehouse/category/v1/category_pb";
 import { DocumentService } from "../gen/warehouse/document/v1/document_pb";
 import { InventoryService } from "../gen/warehouse/inventory/v1/inventory_pb";
 import { RackService } from "../gen/warehouse/inventory/v1/rack_pb";
 import { RestockRequestService } from "../gen/warehouse/inventory/v1/restock_request_pb";
 import { WarehouseTransferService } from "../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { CustomShipmentService } from "../gen/warehouse/inventory/v1/custom_shipment_pb";
 import { OpnameService } from "../gen/warehouse/inventory/v1/opname_pb";
 import { FoundRequestService } from "../gen/warehouse/inventory/v1/found_request_pb";
 import { RackService as StockRackService } from "../gen/warehouse/stock/v1/rack_pb";
@@ -41,6 +43,8 @@ import { FinancialAccountService } from "../gen/warehouse/financial_account/v1/f
 import { FinancialAccountAnalyticService } from "../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
 import { InventoryAnalyticService } from "../gen/warehouse/inventory/v1/inventory_analytic_pb";
 import { ExpenseAnalyticService } from "../gen/warehouse/expense/v1/expense_analytic_pb";
+import { AppService } from "../gen/warehouse/app/v1/app_pb";
+import { NotificationService } from "../gen/warehouse/notification/v1/notification_pb";
 import { transport } from "../transport";
 
 // One client per service, created once. The transport attaches the bearer token; the CURRENT
@@ -69,6 +73,9 @@ export const warehouseFeeClient = createClient(WarehouseFeeService, transport);
 export const warehouseInfoClient = createClient(WarehouseInfoService, transport);
 // The ONE courier catalogue (docs/business/shipment) — public reads, root writes.
 export const shipmentChannelClient = createClient(ShipmentChannelService, transport);
+// A resi's courier tracking, read through Biteship (an-orders-tracking-is-read-through-biteship) — signed in; the server
+// keeps the last answer per courier + resi, so a repeat view costs no lookup.
+export const shipmentTrackingClient = createClient(ShipmentTrackingService, transport);
 // Reads an uploaded shipping label (receipt-check-is-shipments) — signed in, stores nothing.
 export const receiptClient = createClient(ReceiptService, transport);
 export const categoryClient = createClient(CategoryService, transport);
@@ -86,6 +93,9 @@ export const restockClient = createClient(RestockRequestService, transport);
 // A selling team moving its own stock between two warehouses (docs/business/inventory/warehouse_transfer.md), served by
 // inventory_service on the decided ledgers; Storybook's stub plays the same rules.
 export const warehouseTransferClient = createClient(WarehouseTransferService, transport);
+// A parcel the warehouse sends that is not a marketplace order — a sample, or a restock's broken units back to its
+// supplier (docs/business/custom_shipments), served by inventory_service beside the transfer.
+export const customShipmentClient = createClient(CustomShipmentService, transport);
 // The stock count — a prototype until design_accept: the server answers Unimplemented, Storybook's stub plays it.
 export const opnameClient = createClient(OpnameService, transport);
 // A found at the shelf waiting for the warehouse Owner or Admin (an-adjust-found-waits-for-the-owner-or-admin) — a
@@ -121,6 +131,13 @@ export const financialAccountAnalyticClient = createClient(FinancialAccountAnaly
 export const inventoryAnalyticClient = createClient(InventoryAnalyticService, transport);
 // Ads expense and Expenses on the Analytic composer — served by expense_service (expense_analytic.proto).
 export const expenseAnalyticClient = createClient(ExpenseAnalyticService, transport);
+// The apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them) — served by
+// backend/services/app_service. Its files go up through documentClient (an APP_FILE of the root team).
+export const appClient = createClient(AppService, transport);
+// The team's notification feed — the menu's Notifikasi and its page (the-bell-is-a-teams-notification-feed), served by
+// backend/services/notification_service. A browser only reads it and marks it read: the items are written by the
+// service's own event listeners.
+export const notificationClient = createClient(NotificationService, transport);
 
 // rpcError turns a Connect error into something a human can read — the code never, the server's sentence when it was
 // written for a person, else a translated one (api/rpcError.ts).

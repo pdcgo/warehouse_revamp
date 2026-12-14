@@ -1,6 +1,7 @@
 import type { OrderTransactionRefusalReason } from "../src/gen/warehouse/inventory/v1/order_transaction_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
-import type { OrderLabelReason, OrderStatus } from "../src/gen/warehouse/selling/v1/order_pb";
+import type { OrderLabelReason } from "../src/gen/warehouse/selling/v1/order_pb";
+import { OrderStatus } from "../src/gen/warehouse/selling/v1/order_pb";
 
 // WHO is standing in front of the screen — set in a story's `beforeEach`, reset in preview.tsx.
 //
@@ -57,9 +58,26 @@ export const orderExportScenario = {
  */
 export const orderLabelScenario = {
   last: undefined as undefined | { teamId: bigint; orderIds: bigint[] },
+  /**
+   * The last call that RECORDED a print (`record_print`) — the print page's Print. The page's own reads of each label
+   * (the viewer's read, nothing recorded) land in `last` but never here, so "opening the page prints nothing" is this.
+   */
+  printed: undefined as undefined | { teamId: bigint; orderIds: bigint[] },
+  /** Whether the last print asked for the unboxing warning (the-unboxing-warning-is-one-sentence-on-each-label). */
+  unboxing: undefined as undefined | boolean,
   refusal: undefined as undefined | OrderLabelReason,
   labelled: [] as bigint[],
   unreadable: [] as bigint[],
+  /**
+   * A document's file a story lends — ONE id's OrderLabels links it, so the print page can draw that label
+   * (labelFiles/). A document not here keeps its `example.invalid` link.
+   */
+  files: {} as Record<string, string>,
+};
+
+/** OrderPrintByIds (the print page's one read of its orders): every request — the warehouse and the ids, as asked. */
+export const orderPrintScenario = {
+  calls: [] as { teamId: bigint; orderIds: bigint[] }[],
 };
 
 export const receiptUpdateScenario = {
@@ -92,6 +110,14 @@ export const orderKeyScenario = {
   used: [] as string[],
 };
 
+/**
+ * The team each OrderCreate the stub PLACED was sent for, in order — the session's, or the selling team the root team
+ * picked (root-manages-every-teams-orders-from-the-root-team).
+ */
+export const orderCreateScenario = {
+  teams: [] as bigint[],
+};
+
 /** A `beforeEach`: the next order this story places is refused at the take, for `reason`, naming `lines`. */
 export function withTakeRefusal(
   reason: OrderTransactionRefusalReason,
@@ -105,9 +131,12 @@ export function withTakeRefusal(
   };
 }
 
-/** What the last order import (ShopeeOrderImport / TiktokOrderImport) was sent — which platform, which shop, how many bytes. */
+/**
+ * What the last order import (ShopeeOrderImport / TiktokOrderImport) was sent — which platform, which team (the
+ * session's, or the selling team the root team picked), which shop, how many bytes.
+ */
 export const orderImportScenario = {
-  last: undefined as undefined | { platform: "shopee" | "tiktok"; shopId: bigint; bytes: number },
+  last: undefined as undefined | { platform: "shopee" | "tiktok"; teamId: bigint; shopId: bigint; bytes: number },
 };
 
 /**
@@ -115,6 +144,15 @@ export const orderImportScenario = {
  * statistics only once they are opened (the-statistics-are-shut-and-read-when-opened).
  */
 export const orderStatScenario = { calls: 0 };
+
+/**
+ * What each OrderDraftList was asked (the-drafts-list-searches-and-filters-by-shop) — the filter's search and shop as they
+ * arrived (`undefined` when the request carried no filter at all), the page asked for, and whether it was the summary's
+ * oldest-first read — so a drafts story pins what the screen SENDS, not only the rows it draws.
+ */
+export const orderDraftListScenario = {
+  requests: [] as { search: string | undefined; shopId: bigint | undefined; page: number; oldest: boolean }[],
+};
 
 /**
  * THE RETURN ACCEPT (the-accept-is-the-status-return-completed). No fixture order is in `return`, and adding one would move
@@ -192,31 +230,71 @@ export function withSharedLabel(code: string, ...orderIds: bigint[]) {
   };
 }
 
-/** Every OrderStatusChange the stub answered, in order — the moves a story made (Set Picked among them). */
+/**
+ * Every OrderStatusChange the stub answered, in order — the moves a story made (Mark Packed among them). A forced move
+ * (Paksa Dikemas, a-warehouse-may-force-an-order-to-picked-without-scanning) is recorded with `forced: true`; a plain one
+ * has no `forced` key, so the stories that pin a plain move stay as they were.
+ *
+ * `keep` — a story's opt-in (the pick station's and the status popup's) — keeps each move it answers: the order reads in
+ * its new status afterwards (the list re-reads, as live), and the move's history row, with its forced mark, joins the
+ * order's timeline (`logs`, which `withForcedPack` seeds too). Off by default: every other story's moves are answered and
+ * forgotten, as before.
+ */
 export const statusChangeScenario = {
-  calls: [] as { teamId: bigint; orderIds: bigint[]; to: OrderStatus }[],
+  calls: [] as { teamId: bigint; orderIds: bigint[]; to: OrderStatus; forced?: true }[],
+  keep: false,
+  logs: {} as Record<string, { id: bigint; status: OrderStatus; from: number; actorId: bigint; createdAtUnix: bigint; forced: boolean }[]>,
 };
+
+/** A `beforeEach`: the stub keeps every move the story makes (`statusChangeScenario.keep`). */
+export function keepStatusMoves() {
+  statusChangeScenario.keep = true;
+}
+
+/**
+ * A `beforeEach`: this order was forced to packed (Paksa Dikemas) by `actorId` — it reads `packed`, and its timeline ends
+ * in that move's row, marked forced (the history's *Dikemas · dipaksa, tanpa scan · oleh <who>*).
+ */
+export function withForcedPack(orderId: bigint, actorId: bigint) {
+  return () => {
+    withOrderStatus(orderId, OrderStatus.PACKED)();
+    statusChangeScenario.logs = {
+      ...statusChangeScenario.logs,
+      [orderId.toString()]: [
+        { id: 990n, status: OrderStatus.PACKED, from: 1, actorId, createdAtUnix: BigInt(Math.floor(Date.now() / 1000)), forced: true },
+      ],
+    };
+  };
+}
 
 export function resetSessionScenario() {
   labelScanScenario.receiptOf = {};
   labelScanScenario.searches = [];
   statusChangeScenario.calls = [];
+  statusChangeScenario.keep = false;
+  statusChangeScenario.logs = {};
   sessionScenario.role = Role.WAREHOUSE_ADMIN;
   sessionScenario.memberOf = null;
   sessionScenario.teamNames = {};
   teamCreateScenario.last = undefined;
   orderExportScenario.last = undefined;
   orderImportScenario.last = undefined;
+  orderCreateScenario.teams = [];
   receiptUpdateScenario.last = undefined;
   orderLabelScenario.last = undefined;
+  orderLabelScenario.printed = undefined;
+  orderLabelScenario.unboxing = undefined;
+  orderPrintScenario.calls = [];
   orderLabelScenario.refusal = undefined;
   orderLabelScenario.labelled = [];
   orderLabelScenario.unreadable = [];
+  orderLabelScenario.files = {};
   receiptCheckScenario.refused = 0;
   takeRefusalScenario.refusal = undefined;
   orderKeyScenario.sent = [];
   orderKeyScenario.used = [];
   orderStatScenario.calls = 0;
+  orderDraftListScenario.requests = [];
   returnAcceptScenario.inReturn = [];
   returnAcceptScenario.accepted = [];
   returnAcceptScenario.labels = [];

@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryFunctionContext } from "@tanstack/react-query";
 import { settlementImporterClient } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
+import { timerCall } from "../../api/trace";
 import {
   UploadedFileLineOutcome,
   UploadedFileLineReason,
@@ -39,13 +41,17 @@ export function useUploadedFiles(args: {
     enabled: teamId !== undefined,
     refetchInterval: (query) =>
       query.state.data?.files.some((f) => f.status === UploadedFileStatus.RUNNING) ? RUNNING_REFRESH_MS : false,
-    queryFn: async () => {
-      const res = await settlementImporterClient.uploadedFileList({
-        teamId: teamId!,
-        filter: { shopId, statuses },
-        dataRequest: fileListRowData(),
-        page: { page, limit: pageSize },
-      });
+    // A refresh while a file runs is a TIMER's call — the root of its own short trace, not the page's visit (api/trace.ts).
+    queryFn: async (context: QueryFunctionContext) => {
+      const res = await settlementImporterClient.uploadedFileList(
+        {
+          teamId: teamId!,
+          filter: { shopId, statuses },
+          dataRequest: fileListRowData(),
+          page: { page, limit: pageSize },
+        },
+        timerCall(context),
+      );
 
       return {
         files: filesFromList(res.items, res.ids),
@@ -64,20 +70,25 @@ export function useUploadedFile(args: { teamId: bigint | undefined; fileId: bigi
     queryKey: key.settlementImports(teamId, { fileId: fileId.toString() }),
     enabled: teamId !== undefined && fileId > 0n,
     refetchInterval: (query) => (query.state.data?.status === UploadedFileStatus.RUNNING ? RUNNING_REFRESH_MS : false),
-    queryFn: async () => {
-      const res = await settlementImporterClient.uploadedFileByIds({
-        teamId: teamId!,
-        filter: { ids: [fileId] },
-        dataRequest: fileByIdsRowData(),
-      });
+    queryFn: async (context: QueryFunctionContext) => {
+      const res = await settlementImporterClient.uploadedFileByIds(
+        {
+          teamId: teamId!,
+          filter: { ids: [fileId] },
+          dataRequest: fileByIdsRowData(),
+        },
+        timerCall(context),
+      );
 
       return filesFromByIds(res).get(fileId.toString()) ?? null;
     },
   });
 }
 
-// The file page's three views of what did not simply post to its order.
-export type LineView = "held" | "skipped" | "toShop";
+// The file page's views: the three of what did not simply post to its order, then every POSTED row and every row
+// already there — so each row of the file is shown with its result (the owner's acceptance row *open import detail*,
+// backlog #93). Together held · skipped · posted · existing are every outcome; toShop is a cut of posted.
+export type LineView = "held" | "skipped" | "toShop" | "posted" | "existing";
 
 const LINE_FILTER: Record<LineView, { outcomes: UploadedFileLineOutcome[]; reasons: UploadedFileLineReason[] }> = {
   held: { outcomes: [UploadedFileLineOutcome.HELD], reasons: [] },
@@ -88,6 +99,10 @@ const LINE_FILTER: Record<LineView, { outcomes: UploadedFileLineOutcome[]; reaso
     outcomes: [UploadedFileLineOutcome.POSTED],
     reasons: [UploadedFileLineReason.NO_ORDER, UploadedFileLineReason.SEVERAL_ORDERS],
   },
+  // Every posted row, whatever its reason — to its order, or to the shop. The tally's Posted counts the same rows.
+  posted: { outcomes: [UploadedFileLineOutcome.POSTED], reasons: [] },
+  // Its key was already in the ledger — the same row, imported before (the-row-key-is-the-only-dedupe).
+  existing: { outcomes: [UploadedFileLineOutcome.EXISTING], reasons: [] },
 };
 
 export function useUploadedFileLines(args: {

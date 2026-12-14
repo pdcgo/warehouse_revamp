@@ -1,15 +1,19 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { settlementAnalyticClient, settlementClient, settlementWriteClient } from "../../api/clients";
+import { orderClient, settlementAnalyticClient, settlementClient, settlementWriteClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import { peopleFor, WHO_FILTER_SIZE } from "../users/queries";
+import { useShopOptions } from "../shops/queries";
 import type { OrderSettlement, SettlementType, SourceType } from "../../pages/order-settlement/model";
 import {
   entryFromWire,
   settlementFromWire,
   settlementRowData,
   settlementsFromList,
+  wireSettlementTab,
   wireSettlementType,
 } from "./adapt";
+import type { SettlementTab } from "../../pages/order-settlement/settlementTab";
 import {
   OrderSettlementSort,
   SourceType as WireSourceType,
@@ -46,14 +50,17 @@ export function useOrderSettlements(args: {
   from?: string;
   to?: string;
   sort?: SettlementSort;
+  /** The tab row's pick (the-settlement-list-prototype-is-accepted). Omitted = Semua. */
+  tab?: SettlementTab;
   page: number;
   pageSize: number;
 }) {
   const { teamId, shopId, q, from, to, page, pageSize } = args;
   const sort = args.sort ?? DEFAULT_SETTLEMENT_SORT;
+  const tab = args.tab ?? "all";
 
   return useQuery({
-    // `listQuery` — a key change here REFINES the same question (page 2, this shop, this search), so
+    // `listQuery` — a key change here REFINES the same question (page 2, this shop, this search, this tab), so
     // the previous rows stay on screen while the next ones load.
     ...listQuery,
     queryKey: key.settlement(teamId, {
@@ -63,6 +70,7 @@ export function useOrderSettlements(args: {
       q: q ?? "",
       from: from ?? "",
       to: to ?? "",
+      tab,
       sortBy: sort.by,
       sortDir: sort.dir,
     }),
@@ -70,7 +78,8 @@ export function useOrderSettlements(args: {
     queryFn: async () => {
       const res = await settlementClient.orderSettlementList({
         teamId: teamId!,
-        filter: { shopId: shopId ?? 0n, q: q ?? "", from: from ?? "", to: to ?? "" },
+        // The tab narrows the count, the page and the sums alike — the server's one rule (settlement_list.go).
+        filter: { shopId: shopId ?? 0n, q: q ?? "", from: from ?? "", to: to ?? "", tab: wireSettlementTab(tab) },
         dataRequest: settlementRowData(),
         page: { page, limit: pageSize },
         // The direction is the NAMED measure's — DESC is the biggest loss, the most received.
@@ -81,7 +90,10 @@ export function useOrderSettlements(args: {
       });
 
       return {
-        settlements: settlementsFromList(res.items, res.ids),
+        // The page as the wire sends it — the rows are named by `useSettlementList`, once the page's refs and the
+        // team's shop names are known (the-settlement-list-reads-each-orders-ref-and-shop).
+        items: res.items,
+        ids: res.ids,
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
         totalInitialTotal: res.totalInitialTotal,
         totalLastBalance: res.totalLastBalance,
@@ -89,6 +101,68 @@ export function useOrderSettlements(args: {
       };
     },
   });
+}
+
+const NO_IDS: bigint[] = [];
+
+/**
+ * THE SETTLEMENT LIST'S PAGE, NAMED (the-settlement-list-reads-each-orders-ref-and-shop): settlement's rows, each with its
+ * order's CURRENT marketplace ref and its shop's name — never a copy settlement keeps.
+ *
+ *   the ref     ONE read of selling per page (`useSettlementOrderRefs`), never one per row. The rows draw at once with the
+ *               order id and take the ref when the read answers; a failed read leaves the ids — the row never blanks, and
+ *               no toast says so.
+ *   the shop    the names of the team's shops the page's shop filter already reads (`useSettlementShopNames`) — no
+ *               request of its own.
+ */
+export function useSettlementList(args: Parameters<typeof useOrderSettlements>[0]) {
+  const query = useOrderSettlements(args);
+  const refs = useSettlementOrderRefs({ teamId: args.teamId, orderIds: query.data?.ids ?? NO_IDS });
+  const shopNames = useSettlementShopNames(args.teamId);
+
+  const settlements = useMemo(
+    () => (query.data ? settlementsFromList(query.data.items, query.data.ids, { refs: refs.data, shopNames }) : []),
+    [query.data, refs.data, shopNames],
+  );
+
+  return { query, settlements };
+}
+
+/**
+ * The marketplace ref of each order on one page of the settlement list — selling's OrderRefsByIds, ONE call for the page's
+ * ids. Under `orders`: the ref is the order's, so a write that re-reads the team's orders re-reads it too. A by-ids read,
+ * so a new page asks afresh and its rows keep their ids meanwhile.
+ */
+export function useSettlementOrderRefs(args: { teamId: bigint | undefined; orderIds: bigint[] }) {
+  const { teamId, orderIds } = args;
+
+  return useQuery({
+    queryKey: key.orders(teamId, { refsOf: orderIds.map(String) }),
+    enabled: teamId !== undefined && orderIds.length > 0,
+    queryFn: async () => {
+      const res = await orderClient.orderRefsByIds({ teamId: teamId!, orderIds });
+
+      return new Map<bigint, string>(res.refs.map((ref) => [ref.orderId, ref.orderExternalRefId]));
+    },
+  });
+}
+
+/**
+ * The team's shops by id, named — read through the SAME two queries the page's shop filter makes (`ShopSelect asFilter`:
+ * the open shops, then the closed ones), so the cache answers and naming a row costs no request.
+ */
+export function useSettlementShopNames(teamId: bigint | undefined): ReadonlyMap<bigint, string> {
+  const open = useShopOptions({ teamId: teamId ?? 0n, status: "open" });
+  const closed = useShopOptions({ teamId: teamId ?? 0n, status: "closed" });
+
+  return useMemo(() => {
+    const names = new Map<bigint, string>();
+    for (const shop of [...(open.data ?? []), ...(closed.data ?? [])]) {
+      names.set(shop.id, shop.name);
+    }
+
+    return names;
+  }, [open.data, closed.data]);
 }
 
 /**

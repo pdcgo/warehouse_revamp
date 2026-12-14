@@ -18,7 +18,18 @@
     "isolatedModules": true,
     "noEmit": true,
 
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+
+    "paths": {
+      "@wargasipil/connectrpc-service-worker": ["../typescripts/packages/connectrpc-service-worker/src/index.ts"],
+      "@connectrpc/connect": ["./node_modules/@connectrpc/connect/dist/esm/index.d.ts"],
+      "@connectrpc/connect/*": ["./node_modules/@connectrpc/connect/dist/esm/*/index.d.ts"],
+      "@connectrpc/connect-web": ["./node_modules/@connectrpc/connect-web/dist/esm/index.d.ts"],
+      "@bufbuild/protobuf": ["./node_modules/@bufbuild/protobuf/dist/esm/index.d.ts"],
+      "@bufbuild/protobuf/*": ["./node_modules/@bufbuild/protobuf/dist/esm/*/index.d.ts"],
+      "@san_remote/extension/*": ["../backend/pkgs/san_remote/extension/src/*"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"]
+    }
   },
   "include": ["src"]
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stories/kit";
 
 // RESTOCK ACCEPT — the screen as it opens: Default and Mobile sit FIRST, straight under RestockAccept (owner: *"default
@@ -14,7 +15,7 @@ import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stor
 //   States   the restock in each other status, as it opens
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockAccept",
+  title: "Pages/Warehouse/Inventories/Restock/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 
@@ -24,12 +25,16 @@ type Story = StoryObj<typeof meta>;
 /**
  * 502 at the door — THE SCREEN RULES (the-restock-accept-follows-the-screen-rules): Terima carries its icon, and the one
  * line by it names the first thing still missing (a-save-button-says-what-it-waits-for). The coffee line says 12, and
- * the selling team's note says why (extra-units-are-added-by-the-selling-teams-edit).
+ * the selling team's note says why (extra-units-are-added-by-the-selling-teams-edit). The browser tab reads the page's
+ * heading, then the restock's tracking number, as the warehouse's detail page names it
+ * (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const line = await lineOf(canvasElement, COFFEE.productId);
+    await tabTitleIs("Accept Delivery JNT9988776655 · PDC Warehouse");
 
     // Nothing counted: Terima is off, and the line by it says what to do first — the coffee's count — with the rice
     // one click away.
@@ -57,6 +62,17 @@ export const Default: Story = {
     await expect(canvas.getByTestId("accept-invoice")).toHaveTextContent("INV/2026/10/0987");
     await expect(within(canvas.getByTestId("accept-info")).getByText("Order ID")).toBeVisible();
     await expect(within(canvas.getByTestId("accept-info")).queryByText("Invoice")).toBeNull();
+
+    // THE BOX'S SUMMARY ON TOP (terima-leads-with-the-box-stats) — the restock page's own five cards, over the lines:
+    // two products, 17 pcs ordered; nothing counted yet, so the four after it read "—".
+    await expect(canvas.getByTestId("accept-stat-products-value")).toHaveTextContent("2");
+    await expect(canvas.getByTestId("accept-stat-products")).toHaveTextContent("17 pcs ordered");
+    await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("—");
+    await expect(canvas.getByTestId("accept-stat-missing")).toHaveTextContent("Not counted yet");
+    await expect(
+      canvas.getByTestId("accept-stats").compareDocumentPosition(canvas.getByTestId("accept-lines")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // WHO, SIMPLY (the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid) — the team and the person by name, small,
     // no type badge and no username.

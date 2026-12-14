@@ -57,7 +57,7 @@ func loadChannel(t *testing.T, db *gorm.DB, id uint64) shipment_service_models.S
 // Two creates of one code: exactly one row, one success, the rest AlreadyExists — never Internal.
 func TestRace_ShipmentChannelCreate_SameCode(t *testing.T) {
 	h := raceHarness(t)
-	svc := shipment_v1.NewService(h.DB())
+	svc := shipment_v1.NewService(h.DB(), nil)
 
 	for round := range 10 {
 		code := fmt.Sprintf("race_dup_%d", round)
@@ -104,7 +104,7 @@ func TestRace_ShipmentChannelCreate_Interleave(t *testing.T) {
 	var errB error
 
 	create := func(tx *gorm.DB) error {
-		_, err := shipment_v1.NewService(tx).ShipmentChannelCreate(context.Background(),
+		_, err := shipment_v1.NewService(tx, nil).ShipmentChannelCreate(context.Background(),
 			connect.NewRequest(&shipmentv1.ShipmentChannelCreateRequest{Code: code, Name: "Race"}))
 		return err
 	}
@@ -133,7 +133,7 @@ func TestRace_ShipmentChannelCreate_Interleave(t *testing.T) {
 // Delete and restore hammering one row: no caller errors, and the row ends in one coherent state.
 func TestRace_ShipmentChannelDeleteRestore(t *testing.T) {
 	h := raceHarness(t)
-	svc := shipment_v1.NewService(h.DB())
+	svc := shipment_v1.NewService(h.DB(), nil)
 	ch := mustCreate(t, svc, "race_toggle", "Toggle")
 	ctx := context.Background()
 
@@ -172,19 +172,19 @@ func TestRace_ShipmentChannelDeleteRestore(t *testing.T) {
 // wins, and its RETURNING shows its own write.
 func TestRace_ShipmentChannelDeleteRestore_Interleave(t *testing.T) {
 	h := raceHarness(t)
-	ch := mustCreate(t, shipment_v1.NewService(h.DB()), "race_dr", "DR")
+	ch := mustCreate(t, shipment_v1.NewService(h.DB(), nil), "race_dr", "DR")
 	ctx := context.Background()
 
 	var restored *shipmentv1.ShipmentChannel
 
 	sched := h.Interleave(t,
 		san_race.Do("A", "A deletes", func(tx *gorm.DB) error {
-			_, err := shipment_v1.NewService(tx).ShipmentChannelDelete(ctx,
+			_, err := shipment_v1.NewService(tx, nil).ShipmentChannelDelete(ctx,
 				connect.NewRequest(&shipmentv1.ShipmentChannelDeleteRequest{ChannelId: ch.GetId()}))
 			return err
 		}),
 		san_race.Block("B", "B restores", func(tx *gorm.DB) error {
-			r, err := shipment_v1.NewService(tx).ShipmentChannelRestore(ctx,
+			r, err := shipment_v1.NewService(tx, nil).ShipmentChannelRestore(ctx,
 				connect.NewRequest(&shipmentv1.ShipmentChannelRestoreRequest{ChannelId: ch.GetId()}))
 			if err == nil {
 				restored = r.Msg.GetChannel()
@@ -213,19 +213,19 @@ func TestRace_ShipmentChannelDeleteRestore_Interleave(t *testing.T) {
 // Update vs delete on one row: disjoint columns, so neither write may erase the other.
 func TestRace_ShipmentChannelUpdateDelete_Interleave(t *testing.T) {
 	h := raceHarness(t)
-	ch := mustCreate(t, shipment_v1.NewService(h.DB()), "race_ud", "Before")
+	ch := mustCreate(t, shipment_v1.NewService(h.DB(), nil), "race_ud", "Before")
 	ctx := context.Background()
 
 	var deleted *shipmentv1.ShipmentChannel
 
 	sched := h.Interleave(t,
 		san_race.Do("A", "A renames", func(tx *gorm.DB) error {
-			_, err := shipment_v1.NewService(tx).ShipmentChannelUpdate(ctx,
+			_, err := shipment_v1.NewService(tx, nil).ShipmentChannelUpdate(ctx,
 				connect.NewRequest(&shipmentv1.ShipmentChannelUpdateRequest{ChannelId: ch.GetId(), Name: "After", Desc: "d"}))
 			return err
 		}),
 		san_race.Block("B", "B deletes", func(tx *gorm.DB) error {
-			r, err := shipment_v1.NewService(tx).ShipmentChannelDelete(ctx,
+			r, err := shipment_v1.NewService(tx, nil).ShipmentChannelDelete(ctx,
 				connect.NewRequest(&shipmentv1.ShipmentChannelDeleteRequest{ChannelId: ch.GetId()}))
 			if err == nil {
 				deleted = r.Msg.GetChannel()
@@ -254,7 +254,7 @@ func TestRace_ShipmentChannelUpdateDelete_Interleave(t *testing.T) {
 // N concurrent renames: every caller succeeds and the row ends on exactly one of the submitted names.
 func TestRace_ShipmentChannelUpdate(t *testing.T) {
 	h := raceHarness(t)
-	svc := shipment_v1.NewService(h.DB())
+	svc := shipment_v1.NewService(h.DB(), nil)
 	ch := mustCreate(t, svc, "race_upd", "Start")
 
 	res := h.Race(t, 8, func(i int) error {

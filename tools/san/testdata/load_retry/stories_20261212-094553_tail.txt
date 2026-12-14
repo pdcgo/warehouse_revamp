@@ -1,0 +1,42 @@
+   [33m[2m✓[22m[39m Edit While Arrived [33m 341[2mms[22m[39m
+ [32m✓[39m [30m[45m storybook (chromium) [49m[39m src/pages/supplier-detail/stories/States.stories.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1275[2mms[22m[39m
+   [33m[2m✓[22m[39m A Website Only [33m 712[2mms[22m[39m
+   [33m[2m✓[22m[39m No Channels Yet [33m 441[2mms[22m[39m
+ [32m✓[39m [30m[45m storybook (chromium) [49m[39m src/pages/restock-warehouse-detail/stories/States.stories.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1853[2mms[22m[39m
+   [33m[2m✓[22m[39m Accepted [33m 743[2mms[22m[39m
+   [33m[2m✓[22m[39m Lost [33m 605[2mms[22m[39m
+ [32m✓[39m [30m[45m storybook (chromium) [49m[39m src/pages/restock-selling-detail/stories/States.stories.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 3203[2mms[22m[39m
+   [33m[2m✓[22m[39m Arrived [33m 810[2mms[22m[39m
+   [33m[2m✓[22m[39m Accepted [33m 679[2mms[22m[39m
+   [33m[2m✓[22m[39m Accepted · products [33m 776[2mms[22m[39m
+   [33m[2m✓[22m[39m Arrived · timeline [33m 462[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/features/inventory/AdjustStockDialog.stories.tsx[2m > [22mFound Waits For Approval
+[31m[1mError[22m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/features-inventory-adjuststockdialog--found-waits-for-approval&addonPanel=storybook/interactions/panel[31m
+
+expect(element).toHaveValue(1)
+
+Expected the element to have value:
+  1
+Received:
+  8[39m
+[36m [2m❯[22m toHaveValue src/features/inventory/AdjustStockDialog.stories.tsx:[2m101:54[22m[39m
+    [90m 99|[39m
+    [90m100|[39m     [90m// A found report starts at one unit, not at the rack's on-hand.[39m
+    [90m101|[39m     [35mawait[39m [34mexpect[39m(screen[33m.[39m[34mgetByTestId[39m([32m"adjust-amount"[39m))[33m.[39m[34mtoHaveValue[39m([32m"1"[39m)[33m;[39m
+    [90m   |[39m                                                      [31m^[39m
+    [90m102|[39m     [35mawait[39m [34mamount[39m([32m"4"[39m)[33m;[39m
+    [90m103|[39m     await userEvent.type(screen.getByTestId("adjust-reason"), "Behind …
+[90m [2m❯[22m node_modules/.cache/storybook/10.5.8/3ed94d7925634326a1e29329addc33041c0fd5b90ab44ac7efb578dbec51c77a/sb-vitest/deps/@storybook_addon-vitest_internal_test-utils.js?v=5d0a8463:[2m137:184[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m724 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (726)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4974 passed[39m[22m[90m (4975)[39m
+[2m   Start at [22m 02:47:14
+[2m   Duration [22m 352.60s[2m (transform 0ms, setup 425.30s, import 132.35s, tests 3492.17s, environment 0ms)[22m
+

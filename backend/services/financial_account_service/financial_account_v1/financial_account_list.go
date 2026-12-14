@@ -37,10 +37,6 @@ func (s *Service) FinancialAccountList(
 		query = query.Where("financial_accounts.status = ?", m.StatusActive)
 	}
 
-	if filter.GetOperationalOnly() {
-		query = query.Where("EXISTS (SELECT 1 FROM operational_accounts o WHERE o.account_id = financial_accounts.id)")
-	}
-
 	if len(filter.GetTypes()) > 0 {
 		types := make([]string, 0, len(filter.GetTypes()))
 		for _, t := range filter.GetTypes() {

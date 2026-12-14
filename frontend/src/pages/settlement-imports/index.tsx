@@ -13,7 +13,6 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react";
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { rpcError } from "../../api/clients";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
 import { Pagination } from "../../components/chrome/Pagination";
@@ -21,9 +20,11 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { useShopOptions } from "../../features/shops/queries";
 import { UploadedFileStatusBadge } from "../../features/settlementImport/UploadedFileStatusBadge";
+import { UploadedFileKindBadge } from "../../features/settlementImport/UploadedFileKindBadge";
 import { useUploadedFiles } from "../../features/settlementImport/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { personName } from "../../lib/users";
 import { UploadedFileStatus } from "../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
 import { idCodec, oneOfCodec, useUrlState } from "../../lib/urlState";
@@ -145,7 +146,7 @@ export function SettlementImportsPage() {
       ) : (
         <RefreshOverlay busy={query.isFetching && !query.isPending}>
           <Table.ScrollArea>
-            <Table.Root size="sm" interactive data-testid="imports-table">
+            <Table.Root size="sm" data-testid="imports-table">
               <Table.Header>
                 <Table.Row>
                   <Table.ColumnHeader>{t("settlementImports.col.shop")}</Table.ColumnHeader>
@@ -178,13 +179,20 @@ export function SettlementImportsPage() {
                         </HStack>
                       </Table.Cell>
                       <Table.Cell color={file.periodFrom ? undefined : "fg.muted"}>
-                        {file.periodFrom ? `${file.periodFrom} – ${file.periodTo}` : "—"}
+                        {/* An extension sync names itself here — its range is its transactions' days, and no file
+                            stands behind it (the-extension-syncs-shopee-wallet-transactions). */}
+                        <Stack gap="0.5" align="start">
+                          <UploadedFileKindBadge kind={file.kind} testId={`import-kind-${file.id}`} />
+                          <Text>{file.periodFrom ? `${file.periodFrom} – ${file.periodTo}` : "—"}</Text>
+                        </Stack>
                       </Table.Cell>
                       <Table.Cell>
                         {/* The uploader, with the "by Root team" badge when Root uploaded it from outside the team. */}
                         <ActorName name={uploader} isOverride={file.isOverride} />
                         <Text fontSize="xs" color="fg.muted">
-                          {file.createdAt ? timestampDate(file.createdAt).toLocaleString() : "—"}
+                          {/* WHEN, IN WIB (a-table-date-is-short-and-every-time-is-wib, #169) — the browser's zone read it off
+                              by the viewer's offset. */}
+                          {file.createdAt ? formatUnixDateTime(file.createdAt.seconds) : "—"}
                         </Text>
                       </Table.Cell>
                       <Table.Cell>

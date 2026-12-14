@@ -480,7 +480,9 @@ func sqlDays(days []time.Time) string {
 //     position in;
 //   - the position is THE RUNNING SUM: Σ change over every row of the key up to the window's end — close(D) by its
 //     definition (the-carry-materialises-the-day-boundary-position), summed over the key's positions at once;
-//   - a row with no id recorded is left out: the contract cannot send 0 back as a key (IDList's ids are > 0).
+//   - a row with no id recorded is left out — no key and no fill: an asked 0 matches nothing (`<> 0` below). Only a
+//     metric whose doc names key 0 as its own row serves one (the-headline-is-the-sum-of-its-rows, owner 2026-11-30 —
+//     every other metric keeps its answers as before).
 //
 // ONE PASS, one hash aggregate: the movement is the same sums FILTERed to the window, so nothing is materialised or
 // sorted per position (audits/services/settlement_service/performances/MetricData.md, finding 2).

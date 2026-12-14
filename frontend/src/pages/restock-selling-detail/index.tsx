@@ -1,18 +1,17 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Badge, Box, Button, Grid, Heading, Icon, Stack, Text, useBreakpointValue } from "@chakra-ui/react";
+import { Badge, Box, Button, Grid, Heading, Icon, Stack, Text } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeamDetail } from "../../features/teams/queries";
-import { useRestockRequest } from "../../features/restock/queries";
-import { shortfall } from "../../features/restock/summary";
+import { useRestockDoorPhotos, useRestockRequest } from "../../features/restock/queries";
+import { courierCharge, shortfall } from "../../features/restock/summary";
 import { RestockTimeline } from "../../features/restock/RestockTimeline";
 import { SellingRestockActions } from "../../features/restock/SellingRestockActions";
-import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
@@ -20,18 +19,37 @@ import { Section } from "../../components/chrome/DetailSection";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { CourierChargeFacts, DeliveryFacts, PaymentFacts } from "../../features/restock/RestockFacts";
 import { RestockNotes } from "../../features/restock/RestockNotes";
 import { RestockTitleRow } from "../../features/restock/RestockTitleRow";
+import { restockLabel } from "../../features/restock/restockLabel";
+import { RestockTagsBox } from "../../features/restock/RestockTagsBox";
+import { tagsOfRequest } from "../../features/restock/restockTags";
+import { useRestockTags } from "../../features/restock/tagQueries";
 import { type RestockSectionKey, restockSection, restockSectionDomId } from "../../features/restock/sections";
+import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ProductsPanel } from "./components/ProductsPanel";
+// Backlog #101 — a problem or lost restock's Resolusi (the-restock-resolutions-prototype-is-accepted).
+import { ResolutionSection } from "../../features/restockResolution/ResolutionSection";
+import { settlementOf, takesResolutions } from "../../features/restockResolution/resolutions";
 import { RESTOCK_SELLING_DETAIL_PENDING } from "./pending";
 
 // The page's sections in its own order (owner: *"kurasa selling juga sama, infonya di atas ongkir berarti"*,
 // the-restock-page-leads-with-the-box): the box, then the info about it — Kiriman over the money.
-const SELLING_ORDER: RestockSectionKey[] = ["products", "delivery", "payment", "courier", "note", "timeline"];
+// "tags" (#87) — under the money on the right, before the note below.
+// "resolutions" (#101) — under the products, whose problem it settles; on a problem or lost restock only.
+const SELLING_ORDER: RestockSectionKey[] = ["products", "resolutions", "delivery", "payment", "courier", "tags", "note", "timeline"];
+
+// THE PRODUCTS CARD AT ITS NARROWEST — the warehouse page's rule (owner: *"A"*, the-delivery-card-stacks-when-the-page-is-
+// narrow) applied to its twin, which had the same fault: the lines table's min-content, 779px on 503 counted in (the
+// store under the supplier, the price, the line total, the broken and missing columns), plus the card's padding and border
+// (50) → 830. Where the page area holds less than this + the gap + the side column's 20rem, Kiriman and the money go below
+// the products. A column added to ProductsPanel widens it: measure again in the live story (`table.style.width =
+// "min-content"` on `restock-detail-items`) and pin it in stories/Layout.stories.tsx.
+const PRODUCTS_FLOOR_PX = 830;
 
 function parseRequestId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -79,19 +97,39 @@ export function RestockSellingDetailPage() {
 
   // A malformed id never reaches the server (the query is disabled for it), so its message comes from here.
   const error = id === 0n ? t("restock.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE RESTOCK (the-browser-tab-names-the-page-and-its-record) — by what its title leads with, the order
+  // id (restockLabel), once loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: request && !query.isError ? restockLabel(request) : undefined });
 
   const warehouseId = request?.warehouseId ?? 0n;
 
   // TeamDetail is unscoped, so the destination warehouse's NAME is readable here. "Warehouse #3" is not a place.
   const warehouse = useTeamDetail({ teamId: warehouseId, enabled: warehouseId > 0n });
 
+  // THE DOOR'S PHOTOS — the broken units' and the courier's slip, as the warehouse kept them at Terima
+  // (the-detail-pages-show-the-broken-photo, the-detail-pages-show-the-slip-and-the-broken-rack). One read, only when
+  // the restock kept one.
+  const doorPhotos = useRestockDoorPhotos({ teamId, request });
+
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────
-  // The courier's charge is a section only once accepted — the warehouse enters it at the door.
+  // The courier's charge is a section once there is one on the restock — Terima's, final, once accepted; before that, the
+  // one the warehouse noted at Tandai Tiba, said as noted (the-courier-charge-is-noted-at-tiba-and-final-at-terima). An
+  // uncounted box with none noted has no section: Terima may still enter one.
   const accepted = request?.status === RestockRequestStatus.ACCEPTED;
-  const keys = SELLING_ORDER.filter((key) => key !== "courier" || accepted);
-  // The money column only where there is room beside the nav — Chakra's `xl`, as the product page. `ssr: false` reads the
-  // screen on the first render, so a wide screen never paints the one column first and then jumps.
-  const wide = useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false;
+  const chargeNoted = request !== null && !accepted && courierCharge(request) > 0;
+  // THE TAGS (backlog #87) — read and changed through the live RPCs (tagQueries.ts).
+  const tagsApi = useRestockTags();
+  // #101: the Resolusi section on a problem (Diterima with problem counts) or lost restock — settled ones included, which
+  // keep taking rows (🔄 A); the settled mark from the restock's own read.
+  const resolves = request !== null && takesResolutions(request);
+  const settled = request !== null && settlementOf(request) !== undefined;
+  const keys = SELLING_ORDER.filter(
+    (key) => (key !== "courier" || accepted || chargeNoted) && (key !== "resolutions" || resolves),
+  );
+  // The info and money column only where the PAGE AREA holds it beside the products (the-delivery-card-stacks-when-the-
+  // page-is-narrow) — measured on the main column before the first paint, never the viewport's `xl`, which ignores the
+  // sidebar: at 1440 and 1600 with the sidebar open the products table scrolled sideways beside it.
+  const [areaRef, wide] = useSideBySide<HTMLDivElement>(PRODUCTS_FLOOR_PX);
   const stick = useStickyTitle(request !== null, isMobile);
   // With the money beside the main column, scrolling lights only the main one — the side cards are short and sit high,
   // so they would win while the reader is halfway down the products; they light when clicked.
@@ -100,7 +138,7 @@ export function RestockSellingDetailPage() {
     stick.bar,
     keys,
     restockSectionDomId,
-    wide ? keys.filter((key) => key !== "delivery" && key !== "payment" && key !== "courier") : undefined,
+    wide ? keys.filter((key) => key !== "delivery" && key !== "payment" && key !== "courier" && key !== "tags") : undefined,
   );
   const navSections = keys.map((key) => {
     const entry = restockSection(key);
@@ -144,9 +182,6 @@ export function RestockSellingDetailPage() {
   const missing = shortfall(request);
   const warehouseName = warehouse.data?.name || t("restock.warehouseRef", { id: request.warehouseId.toString() });
 
-  // ⚠ The cancel dialog's warning promises a check nothing does yet — marked in the dialog.
-  const reviewMark = <NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="cancelReview" />;
-
   // ── THE TITLE ROW — back, the order id with the tracking number under it, the status, and the actions held to the right.
   // ONE builder, drawn twice: as the page's title, and as the sticky bar once that title has scrolled behind it. ─────────
   const titleRow = (stuck: boolean) => (
@@ -166,6 +201,12 @@ export function RestockSellingDetailPage() {
               {t("restock.detail.missingBadge", { count: Number(missing) })}
             </Badge>
           )}
+          {/* #101 — marked settled by the selling team. */}
+          {settled && (
+            <Badge colorPalette="success" flexShrink={0} data-testid={stuck ? undefined : "restock-detail-settled"}>
+              {t("restockResolution.settledBadge")}
+            </Badge>
+          )}
         </>
       }
       actions={
@@ -178,7 +219,6 @@ export function RestockSellingDetailPage() {
               request={request}
               teamId={teamId}
               variant="compact"
-              cancelReviewMark={reviewMark}
               idSuffix="-sticky"
             />
           </Box>
@@ -187,7 +227,6 @@ export function RestockSellingDetailPage() {
             request={request}
             teamId={teamId}
             variant={isMobile ? "compact" : "buttons"}
-            cancelReviewMark={reviewMark}
           />
         )
       }
@@ -220,45 +259,45 @@ export function RestockSellingDetailPage() {
   );
   const payment = section("payment", <PaymentFacts request={request} teamId={teamId} />, "restock-detail-payment");
   const courier =
-    accepted &&
+    (accepted || chargeNoted) &&
     section(
       "courier",
       <CourierChargeFacts
         request={request}
-        owed={t("restock.detail.courierChargeOwedBySelling", { warehouse: warehouseName })}
-        slipMark={<NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="courierPhoto" />}
+        owed={
+          accepted
+            ? t("restock.detail.courierChargeOwedBySelling", { warehouse: warehouseName })
+            : t("restock.detail.courierChargeNotedBySelling", { warehouse: warehouseName })
+        }
+        slipUrl={doorPhotos.slip}
       />,
       "restock-detail-courier-charge-card",
     );
   const products = section(
     "products",
-    <ProductsPanel
-      request={request}
-      teamId={teamId}
-      brokenPhotoMark={<NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="brokenPhoto" />}
-    />,
+    <ProductsPanel request={request} teamId={teamId} brokenPhotos={doorPhotos.broken} />,
     "restock-detail-products",
   );
-  // ONE NOTE PER WRITER (the-notes-are-one-per-writer) — the selling team's, real; the warehouse's, not stored yet.
-  const note = section(
-    "note",
-    <RestockNotes
-      request={request}
-      teamId={teamId}
-      sellingByMark={<NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="sellingNoteBy" />}
-      lateMark={<NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="lateNote" />}
-      warehouseMark={<NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="warehouseNote" />}
-    />,
-    "restock-detail-note-section",
+  // THE RESTOCK'S TAGS (#87): one set, the warehouse's screen reads the same (custom-tags-are-shared-system-tags-are-the-
+  // admins-and-the-apps). Under the money on the right where there is room, else before the note.
+  // #101 — the resolution rows, Catat Resolusi and Tandai Selesai.
+  const resolutions =
+    resolves && section("resolutions", <ResolutionSection request={request} teamId={teamId} />, "restock-detail-resolutions-section");
+  const tags = section(
+    "tags",
+    <RestockTagsBox requestId={request.id} tags={tagsOfRequest(request)} api={tagsApi} />,
+    "restock-detail-tags-section",
   );
+  // THE NOTES, ONE TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes, the last added on
+  // top; the selling team ADDS its own, badged Penjual by the server, and edits none.
+  const note = section("note", <RestockNotes request={request} teamId={teamId} />, "restock-detail-note-section");
   // The timeline draws no card of its own inside its section (never a card inside a card); it keeps `restock-detail-timeline`.
-  // THE SYSTEM'S VOICE (the-notes-are-one-per-writer) — every move, who and when. ⚠ An edit's row should say what
-  // changed; the server writes only that something did.
+  // THE SYSTEM'S VOICE (the-notes-are-one-per-writer) — every move, who and when, and under an edit what it changed
+  // (edits-are-in-the-same-trail): the purchase's too — this is the team that bought it.
   const timeline = section(
     "timeline",
-    <RestockTimeline request={request} bare />,
+    <RestockTimeline request={request} bare teamId={teamId} purchase />,
     "restock-detail-timeline-section",
-    <NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="trailChanges" />,
   );
 
   return (
@@ -269,7 +308,9 @@ export function RestockSellingDetailPage() {
       data-testid="restock-detail-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
-      {/* What is not real yet — always, now that the notes and the timeline carry marks of their own. */}
+      {/* What is not real yet — nothing now: its one entry, the check a cancel warned of, went when a cancel became just a
+          cancel (2026-12-09, a-restock-cancel-warns-it-will-be-checked's 🔄). An empty list draws no strip; the mount
+          stays so the next part built ahead of the system is one entry in ./pending.ts. */}
       <NotImplementedSummary list={RESTOCK_SELLING_DETAIL_PENDING} />
 
       {/* THE STICKY STRIP — the section chips on a phone (always), and the title bar under them, drawn over the page once
@@ -295,37 +336,35 @@ export function RestockSellingDetailPage() {
         )}
 
         {/* THE MONEY ON THE RIGHT, SMALL (owner: *"pembayaran terlalu kurang desainnya buat lebih kecil saja taruh kanan"*,
-            payment-is-a-receipt-on-the-right) — Pembayaran, and Ongkir COD under it once accepted, a 20rem column beside the
-            main one where the screen has room for it (`xl`, as the product page's side cards); in the one column below
-            that, in the nav's order. A JS branch, so no card exists twice. */}
-        {wide ? (
-          <Stack gap="section" minW="0" w="full">
-            {title}
-            <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start" minW="0">
-              <Stack gap="section" minW="0">
-                {products}
-                {note}
-                {timeline}
-              </Stack>
-              {/* The info on the right — Kiriman over the money (the-restock-page-leads-with-the-box). */}
+            payment-is-a-receipt-on-the-right) — Pembayaran, and Ongkir COD under it once there is one, a 20rem column beside the
+            main one where the page area has room for both (the-delivery-card-stacks-when-the-page-is-narrow); below the
+            products otherwise, in the nav's order. A JS branch, so no card exists twice. ⚠ ONE TREE FOR BOTH: the sidebar
+            opening or closing flips the layout, and only the info cards move — the products, the note being typed and the
+            trail keep their slots. This Stack is what is measured: its width is the room for both columns. */}
+        <Stack ref={areaRef} gap="section" minW="0" w="full">
+          {title}
+          <Grid templateColumns={wide ? `minmax(0, 1fr) ${SIDE_COLUMN}` : "minmax(0, 1fr)"} gap="section" alignItems="start" minW="0">
+            <Stack gap="section" minW="0">
+              {products}
+              {resolutions}
+              {!wide && delivery}
+              {!wide && payment}
+              {!wide && courier}
+              {!wide && tags}
+              {note}
+              {timeline}
+            </Stack>
+            {/* The info on the right — Kiriman over the money (the-restock-page-leads-with-the-box). */}
+            {wide && (
               <Stack gap="section" minW="0">
                 {delivery}
                 {payment}
                 {courier}
+                {tags}
               </Stack>
-            </Grid>
-          </Stack>
-        ) : (
-          <Stack gap="section" minW="0" w="full">
-            {title}
-            {products}
-            {delivery}
-            {payment}
-            {courier}
-            {note}
-            {timeline}
-          </Stack>
-        )}
+            )}
+          </Grid>
+        </Stack>
       </Grid>
     </Stack>
   );

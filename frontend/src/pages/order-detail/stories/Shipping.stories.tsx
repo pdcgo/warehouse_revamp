@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderLabelReason } from "../../../gen/warehouse/selling/v1/order_pb";
 import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 
@@ -12,7 +13,7 @@ import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/Shipping",
+  title: "Pages/Selling/Orders/Detail/Shipping",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 
@@ -118,8 +119,7 @@ export const AWarehouseLabelRefusalSaysWhy: Story = {
 
     // The toast animates in: wait for it to SHOW, not only to be in the document (a bare toBeVisible right after
     // findByText caught it mid-animation whenever the stories before it ran a little longer).
-    const refusal = await screen.findByText(`Order #${FULL.id} has no label attached yet — ask the seller to attach it`);
-    await waitFor(() => expect(refusal).toBeVisible());
+    await toastSays(`Order #${FULL.id} has no label attached yet — ask the seller to attach it`);
     await expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   },

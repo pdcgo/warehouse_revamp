@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { restockRequestService } from "../../../../.storybook/restockStub";
+import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
+import { holdUploads, refuseUploads } from "../../../../.storybook/uploadScenario";
 import { RestockProblemType, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { escapeFrom } from "../../../components/chrome/layerStory";
+import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import {
   A_01_1,
   A_01_2,
@@ -14,20 +19,21 @@ import {
   askCharge,
   count,
   countWhole,
+  expectAccept,
+  fillIn,
   lineOf,
   loaded,
   place,
   routedFrom,
-  typeInto,
 } from "./kit";
 
-// RESTOCK ACCEPT — Terima itself: the one line by it saying what it waits for, what it sends, what it says was not kept,
+// RESTOCK ACCEPT — Terima itself: the one line by it saying what it waits for, what it sends — with nothing left unkept —
 // and where every way out lands.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockAccept/Accept",
+  title: "Pages/Warehouse/Inventories/Restock/Accept/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 
@@ -62,7 +68,10 @@ export const TheReadyLineNamesWhatIsMissing: Story = {
     await expect(within(detail).getByTestId(`accept-ready-line-missing-detail-line-${RICE.productId}`)).toHaveTextContent(
       "received · Beras Pandan Wangi 5kg",
     );
-    await userEvent.keyboard("{Escape}");
+    // The popover hears the Esc once its layer has armed; an Esc before that leaves it open, and countWhole's rack
+    // pick next was not taken (#408).
+    await escapeFrom(detail);
+    await waitFor(() => expect(detail).not.toBeVisible());
 
     await countWhole(canvasElement, COFFEE.productId, A_01_1);
     await expect(canvas.getByTestId(`accept-ready-line-missing-line-${RICE.productId}`)).toBeVisible();
@@ -113,6 +122,13 @@ export const TheConfirmSaysTheCount: Story = {
     await count(canvasElement, RICE.productId, "4");
     await place(canvasElement, RICE.productId, 0, A_01_2);
 
+    // The summary on top moves with the count (terima-leads-with-the-box-stats): 16 of 17 in the box, all good, 1 short.
+    await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("16 pcs");
+    await expect(canvas.getByTestId("accept-stat-received")).toHaveTextContent("of 17 ordered");
+    await expect(canvas.getByTestId("accept-stat-good-value")).toHaveTextContent("16 pcs");
+    await expect(canvas.getByTestId("accept-stat-broken-value")).toHaveTextContent("0 pcs");
+    await expect(canvas.getByTestId("accept-stat-missing-value")).toHaveTextContent("1 pc");
+
     await userEvent.click(acceptControl(canvasElement));
     const summary = await screen.findByTestId("accept-confirm-summary");
     await waitFor(() => expect(summary).toBeVisible());
@@ -123,7 +139,8 @@ export const TheConfirmSaysTheCount: Story = {
     await expect(within(summary).getByTestId("accept-confirm-missing")).toHaveAttribute("data-tone", "warning");
     await expect(within(summary).getByTestId("accept-confirm-charge")).toHaveTextContent("No COD charge paid by the warehouse.");
 
-    await userEvent.keyboard("{Escape}");
+    // The confirm dialog hears the Esc once its layer has armed; an Esc before that leaves it open (#408).
+    await escapeFrom(summary);
     await waitFor(() => expect(screen.queryByTestId("accept-confirm-summary")).toBeNull());
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
   },
@@ -139,8 +156,10 @@ export const AcceptingCountsTheBoxIn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
+    // The counts are typed; the note and the charge are filled in one go (kit's fillIn: every key draws the page, #414).
     await count(canvasElement, COFFEE.productId, "12", "1");
-    await typeInto(canvas.getByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
+    // The broken units' note opens in the render that sees the broken count (#429).
+    await fillIn(await canvas.findByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
     await place(canvasElement, COFFEE.productId, 0, A_01_1);
 
     await count(canvasElement, RICE.productId, "4");
@@ -150,8 +169,8 @@ export const AcceptingCountsTheBoxIn: Story = {
     await expect(canvas.getByTestId("accept-restock-count-pcs")).toHaveTextContent("16 of 17 pcs");
 
     await askCharge(canvasElement);
-    await typeInto(canvas.getByTestId("accept-courier-charge"), "5000");
-    await typeInto(canvas.getByTestId("accept-courier-note"), "Biaya COD");
+    await fillIn(canvas.getByTestId("accept-courier-charge"), "5000");
+    await fillIn(canvas.getByTestId("accept-courier-note"), "Biaya COD");
 
     await confirmAccept(canvasElement);
     await expect(await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 })).toBeInTheDocument();
@@ -161,6 +180,7 @@ export const AcceptingCountsTheBoxIn: Story = {
     ).request!;
     await expect(stored.status).toBe(RestockRequestStatus.ACCEPTED);
     await expect(stored.warehouseAdditionalCost).toBe(5000);
+    await expect(stored.warehouseAdditionalCostNote).toBe("Biaya COD");
 
     const coffee = stored.items!.find((l) => l.productId === COFFEE.productId)!;
     await expect(coffee.receivedCount).toBe(12n);
@@ -172,29 +192,133 @@ export const AcceptingCountsTheBoxIn: Story = {
   },
 };
 
-// …and Terima says, after it lands, everything given that was not kept — in one toast, never a silent loss.
-export const AcceptingSaysWhatWasNotKept: Story = {
-  name: "Says what was not kept",
+// THE DOOR'S PHOTOS ARE KEPT (a-broken-product-carries-a-photo, the-courier-slip-has-an-optional-photo): Terima sends the
+// slip's document with the charge and the broken units' on their line — the uploads made as they were picked — and the
+// rice line, with nothing broken, sends none. Nothing is left to say was not kept, so no warning follows.
+export const AcceptingKeepsTheDoorsPhotos: Story = {
+  name: "Keeps the door's photos",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const pid = COFFEE.productId;
 
     await askCharge(canvasElement);
-    await typeInto(canvas.getByTestId("accept-courier-charge"), "5000");
-    await typeInto(canvas.getByTestId("accept-courier-note"), "Biaya COD");
-    await userEvent.upload(within(canvas.getByTestId("accept-courier-photo")).getByTestId("accept-courier-photo-input"), PHOTO());
+    await fillIn(canvas.getByTestId("accept-courier-charge"), "5000");
+    await fillIn(canvas.getByTestId("accept-courier-note"), "Biaya COD");
+    const slip = within(canvas.getByTestId("accept-courier-photo"));
+    await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
+    await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
     await count(canvasElement, pid, "12", "1");
     const line = await lineOf(canvasElement, pid);
     await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
-    await line.findByTestId(`accept-broken-photo-${pid}-shown`);
+    await waitFor(() => expect(line.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
     await place(canvasElement, pid, 0, A_01_1);
     await countWhole(canvasElement, RICE.productId, A_01_2);
 
     await confirmAccept(canvasElement);
     await expect(await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 })).toBeInTheDocument();
-    await expect(
-      await screen.findByText("Not kept: the courier's slip photo, the broken products' photo."),
-    ).toBeInTheDocument();
+
+    // What was SENT — the stub's uploaded documents, each where it belongs.
+    await expect(restockAcceptScenario.photos).toHaveLength(1);
+    const sent = restockAcceptScenario.photos[0]!;
+    await expect(sent.slip).toMatch(/^stub-upload-/);
+    await expect(sent.broken[COFFEE.id.toString()]).toMatch(/^stub-upload-/);
+    await expect(sent.broken[COFFEE.id.toString()]).not.toBe(sent.slip);
+    await expect(sent.broken[RICE.id.toString()]).toBe("");
+
+    // …and kept on the restock: the slip beside the charge, the photo on the coffee's broken row.
+    const stored = (
+      await restockRequestService.restockRequestDetail!({ teamId: 11n, requestId: 502n } as never, {} as never)
+    ).request!;
+    await expect(stored.warehouseAdditionalCostFile).toBe(sent.slip);
+    const coffee = stored.items!.find((l) => l.productId === COFFEE.productId)!;
+    await expect(coffee.problems!.find((p) => p.type === RestockProblemType.BROKEN)?.photoFile).toBe(
+      sent.broken[COFFEE.id.toString()],
+    );
+    await expect(screen.queryByText(/^Not kept:/)).toBeNull();
+  },
+};
+
+// …and only what goes with what it belongs to: a slip picked under *Ada*, then the charge taken back to *Tidak ada*, is not
+// sent — there is no charge for it to go with. Nothing else is left unkept: the broken units' rack, the last thing Terima
+// said it did not keep, is gone (a-restocks-broken-units-are-just-broken-for-now) — so no warning follows, broken units
+// and all.
+export const AcceptingSaysWhatWasNotKept: Story = {
+  name: "Nothing left unkept",
+  // The toaster is module-level: a story reading the toasts clears the last story's first.
+  beforeEach: () => {
+    toaster.remove();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const pid = COFFEE.productId;
+
+    await askCharge(canvasElement);
+    const slip = within(canvas.getByTestId("accept-courier-photo"));
+    await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
+    await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
+    await userEvent.click(canvas.getByTestId("accept-courier-asked-none"));
+    await count(canvasElement, pid, "12", "1");
+    await place(canvasElement, pid, 0, A_01_1);
+    await countWhole(canvasElement, RICE.productId, A_01_2);
+
+    await confirmAccept(canvasElement);
+    await expect(await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 })).toBeInTheDocument();
+    await expect(restockAcceptScenario.photos[0]?.slip).toBe("");
+    // Accepted — and that is all Terima says.
+    await toastSays("Delivery accepted");
+    await expect(screen.queryByText(/^Not kept:/)).toBeNull();
+  },
+};
+
+// A PHOTO STILL ON ITS WAY HOLDS TERIMA (a-save-button-says-what-it-waits-for): the box is counted, but the broken units'
+// photo has not finished uploading — the line by Terima names it, and Terima waits; the moment it lands, Terima is free.
+export const TerimaWaitsForAPhotoOnItsWay: Story = {
+  name: "Waits for a photo on its way",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const pid = COFFEE.productId;
+
+    await count(canvasElement, pid, "12", "1");
+    await place(canvasElement, pid, 0, A_01_1);
+    await countWhole(canvasElement, RICE.productId, A_01_2);
+    await expectAccept(canvasElement, true);
+
+    const release = holdUploads();
+    const line = await lineOf(canvasElement, pid);
+    await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
+    await waitFor(() =>
+      expect(line.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "uploading"),
+    );
+    await expect(canvas.getByTestId(`accept-ready-line-missing-photo-line-${pid}`)).toHaveTextContent(
+      "photo still uploading · Kopi Arabika 250g",
+    );
+    await expectAccept(canvasElement, false);
+
+    release();
+    await waitFor(() => expect(line.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
+    await waitFor(() => expect(canvas.queryByTestId(`accept-ready-line-missing-photo-line-${pid}`)).toBeNull());
+    await expectAccept(canvasElement, true);
+  },
+};
+
+// A PHOTO THAT CANNOT BE UPLOADED IS SAID, NEVER KEPT SILENTLY: the refusal is a toast in the photo's own words, the
+// picker reads as it did before, and Terima waits for nothing — the photo is optional (a-broken-product-carries-a-photo).
+export const ARefusedPhotoIsSaid: Story = {
+  name: "A refused photo",
+  play: async ({ canvasElement }) => {
+    const pid = COFFEE.productId;
+
+    await count(canvasElement, pid, "12", "1");
+    await place(canvasElement, pid, 0, A_01_1);
+    await countWhole(canvasElement, RICE.productId, A_01_2);
+
+    refuseUploads();
+    const line = await lineOf(canvasElement, pid);
+    await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
+    await toastSays("The photo could not be uploaded");
+    await waitFor(() => expect(line.queryByTestId(`accept-broken-photo-${pid}-shown`)).toBeNull());
+    await expect(line.getByTestId(`accept-broken-photo-${pid}-pick`)).toHaveTextContent("Add Photo");
+    await expectAccept(canvasElement, true);
   },
 };
 

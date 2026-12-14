@@ -55,7 +55,7 @@ export function GroupTable({
           {t("settlementShopEntries.fromReportHint")}
         </Text>
       )}
-      <Table.Root size="sm" interactive={opensEntries || undefined} data-testid="report-groups-table">
+      <Table.Root size="sm" data-testid="report-groups-table">
         <Table.Header>
           <Table.Row>
             <Table.ColumnHeader>

@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	eventsv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 )
 
 // PushHandler consumes one DECODED event. Returning nil ACKs it, returning an error NACKs it and
@@ -125,6 +126,10 @@ func NewMuxPushHandler(handler PushHandler) http.HandlerFunc {
 		}
 
 		span.SetAttributes(attribute.String("event.id", event.GetEventId()))
+
+		// Who caused the event, on the listener's span — the identity the message carries, as the RPC that published it
+		// carried the caller's (a-trace-runs-from-the-click-to-the-listener).
+		span.SetAttributes(san_tracing.IdentityAttributes(event.GetIdentity())...)
 
 		err = handler(ctx, event)
 		if err != nil {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,7 +19,8 @@ import {
 import { ArrowLeft, ArrowUpRight, PackageCheck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import type { ProductPlace } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import type { RestockRequest, RestockRequestItem } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
@@ -30,26 +31,28 @@ import { ReadyLine } from "../../components/feedback/ReadyLine";
 import type { ReadyLineItem } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
 import { cameFrom } from "../../lib/cameFrom";
+import { dateInputToUnix, todayWibDateInput } from "../../lib/datetime";
 import { useElementSize, useElementWidth } from "../../lib/useElementWidth";
 import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
 import { useTeamDetail } from "../../features/teams/queries";
 import { useProductsByIds } from "../../features/products/queries";
 import { useProductPlaces } from "../../features/inventory/queries";
 import { toRupiah, unitHpp } from "../../features/restock/counting";
-import { useAcceptRestockRequest, useRestockRequest } from "../../features/restock/queries";
+import { useAcceptRestockRequest, useRestockDoorPhotos, useRestockRequest } from "../../features/restock/queries";
 import { RESTOCK_STATUS_TABS } from "../../features/restock/statusTabs";
+import { restockLabel } from "../../features/restock/restockLabel";
 import { useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
-import { AcceptSummary } from "./components/AcceptSummary";
-import { ChargeSection } from "./components/ChargeSection";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { ConfirmSummary } from "./components/ConfirmSummary";
-import { LineCard, lineLayout } from "./components/LineCard";
-import { PcsMark } from "./components/PcsMark";
+// The line cards, the stat cards, the summary and the charge — each memoised (#421, components/memoCards.ts).
+import { AcceptSummary, BoxStatCards, ChargeSection, LineCard } from "./components/memoCards";
+import { lineLayout } from "../../features/inventory/countedLineLayout";
+import { PcsMark } from "../../components/badges/PcsMark";
 import type { LineDraft, LineState } from "./draft";
 import { emptyLine, lineState, receivedLine } from "./draft";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { RESTOCK_ACCEPT_PENDING } from "./pending";
+import { keptDoorPhoto, keptPhoto, photoUploading } from "../../features/restock/doorPhoto";
+import type { DoorPhoto } from "../../features/restock/doorPhoto";
 
 function parseRequestId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -66,12 +69,42 @@ function acceptable(request: RestockRequest): boolean {
   return request.status === RestockRequestStatus.ONGOING || request.status === RestockRequestStatus.ARRIVED;
 }
 
-// What still holds a line up — the FIRST of it, in the card's order: the count, the broken units' rack, the put-away.
+// A LINE NOBODY HAS TYPED INTO — ONE draft for every such line (#421), so an untouched line hands its memoised card the
+// same draft on every key and the card is skipped (components/memoCards.ts). Never changed in place: every update
+// makes a new draft (the page's `update`, PlacementPanel's), and lineState builds its rows anew.
+const UNTOUCHED: LineDraft = emptyLine();
+
+/** A line with no put-away suggestion — one array, so its card's `recommendations` stay the same from key to key. */
+const NO_PLACES: ProductPlace[] = [];
+
+interface WorkedLine {
+  item: RestockRequestItem;
+  draft: LineDraft;
+  landed: number;
+  st: LineState;
+}
+
+// THE LINE'S WORKED-OUT STATE, MADE AGAIN ONLY WHEN ITS ITEM, ITS DRAFT OR ITS LANDED PRICE CHANGED (#421) — so a key
+// in one line leaves every other line's `st` the very object it was, and their memoised cards are skipped. A cache of
+// a pure function (lineState) by the line: whatever a render left in it is right for any later render with the same
+// three.
+function workedOut(cache: Map<string, WorkedLine>, item: RestockRequestItem, draft: LineDraft, landed: number): LineState {
+  const id = item.id.toString();
+  const hit = cache.get(id);
+  if (hit && hit.item === item && hit.draft === draft && hit.landed === landed) return hit.st;
+
+  const st = lineState(item, draft, landed);
+  cache.set(id, { item, draft, landed, st });
+
+  return st;
+}
+
+// What still holds a line up — the FIRST of it, in the card's order: the count, then the put-away. The broken units hold
+// nothing up of their own — no rack (a-restocks-broken-units-are-just-broken-for-now).
 // The line itself says the detail (its badge, its error); the ready line only names what to go and finish.
 function lineBlocker(st: LineState): string {
   if (!st.counted) return "restock.accept.missing.received";
   if (st.over > 0n || st.brokenOver) return "restock.accept.missing.count";
-  if (st.brokenNeedsPlace) return "restock.accept.missing.brokenRack";
   return "restock.accept.missing.placement";
 }
 
@@ -85,10 +118,15 @@ function lineBlocker(st: LineState): string {
 //   more than ordered                → refused: the selling team edits the line first (accept-refuses-more-than-the-line-says)
 //   the courier's charge             → its own debt, outside the total, inside the unit price
 //                                       (the-couriers-charge-stays-out-of-total)
-//   a photo of the broken units      → optional, one per line — ⚠ picked, NOT KEPT yet (a-broken-product-carries-a-photo)
-//   where the broken units go        → thrown away, or onto a rack that is then required — ⚠ the rack is NOT KEPT yet
-//                                       (a-broken-product-may-go-on-a-rack)
-//   a photo of the courier's slip    → optional — ⚠ NOT KEPT yet (the-courier-slip-has-an-optional-photo)
+//   a photo of the broken units      → optional, one per line, kept on its broken row (a-broken-product-carries-a-photo)
+//   the broken units                 → recorded as broken only — their count, note and photo; no rack, no placement
+//                                       (a-restocks-broken-units-are-just-broken-for-now)
+//   a photo of the courier's slip    → optional, kept with the charge (the-courier-slip-has-an-optional-photo)
+//   the charge noted at Tandai Tiba  → the page opens with it — amount, note and slip — still open to change; what
+//                                       Terima sends is FINAL and replaces it (the-courier-charge-is-noted-at-tiba-and-
+//                                       final-at-terima)
+//   both photos are uploaded under this warehouse the moment they are picked (PhotoPick); Terima waits only while one is
+//   still on its way, and sends their documents with the count.
 export function RestockAcceptPage() {
   const { current } = useTeam();
   const { requestId: rawId } = useParams();
@@ -107,7 +145,9 @@ export function RestockAcceptPage() {
   // THE READY LINE TAKES YOU TO WHAT IT NAMES (owner: *"usulan 1 oke"*, the-ready-line-jumps-to-what-it-names) — a line,
   // or the courier's charge; it scrolls there, clear of the header, and the card blinks (a-nav-jump-blinks-where-it-lands).
   function jumpToMissing(id: string) {
-    const target = id.startsWith("line-") ? id : "charge";
+    // A photo still uploading is named by where it sits: its line's (`photo-line-…`), or the charge's.
+    const named = id.replace(/^photo-/, "");
+    const target = named.startsWith("line-") ? named : "charge";
     const el = pageRef.current?.querySelector<HTMLElement>(`[data-jump="${target}"]`);
     if (el) jumpTo(el);
   }
@@ -127,8 +167,8 @@ export function RestockAcceptPage() {
   const [chargeAsked, setChargeAsked] = useState(false);
   const [charge, setCharge] = useState("");
   const [chargeNote, setChargeNote] = useState("");
-  // The courier's slip, optional (the-courier-slip-has-an-optional-photo) — picked, not kept.
-  const [chargePhoto, setChargePhoto] = useState<File | null>(null);
+  // The courier's slip, optional (the-courier-slip-has-an-optional-photo) — uploaded as it is picked, kept with the charge.
+  const [chargePhoto, setChargePhoto] = useState<DoorPhoto | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -141,9 +181,9 @@ export function RestockAcceptPage() {
   const request = query.data ?? null;
 
   // TERIMA STARTS FROM THE CHARGE NOTED AT TIBA (owner: *"tiba dan diterima bisa mengubah ongkir, kalau sudah diset di
-  // tiba, diterima tidak perlu set lagi"*, terima-starts-from-the-charge-noted-at-tiba) — the restock's own charge and
-  // note, read ONCE per restock so a refetch never overwrites what is being typed; still open to change here.
-  // ⚠ Tandai Tiba keeps no charge yet, so this is empty today — the `codFromArrival` mark says so.
+  // tiba, diterima tidak perlu set lagi"*, terima-starts-from-the-charge-noted-at-tiba) — the restock's own charge, note
+  // and slip, as Tandai Tiba kept them (the-courier-charge-is-noted-at-tiba-and-final-at-terima), read ONCE per restock so
+  // a refetch never overwrites what is being typed; still open to change here, and what Terima sends replaces them.
   const seededCharge = useRef("");
   useEffect(() => {
     if (!request || seededCharge.current === request.id.toString()) return;
@@ -153,28 +193,68 @@ export function RestockAcceptPage() {
       setChargeAsked(true);
       setCharge(String(request.warehouseAdditionalCost));
       setChargeNote(request.warehouseAdditionalCostNote);
+      // …with its slip, already kept: sent again as it is unless replaced or removed.
+      if (request.warehouseAdditionalCostFile !== "") setChargePhoto(keptDoorPhoto(request.warehouseAdditionalCostFile));
     }
   }, [request]);
+  // The kept slip is drawn from its signed link — the restock's door photos, read only when it keeps one.
+  const doorPhotos = useRestockDoorPhotos({ teamId, request });
+  // Made again only when the slip or its link changes — the memoised charge section takes it (#421).
+  const shownChargePhoto = useMemo(
+    () =>
+      chargePhoto && chargePhoto.file === null ? { ...chargePhoto, link: chargePhoto.link || doorPhotos.slip } : chargePhoto,
+    [chargePhoto, doorPhotos.slip],
+  );
   const items = request?.items ?? [];
   const loading = query.isPending && teamId !== undefined && requestId !== 0n;
   const loadError = query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE RESTOCK (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then the restock
+  // as the warehouse's detail page names it (restockLabel: the tracking number, no order id), once loaded and this
+  // warehouse's; the heading alone while it loads, fails or is not found.
+  usePageTitle({
+    heading: t("restock.accept.title"),
+    record: request && !query.isError && request.warehouseId === teamId ? restockLabel(request, false) : undefined,
+  });
 
   const productIds = items.map((i) => i.productId);
-  // Where these products already sit, so a put-away joins the existing pile (#156). Help, never a gate.
-  const places = useProductPlaces({ warehouseId: teamId, productIds }).data ?? [];
+  // Where these products already sit, so a put-away joins the existing pile (#156). Help, never a gate. Real placements
+  // only — a pile with no placement is not somewhere to put things. Grouped once per answer, so each line's
+  // suggestions are the same array from key to key (#421).
+  const placesData = useProductPlaces({ warehouseId: teamId, productIds }).data;
+  const placesByProduct = useMemo(() => {
+    const out = new Map<string, ProductPlace[]>();
+    for (const p of placesData ?? []) {
+      if (p.rackId === 0n) continue;
+      const key = p.productId.toString();
+      out.set(key, [...(out.get(key) ?? []), p]);
+    }
+
+    return out;
+  }, [placesData]);
   // The cover pictures, in one batch — someone matching a box recognises the picture before the SKU.
   const products = useProductsByIds({ teamId, productIds }).data;
 
-  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? emptyLine();
-  const updater = (itemId: bigint) => (fn: (d: LineDraft) => LineDraft) =>
-    setDrafts((prev) => ({ ...prev, [itemId.toString()]: fn(prev[itemId.toString()] ?? emptyLine()) }));
+  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? UNTOUCHED;
+  // ONE `update` PER LINE, MADE ONCE (#421) — it only names its line and hands the change to `setDrafts`, which never
+  // changes, so the same function serves every render and a memoised card is never handed a new one.
+  const updaters = useRef(new Map<string, (fn: (d: LineDraft) => LineDraft) => void>());
+  const updater = (itemId: bigint) => {
+    const id = itemId.toString();
+    let update = updaters.current.get(id);
+    if (!update) {
+      update = (fn) => setDrafts((prev) => ({ ...prev, [id]: fn(prev[id] ?? emptyLine()) }));
+      updaters.current.set(id, update);
+    }
+
+    return update;
+  };
+  const worked = useRef(new Map<string, WorkedLine>());
 
   // On Tidak ada, there is no charge, whatever was typed before.
   const courierCharge = chargeAsked ? toRupiah(charge) : 0;
-  // On Ada, the amount and the note are both required (the-courier-is-paid-once-per-restock); the note's error shows once
-  // there is an amount, so a fresh Ada is not all red.
+  // On Ada, the amount is required (the-courier-is-paid-once-per-restock); what it was for is optional
+  // (the-couriers-charge-note-is-optional), so Terima never waits for it.
   const chargeAmountMissing = chargeAsked && courierCharge <= 0;
-  const chargeNoteMissing = chargeAsked && courierCharge > 0 && chargeNote.trim() === "";
   // Who owes the charge back — named in the charge's text (the-cod-paid-is-said-in-its-own-section).
   const requester = useTeamDetail({ teamId: request?.requestingTeamId ?? 0n, enabled: (request?.requestingTeamId ?? 0n) > 0n });
   const sellingTeam =
@@ -191,7 +271,7 @@ export function RestockAcceptPage() {
   const lines = items.map((item) => {
     const draft = draftOf(item.id);
     const landed = landedOf(item);
-    return { item, draft, landed, st: lineState(item, draft, landed) };
+    return { item, draft, landed, st: workedOut(worked.current, item, draft, landed) };
   });
 
   // WHAT TERIMA WAITS FOR, in the page's order — each unfinished line by its product, then the charge in the info
@@ -201,7 +281,13 @@ export function RestockAcceptPage() {
       .filter((l) => !l.st.ready)
       .map((l) => ({ id: `line-${l.item.productId}`, label: t(lineBlocker(l.st), { name: l.item.name }) })),
     chargeAmountMissing && { id: "chargeAmount", label: t("restock.accept.missing.chargeAmount") },
-    chargeNoteMissing && { id: "chargeNote", label: t("restock.accept.missing.chargeNote") },
+    // A PHOTO STILL ON ITS WAY — Terima would send the count without it. Only a photo that will be sent: the broken
+    // units' on a line with broken units, the slip with a charge.
+    ...lines
+      .filter((l) => l.st.broken > 0n && photoUploading(l.draft.brokenPhoto))
+      .map((l) => ({ id: `photo-line-${l.item.productId}`, label: t("restock.accept.missing.photo", { name: l.item.name }) })),
+    courierCharge > 0 &&
+      photoUploading(chargePhoto) && { id: "photo-charge", label: t("restock.accept.missing.slipPhoto") },
   ].filter((m): m is ReadyLineItem => Boolean(m));
   const ready = lines.length > 0 && missing.length === 0;
   const busy = accept.isPending;
@@ -226,20 +312,11 @@ export function RestockAcceptPage() {
         lines: lines.map((l) => receivedLine(l.item, l.draft, l.st)),
         warehouseAdditionalCost: courierCharge,
         warehouseAdditionalCostNote: courierCharge > 0 ? chargeNote.trim() : "",
+        // The slip goes with the charge, or not at all (the-courier-slip-has-an-optional-photo).
+        warehouseAdditionalCostFile: courierCharge > 0 ? keptPhoto(chargePhoto) : "",
       });
 
       toaster.create({ type: "success", title: t("restock.accept.toast.accepted") });
-      // WHAT WAS GIVEN AND NOT KEPT — the slip's photo, a broken photo, a rack for broken units — said in one toast, not
-      // swallowed (restock-accept/pending.ts).
-      const broken = lines.filter((l) => l.st.broken > 0n);
-      const notKept = [
-        chargeAsked && chargePhoto && t("restock.accept.notKept.courierPhoto"),
-        broken.some((l) => l.draft.brokenPhoto) && t("restock.accept.notKept.brokenPhoto"),
-        broken.some((l) => l.draft.brokenTo === "rack") && t("restock.accept.notKept.brokenRack"),
-      ].filter(Boolean);
-      if (notKept.length > 0) {
-        toaster.create({ type: "warning", title: t("restock.accept.toast.notKept", { parts: notKept.join(", ") }) });
-      }
       navigate(openedFrom ?? `/inventories/restock/${request.id}`);
     } catch (err) {
       setSubmitError(rpcError(err));
@@ -350,7 +427,10 @@ export function RestockAcceptPage() {
     </Stack>
   );
 
-  // EVERY LINE OF THE BOX — measured, so each card arranges its three parts by this column's width.
+  // EVERY LINE OF THE BOX — measured, so each card arranges its three parts by this column's width. `today` (Jakarta's)
+  // is read on every render: equal all day, so it re-renders no card — until the first render after midnight, when each
+  // card's expiry reads the new day (components/memoFields.ts).
+  const today = todayWibDateInput();
   const linesColumn = (
     <Stack ref={linesRef} gap="section" minW="0" data-testid="accept-lines">
       {lines.map(({ item, draft, st }) => {
@@ -365,12 +445,10 @@ export function RestockAcceptPage() {
             warehouseId={teamId ?? 0n}
             imageUrl={product?.defaultImageUrl}
             thumbnailUrl={product?.defaultImageThumbnailUrl}
-            // Real placements only — a pile with no placement is not somewhere to put things.
-            recommendations={places.filter((p) => p.productId === item.productId && p.rackId !== 0n)}
-            brokenPhotoMark={<NotImplemented list={RESTOCK_ACCEPT_PENDING} id="brokenPhoto" />}
-            brokenRackMark={<NotImplemented list={RESTOCK_ACCEPT_PENDING} id="brokenRack" />}
+            recommendations={placesByProduct.get(item.productId.toString()) ?? NO_PLACES}
             layout={layout}
             update={updater(item.id)}
+            today={today}
           />
         );
       })}
@@ -383,7 +461,7 @@ export function RestockAcceptPage() {
   // in the lines.
   const infoColumn = (
     <Stack gap="section" minW="0" data-testid="accept-info">
-      <AcceptSummary request={request} narrow={wide} />
+      <AcceptSummary request={request} teamId={teamId} narrow={wide} />
       <Card.Root data-jump="charge" scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)" css={FLASH_ON_LANDING}>
         <Card.Body>
           <ChargeSection
@@ -392,14 +470,12 @@ export function RestockAcceptPage() {
             amount={charge}
             charge={courierCharge}
             note={chargeNote}
-            noteMissing={chargeNoteMissing}
             onAmount={setCharge}
             onNote={setChargeNote}
-            photo={chargePhoto}
+            photo={shownChargePhoto}
             onPhoto={setChargePhoto}
+            photoUploadTo={teamId ?? 0n}
             team={sellingTeam}
-            mark={<NotImplemented list={RESTOCK_ACCEPT_PENDING} id="codFromArrival" />}
-            photoMark={<NotImplemented list={RESTOCK_ACCEPT_PENDING} id="courierPhoto" />}
           />
         </Card.Body>
       </Card.Root>
@@ -479,8 +555,19 @@ export function RestockAcceptPage() {
         </Text>
       )}
 
-      {/* What is not kept yet — the broken photo, the broken rack, the charge from Tiba, the slip (pending.ts). */}
-      <NotImplementedSummary list={RESTOCK_ACCEPT_PENDING} />
+      {/* THE BOX'S SUMMARY ON TOP (owner: *"di restock juga"*, *"ada summarynya"*, terima-leads-with-the-box-stats) — the
+          restock page's own five cards (BoxStats), from what is being counted, live: under the header, over the lines and
+          the info. Until a line is counted the four after Produk read "—", not counted yet. */}
+      <BoxStatCards
+        prefix="accept"
+        counted={lines.some((l) => l.st.counted)}
+        products={lines.length}
+        ordered={ordered}
+        received={inBox}
+        good={lines.reduce((sum, l) => sum + l.st.good, 0n)}
+        broken={lines.reduce((sum, l) => sum + l.st.broken, 0n)}
+        missing={lines.reduce((sum, l) => sum + l.st.missing, 0n)}
+      />
 
       {/* THE BOX ON THE LEFT, THE INFO ON THE RIGHT (owner: *"produk semua di kiri, info lain di kanan"*,
           the-accept-page-puts-the-box-left-and-the-info-right) — every line in the main column; the restock's record and
@@ -514,6 +601,12 @@ export function RestockAcceptPage() {
           broken={lines.reduce((sum, l) => sum + l.st.broken, 0n)}
           missing={lines.reduce((sum, l) => sum + l.st.missing, 0n)}
           charge={courierCharge}
+          expiries={lines.map((l) => ({
+            productId: l.item.productId,
+            name: l.item.name,
+            // What is SENT: a line with no good unit carries no date (receivedLine), so its row reads a dash.
+            unix: l.st.good > 0n ? dateInputToUnix(l.draft.expiresOn, false) : 0n,
+          }))}
         />
         <Text fontSize="sm" color="fg.muted">
           {t("restock.accept.confirm.message")}

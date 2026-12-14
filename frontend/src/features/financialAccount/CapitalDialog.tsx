@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Field, Textarea } from "@chakra-ui/react";
+import { Field, Text, Textarea } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
@@ -8,16 +8,22 @@ import { DatePicker } from "../../components/datetime/DatePicker";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { RadioPills } from "../../components/inputs/RadioPills";
 import { CapitalDirection, type FinancialAccount } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
-import { toDateInputValue } from "../../lib/datetime";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { todayWibDateInput } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { FormDialog } from "./FormDialog";
 import { useCapital } from "./queries";
+import { useTeam } from "../team/TeamContext";
 
 // Setor / Tarik Modal — the business owner's own money, put in or taken out (capital-joins-the-types; the
 // action's name, `capital-reads-setor-tarik-modal`).
 //
 // The person picks a DIRECTION and types a positive amount; the sign is the server's to apply. Nobody
 // types a minus into a money field here.
+//
+// ON A SELLING TEAM'S ACCOUNT the act is also Biaya's Setoran modal / Prive — one record, two doors
+// (prive-and-deposit-on-pengeluaran-are-the-accounts-capital; the server records it there from the account row), and the
+// dialog says so in one line. A warehouse team's Setor / Tarik Modal stays on the account page alone: no line.
 export function CapitalDialog({
   teamId,
   account,
@@ -30,8 +36,12 @@ export function CapitalDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const today = toDateInputValue(new Date());
+  // JAKARTA'S DAY, not the viewer's (a-table-date-is-short-and-every-time-is-wib) — the pre-fill and the ceiling are the
+  // day the server files it under. A laptop on UTC is still on yesterday from 00:00 to 07:00 WIB; one in Makassar is on
+  // tomorrow from 23:00 WIB, which the server refuses as the future.
+  const today = todayWibDateInput();
   const capital = useCapital();
+  const onBiaya = useTeam().current?.teamType === TeamType.SELLING;
 
   const [error, setError] = useState("");
   const [direction, setDirection] = useState(CapitalDirection.IN);
@@ -83,6 +93,11 @@ export function CapitalDialog({
           { value: String(CapitalDirection.OUT), label: t("financialAccounts.capital.out"), testId: "capital-out" },
         ]}
       />
+      {onBiaya && (
+        <Text fontSize="xs" color="fg.muted" data-testid="capital-on-expenses-hint">
+          {t("expenses.types.capitalOnExpenses")}
+        </Text>
+      )}
 
       <Field.Root required>
         <Field.Label>{t("financialAccounts.amount")}</Field.Label>

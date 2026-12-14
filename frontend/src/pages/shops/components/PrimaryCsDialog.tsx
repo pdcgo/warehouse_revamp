@@ -23,7 +23,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 //   Ganti CS Utama
 //   Melati Official
 //   Baris laporan impor yang tidak punya pesanan … dicatat atas nama CS utama.
-//   ( ) Ani Rahayu  @ani   [Saat ini]
+//   ( ) Ani Rahayu  @ani   [Utama]
 //   (•) Budi Santoso @budi
 //                                                   [Batal] [Simpan]
 export function PrimaryCsDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
@@ -98,7 +98,8 @@ export function PrimaryCsDialog({ shop, onClose }: { shop: Shop; onClose: () => 
     }
 
     // One person per card, the chosen one in the main tone (a-chosen-option-is-in-the-main-tone); the current primary
-    // says so, so moving it is a deliberate pick of somebody else.
+    // says so, so moving it is a deliberate pick of somebody else — badged *Utama*, the access panel's own word
+    // (the-primary-cs-reads-the-same-everywhere: one key, `shops.primaryBadge`, wherever a person is marked the primary).
     return (
       <RadioCard.Root
         size="sm"
@@ -120,7 +121,7 @@ export function PrimaryCsDialog({ shop, onClose }: { shop: Shop; onClose: () => 
                   </RadioCard.ItemContent>
                   {id === shop.primaryUserId.toString() && (
                     <Badge colorPalette="brand" flexShrink={0}>
-                      {t("shops.primary.current")}
+                      {t("shops.primaryBadge")}
                     </Badge>
                   )}
                   <RadioCard.ItemIndicator />

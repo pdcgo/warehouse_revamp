@@ -11,7 +11,6 @@ import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
 import { useIsMobile } from "../../../layouts/shell";
 import { withMarkup } from "../../../lib/markup";
 import { formatRupiah } from "../../../lib/money";
-import { LIGHTS_UP } from "./parts";
 
 // The PRICE section — the batches GROUPED BY WHAT THEY COST. Its card, title and the warehouse lens are the page's
 // (the-product-page-is-one-page-of-sections); this is what goes inside.
@@ -155,7 +154,7 @@ export function PriceSection({
                 </Table.Header>
                 <Table.Body>
                   {rows.map((layer, i) => (
-                    <Table.Row key={i} data-testid={`pd-price-row-${i}`} css={LIGHTS_UP}>
+                    <Table.Row key={i} data-testid={`pd-price-row-${i}`}>
                       <Table.Cell>
                         <LayerCost unitCost={layer.unitCost} costKnown={layer.costKnown} />
                       </Table.Cell>

@@ -16,7 +16,7 @@ not said "terima" on the screens yet.
 [layar-dulu-di-storybook](../../business/stock_thoni/context_decision.md#layar-dulu-di-storybook) ·
 [mulai-dari-restock-dan-rak](../../business/stock_thoni/context_decision.md#mulai-dari-restock-dan-rak) ·
 [tampilan-ikut-layar-yang-ada](../../business/stock_thoni/context_decision.md#tampilan-ikut-layar-yang-ada) ·
-[dibayar-dari-rekening-operasional-tim](../../business/stock_thoni/context_decision.md#dibayar-dari-rekening-operasional-tim) ·
+[semua-rekening-aktif-tim-boleh-membayar](../../business/stock_thoni/context_decision.md#semua-rekening-aktif-tim-boleh-membayar) ·
 [baris-menyebut-toko-dan-restock-menyimpan-foto-resi](../../business/stock_thoni/context_decision.md#baris-menyebut-toko-dan-restock-menyimpan-foto-resi) ·
 [cari-restock-memfilter-dan-mengurutkan](../../business/stock_thoni/context_decision.md#cari-restock-memfilter-dan-mengurutkan) ·
 [cari-resi-memakai-indeks-trigram](../../business/stock_thoni/context_decision.md#cari-resi-memakai-indeks-trigram) ·

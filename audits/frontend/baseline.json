@@ -1,0 +1,7380 @@
+{
+  "analytic": {
+    "screen": "analytic",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/analytic?g=shop\u0026m=metrics/orders/created\u0026r=7d",
+    "requests_shell": 3,
+    "requests_screen": 11,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderAnalyticService/MetricData": 2,
+      "OrderAnalyticService/MetricSearch": 1,
+      "OrderService/OrderCreatorList": 1,
+      "ShopService/ShopByIds": 1,
+      "ShopService/ShopList": 2,
+      "TeamService/TeamList": 2,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderAnalyticService/MetricSearch",
+      "ShopService/ShopByIds"
+    ],
+    "chains": [
+      [
+        "OrderAnalyticService/MetricSearch",
+        "OrderAnalyticService/MetricData"
+      ],
+      [
+        "OrderAnalyticService/MetricSearch",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderCreatorList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "slow_reruns": 2,
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderAnalyticService/MetricData": [
+        1,
+        2
+      ],
+      "OrderAnalyticService/MetricSearch": [
+        1
+      ],
+      "OrderService/OrderCreatorList": [
+        1
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "ShopService/ShopList": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1009.4,
+      "min": 914.9,
+      "max": 1219.9,
+      "n": 5
+    },
+    "cold_usable_ms": 1715,
+    "cold_requests": 14,
+    "cold_preflights": 12,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 10,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 814.2,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 11,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 997.3,
+        "after_save": -1,
+        "change": "requests 10→11"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 11,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1009.4,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "app-detail": {
+    "screen": "app-detail",
+    "date": "2026-12-12",
+    "role": "seller",
+    "url": "http://localhost:5251/apps/1",
+    "requests_shell": 3,
+    "requests_screen": 4,
+    "by_method": {
+      "AgentService/AgentConnectionList": 1,
+      "AppService/AppGet": 1,
+      "AppService/AppVersionList": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "AppService/AppGet",
+      "AgentService/AgentConnectionList"
+    ],
+    "chains": [
+      [
+        "AppService/AppGet",
+        "AgentService/AgentConnectionList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "AgentService/AgentConnectionList": [
+        2
+      ],
+      "AppService/AppGet": [
+        1
+      ],
+      "AppService/AppVersionList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 977.1,
+      "min": 786,
+      "max": 1131.6,
+      "n": 5
+    },
+    "cold_usable_ms": 1403.1,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-12",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 977.1,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
+  "app-detail-upload": {
+    "screen": "app-detail-upload",
+    "date": "2026-12-12",
+    "role": "seller",
+    "url": "http://localhost:5251/apps/2",
+    "requests_shell": 3,
+    "requests_screen": 3,
+    "by_method": {
+      "AppService/AppGet": 1,
+      "AppService/AppVersionList": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "AppService/AppVersionList"
+    ],
+    "chains": [
+      [
+        "AppService/AppGet"
+      ],
+      [
+        "AppService/AppVersionList"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "AppService/AppGet": [
+        1
+      ],
+      "AppService/AppVersionList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 763.2,
+      "min": 691.5,
+      "max": 1133.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1438.7,
+    "cold_requests": 6,
+    "cold_preflights": 6,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-12",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 763.2,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
+  "apps": {
+    "screen": "apps",
+    "date": "2026-12-12",
+    "role": "seller",
+    "url": "http://localhost:5251/apps",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "AppService/AppList": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "AppService/AppList"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "AppService/AppList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 852.5,
+      "min": 624,
+      "max": 5473.4,
+      "n": 5
+    },
+    "cold_usable_ms": 3968.9,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-12",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 852.5,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
+  "batch-detail": {
+    "screen": "batch-detail",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/batches/60",
+    "requests_shell": 4,
+    "requests_screen": 10,
+    "by_method": {
+      "InventoryService/BatchDetail": 1,
+      "InventoryService/BatchPlacementList": 1,
+      "InventoryService/ProductPlaces": 1,
+      "InventoryService/StockHistory": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
+      "SupplierService/SupplierByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 3,
+    "chain": [
+      "InventoryService/BatchDetail",
+      "ProductService/ProductByIds",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "InventoryService/BatchDetail",
+        "ProductService/ProductByIds",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      3,
+      3
+    ],
+    "waves": {
+      "InventoryService/BatchDetail": [
+        1
+      ],
+      "InventoryService/BatchPlacementList": [
+        1
+      ],
+      "InventoryService/ProductPlaces": [
+        2
+      ],
+      "InventoryService/StockHistory": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackList": [
+        1
+      ],
+      "SupplierService/SupplierByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        3
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 511,
+      "min": 501.7,
+      "max": 587.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1207.4,
+    "cold_requests": 14,
+    "cold_preflights": 14,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 10,
+        "dup": 1,
+        "chain": 7,
+        "usable_ms": 584.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 682.7,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 511,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "batches": {
+    "screen": "batches",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/batches",
+    "requests_shell": 4,
+    "requests_screen": 5,
+    "by_method": {
+      "InventoryService/BatchList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 3,
+    "chain": [
+      "InventoryService/BatchList",
+      "ProductService/ProductByIds",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "InventoryService/BatchList",
+        "ProductService/ProductByIds",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      3,
+      3
+    ],
+    "waves": {
+      "InventoryService/BatchList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        3
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 772.5,
+      "min": 644.9,
+      "max": 970.4,
+      "n": 5
+    },
+    "cold_usable_ms": 1148.8,
+    "cold_requests": 9,
+    "cold_preflights": 9,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 4,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 565.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 5,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 1243.8,
+        "after_save": -1,
+        "change": "requests 4→5; usable (noisy) 566 ms→1244 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 5,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 772.5,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "custom-shipments-selling": {
+    "screen": "custom-shipments-selling",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/outbound/custom-shipments",
+    "requests_shell": 3,
+    "requests_screen": 4,
+    "by_method": {
+      "CustomShipmentService/CustomShipmentList": 1,
+      "CustomShipmentService/CustomShipmentTagList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "TeamService/TeamList"
+    ],
+    "chains": [
+      [
+        "CustomShipmentService/CustomShipmentList"
+      ],
+      [
+        "CustomShipmentService/CustomShipmentTagList"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "TeamService/TeamList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "CustomShipmentService/CustomShipmentList": [
+        1
+      ],
+      "CustomShipmentService/CustomShipmentTagList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 700.6,
+      "min": 660.8,
+      "max": 755,
+      "n": 5
+    },
+    "cold_usable_ms": 1245.7,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 512.1,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 700.6,
+        "after_save": -1,
+        "change": "requests 2→4; usable (noisy) 512 ms→701 ms"
+      }
+    ]
+  },
+  "expenses": {
+    "screen": "expenses",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/expenses",
+    "requests_shell": 3,
+    "requests_screen": 5,
+    "by_method": {
+      "ExpenseService/ExpenseList": 1,
+      "FinancialAccountService/FinancialAccountByIds": 1,
+      "FinancialAccountService/FinancialAccountList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "ExpenseService/ExpenseList",
+      "FinancialAccountService/FinancialAccountByIds"
+    ],
+    "chains": [
+      [
+        "ExpenseService/ExpenseList",
+        "FinancialAccountService/FinancialAccountByIds"
+      ],
+      [
+        "ExpenseService/ExpenseList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "ExpenseService/ExpenseList": [
+        1
+      ],
+      "FinancialAccountService/FinancialAccountByIds": [
+        2
+      ],
+      "FinancialAccountService/FinancialAccountList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 567.7,
+      "min": 541.6,
+      "max": 597.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1130.6,
+    "cold_requests": 8,
+    "cold_preflights": 8,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 615.9,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1123.2,
+        "after_save": -1,
+        "change": "requests 4→5; usable (noisy) 616 ms→1123 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 567.7,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "financial-account-detail": {
+    "screen": "financial-account-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/financial-accounts/1",
+    "requests_shell": 3,
+    "requests_screen": 6,
+    "by_method": {
+      "FinancialAccountService/FinancialAccountByIds": 1,
+      "FinancialAccountService/FinancialAccountLogList": 1,
+      "FinancialAccountService/FinancialAccountOverview": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ShopService/ShopList": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "FinancialAccountService/FinancialAccountLogList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "FinancialAccountService/FinancialAccountLogList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "FinancialAccountService/FinancialAccountByIds": [
+        1
+      ],
+      "FinancialAccountService/FinancialAccountLogList": [
+        1
+      ],
+      "FinancialAccountService/FinancialAccountOverview": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 626.1,
+      "min": 587.9,
+      "max": 660.8,
+      "n": 5
+    },
+    "cold_usable_ms": 1111.2,
+    "cold_requests": 9,
+    "cold_preflights": 9,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 633,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1242.8,
+        "after_save": -1,
+        "change": "requests 5→6; usable (noisy) 633 ms→1243 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 626.1,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "financial-accounts": {
+    "screen": "financial-accounts",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/financial-accounts",
+    "requests_shell": 3,
+    "requests_screen": 7,
+    "by_method": {
+      "FinancialAccountService/FinancialAccountList": 1,
+      "FinancialAccountService/FinancialAccountOverview": 2,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ShopService/ShopList": 3
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "FinancialAccountService/FinancialAccountList",
+      "FinancialAccountService/FinancialAccountOverview"
+    ],
+    "chains": [
+      [
+        "FinancialAccountService/FinancialAccountList",
+        "FinancialAccountService/FinancialAccountOverview"
+      ],
+      [
+        "ShopService/ShopList",
+        "ShopService/ShopList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "FinancialAccountService/FinancialAccountList": [
+        1
+      ],
+      "FinancialAccountService/FinancialAccountOverview": [
+        1,
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1,
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 568.2,
+      "min": 470.4,
+      "max": 581.2,
+      "n": 5
+    },
+    "cold_usable_ms": 960.5,
+    "cold_requests": 10,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 671,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1107.1,
+        "after_save": -1,
+        "change": "requests 6→7; usable (noisy) 671 ms→1107 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 568.2,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "found-stock": {
+    "screen": "found-stock",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/adjustment/found-stock",
+    "requests_shell": 4,
+    "requests_screen": 5,
+    "by_method": {
+      "FoundRequestService/FoundRequestList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "FoundRequestService/FoundRequestList",
+      "ProductService/ProductByIds"
+    ],
+    "chains": [
+      [
+        "FoundRequestService/FoundRequestList",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "FoundRequestService/FoundRequestList",
+        "TeamService/TeamByIds"
+      ],
+      [
+        "FoundRequestService/FoundRequestList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "FoundRequestService/FoundRequestList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 535.4,
+      "min": 471.7,
+      "max": 656.2,
+      "n": 5
+    },
+    "cold_usable_ms": 1307.9,
+    "cold_requests": 9,
+    "cold_preflights": 9,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 4,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 545.3,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 565.7,
+        "after_save": -1,
+        "change": "requests 4→5"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 535.4,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "home": {
+    "screen": "home",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/",
+    "requests_shell": 3,
+    "requests_screen": 1,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 502.6,
+      "min": 423.5,
+      "max": 538,
+      "n": 5
+    },
+    "cold_usable_ms": 1175.3,
+    "cold_requests": 4,
+    "cold_preflights": 4,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 0,
+        "dup": 0,
+        "chain": 0,
+        "usable_ms": 339.7,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 1,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 417.6,
+        "after_save": -1,
+        "change": "requests 0→1; chain 0→1"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 1,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 502.6,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "inventory": {
+    "screen": "inventory",
+    "date": "2026-12-11",
+    "role": "root",
+    "url": "http://localhost:5251/inventory?warehouse=2",
+    "requests_shell": 2,
+    "requests_screen": 5,
+    "by_method": {
+      "InventoryService/WarehouseStockList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductTagList": 1,
+      "TeamService/TeamByIds": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "InventoryService/WarehouseStockList",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "InventoryService/WarehouseStockList",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/WarehouseStockList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductTagList": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 719.1,
+      "min": 702.8,
+      "max": 885.9,
+      "n": 5
+    },
+    "cold_usable_ms": 1297.3,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 483.2,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 387.3,
+        "after_save": -1,
+        "change": "requests 3→4"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 998.7,
+        "after_save": -1,
+        "change": "requests 4→5; usable 387 ms→999 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 719.1,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "liability-detail": {
+    "screen": "liability-detail",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/liability/3",
+    "requests_shell": 4,
+    "requests_screen": 7,
+    "by_method": {
+      "LiabilityPaymentService/LiabilityPaymentList": 1,
+      "LiabilityService/LiabilityCreditByIds": 1,
+      "LiabilityService/LiabilityLogList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "LiabilityPaymentService/LiabilityPaymentList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "LiabilityPaymentService/LiabilityPaymentList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "LiabilityPaymentService/LiabilityPaymentList": [
+        1
+      ],
+      "LiabilityService/LiabilityCreditByIds": [
+        1
+      ],
+      "LiabilityService/LiabilityLogList": [
+        1
+      ],
+      "LiabilityService/LiabilityPositionList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 841.1,
+      "min": 765.4,
+      "max": 892.7,
+      "n": 5
+    },
+    "cold_usable_ms": 1477.7,
+    "cold_requests": 11,
+    "cold_preflights": 10,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "request payment (LiabilityPaymentRequestSend)",
+      "rpc": "LiabilityPaymentService/LiabilityPaymentRequestSend",
+      "sent": true,
+      "count": 5,
+      "rpcs": [
+        "LiabilityService/LiabilityPositionList",
+        "LiabilityService/LiabilityLogList",
+        "LiabilityPaymentService/LiabilityPaymentList",
+        "LiabilityService/LiabilityPositionList",
+        "LiabilityService/LiabilityCreditByIds"
+      ],
+      "by_method": {
+        "LiabilityPaymentService/LiabilityPaymentList": 1,
+        "LiabilityService/LiabilityCreditByIds": 1,
+        "LiabilityService/LiabilityLogList": 1,
+        "LiabilityService/LiabilityPositionList": 2
+      },
+      "verdict": "recorded"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 515.9,
+        "noisy": true,
+        "after_save": 5,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1296.6,
+        "after_save": 5,
+        "change": "requests 6→7; usable (noisy) 516 ms→1297 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 841.1,
+        "after_save": 5,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "liability-list": {
+    "screen": "liability-list",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/liability",
+    "requests_shell": 4,
+    "requests_screen": 4,
+    "by_method": {
+      "LiabilityService/LiabilityPositionList": 1,
+      "LiabilityTermsService/LiabilityTermsList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamService/TeamByIds": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "LiabilityService/LiabilityPositionList",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "LiabilityService/LiabilityPositionList",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "LiabilityService/LiabilityPositionList": [
+        1
+      ],
+      "LiabilityTermsService/LiabilityTermsList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 482.8,
+      "min": 458.4,
+      "max": 527.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1054.3,
+    "cold_requests": 8,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 506,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 832.8,
+        "after_save": -1,
+        "change": "requests 3→4; usable (noisy) 506 ms→833 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 482.8,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "notifications": {
+    "screen": "notifications",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/notifications",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "NotificationService/NotificationList": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationList"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationList"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 532.6,
+      "min": 452,
+      "max": 634.7,
+      "n": 5
+    },
+    "cold_usable_ms": 1040.7,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-11",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 532.6,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
+  "opname-session-detail": {
+    "screen": "opname-session-detail",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/adjustment/opname/sessions/1",
+    "requests_shell": 4,
+    "requests_screen": 6,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OpnameService/OpnameRowList": 1,
+      "OpnameService/OpnameSessionDetail": 1,
+      "RackService/RackList": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OpnameService/OpnameRowList",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "OpnameService/OpnameRowList",
+        "TeamService/TeamByIds"
+      ],
+      [
+        "OpnameService/OpnameSessionDetail",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OpnameService/OpnameRowList": [
+        1
+      ],
+      "OpnameService/OpnameSessionDetail": [
+        1
+      ],
+      "RackService/RackList": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 473.9,
+      "min": 420.4,
+      "max": 489.7,
+      "n": 5
+    },
+    "cold_usable_ms": 1097.3,
+    "cold_requests": 10,
+    "cold_preflights": 10,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 5,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 546.8,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1289.4,
+        "after_save": -1,
+        "change": "requests 5→6; usable (noisy) 547 ms→1289 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 473.9,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "opname-sessions": {
+    "screen": "opname-sessions",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/adjustment/opname/sessions",
+    "requests_shell": 4,
+    "requests_screen": 4,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OpnameService/OpnameSessionList": 2,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OpnameService/OpnameSessionList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "OpnameService/OpnameSessionList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OpnameService/OpnameSessionList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 670,
+      "min": 592.1,
+      "max": 751.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1110.6,
+    "cold_requests": 8,
+    "cold_preflights": 8,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 385.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 582.1,
+        "after_save": -1,
+        "change": "requests 3→4; usable (noisy) 386 ms→582 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 670,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "order-create": {
+    "screen": "order-create",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/outbound/orders/new",
+    "requests_shell": 3,
+    "requests_screen": 10,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "RegionService/RegionList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopList": 2,
+      "TeamService/TeamDetail": 1,
+      "TeamService/TeamList": 3,
+      "WarehouseInfoService/WarehouseReceivingStatus": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "TeamService/TeamList",
+      "WarehouseInfoService/WarehouseReceivingStatus"
+    ],
+    "chains": [
+      [
+        "TeamService/TeamList",
+        "WarehouseInfoService/WarehouseReceivingStatus"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "slow_reruns": 5,
+    "links_dropped": 16,
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "RegionService/RegionList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1
+      ],
+      "TeamService/TeamDetail": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "WarehouseInfoService/WarehouseReceivingStatus": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 847,
+      "min": 831.4,
+      "max": 879.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1412.1,
+    "cold_requests": 13,
+    "cold_preflights": 10,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "OrderCreate (customer, warehouse, shop, courier, a product, today, a price, the ref, a receipt) — opens the order",
+      "rpc": "OrderService/OrderCreate",
+      "sent": true,
+      "count": 9,
+      "rpcs": [
+        "LiabilityService/LiabilityPositionList",
+        "OrderService/OrderDetail",
+        "OrderService/OrderTagList",
+        "ShipmentChannelService/ShipmentChannelList",
+        "SettlementService/OrderSettlementDetail",
+        "UserService/UserByIDs",
+        "ShopService/ShopList",
+        "ProductService/ProductByIds",
+        "ShipmentTrackingService/ShipmentTrackingGet"
+      ],
+      "by_method": {
+        "LiabilityService/LiabilityPositionList": 1,
+        "OrderService/OrderDetail": 1,
+        "OrderService/OrderTagList": 1,
+        "ProductService/ProductByIds": 1,
+        "SettlementService/OrderSettlementDetail": 1,
+        "ShipmentChannelService/ShipmentChannelList": 1,
+        "ShipmentTrackingService/ShipmentTrackingGet": 1,
+        "ShopService/ShopList": 1,
+        "UserService/UserByIDs": 1
+      },
+      "verdict": "recorded",
+      "url_after": "http://localhost:5251/outbound/orders/26"
+    },
+    "probes": [
+      {
+        "name": "open ProductPicker (the warehouse picked first)",
+        "count": 4,
+        "by_method": {
+          "InventoryService/OwnerStockByIds": 1,
+          "InventoryService/StockAvailability": 1,
+          "ProductService/ProductList": 1,
+          "TeamService/TeamByIds": 1
+        },
+        "duplicates": 0
+      }
+    ],
+    "typing": [
+      {
+        "field": "buyer name",
+        "testid": "order-create-customer-name",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 479,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 479,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 479,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "FormBodyOutlet",
+            "starts": 10,
+            "renders": 4740
+          },
+          {
+            "name": "OrderCreateForm",
+            "starts": 10,
+            "renders": 50
+          }
+        ],
+        "top": [
+          {
+            "name": "(anonymous)",
+            "renders": 1020
+          },
+          {
+            "name": "Insertion",
+            "renders": 970
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 220
+          },
+          {
+            "name": "FieldLabel",
+            "renders": 180
+          },
+          {
+            "name": "FieldRoot",
+            "renders": 180
+          },
+          {
+            "name": "ComboboxContent",
+            "renders": 120
+          },
+          {
+            "name": "ComboboxControl",
+            "renders": 120
+          },
+          {
+            "name": "ComboboxEmpty",
+            "renders": 120
+          }
+        ],
+        "app": [
+          {
+            "name": "LevelSelect",
+            "renders": 40
+          },
+          {
+            "name": "AddressPicker",
+            "renders": 10
+          },
+          {
+            "name": "CardTitle",
+            "renders": 10
+          },
+          {
+            "name": "FormBodyOutlet",
+            "renders": 10
+          },
+          {
+            "name": "KecamatanField",
+            "renders": 10
+          },
+          {
+            "name": "KodePosField",
+            "renders": 10
+          },
+          {
+            "name": "LockFieldset",
+            "renders": 10
+          },
+          {
+            "name": "OrderCreateForm",
+            "renders": 10
+          }
+        ]
+      },
+      {
+        "field": "address",
+        "testid": "address-line",
+        "keys": 10,
+        "commits_per_key": 2,
+        "components_per_key": 866,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 2,
+            "components_per_key": 866,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 2,
+            "components_per_key": 866,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "FormBodyOutlet",
+            "starts": 10,
+            "renders": 4740
+          },
+          {
+            "name": "FieldRoot",
+            "starts": 190,
+            "renders": 570
+          },
+          {
+            "name": "ComboboxItem",
+            "starts": 140,
+            "renders": 420
+          },
+          {
+            "name": "RadioGroupItem",
+            "starts": 20,
+            "renders": 260
+          },
+          {
+            "name": "ComboboxContent",
+            "starts": 80,
+            "renders": 240
+          },
+          {
+            "name": "ComboboxInput",
+            "starts": 80,
+            "renders": 240
+          },
+          {
+            "name": "ComboboxPositioner",
+            "starts": 80,
+            "renders": 240
+          },
+          {
+            "name": "SelectItem",
+            "starts": 70,
+            "renders": 210
+          }
+        ],
+        "top": [
+          {
+            "name": "(anonymous)",
+            "renders": 2780
+          },
+          {
+            "name": "Insertion",
+            "renders": 1060
+          },
+          {
+            "name": "FieldRoot",
+            "renders": 370
+          },
+          {
+            "name": "FieldLabel",
+            "renders": 360
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 240
+          },
+          {
+            "name": "ComboboxContent",
+            "renders": 200
+          },
+          {
+            "name": "ComboboxControl",
+            "renders": 200
+          },
+          {
+            "name": "ComboboxEmpty",
+            "renders": 200
+          }
+        ],
+        "app": [
+          {
+            "name": "LevelSelect",
+            "renders": 40
+          },
+          {
+            "name": "AddressPicker",
+            "renders": 10
+          },
+          {
+            "name": "CardTitle",
+            "renders": 10
+          },
+          {
+            "name": "FormBodyOutlet",
+            "renders": 10
+          },
+          {
+            "name": "KecamatanField",
+            "renders": 10
+          },
+          {
+            "name": "KodePosField",
+            "renders": 10
+          },
+          {
+            "name": "LockFieldset",
+            "renders": 10
+          },
+          {
+            "name": "OrderCreateForm",
+            "renders": 10
+          }
+        ]
+      },
+      {
+        "field": "quantity",
+        "testid": "order-line-qty-0",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 415,
+        "trailing": 2,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 415,
+            "trailing": 2
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 415,
+            "trailing": 2
+          }
+        ],
+        "starts": [
+          {
+            "name": "FormBodyOutlet",
+            "starts": 12,
+            "renders": 4570
+          },
+          {
+            "name": "OrderCreateForm",
+            "starts": 12,
+            "renders": 276
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1373
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 495
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 324
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 247
+          },
+          {
+            "name": "Text",
+            "renders": 213
+          },
+          {
+            "name": "Stack",
+            "renders": 174
+          },
+          {
+            "name": "Flex",
+            "renders": 135
+          },
+          {
+            "name": "TableCell",
+            "renders": 72
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 48
+          },
+          {
+            "name": "CardTitle",
+            "renders": 34
+          },
+          {
+            "name": "Line",
+            "renders": 22
+          },
+          {
+            "name": "AllProductPicker",
+            "renders": 12
+          },
+          {
+            "name": "FormBodyOutlet",
+            "renders": 12
+          },
+          {
+            "name": "Group",
+            "renders": 12
+          },
+          {
+            "name": "LockFieldset",
+            "renders": 12
+          },
+          {
+            "name": "OrderCreateForm",
+            "renders": 12
+          }
+        ]
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 9,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 1210.3,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-11-21",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 678.4,
+        "after_save": 8,
+        "typing": "buyer name 1 · address 2 · quantity 1",
+        "change": "chain 1→2; typing first measured (P2); its save first measured (P2)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1410.1,
+        "after_save": 9,
+        "typing": "buyer name 1 · address 2 · quantity 1",
+        "change": "requests 9→10; usable 678 ms→1410 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 847,
+        "after_save": 9,
+        "typing": "buyer name 1 · address 2 · quantity 1",
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "order-detail": {
+    "screen": "order-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/outbound/orders/1",
+    "requests_shell": 3,
+    "requests_screen": 10,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderDetail": 1,
+      "OrderService/OrderTagList": 1,
+      "ProductService/ProductByIds": 1,
+      "SettlementService/OrderSettlementDetail": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShipmentTrackingService/ShipmentTrackingGet": 1,
+      "ShopService/ShopList": 1,
+      "TeamService/TeamList": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderDetail",
+      "ShipmentTrackingService/ShipmentTrackingGet"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "SettlementService/OrderSettlementDetail"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShipmentTrackingService/ShipmentTrackingGet"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShopService/ShopList"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderDetail": [
+        1
+      ],
+      "OrderService/OrderTagList": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "SettlementService/OrderSettlementDetail": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "ShipmentTrackingService/ShipmentTrackingGet": [
+        2
+      ],
+      "ShopService/ShopList": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1119.2,
+      "min": 989.8,
+      "max": 1166.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1700.9,
+    "cold_requests": 13,
+    "cold_preflights": 13,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "OrderNoteCreate (a note on the order)",
+      "rpc": "OrderService/OrderNoteCreate",
+      "sent": true,
+      "count": 3,
+      "rpcs": [
+        "OrderService/OrderDetail",
+        "OrderService/OrderTagList",
+        "UserService/UserByIDs"
+      ],
+      "by_method": {
+        "OrderService/OrderDetail": 1,
+        "OrderService/OrderTagList": 1,
+        "UserService/UserByIDs": 1
+      },
+      "verdict": "recorded"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 764.2,
+        "noisy": true,
+        "after_save": 3,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 467.4,
+        "after_save": 3,
+        "change": "requests 8→9"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1478.9,
+        "after_save": 3,
+        "change": "requests 9→10; usable 467 ms→1479 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1119.2,
+        "after_save": 3,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "order-drafts": {
+    "screen": "order-drafts",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/outbound/order-drafts",
+    "requests_shell": 3,
+    "requests_screen": 7,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderDraftService/OrderDraftList": 2,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopList": 2,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "OrderDraftService/OrderDraftList",
+      "ShipmentChannelService/ShipmentChannelList"
+    ],
+    "chains": [
+      [
+        "OrderDraftService/OrderDraftList",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderDraftService/OrderDraftList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "slow_reruns": 1,
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderDraftService/OrderDraftList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "ShopService/ShopList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1278,
+      "min": 943.7,
+      "max": 1321.3,
+      "n": 5
+    },
+    "cold_usable_ms": 2284,
+    "cold_requests": 10,
+    "cold_preflights": 9,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 474.1,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 527.8,
+        "after_save": -1,
+        "change": "requests 3→5; chain 1→2"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1343.3,
+        "after_save": -1,
+        "change": "requests 5→6; usable 528 ms→1343 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1291,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1278,
+        "after_save": -1,
+        "change": "requests 6→7"
+      }
+    ]
+  },
+  "orders": {
+    "screen": "orders",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/outbound/orders",
+    "requests_shell": 3,
+    "requests_screen": 10,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderCreatorList": 1,
+      "OrderService/OrderList": 1,
+      "OrderService/OrderTagList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopList": 3,
+      "TeamService/TeamList": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderList",
+      "ShipmentChannelService/ShipmentChannelList"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderList",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderCreatorList": [
+        1
+      ],
+      "OrderService/OrderList": [
+        1
+      ],
+      "OrderService/OrderTagList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "ShopService/ShopList": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1652.9,
+      "min": 1329.3,
+      "max": 1887.8,
+      "n": 5
+    },
+    "cold_usable_ms": 2220.1,
+    "cold_requests": 13,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 10,
+        "dup": 1,
+        "chain": 2,
+        "usable_ms": 1123.5,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1169.4,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1652.9,
+        "after_save": -1,
+        "change": "usable (noisy) 1169 ms→1653 ms"
+      }
+    ]
+  },
+  "product-detail": {
+    "screen": "product-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/products/1",
+    "requests_shell": 3,
+    "requests_screen": 12,
+    "by_method": {
+      "CategoryService/CategoryList": 1,
+      "InventoryService/OwnerBatchList": 1,
+      "InventoryService/OwnerStockByIds": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderProductActivityByIds": 1,
+      "ProductService/ProductDetail": 1,
+      "ProductService/ProductLogList": 1,
+      "ProductService/ProductTagList": 1,
+      "TeamReturnConfigurationService/ProductDerivedList": 1,
+      "TeamService/TeamByIds": 1,
+      "TeamService/TeamList": 2
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "CategoryService/CategoryList",
+      "TeamService/TeamList"
+    ],
+    "chains": [
+      [
+        "CategoryService/CategoryList",
+        "InventoryService/OwnerBatchList"
+      ],
+      [
+        "CategoryService/CategoryList",
+        "ProductService/ProductLogList"
+      ],
+      [
+        "CategoryService/CategoryList",
+        "ProductService/ProductTagList"
+      ],
+      [
+        "CategoryService/CategoryList",
+        "TeamService/TeamByIds"
+      ],
+      [
+        "CategoryService/CategoryList",
+        "TeamService/TeamList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "CategoryService/CategoryList": [
+        1
+      ],
+      "InventoryService/OwnerBatchList": [
+        2
+      ],
+      "InventoryService/OwnerStockByIds": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderProductActivityByIds": [
+        1
+      ],
+      "ProductService/ProductDetail": [
+        1
+      ],
+      "ProductService/ProductLogList": [
+        2
+      ],
+      "ProductService/ProductTagList": [
+        2
+      ],
+      "TeamReturnConfigurationService/ProductDerivedList": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1,
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 828.8,
+      "min": 797.6,
+      "max": 967.1,
+      "n": 5
+    },
+    "cold_usable_ms": 1560.6,
+    "cold_requests": 15,
+    "cold_preflights": 14,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 602.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 613.9,
+        "after_save": -1,
+        "change": "requests 7→10"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 11,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1430.7,
+        "after_save": -1,
+        "change": "requests 10→11; usable 614 ms→1431 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 12,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 828.8,
+        "after_save": -1,
+        "change": "requests 11→12"
+      }
+    ]
+  },
+  "product-edit": {
+    "screen": "product-edit",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/products/1/edit",
+    "requests_shell": 3,
+    "requests_screen": 4,
+    "by_method": {
+      "CategoryService/CategoryList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductDetail": 1,
+      "TeamService/TeamByIds": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "ProductService/ProductDetail",
+      "CategoryService/CategoryList"
+    ],
+    "chains": [
+      [
+        "ProductService/ProductDetail",
+        "CategoryService/CategoryList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "CategoryService/CategoryList": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductDetail": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 444,
+      "min": 381.1,
+      "max": 480.9,
+      "n": 5
+    },
+    "cold_usable_ms": 871.6,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "ProductUpdate (unchanged)",
+      "rpc": "ProductService/ProductUpdate",
+      "sent": true,
+      "count": 10,
+      "rpcs": [
+        "LiabilityService/LiabilityPositionList",
+        "ProductService/ProductList",
+        "TeamService/TeamList",
+        "ProductService/ProductTagList",
+        "ProductService/ProductList",
+        "InventoryService/OwnerStockStat",
+        "OrderService/OrderActivityStat",
+        "TeamService/TeamList",
+        "InventoryService/OwnerStockByIds",
+        "OrderService/OrderProductActivityByIds"
+      ],
+      "by_method": {
+        "InventoryService/OwnerStockByIds": 1,
+        "InventoryService/OwnerStockStat": 1,
+        "LiabilityService/LiabilityPositionList": 1,
+        "OrderService/OrderActivityStat": 1,
+        "OrderService/OrderProductActivityByIds": 1,
+        "ProductService/ProductList": 2,
+        "ProductService/ProductTagList": 1,
+        "TeamService/TeamList": 2
+      },
+      "verdict": "recorded",
+      "url_after": "http://localhost:5251/products"
+    },
+    "probes": [
+      {
+        "name": "open CategorySelect",
+        "count": 0,
+        "by_method": {},
+        "duplicates": 0
+      }
+    ],
+    "typing": [
+      {
+        "field": "name",
+        "testid": "product-edit-name",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 934,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 934,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 934,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "ProductEditPage",
+            "starts": 10,
+            "renders": 9340
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 2390
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 940
+          },
+          {
+            "name": "Button",
+            "renders": 610
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 610
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 600
+          },
+          {
+            "name": "Icon2",
+            "renders": 360
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 360
+          },
+          {
+            "name": "chakra(svg)",
+            "renders": 360
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 610
+          },
+          {
+            "name": "CardTitle",
+            "renders": 30
+          },
+          {
+            "name": "CharCount",
+            "renders": 30
+          },
+          {
+            "name": "Group",
+            "renders": 20
+          },
+          {
+            "name": "CategorySelect",
+            "renders": 10
+          },
+          {
+            "name": "LockModeField",
+            "renders": 10
+          },
+          {
+            "name": "ProductEditPage",
+            "renders": 10
+          },
+          {
+            "name": "ProductImagesInput",
+            "renders": 10
+          }
+        ]
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 423.2,
+        "noisy": true,
+        "after_save": 9,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 339.2,
+        "after_save": 9,
+        "typing": "name 1",
+        "change": "no change past a threshold; typing first measured (P2)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1069.4,
+        "after_save": 10,
+        "typing": "name 1",
+        "change": "requests 3→4; usable 339 ms→1069 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 444,
+        "after_save": 10,
+        "typing": "name 1",
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "products": {
+    "screen": "products",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/products",
+    "requests_shell": 3,
+    "requests_screen": 10,
+    "by_method": {
+      "InventoryService/OwnerStockByIds": 1,
+      "InventoryService/OwnerStockStat": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderActivityStat": 1,
+      "OrderService/OrderProductActivityByIds": 1,
+      "ProductService/ProductList": 2,
+      "ProductService/ProductTagList": 1,
+      "TeamService/TeamList": 2
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "ProductService/ProductList",
+      "InventoryService/OwnerStockByIds"
+    ],
+    "chains": [
+      [
+        "ProductService/ProductList",
+        "InventoryService/OwnerStockByIds"
+      ],
+      [
+        "ProductService/ProductList",
+        "OrderService/OrderProductActivityByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/OwnerStockByIds": [
+        2
+      ],
+      "InventoryService/OwnerStockStat": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderActivityStat": [
+        1
+      ],
+      "OrderService/OrderProductActivityByIds": [
+        2
+      ],
+      "ProductService/ProductList": [
+        1
+      ],
+      "ProductService/ProductTagList": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1075.4,
+      "min": 967.7,
+      "max": 1143.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1918.8,
+    "cold_requests": 13,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1095.9,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 790.4,
+        "after_save": -1,
+        "change": "requests 8→9"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1199,
+        "after_save": -1,
+        "change": "requests 9→10; usable 790 ms→1199 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1075.4,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "profile": {
+    "screen": "profile",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/profile",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "UserService/ProfileDetail": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "UserService/ProfileDetail"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "UserService/ProfileDetail": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 462.1,
+      "min": 401.1,
+      "max": 497.5,
+      "n": 5
+    },
+    "cold_usable_ms": 926.1,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "UpdateProfile (unchanged)",
+      "rpc": "UserService/UpdateProfile",
+      "sent": true,
+      "count": 0,
+      "rpcs": null,
+      "by_method": {},
+      "verdict": "recorded"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 351.3,
+        "noisy": true,
+        "after_save": 0,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 764.4,
+        "after_save": 0,
+        "change": "requests 2→3; usable (noisy) 351 ms→764 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 476.7,
+        "after_save": 0,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 462.1,
+        "after_save": 0,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "rack-detail": {
+    "screen": "rack-detail",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/racks/1",
+    "requests_shell": 4,
+    "requests_screen": 8,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 2,
+      "RackService/RackDetail": 1,
+      "RackService/RackHistory": 1,
+      "RackService/RackStock": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 3,
+    "chain": [
+      "RackService/RackStock",
+      "ProductService/ProductByIds",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "RackService/RackStock",
+        "ProductService/ProductByIds",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      3,
+      3
+    ],
+    "slow_reruns": 1,
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackDetail": [
+        1
+      ],
+      "RackService/RackHistory": [
+        1
+      ],
+      "RackService/RackStock": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        3
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 717.8,
+      "min": 644.4,
+      "max": 741.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1472.2,
+    "cold_requests": 12,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "RackMove 1 unit A→B",
+      "rpc": "RackService/RackMove",
+      "sent": true,
+      "count": 5,
+      "rpcs": [
+        "RackService/RackDetail",
+        "RackService/RackStock",
+        "RackService/RackHistory",
+        "UserService/UserByIDs",
+        "ProductService/ProductByIds"
+      ],
+      "by_method": {
+        "ProductService/ProductByIds": 1,
+        "RackService/RackDetail": 1,
+        "RackService/RackHistory": 1,
+        "RackService/RackStock": 1,
+        "UserService/UserByIDs": 1
+      },
+      "listed": [
+        "RackService/RackDetail",
+        "RackService/RackStock",
+        "RackService/RackHistory"
+      ],
+      "verdict": "ok"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 7,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 948.6,
+        "noisy": true,
+        "after_save": 9,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-11-21",
+        "requests": 7,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 706.6,
+        "noisy": true,
+        "after_save": 5,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 8,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 1617.9,
+        "after_save": 5,
+        "change": "requests 7→8; usable (noisy) 707 ms→1618 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 8,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 717.8,
+        "after_save": 5,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "racks": {
+    "screen": "racks",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/racks",
+    "requests_shell": 4,
+    "requests_screen": 3,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "RackService/RackList": 1,
+      "RackService/RackStat": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "RackService/RackStat"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "RackService/RackList"
+      ],
+      [
+        "RackService/RackStat"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "RackService/RackList": [
+        1
+      ],
+      "RackService/RackStat": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 441.2,
+      "min": 425.7,
+      "max": 464,
+      "n": 5
+    },
+    "cold_usable_ms": 1023.6,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 483.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 527.3,
+        "after_save": -1,
+        "change": "requests 2→3"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 441.2,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "restock-accept": {
+    "screen": "restock-accept",
+    "date": "2026-12-12",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/restock/31/accept",
+    "requests_shell": 4,
+    "requests_screen": 10,
+    "by_method": {
+      "InventoryService/ProductPlaces": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
+      "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestNoteList": 1,
+      "ShipmentChannelService/ShipmentChannelByIds": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "TeamService/TeamDetail": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "RestockRequestService/RestockRequestDetail",
+      "ProductService/ProductByIds"
+    ],
+    "chains": [
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "InventoryService/ProductPlaces"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RackService/RackList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestNoteList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ShipmentChannelService/ShipmentChannelByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "TeamService/TeamDetail"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "slow_reruns": 10,
+    "links_dropped": 68,
+    "waves": {
+      "InventoryService/ProductPlaces": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackList": [
+        2
+      ],
+      "RestockRequestService/RestockRequestDetail": [
+        1
+      ],
+      "RestockRequestService/RestockRequestNoteList": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelByIds": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "TeamService/TeamDetail": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1482.8,
+      "min": 1459.4,
+      "max": 1509.4,
+      "n": 5
+    },
+    "cold_usable_ms": 2095.9,
+    "cold_requests": 14,
+    "cold_preflights": 14,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "typing": [
+      {
+        "field": "line count",
+        "testid": "accept-received-{product}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 835,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 835,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 835,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "RestockAcceptPage",
+            "starts": 9,
+            "renders": 7515
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1881
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 855
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 405
+          },
+          {
+            "name": "Text",
+            "renders": 342
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 342
+          },
+          {
+            "name": "Button",
+            "renders": 198
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 198
+          },
+          {
+            "name": "Flex",
+            "renders": 180
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 198
+          },
+          {
+            "name": "SummaryCard",
+            "renders": 45
+          },
+          {
+            "name": "Group",
+            "renders": 27
+          },
+          {
+            "name": "Outcome",
+            "renders": 27
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 27
+          },
+          {
+            "name": "PcsMark",
+            "renders": 18
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 9
+          },
+          {
+            "name": "BoxStatCards",
+            "renders": 9
+          }
+        ]
+      },
+      {
+        "field": "line note",
+        "testid": "accept-missing-note-{product}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 803,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 803,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 803,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "RestockAcceptPage",
+            "starts": 10,
+            "renders": 8030
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1940
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 1030
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 410
+          },
+          {
+            "name": "Text",
+            "renders": 270
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 270
+          },
+          {
+            "name": "Button",
+            "renders": 220
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 220
+          },
+          {
+            "name": "SelectItem",
+            "renders": 200
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 220
+          },
+          {
+            "name": "Group",
+            "renders": 30
+          },
+          {
+            "name": "Outcome",
+            "renders": 30
+          },
+          {
+            "name": "PcsMark",
+            "renders": 30
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 30
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 10
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 10
+          },
+          {
+            "name": "PlacementPanel",
+            "renders": 10
+          }
+        ]
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 918.2,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 785.2,
+        "after_save": -1,
+        "change": "requests 8→9"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 2085,
+        "after_save": -1,
+        "change": "requests 9→10; usable 785 ms→2085 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1017,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-12",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1482.8,
+        "after_save": -1,
+        "typing": "line count 1 · line note 1",
+        "change": "usable 1017 ms→1483 ms; typing first measured (P2)"
+      }
+    ]
+  },
+  "restock-edit": {
+    "screen": "restock-edit",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/inbound/restock/31/edit",
+    "requests_shell": 3,
+    "requests_screen": 9,
+    "by_method": {
+      "FinancialAccountService/FinancialAccountList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "RestockRequestService/RestockReceiptHeldByOtherTeam": 1,
+      "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "SupplierService/SupplierByIds": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "RestockRequestService/RestockRequestDetail",
+      "RestockRequestService/RestockRequestList"
+    ],
+    "chains": [
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "FinancialAccountService/FinancialAccountList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockReceiptHeldByOtherTeam"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "SupplierService/SupplierByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "TeamService/TeamList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "FinancialAccountService/FinancialAccountList": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RestockRequestService/RestockReceiptHeldByOtherTeam": [
+        2
+      ],
+      "RestockRequestService/RestockRequestDetail": [
+        1
+      ],
+      "RestockRequestService/RestockRequestList": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "SupplierService/SupplierByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1429.4,
+      "min": 1232.1,
+      "max": 1747.6,
+      "n": 5
+    },
+    "cold_usable_ms": 1644,
+    "cold_requests": 12,
+    "cold_preflights": 12,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "RestockRequestUpdate (the note) — saves and opens the restock",
+      "rpc": "RestockRequestService/RestockRequestUpdate",
+      "sent": true,
+      "count": 11,
+      "rpcs": [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestList",
+        "RestockRequestService/RestockReceiptHeldByOtherTeam",
+        "LiabilityService/LiabilityPositionList",
+        "RestockRequestService/RestockRequestList",
+        "RestockRequestService/RestockActorList",
+        "RestockRequestService/RestockActorList",
+        "RestockRequestService/RestockTagList",
+        "UserService/UserByIDs",
+        "SupplierService/SupplierByIds",
+        "ShipmentChannelService/ShipmentChannelByIds"
+      ],
+      "by_method": {
+        "LiabilityService/LiabilityPositionList": 1,
+        "RestockRequestService/RestockActorList": 2,
+        "RestockRequestService/RestockReceiptHeldByOtherTeam": 1,
+        "RestockRequestService/RestockRequestDetail": 1,
+        "RestockRequestService/RestockRequestList": 2,
+        "RestockRequestService/RestockTagList": 1,
+        "ShipmentChannelService/ShipmentChannelByIds": 1,
+        "SupplierService/SupplierByIds": 1,
+        "UserService/UserByIDs": 1
+      },
+      "verdict": "recorded",
+      "url_after": "http://localhost:5251/inbound/restock"
+    },
+    "probes": [
+      {
+        "name": "open ProductPicker",
+        "count": 5,
+        "by_method": {
+          "InventoryService/OwnerStockByIds": 2,
+          "ProductService/ProductByIds": 1,
+          "ProductService/ProductList": 1,
+          "TeamService/TeamByIds": 1
+        },
+        "duplicates": 0
+      }
+    ],
+    "typing": [
+      {
+        "field": "line quantity",
+        "testid": "restock-qty-0",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 3139,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 3139,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 3139,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "RestockForm",
+            "starts": 10,
+            "renders": 31390
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 7290
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 4670
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 1760
+          },
+          {
+            "name": "Stack",
+            "renders": 1060
+          },
+          {
+            "name": "FieldLabel",
+            "renders": 780
+          },
+          {
+            "name": "FieldRoot",
+            "renders": 780
+          },
+          {
+            "name": "Icon2",
+            "renders": 550
+          },
+          {
+            "name": "Text",
+            "renders": 550
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 450
+          },
+          {
+            "name": "BrandLogo",
+            "renders": 110
+          },
+          {
+            "name": "ShipmentChannelBadge",
+            "renders": 110
+          },
+          {
+            "name": "CurrencyInput",
+            "renders": 90
+          },
+          {
+            "name": "SupplierBox",
+            "renders": 90
+          },
+          {
+            "name": "SupplierChannelPicker",
+            "renders": 90
+          },
+          {
+            "name": "Group",
+            "renders": 80
+          },
+          {
+            "name": "LineCard",
+            "renders": 80
+          }
+        ]
+      },
+      {
+        "field": "note",
+        "testid": "restock-line-0-note",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 3139,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 3139,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 3139,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "RestockForm",
+            "starts": 10,
+            "renders": 31390
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 7290
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 4670
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 1760
+          },
+          {
+            "name": "Stack",
+            "renders": 1060
+          },
+          {
+            "name": "FieldLabel",
+            "renders": 780
+          },
+          {
+            "name": "FieldRoot",
+            "renders": 780
+          },
+          {
+            "name": "Icon2",
+            "renders": 550
+          },
+          {
+            "name": "Text",
+            "renders": 550
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 450
+          },
+          {
+            "name": "BrandLogo",
+            "renders": 110
+          },
+          {
+            "name": "ShipmentChannelBadge",
+            "renders": 110
+          },
+          {
+            "name": "CurrencyInput",
+            "renders": 90
+          },
+          {
+            "name": "SupplierBox",
+            "renders": 90
+          },
+          {
+            "name": "SupplierChannelPicker",
+            "renders": 90
+          },
+          {
+            "name": "Group",
+            "renders": 80
+          },
+          {
+            "name": "LineCard",
+            "renders": 80
+          }
+        ]
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1300.5,
+        "noisy": true,
+        "after_save": 12,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-11-21",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 983.8,
+        "after_save": 12,
+        "typing": "line quantity 1 · note 1",
+        "change": "no change past a threshold; typing first measured (P2)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1788,
+        "after_save": 11,
+        "typing": "line quantity 1 · note 1",
+        "change": "requests 7→9; usable (noisy) 984 ms→1788 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1429.4,
+        "after_save": 11,
+        "typing": "line quantity 1 · note 1",
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "restock-new": {
+    "screen": "restock-new",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/inbound/restock/new",
+    "requests_shell": 3,
+    "requests_screen": 4,
+    "by_method": {
+      "FinancialAccountService/FinancialAccountList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "ShipmentChannelService/ShipmentChannelList"
+    ],
+    "chains": [
+      [
+        "FinancialAccountService/FinancialAccountList"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "TeamService/TeamList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "FinancialAccountService/FinancialAccountList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 551.5,
+      "min": 527.9,
+      "max": 679.1,
+      "n": 5
+    },
+    "cold_usable_ms": 998.1,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "probes": [
+      {
+        "name": "open ProductPicker",
+        "count": 3,
+        "by_method": {
+          "InventoryService/OwnerStockByIds": 1,
+          "ProductService/ProductList": 1,
+          "TeamService/TeamByIds": 1
+        },
+        "duplicates": 0
+      },
+      {
+        "name": "open the supplier picker",
+        "count": 3,
+        "by_method": {
+          "SupplierService/SupplierList": 2,
+          "TeamService/TeamByIds": 1
+        },
+        "duplicates": 0
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 649.4,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 779.7,
+        "after_save": -1,
+        "change": "requests 3→4"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 551.5,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "restock-selling": {
+    "screen": "restock-selling",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/inbound/restock",
+    "requests_shell": 3,
+    "requests_screen": 10,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "RestockRequestService/RestockActorList": 2,
+      "RestockRequestService/RestockRequestList": 1,
+      "RestockRequestService/RestockTagList": 1,
+      "ShipmentChannelService/ShipmentChannelByIds": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "SupplierService/SupplierByIds": 1,
+      "TeamService/TeamList": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "RestockRequestService/RestockRequestList",
+      "ShipmentChannelService/ShipmentChannelByIds"
+    ],
+    "chains": [
+      [
+        "RestockRequestService/RestockActorList",
+        "UserService/UserByIDs"
+      ],
+      [
+        "RestockRequestService/RestockRequestList",
+        "ShipmentChannelService/ShipmentChannelByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestList",
+        "SupplierService/SupplierByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "slow_reruns": 2,
+    "links_dropped": 3,
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "RestockRequestService/RestockActorList": [
+        1
+      ],
+      "RestockRequestService/RestockRequestList": [
+        1
+      ],
+      "RestockRequestService/RestockTagList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelByIds": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1
+      ],
+      "SupplierService/SupplierByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 965.9,
+      "min": 943.7,
+      "max": 1159.1,
+      "n": 5
+    },
+    "cold_usable_ms": 1588.5,
+    "cold_requests": 13,
+    "cold_preflights": 13,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 11,
+        "dup": 2,
+        "chain": 2,
+        "usable_ms": 1166.9,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1408.5,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 965.9,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "restock-selling-detail": {
+    "screen": "restock-selling-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/inbound/restock/1",
+    "requests_shell": 3,
+    "requests_screen": 9,
+    "by_method": {
+      "FinancialAccountService/FinancialAccountByIds": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestNoteList": 1,
+      "RestockRequestService/RestockTagList": 1,
+      "SupplierService/SupplierByIds": 1,
+      "TeamService/TeamDetail": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "RestockRequestService/RestockRequestDetail",
+      "TeamService/TeamDetail"
+    ],
+    "chains": [
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "FinancialAccountService/FinancialAccountByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestNoteList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "SupplierService/SupplierByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "TeamService/TeamDetail"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "FinancialAccountService/FinancialAccountByIds": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RestockRequestService/RestockRequestDetail": [
+        1
+      ],
+      "RestockRequestService/RestockRequestNoteList": [
+        2
+      ],
+      "RestockRequestService/RestockTagList": [
+        1
+      ],
+      "SupplierService/SupplierByIds": [
+        2
+      ],
+      "TeamService/TeamDetail": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 845,
+      "min": 784.6,
+      "max": 907.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1641.8,
+    "cold_requests": 12,
+    "cold_preflights": 12,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 673.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 643.5,
+        "after_save": -1,
+        "change": "requests 7→8"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1236.4,
+        "after_save": -1,
+        "change": "requests 8→9; usable 644 ms→1236 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 845,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "restock-warehouse": {
+    "screen": "restock-warehouse",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inbound/restock",
+    "requests_shell": 4,
+    "requests_screen": 11,
+    "by_method": {
+      "CustomShipmentService/CustomShipmentList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "RestockRequestService/RestockActorList": 1,
+      "RestockRequestService/RestockCodPaidStat": 1,
+      "RestockRequestService/RestockInboundStat": 1,
+      "RestockRequestService/RestockRequestList": 1,
+      "RestockRequestService/RestockTagList": 1,
+      "ShipmentChannelService/ShipmentChannelByIds": 1,
+      "TeamService/TeamList": 2,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "RestockRequestService/RestockRequestList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "RestockRequestService/RestockRequestList",
+        "ShipmentChannelService/ShipmentChannelByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "CustomShipmentService/CustomShipmentList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "RestockRequestService/RestockActorList": [
+        1
+      ],
+      "RestockRequestService/RestockCodPaidStat": [
+        1
+      ],
+      "RestockRequestService/RestockInboundStat": [
+        1
+      ],
+      "RestockRequestService/RestockRequestList": [
+        1
+      ],
+      "RestockRequestService/RestockTagList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 1215.9,
+      "min": 1097.7,
+      "max": 1335.8,
+      "n": 5
+    },
+    "cold_usable_ms": 2064.1,
+    "cold_requests": 15,
+    "cold_preflights": 14,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 11,
+        "dup": 1,
+        "chain": 3,
+        "usable_ms": 1112.8,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 11,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1009.3,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 11,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1215.9,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "restock-warehouse-detail": {
+    "screen": "restock-warehouse-detail",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inbound/restock/1",
+    "requests_shell": 4,
+    "requests_screen": 8,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
+      "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestNoteList": 1,
+      "RestockRequestService/RestockTagList": 1,
+      "TeamService/TeamDetail": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "RestockRequestService/RestockRequestDetail",
+      "RestockRequestService/RestockRequestNoteList"
+    ],
+    "chains": [
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RackService/RackList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestNoteList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "TeamService/TeamDetail"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackList": [
+        2
+      ],
+      "RestockRequestService/RestockRequestDetail": [
+        1
+      ],
+      "RestockRequestService/RestockRequestNoteList": [
+        2
+      ],
+      "RestockRequestService/RestockTagList": [
+        1
+      ],
+      "TeamService/TeamDetail": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 737.8,
+      "min": 701.9,
+      "max": 868.8,
+      "n": 5
+    },
+    "cold_usable_ms": 1407.1,
+    "cold_requests": 12,
+    "cold_preflights": 12,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 668.2,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 597.7,
+        "after_save": -1,
+        "change": "requests 6→7"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1116.5,
+        "after_save": -1,
+        "change": "requests 7→8; usable 598 ms→1116 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 737.8,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "return-accept": {
+    "screen": "return-accept",
+    "date": "2026-12-13",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/returns/26/accept",
+    "requests_shell": 4,
+    "requests_screen": 7,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderDetail": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamByIds": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderDetail",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "RackService/RackList"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderDetail": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackList": [
+        2
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 864.4,
+      "min": 847.5,
+      "max": 948.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1449.9,
+    "cold_requests": 11,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "typing": [
+      {
+        "field": "line broken",
+        "testid": "return-accept-broken-{return_item}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 491,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 491,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 491,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "OrderReturnAcceptPage",
+            "starts": 9,
+            "renders": 4419
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1134
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 459
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 279
+          },
+          {
+            "name": "Text",
+            "renders": 225
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 225
+          },
+          {
+            "name": "Button",
+            "renders": 144
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 144
+          },
+          {
+            "name": "Stack",
+            "renders": 117
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 144
+          },
+          {
+            "name": "Outcome",
+            "renders": 27
+          },
+          {
+            "name": "Group",
+            "renders": 18
+          },
+          {
+            "name": "PcsMark",
+            "renders": 18
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 18
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 9
+          },
+          {
+            "name": "CharCount",
+            "renders": 9
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 9
+          }
+        ]
+      },
+      {
+        "field": "line note",
+        "testid": "return-accept-note-{return_item}",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 733,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 733,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 733,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "OrderReturnAcceptPage",
+            "starts": 10,
+            "renders": 7330
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 1760
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 940
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 340
+          },
+          {
+            "name": "Text",
+            "renders": 230
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 230
+          },
+          {
+            "name": "Button",
+            "renders": 200
+          },
+          {
+            "name": "SelectItem",
+            "renders": 200
+          },
+          {
+            "name": "SelectItemIndicator",
+            "renders": 200
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 200
+          },
+          {
+            "name": "Group",
+            "renders": 30
+          },
+          {
+            "name": "Outcome",
+            "renders": 30
+          },
+          {
+            "name": "QuantityInput",
+            "renders": 30
+          },
+          {
+            "name": "PcsMark",
+            "renders": 20
+          },
+          {
+            "name": "BalanceBadge",
+            "renders": 10
+          },
+          {
+            "name": "CharCount",
+            "renders": 10
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 10
+          }
+        ]
+      },
+      {
+        "field": "courier note",
+        "testid": "return-accept-charge-note",
+        "keys": 10,
+        "commits_per_key": 1,
+        "components_per_key": 245,
+        "trailing": 0,
+        "passes": [
+          {
+            "commits_per_key": 1,
+            "components_per_key": 245,
+            "trailing": 0
+          },
+          {
+            "commits_per_key": 1,
+            "components_per_key": 245,
+            "trailing": 0
+          }
+        ],
+        "starts": [
+          {
+            "name": "OrderReturnAcceptPage",
+            "starts": 10,
+            "renders": 2450
+          }
+        ],
+        "top": [
+          {
+            "name": "Insertion",
+            "renders": 660
+          },
+          {
+            "name": "(anonymous)",
+            "renders": 210
+          },
+          {
+            "name": "chakra(div)",
+            "renders": 150
+          },
+          {
+            "name": "Text",
+            "renders": 140
+          },
+          {
+            "name": "chakra(p)",
+            "renders": 140
+          },
+          {
+            "name": "Button",
+            "renders": 120
+          },
+          {
+            "name": "chakra(button)",
+            "renders": 120
+          },
+          {
+            "name": "Stack",
+            "renders": 80
+          }
+        ],
+        "app": [
+          {
+            "name": "Button",
+            "renders": 120
+          },
+          {
+            "name": "CharCount",
+            "renders": 10
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 10
+          },
+          {
+            "name": "CurrencyInput",
+            "renders": 10
+          },
+          {
+            "name": "OrderReturnAcceptPage",
+            "renders": 10
+          },
+          {
+            "name": "OrderStatusBadge",
+            "renders": 10
+          },
+          {
+            "name": "PcsMark",
+            "renders": 10
+          },
+          {
+            "name": "ReadyLine",
+            "renders": 10
+          }
+        ]
+      }
+    ],
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-13",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 864.4,
+        "after_save": -1,
+        "typing": "line broken 1 · line note 1 · courier note 1",
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
+  "returns": {
+    "screen": "returns",
+    "date": "2026-12-13",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/returns",
+    "requests_shell": 4,
+    "requests_screen": 8,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderList": 1,
+      "OrderService/OrderStat": 1,
+      "ShipmentChannelService/ShipmentChannelList": 2,
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderList",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderList",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderList",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderList",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderList": [
+        1
+      ],
+      "OrderService/OrderStat": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1,
+        2
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 715.2,
+      "min": 634.3,
+      "max": 836.8,
+      "n": 5
+    },
+    "cold_usable_ms": 1138.8,
+    "cold_requests": 12,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 4,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 596.8,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 5,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 834.7,
+        "after_save": -1,
+        "change": "requests 4→5; usable (noisy) 597 ms→835 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 5,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 589.1,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-13",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 715.2,
+        "after_save": -1,
+        "change": "requests 5→8; chain 1→2"
+      }
+    ]
+  },
+  "settlement": {
+    "screen": "settlement",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/settlement",
+    "requests_shell": 3,
+    "requests_screen": 5,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderRefsByIds": 1,
+      "SettlementService/OrderSettlementList": 1,
+      "ShopService/ShopList": 2
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "SettlementService/OrderSettlementList",
+      "OrderService/OrderRefsByIds"
+    ],
+    "chains": [
+      [
+        "SettlementService/OrderSettlementList",
+        "OrderService/OrderRefsByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderRefsByIds": [
+        2
+      ],
+      "SettlementService/OrderSettlementList": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 662.1,
+      "min": 632.7,
+      "max": 706.6,
+      "n": 5
+    },
+    "cold_usable_ms": 1165.2,
+    "cold_requests": 8,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 665.7,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-07",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 460.5,
+        "after_save": -1,
+        "change": "requests 3→4; chain 1→2"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 998.5,
+        "after_save": -1,
+        "change": "requests 4→5; usable 460 ms→998 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 662.1,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "settlement-imports": {
+    "screen": "settlement-imports",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/settlement/imports",
+    "requests_shell": 3,
+    "requests_screen": 7,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "SettlementImporterService/UploadedFileList": 1,
+      "ShopService/ShopList": 5
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "SettlementImporterService/UploadedFileList"
+      ],
+      [
+        "ShopService/ShopList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "SettlementImporterService/UploadedFileList": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 579.2,
+      "min": 540.1,
+      "max": 609.8,
+      "n": 5
+    },
+    "cold_usable_ms": 1019.4,
+    "cold_requests": 10,
+    "cold_preflights": 9,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 6,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 520,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 7,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 950.9,
+        "after_save": -1,
+        "change": "requests 6→7; usable (noisy) 520 ms→951 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 7,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 579.2,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "settlement-report": {
+    "screen": "settlement-report",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/settlement/report",
+    "requests_shell": 3,
+    "requests_screen": 6,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "SettlementAnalyticService/MetricData": 3,
+      "SettlementAnalyticService/MetricSearch": 1,
+      "ShopService/ShopList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "SettlementAnalyticService/MetricSearch",
+      "SettlementAnalyticService/MetricData"
+    ],
+    "chains": [
+      [
+        "SettlementAnalyticService/MetricSearch",
+        "SettlementAnalyticService/MetricData"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "SettlementAnalyticService/MetricData": [
+        1,
+        2
+      ],
+      "SettlementAnalyticService/MetricSearch": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 796.9,
+      "min": 671.6,
+      "max": 898.7,
+      "n": 5
+    },
+    "cold_usable_ms": 1091.1,
+    "cold_requests": 9,
+    "cold_preflights": 8,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 753.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 799.7,
+        "after_save": -1,
+        "change": "requests 5→6"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 796.9,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "shop-detail": {
+    "screen": "shop-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/shops/1",
+    "requests_shell": 3,
+    "requests_screen": 6,
+    "by_method": {
+      "FinancialAccountService/FinancialAccountList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ShopService/ShopDetail": 1,
+      "ShopService/ShopUserList": 1,
+      "UserService/UserByIDs": 1,
+      "UserService/UserList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "ShopService/ShopUserList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "ShopService/ShopDetail",
+        "FinancialAccountService/FinancialAccountList"
+      ],
+      [
+        "ShopService/ShopDetail",
+        "UserService/UserList"
+      ],
+      [
+        "ShopService/ShopUserList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "FinancialAccountService/FinancialAccountList": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ShopService/ShopDetail": [
+        1
+      ],
+      "ShopService/ShopUserList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ],
+      "UserService/UserList": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 435.1,
+      "min": 420,
+      "max": 530.2,
+      "n": 5
+    },
+    "cold_usable_ms": 1130.1,
+    "cold_requests": 9,
+    "cold_preflights": 9,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "ShopUserSetPrimary",
+      "rpc": "ShopService/ShopUserSetPrimary",
+      "sent": true,
+      "count": 1,
+      "rpcs": [
+        "ShopService/ShopDetail"
+      ],
+      "by_method": {
+        "ShopService/ShopDetail": 1
+      },
+      "verdict": "recorded"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 5,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 522.1,
+        "noisy": true,
+        "after_save": 1,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 843.6,
+        "after_save": 1,
+        "change": "requests 5→6; usable (noisy) 522 ms→844 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 435.1,
+        "after_save": 1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "shops": {
+    "screen": "shops",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/shops",
+    "requests_shell": 3,
+    "requests_screen": 4,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "ShopService/ShopList": 2,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "ShopService/ShopList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "ShopService/ShopList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ShopService/ShopList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 538,
+      "min": 509,
+      "max": 601.9,
+      "n": 5
+    },
+    "cold_usable_ms": 1018.9,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 4,
+        "dup": 1,
+        "chain": 2,
+        "usable_ms": 637.6,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 800.7,
+        "after_save": -1,
+        "change": "usable (noisy) 638 ms→801 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 538,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "statement": {
+    "screen": "statement",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/statement",
+    "requests_shell": 4,
+    "requests_screen": 3,
+    "by_method": {
+      "ExpenseService/ExpenseDaily": 1,
+      "LiabilityService/LiabilityDaily": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "ExpenseService/ExpenseDaily"
+    ],
+    "chains": [
+      [
+        "ExpenseService/ExpenseDaily"
+      ],
+      [
+        "LiabilityService/LiabilityDaily"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "ExpenseService/ExpenseDaily": [
+        1
+      ],
+      "LiabilityService/LiabilityDaily": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 384.5,
+      "min": 363.7,
+      "max": 422,
+      "n": 5
+    },
+    "cold_usable_ms": 937.6,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 466.2,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 660,
+        "after_save": -1,
+        "change": "requests 2→3; usable (noisy) 466 ms→660 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 384.5,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "supplier-detail": {
+    "screen": "supplier-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/suppliers/1",
+    "requests_shell": 3,
+    "requests_screen": 7,
+    "by_method": {
+      "InventoryService/SupplierGoods": 2,
+      "NotificationService/NotificationUnreadCount": 1,
+      "SupplierChannelService/SupplierChannelList": 2,
+      "SupplierService/SupplierDetail": 1,
+      "TeamService/TeamByIds": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "InventoryService/SupplierGoods",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "InventoryService/SupplierGoods",
+        "TeamService/TeamByIds"
+      ],
+      [
+        "SupplierService/SupplierDetail",
+        "InventoryService/SupplierGoods"
+      ],
+      [
+        "SupplierService/SupplierDetail",
+        "SupplierChannelService/SupplierChannelList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/SupplierGoods": [
+        1,
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "SupplierChannelService/SupplierChannelList": [
+        1,
+        2
+      ],
+      "SupplierService/SupplierDetail": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 524.8,
+      "min": 513.2,
+      "max": 572,
+      "n": 5
+    },
+    "cold_usable_ms": 998.5,
+    "cold_requests": 10,
+    "cold_preflights": 8,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 576.4,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1158.2,
+        "after_save": -1,
+        "change": "requests 6→7; usable (noisy) 576 ms→1158 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 524.8,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "suppliers": {
+    "screen": "suppliers",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/suppliers",
+    "requests_shell": 3,
+    "requests_screen": 4,
+    "by_method": {
+      "InventoryService/SupplierGoods": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "SupplierService/SupplierList": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "SupplierService/SupplierList",
+      "InventoryService/SupplierGoods"
+    ],
+    "chains": [
+      [
+        "SupplierService/SupplierList",
+        "InventoryService/SupplierGoods"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/SupplierGoods": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "SupplierService/SupplierList": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 666.3,
+      "min": 632.7,
+      "max": 731.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1201.4,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 614.1,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1150.1,
+        "after_save": -1,
+        "change": "requests 3→4; usable (noisy) 614 ms→1150 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 666.3,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "team-detail": {
+    "screen": "team-detail",
+    "date": "2026-12-11",
+    "role": "root",
+    "url": "http://localhost:5251/teams/2",
+    "requests_shell": 2,
+    "requests_screen": 4,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamService/TeamDetail": 1,
+      "UserService/UserList": 1,
+      "WarehouseInfoService/WarehouseInfoDetail": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "TeamService/TeamDetail",
+      "UserService/UserList"
+    ],
+    "chains": [
+      [
+        "TeamService/TeamDetail",
+        "UserService/UserList"
+      ],
+      [
+        "TeamService/TeamDetail",
+        "WarehouseInfoService/WarehouseInfoDetail"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamService/TeamDetail": [
+        1
+      ],
+      "UserService/UserList": [
+        2
+      ],
+      "WarehouseInfoService/WarehouseInfoDetail": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 469.6,
+      "min": 390.5,
+      "max": 505.5,
+      "n": 5
+    },
+    "cold_usable_ms": 1038.5,
+    "cold_requests": 6,
+    "cold_preflights": 6,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 463,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 755.9,
+        "after_save": -1,
+        "change": "requests 3→4; usable (noisy) 463 ms→756 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 469.6,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "teams": {
+    "screen": "teams",
+    "date": "2026-12-11",
+    "role": "root",
+    "url": "http://localhost:5251/teams",
+    "requests_shell": 2,
+    "requests_screen": 3,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamReturnConfigurationService/TeamReturnConfigurationByIds": 1,
+      "TeamService/TeamList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "TeamService/TeamList",
+      "TeamReturnConfigurationService/TeamReturnConfigurationByIds"
+    ],
+    "chains": [
+      [
+        "TeamService/TeamList",
+        "TeamReturnConfigurationService/TeamReturnConfigurationByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamReturnConfigurationService/TeamReturnConfigurationByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 428.4,
+      "min": 357.5,
+      "max": 474.8,
+      "n": 5
+    },
+    "cold_usable_ms": 1036.6,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 448.7,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 643.9,
+        "after_save": -1,
+        "change": "requests 2→3; usable (noisy) 449 ms→644 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 428.4,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "transfers-selling": {
+    "screen": "transfers-selling",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/inbound/transfer",
+    "requests_shell": 3,
+    "requests_screen": 3,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamService/TeamList": 1,
+      "WarehouseTransferService/WarehouseTransferList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "TeamService/TeamList"
+      ],
+      [
+        "WarehouseTransferService/WarehouseTransferList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "WarehouseTransferService/WarehouseTransferList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 625.6,
+      "min": 579.2,
+      "max": 679.4,
+      "n": 5
+    },
+    "cold_usable_ms": 1136.4,
+    "cold_requests": 6,
+    "cold_preflights": 6,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 469.9,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 780.2,
+        "after_save": -1,
+        "change": "requests 2→3; usable (noisy) 470 ms→780 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 625.6,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "user-detail": {
+    "screen": "user-detail",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/users/5",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "UserService/UserTeams": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "UserService/UserTeams"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "UserService/UserTeams": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 547.1,
+      "min": 458.4,
+      "max": 678.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1223.3,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 1,
+        "chain": 2,
+        "usable_ms": 1278.4,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 490.8,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 547.1,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "users": {
+    "screen": "users",
+    "date": "2026-12-11",
+    "role": "seller",
+    "url": "http://localhost:5251/users",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "UserService/UserList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 1,
+    "chain": [
+      "UserService/UserList"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "UserService/UserList"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "UserService/UserList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 897.9,
+      "min": 797.4,
+      "max": 960.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1485.3,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 1,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 441,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 877.9,
+        "after_save": -1,
+        "change": "requests 1→2; usable (noisy) 441 ms→878 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 897.9,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "warehouse-edit": {
+    "screen": "warehouse-edit",
+    "date": "2026-12-11",
+    "role": "root",
+    "url": "http://localhost:5251/teams/2/edit",
+    "requests_shell": 2,
+    "requests_screen": 3,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "TeamService/TeamDetail": 1,
+      "WarehouseInfoService/WarehouseInfoDetail": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "NotificationService/NotificationUnreadCount"
+    ],
+    "chains": [
+      [
+        "NotificationService/NotificationUnreadCount"
+      ],
+      [
+        "TeamService/TeamDetail"
+      ],
+      [
+        "WarehouseInfoService/WarehouseInfoDetail"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "TeamService/TeamDetail": [
+        1
+      ],
+      "WarehouseInfoService/WarehouseInfoDetail": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 555.5,
+      "min": 507,
+      "max": 684.4,
+      "n": 5
+    },
+    "cold_usable_ms": 1170.4,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "save unchanged (TeamUpdate → WarehouseInfoUpdate) — opens the team",
+      "rpc": "WarehouseInfoService/WarehouseInfoUpdate",
+      "sent": true,
+      "count": 3,
+      "rpcs": [
+        "WarehouseInfoService/WarehouseInfoDetail",
+        "UserService/UserList",
+        "TeamService/TeamDetail"
+      ],
+      "by_method": {
+        "TeamService/TeamDetail": 1,
+        "UserService/UserList": 1,
+        "WarehouseInfoService/WarehouseInfoDetail": 1
+      },
+      "verdict": "recorded",
+      "url_after": "http://localhost:5251/teams/2"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 3,
+        "dup": 1,
+        "chain": 2,
+        "usable_ms": 433.8,
+        "noisy": true,
+        "after_save": 3,
+        "change": "first baseline (P1)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 894.2,
+        "after_save": 3,
+        "change": "usable (noisy) 434 ms→894 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 3,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 555.5,
+        "after_save": 3,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "warehouse-order": {
+    "screen": "warehouse-order",
+    "date": "2026-12-11",
+    "role": "wh_staff",
+    "url": "http://localhost:5251/outbound/warehouse-orders/2",
+    "requests_shell": 2,
+    "requests_screen": 4,
+    "by_method": {
+      "InventoryService/StockPickLocations": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderPickLines": 1,
+      "RackService/RackList": 1
+    },
+    "duplicates": 0,
+    "preflights": 2,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderPickLines",
+      "InventoryService/StockPickLocations"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderPickLines",
+        "InventoryService/StockPickLocations"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/StockPickLocations": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderPickLines": [
+        1
+      ],
+      "RackService/RackList": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 563.8,
+      "min": 514.5,
+      "max": 605.4,
+      "n": 5
+    },
+    "cold_usable_ms": 1085.7,
+    "cold_requests": 6,
+    "cold_preflights": 6,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 4,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 345,
+        "noisy": true,
+        "after_save": 3,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-09",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 286.6,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 871.2,
+        "after_save": -1,
+        "change": "requests 3→4; usable 287 ms→871 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 563.8,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "warehouse-order-detail": {
+    "screen": "warehouse-order-detail",
+    "date": "2026-12-11",
+    "role": "wh_staff",
+    "url": "http://localhost:5251/outbound/warehouse-orders/2/detail",
+    "requests_shell": 2,
+    "requests_screen": 10,
+    "by_method": {
+      "InventoryService/StockPickLocations": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderDetail": 1,
+      "OrderService/OrderTagList": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderDetail",
+      "ProductService/ProductByIds"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/StockPickLocations"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "TeamService/TeamByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/StockPickLocations": [
+        2
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderDetail": [
+        1
+      ],
+      "OrderService/OrderTagList": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "RackService/RackList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 790.2,
+      "min": 751.5,
+      "max": 1010.3,
+      "n": 5
+    },
+    "cold_usable_ms": 1655.6,
+    "cold_requests": 12,
+    "cold_preflights": 12,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "OrderNoteCreate (a note on the order, as the warehouse)",
+      "rpc": "OrderService/OrderNoteCreate",
+      "sent": true,
+      "count": 4,
+      "rpcs": [
+        "OrderService/OrderDetail",
+        "OrderService/OrderTagList",
+        "InventoryService/StockPickLocations",
+        "UserService/UserByIDs"
+      ],
+      "by_method": {
+        "InventoryService/StockPickLocations": 1,
+        "OrderService/OrderDetail": 1,
+        "OrderService/OrderTagList": 1,
+        "UserService/UserByIDs": 1
+      },
+      "verdict": "recorded"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 475.9,
+        "after_save": 4,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1065.8,
+        "after_save": 4,
+        "change": "requests 9→10; usable 476 ms→1066 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 790.2,
+        "after_save": 4,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "warehouse-orders": {
+    "screen": "warehouse-orders",
+    "date": "2026-12-11",
+    "role": "wh_staff",
+    "url": "http://localhost:5251/outbound/warehouse-orders",
+    "requests_shell": 2,
+    "requests_screen": 10,
+    "by_method": {
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderList": 1,
+      "OrderService/OrderStat": 1,
+      "OrderService/OrderTagList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 2,
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamList": 2,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "OrderService/OrderList",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderList",
+        "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderList",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderList",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "slow_reruns": 1,
+    "waves": {
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderList": [
+        1
+      ],
+      "OrderService/OrderStat": [
+        1
+      ],
+      "OrderService/OrderTagList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1,
+        2
+      ],
+      "ShopService/ShopByIds": [
+        2
+      ],
+      "TeamService/TeamList": [
+        1
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 2454.9,
+      "min": 1432.2,
+      "max": 3066.1,
+      "n": 5
+    },
+    "cold_usable_ms": 2067.2,
+    "cold_requests": 12,
+    "cold_preflights": 10,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1052.9,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 2267.4,
+        "after_save": -1,
+        "change": "requests 9→10; usable (noisy) 1053 ms→2267 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 2454.9,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  },
+  "warehouse-product": {
+    "screen": "warehouse-product",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/products/1",
+    "requests_shell": 4,
+    "requests_screen": 18,
+    "by_method": {
+      "InventoryService/BatchList": 1,
+      "InventoryService/CostLayerList": 1,
+      "InventoryService/PlacementList": 1,
+      "InventoryService/ProductPlaces": 1,
+      "InventoryService/ProductStockSummary": 1,
+      "InventoryService/StockCost": 1,
+      "InventoryService/StockHistory": 3,
+      "NotificationService/NotificationUnreadCount": 1,
+      "OrderService/OrderList": 1,
+      "ProductService/ProductByIds": 1,
+      "ProductService/ProductTagsByIds": 1,
+      "RackService/RackList": 1,
+      "RestockRequestService/RestockRequestList": 2,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "InventoryService/StockHistory",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "InventoryService/StockHistory",
+        "UserService/UserByIDs"
+      ],
+      [
+        "ProductService/ProductByIds",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/BatchList": [
+        1
+      ],
+      "InventoryService/CostLayerList": [
+        1
+      ],
+      "InventoryService/PlacementList": [
+        1
+      ],
+      "InventoryService/ProductPlaces": [
+        1
+      ],
+      "InventoryService/ProductStockSummary": [
+        1
+      ],
+      "InventoryService/StockCost": [
+        1
+      ],
+      "InventoryService/StockHistory": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "OrderService/OrderList": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        1
+      ],
+      "ProductService/ProductTagsByIds": [
+        1
+      ],
+      "RackService/RackList": [
+        1
+      ],
+      "RestockRequestService/RestockRequestList": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ],
+      "UserService/UserByIDs": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 825.7,
+      "min": 732.5,
+      "max": 881.7,
+      "n": 5
+    },
+    "cold_usable_ms": 1206.7,
+    "cold_requests": 22,
+    "cold_preflights": 22,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 17,
+        "dup": 1,
+        "chain": 6,
+        "usable_ms": 478.7,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 18,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 825.7,
+        "after_save": -1,
+        "change": "requests 17→18; usable (noisy) 479 ms→826 ms"
+      }
+    ]
+  },
+  "warehouse-products": {
+    "screen": "warehouse-products",
+    "date": "2026-12-11",
+    "role": "wh_owner",
+    "url": "http://localhost:5251/inventories/products",
+    "requests_shell": 4,
+    "requests_screen": 4,
+    "by_method": {
+      "InventoryService/WarehouseStockList": 1,
+      "NotificationService/NotificationUnreadCount": 1,
+      "ProductService/ProductTagList": 1,
+      "TeamService/TeamByIds": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 2,
+    "chain": [
+      "InventoryService/WarehouseStockList",
+      "TeamService/TeamByIds"
+    ],
+    "chains": [
+      [
+        "InventoryService/WarehouseStockList",
+        "TeamService/TeamByIds"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      2,
+      2
+    ],
+    "waves": {
+      "InventoryService/WarehouseStockList": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ],
+      "ProductService/ProductTagList": [
+        1
+      ],
+      "TeamService/TeamByIds": [
+        2
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "FoundRequestService/FoundRequestList": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 775.8,
+      "min": 655.8,
+      "max": 820,
+      "n": 5
+    },
+    "cold_usable_ms": 1404.6,
+    "cold_requests": 8,
+    "cold_preflights": 8,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-11-21",
+        "requests": 2,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 479.5,
+        "noisy": true,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 397.4,
+        "after_save": -1,
+        "change": "requests 2→3"
+      },
+      {
+        "date": "2026-12-10",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1466.1,
+        "after_save": -1,
+        "change": "requests 3→4; usable 397 ms→1466 ms"
+      },
+      {
+        "date": "2026-12-11",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 775.8,
+        "after_save": -1,
+        "change": "no change past a threshold"
+      }
+    ]
+  }
+}

@@ -54,6 +54,7 @@ export function WarehouseBand({
       px="card"
       py="3"
       data-testid="order-warehouse-band"
+      data-jump="warehouse"
     >
       <Flex direction="column" gap="card" wrap="wrap" justify="space-between">
         <Flex align="center" gap="3" minW="0">

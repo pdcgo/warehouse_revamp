@@ -73,9 +73,9 @@ func TestOrderList_FiltersByTheFirstEntryIntoAStatus(t *testing.T) {
 	timelineRow(t, db, firstBefore, "processed", enteredDay(11, 9))
 
 	// The window is inclusive at its end.
-	lastHour := seedImportOrder(t, db, shop, "LAST", "picked")
+	lastHour := seedImportOrder(t, db, shop, "LAST", "packed")
 	timelineRow(t, db, lastHour, "processed", enteredDay(12, 23))
-	timelineRow(t, db, lastHour, "picked", enteredDay(13, 8))
+	timelineRow(t, db, lastHour, "packed", enteredDay(13, 8))
 
 	// Never processed.
 	never := seedImportOrder(t, db, shop, "NEVER", "pending")
@@ -125,10 +125,10 @@ func TestOrderStat_FiltersByTheFirstEntryIntoAStatus(t *testing.T) {
 	svc := newService(t, db)
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
 
-	inWindow := seedImportOrder(t, db, shop, "IN", "picked")
+	inWindow := seedImportOrder(t, db, shop, "IN", "packed")
 	timelineRow(t, db, inWindow, "processed", enteredDay(11, 9))
 
-	outside := seedImportOrder(t, db, shop, "OUT", "picked")
+	outside := seedImportOrder(t, db, shop, "OUT", "packed")
 	timelineRow(t, db, outside, "processed", enteredDay(2, 9))
 
 	stat, err := svc.OrderStat(context.Background(), connect.NewRequest(&sellingv1.OrderStatRequest{

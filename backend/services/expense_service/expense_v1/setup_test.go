@@ -16,38 +16,75 @@ import (
 
 const teamA uint64 = 2
 
-// The accounts the fake financial_account_service knows, by what each one answers (an-expense-must-name-the-account-that-paid).
+// The accounts the fake financial_account_service knows, by what each one answers (an-expense-must-name-the-account-that-paid,
+// any-active-account-pays).
 const (
-	// Team A's active operational account — what every helper pays from. Answered for any team, so a race test's
-	// fresh team can pay from it too.
+	// Team A's active account — what every helper pays from. Answered for any team, so a race test's fresh team can pay
+	// from it too.
 	payingAccount uint64 = 7
-	// Archived — its operational mark went with it.
+	// Archived.
 	archivedAccount uint64 = 8
-	// Active, but not marked operational.
+	// Active and never marked for anything — it pays like any other active account.
 	plainAccount uint64 = 9
 	// Another team's — the fake answers it as absent for team A, as ByIds does.
 	otherTeamsAccount uint64 = 10
+	// The owner's `unknown` account (*Lainnya*), active — no bank named yet, so it never pays.
+	unknownAccount uint64 = 13
 )
 
 // The shop an ADS expense names in the helpers (an-expense-names-a-shop-only-for-ads).
 const adsShop uint64 = 77
+
+// The shops the fake shop service answers for (settlement-and-expense-ask-the-shop-first): every shop id is answered as
+// the asking team's — so the helpers' shops, and a race test's fresh team, need no setup — except otherTeamsShop, which
+// is warehouseTeam's alone, and unknownShop, which is nobody's.
+const (
+	// Closed — an expense still runs on it (a-closed-shop-refuses-only-new-selling).
+	closedShop uint64 = 78
+	// Another team's — answered as absent for every team but its own, as ShopAccessCheck does.
+	otherTeamsShop uint64 = 79
+	// No shop has this id.
+	unknownShop uint64 = 99
+)
+
+// fakeShops is the shop's answer, and counts how often it was asked.
+type fakeShops struct {
+	asked *int
+}
+
+func (f fakeShops) ShopOfTeam(_ context.Context, teamID, shopID uint64) (bool, error) {
+	if f.asked != nil {
+		*f.asked++
+	}
+
+	switch shopID {
+	case otherTeamsShop:
+		return teamID == warehouseTeam, nil
+	case unknownShop:
+		return false, nil
+	}
+
+	return true, nil
+}
 
 type fakeAccounts struct{}
 
 func (fakeAccounts) Account(_ context.Context, teamID, accountID uint64) (expense_v1.PayingAccount, bool, error) {
 	switch accountID {
 	case payingAccount:
-		return expense_v1.PayingAccount{Name: "BCA Operasional", Active: true, Operational: true}, true, nil
+		return expense_v1.PayingAccount{Name: "BCA Operasional", Active: true}, true, nil
 	case archivedAccount:
-		return expense_v1.PayingAccount{Name: "Mandiri Lama", Active: false, Operational: false}, true, nil
+		return expense_v1.PayingAccount{Name: "Mandiri Lama", Active: false}, true, nil
 	case plainAccount:
-		return expense_v1.PayingAccount{Name: "Tabungan Pemilik", Active: true, Operational: false}, true, nil
+		return expense_v1.PayingAccount{Name: "Tabungan Pemilik", Active: true}, true, nil
+	case unknownAccount:
+		return expense_v1.PayingAccount{Name: "Lainnya Toko Melati", Active: true, Unknown: true}, true, nil
 	case otherTeamsAccount:
 		if teamID == teamA {
 			return expense_v1.PayingAccount{}, false, nil
 		}
 
-		return expense_v1.PayingAccount{Name: "Their BCA", Active: true, Operational: true}, true, nil
+		return expense_v1.PayingAccount{Name: "Their BCA", Active: true}, true, nil
 	}
 
 	return expense_v1.PayingAccount{}, false, nil
@@ -73,7 +110,7 @@ func (fakeSides) SideOf(_ context.Context, teamID uint64) (expense_v1.TeamSide, 
 func newService(t *testing.T, db *gorm.DB) *expense_v1.Service {
 	t.Helper()
 
-	return expense_v1.NewService(db, nil, fakeAccounts{}, fakeSides{})
+	return expense_v1.NewService(db, nil, fakeAccounts{}, fakeSides{}, fakeShops{})
 }
 
 // sentEvents records what the service published, in order.
@@ -91,7 +128,7 @@ func (s *sentEvents) send(_ context.Context, _ *role_basev1.Identity, event *eve
 func newServiceSending(t *testing.T, db *gorm.DB, sent *sentEvents) *expense_v1.Service {
 	t.Helper()
 
-	return expense_v1.NewService(db, sent.send, fakeAccounts{}, fakeSides{})
+	return expense_v1.NewService(db, sent.send, fakeAccounts{}, fakeSides{}, fakeShops{})
 }
 
 // shopFor is the shop a helper's expense names: ADS names one, every other kind none.
@@ -101,6 +138,23 @@ func shopFor(kind expensev1.ExpenseKind) uint64 {
 	}
 
 	return 0
+}
+
+// typeFor is the type a helper's expense of a kind is recorded as (expense-types-sit-under-groups) — one money-out type
+// of that group; ADS's is the marketplace's ads, the one type that names a shop (shopFor). STOCK_LOSS has no type.
+func typeFor(kind expensev1.ExpenseKind) expensev1.ExpenseType {
+	switch kind {
+	case expensev1.ExpenseKind_EXPENSE_KIND_ADS:
+		return expensev1.ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE
+	case expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL:
+		return expensev1.ExpenseType_EXPENSE_TYPE_BASIC_SALARY
+	case expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL:
+		return expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY
+	case expensev1.ExpenseKind_EXPENSE_KIND_OTHER:
+		return expensev1.ExpenseType_EXPENSE_TYPE_OTHER_OUT
+	default:
+		return expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED
+	}
 }
 
 func page1() *commonv1.CommonPagination {
@@ -142,7 +196,7 @@ func record(
 	t.Helper()
 
 	res, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-		TeamId: teamA, Kind: kind, Amount: amount, OccurredAt: on, ShopId: shopFor(kind), FinanceAccountId: payingAccount,
+		TeamId: teamA, Kind: kind, Type: typeFor(kind), Amount: amount, OccurredAt: on, ShopId: shopFor(kind), FinanceAccountId: payingAccount,
 	}))
 	if err != nil {
 		t.Fatalf("ExpenseCreate(%v, %v, %s): %v", kind, amount, on, err)

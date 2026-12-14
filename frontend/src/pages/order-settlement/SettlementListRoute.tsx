@@ -8,14 +8,15 @@ import { ALL_DATES } from "../../components/datetime/DateRangePicker";
 import { useTeam } from "../../features/team/TeamContext";
 import {
   DEFAULT_SETTLEMENT_SORT,
-  useOrderSettlements,
+  useSettlementList,
   type SettlementSort,
   type SettlementSortKey,
 } from "../../features/settlement/queries";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { useDebounced } from "../../lib/useDebounced";
-import { dateRangeCodec, idCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
+import { dateRangeCodec, idCodec, oneOfCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { OrderSettlementPage } from "./index";
+import { SETTLEMENT_TABS, type SettlementTab } from "./settlementTab";
 
 // THE ROUTE-LEVEL CONTAINER for the settlement list.
 //
@@ -30,6 +31,9 @@ const DEFAULT_PAGE_SIZE = 20;
 
 // The columns the list sorts by (SettlementSortKey).
 const SORT_CODEC = sortCodec<SettlementSortKey>(["orderId", "sold", "received", "loss"]);
+// The tab row's tabs (the-settlement-list-prototype-is-accepted) — a hand-edited `?tab=` the row does not offer opens
+// Semua.
+const TAB_CODEC = oneOfCodec(SETTLEMENT_TABS);
 
 export function SettlementListRoute() {
   const { current } = useTeam();
@@ -43,11 +47,15 @@ export function SettlementListRoute() {
   const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
   const [range, setRange] = useUrlState("range", ALL_DATES, dateRangeCodec);
   const [sort, setSort] = useUrlState<SettlementSort>("sort", DEFAULT_SETTLEMENT_SORT, SORT_CODEC);
+  // The tab is kept in the URL with the other filters, Semua (`all`) left out of it.
+  const [tab, setTab] = useUrlState<SettlementTab>("tab", "all", TAB_CODEC);
 
   const teamId = current?.teamId;
   const q = useDebounced(search.trim());
   const { from, to } = jakartaWindowOf(range);
-  const query = useOrderSettlements({ teamId, shopId, q, from, to, sort, page, pageSize });
+  // Each row named by its order's current ref (one selling read per page) and its shop's name (the shop filter's own
+  // list) — the-settlement-list-reads-each-orders-ref-and-shop. Until the ref answers, a row shows the order id.
+  const { query, settlements } = useSettlementList({ teamId, shopId, q, from, to, sort, tab, page, pageSize });
 
   // Any filter change restarts at page 1: the page number belongs to the old result set, and page 4
   // of a narrower one is usually empty — which reads as "nothing matched" when plenty did.
@@ -78,12 +86,15 @@ export function SettlementListRoute() {
         INSIDE the list, around the card and the table, so the filter bar stays usable while it runs.
       */}
       <OrderSettlementPage
-        orders={query.data?.settlements ?? []}
+        orders={settlements}
         onOpenOrder={(orderId) => navigate(`/orders/${orderId}`)}
         busy={query.isFetching && !query.isPending}
         loading={query.isPending}
         // A new order is a new first page: page 3 of one ranking is not page 3 of another.
         sort={{ ...sort, onChange: (next) => refilter(() => setSort(next)) }}
+        // The tab row (the-settlement-list-prototype-is-accepted): the server narrows the rows, the cards and the count;
+        // a new tab starts the pager over, like every filter.
+        tabs={{ value: tab, onChange: (next) => refilter(() => setTab(next)) }}
         totals={
           query.data && {
             count: query.data.totalItems,

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../.storybook/fixtures";
+import { productsForStory } from "../../../.storybook/productStub";
 import { AllProductPicker, description } from "./AllProductPicker";
 import type { PickedProduct } from "./ProductSelect";
 
@@ -293,5 +294,36 @@ export const TheSearchTermSurvivesCrossingATab: Story = {
     await waitFor(async () =>
       await expect(screen.getByTestId(`product-picker-option-${PRIORITY_PRODUCT}`)).toBeInTheDocument(),
     );
+  },
+};
+
+// ACCEPTANCE catalogue 2 — `selling:owner` wants to sell a new product (team code ABC · code SHOE-42) · create product ·
+// **can be chosen for an order, shown with stock 0**: the order form's picker finds the product nobody has stocked yet on
+// My Product, reads its ready stock as 0 (no shelf row is 0, never blank), and Confirm hands it to the order.
+const NEW_PRODUCT = 9_196_042n;
+
+export const ANewProductIsChosenAtStockZero: Story = {
+  beforeEach: () => {
+    productsForStory({ id: NEW_PRODUCT, teamId: teams[0]!.id, productCode: "ABC-SHOE-42", name: "Shoe 42" });
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("product-picker-trigger"));
+    await waitFor(() => expect(screen.getByTestId("product-picker-dialog")).toBeVisible());
+    await userEvent.click(screen.getByTestId("product-picker-search"));
+    await userEvent.paste("SHOE-42");
+
+    const row = await screen.findByTestId(`product-picker-option-${NEW_PRODUCT}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(row).toBeVisible());
+    await waitFor(() => expect(screen.getByTestId(`product-picker-ready-${NEW_PRODUCT}`)).toHaveTextContent(/^0$/));
+
+    await userEvent.click(within(row).getByRole("checkbox"));
+    await userEvent.click(screen.getByTestId("product-picker-confirm"));
+
+    await waitFor(() => {
+      const picked = (args.onChange.mock.calls.at(-1)?.[0] ?? []) as PickedProduct[];
+      expect(picked.map((p) => p.id)).toEqual([NEW_PRODUCT]);
+    });
   },
 };

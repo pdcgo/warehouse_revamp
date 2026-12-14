@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Combobox, HStack, Span, useListCollection } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 import { useShopOptions } from "../../features/shops/queries";
 import { ShopStatusBadge } from "../../features/shops/ShopStatusBadge";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { MarketplaceBadge, marketplaceLabel } from "../badges/MarketplaceBadge";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
 export interface ShopSelectProps {
   /** The selling team whose shops to list — a shop is team-scoped, so this is required. */
@@ -47,6 +49,7 @@ export interface ShopSelectProps {
    * so. Never on a form that writes new selling: those offer open shops only.
    */
   asFilter?: boolean;
+  /** The caller's own words for the empty field; omitted = the app's `shops.select.placeholder` ("Select a shop"). */
   placeholder?: string;
   disabled?: boolean;
 }
@@ -84,9 +87,10 @@ export function ShopSelect({
   withClosed = false,
   keepClosed = false,
   asFilter = false,
-  placeholder = "Select a shop",
+  placeholder,
   disabled,
 }: ShopSelectProps) {
+  const { t } = useTranslation();
   // Read through the cache rather than fetching here (#176's gap, found via a flaky e2e).
   //
   // The hand-rolled version fetched ONCE in an effect keyed on `teamId`, and on failure set an error
@@ -209,10 +213,10 @@ export function ShopSelect({
     },
   });
 
-  // ⚠ `filled` tracks the COLLECTION, not the query — see the `key` below for why the difference
-  // decides whether a prefilled field renders blank. It also names the closed shop `keepClosed` holds: that one enters
-  // the collection only once the value IS it (a draft loading after the picker), a beat after the value changed — so its
-  // arrival remounts the field once more, or it would read blank.
+  // ⚠ `filled` tracks the COLLECTION, not the query — see ComboboxTextOnFill below for why the difference decides
+  // whether a prefilled field renders blank. It also names the closed shop `keepClosed` holds: that one enters the
+  // collection only once the value IS it (a draft loading after the picker), a beat after the value changed — so its
+  // arrival has the field read its text once more, or it would read blank.
   const [filled, setFilled] = useState<string | null>(null);
   const kept = keepClosed && !offerClosed ? (closedShops[0]?.id.toString() ?? "") : "";
 
@@ -227,12 +231,12 @@ export function ShopSelect({
 
   return (
     <Combobox.Root
-      // REMOUNTED ONCE, THE MOMENT THE SHOPS LAND — load-bearing, and the same fix TeamSelect carries
-      // with the same note. Zag derives the input's display text when the machine initialises (by
-      // looking `value` up in `collection`) and thereafter only when `value` CHANGES; a collection
-      // that fills in later does not re-derive it. An edit form that mounts with a shop already
-      // selected would therefore show a BLANK field forever, because its value never changes again.
-      key={filled === null ? "loading" : `ready-${filled}`}
+      // NEVER REMOUNTED when the shops land (#388). Zag derives the input's display text when the machine initialises
+      // (by looking `value` up in `collection`) and thereafter only when `value` CHANGES; a collection that fills in
+      // later does not re-derive it, so an edit form that mounts with a shop already selected would show a BLANK field
+      // forever. A `key` (loading → ready) remounted the field to re-derive it — and threw away the focused field with
+      // it: a dialog whose focus started here lost the focus to the page (the order page's Ubah Toko). The field now
+      // reads its text again in place, once per fill (ComboboxTextOnFill, below).
       collection={collection}
       disabled={disabled}
       // Only a keystroke searches; a pick, a blur or a click-to-open starts over — so the list reopens whole.
@@ -251,20 +255,23 @@ export function ShopSelect({
         onChange?.(picked ? BigInt(picked) : 0n);
       }}
     >
+      <ComboboxTextOnFill filled={filled === null ? null : `ready-${filled}`} />
       <Combobox.Control>
         {/* A NARROWED-TO-NOTHING list says which storefront it found nothing on. "Select a shop"
             over an empty dropdown reads as a broken control; "No Shopee shops" is a fact about the
-            team, and points at the filter as the thing to change. */}
+            team, and points at the filter as the thing to change. Every word the picker writes itself is the app's
+            (shops.select.*), so the extension's Indonesian panel reads "Tidak ada toko Shopee"; the storefront's name
+            is marketplaceLabel's. A caller's own placeholder still wins over the default one. */}
         <Combobox.Input
           data-testid="shop-select"
           // Room for the badge beside the indicators, so a long name stops before it rather than running under it.
           pe={pickedClosed ? "calc(var(--combobox-input-height) * 1.5 + 4.5rem)" : undefined}
           placeholder={
             error
-              ? "Shops unavailable"
+              ? t("shops.select.unavailable")
               : filtering && query.isSuccess && shops.length === 0 && closedShops.length === 0
-                ? `No ${marketplaceLabel(marketplace)} shops`
-                : placeholder
+                ? t("shops.select.noneOnMarketplace", { marketplace: marketplaceLabel(marketplace) })
+                : (placeholder ?? t("shops.select.placeholder"))
           }
         />
         <Combobox.IndicatorGroup>
@@ -280,7 +287,7 @@ export function ShopSelect({
           (Same reasoning as MarketplaceSelect.) */}
       <Combobox.Positioner>
         <Combobox.Content>
-          <Combobox.Empty>No shops found</Combobox.Empty>
+          <Combobox.Empty data-testid="shop-select-none-found">{t("shops.select.noneFound")}</Combobox.Empty>
           {collection.items.map((item) => (
             <Combobox.Item
               item={item}

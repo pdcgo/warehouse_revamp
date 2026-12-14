@@ -30,10 +30,21 @@ type Config struct {
 // DefaultMaxSizeBytes is the ceiling on ONE uploaded file: 15 MiB
 // (an-attached-file-is-up-to-15-mb-and-two-checks-run-at-once, docs/business/shipment/context_decision.md).
 //
-// ⚠ ONE CEILING FOR EVERY RESOURCE TYPE. The owner raised it from 10 MiB for the file attached to an order, and there
-// is no per-type cap to raise instead — so a payment proof, a product image, a profile picture and an order export may
-// be 15 MiB too. The order form states the same number (frontend ReceiptUpload's MAX_BYTES).
+// ⚠ ONE CEILING FOR EVERY RESOURCE TYPE BUT ONE. The owner raised it from 10 MiB for the file attached to an order, and
+// the raise held for every type — so a payment proof, a product image, a profile picture and an order export may be
+// 15 MiB too. The order form states the same number (frontend ReceiptUpload's MAX_BYTES). The one exception is an app
+// file (AppFileMaxSizeBytes).
 const DefaultMaxSizeBytes = 15 << 20
+
+// AppFileMaxSizeBytes is the ceiling on ONE app file — a version of an app the root team publishes, e.g. the San
+// Warehouse Extension's .zip (root-publishes-apps-and-the-teams-download-them, docs/business/apps/context_decision.md:
+// "any type, up to 50 MB"). The only type past DefaultMaxSizeBytes, and only Root uploads one (document_v1.maxSizeFor).
+const AppFileMaxSizeBytes = 50 << 20
+
+// AppIconMaxSizeBytes is the ceiling on ONE app icon — a square PNG, JPEG or WebP the app list and detail page draw
+// (apps-get-a-detail-page-an-icon-and-a-markdown-guide: "up to 1 MB"). Below DefaultMaxSizeBytes, and only Root uploads
+// one (document_v1.maxSizeFor).
+const AppIconMaxSizeBytes = 1 << 20
 
 // The two prefixes an object moves between: incoming (unconfirmed) → assets (permanent).
 const (

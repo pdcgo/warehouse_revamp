@@ -100,6 +100,7 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-person-report-refolds-too](#the-person-report-refolds-too) | `san report refold` also rebuilds the person report (`settlement-user-daily`) | owner, as recommended | — |
 | [a-fractional-statement-line-is-still-held](#a-fractional-statement-line-is-still-held) | a statement line with a real fraction is still held; reader float dust counts as whole | owner, as recommended | — |
 | [the-importer-posts-the-figure-it-read](#the-importer-posts-the-figure-it-read) | a statement figure within float dust of whole posts exactly as read, never snapped | owner, as recommended | — |
+| [the-log-keeps-an-order-balance-and-a-shop-balance](#the-log-keeps-an-order-balance-and-a-shop-balance) | every log row carries `order_balance` (the order's gap — today's `balance`) and `shop_balance` (the shop's money flow over every row of the shop, the estimate left out); `shop_settlements.last_balance` is that shop balance |
 
 ---
 
@@ -1159,6 +1160,8 @@ handler must refuse a second live `initial_total` outright, because the write AP
 Four stories pin it: `TeamAdminCannotAuthorTheSale`, `CustomerServiceMayAuthorTheSale`,
 **`SaleAlreadyAuthoredHidesTheType`** (the account vetoing the role) and `TheSaleFigureWarnsLouder`.
 
+✅ Built 2026-12-01 (#195) — the server half of the role: `SettlementPost` refuses a NEW `initial_total` from a selling admin (`PermissionDenied`, *a team admin cannot add an initial_total*), checked on the caller's role in the scoped team; its reversal stays open to the admin, and the owner, CS, root and the administrator post it as before. `settlement_v1/post_entry.go`; pinned through the real access interceptor by `settlement_v1/order_settlement_acceptance_test.go` (acceptance order_settlement 12, 14).
+
 ---
 
 ## design-accepted
@@ -1824,6 +1827,8 @@ the rest:
 ⚠ **What this decision does not say**, and the clarify asks: **which service owns the table**, and
 whether the settlement report **waits** for that pipeline or ships as a query first.
 
+🔄 *(2026-11-16, re-audit)* superseded by [the-fold-owns-the-report-not-the-writer](#the-fold-owns-the-report-not-the-writer) — this entry was withdrawn by [the-analytic-pointer-is-withdrawn-until-it-is-mature](#the-analytic-pointer-is-withdrawn-until-it-is-mature), and the pipeline it required is built under the fold decision: settlement publishes `SettlementLogPosted` (`settlement_service/settlement_v1/events.go`; `proto/warehouse/events/v1/event.proto`, field 300), `settlement_v1/analytic_fold.go` folds it, and the report tables are `settlement_service/db_migrations/00005_settlement_analytics.sql`; the ⛔ rows above are history.
+
 ---
 
 ## the-report-ships-as-a-query-first
@@ -1966,6 +1971,8 @@ owns the numbers is still open — see the clarify.
 [the-report-is-movement-dated](#the-report-is-movement-dated),
 [posted-on-buckets-the-report](#posted-on-buckets-the-report). This changes who computes them and when,
 never what they are.
+
+🔄 *(2026-11-16, re-audit)* **Built** — the fold-vs-writer choice this entry left open was closed by [the-fold-owns-the-report-not-the-writer](#the-fold-owns-the-report-not-the-writer) (the fold; its reason here was withdrawn by [the-analytic-pointer-is-withdrawn-until-it-is-mature](#the-analytic-pointer-is-withdrawn-until-it-is-mature)), and it is built: settlement publishes `SettlementLogPosted` (`settlement_service/settlement_v1/events.go`), `settlement_v1/analytic_fold.go` consumes it, the report tables are `settlement_service/db_migrations/00005_settlement_analytics.sql`; no `GROUP BY` phase exists. The ⛔ rows above are history.
 
 ---
 
@@ -2593,6 +2600,10 @@ oversight.** It makes two things load-bearing that were previously prudent: the 
 the only record of everything older than the retention window, and the **floor** that stops a replay
 deleting it. Set retention to its 31-day maximum, and keep dedup retention ≥ it.
 
+🔄 **2026-12-09** — ⚠ my spec (backlog #341): the local Pub/Sub emulator answers Seek with *Unimplemented*, so on the dev stack the replay could delete its range and then fail to redeliver it. The broker learns once whether Seek works, and the replay is refused BEFORE any delete when it does not — the figures stay as they were. Real Pub/Sub is unchanged.
+
+✅ **Built 2026-12-09 (#341, ⚠ my spec).** Measured on the local emulator first (`backend/cmd/app_development/replay_broker_emulator_test.go`): a seek to a time answers *Unimplemented* on an ORDERED subscription — every fold's is — while an unordered one seeks; and every dev fold's replay window reads 0, since the emulator reports no topic retention, so the window check already refused a dev-stack replay before any delete (no figures were ever wiped). Now each broker also learns ONCE whether a seek works — a probe seek of every subscription it seeks to now, the definite answer kept — and both `AnalyticReplayCompute`s (settlement's, the supplier's) ask it under the lock, right before the delete: FailedPrecondition *"the replay is refused before deleting anything … the local Pub/Sub emulator cannot replay …"*, every row as it was. It is asked last because a seek to now is a real seek — on a broker that seeks it marks what is undelivered as delivered — and the replay's own seek to its start day follows at once, so the two together are that seek alone. The window-0 refusal names the emulator too. A broker that seeks passes the probe and replays as before. Tests: `analytic_replay_cannot_seek_test.go` in settlement_v1 and supplier_v1 (refused, every row kept; a mutant dropping the check deletes them), the emulator test (window 0, *Unimplemented*, the answer cached; an unordered subscription passes; one ordered among several refuses); 6/6 mutants killed. [rpc.md](../../services/settlement_service/rpc.md#analyticreplaycompute--root-admin).
+
 ---
 
 ## the-order-commits-without-settlement
@@ -2994,6 +3005,8 @@ merits, at their own pace.
 *where* — into the marketplace wallet, or into our bank. Under the shortfall reading the shortfall is
 the same either way, so that ambiguity is no longer load-bearing on this screen. ⛔ **It is not
 answered**, only unblocked — a future wallet feature would need it.
+
+🔄 *(2026-12-07)* **The shop's money flow is tracked** — every log row now carries a `shop_balance` (every row of the shop, the estimate left out): [the-log-keeps-an-order-balance-and-a-shop-balance](#the-log-keeps-an-order-balance-and-a-shop-balance). The position stays as defined here.
 
 ---
 
@@ -3627,6 +3640,10 @@ flowchart LR
   ([the-system-runs-on-jakarta-time](../../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)).
   Grouping on the server makes the screens agree; that fix makes them correct.
 
+✅ Built 2026-11-15 — `ExpenseDaily` and `LiabilityDaily` take the grain (`group_by`: DAILY, MONTHLY, YEARLY) and group in the query — expense over `occurred_at`, the Team Balance ledger over the Jakarta day — one row per bucket keyed by its first day, a month exactly the sum of its days (Go tests across a month, a year and the Jakarta midnight); the span is 366 days / 60 months / 20 years (`backend/pkgs/san_period`). The daily statement sends the grain and no longer buckets days in the browser — same figures; its 366-day bound and yearly window are unchanged ([state](../../development_state/balance/context.md#2026-11-15--the-daily-statements-month-and-year-are-grouped-on-the-server)).
+
+✅ Built 2026-11-15 — the daily statement reads each grain's span: Harian up to 366 days, Bulanan up to 60 months, Tahunan up to 20 years, counted as `san_period` counts them (`frontend/src/lib/period.ts` `MAX_PERIOD_BUCKETS`) — three years of Tahunan are one call per service answering three rows. As on the Settlement Report, a new grain keeps the window, and a range longer than its grain is kept and refused by the line under the picker — never sent, never trimmed ([state](../../development_state/balance/context.md#2026-11-15--the-daily-statement-reads-each-grains-span)).
+
 ## the-fold-locks-shop-then-user
 
 > Owner, in chat (2026-09-28) — *"for q2 yes"*, to [analytic Q2](./analytic_context_clarify.md#question) as
@@ -3840,6 +3857,8 @@ flowchart LR
 | a second reader of the log | accepted, for a one-day repair — the replay decision avoided it for range rebuilds only |
 
 ✅ Built 2026-11-05 — `go run ./tools/san report refold --report settlement-shop-daily --shop <id> --date <yyyy-mm-dd> [--dry-run]` → `settlement_v1/day_refold.go`: the day's claimed log rows plus the never-folded ones over an hour old (claimed, so a redelivery folds nothing), the fold's locks, one row replaced, no other day written; tests `day_refold_test.go`, `TestRace_Refold_AFoldRacingItCountsEveryRowOnce`; run on the dev DB ([san.md](../../tools/san.md#report-refold)).
+
+✅ Built 2026-11-12 — every event-fed daily report refolds: `san report refold --report order-daily --team <id>` (selling `Analytic.DayRefold`, `selling_v1/order_analytic_refold.go` — `order_daily_reports` from the team's orders and timeline), `--report supplier-restock-daily --supplier <id>` and `--report supplier-sale-daily --supplier <id>` (supplier `DayRefold`, `supplier_v1/day_refold.go`, `day_refold_sales.go` — from the fold's claims plus inventory's accepts / selling's orders and inventory's takes, read through `inventory_v1.RestockAcceptedEventsOn`, `selling_v1.OrderSaleEventsOn`); each claims a lost event over an hour old the fold's way so a redelivery folds nothing, then takes the report in SHARE ROW EXCLUSIVE (the folds' own write lock — they take no advisory key); no balance, so no later day moves; reports folded in their writer's transaction (expense, financial account, inventory) need none — the fed-by table is in [san.md](../../tools/san.md#which-reports-it-rebuilds--the-fed-by-table). Tests `order_analytic_refold_test.go`, `day_refold_test.go` (supplier), raceaudit `TestRace_OrderDayRefold_*`, `TestRace_DayRefold_*`, `TestInterleave_DayRefold_AFoldInTheGapWaitsForTheReplace`; dry runs on the dev DB.
 
 ---
 
@@ -4122,3 +4141,52 @@ row. It is the reading [cancel-zeroes-the-live-sale](#cancel-zeroes-the-live-sal
 **The verdict.** Post the figure **exactly as read** — [the-backend-never-rounds-money](../order/context_decision.md#the-backend-never-rounds-money). Dust only decides whether the line is *whole*: within tolerance it is not held ([a-fractional-statement-line-is-still-held](#a-fractional-statement-line-is-still-held)), and it posts unsnapped; the screen shows it whole.
 
 ✅ **Built 2026-11-06** — settlement_importer `san_money.IsWhole` check; the posted change is the reader's figure.
+
+---
+
+## the-log-keeps-an-order-balance-and-a-shop-balance
+
+> In chat *(owner, 2026-12-07)*, after reading the settlement tables: *"in settlement log, can we have 2 balance, 1
+> order_balance and shop_balance, and estimate not counted in shop balance"*, then *"so in order balance, we know gap of
+> the profit, and in shop_balance we know flow of money in the shop"*.
+
+**The verdict.** Every `settlement_logs` row carries **two running balances**:
+
+- **`order_balance`** — the order's running position after the row, exactly today's `balance` on an order row: what the
+  buyer paid minus what reached us, so it reads **the gap in the profit**. A shop entry has none (NULL).
+- **`shop_balance`** — the shop's running total after the row over **every** row of the shop, order rows and shop entries
+  alike, **leaving out the estimate** (`initial_total` and `initial_total_cancel`): a payout in, a withdrawal out, a fee,
+  an adjustment — **the flow of money in the shop**. An estimate row carries it unchanged.
+
+`shop_settlements.last_balance` becomes that shop balance's current value. This settles
+[*"The shop's balance" names two different numbers*](./context_clarify.md#-the-shops-balance-now-names-two-different-numbers-and-neither-is-labelled)
+by naming them apart, and it partly reverses the owner's *"we dont care about shop wallet"* in
+[superseded-the-position-is-the-shortfall-not-the-wallet](#superseded-the-position-is-the-shortfall-not-the-wallet):
+the shop's money flow is now tracked. The position (`shop_settlement_daily_reports.close_balance`, *Position to date*)
+is unchanged.
+
+```mermaid
+flowchart LR
+  P["SettlementPost - a row"] --> E{"an estimate - initial_total or its cancel?"}
+  E -->|"yes"| U["shop_balance carried unchanged"]
+  E -->|"no"| A["shop_balance += change"]
+  P --> O{"order_id set?"}
+  O -->|"yes"| OB["order_balance += change"]
+  O -->|"no"| N["order_balance NULL"]
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| the columns | ⚠ my spec: `settlement_logs.balance` is renamed `order_balance` (NULL on a shop entry); a new `shop_balance double precision NOT NULL` on every row. Both exact sums of doubles, as `balance` is today |
+| the estimate | `initial_total` and `initial_total_cancel` — the frozen sale and its reversal. Every other type, `withdrawal` included, counts |
+| the lock | ⚠ my spec: every post locks its shop's `shop_settlements` row too, after the order's row — one order of locks everywhere, so two writers never deadlock; an order's shop move locks both shops by shop id. The builder measures the cost on a busy shop (an import and order events at once) and reports it |
+| `shop_settlements` | ⚠ my spec: one row per shop with any row; `last_balance` = Σ change of the shop's non-estimate rows. Its old meaning (shop entries only) goes |
+| existing rows | ⚠ my spec: a migration recomputes `shop_balance` for every row (running per shop, by id) and `shop_settlements.last_balance`; `order_balance` keeps the old values. Nothing is in production |
+| an order moving shop | its move rows (out of the old shop, into the new — non-estimate types) move the money between the two shops' balances by themselves |
+| the wire | ⚠ my spec: `SettlementEntry.balance` → `order_balance`, new `shop_balance`; the same on `SettlementLogPosted`. Every reader of the old field follows |
+| no opening balance | the shop balance starts at 0 at the shop's first row ([init-opening-balance-is-deleted](#init-opening-balance-is-deleted) stands), so it equals the marketplace wallet only when the shop's whole history is in the ledger |
+| the reports | unchanged — the daily fold sums `change`, never a stored balance |
+
+✅ **Built 2026-12-07** (#288) — settlement `00014_the_log_keeps_an_order_and_a_shop_balance.sql` (`balance` → `order_balance`, NULL on a shop row; new `shop_balance`; every row and every shop's account recomputed); `postEntry` locks the shop's account after the order's (`lockShopAccount`, `shopBalanceAfter`), `MoveOrderShop` both shops' in shop-id order; `SettlementEntry` / `SettlementLogPosted` carry `order_balance` (optional) and `shop_balance`. Tests `TestShopBalance_*` (post_entry_balances_test.go), raceaudit `TestRace_SettlementPost_OrderRowsAndShopEntriesShareTheShopBalance` / `…ShopMovesBesidePostsNeverDeadlock`, perfaudit `TestPerf_BusyShop_AnImportBesideOrderEvents` (the lock's cost: import ~3.5–4.3 → ~4.5–5.0 ms/row, an order placement's p50 ~5 → ~11 ms on one busy shop).

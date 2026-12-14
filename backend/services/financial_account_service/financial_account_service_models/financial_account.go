@@ -16,6 +16,10 @@ const (
 	ProviderJago      = "jago"
 	ProviderShopeePay = "shopeepay"
 	ProviderUnknown   = "unknown"
+	// A bank or a wallet outside the list — its account's name says which (bank-and-wallet-offer-other). Each goes
+	// with its own type only: other_bank with bank_account, other_wallet with wallet.
+	ProviderOtherBank   = "other_bank"
+	ProviderOtherWallet = "other_wallet"
 
 	StatusActive   = "active"
 	StatusArchived = "archived"

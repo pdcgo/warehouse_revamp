@@ -35,7 +35,7 @@ const Routed = (initial: string) =>
   );
 
 const meta = {
-  title: "Pages/Settlement/Report/Shop Entries Entry",
+  title: "Pages/Selling/Settlement/Report/Shop Entries Entry",
   component: SettlementReportPage,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asTeam(12n),

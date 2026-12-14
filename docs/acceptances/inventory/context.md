@@ -5,14 +5,14 @@ The first big feature. The focus is **restock**. Inventory needs products, but p
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [restock](restock.md) | 25 | 1 | 1 | 0 |
-| [placement](placement.md) | | | | |
-| [batch](batch.md) | | | | |
-| [transaction](transaction.md) | | | | |
-| [opname](opname.md) | | | | |
-| [warehouse_transfer](warehouse_transfer.md) | | | | |
-| [order](order.md) | | | | |
-| [adjustment](adjustment.md) | | | | |
-| [return](return.md) | | | | |
+| [restock](restock.md) | 188 | | 6 | 7 |
+| [placement](placement.md) | 26 | | | |
+| [batch](batch.md) | 22 | | | |
+| [transaction](transaction.md) | 11 | | | |
+| [opname](opname.md) | 79 | | | 1 |
+| [warehouse_transfer](warehouse_transfer.md) | 57 | | | |
+| [order](order.md) | 251 | | 1 | 5 |
+| [adjustment](adjustment.md) | 20 | | | |
+| [return](return.md) — the same givens as [order](order.md#return) | 41 | | 1 | |
 
 An empty row has not been discussed yet.

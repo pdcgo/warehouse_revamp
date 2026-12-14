@@ -37,15 +37,20 @@ type Restock struct {
 	Total        float64
 
 	// The courier's charge at the door (the-warehouse-cost-is-the-couriers-charge-at-the-door): ONE per restock, with
-	// its note (the-courier-is-paid-once-per-restock), entered by the warehouse at accept. Outside the total, inside the
-	// unit price (the-couriers-ask-is-in-the-unit-price).
+	// its note (the-courier-is-paid-once-per-restock), noted by the warehouse at Tandai Tiba or entered at Terima — final
+	// at Terima, whose figure replaces Tiba's (the-courier-charge-is-noted-at-tiba-and-final-at-terima). Outside the total,
+	// inside the unit price (the-couriers-ask-is-in-the-unit-price).
 	WarehouseAdditionalCost     float64
 	WarehouseAdditionalCostNote string
+	// A photo of the courier's slip for that charge (the-courier-slip-has-an-optional-photo, 00052) — a document_service
+	// document id, the warehouse's upload at Tiba or Terima; "" = none, and always "" while there is no charge.
+	WarehouseAdditionalCostFile string
 
 	// How a restock raised before paying accounts was paid for (#127) — read-only history, mapped in the handler layer.
 	PaymentType string
-	// The selling team's note on the whole restock (three-notes-one-writer-each).
-	Note string
+	// A restock's notes are not columns of it: they are its timeline, `restock_notes` (RestockNote,
+	// a-restocks-notes-are-a-timeline-added-to-never-edited). The old `note` / `warehouse_note` and their writer columns
+	// were dropped by 00069 (backlog #218).
 
 	// WHO handled it, as opaque user_service ids (no FK, like the team ids above). 0 until the act happens — and 0 on
 	// any row raised before 00018, which is deliberately not backfilled: a guessed id would put a real person's name
@@ -66,6 +71,14 @@ type Restock struct {
 	CancelledAt *time.Time
 	ArrivedAt   *time.Time
 	LostAt      *time.Time
+
+	// THE SETTLED MARK (backlog #101, 00060) — the selling team's *Tandai Selesai* on a problem or lost restock
+	// (a-restock-problem-is-settled-by-resolution-rows): when, by whom, and whether as an override. NULL / 0 / false = not
+	// settled; an inbound parcel's Terima that finds short or broken units lifts it again (🔄 A: a late shortfall reopens
+	// it).
+	SettledAt           *time.Time
+	SettledByUserID     uint64
+	SettledByIsOverride bool
 
 	// The lines. GORM loads them via RestockID.
 	Items []RestockItem `gorm:"foreignKey:RestockID"`

@@ -36,6 +36,9 @@ const (
 	// RestockRequestServiceRestockRequestCreateProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockRequestCreate RPC.
 	RestockRequestServiceRestockRequestCreateProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestCreate"
+	// RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockReceiptHeldByOtherTeam RPC.
+	RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockReceiptHeldByOtherTeam"
 	// RestockRequestServiceRestockRequestListProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockRequestList RPC.
 	RestockRequestServiceRestockRequestListProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestList"
@@ -66,17 +69,83 @@ const (
 	// RestockRequestServiceRestockInboundStatProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockInboundStat RPC.
 	RestockRequestServiceRestockInboundStatProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockInboundStat"
+	// RestockRequestServiceRestockCodPaidStatProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockCodPaidStat RPC.
+	RestockRequestServiceRestockCodPaidStatProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockCodPaidStat"
+	// RestockRequestServiceRestockSellingStatProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockSellingStat RPC.
+	RestockRequestServiceRestockSellingStatProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockSellingStat"
+	// RestockRequestServiceRestockRequestExportProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestExport RPC.
+	RestockRequestServiceRestockRequestExportProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestExport"
+	// RestockRequestServiceRestockRequestByIdsProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestByIds RPC.
+	RestockRequestServiceRestockRequestByIdsProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestByIds"
 	// RestockRequestServiceRestockReceiptPhotoProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockReceiptPhoto RPC.
 	RestockRequestServiceRestockReceiptPhotoProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockReceiptPhoto"
+	// RestockRequestServiceRestockDoorPhotosProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockDoorPhotos RPC.
+	RestockRequestServiceRestockDoorPhotosProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockDoorPhotos"
+	// RestockRequestServiceRestockReceivedCountCorrectProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockReceivedCountCorrect RPC.
+	RestockRequestServiceRestockReceivedCountCorrectProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockReceivedCountCorrect"
+	// RestockRequestServiceRestockRequestNoteAddProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestNoteAdd RPC.
+	RestockRequestServiceRestockRequestNoteAddProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestNoteAdd"
+	// RestockRequestServiceRestockRequestNoteListProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestNoteList RPC.
+	RestockRequestServiceRestockRequestNoteListProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestNoteList"
+	// RestockRequestServiceRestockTagListProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockTagList RPC.
+	RestockRequestServiceRestockTagListProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockTagList"
+	// RestockRequestServiceRestockTagManageListProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockTagManageList RPC.
+	RestockRequestServiceRestockTagManageListProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockTagManageList"
+	// RestockRequestServiceRestockTagCreateProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockTagCreate RPC.
+	RestockRequestServiceRestockTagCreateProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockTagCreate"
+	// RestockRequestServiceRestockTagSystemCreateProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockTagSystemCreate RPC.
+	RestockRequestServiceRestockTagSystemCreateProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockTagSystemCreate"
+	// RestockRequestServiceRestockTagRenameProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockTagRename RPC.
+	RestockRequestServiceRestockTagRenameProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockTagRename"
+	// RestockRequestServiceRestockTagDeleteProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockTagDelete RPC.
+	RestockRequestServiceRestockTagDeleteProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockTagDelete"
+	// RestockRequestServiceRestockRequestTagAddProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestTagAdd RPC.
+	RestockRequestServiceRestockRequestTagAddProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestTagAdd"
+	// RestockRequestServiceRestockRequestTagRemoveProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestTagRemove RPC.
+	RestockRequestServiceRestockRequestTagRemoveProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestTagRemove"
+	// RestockRequestServiceRestockRequestSystemTagAddProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestSystemTagAdd RPC.
+	RestockRequestServiceRestockRequestSystemTagAddProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestSystemTagAdd"
+	// RestockRequestServiceRestockRequestSystemTagRemoveProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestSystemTagRemove RPC.
+	RestockRequestServiceRestockRequestSystemTagRemoveProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestSystemTagRemove"
+	// RestockRequestServiceRestockResolutionCreateProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockResolutionCreate RPC.
+	RestockRequestServiceRestockResolutionCreateProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockResolutionCreate"
+	// RestockRequestServiceRestockRequestSettleProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockRequestSettle RPC.
+	RestockRequestServiceRestockRequestSettleProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestSettle"
 )
 
 // RestockRequestServiceClient is a client for the warehouse.inventory.v1.RestockRequestService
 // service.
 type RestockRequestServiceClient interface {
 	// The selling team raises a restock — the restock and its lines in one transaction, then Restock Created
-	// (a-created-restock-tells-the-financial-account).
+	// (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
+	// cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
 	RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error)
+	// A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
+	// 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
+	// the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
+	// save goes through; this team's own restocks are Create's refusal and the list's search, not this.
+	RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error)
 	// Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
 	RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error)
 	// The people a "who" filter offers (a-who-filter-lists-the-people-on-its-rows).
@@ -84,7 +153,8 @@ type RestockRequestServiceClient interface {
 	// One restock in full, with its lines and its trail. Same two-sided scope as List.
 	RestockRequestDetail(context.Context, *connect.Request[v1.RestockRequestDetailRequest]) (*connect.Response[v1.RestockRequestDetailResponse], error)
 	// The selling team edits — everything while ongoing, only the lines while arrived
-	// (the-lines-stay-editable-until-accepted).
+	// (the-lines-stay-editable-until-accepted). An ongoing edit to a resi or an Order ID another restock of the team holds
+	// is ALREADY_EXISTS with RestockReferenceInUse, as for Create.
 	RestockRequestUpdate(context.Context, *connect.Request[v1.RestockRequestUpdateRequest]) (*connect.Response[v1.RestockRequestUpdateResponse], error)
 	// The warehouse signs for the box: ongoing or lost → arrived (a-late-lost-box-is-signed-for-as-arrived).
 	RestockRequestArrive(context.Context, *connect.Request[v1.RestockRequestArriveRequest]) (*connect.Response[v1.RestockRequestArriveResponse], error)
@@ -99,9 +169,70 @@ type RestockRequestServiceClient interface {
 	RestockRequestLabels(context.Context, *connect.Request[v1.RestockRequestLabelsRequest]) (*connect.Response[v1.RestockRequestLabelsResponse], error)
 	// The headline over the warehouse's inbound queue: what is still on its way or at the door.
 	RestockInboundStat(context.Context, *connect.Request[v1.RestockInboundStatRequest]) (*connect.Response[v1.RestockInboundStatResponse], error)
+	// THE COD THE WAREHOUSE PAID (the-warehouse-sees-the-cod-it-paid): the courier's charge it handed over at the door
+	// (`warehouse_additional_cost`) on the restocks it accepted in a window, summed, and how many carried one.
+	RestockCodPaidStat(context.Context, *connect.Request[v1.RestockCodPaidStatRequest]) (*connect.Response[v1.RestockCodPaidStatResponse], error)
+	// THE SELLING RESTOCK LIST'S STATISTICS (the-restock-statistics-count-transactions-under-the-tabs): the team's restocks
+	// under the list's own filter, counted per status and in all, with what was ordered and paid — and the value per
+	// paying account for Rincian. Read only while the statistics are open (the-statistics-are-shut-and-read-when-opened).
+	RestockSellingStat(context.Context, *connect.Request[v1.RestockSellingStatRequest]) (*connect.Response[v1.RestockSellingStatResponse], error)
+	// THE SELLING RESTOCK LIST AS A FILE (the-restock-list-exports-and-filters-by-courier, on
+	// one-export-is-the-list-as-a-file and a-report-export-is-the-whole-view-as-a-file): exactly the restocks the list holds
+	// with this filter — the list's one predicate, the status tab and the courier included — every page of them, in the
+	// list's order and the screen's columns, as .xlsx. A server stream: every step a message with the progress, the
+	// expiring link to the stored file on the last. NOT a read — it stores a file — so the admin team's monitor and an
+	// agent's credential are refused (monitoring-keeps-what-only-reads).
+	RestockRequestExport(context.Context, *connect.Request[v1.RestockRequestExportRequest]) (*connect.ServerStreamForClient[v1.RestockRequestExportResponse], error)
+	// SEVERAL RESTOCKS IN ONE READ, for Cetak Label (the-labels-mark-their-one-by-one-read): each restock with its lines,
+	// and an accepted one's labels, by id — the guideline's ByIds shape, one call for every restock on the print.
+	RestockRequestByIds(context.Context, *connect.Request[v1.RestockRequestByIdsRequest]) (*connect.Response[v1.RestockRequestByIdsResponse], error)
 	// The restock's own warehouse opens its label photo (`receipt_file`) to match the box at its door
 	// (the-restocks-warehouse-opens-its-label-photo): checked here, signed by document_service in-process, no share.
 	RestockReceiptPhoto(context.Context, *connect.Request[v1.RestockReceiptPhotoRequest]) (*connect.Response[v1.RestockReceiptPhotoResponse], error)
+	// THE PHOTOS TAKEN AT THE DOOR, for both detail pages (the-detail-pages-show-the-broken-photo,
+	// the-detail-pages-show-the-slip-and-the-broken-rack): the courier's slip and each line's broken units, as the receiving
+	// warehouse kept them at Terima — for the restock's selling team and its warehouse, checked here, signed by
+	// document_service in-process (the label photo's door), no share.
+	RestockDoorPhotos(context.Context, *connect.Request[v1.RestockDoorPhotosRequest]) (*connect.Response[v1.RestockDoorPhotosResponse], error)
+	// KOREKSI JUMLAH TERIMA — the receiving warehouse corrects an ACCEPTED restock's received count
+	// (the-warehouse-corrects-a-wrong-stock-in-alone), under the restock row's lock; see received_count.proto.
+	RestockReceivedCountCorrect(context.Context, *connect.Request[v1.RestockReceivedCountCorrectRequest]) (*connect.Response[v1.RestockReceivedCountCorrectResponse], error)
+	// A RESTOCK'S NOTES ARE A TIMELINE, ADDED TO AND NEVER EDITED (a-restocks-notes-are-a-timeline-added-to-never-edited):
+	// either of the restock's two teams adds ONE note — its side from which of the two the call is scoped to — in every
+	// status. Writes no trail row: the timeline is its own history.
+	RestockRequestNoteAdd(context.Context, *connect.Request[v1.RestockRequestNoteAddRequest]) (*connect.Response[v1.RestockRequestNoteAddResponse], error)
+	// The restock's notes, the last added on top, a page at a time — read by whoever reads the restock (Detail's policy).
+	RestockRequestNoteList(context.Context, *connect.Request[v1.RestockRequestNoteListRequest]) (*connect.Response[v1.RestockRequestNoteListResponse], error)
+	// RESTOCK TAGS (backlog #87; messages in restock_tag.proto) — one app-wide list, unique names, a SYSTEM tag the
+	// admins' and the app's, a CUSTOM tag anyone's who may tag (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
+	// The app-wide list, for the Tag filter and the add box.
+	RestockTagList(context.Context, *connect.Request[v1.RestockTagListRequest]) (*connect.Response[v1.RestockTagListResponse], error)
+	// The admins' Kelola tag list — the same tags, each with how many restocks carry it.
+	RestockTagManageList(context.Context, *connect.Request[v1.RestockTagManageListRequest]) (*connect.Response[v1.RestockTagManageListResponse], error)
+	// A custom tag; a name already on the list answers that tag, never a twin.
+	RestockTagCreate(context.Context, *connect.Request[v1.RestockTagCreateRequest]) (*connect.Response[v1.RestockTagCreateResponse], error)
+	// A system tag, by an admin; the same one-name-one-tag answer.
+	RestockTagSystemCreate(context.Context, *connect.Request[v1.RestockTagSystemCreateRequest]) (*connect.Response[v1.RestockTagSystemCreateResponse], error)
+	// Rename, the admins' alone; never the app's own tags.
+	RestockTagRename(context.Context, *connect.Request[v1.RestockTagRenameRequest]) (*connect.Response[v1.RestockTagRenameResponse], error)
+	// Delete, the admins' alone — off every restock too; never the app's own tags.
+	RestockTagDelete(context.Context, *connect.Request[v1.RestockTagDeleteRequest]) (*connect.Response[v1.RestockTagDeleteResponse], error)
+	// A custom tag on / off a restock — either side, every role but a monitor, every status.
+	RestockRequestTagAdd(context.Context, *connect.Request[v1.RestockRequestTagAddRequest]) (*connect.Response[v1.RestockRequestTagAddResponse], error)
+	RestockRequestTagRemove(context.Context, *connect.Request[v1.RestockRequestTagRemoveRequest]) (*connect.Response[v1.RestockRequestTagRemoveResponse], error)
+	// An admin's system tag on / off a restock — never the app's own.
+	RestockRequestSystemTagAdd(context.Context, *connect.Request[v1.RestockRequestSystemTagAddRequest]) (*connect.Response[v1.RestockRequestSystemTagAddResponse], error)
+	RestockRequestSystemTagRemove(context.Context, *connect.Request[v1.RestockRequestSystemTagRemoveRequest]) (*connect.Response[v1.RestockRequestSystemTagRemoveResponse], error)
+	// RESTOCK RESOLUTIONS (backlog #101; messages in restock_resolution.proto) — the selling team settles a problem restock
+	// (Diterima carrying a problem tag) or a lost one (Hilang) by resolution rows (a-restock-problem-is-settled-by-
+	// resolution-rows). One row per call, under the restock row's lock: a REFUND (amount + account, posted to the account
+	// after commit by RestockRefunded), a RETURN (links an existing outbound reship of this restock — a new one is made with
+	// its row by CustomShipmentCreate's `resolution`), a RESHIPPING (creates its inbound parcel in the same transaction).
+	// Also on a SETTLED restock, which stays settled; never a RETURN on a Hilang one.
+	RestockResolutionCreate(context.Context, *connect.Request[v1.RestockResolutionCreateRequest]) (*connect.Response[v1.RestockResolutionCreateResponse], error)
+	// *Tandai Selesai* — the settled mark on the restock, its problem tags (*Barang kurang* / *Barang rusak*) off, in one
+	// transaction under the restock row's lock. A settled restock is refused (already settled).
+	RestockRequestSettle(context.Context, *connect.Request[v1.RestockRequestSettleRequest]) (*connect.Response[v1.RestockRequestSettleResponse], error)
 }
 
 // NewRestockRequestServiceClient constructs a client for the
@@ -120,6 +251,13 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+RestockRequestServiceRestockRequestCreateProcedure,
 			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		restockReceiptHeldByOtherTeam: connect.NewClient[v1.RestockReceiptHeldByOtherTeamRequest, v1.RestockReceiptHeldByOtherTeamResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceiptHeldByOtherTeam")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		restockRequestList: connect.NewClient[v1.RestockRequestListRequest, v1.RestockRequestListResponse](
@@ -187,6 +325,33 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		restockCodPaidStat: connect.NewClient[v1.RestockCodPaidStatRequest, v1.RestockCodPaidStatResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockCodPaidStatProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockCodPaidStat")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		restockSellingStat: connect.NewClient[v1.RestockSellingStatRequest, v1.RestockSellingStatResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockSellingStatProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockSellingStat")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestExport: connect.NewClient[v1.RestockRequestExportRequest, v1.RestockRequestExportResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestExportProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestExport")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestByIds: connect.NewClient[v1.RestockRequestByIdsRequest, v1.RestockRequestByIdsResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestByIdsProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestByIds")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		restockReceiptPhoto: connect.NewClient[v1.RestockReceiptPhotoRequest, v1.RestockReceiptPhotoResponse](
 			httpClient,
 			baseURL+RestockRequestServiceRestockReceiptPhotoProcedure,
@@ -194,28 +359,155 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		restockDoorPhotos: connect.NewClient[v1.RestockDoorPhotosRequest, v1.RestockDoorPhotosResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockDoorPhotosProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockDoorPhotos")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		restockReceivedCountCorrect: connect.NewClient[v1.RestockReceivedCountCorrectRequest, v1.RestockReceivedCountCorrectResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockReceivedCountCorrectProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceivedCountCorrect")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestNoteAdd: connect.NewClient[v1.RestockRequestNoteAddRequest, v1.RestockRequestNoteAddResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestNoteAddProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestNoteAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestNoteList: connect.NewClient[v1.RestockRequestNoteListRequest, v1.RestockRequestNoteListResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestNoteListProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestNoteList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		restockTagList: connect.NewClient[v1.RestockTagListRequest, v1.RestockTagListResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockTagListProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		restockTagManageList: connect.NewClient[v1.RestockTagManageListRequest, v1.RestockTagManageListResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockTagManageListProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagManageList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		restockTagCreate: connect.NewClient[v1.RestockTagCreateRequest, v1.RestockTagCreateResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockTagCreateProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		restockTagSystemCreate: connect.NewClient[v1.RestockTagSystemCreateRequest, v1.RestockTagSystemCreateResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockTagSystemCreateProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagSystemCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		restockTagRename: connect.NewClient[v1.RestockTagRenameRequest, v1.RestockTagRenameResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockTagRenameProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagRename")),
+			connect.WithClientOptions(opts...),
+		),
+		restockTagDelete: connect.NewClient[v1.RestockTagDeleteRequest, v1.RestockTagDeleteResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockTagDeleteProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagDelete")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestTagAdd: connect.NewClient[v1.RestockRequestTagAddRequest, v1.RestockRequestTagAddResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestTagAddProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestTagAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestTagRemove: connect.NewClient[v1.RestockRequestTagRemoveRequest, v1.RestockRequestTagRemoveResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestTagRemoveProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestTagRemove")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestSystemTagAdd: connect.NewClient[v1.RestockRequestSystemTagAddRequest, v1.RestockRequestSystemTagAddResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestSystemTagAddProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestSystemTagAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestSystemTagRemove: connect.NewClient[v1.RestockRequestSystemTagRemoveRequest, v1.RestockRequestSystemTagRemoveResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestSystemTagRemoveProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestSystemTagRemove")),
+			connect.WithClientOptions(opts...),
+		),
+		restockResolutionCreate: connect.NewClient[v1.RestockResolutionCreateRequest, v1.RestockResolutionCreateResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockResolutionCreateProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockResolutionCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		restockRequestSettle: connect.NewClient[v1.RestockRequestSettleRequest, v1.RestockRequestSettleResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockRequestSettleProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestSettle")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // restockRequestServiceClient implements RestockRequestServiceClient.
 type restockRequestServiceClient struct {
-	restockRequestCreate   *connect.Client[v1.RestockRequestCreateRequest, v1.RestockRequestCreateResponse]
-	restockRequestList     *connect.Client[v1.RestockRequestListRequest, v1.RestockRequestListResponse]
-	restockActorList       *connect.Client[v1.RestockActorListRequest, v1.RestockActorListResponse]
-	restockRequestDetail   *connect.Client[v1.RestockRequestDetailRequest, v1.RestockRequestDetailResponse]
-	restockRequestUpdate   *connect.Client[v1.RestockRequestUpdateRequest, v1.RestockRequestUpdateResponse]
-	restockRequestArrive   *connect.Client[v1.RestockRequestArriveRequest, v1.RestockRequestArriveResponse]
-	restockRequestAccept   *connect.Client[v1.RestockRequestAcceptRequest, v1.RestockRequestAcceptResponse]
-	restockRequestMarkLost *connect.Client[v1.RestockRequestMarkLostRequest, v1.RestockRequestMarkLostResponse]
-	restockRequestCancel   *connect.Client[v1.RestockRequestCancelRequest, v1.RestockRequestCancelResponse]
-	restockRequestLabels   *connect.Client[v1.RestockRequestLabelsRequest, v1.RestockRequestLabelsResponse]
-	restockInboundStat     *connect.Client[v1.RestockInboundStatRequest, v1.RestockInboundStatResponse]
-	restockReceiptPhoto    *connect.Client[v1.RestockReceiptPhotoRequest, v1.RestockReceiptPhotoResponse]
+	restockRequestCreate          *connect.Client[v1.RestockRequestCreateRequest, v1.RestockRequestCreateResponse]
+	restockReceiptHeldByOtherTeam *connect.Client[v1.RestockReceiptHeldByOtherTeamRequest, v1.RestockReceiptHeldByOtherTeamResponse]
+	restockRequestList            *connect.Client[v1.RestockRequestListRequest, v1.RestockRequestListResponse]
+	restockActorList              *connect.Client[v1.RestockActorListRequest, v1.RestockActorListResponse]
+	restockRequestDetail          *connect.Client[v1.RestockRequestDetailRequest, v1.RestockRequestDetailResponse]
+	restockRequestUpdate          *connect.Client[v1.RestockRequestUpdateRequest, v1.RestockRequestUpdateResponse]
+	restockRequestArrive          *connect.Client[v1.RestockRequestArriveRequest, v1.RestockRequestArriveResponse]
+	restockRequestAccept          *connect.Client[v1.RestockRequestAcceptRequest, v1.RestockRequestAcceptResponse]
+	restockRequestMarkLost        *connect.Client[v1.RestockRequestMarkLostRequest, v1.RestockRequestMarkLostResponse]
+	restockRequestCancel          *connect.Client[v1.RestockRequestCancelRequest, v1.RestockRequestCancelResponse]
+	restockRequestLabels          *connect.Client[v1.RestockRequestLabelsRequest, v1.RestockRequestLabelsResponse]
+	restockInboundStat            *connect.Client[v1.RestockInboundStatRequest, v1.RestockInboundStatResponse]
+	restockCodPaidStat            *connect.Client[v1.RestockCodPaidStatRequest, v1.RestockCodPaidStatResponse]
+	restockSellingStat            *connect.Client[v1.RestockSellingStatRequest, v1.RestockSellingStatResponse]
+	restockRequestExport          *connect.Client[v1.RestockRequestExportRequest, v1.RestockRequestExportResponse]
+	restockRequestByIds           *connect.Client[v1.RestockRequestByIdsRequest, v1.RestockRequestByIdsResponse]
+	restockReceiptPhoto           *connect.Client[v1.RestockReceiptPhotoRequest, v1.RestockReceiptPhotoResponse]
+	restockDoorPhotos             *connect.Client[v1.RestockDoorPhotosRequest, v1.RestockDoorPhotosResponse]
+	restockReceivedCountCorrect   *connect.Client[v1.RestockReceivedCountCorrectRequest, v1.RestockReceivedCountCorrectResponse]
+	restockRequestNoteAdd         *connect.Client[v1.RestockRequestNoteAddRequest, v1.RestockRequestNoteAddResponse]
+	restockRequestNoteList        *connect.Client[v1.RestockRequestNoteListRequest, v1.RestockRequestNoteListResponse]
+	restockTagList                *connect.Client[v1.RestockTagListRequest, v1.RestockTagListResponse]
+	restockTagManageList          *connect.Client[v1.RestockTagManageListRequest, v1.RestockTagManageListResponse]
+	restockTagCreate              *connect.Client[v1.RestockTagCreateRequest, v1.RestockTagCreateResponse]
+	restockTagSystemCreate        *connect.Client[v1.RestockTagSystemCreateRequest, v1.RestockTagSystemCreateResponse]
+	restockTagRename              *connect.Client[v1.RestockTagRenameRequest, v1.RestockTagRenameResponse]
+	restockTagDelete              *connect.Client[v1.RestockTagDeleteRequest, v1.RestockTagDeleteResponse]
+	restockRequestTagAdd          *connect.Client[v1.RestockRequestTagAddRequest, v1.RestockRequestTagAddResponse]
+	restockRequestTagRemove       *connect.Client[v1.RestockRequestTagRemoveRequest, v1.RestockRequestTagRemoveResponse]
+	restockRequestSystemTagAdd    *connect.Client[v1.RestockRequestSystemTagAddRequest, v1.RestockRequestSystemTagAddResponse]
+	restockRequestSystemTagRemove *connect.Client[v1.RestockRequestSystemTagRemoveRequest, v1.RestockRequestSystemTagRemoveResponse]
+	restockResolutionCreate       *connect.Client[v1.RestockResolutionCreateRequest, v1.RestockResolutionCreateResponse]
+	restockRequestSettle          *connect.Client[v1.RestockRequestSettleRequest, v1.RestockRequestSettleResponse]
 }
 
 // RestockRequestCreate calls warehouse.inventory.v1.RestockRequestService.RestockRequestCreate.
 func (c *restockRequestServiceClient) RestockRequestCreate(ctx context.Context, req *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error) {
 	return c.restockRequestCreate.CallUnary(ctx, req)
+}
+
+// RestockReceiptHeldByOtherTeam calls
+// warehouse.inventory.v1.RestockRequestService.RestockReceiptHeldByOtherTeam.
+func (c *restockRequestServiceClient) RestockReceiptHeldByOtherTeam(ctx context.Context, req *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error) {
+	return c.restockReceiptHeldByOtherTeam.CallUnary(ctx, req)
 }
 
 // RestockRequestList calls warehouse.inventory.v1.RestockRequestService.RestockRequestList.
@@ -268,17 +560,128 @@ func (c *restockRequestServiceClient) RestockInboundStat(ctx context.Context, re
 	return c.restockInboundStat.CallUnary(ctx, req)
 }
 
+// RestockCodPaidStat calls warehouse.inventory.v1.RestockRequestService.RestockCodPaidStat.
+func (c *restockRequestServiceClient) RestockCodPaidStat(ctx context.Context, req *connect.Request[v1.RestockCodPaidStatRequest]) (*connect.Response[v1.RestockCodPaidStatResponse], error) {
+	return c.restockCodPaidStat.CallUnary(ctx, req)
+}
+
+// RestockSellingStat calls warehouse.inventory.v1.RestockRequestService.RestockSellingStat.
+func (c *restockRequestServiceClient) RestockSellingStat(ctx context.Context, req *connect.Request[v1.RestockSellingStatRequest]) (*connect.Response[v1.RestockSellingStatResponse], error) {
+	return c.restockSellingStat.CallUnary(ctx, req)
+}
+
+// RestockRequestExport calls warehouse.inventory.v1.RestockRequestService.RestockRequestExport.
+func (c *restockRequestServiceClient) RestockRequestExport(ctx context.Context, req *connect.Request[v1.RestockRequestExportRequest]) (*connect.ServerStreamForClient[v1.RestockRequestExportResponse], error) {
+	return c.restockRequestExport.CallServerStream(ctx, req)
+}
+
+// RestockRequestByIds calls warehouse.inventory.v1.RestockRequestService.RestockRequestByIds.
+func (c *restockRequestServiceClient) RestockRequestByIds(ctx context.Context, req *connect.Request[v1.RestockRequestByIdsRequest]) (*connect.Response[v1.RestockRequestByIdsResponse], error) {
+	return c.restockRequestByIds.CallUnary(ctx, req)
+}
+
 // RestockReceiptPhoto calls warehouse.inventory.v1.RestockRequestService.RestockReceiptPhoto.
 func (c *restockRequestServiceClient) RestockReceiptPhoto(ctx context.Context, req *connect.Request[v1.RestockReceiptPhotoRequest]) (*connect.Response[v1.RestockReceiptPhotoResponse], error) {
 	return c.restockReceiptPhoto.CallUnary(ctx, req)
+}
+
+// RestockDoorPhotos calls warehouse.inventory.v1.RestockRequestService.RestockDoorPhotos.
+func (c *restockRequestServiceClient) RestockDoorPhotos(ctx context.Context, req *connect.Request[v1.RestockDoorPhotosRequest]) (*connect.Response[v1.RestockDoorPhotosResponse], error) {
+	return c.restockDoorPhotos.CallUnary(ctx, req)
+}
+
+// RestockReceivedCountCorrect calls
+// warehouse.inventory.v1.RestockRequestService.RestockReceivedCountCorrect.
+func (c *restockRequestServiceClient) RestockReceivedCountCorrect(ctx context.Context, req *connect.Request[v1.RestockReceivedCountCorrectRequest]) (*connect.Response[v1.RestockReceivedCountCorrectResponse], error) {
+	return c.restockReceivedCountCorrect.CallUnary(ctx, req)
+}
+
+// RestockRequestNoteAdd calls warehouse.inventory.v1.RestockRequestService.RestockRequestNoteAdd.
+func (c *restockRequestServiceClient) RestockRequestNoteAdd(ctx context.Context, req *connect.Request[v1.RestockRequestNoteAddRequest]) (*connect.Response[v1.RestockRequestNoteAddResponse], error) {
+	return c.restockRequestNoteAdd.CallUnary(ctx, req)
+}
+
+// RestockRequestNoteList calls warehouse.inventory.v1.RestockRequestService.RestockRequestNoteList.
+func (c *restockRequestServiceClient) RestockRequestNoteList(ctx context.Context, req *connect.Request[v1.RestockRequestNoteListRequest]) (*connect.Response[v1.RestockRequestNoteListResponse], error) {
+	return c.restockRequestNoteList.CallUnary(ctx, req)
+}
+
+// RestockTagList calls warehouse.inventory.v1.RestockRequestService.RestockTagList.
+func (c *restockRequestServiceClient) RestockTagList(ctx context.Context, req *connect.Request[v1.RestockTagListRequest]) (*connect.Response[v1.RestockTagListResponse], error) {
+	return c.restockTagList.CallUnary(ctx, req)
+}
+
+// RestockTagManageList calls warehouse.inventory.v1.RestockRequestService.RestockTagManageList.
+func (c *restockRequestServiceClient) RestockTagManageList(ctx context.Context, req *connect.Request[v1.RestockTagManageListRequest]) (*connect.Response[v1.RestockTagManageListResponse], error) {
+	return c.restockTagManageList.CallUnary(ctx, req)
+}
+
+// RestockTagCreate calls warehouse.inventory.v1.RestockRequestService.RestockTagCreate.
+func (c *restockRequestServiceClient) RestockTagCreate(ctx context.Context, req *connect.Request[v1.RestockTagCreateRequest]) (*connect.Response[v1.RestockTagCreateResponse], error) {
+	return c.restockTagCreate.CallUnary(ctx, req)
+}
+
+// RestockTagSystemCreate calls warehouse.inventory.v1.RestockRequestService.RestockTagSystemCreate.
+func (c *restockRequestServiceClient) RestockTagSystemCreate(ctx context.Context, req *connect.Request[v1.RestockTagSystemCreateRequest]) (*connect.Response[v1.RestockTagSystemCreateResponse], error) {
+	return c.restockTagSystemCreate.CallUnary(ctx, req)
+}
+
+// RestockTagRename calls warehouse.inventory.v1.RestockRequestService.RestockTagRename.
+func (c *restockRequestServiceClient) RestockTagRename(ctx context.Context, req *connect.Request[v1.RestockTagRenameRequest]) (*connect.Response[v1.RestockTagRenameResponse], error) {
+	return c.restockTagRename.CallUnary(ctx, req)
+}
+
+// RestockTagDelete calls warehouse.inventory.v1.RestockRequestService.RestockTagDelete.
+func (c *restockRequestServiceClient) RestockTagDelete(ctx context.Context, req *connect.Request[v1.RestockTagDeleteRequest]) (*connect.Response[v1.RestockTagDeleteResponse], error) {
+	return c.restockTagDelete.CallUnary(ctx, req)
+}
+
+// RestockRequestTagAdd calls warehouse.inventory.v1.RestockRequestService.RestockRequestTagAdd.
+func (c *restockRequestServiceClient) RestockRequestTagAdd(ctx context.Context, req *connect.Request[v1.RestockRequestTagAddRequest]) (*connect.Response[v1.RestockRequestTagAddResponse], error) {
+	return c.restockRequestTagAdd.CallUnary(ctx, req)
+}
+
+// RestockRequestTagRemove calls
+// warehouse.inventory.v1.RestockRequestService.RestockRequestTagRemove.
+func (c *restockRequestServiceClient) RestockRequestTagRemove(ctx context.Context, req *connect.Request[v1.RestockRequestTagRemoveRequest]) (*connect.Response[v1.RestockRequestTagRemoveResponse], error) {
+	return c.restockRequestTagRemove.CallUnary(ctx, req)
+}
+
+// RestockRequestSystemTagAdd calls
+// warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagAdd.
+func (c *restockRequestServiceClient) RestockRequestSystemTagAdd(ctx context.Context, req *connect.Request[v1.RestockRequestSystemTagAddRequest]) (*connect.Response[v1.RestockRequestSystemTagAddResponse], error) {
+	return c.restockRequestSystemTagAdd.CallUnary(ctx, req)
+}
+
+// RestockRequestSystemTagRemove calls
+// warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagRemove.
+func (c *restockRequestServiceClient) RestockRequestSystemTagRemove(ctx context.Context, req *connect.Request[v1.RestockRequestSystemTagRemoveRequest]) (*connect.Response[v1.RestockRequestSystemTagRemoveResponse], error) {
+	return c.restockRequestSystemTagRemove.CallUnary(ctx, req)
+}
+
+// RestockResolutionCreate calls
+// warehouse.inventory.v1.RestockRequestService.RestockResolutionCreate.
+func (c *restockRequestServiceClient) RestockResolutionCreate(ctx context.Context, req *connect.Request[v1.RestockResolutionCreateRequest]) (*connect.Response[v1.RestockResolutionCreateResponse], error) {
+	return c.restockResolutionCreate.CallUnary(ctx, req)
+}
+
+// RestockRequestSettle calls warehouse.inventory.v1.RestockRequestService.RestockRequestSettle.
+func (c *restockRequestServiceClient) RestockRequestSettle(ctx context.Context, req *connect.Request[v1.RestockRequestSettleRequest]) (*connect.Response[v1.RestockRequestSettleResponse], error) {
+	return c.restockRequestSettle.CallUnary(ctx, req)
 }
 
 // RestockRequestServiceHandler is an implementation of the
 // warehouse.inventory.v1.RestockRequestService service.
 type RestockRequestServiceHandler interface {
 	// The selling team raises a restock — the restock and its lines in one transaction, then Restock Created
-	// (a-created-restock-tells-the-financial-account).
+	// (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
+	// cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
 	RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error)
+	// A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
+	// 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
+	// the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
+	// save goes through; this team's own restocks are Create's refusal and the list's search, not this.
+	RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error)
 	// Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
 	RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error)
 	// The people a "who" filter offers (a-who-filter-lists-the-people-on-its-rows).
@@ -286,7 +689,8 @@ type RestockRequestServiceHandler interface {
 	// One restock in full, with its lines and its trail. Same two-sided scope as List.
 	RestockRequestDetail(context.Context, *connect.Request[v1.RestockRequestDetailRequest]) (*connect.Response[v1.RestockRequestDetailResponse], error)
 	// The selling team edits — everything while ongoing, only the lines while arrived
-	// (the-lines-stay-editable-until-accepted).
+	// (the-lines-stay-editable-until-accepted). An ongoing edit to a resi or an Order ID another restock of the team holds
+	// is ALREADY_EXISTS with RestockReferenceInUse, as for Create.
 	RestockRequestUpdate(context.Context, *connect.Request[v1.RestockRequestUpdateRequest]) (*connect.Response[v1.RestockRequestUpdateResponse], error)
 	// The warehouse signs for the box: ongoing or lost → arrived (a-late-lost-box-is-signed-for-as-arrived).
 	RestockRequestArrive(context.Context, *connect.Request[v1.RestockRequestArriveRequest]) (*connect.Response[v1.RestockRequestArriveResponse], error)
@@ -301,9 +705,70 @@ type RestockRequestServiceHandler interface {
 	RestockRequestLabels(context.Context, *connect.Request[v1.RestockRequestLabelsRequest]) (*connect.Response[v1.RestockRequestLabelsResponse], error)
 	// The headline over the warehouse's inbound queue: what is still on its way or at the door.
 	RestockInboundStat(context.Context, *connect.Request[v1.RestockInboundStatRequest]) (*connect.Response[v1.RestockInboundStatResponse], error)
+	// THE COD THE WAREHOUSE PAID (the-warehouse-sees-the-cod-it-paid): the courier's charge it handed over at the door
+	// (`warehouse_additional_cost`) on the restocks it accepted in a window, summed, and how many carried one.
+	RestockCodPaidStat(context.Context, *connect.Request[v1.RestockCodPaidStatRequest]) (*connect.Response[v1.RestockCodPaidStatResponse], error)
+	// THE SELLING RESTOCK LIST'S STATISTICS (the-restock-statistics-count-transactions-under-the-tabs): the team's restocks
+	// under the list's own filter, counted per status and in all, with what was ordered and paid — and the value per
+	// paying account for Rincian. Read only while the statistics are open (the-statistics-are-shut-and-read-when-opened).
+	RestockSellingStat(context.Context, *connect.Request[v1.RestockSellingStatRequest]) (*connect.Response[v1.RestockSellingStatResponse], error)
+	// THE SELLING RESTOCK LIST AS A FILE (the-restock-list-exports-and-filters-by-courier, on
+	// one-export-is-the-list-as-a-file and a-report-export-is-the-whole-view-as-a-file): exactly the restocks the list holds
+	// with this filter — the list's one predicate, the status tab and the courier included — every page of them, in the
+	// list's order and the screen's columns, as .xlsx. A server stream: every step a message with the progress, the
+	// expiring link to the stored file on the last. NOT a read — it stores a file — so the admin team's monitor and an
+	// agent's credential are refused (monitoring-keeps-what-only-reads).
+	RestockRequestExport(context.Context, *connect.Request[v1.RestockRequestExportRequest], *connect.ServerStream[v1.RestockRequestExportResponse]) error
+	// SEVERAL RESTOCKS IN ONE READ, for Cetak Label (the-labels-mark-their-one-by-one-read): each restock with its lines,
+	// and an accepted one's labels, by id — the guideline's ByIds shape, one call for every restock on the print.
+	RestockRequestByIds(context.Context, *connect.Request[v1.RestockRequestByIdsRequest]) (*connect.Response[v1.RestockRequestByIdsResponse], error)
 	// The restock's own warehouse opens its label photo (`receipt_file`) to match the box at its door
 	// (the-restocks-warehouse-opens-its-label-photo): checked here, signed by document_service in-process, no share.
 	RestockReceiptPhoto(context.Context, *connect.Request[v1.RestockReceiptPhotoRequest]) (*connect.Response[v1.RestockReceiptPhotoResponse], error)
+	// THE PHOTOS TAKEN AT THE DOOR, for both detail pages (the-detail-pages-show-the-broken-photo,
+	// the-detail-pages-show-the-slip-and-the-broken-rack): the courier's slip and each line's broken units, as the receiving
+	// warehouse kept them at Terima — for the restock's selling team and its warehouse, checked here, signed by
+	// document_service in-process (the label photo's door), no share.
+	RestockDoorPhotos(context.Context, *connect.Request[v1.RestockDoorPhotosRequest]) (*connect.Response[v1.RestockDoorPhotosResponse], error)
+	// KOREKSI JUMLAH TERIMA — the receiving warehouse corrects an ACCEPTED restock's received count
+	// (the-warehouse-corrects-a-wrong-stock-in-alone), under the restock row's lock; see received_count.proto.
+	RestockReceivedCountCorrect(context.Context, *connect.Request[v1.RestockReceivedCountCorrectRequest]) (*connect.Response[v1.RestockReceivedCountCorrectResponse], error)
+	// A RESTOCK'S NOTES ARE A TIMELINE, ADDED TO AND NEVER EDITED (a-restocks-notes-are-a-timeline-added-to-never-edited):
+	// either of the restock's two teams adds ONE note — its side from which of the two the call is scoped to — in every
+	// status. Writes no trail row: the timeline is its own history.
+	RestockRequestNoteAdd(context.Context, *connect.Request[v1.RestockRequestNoteAddRequest]) (*connect.Response[v1.RestockRequestNoteAddResponse], error)
+	// The restock's notes, the last added on top, a page at a time — read by whoever reads the restock (Detail's policy).
+	RestockRequestNoteList(context.Context, *connect.Request[v1.RestockRequestNoteListRequest]) (*connect.Response[v1.RestockRequestNoteListResponse], error)
+	// RESTOCK TAGS (backlog #87; messages in restock_tag.proto) — one app-wide list, unique names, a SYSTEM tag the
+	// admins' and the app's, a CUSTOM tag anyone's who may tag (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
+	// The app-wide list, for the Tag filter and the add box.
+	RestockTagList(context.Context, *connect.Request[v1.RestockTagListRequest]) (*connect.Response[v1.RestockTagListResponse], error)
+	// The admins' Kelola tag list — the same tags, each with how many restocks carry it.
+	RestockTagManageList(context.Context, *connect.Request[v1.RestockTagManageListRequest]) (*connect.Response[v1.RestockTagManageListResponse], error)
+	// A custom tag; a name already on the list answers that tag, never a twin.
+	RestockTagCreate(context.Context, *connect.Request[v1.RestockTagCreateRequest]) (*connect.Response[v1.RestockTagCreateResponse], error)
+	// A system tag, by an admin; the same one-name-one-tag answer.
+	RestockTagSystemCreate(context.Context, *connect.Request[v1.RestockTagSystemCreateRequest]) (*connect.Response[v1.RestockTagSystemCreateResponse], error)
+	// Rename, the admins' alone; never the app's own tags.
+	RestockTagRename(context.Context, *connect.Request[v1.RestockTagRenameRequest]) (*connect.Response[v1.RestockTagRenameResponse], error)
+	// Delete, the admins' alone — off every restock too; never the app's own tags.
+	RestockTagDelete(context.Context, *connect.Request[v1.RestockTagDeleteRequest]) (*connect.Response[v1.RestockTagDeleteResponse], error)
+	// A custom tag on / off a restock — either side, every role but a monitor, every status.
+	RestockRequestTagAdd(context.Context, *connect.Request[v1.RestockRequestTagAddRequest]) (*connect.Response[v1.RestockRequestTagAddResponse], error)
+	RestockRequestTagRemove(context.Context, *connect.Request[v1.RestockRequestTagRemoveRequest]) (*connect.Response[v1.RestockRequestTagRemoveResponse], error)
+	// An admin's system tag on / off a restock — never the app's own.
+	RestockRequestSystemTagAdd(context.Context, *connect.Request[v1.RestockRequestSystemTagAddRequest]) (*connect.Response[v1.RestockRequestSystemTagAddResponse], error)
+	RestockRequestSystemTagRemove(context.Context, *connect.Request[v1.RestockRequestSystemTagRemoveRequest]) (*connect.Response[v1.RestockRequestSystemTagRemoveResponse], error)
+	// RESTOCK RESOLUTIONS (backlog #101; messages in restock_resolution.proto) — the selling team settles a problem restock
+	// (Diterima carrying a problem tag) or a lost one (Hilang) by resolution rows (a-restock-problem-is-settled-by-
+	// resolution-rows). One row per call, under the restock row's lock: a REFUND (amount + account, posted to the account
+	// after commit by RestockRefunded), a RETURN (links an existing outbound reship of this restock — a new one is made with
+	// its row by CustomShipmentCreate's `resolution`), a RESHIPPING (creates its inbound parcel in the same transaction).
+	// Also on a SETTLED restock, which stays settled; never a RETURN on a Hilang one.
+	RestockResolutionCreate(context.Context, *connect.Request[v1.RestockResolutionCreateRequest]) (*connect.Response[v1.RestockResolutionCreateResponse], error)
+	// *Tandai Selesai* — the settled mark on the restock, its problem tags (*Barang kurang* / *Barang rusak*) off, in one
+	// transaction under the restock row's lock. A settled restock is refused (already settled).
+	RestockRequestSettle(context.Context, *connect.Request[v1.RestockRequestSettleRequest]) (*connect.Response[v1.RestockRequestSettleResponse], error)
 }
 
 // NewRestockRequestServiceHandler builds an HTTP handler from the service implementation. It
@@ -317,6 +782,13 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 		RestockRequestServiceRestockRequestCreateProcedure,
 		svc.RestockRequestCreate,
 		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockReceiptHeldByOtherTeamHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure,
+		svc.RestockReceiptHeldByOtherTeam,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceiptHeldByOtherTeam")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	restockRequestServiceRestockRequestListHandler := connect.NewUnaryHandler(
@@ -384,6 +856,33 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	restockRequestServiceRestockCodPaidStatHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockCodPaidStatProcedure,
+		svc.RestockCodPaidStat,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockCodPaidStat")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockSellingStatHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockSellingStatProcedure,
+		svc.RestockSellingStat,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockSellingStat")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestExportHandler := connect.NewServerStreamHandler(
+		RestockRequestServiceRestockRequestExportProcedure,
+		svc.RestockRequestExport,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestExport")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestByIdsHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestByIdsProcedure,
+		svc.RestockRequestByIds,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestByIds")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	restockRequestServiceRestockReceiptPhotoHandler := connect.NewUnaryHandler(
 		RestockRequestServiceRestockReceiptPhotoProcedure,
 		svc.RestockReceiptPhoto,
@@ -391,10 +890,112 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	restockRequestServiceRestockDoorPhotosHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockDoorPhotosProcedure,
+		svc.RestockDoorPhotos,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockDoorPhotos")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockReceivedCountCorrectHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockReceivedCountCorrectProcedure,
+		svc.RestockReceivedCountCorrect,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceivedCountCorrect")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestNoteAddHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestNoteAddProcedure,
+		svc.RestockRequestNoteAdd,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestNoteAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestNoteListHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestNoteListProcedure,
+		svc.RestockRequestNoteList,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestNoteList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockTagListHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockTagListProcedure,
+		svc.RestockTagList,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockTagManageListHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockTagManageListProcedure,
+		svc.RestockTagManageList,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagManageList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockTagCreateHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockTagCreateProcedure,
+		svc.RestockTagCreate,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockTagSystemCreateHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockTagSystemCreateProcedure,
+		svc.RestockTagSystemCreate,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagSystemCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockTagRenameHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockTagRenameProcedure,
+		svc.RestockTagRename,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagRename")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockTagDeleteHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockTagDeleteProcedure,
+		svc.RestockTagDelete,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockTagDelete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestTagAddHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestTagAddProcedure,
+		svc.RestockRequestTagAdd,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestTagAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestTagRemoveHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestTagRemoveProcedure,
+		svc.RestockRequestTagRemove,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestTagRemove")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestSystemTagAddHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestSystemTagAddProcedure,
+		svc.RestockRequestSystemTagAdd,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestSystemTagAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestSystemTagRemoveHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestSystemTagRemoveProcedure,
+		svc.RestockRequestSystemTagRemove,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestSystemTagRemove")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockResolutionCreateHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockResolutionCreateProcedure,
+		svc.RestockResolutionCreate,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockResolutionCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockRequestSettleHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockRequestSettleProcedure,
+		svc.RestockRequestSettle,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestSettle")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.inventory.v1.RestockRequestService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RestockRequestServiceRestockRequestCreateProcedure:
 			restockRequestServiceRestockRequestCreateHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure:
+			restockRequestServiceRestockReceiptHeldByOtherTeamHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockRequestListProcedure:
 			restockRequestServiceRestockRequestListHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockActorListProcedure:
@@ -415,8 +1016,48 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 			restockRequestServiceRestockRequestLabelsHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockInboundStatProcedure:
 			restockRequestServiceRestockInboundStatHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockCodPaidStatProcedure:
+			restockRequestServiceRestockCodPaidStatHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockSellingStatProcedure:
+			restockRequestServiceRestockSellingStatHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestExportProcedure:
+			restockRequestServiceRestockRequestExportHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestByIdsProcedure:
+			restockRequestServiceRestockRequestByIdsHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockReceiptPhotoProcedure:
 			restockRequestServiceRestockReceiptPhotoHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockDoorPhotosProcedure:
+			restockRequestServiceRestockDoorPhotosHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockReceivedCountCorrectProcedure:
+			restockRequestServiceRestockReceivedCountCorrectHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestNoteAddProcedure:
+			restockRequestServiceRestockRequestNoteAddHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestNoteListProcedure:
+			restockRequestServiceRestockRequestNoteListHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockTagListProcedure:
+			restockRequestServiceRestockTagListHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockTagManageListProcedure:
+			restockRequestServiceRestockTagManageListHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockTagCreateProcedure:
+			restockRequestServiceRestockTagCreateHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockTagSystemCreateProcedure:
+			restockRequestServiceRestockTagSystemCreateHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockTagRenameProcedure:
+			restockRequestServiceRestockTagRenameHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockTagDeleteProcedure:
+			restockRequestServiceRestockTagDeleteHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestTagAddProcedure:
+			restockRequestServiceRestockRequestTagAddHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestTagRemoveProcedure:
+			restockRequestServiceRestockRequestTagRemoveHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestSystemTagAddProcedure:
+			restockRequestServiceRestockRequestSystemTagAddHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestSystemTagRemoveProcedure:
+			restockRequestServiceRestockRequestSystemTagRemoveHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockResolutionCreateProcedure:
+			restockRequestServiceRestockResolutionCreateHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockRequestSettleProcedure:
+			restockRequestServiceRestockRequestSettleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -428,6 +1069,10 @@ type UnimplementedRestockRequestServiceHandler struct{}
 
 func (UnimplementedRestockRequestServiceHandler) RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestCreate is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockReceiptHeldByOtherTeam is not implemented"))
 }
 
 func (UnimplementedRestockRequestServiceHandler) RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error) {
@@ -470,6 +1115,86 @@ func (UnimplementedRestockRequestServiceHandler) RestockInboundStat(context.Cont
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockInboundStat is not implemented"))
 }
 
+func (UnimplementedRestockRequestServiceHandler) RestockCodPaidStat(context.Context, *connect.Request[v1.RestockCodPaidStatRequest]) (*connect.Response[v1.RestockCodPaidStatResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockCodPaidStat is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockSellingStat(context.Context, *connect.Request[v1.RestockSellingStatRequest]) (*connect.Response[v1.RestockSellingStatResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockSellingStat is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestExport(context.Context, *connect.Request[v1.RestockRequestExportRequest], *connect.ServerStream[v1.RestockRequestExportResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestExport is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestByIds(context.Context, *connect.Request[v1.RestockRequestByIdsRequest]) (*connect.Response[v1.RestockRequestByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestByIds is not implemented"))
+}
+
 func (UnimplementedRestockRequestServiceHandler) RestockReceiptPhoto(context.Context, *connect.Request[v1.RestockReceiptPhotoRequest]) (*connect.Response[v1.RestockReceiptPhotoResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockReceiptPhoto is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockDoorPhotos(context.Context, *connect.Request[v1.RestockDoorPhotosRequest]) (*connect.Response[v1.RestockDoorPhotosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockDoorPhotos is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockReceivedCountCorrect(context.Context, *connect.Request[v1.RestockReceivedCountCorrectRequest]) (*connect.Response[v1.RestockReceivedCountCorrectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockReceivedCountCorrect is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestNoteAdd(context.Context, *connect.Request[v1.RestockRequestNoteAddRequest]) (*connect.Response[v1.RestockRequestNoteAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestNoteAdd is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestNoteList(context.Context, *connect.Request[v1.RestockRequestNoteListRequest]) (*connect.Response[v1.RestockRequestNoteListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestNoteList is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockTagList(context.Context, *connect.Request[v1.RestockTagListRequest]) (*connect.Response[v1.RestockTagListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockTagList is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockTagManageList(context.Context, *connect.Request[v1.RestockTagManageListRequest]) (*connect.Response[v1.RestockTagManageListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockTagManageList is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockTagCreate(context.Context, *connect.Request[v1.RestockTagCreateRequest]) (*connect.Response[v1.RestockTagCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockTagCreate is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockTagSystemCreate(context.Context, *connect.Request[v1.RestockTagSystemCreateRequest]) (*connect.Response[v1.RestockTagSystemCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockTagSystemCreate is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockTagRename(context.Context, *connect.Request[v1.RestockTagRenameRequest]) (*connect.Response[v1.RestockTagRenameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockTagRename is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockTagDelete(context.Context, *connect.Request[v1.RestockTagDeleteRequest]) (*connect.Response[v1.RestockTagDeleteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockTagDelete is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestTagAdd(context.Context, *connect.Request[v1.RestockRequestTagAddRequest]) (*connect.Response[v1.RestockRequestTagAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestTagAdd is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestTagRemove(context.Context, *connect.Request[v1.RestockRequestTagRemoveRequest]) (*connect.Response[v1.RestockRequestTagRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestTagRemove is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestSystemTagAdd(context.Context, *connect.Request[v1.RestockRequestSystemTagAddRequest]) (*connect.Response[v1.RestockRequestSystemTagAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagAdd is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestSystemTagRemove(context.Context, *connect.Request[v1.RestockRequestSystemTagRemoveRequest]) (*connect.Response[v1.RestockRequestSystemTagRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagRemove is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockResolutionCreate(context.Context, *connect.Request[v1.RestockResolutionCreateRequest]) (*connect.Response[v1.RestockResolutionCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockResolutionCreate is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockRequestSettle(context.Context, *connect.Request[v1.RestockRequestSettleRequest]) (*connect.Response[v1.RestockRequestSettleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestSettle is not implemented"))
 }

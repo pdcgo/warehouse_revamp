@@ -206,7 +206,7 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [layar-dulu-di-storybook](#layar-dulu-di-storybook) | layar dan stub di Storybook lebih dulu; backend sesudah layar diterima |
 | [mulai-dari-restock-dan-rak](#mulai-dari-restock-dan-rak) | potongan pertama restock dan rak; retur, take, adjustment menyusul |
 | [tampilan-ikut-layar-yang-ada](#tampilan-ikut-layar-yang-ada) | layar stock_thoni memakai bentuk layar restock dan rak yang sudah ada, logikanya tetap alur Anda |
-| [dibayar-dari-rekening-operasional-tim](#dibayar-dari-rekening-operasional-tim) | `payment_id` = id rekening operasional aktif milik tim, sama dengan restock yang sudah ada |
+| [dibayar-dari-rekening-operasional-tim](#dibayar-dari-rekening-operasional-tim) | 🔄 dibalik oleh [semua-rekening-aktif-tim-boleh-membayar](#semua-rekening-aktif-tim-boleh-membayar) — `payment_id` = id rekening operasional aktif milik tim |
 | [baris-menyebut-toko-dan-restock-menyimpan-foto-resi](#baris-menyebut-toko-dan-restock-menyimpan-foto-resi) | toko supplier per baris dan foto resi per restock, keduanya opsional |
 | [cari-restock-memfilter-dan-mengurutkan](#cari-restock-memfilter-dan-mengurutkan) | daftar restock: 11 filter, urut terbaru atau terlama dulu |
 | [cari-resi-memakai-indeks-trigram](#cari-resi-memakai-indeks-trigram) | pencarian resi / order id diberi indeks trigram, dibuat sekarang selagi tabel kecil |
@@ -219,6 +219,7 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [produk-gudang-dibaca-dari-statement](#produk-gudang-dibaca-dari-statement) | Produk (Thoni) gudang membaca SKU_STATEMENT stock_service; Sesuaikan dan Pindahkan hanya tampilan dulu |
 | [pindah-rak-mengambil-slot-tertua](#pindah-rak-mengambil-slot-tertua) | pindah rak memindah SKU sejumlah yang diminta dari rak asal, slot tertua dulu; tanggal dan harga ikut slot asal |
 | [dokumen-menyebutnya-inventory-service](#dokumen-menyebutnya-inventory-service) | di dokumen bisnis service ini bernama Inventory Service; di kode masih `stock_service` sampai menggantikan `inventory_service` |
+| [semua-rekening-aktif-tim-boleh-membayar](#semua-rekening-aktif-tim-boleh-membayar) | rekening aktif mana pun milik tim boleh membayar restock; tanda operasional sudah tidak ada |
 
 ---
 
@@ -6437,3 +6438,32 @@ menyebut keduanya supaya pembaca membuka kode yang benar.
 | dokumen bisnis (context.md dan alur-alurnya) | Inventory Service |
 | kode, proto, tabel | `stock_service`, `warehouse.stock.v1`, `stock_*` |
 | nanti | menggantikan `inventory_service` — kapan dan bagaimana belum dibahas |
+
+---
+
+## semua-rekening-aktif-tim-boleh-membayar
+
+> Chat 2026-12-14, saat merge `backup/inventory` ke `thoni` — *"oke untuk rekening operasional ikuti heri"*. Heri sudah
+> menghapus tanda rekening operasional di financial_account
+> ([any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays), 2026-12-04), jadi kolom
+> `operational` tidak ada lagi untuk diperiksa. Membalik [dibayar-dari-rekening-operasional-tim](#dibayar-dari-rekening-operasional-tim).
+
+**Putusannya.** `payment_id` tetap id **rekening keuangan tim**, tapi **rekening aktif mana pun** milik tim itu boleh
+membayar restock — tidak ada lagi syarat operasional.
+
+| | aturan |
+| --- | --- |
+| form | semua rekening aktif tim ditawarkan; kalau cuma satu, langsung terpilih |
+| `RestockCreate` | rekening tim lain, tidak dikenal, atau diarsip → ditolak (`FailedPrecondition`) |
+| saldo rekening | tidak berubah dari keputusan lama — ⛔ belum dibangun, ikut `kirim kabar` |
+
+```mermaid
+flowchart LR
+  CS["CS memilih rekening"] --> R["RestockCreate"]
+  R -->|"tanya"| F["financial_account_service"]
+  F -->|"aktif, milik tim"| OK["restock dibuat, payment_id disimpan"]
+  F -->|"selain itu"| NO["ditolak"]
+```
+
+✅ Dibangun 2026-12-14 — `stock_v1.PayingAccount` tanpa `Operational`, `restock_create.go` hanya memeriksa aktif;
+form buat restock tanpa `operationalOnly`.

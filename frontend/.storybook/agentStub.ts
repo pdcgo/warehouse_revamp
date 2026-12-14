@@ -46,6 +46,8 @@ const seedPolicy = (): Map<bigint, boolean> => new Map([[13n, true]]);
 
 let table = seed();
 let policy = seedPolicy();
+/** The words the next TeamAgentPolicySet is refused with (a story's), or null — it saves. */
+let policySetRefusal: string | null = null;
 
 /** What the last AgentConnect carried — what a story asserts Allow sent. */
 export const agentScenario = {
@@ -57,7 +59,13 @@ export const agentScenario = {
 export function resetAgentStub() {
   table = seed();
   policy = seedPolicy();
+  policySetRefusal = null;
   agentScenario.lastConnect = undefined;
+}
+
+/** For a story: the next TeamAgentPolicySet is refused with these words (Unavailable) and saves nothing; then it saves again. */
+export function refuseTeamAgentPolicySetForStory(message: string) {
+  policySetRefusal = message;
 }
 
 /** A `beforeEach`: the signed-in person has connected no agent. */
@@ -169,6 +177,11 @@ export const agentService: Partial<ServiceImpl<typeof AgentService>> = {
   teamAgentPolicyDetail: (req) => ({ membersMayConnect: membersMayConnect(req.teamId) }),
 
   teamAgentPolicySet: (req) => {
+    if (policySetRefusal !== null) {
+      const message = policySetRefusal;
+      policySetRefusal = null;
+      throw new ConnectError(message, Code.Unavailable);
+    }
     policy.set(req.teamId, req.membersMayConnect);
     return { membersMayConnect: req.membersMayConnect };
   },

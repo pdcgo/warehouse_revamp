@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fromHere } from "../../../lib/cameFrom";
-import { Badge, Box, Button, Flex, HStack, Icon, Portal, SimpleGrid, Stack, Table, Text, Tooltip } from "@chakra-ui/react";
-import { Archive, Package, Pencil, Plus, RotateCcw, SearchX, Trash2 } from "lucide-react";
+import { Badge, Box, Button, Flex, Icon, Portal, SimpleGrid, Stack, Table, Text, Tooltip } from "@chakra-ui/react";
+import { Archive, Lock, Package, Pencil, Plus, RotateCcw, SearchX, Tag, Trash2 } from "lucide-react";
 import { rpcError } from "../../../api/clients";
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
 import { ProductStatus } from "../../../gen/warehouse/product/v1/product_pb";
@@ -13,10 +13,12 @@ import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../../components/feedback/RefreshOverlay";
 import { GrowingPager } from "../../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../../components/chrome/SortableHeader";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { toaster } from "../../../components/feedback/Toaster";
 import {
+  type ProductLockPick,
   type ProductSortKey,
   useArchiveProduct,
   useProducts,
@@ -29,14 +31,16 @@ import { formatUnixDate } from "../../../lib/datetime";
 import { formatMarkup, withMarkup } from "../../../lib/markup";
 import { formatRupiah, formatRupiahRange } from "../../../lib/money";
 import { PRESSABLE } from "../../../lib/motion";
-import { ProductLockControl } from "../../../features/products/ProductLock";
+import { ProductLockControl, totalReadyOfAnswer } from "../../../features/products/ProductLock";
 import { QUIET_SALE_DAYS, STALE_STOCK_DAYS, daysAgo } from "../../../features/products/stockAge";
-import { useCanWrite } from "../../../features/team/TeamContext";
+import { useCanWrite, useTeam } from "../../../features/team/TeamContext";
+import { useScopedPath } from "../../../features/team/RootTeamScope";
+import { tagsOfProduct } from "../../../features/products/tags/productTags";
+import { ProductRowTagsPopup } from "../../../features/products/tags/ProductRowTags";
+import { mayTagProduct } from "../../../features/products/tags/tagQueries";
+import { RestockTagChips } from "../../../features/restock/RestockTagChips";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up); Chakra's `_hover` honours `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // Which list this table is: a team's own catalogue, live or archived. A warehouse's Products is not this table — it is
 // what the warehouse holds (WarehouseStockList, a-warehouses-products-is-what-it-holds).
@@ -56,6 +60,10 @@ interface ProductsTableProps {
   warehouseName?: string;
   /** The heading's sort (a-table-sorts-from-its-headings) — held in the page's URL. */
   sort?: SortState<ProductSortKey> | null;
+  /** The Kunci pick, narrowed on the server (lock-and-stock-age-filter-ahead-of-the-contract) — the live list only. */
+  lock?: ProductLockPick;
+  /** The Umur stok pick in days, narrowed on the server, read in the lens's warehouse — the live list only. */
+  minStockAgeDays?: number;
   onSortChange?: (next: SortState<ProductSortKey> | null) => void;
   /** Whether the page's filter strip narrows the list — an empty list then says "nothing matches", not "nothing yet". */
   filtered: boolean;
@@ -63,6 +71,14 @@ interface ProductsTableProps {
   onClearFilters: () => void;
   /** New Product, for the empty catalogue's hint. */
   onCreate?: () => void;
+  /**
+   * Whether the desktop list draws its DALAM TRANSFER column — only while the view's units in transit are above zero,
+   * the stat strip's figure for the same team and warehouse lens (the-in-transit-column-shows-while-any-is-in-transit);
+   * at zero the list is exactly as it was before the figure. The phone block's fact does not ask: it always shows.
+   */
+  inTransitColumn?: boolean;
+  /** The Tag filter's picks — products carrying ANY of them, narrowed on the server (`tag_ids`); empty = any tag or none. */
+  tagIds?: bigint[];
 }
 
 // ── The stock cells ──────────────────────────────────────────────────────────────────────────────
@@ -324,6 +340,45 @@ function OngoingCell({
   );
 }
 
+// DALAM TRANSFER — on a warehouse transfer not yet accepted (in-transit-is-its-own-figure-beside-siap-and-dikirim): on no
+// shelf, so never in Siap; not a restock, so never in Dikirim. Under a lens, the units on their way TO that warehouse. One
+// line — it has no date of its own. What the out-leg took for them is on the title on a row and inline on a phone, as
+// Siap's worth is; 0 reads "0 pcs" as Dikirim's does, and a product the read said nothing about "—". The phone block
+// always carries it; the desktop COLUMN only while the view has units in transit
+// (the-in-transit-column-shows-while-any-is-in-transit).
+function InTransitCell({
+  qty,
+  value,
+  productCode,
+  phone = false,
+}: {
+  qty?: bigint;
+  value?: number;
+  productCode: string;
+  phone?: boolean;
+}) {
+  const { t } = useTranslation();
+
+  if (qty === undefined) {
+    return <Unknown />;
+  }
+
+  const worth = value !== undefined && qty > 0n ? formatRupiah(value) : undefined;
+
+  return (
+    <Text
+      fontWeight="medium"
+      whiteSpace="nowrap"
+      title={phone ? undefined : worth}
+      data-testid={`in-transit-${productCode}`}
+      data-zero={qty === 0n || undefined}
+    >
+      {t("products.stat.pcs", { n: qty.toString() })}
+      {phone && worth !== undefined && ` · ${worth}`}
+    </Text>
+  );
+}
+
 function Unknown() {
   return (
     <Text color="fg.subtle" data-testid="stock-unknown">
@@ -356,12 +411,18 @@ export function ProductsTable({
   warehouseId,
   warehouseName,
   sort = null,
+  lock,
+  minStockAgeDays = 0,
   onSortChange,
   filtered,
   onClearFilters,
   onCreate,
+  inTransitColumn = false,
+  tagIds = [],
 }: ProductsTableProps) {
   const navigate = useNavigate();
+  // A row's links keep the root team's pick (`?team=`) — and are exactly as written in any other team.
+  const to = useScopedPath();
   // The list as it stands — handed to the form, so its Back returns here with the filters kept (the-form-returns-where-it-was-opened).
   const location = useLocation();
   const { t } = useTranslation();
@@ -374,7 +435,15 @@ export function ProductsTable({
 
   // A search, a lens or a sort is a new question, so it starts again at page one — the page is held WITH the question
   // it belongs to, and a different question reads page one without an effect to reset it.
-  const question = [mode, q, warehouseId.toString(), sort ? `${sort.by}:${sort.dir}` : ""].join("|");
+  const question = [
+    mode,
+    q,
+    warehouseId.toString(),
+    sort ? `${sort.by}:${sort.dir}` : "",
+    lock ?? "",
+    minStockAgeDays,
+    tagIds.map(String).join(","),
+  ].join("|");
   const [paging, setPaging] = useState({ question, page: 1 });
   const page = paging.question === question ? paging.page : 1;
   const setPage = (next: number) => setPaging({ question, page: next });
@@ -392,12 +461,26 @@ export function ProductsTable({
     status: isArchived ? ProductStatus.ARCHIVED : ProductStatus.ACTIVE,
     warehouseId,
     sort,
+    lock,
+    minStockAgeDays,
+    tagIds,
   });
   const archiveProduct = useArchiveProduct();
   const restoreProduct = useUnarchiveProduct();
   const deleteProduct = useDeleteProduct();
   const setLock = useSetProductLock();
+  // Which product's lock editor is open (its row menu's Ubah Kunci), and which act waits on its confirm — both mounted
+  // beside the rows, never inside a row's button.
+  const [lockEditing, setLockEditing] = useState<bigint | null>(null);
+  const [confirming, setConfirming] = useState<{ kind: "archive" | "delete"; product: Product } | null>(null);
+  // Whose tags are open (the row menu's Ubah Tag, #235) — mounted once beside the rows, as the confirms are.
+  const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
+  // Who may tag a row's product — the product page's own gate (its writers in the team that owns it, never a monitor).
+  const { current } = useTeam();
+  const mayTag = (product: Product) => mayTagProduct(current, writable, product);
 
+  // THE TAGS ride on the rows (`ProductRowItem.tags`, the owning team's list — products-have-their-own-tag-list), and the
+  // Tag filter narrows on the server inside the list's one count and page, so the pager counts the narrowed list.
   const products = query.data?.products ?? [];
   const totalItems = query.data?.totalItems ?? 0;
   const error = query.isError ? rpcError(query.error) : "";
@@ -489,7 +572,7 @@ export function ProductsTable({
 
   function openRow(product: Product) {
     if (opens) {
-      navigate(`/products/${product.id}`);
+      navigate(to(`/products/${product.id}`));
     }
   }
 
@@ -517,78 +600,74 @@ export function ProductsTable({
   // THE LOCK — one setting, three ways (`one-lock-three-ways`): Terbuka, Min N pcs, Selalu dikunci. Edited in the row —
   // deciding who may sell what is a pass down the whole catalogue, and a trip into each product's form would turn a
   // two-minute review into forty. Only the owner may set it, and only on a live product. A minimum in force right now is
-  // badged — judged on the TOTAL stock, so not while a warehouse lens shows one building's.
+  // badged — judged on the TOTAL stock, so not while a warehouse lens shows one building's. The page's stock read named
+  // every product on it, so one it has no row for is at 0 — a product never stocked — not unknown (#267).
   function lockControl(product: Product) {
     return (
       <ProductLockControl
         product={product}
-        totalReady={warehouseId === 0n ? stockOf(product)?.readyQty : undefined}
+        totalReady={warehouseId === 0n ? totalReadyOfAnswer(query.data?.stock !== undefined, stockOf(product)) : undefined}
         editable={mode === "active" && writable}
         onSave={(fields) => saveLock(product, fields)}
+        // Opened from the row's menu (Ubah Kunci) — the cell reads as plain text, no ✎ in it.
+        editing={{ open: lockEditing === product.id, onOpenChange: (open) => setLockEditing(open ? product.id : null) }}
         testId={`lock-${product.productCode}`}
       />
     );
   }
 
-  // EACH ACTION A LABELLED BUTTON WITH ITS ICON (an-action-button-carries-its-icon) — the same on a row and at a phone
-  // block's foot.
-  function actions(product: Product) {
-    if (!writable) return null;
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): a product has no
+  // status step, so the row keeps no button. A live product: Ubah, Ubah Kunci (the lock's editor — the Kunci cell reads as
+  // plain text, no ✎ in it), Ubah Tag, then Arsipkan (risky: red, last, after a rule); an archived one: Keluarkan dari
+  // Arsip, Ubah Tag, then Hapus (red). On a desktop they open from the row's ⋯ (a right-click is the browser's own), on a
+  // phone from the block's ⋯ as a bottom sheet. None while the admin team monitors the team — no menu, no ⋯.
+  //
+  // UBAH TAG (#235, ubah-tag-is-in-every-tagged-lists-row-menu) — with the other edits, before the risky act: the product
+  // page's Tag box in the shared row-tag popup (ProductRowTags), only for whoever may tag the product (`mayTagProduct` —
+  // its writers in the owning team: not the team's CS), on a live or an archived product alike, as its page and the
+  // server tag either.
+  //
+  //   ┌ Produk SL-03-ANG-002 ┐
+  //   │ ✎ Ubah               │   the product's form
+  //   │ 🔒 Ubah Kunci         │   the lock's popover under the Kunci cell (a modal on a phone)
+  //   │ 🏷 Ubah Tag           │   the Tag box in a dialog (a bottom sheet on a phone)
+  //   │ ──────────────────── │
+  //   │ 🗄 Arsipkan           │   its confirm
+  //   └──────────────────────┘
+  function menuItems(product: Product): RowMenuItem[] {
+    if (!writable) return [];
+    const code = product.productCode;
+    const tags: RowMenuItem[] = mayTag(product)
+      ? [{ id: "tags", label: t("products.tags.editItem"), icon: Tag, testId: `edit-tags-${code}`, onSelect: () => setTagging({ id: product.id, open: true }) }]
+      : [];
 
-    return (
-      <HStack justify="end" gap="1.5">
-        {mode === "active" && (
-          <>
-            <Button
-              size="xs"
-              variant="outline"
-              data-testid={`edit-${product.productCode}`}
-              onClick={() => navigate(`/products/${product.id}/edit`, { state: fromHere(location) })}
-            >
-              <Icon as={Pencil} boxSize="4" />
-              {t("products.edit")}
-            </Button>
+    if (isArchived) {
+      return [
+        { id: "restore", label: t("products.restore"), icon: RotateCcw, testId: `restore-${code}`, onSelect: () => void restore(product) },
+        ...tags,
+        // DELETE confirms: it cannot be undone. Refused for a product with any history.
+        { id: "delete", label: t("products.delete"), icon: Trash2, testId: `delete-${code}`, danger: true, onSelect: () => setConfirming({ kind: "delete", product }) },
+      ];
+    }
 
-            <ConfirmDialog
-              title={t("products.archiveDialog.title")}
-              message={t("products.archiveDialog.message", { productCode: product.productCode })}
-              confirmLabel={t("products.archiveDialog.confirmLabel")}
-              onConfirm={() => archive(product)}
-              trigger={
-                <Button size="xs" variant="outline" colorPalette="error" data-testid={`archive-${product.productCode}`}>
-                  <Icon as={Archive} boxSize="4" />
-                  {t("products.archive")}
-                </Button>
-              }
-            />
-          </>
-        )}
-
-        {isArchived && (
-          <>
-            <Button size="xs" variant="outline" data-testid={`restore-${product.productCode}`} onClick={() => restore(product)}>
-              <Icon as={RotateCcw} boxSize="4" />
-              {t("products.restore")}
-            </Button>
-
-            {/* DELETE confirms: it cannot be undone. Refused for a product with any history. */}
-            <ConfirmDialog
-              title={t("products.deleteDialog.title")}
-              message={t("products.deleteDialog.message", { productCode: product.productCode })}
-              confirmLabel={t("products.deleteDialog.confirmLabel")}
-              onConfirm={() => remove(product)}
-              trigger={
-                <Button size="xs" variant="outline" colorPalette="error" data-testid={`delete-${product.productCode}`}>
-                  <Icon as={Trash2} boxSize="4" />
-                  {t("products.delete")}
-                </Button>
-              }
-            />
-          </>
-        )}
-      </HStack>
-    );
+    return [
+      {
+        id: "edit",
+        label: t("products.edit"),
+        icon: Pencil,
+        testId: `edit-${code}`,
+        onSelect: () => navigate(to(`/products/${product.id}/edit`), { state: fromHere(location) }),
+      },
+      { id: "lock", label: t("products.lock.edit"), icon: Lock, testId: `edit-lock-${code}`, onSelect: () => setLockEditing(product.id) },
+      ...tags,
+      { id: "archive", label: t("products.archive"), icon: Archive, testId: `archive-${code}`, danger: true, onSelect: () => setConfirming({ kind: "archive", product }) },
+    ];
   }
+
+  const menuTitle = (product: Product) => t("products.rowMenuTitle", { code: product.productCode });
+  // The product whose tags are open — looked up on the page as it stands, so a row a Tag filter drops at the re-read takes
+  // its popup with it.
+  const taggedProduct = tagging ? products.find((product) => product.id === tagging.id) : undefined;
 
   function list() {
     if (products.length === 0 && !error) {
@@ -658,6 +737,9 @@ export function ProductsTable({
             >
               {productItem(product)}
 
+              {/* A LINE OF CHIPS under the product, as each phone block of the order lists — nothing when it has none. */}
+              <RestockTagChips tags={tagsOfProduct(product)} wrap testId={`product-row-tags-${product.productCode}`} />
+
               <SimpleGrid columns={2} columnGap="3" rowGap="2">
                 <Fact label={scoped(t("products.table.ready"))} wide>
                   <ReadyCell
@@ -677,6 +759,16 @@ export function ProductsTable({
                     align="start"
                   />
                 </Fact>
+                {/* DALAM TRANSFER beside Dikirim (in-transit-is-its-own-figure-beside-siap-and-dikirim) — always, 0 pcs
+                    included (the-in-transit-column-shows-while-any-is-in-transit). */}
+                <Fact label={scoped(t("products.table.inTransit"))}>
+                  <InTransitCell
+                    qty={stockOf(product)?.inTransitQty}
+                    value={stockOf(product)?.inTransitValue}
+                    productCode={product.productCode}
+                    phone
+                  />
+                </Fact>
                 {/* Cross, then the cost with what another team pays under it (the-cross-price-rides-under-the-cost). */}
                 <Fact label={t("products.table.cross")}>
                   <CrossCell markupBps={product.crossMarkupBps} />
@@ -689,12 +781,17 @@ export function ProductsTable({
                 </Fact>
               </SimpleGrid>
 
-              {/* THE FOOT: the lock, then the actions — the lock on Ubah's left (owner: *"di mobile kunci di kiri edit dan
-                  jadi modal"*, a-phone-edits-the-lock-in-a-modal), its editor a modal on a phone. A press here does
-                  not open the product. */}
+              {/* THE FOOT: the lock, then the row's ⋯ — its menu as a bottom sheet; Ubah Kunci there opens the lock's editor
+                  as a modal (a-phone-edits-the-lock-in-a-modal). A press here does not open the product. */}
               <Flex justify="flex-end" align="center" gap="1.5" wrap="wrap" onClick={(e) => e.stopPropagation()}>
                 {lockControl(product)}
-                {actions(product)}
+                <RowMenuButton
+                  title={menuTitle(product)}
+                  items={menuItems(product)}
+                  label={t("products.table.actions")}
+                  testId={`product-actions-${product.productCode}`}
+                  menuTestId={`product-row-menu-${product.productCode}`}
+                />
               </Flex>
             </Stack>
           ))}
@@ -721,6 +818,9 @@ export function ProductsTable({
               ) : (
                 <Table.ColumnHeader>{t("products.table.product")}</Table.ColumnHeader>
               )}
+              {/* THE TAG COLUMN right after the product (the-team-code-and-product-tags-prototype-is-accepted) — two chips
+                  and +N, two lines at most (one-context-per-column-and-never-three-lines), as the order lists' Tag column. */}
+              <Table.ColumnHeader data-testid="products-tag-header">{t("products.tags.column")}</Table.ColumnHeader>
               {/* CROSS FIRST, THEN THE COST (owner: *"cross taruh di sebelum hpp, lalu harga cross taruh bawahnya"*,
                   the-cross-price-rides-under-the-markup, then *"harga crossnya di bawah hpp"*, the-cross-price-rides-under-the-cost):
                   the markup, then what the units cost us — a low-to-high range across the warehouses — and under that what
@@ -733,6 +833,22 @@ export function ProductsTable({
                   under it (each-date-rides-under-its-stock): the last order under Siap, the last restock under Dikirim. */}
               <Table.ColumnHeader textAlign="end">{scoped(t("products.table.ready"))}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{scoped(t("products.table.ongoing"))}</Table.ColumnHeader>
+              {/* DALAM TRANSFER beside Dikirim (in-transit-is-its-own-figure-beside-siap-and-dikirim) — only while the
+                  view has units in transit (the-in-transit-column-shows-while-any-is-in-transit). What it means under a
+                  lens — on its way TO the warehouse — is the heading's title. */}
+              {inTransitColumn && (
+                <Table.ColumnHeader
+                  textAlign="end"
+                  title={
+                    warehouseName
+                      ? t("products.table.inTransitToTitle", { warehouse: warehouseName })
+                      : t("products.table.inTransitTitle")
+                  }
+                  data-testid="products-in-transit-header"
+                >
+                  {scoped(t("products.table.inTransit"))}
+                </Table.ColumnHeader>
+              )}
               {/* THE STOCK'S AGE (the-dates-read-as-ages) — how long the oldest units have sat, the column that finds dead
                   stock before it is written off. */}
               <Table.ColumnHeader>{scoped(t("products.table.stockAge"))}</Table.ColumnHeader>
@@ -742,48 +858,64 @@ export function ProductsTable({
 
           <Table.Body>
             {products.map((product) => (
-              <Table.Row
+              <RowMenu
                 key={product.id.toString()}
-                data-testid={`product-row-${product.productCode}`}
-                cursor={opens ? "pointer" : undefined}
-                css={LIGHTS_UP}
-                onClick={() => openRow(product)}
+                title={menuTitle(product)}
+                items={menuItems(product)}
+                testId={`product-row-menu-${product.productCode}`}
               >
-                <Table.Cell>{productItem(product)}</Table.Cell>
+                <Table.Row
+                  data-testid={`product-row-${product.productCode}`}
+                  cursor={opens ? "pointer" : undefined}
+                  onClick={() => openRow(product)}
+                >
+                  <Table.Cell>{productItem(product)}</Table.Cell>
+                  <Table.Cell data-testid={`product-tags-cell-${product.productCode}`}>
+                    <RestockTagChips tags={tagsOfProduct(product)} testId={`product-row-tags-${product.productCode}`} />
+                  </Table.Cell>
 
-                <Table.Cell textAlign="end" data-testid={`cross-${product.productCode}`}>
-                  <CrossCell markupBps={product.crossMarkupBps} />
-                </Table.Cell>
-                <Table.Cell textAlign="end">
-                  <CostCell stock={stockOf(product)} markupBps={product.crossMarkupBps} productCode={product.productCode} />
-                </Table.Cell>
-                {/* The lock's popover must not also open the row. */}
-                <Table.Cell onClick={(e) => e.stopPropagation()}>{lockControl(product)}</Table.Cell>
-                <Table.Cell textAlign="end">
-                  <ReadyCell
-                    qty={stockOf(product)?.readyQty}
-                    value={stockOf(product)?.readyValue}
-                    lastOrderUnix={activityOf(product)?.lastOrderUnix}
-                    productCode={product.productCode}
-                  />
-                </Table.Cell>
-                <Table.Cell textAlign="end">
-                  <OngoingCell
-                    qty={stockOf(product)?.ongoingQty}
-                    value={stockOf(product)?.ongoingValueEst}
-                    lastRestockUnix={stockOf(product)?.lastRestockUnix}
-                    productCode={product.productCode}
-                  />
-                </Table.Cell>
-                <Table.Cell data-testid={`stock-age-${product.productCode}`}>
-                  <StockAgeCell unix={stockOf(product)?.oldestBatchUnix} />
-                </Table.Cell>
-
-                {/* Row-action clicks must not bubble to the row's navigate. */}
-                <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                  {actions(product)}
-                </Table.Cell>
-              </Table.Row>
+                  <Table.Cell textAlign="end" data-testid={`cross-${product.productCode}`}>
+                    <CrossCell markupBps={product.crossMarkupBps} />
+                  </Table.Cell>
+                  <Table.Cell textAlign="end">
+                    <CostCell stock={stockOf(product)} markupBps={product.crossMarkupBps} productCode={product.productCode} />
+                  </Table.Cell>
+                  {/* The lock as plain text — its editor opens from the row's menu, a popover under this cell. */}
+                  <Table.Cell>{lockControl(product)}</Table.Cell>
+                  <Table.Cell textAlign="end">
+                    <ReadyCell
+                      qty={stockOf(product)?.readyQty}
+                      value={stockOf(product)?.readyValue}
+                      lastOrderUnix={activityOf(product)?.lastOrderUnix}
+                      productCode={product.productCode}
+                    />
+                  </Table.Cell>
+                  <Table.Cell textAlign="end">
+                    <OngoingCell
+                      qty={stockOf(product)?.ongoingQty}
+                      value={stockOf(product)?.ongoingValueEst}
+                      lastRestockUnix={stockOf(product)?.lastRestockUnix}
+                      productCode={product.productCode}
+                    />
+                  </Table.Cell>
+                  {inTransitColumn && (
+                    <Table.Cell textAlign="end">
+                      <InTransitCell
+                        qty={stockOf(product)?.inTransitQty}
+                        value={stockOf(product)?.inTransitValue}
+                        productCode={product.productCode}
+                      />
+                    </Table.Cell>
+                  )}
+                  <Table.Cell data-testid={`stock-age-${product.productCode}`}>
+                    <StockAgeCell unix={stockOf(product)?.oldestBatchUnix} />
+                  </Table.Cell>
+                  {/* The row's ⋯ — its menu under it (nothing drawn while the team is monitored). */}
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("products.table.actions")} testId={`product-actions-${product.productCode}`} />
+                  </Table.Cell>
+                </Table.Row>
+              </RowMenu>
             ))}
           </Table.Body>
         </Table.Root>
@@ -823,6 +955,45 @@ export function ProductsTable({
         }}
         testId="products-pager"
       />
+
+      {/* ARCHIVE and DELETE confirm — opened from a row's menu, mounted here beside the list. */}
+      {confirming?.kind === "archive" && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setConfirming(null);
+          }}
+          title={t("products.archiveDialog.title")}
+          message={t("products.archiveDialog.message", { productCode: confirming.product.productCode })}
+          confirmLabel={t("products.archiveDialog.confirmLabel")}
+          onConfirm={() => archive(confirming.product)}
+        />
+      )}
+      {confirming?.kind === "delete" && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setConfirming(null);
+          }}
+          title={t("products.deleteDialog.title")}
+          message={t("products.deleteDialog.message", { productCode: confirming.product.productCode })}
+          confirmLabel={t("products.deleteDialog.confirmLabel")}
+          onConfirm={() => remove(confirming.product)}
+        />
+      )}
+      {/* UBAH TAG (#235): the product page's Tag box in the shared row-tag shell — a dialog as the menu's other edits open,
+          a bottom sheet on a phone. Mounted beside the rows, so it names the row's ⋯ for the focus to go back to. */}
+      {taggedProduct && tagging && (
+        <ProductRowTagsPopup
+          key={String(taggedProduct.id)}
+          product={taggedProduct}
+          rowRef={taggedProduct.productCode}
+          phone={isMobile}
+          open={tagging.open}
+          onOpenChange={(open) => setTagging({ id: taggedProduct.id, open })}
+          returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="product-actions-${taggedProduct.productCode}"]`)}
+        />
+      )}
     </Stack>
   );
 }

@@ -1,5 +1,118 @@
 # Development state — inventory / restock
 
+🔨 **2026-11-18: restock tags are live** (backlog #87, `the-restock-tags-prototype-is-accepted`; the rules
+`a-restock-tag-is-system-or-custom`, `custom-tags-are-shared-system-tags-are-the-admins-and-the-apps`,
+`a-restock-problem-is-a-system-tag`) — uncommitted. Both owner points are settled (🔄 under the accept): a tag goes on
+and comes off in **every status**, and the seller's **Tag column is always drawn** (the table scrolls in its box).
+- **Backend**: migration `00055_restock_tags` (`tags` — one app-wide list, unique on `lower(name)` after trim and
+  space-fold, `system` / `custom`, `app_task` for the app's own; `restock_tags` keyed (restock, tag) with who / when,
+  `restock_tags_tag_idx`; seeds *Barang kurang* / *Barang rusak*; a data step tags restocks already accepted with
+  problem rows — 0 rows on the test database). `restock_tag.proto` + ten RPCs on `RestockRequestService`
+  (rpc.md *Restock tags*): the list / the admins' list with counts; create custom (a name that exists answers that tag);
+  create system, rename, delete (Root / Administrator, as their own proto messages); put a custom tag on / off from either
+  side, every role but a monitor; an admin's system tag on / off. App tags locked for everyone. `RestockRequest.tags`
+  on list rows and the detail; `RestockRequestListFilter.tag_ids` (ANY of) in `restockListScope`, so the list,
+  `RestockSellingStat` and `RestockRequestExport` agree (the #72 matrix test carries four tag filters); the export gains
+  a *Tag* column after Status. Terima (`restock_request_accept.go`) puts the problem tags on in its transaction.
+- **Tests** (inventory_v1): `restock_tag_create_test.go`, `restock_tag_admin_test.go`, `restock_request_tag_add_test.go`
+  (incl. every status, another team's restock refused), `restock_request_accept_tags_test.go` (incl. the migration's
+  data step), `restock_request_tag_filter_test.go`, the stat matrix and export tests; 14/14 mutations killed. Race
+  `restock_tags_race_test.go` (one name → one tag; put-on vs delete; two renames) — 4/4 lock mutations killed. Perf
+  `restock_tags_perf_test.go` (50 000 restocks: every list case ≤ 27 ms; the index halves a rare tag's list).
+- **Frontend**: the gate (`restockTagsPrototype.tsx`, `.storybook/restockTagStory.tsx`) is deleted;
+  `features/restock/tagQueries.ts` (the catalogue feed, the live writes), `restockTags.ts` (wire mapping, `TAGS_CODEC`),
+  `RestockTagFilter` a multi-select (`?tag=1,2`, ANY of) on both lists, sent to the list, Statistik and Ekspor; the Tag
+  column and the box on both sides always. The stub answers the real RPCs (`.storybook/restockTagScenario.ts`, kit
+  `restockTagKit.ts`); the four `Tags` stories are the pages' own (BEFORE stories dropped; *tag a received / a lost
+  restock* added); the lists' `Rows` column stories gained *Tags*. New test ids: `restock-tag-filter-input`,
+  `restock-tag-filter-picks`, `restock-tag-filter-pick-<id>`, `restock-tag-filter-more`, `restock-tag-filter-clear`.
+- **Not done here**: e2e (`the_restock_list_counts_and_exports.spec.ts` expects the old export columns — it needs *Tag*
+  after *Status*; no spec exercises tags yet). When a problem tag comes off waits on the problem's solution.
+
+🔨 **2026-11-18: a restock's broken units are just broken — the rack choice is gone** (backlog #77,
+`a-restocks-broken-units-are-just-broken-for-now`) — uncommitted, frontend only (the received line never carried a rack).
+Terima's Rusak block keeps the count, its note and its photo and offers no *Dibuang / Ditaruh di rak*; *Taruh ke
+penempatan* has the good units' rows only (one-rack-once-per-line among them), and a line is finished without a rack. The
+warehouse detail's Tempat cell names the good units' places only — no sample *Rusak N → rack*. Marks gone: the accept
+page's `brokenRack` (`dropped`) and the warehouse detail's (`sample`), both `conflict: true`, with Terima's *Belum
+tersimpan* toast; both pages' `pending.ts` (now empty) and `features/restock/photoSamples.ts` deleted. Stories:
+RestockAccept/Count *Broken, no rack*, Accept *Nothing left unkept*, RestockWarehouseDetail/Products *Broken, no rack*;
+`Features/Pending/PendingMarks` brings its own example copy.
+
+🔨 **2026-11-18: the courier's charge noted at Tandai Tiba is kept** (backlog #76,
+`the-courier-charge-is-noted-at-tiba-and-final-at-terima`) — uncommitted. `RestockRequestArriveRequest` gains
+`warehouse_additional_cost` / `_note` / `_file` (3–5, Accept's rules); the sign writes them in its own `UPDATE` under the
+restock's existing `FOR UPDATE`, publishes nothing. Terima opens with charge, note and slip (the slip a kept `DoorPhoto`,
+`file: null` + its `RestockDoorPhotos` link) and REPLACES them with what it sends; money only from *Restock Accepted*.
+Both detail pages show a noted charge with a *noted — final at Terima* line (`restock.detail.courierChargeNoted*`).
+Marks gone: the warehouse list's `arrivalCod` (its last — `pages/restock-warehouse/pending.ts` deleted), the warehouse
+detail's `arrivalCod` (broken rack now its 1), the accept page's `codFromArrival`; the *enter it again* toast too. Tests:
+`restock_request_arrive_charge_test.go`, `restock_request_arrive_charge_race_test.go`; stories in
+`Features/Restock/WarehouseRestockActions`, the list's Actions, the warehouse detail's SignForBox / Payment, the selling
+detail's Payment, RestockAccept/Charge. rpc.md *RestockRequestArrive — the courier's charge noted at Tiba*.
+
+🔨 **2026-11-15: the warehouse types each line's expiry at the accept** (decisions
+`the-warehouse-types-the-expiry-at-the-accept`, docs/business/inventory/context_decision.md, and
+`the-expiry-prototypes-are-accepted`, technical/frontend/batches_decision.md) — uncommitted. `RestockRequestReceivedLine`
+gains `expires_on` (a Jakarta day, optional; proto pattern + the handler's calendar check, `errRestockExpiryInvalid` →
+InvalidArgument); `RestockRequestAccept` passes that day's Jakarta midnight on the line's `RestockLine.ExpiredAt` →
+`Mint.ExpiredAt`, so the batch the line mints carries it in the same insert (no statement added — audit History row). A
+line with no good unit mints no batch, so its date is stored nowhere; a past day is accepted. The accept screen:
+`components/ExpiryField` in each line's *Yang tiba* (the line draft's `expiresOn`, `draft.ts`; `receivedLine` sends it only
+when the line has good units), the confirm lists each line's date or — (`ConfirmSummary expiries`). The Storybook switch
+`pages/restock-accept/expiryPrototype.tsx` is deleted; the stub records what the accept sent
+(`.storybook/restockAcceptScenario.ts`). Tests `restock_request_accept_expiry_test.go` (5, incl. carried by a transfer,
+read back by `OwnerBatchList`); stories `RestockAccept/Expiry` (9); e2e `the_expiry_is_read_off_the_box.spec.ts`. The
+confirm's dismiss is now `common.cancel` (*Batal*), no longer a hard-coded English *Cancel* (`components/feedback/ConfirmDialog`,
+every caller that names none). `useSideBySide` moved to `components/chrome/sideBySide.ts` (the product page reuses it).
+
+🔨 **2026-11-13: Kiriman goes below the products when the page is narrow** (decision
+`the-delivery-card-stacks-when-the-page-is-narrow`, technical/frontend/restock_decision.md) — uncommitted. Both restock
+detail pages choose products | 20rem side column by the PAGE AREA's measured width (`features/restock/sideBySide.ts` — since 2026-11-15
+`components/chrome/sideBySide.ts` — `useSideBySide`, on `lib/useElementWidth` — emotion drops `@container`), no longer the viewport's `xl`: side by side only
+when the area holds the products card at its narrowest + the gap + 20rem — warehouse 710 (table 660 + card 50), selling
+830 (table 779 + 50; it had the same fault, scrolling at 1440 and 1600 with the sidebar open). Below that, the stacked
+layout: the info under the products in the nav's order. One tree for both layouts (only the info cards move; the note
+and trail are not re-mounted when the sidebar toggles). Phones unchanged. Warehouse: stacked at 1440 with the sidebar
+open, side by side at 1600/1920 with it and at 1440 without; selling: stacked at 1440/1600 with the sidebar, side by side
+at 1920. Stories `RestockWarehouseDetail/Layout` (5) and `RestockSellingDetail/Layout` (5), `.storybook/pageStory.tsx`
+`besideTheOpenSidebar`, viewport `desktop1920`.
+
+🔨 **2026-11-13: the warehouse page's products table fits beside the open sidebar** (backlog #48) — uncommitted. At 1600px
+the sidebar (258px), the nav and Kiriman's 20rem leave the Produk column 681px and the table needed 947: it scrolled
+sideways and cut Placement. `pages/restock-warehouse-detail/components/LinesCard.tsx` (desktop table only; the phone's
+blocks unchanged): the product cell lost its fixed 16rem (its name is cut on its one line), a problem's note is a one-line
+clamp that may break anywhere (it was `truncate`, which held the column to the note's whole width; its words stay in the
+tooltip, and it shows whole where there is room), the places wrap between racks. No column dropped, the counts and the
+worth whole. The table's narrowest is now 660px (en and id), so it fits from ≈1580px with the sidebar open, and at 1440
+with it collapsed. At 1280–1579px with the sidebar open the column was narrower than seven columns can be (521px at
+1440) — the owner chose to put Kiriman below the products there (the entry above). Story `Products / Fits beside the open sidebar` (`desktop1600` viewport in `.storybook/preview.tsx`, a
+sidebar-wide spacer).
+
+🔨 **2026-11-13: Koreksi Jumlah Terima — the screens** — uncommitted. The accepted prototype is live:
+*Correct Received Count* in the restock page's header (the receiving warehouse's Owner / Admin, Root and the
+Administrator; accepted only; its icon on a phone) opens `features/receivedCount/CorrectReceivedCountDialog.tsx` (a
+bottom sheet on a phone) on the detail's `correction_facts`, sends only the changed lines with the count the form showed
+(`useCorrectRestockReceivedCount`, `features/restock/queries.ts`), and shows the server's refusal inside the form. The
+lines read *corrected from N* and Kurang *N (correction)* (`features/receivedCount/corrections.ts`; the warehouse's
+cell carries no Rp for it), the selling team's line detail and history row say *worth Rp … · borne by the selling
+team*, the trail merges `count_corrections`, and stock / rack / batch histories read `received_count_correction`
+(`MovementTable`). The prototype provider and fixtures are deleted; the stubs answer the write with the server's rules
+(`.storybook/receivedCountScenario.ts`). Stories `ReceivedCount.stories.tsx` (24), e2e
+`the_received_count_is_corrected.spec.ts`. Also fixed: the Broken / Missing column's *worth Rp …* is never cut (backlog
+#46, story *Broken and missing · the worth is never cut*).
+
+🔨 **2026-11-13: Koreksi Jumlah Terima — the backend** — uncommitted. `RestockRequestService.RestockReceivedCountCorrect`
+(`inventory_v1/restock_received_count_correct.go`, `received_count_shared.go`) — the receiving warehouse's Owner / Admin,
+Root and the Administrator stamped `is_override`; per line `expected_received_count` (a stale form refused), the real
+count and a rack; refused as the prototype's rules (`features/receivedCount/rules.ts`) plus a counted rack and not
+accepted; one `adjustment` at the batch's price (`restock_correction` rows), the line's `received_count`, a
+`restock_count_corrections` row (00043), the door's missing signed and the Restock metric on the CORRECTION's day; then
+`RestockReceivedCountCorrected` → supplier figures on that day. No Team Balance. The detail carries `corrected_from`,
+`missing_by_correction` (+ `_total` for the selling team), `correction_facts` (the receiving warehouse) and
+`count_corrections`. Tests `restock_received_count_correct_test.go` (10), race / perf files, supplier
+`analytic_fold_correction_test.go` — [rpc.md](../../services/inventory_service/rpc.md#koreksi-jumlah-terima--restockreceivedcountcorrect--warehousetransferreceivedcountcorrect-backend-built-2026-11-13).
+
 🔀 **2026-11-09: after the `backup/inventory` merge, monitoring keeps what only reads**
 ([monitoring-keeps-what-only-reads](../../technical/frontend/context_decision.md#monitoring-keeps-what-only-reads)) —
 uncommitted. The admin team reading a team keeps Catatan (read, `NoteEditor` hides its Ubah through `useCanWrite`) and
@@ -14,10 +127,11 @@ phone, two-line cells, Default and Mobile stories. Then the product page's shape
 one page of sections with the nav on the left, the order id and the tracking number as the title, no tabs; *Faktur* is
 *Order ID* everywhere ([the-store-reference-is-the-order-id](../../technical/frontend/restock_decision.md#the-store-reference-is-the-order-id)).
 The notes: one per writer ([the-notes-are-one-per-writer](../../technical/frontend/restock_decision.md#the-notes-are-one-per-writer)),
-⚠ the warehouse note, the note's author and an edit's content all unstored. **Backend needed:** a warehouse note with its
-author and time, the selling note's author and time, an edit's trail row naming what changed.
+the warehouse note (#67), the selling note's author and time (#58) and an edit's trail row naming what changed (#57) are
+stored since 2026-11-16.
 The selling note is edited in any status ([the-note-is-edited-in-any-status](../../technical/frontend/restock_decision.md#the-note-is-edited-in-any-status)),
-⚠ kept only while ongoing. **Backend needed:** a note change the server takes in any status.
+kept in every status through `RestockRequestNoteSet` (#59, 2026-11-16) — on its way too, the note alone, since #71
+(2026-11-18).
 On a phone the restock page edits it in a bottom sheet, the list's dialog in place
 ([a-phone-edits-the-note-in-a-sheet](../../technical/frontend/restock_decision.md#a-phone-edits-the-note-in-a-sheet)).
 The timeline centres each icon, gives every person one width, and runs its line icon to icon
@@ -51,6 +165,19 @@ No scrollbar flashes through the fold ([the-summary-folds-without-a-scrollbar](.
 An edit opens with its one shared supplier on top, one product included ([an-edit-opens-with-its-one-supplier](../../technical/frontend/restock_decision.md#an-edit-opens-with-its-one-supplier)).
 The form goes back where it was opened — the list or the restock's page; by a link, the list ([the-restock-form-returns-where-it-was-opened](../../technical/frontend/restock_decision.md#the-restock-form-returns-where-it-was-opened)).
 
+✅ **2026-12-02 (backlog #218, uncommitted): the old notes removed** ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)). `RestockRequestNoteSet` / `RestockRequestWarehouseNoteSet` deleted (tombstone messages), `RestockRequest.note*` / `warehouse_note*` and `RestockRequestUpdateRequest.note` reserved, the dual write and the edit's note handling gone; inventory `00069` drops the 8 `restocks` note columns (its Down refills each side's latest timeline note). The raise's note is the timeline's first (trimmed); the edit form sends no note. The timeline is a restock's only notes: the paragraph above on one note per writer, `RestockRequestNoteSet` and the bottom-sheet note edit is history.
+
+✅ **2026-12-01 (backlog #209 + #210, uncommitted): a restock's notes are a timeline, added to and never edited** ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited), owner's instruction). #209: inventory `00068` `restock_notes` (the old notes copied in), `RestockRequestNoteAdd` / `RestockRequestNoteList`, and a dual write from the raise, both note sets and an edit's note change. #210: one `RestockNoteTimeline` (features/restock) in the list's ⋯ *Catatan* popup, both restock pages' *Catatan* section and Terima's summary (read-only) — `SellingNote` and `NoteEditor` are gone; the box follows the old Ubah's gate (`useCanWrite`, so the admin team's monitoring reads with no box). The entries below about one note per writer, Ubah and `NoteEditor` are history. #218 removes the old RPCs, fields and the 8 `restocks` note columns.
+
+✅ **2026-11-16 (backlog #58 + #59, uncommitted): the selling note's own writer, and a late note kept.** inventory `00050`
+keeps who last wrote `restocks.note` and when (`note_by_user_id`, `note_by_is_override`, `note_at` — the raise, or an edit /
+note set that changes it; never backfilled), and `RestockRequestNoteSet` writes the note alone in every status with an
+edit's trail row (the note before and after). The three pages read the real writer (`SellingNoteHead`, Root badge on an
+override); a note written before reads the restock's last raise or edit, labelled as that
+(`restock-detail-note-selling-by-fallback`). The `sellingNoteBy` and `lateNote` marks are gone
+([rpc.md](../../services/inventory_service/rpc.md#the-selling-note--its-own-writer-kept-in-any-status-built-2026-11-16)).
+The warehouse's own note is still unstored (backlog #67).
+
 🔀 **2026-11-04: the warehouse's inbound list follows the screen rules** — uncommitted, for the owner's pass
 ([the-warehouse-restock-list-follows-the-screen-rules](../../technical/frontend/restock_decision.md#the-warehouse-restock-list-follows-the-screen-rules)).
 `pages/restock-warehouse`: the card strip, `FilterBar` with a search (`q`), short dates, a block per restock on a phone,
@@ -69,6 +196,14 @@ search, no proto change ([a-reference-in-use-stops-the-restock-form](../../techn
 **Backend needed:** a resi refused on create and update while another restock not cancelled holds it, across teams; the
 same for the Order ID; and `shipment_id > 0`.
 
+✅ **2026-11-16 (backlog #56, uncommitted): the server half, within the team.** inventory `00048`'s two partial unique
+indexes hold a resi and an Order ID to one restock of the team that is not cancelled (letter case and spaces aside); Create
+and an ongoing Update answer AlreadyExists with `RestockReferenceInUse` naming the holder, and the form shows it as the
+field's danger ([rpc.md](../../services/inventory_service/rpc.md#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16)).
+The Order ID's pending mark is gone. ⚠ *Across teams* above is NOT built: the decision checks this team's restocks only and
+does not define another team's resi — the `receiptCheck` mark stays for it. `shipment_id > 0` is still the form's only.
+🔄 **2026-12-09 (backlog #344, owner B): another team's resi warns, and saving still works** — `RestockReceiptHeldByOtherTeam` + inventory `00070` ([rpc.md](../../services/inventory_service/rpc.md#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09)); the `receiptCheck` mark and `restock-form/pending.ts` are gone.
+
 🔀 **2026-11-04: the courier's charge at Tandai Tiba** — uncommitted, for the owner's pass. The sign dialog carries the
 accept page's charge (`CourierCharge`, moved to `features/restock/`): optional at Tiba, final at Terima, one charge
 ([the-cod-can-be-noted-when-the-box-arrives](../../technical/frontend/restock_decision.md#the-cod-can-be-noted-when-the-box-arrives)). ⚠ `dropped`: Arrive takes no charge.
@@ -81,12 +216,12 @@ Then a photo of the broken units on the accept page — one per line, optional, 
 Both detail pages show where it is read back — the selling page's Penyesuaian dialog and phone block, the warehouse
 page's broken cell — with a sample drawing, ⚠ `sample` ([the-detail-pages-show-the-broken-photo](../../technical/frontend/restock_decision.md#the-detail-pages-show-the-broken-photo)).
 At Terima the broken units are thrown away or put on a rack, then required — ⚠ `dropped`
-([a-broken-product-may-go-on-a-rack](../../technical/frontend/restock_decision.md#a-broken-product-may-go-on-a-rack)); the courier's charge takes an optional photo of the
+([a-broken-product-may-go-on-a-rack](../../technical/frontend/restock_decision.md#a-broken-product-may-go-on-a-rack); withdrawn and removed 2026-11-18, #77 — broken is just broken, no rack); the courier's charge takes an optional photo of the
 slip at Tiba and Terima — ⚠ `dropped` ([the-courier-slip-has-an-optional-photo](../../technical/frontend/restock_decision.md#the-courier-slip-has-an-optional-photo)). The `thoni`
 comparison is closed: the rest stays ours ([the-rest-of-thonis-restock-stays-ours](../../technical/frontend/restock_decision.md#the-rest-of-thonis-restock-stays-ours)).
 The two parts that go against a business decision — the broken rack, the charge at Tiba — say so in their marks
 ([a-conflict-with-a-business-decision-is-said-in-its-mark](../../technical/frontend/context_decision.md#a-conflict-with-a-business-decision-is-said-in-its-mark)).
-The detail pages show the slip photo, and the warehouse's the broken rack — samples
+The detail pages show the slip photo, and the warehouse's the broken rack (removed 2026-11-18, #77) — samples
 ([the-detail-pages-show-the-slip-and-the-broken-rack](../../technical/frontend/restock_decision.md#the-detail-pages-show-the-slip-and-the-broken-rack)); Terima opens with the restock's own charge, empty
 today, marked missing ([terima-starts-from-the-charge-noted-at-tiba](../../technical/frontend/restock_decision.md#terima-starts-from-the-charge-noted-at-tiba)).
 The warehouse's restock page follows the screen rules and the selling page's shape — sections under a nav, the resi
@@ -98,6 +233,12 @@ Terima follows the screen rules ([the-restock-accept-follows-the-screen-rules](.
 header row, Back and Terima to where it was opened (`WarehouseRestockActions` records the opener; by a link, the
 restock's page), a problem's note labelled with an example and 0/200, `formatUnixDate`, `ListSkeleton`; stories in
 folders (Accept, Charge, Count, PutAway, States) behind Default and Mobile. No proto change, the marks unchanged.
+Terima opens with the restock page's five cards across its width, live from the drafts
+([terima-leads-with-the-box-stats](../../technical/frontend/restock_decision.md#terima-leads-with-the-box-stats)) —
+`BoxStatCards` (`features/inventory/BoxStatCards.tsx`, `prefix="accept"`), which `BoxStats` wraps for the detail pages
+and Terima Retur reads too ([the-return-summary-is-the-restocks-five-cards](../../technical/frontend/returns_decision.md#the-return-summary-is-the-restocks-five-cards));
+the line grid and `PcsMark` are shared with Terima Retur (`features/inventory/countedLineLayout.ts`,
+`components/badges/PcsMark.tsx`).
 Then the box left, the info right from `xl` — the lines first when narrower; a line card arranges its parts by the
 lines column's width (three, two, stacked); back is an icon; the marks renumbered to the page's order
 ([the-accept-page-puts-the-box-left-and-the-info-right](../../technical/frontend/restock_decision.md#the-accept-page-puts-the-box-left-and-the-info-right)).
@@ -122,7 +263,7 @@ are each a block of their own
 ([the-line-reads-ordered-then-what-it-came-to](../../technical/frontend/restock_decision.md#the-line-reads-ordered-then-what-it-came-to),
 [the-broken-and-the-missing-are-blocks-of-their-own](../../technical/frontend/restock_decision.md#the-broken-and-the-missing-are-blocks-of-their-own)).
 The put-away panel is off until Diterima is set, a good row holds at most Diterima − Rusak, and broken units on a rack
-get their rack as a row of that panel, marked Rusak
+get their rack as a row of that panel, marked Rusak (removed 2026-11-18, #77)
 ([putaway-waits-for-the-count](../../technical/frontend/restock_decision.md#putaway-waits-for-the-count),
 [the-broken-units-rack-is-a-marked-placement](../../technical/frontend/restock_decision.md#the-broken-units-rack-is-a-marked-placement));
 Rusak is off while Diterima is blank or 0, and empties when it goes back to 0
@@ -144,16 +285,23 @@ pending marks remain.
 Referensi first, the order and tracking numbers copyable and capped (`CopyText` `maxW`), no #id on the desktop row.
 Then the statistics
 ([the-restock-statistics-count-transactions-under-the-tabs](../../technical/frontend/restock_decision.md#the-restock-statistics-count-transactions-under-the-tabs)):
-under the tabs, shut until opened, ⚠ **all sample** (`pages/restock-selling/pending.ts`: `summary`, `payments`). **Backend
-needed:** one read under the list's own filters returning, per status and in total, the restock count, the units, the
-distinct products, the goods value, the shipping, the courier's charge at the door — and the transaction value per paying
-account. The selling list no longer reads `OwnerStockStat`. Then Ekspor and a courier filter
+under the tabs, shut until opened — **real since 2026-11-16** (#72): `RestockSellingStat` over the list's own filters
+returns, per status and in total, the restock count, the pieces ordered
+([jumlah-barang-counts-the-pieces-ordered](../../technical/frontend/restock_decision.md#jumlah-barang-counts-the-pieces-ordered)),
+the distinct products, the goods value, the shipping, the courier's charge at the door — and the transaction value per
+paying account. The selling list no longer reads `OwnerStockStat`. Then Ekspor and a courier filter
 ([the-restock-list-exports-and-filters-by-courier](../../technical/frontend/restock_decision.md#the-restock-list-exports-and-filters-by-courier)),
-⚠ both `dropped`. **Backend needed:** `shipment_id` on `RestockRequestListFilter` (and on the statistics read), and a
-restock export — a server stream ending in a file link, as `OrderExport`, over the list's own filter and tab.
-The cancel dialog warns that a cancellation will be checked
+the courier filter built 2026-11-16 (`RestockRequestListFilter.shipment_id`, #68; the statistics read takes the same
+filter); Ekspor built 2026-11-16 (#73): `RestockRequestExport`, a server stream on `san_export` over the list's own
+predicate and tab (the raising side only, every page, the screen's twelve columns, exact money, WIB moments) ending in an
+expiring link to a private `TABLE_EXPORT`; progress on the button (`useRestockExport`), its ⚠ mark and toast gone; HIDDEN
+while the admin team monitors — it stores a file, so it is not a read (monitoring-keeps-what-only-reads); see
+[rpc.md](../../services/inventory_service/rpc.md#restockrequestexport--the-selling-list-as-a-file-built-2026-11-16).
+The cancel dialog warned that a cancellation will be checked
 ([a-restock-cancel-warns-it-will-be-checked](../../technical/frontend/restock_decision.md#a-restock-cancel-warns-it-will-be-checked)),
-⚠ marked `missing` on the list and the selling detail: nothing checks one yet. The Statistik button ends the tab row on a desktop and is an
+⚠ marked `missing` on the list and the selling detail, until 2026-12-09: a cancel is just a cancel (owner A, #345) — the
+warning and both `cancelReview` marks are gone, the dialog asks only whether the money came back, and both pages'
+pending lists are empty. The Statistik button ends the tab row on a desktop and is an
 icon beside Filter on a phone
 ([the-statistics-button-ends-the-tab-row](../../technical/frontend/restock_decision.md#the-statistics-button-ends-the-tab-row)),
 since a rule for every list, the seller's order list included
@@ -222,14 +370,14 @@ ACTIVE OPERATIONAL account — FailedPrecondition naming it, the expense *Paid f
 `NewService` dep; nil = unchecked, tests only); the composition root's `restock_accounts.go` answers it from
 `FinancialAccountByIds`, sharing `teamAccount` with `expense_accounts.go`. Asked before the transaction / the lock; an
 unchanged account is kept even if archived since (the supplier rule). Tests: `restock_request_test.go`
-(`TestRestockRequestCreate_RefusesAnAccountThatIsNotOperational`,
-`TestRestockRequestUpdate_RefusesAChangedAccountThatIsNotOperational`), `cmd/app_development/restock_accounts_test.go`
+(`TestRestockRequestCreate_TakesAnyActiveAccount`,
+`TestRestockRequestUpdate_TakesAnyChangedActiveAccount` — renamed 2026-12-04, #247: any active account pays), `cmd/app_development/restock_accounts_test.go`
 (real seam + wired create), race `restock_request_account_race_test.go`, perf `restock_accounts_perf_test.go`
 ([Create](../../../audits/services/inventory_service/performances/RestockRequestCreate.md) /
 [Update](../../../audits/services/inventory_service/performances/RestockRequestUpdate.md), ✅ ≈0.5 ms added). Stub
-`restockStub.ts` refuses the same (`payingAccountRefusal`); story `ARefusedPayingAccountIsSaid`. e2e seeds that raise
+`restockStub.ts` refuses the same (`activeAccountRefusal` since #247); story `ARefusedPayingAccountIsSaid`. e2e seeds that raise
 restocks (`found_requests`, `liability`, `opname_sessions`, `stock_count_cancel`, `orders` ×2) now mark their account
-operational. Flow: [rpc.md](../../services/inventory_service/rpc.md#the-paying-account--one-of-the-teams-active-operational-accounts).
+operational. Flow: [rpc.md](../../services/inventory_service/rpc.md#the-paying-account--one-of-the-teams-active-accounts).
 ⚠ For the owner: an UNCHANGED account is not re-checked on edit (else un-marking an account locks every restock that
 named it) — say if an ongoing edit should re-check it too.
 
@@ -259,8 +407,9 @@ supplier, and *Restock Created / Updated / Cancelled* published after commit. �
 financial_account_service's subscription is its own to add. Next: the accept on the ledgers, then stage 4 (pending
 marks, e2e, audits).
 🔄 **2026-10-16:** the owner's restock create now upserts `warehouse_products` before its transaction, and inventory
-context.md defines the table with a team column. The build links inside the transaction (create **and** update) and has no
-team column — a migration when built, its name pending [the-link-names-its-team-two-ways](../../business/inventory/context_clarify.md#the-link-names-its-team-two-ways).
+context.md defines the table with a team column. The build links inside the transaction (create **and** update); the team
+column is ✅ **built 2026-11-15** as `owner_team_id` (inventory 00047), written under the restock's team by both
+([the-warehouse-link-names-its-owner-team](../../business/inventory/context_decision.md#the-warehouse-link-names-its-owner-team)).
 ✅ **The accept is unblocked (2026-10-15):** the five ledger rules it needed are decided —
 [the-caller-opens-the-transaction](../../technical/ledger/mutation_and_ledger_decision.md#the-caller-opens-the-transaction),
 [ledger-logs-are-append-only](../../technical/ledger/mutation_and_ledger_decision.md#ledger-logs-are-append-only),
@@ -338,10 +487,19 @@ stateDiagram-v2
 | frontend: components | `badges/RestockStatusBadge` (5 statuses) · new `badges/DeletedBadge` · new `pickers/SupplierChannelPicker` (the Connect Supplier Channel popup, all suppliers) · `pickers/RackSelect` `allowUnplaced` (default true; the accept passes false, per [there-is-no-unplaced-pile](../../business/inventory/restock_decision.md#there-is-no-unplaced-pile)) · `feedback/ConfirmDialog`: optional body, `confirmDisabled`, `dismissLabel` · `pickers/DamageTypeSelect` **removed** |
 | frontend: pages | restock-form, restock-accept, restock-selling, restock-selling-detail, restock-warehouse, restock-warehouse-detail, restock-labels (each with an `index.stories.tsx`; all but labels have a `pending.ts`) · warehouse-product type fixes |
 | Storybook | `.storybook/restockFixtures.ts` (restocks 501–507, one per state) · `.storybook/restockStub.ts` plays the decided rules (`resetRestockStub` runs in preview's `beforeEach`, `restockWire(id)`) · `supplierStub.ts` + `supplierChannelByIds` |
+| backend: resolutions (backlog #101 P1, 2026-11-20) | `RestockResolutionCreate` (refund / return / reshipping), `RestockRequestSettle` (*Tandai Selesai*), the inbound SUPPLIER_RESHIPPING parcel (`CustomShipmentResiSet` / `PricesSet` / `MarkLost` / `Arrive` / `Receive`), migration `00060` (`restock_resolutions`, `restock_custom_shipments`, the settled mark), events 413 `RestockRefunded` → financial_account, 414 `CustomShipmentReceived` → liability; Detail `resolutions[]`, list `resolution_count` + filter `settled` — [rpc.md](../../services/inventory_service/rpc.md#restock-resolutions-and-the-inbound-parcel-backlog-101-p1--backend-built-2026-11-20). The screens: phase 2, the row below |
+| frontend: resolutions (backlog #101 P2, 2026-11-20) | live on the phase-1 API, the prototype's gate gone — `features/restockResolution/` (`resolutions.ts` types + wire mapping, `queries.ts`, `ResolutionSection`, `InboundActions`, `InboundRows`, `ListMarks`, `SettlementStep`); the Resolusi section on the selling detail (settled ones keep *Catat Resolusi*), Retur via Paket Baru's `resolution`, Kirim Ulang page `/inventories/restock/:requestId/reshipping`, the inbound parcel page `/inventories/custom-shipments/in/:parcelId`, the inbound rows on Restok Masuk (`direction` INBOUND) and Kirim Paket (both ways, kind SUPPLIER_RESHIPPING), the Hilang tab LOST + UNSETTLED (list + export); the Hilang card unchanged. Storybook `.storybook/restockResolutionScenario.ts` in restockStub / customShipmentStub; 7 story files — [restock_decision.md](../../technical/frontend/restock_decision.md#the-restock-resolutions-prototype-is-accepted) |
+| backend: Riwayat (backlog #101 P2, 2026-11-20) | real trail rows for a resolution, a settle and a reopen (`inventory_v1/restock_settlement_log.go`), in the same transactions; `RestockLog.kind` + 4 change fields; migration `00061_restock_log_settlement_rows`; `restock_settlement_log_test.go` |
 | docs | `docs/services/inventory_service/rpc.md` restock section (lifecycle, the accept transaction, the rules, the event) · liability, selling and supplier `rpc.md`: Fulfill renamed to Accept |
 | tests | Go: every package green from the root, 0 skips · stories: **1171** green · mermaid: 1006 parse |
 
 ## Pending marks
+
+✅ *(2026-11-18)* A restock's broken units are just broken (backlog #77): the accept page's `brokenRack` (`dropped`) and
+the warehouse detail's (`sample`) are gone with the rack they marked; both pages' `pending.ts` are deleted.
+
+✅ *(2026-11-18)* The courier's charge noted at Tandai Tiba is kept (backlog #76): its `dropped` marks on the warehouse
+list and detail and the accept page's `codFromArrival` (`missing`) are gone.
 
 ⚠ *(2026-11-05)* **Ten are back** — the accept page's slip photo and broken rack are `dropped` too. The warehouse list's COD
 card is a `sample`; the broken photo on both detail pages is a
@@ -358,7 +516,7 @@ A `thoni` feature not yet taken is deliberately NOT marked
 prop and the `restock.*.pending` translations: every one of the 28 marks named something stages 1–3 now store or do.
 Checked against the real dev API (screens shot, `[data-testid^=not-implemented]` counted at 0).
 `OnlyTheReferenceChecksAreMarked` (was `NothingIsMarkedNotImplemented`) on the request form fails the day a third mark
-comes back.
+comes back. 🔄 2026-12-09 (#344): the form's last mark is gone — `NothingIsMarkedAnyMore` fails the day one comes back.
 
 ## The label photo opens (#18, 2026-11-04)
 
@@ -448,7 +606,7 @@ stage hunk by hunk.
    subscriber that posts the `incidental_fee` once per restock, and delete the `PostRestockOutlay` call
    (`restock_request_accept.go`, and its port and test) together with its code comment. The accept's own transaction
    keeps the charge and its note on the restock.
-6. **Stale e2e.** Update `e2e/restock.spec.ts` and `e2e/orders.spec.ts` for the reworked screens. Ids that no longer
+6. **Stale e2e.** Update `e2e/inventory/restock.spec.ts` and `e2e/inventory/orders.spec.ts` for the reworked screens. Ids that no longer
    exist: `accept-cod-fee`, `accept-cost-note-0`, `restock-detail-edit`, `restock-detail-short`,
    `restock-detail-cost-incidental`, `restock-detail-labels`, `restock-timeline-created-by`,
    `restock-detail-lost-<id>`. They were left alone on purpose, because the prototype's ids may still move at

@@ -4,6 +4,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage, LocationProbe } from "../../../.storybook/pageStory";
 import { orderDrafts, shops, teams, users } from "../../../.storybook/fixtures";
+import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { toastSays } from "../../components/feedback/toastStory";
 import { OrderDraftsPage } from "./index";
 
 // THE DRAFTS TAB OF THE ORDERS SCREEN — its own route (#195), drawn as the seller list's Drafts tab
@@ -24,10 +26,13 @@ import { OrderDraftsPage } from "./index";
 //   | TheRowIsRealFieldsOnly          | shop and author are the draft's own — no invented cell       |
 //   |                                 | "oleh <name> via <app>" on one line; a `manual` draft no app |
 //   | AWarehouseHasNoDrafts           | a draft has ONE side — the team that typed it                |
+//   | TheResiColumnShowsTheDraftsResi | the draft's own resi after the reference, copyable; "—" none |
 //   | TheRowOpensTheDraft             | the whole row is the way in                                  |
 //   | CopyingTheReferenceStaysHere    | the reference copies, and does not open the draft            |
 //   | AStageTabGoesBackToTheList      | the strip is shared — a stage tab returns to /orders        |
-//   | OneDraftDeletesFromItsMenu      | the kebab's delete confirms, like the bulk one               |
+//   | OneDraftDeletesFromItsMenu      | the ⋯ (a right-click: nothing): Hapus Draf Pesanan, red      |
+//   |                                 | (Lihat Detail left) — confirms, like the bulk one            |
+//   | (stories/RowMenu)               | the phone: each row's ⋯ opens the same item as a sheet       |
 //   | BulkDeleteConfirmsFirst         | destructive → ConfirmDialog, and the toast counts            |
 
 const SELLER = teams[1]!; // Toko Melati (12) — the only team with drafts
@@ -73,7 +78,7 @@ const Routed = routedPage(
 
 const meta = {
   // Its own story file, in the Order group (owner: *"storynya bagian dari order, tidak masalah"*).
-  title: "Pages/Order/OrderDraftsPage",
+  title: "Pages/Selling/Orders/Drafts",
   component: OrderDraftsPage,
   parameters: {
     signedIn: true,
@@ -269,14 +274,39 @@ export const TheRowIsRealFieldsOnly: Story = {
     await expect(by).toHaveTextContent(`${author.name} via ${OPEN.source}`);
     await expect(by).toHaveAttribute("title", by.textContent ?? "");
 
-    // a-table-date-is-short-and-every-time-is-wib: a cell's date is "29 Okt 13:05" — the year only when it is not this
-    // year, and a colon clock — never the full "29 Okt 2026, 13.05".
+    // a-table-date-is-short-and-every-time-is-wib: a cell's date is "29 Okt 13:05" — the year only past 6 months (#397),
+    // and a colon clock — never the full "29 Okt 2026, 13.05".
     await expect(within(row).getByTestId("order-placed-at").textContent).toMatch(/^\d{1,2} \S+( \d{4})? \d{2}:\d{2}$/);
 
     // A `manual` draft was typed in the form, not pushed by an app — so it names no app.
     const manual = await canvas.findByTestId(`draft-row-${NO_DATE.id}`);
     await expect(NO_DATE.source).toBe("manual");
     await expect(within(manual).getByTestId("order-placed-by")).not.toHaveTextContent("via");
+  },
+};
+
+/**
+ * THE RESI IS THE DRAFT'S OWN (`receipt_code`, backlog #300 → #304; the-draft-list-is-the-drafts-tab's 2026-12-08 line):
+ * its column sits where the order list's does, right after the reference, and reads the order list's own cell — 202's
+ * JX0123456789, copyable; 201 has none, so "—". Copying it stays on the list.
+ */
+export const TheResiColumnShowsTheDraftsResi: Story = {
+  name: "The resi column — the draft's own, after the reference",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const ready = await canvas.findByTestId(`draft-receipt-${READY.id}`);
+
+    const headers = within(canvas.getByTestId("order-drafts-table"))
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent?.trim() ?? "");
+    await expect(headers.indexOf("Tracking no.")).toBe(headers.indexOf("Reference") + 1);
+
+    await expect(READY.receiptCode).toBe("JX0123456789");
+    await expect(within(ready).getByTestId("order-receipt")).toHaveTextContent(READY.receiptCode!);
+    await expect(within(canvas.getByTestId(`draft-receipt-${OPEN.id}`)).getByTestId("order-receipt-none")).toHaveTextContent("—");
+
+    await userEvent.click(within(ready).getByTestId("order-receipt"));
+    await expect(canvas.queryByTestId("at-order-form")).toBeNull();
   },
 };
 
@@ -318,23 +348,35 @@ export const ItsOwnList: Story = {
   },
 };
 
-/** One draft, from its own menu — destructive, so it confirms, and names the reference it removes. */
+/**
+ * One draft, from its own menu — the row's ⋯ (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click,
+ * #208; a right-click on the row opens nothing of ours): the menu names the draft and holds *Hapus Draf Pesanan* alone,
+ * red (*Lihat Detail* left it — the row's click opens the draft); it does not open the draft. Destructive, so it
+ * confirms, and names the reference it removes.
+ */
 export const OneDraftDeletesFromItsMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const row = await canvas.findByTestId(`draft-row-${READY.id}`);
 
-    await userEvent.click(await canvas.findByTestId(`draft-actions-${READY.id}`));
+    await expect(within(canvas.getByTestId("order-drafts-table")).getByRole("columnheader", { name: /actions/i })).toBeVisible();
+    await rightClickOpensNothing(row, `draft-menu-${READY.id}`);
 
-    const item = await screen.findByTestId(`draft-delete-${READY.id}`);
-    await waitFor(() => expect(item).toBeVisible());
-    await userEvent.click(item);
+    const menu = await openRowSheet(canvas.getByTestId(`draft-actions-${READY.id}`), `draft-menu-${READY.id}`);
+    await expect(within(menu).getByTestId(`draft-menu-${READY.id}-title`)).toHaveTextContent(`Draft ${READY.externalId}`);
+    await expect(rowMenuOrder(menu)).toEqual([`draft-menu-${READY.id}-title`, `draft-delete-${READY.id}`]);
+    await expect(within(menu).queryByTestId(`draft-open-${READY.id}`)).toBeNull();
+    await expect(canvas.queryByTestId("at-order-form")).toBeNull();
+    await pickRowMenuItem(menu, `draft-delete-${READY.id}`);
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
     await expect(screen.getByRole("alertdialog")).toHaveTextContent(READY.externalId);
     await userEvent.click(confirm);
 
-    await expect(await screen.findByText("1 draft(s) deleted")).toBeInTheDocument();
+    await toastSays("1 draft(s) deleted");
+    // The dialog stands beside the row — its clicks never opened the draft.
+    await expect(canvas.queryByTestId("at-order-form")).toBeNull();
   },
 };
 
@@ -363,8 +405,6 @@ export const BulkDeleteConfirmsFirst: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(confirm);
 
-    await expect(
-      await screen.findByText(`${orderDrafts.length} draft(s) deleted`),
-    ).toBeInTheDocument();
+    await toastSays(`${orderDrafts.length} draft(s) deleted`);
   },
 };

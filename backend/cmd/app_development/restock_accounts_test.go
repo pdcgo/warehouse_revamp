@@ -14,21 +14,27 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 )
 
-// The seam a restock asks before it is raised or its account changed (a-restock-names-its-paying-account): the team's
-// account, whether it is active, whether it is marked operational — another team's reads as absent. Then the same
-// seam wired into inventory: a restock naming a plain account is refused, an operational one is raised.
+// The seam a restock asks before it is raised or its account changed (a-restock-names-its-paying-account,
+// any-active-account-pays): the team's account, whether it is active, whether it is an `unknown` one — another team's
+// reads as absent. Then the same seam wired into inventory: any active account of the team raises a restock; an
+// archived, an `unknown` and another team's are refused.
 func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 	db := san_testdb.DB(t)
-	seam := NewRestockPayingAccounts(financial_account_v1.NewService(db, nil, nil))
+	seam := NewRestockPayingAccounts(financial_account_v1.NewService(db, nil, nil, nil))
 	ctx := context.Background()
 
 	const team, otherTeam uint64 = 9_311, 9_312
 
-	account := func(teamID uint64, name, status string, operational bool) uint64 {
+	account := func(teamID uint64, name, kind, status string) uint64 {
 		t.Helper()
 
+		provider := m.ProviderCash
+		if kind == m.TypeUnknown {
+			provider = m.ProviderUnknown
+		}
+
 		row := m.FinancialAccount{
-			TeamID: teamID, Type: m.TypeCash, Provider: m.ProviderCash, Status: status, Name: name,
+			TeamID: teamID, Type: kind, Provider: provider, Status: status, Name: name,
 		}
 
 		err := db.Create(&row).Error
@@ -36,31 +42,26 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 			t.Fatalf("seed %s: %v", name, err)
 		}
 
-		if operational {
-			err = db.Create(&m.OperationalAccount{TeamID: teamID, AccountID: row.ID}).Error
-			if err != nil {
-				t.Fatalf("mark %s: %v", name, err)
-			}
-		}
-
 		return row.ID
 	}
 
-	ops := account(team, "Kas Operasional", m.StatusActive, true)
-	plain := account(team, "Kas Pemilik", m.StatusActive, false)
-	archived := account(team, "Kas Lama", m.StatusArchived, false)
-	theirs := account(otherTeam, "Kas Mereka", m.StatusActive, true)
+	kas := account(team, "Kas Operasional", m.TypeCash, m.StatusActive)
+	plain := account(team, "Kas Pemilik", m.TypeCash, m.StatusActive)
+	archived := account(team, "Kas Lama", m.TypeCash, m.StatusArchived)
+	unknown := account(team, "Lainnya Toko", m.TypeUnknown, m.StatusActive)
+	theirs := account(otherTeam, "Kas Mereka", m.TypeCash, m.StatusActive)
 
 	cases := []struct {
-		id          uint64
-		found       bool
-		active      bool
-		operational bool
-		name        string
+		id      uint64
+		found   bool
+		active  bool
+		unknown bool
+		name    string
 	}{
-		{ops, true, true, true, "Kas Operasional"},
+		{kas, true, true, false, "Kas Operasional"},
 		{plain, true, true, false, "Kas Pemilik"},
 		{archived, true, false, false, "Kas Lama"},
+		{unknown, true, true, true, "Lainnya Toko"},
 		{theirs, false, false, false, ""},
 	}
 
@@ -70,13 +71,14 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 			t.Fatalf("account %d: %v", tc.id, err)
 		}
 
-		if found != tc.found || got.Active != tc.active || got.Operational != tc.operational || got.Name != tc.name {
-			t.Fatalf("account %d = %+v found %v, want %q found %v active %v operational %v",
-				tc.id, got, found, tc.name, tc.found, tc.active, tc.operational)
+		// Errorf, not Fatalf: the WHEN below still runs, so a broken answer also shows what it lets through.
+		if found != tc.found || got.Active != tc.active || got.Unknown != tc.unknown || got.Name != tc.name {
+			t.Errorf("account %d = %+v found %v, want %q found %v active %v unknown %v",
+				tc.id, got, found, tc.name, tc.found, tc.active, tc.unknown)
 		}
 	}
 
-	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, seam)
+	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, seam, nil, nil)
 
 	raise := func(accountID uint64) error {
 		_, err := inventory.RestockRequestCreate(ctx, connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
@@ -89,13 +91,32 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 		return err
 	}
 
+	// any-active-account-pays: any active account of the team pays a restock.
 	err := raise(plain)
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "Kas Pemilik") {
-		t.Fatalf("a plain account: %v, want FailedPrecondition naming Kas Pemilik", err)
+	if err != nil {
+		t.Fatalf("an active account: %v — want the restock raised", err)
 	}
 
-	err = raise(ops)
+	err = raise(kas)
 	if err != nil {
-		t.Fatalf("an operational account: %v", err)
+		t.Fatalf("another active account: %v — want the restock raised", err)
+	}
+
+	for _, refused := range []struct {
+		id   uint64
+		says string
+	}{
+		{archived, "Kas Lama is archived"},
+		{unknown, "Lainnya Toko has no bank named yet"},
+		{theirs, "is not one of the team's active accounts"},
+	} {
+		err = raise(refused.id)
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), refused.says) {
+			t.Fatalf("account %d: %v, want FailedPrecondition saying %q", refused.id, err, refused.says)
+		}
+
+		if strings.Contains(err.Error(), "operational") {
+			t.Fatalf("account %d: the refusal still names the dropped mark: %v", refused.id, err)
+		}
 	}
 }

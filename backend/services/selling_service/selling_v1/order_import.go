@@ -277,7 +277,7 @@ func decideImported(order *importedOrder, live []*selling_service_models.Order, 
 		order.outcome = importAlreadyThere
 		order.reason = "already " + target
 	case importRank[ours.Status] == 0 && ours.Status != orderStatusLost:
-		// pending, processed, picked: every move before the handover is the warehouse's.
+		// pending, processed, packed: every move before the handover is the warehouse's.
 		order.reason = "not handed over yet: still " + ours.Status + " here"
 	case importRank[ours.Status] > importRank[target]:
 		order.reason = "the file is behind ours: " + ours.Status + " here"
@@ -359,7 +359,8 @@ func (s *Service) moveImported(
 			ids = append(ids, order.ours.ID)
 		}
 
-		results, moved, err := s.moveOrders(ctx, run.teamID, ids, target, note)
+		// An import's moves are never forced: the import follows the platform, it does not stand in for the item scan.
+		results, moved, err := s.moveOrders(ctx, run.teamID, ids, target, note, false)
 		if err != nil {
 			slog.ErrorContext(ctx, "an order import batch could not be saved",
 				"team_id", run.teamID, "shop_id", run.shopID, "to", target, "orders", len(ids), "error", err)

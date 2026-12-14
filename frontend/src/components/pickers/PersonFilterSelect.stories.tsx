@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { create } from "@bufbuild/protobuf";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { publicUsers } from "../../../.storybook/fixtures";
-import { PublicUserSchema } from "../../gen/warehouse/user/v1/user_pb";
-import { PersonFilterSelect, description } from "./PersonFilterSelect";
+import { PublicUserSchema, type PublicUser } from "../../gen/warehouse/user/v1/user_pb";
+import { PersonFilterSelect, description, type PersonFilterSelectProps } from "./PersonFilterSelect";
+import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 
 // The people a list's own service said are on its rows, latest first: Budi, Citra (suspended — a filter keeps
 // her), Eko, and a former user whose account was erased.
@@ -116,11 +117,51 @@ export const EmitsTheUserId: Story = {
   },
 };
 
-// A filter restored with a person already picked shows their name — the remount once the people land.
+// A filter restored with a person already picked shows their name — read again once the people land.
 export const PrefilledShowsTheName: Story = {
   args: { value: eko.id },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByRole("combobox")).toHaveValue(eko.name));
+  },
+};
+
+// A DIALOG STARTING ON IT KEEPS THE FOCUS ONCE THE PEOPLE LAND (#394, the app's dialog rule — pickerDialogStory). The
+// people are the caller's, so the story hands them over late itself, once the field has the focus — as the caller's own
+// read would. Now the field stays, keeps the focus, and still reads the prefilled person's name.
+let landPeople: (() => void) | undefined;
+
+function PeopleLandLater(args: PersonFilterSelectProps) {
+  const [shown, setShown] = useState<PublicUser[] | undefined>(undefined);
+
+  useEffect(() => {
+    landPeople = () => setShown(people);
+    return () => {
+      landPeople = undefined;
+    };
+  }, []);
+
+  return (
+    <InAnOpenDialog testId="person-filter-dialog">
+      <PersonFilterSelect {...args} people={shown} />
+    </InAnOpenDialog>
+  );
+}
+
+export const ADialogStartingOnItKeepsTheFocus: Story = {
+  name: "A dialog starting on it keeps the focus once the people land",
+  args: { value: eko.id },
+  render: (args) => <PeopleLandLater {...args} />,
+  play: async () => {
+    const dialog = await screen.findByTestId("person-filter-dialog");
+
+    await keepsTheFocusOnceTheListLands({
+      field: () => within(dialog).getByRole("combobox"),
+      // Portalled — the options sit in the page's body, not in the dialog.
+      options: () => screen.queryAllByTestId(/^person-filter-option-/),
+      release: () => landPeople!(),
+    });
+    // The prefilled person still reads their name.
+    await waitFor(() => expect(within(dialog).getByRole("combobox")).toHaveValue(eko.name));
   },
 };
 

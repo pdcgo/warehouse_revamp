@@ -12,7 +12,7 @@ import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { PERIOD_GRAINS, PeriodGrainPicker } from "../../components/datetime/PeriodGrainPicker";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { useIsMobile } from "../../layouts/shell";
-import type { PeriodGrain } from "../../lib/period";
+import { MAX_PERIOD_DAYS, type PeriodGrain, spanDays } from "../../lib/period";
 import { dateRangeCodec, idCodec, oneOfCodec, useUrlState } from "../../lib/urlState";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatPeriod } from "../../lib/datetime";
@@ -34,17 +34,18 @@ const PAGE_SIZE = 10;
 
 const GRAIN_CODEC = oneOfCodec(PERIOD_GRAINS);
 
-// A ROW LIGHTS UP under the pointer, every cell of it (owner, on the Statistik tab: *"kasih hoverable"* — the supplier
-// list's `a-supplier-row-lights-up`), so a row of five figures can be read across. On the cells, not the row, so the
-// whole width turns; Chakra's `_hover` honours `data-hover`, which is how a story drives it.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 export const description =
   "A supplier's Statistics tab — on the manage detail and the discover detail alike. Two views of the same window: Over Time (the figures per day, month or year, newest first, quiet periods included) and By Product. Both read whose restocks (every team's, or one picked selling team's) over a period, under the window's six figures as a headline; only Over Time has a grain. Folded from the restock's accept, so a figure can lag an accept by the broker's delivery.";
 
 export interface SupplierStatisticsProps {
   /** Any team's supplier — its figures count every team's restocks from it. */
   supplierId: bigint;
+  /**
+   * The page's Gudang terkait chip (a-supplier-page-is-scoped-by-its-warehouses): every figure — the headline, both views
+   * and the Export — reads only that warehouse's restocks and sales (the-supplier-reports-carry-the-warehouse). 0n, or
+   * none, is every warehouse — their sum, the figures the tab read before.
+   */
+  warehouseId?: bigint;
 }
 
 type StatisticsView = "time" | "product";
@@ -67,7 +68,10 @@ type StatisticsView = "time" | "product";
 //
 // ⚠ FOLDED, NOT LIVE: the figures are supplier_service's fold of *Restock Accepted* (the-report-is-processed-like-settlement),
 // so an accept a moment ago can take a moment to appear.
-export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
+//
+// UNDER A WAREHOUSE CHIP the page hands in (the-supplier-reports-carry-the-warehouse) every read carries it: a restock
+// counts at the warehouse it was received at, a sale at the warehouse it was taken from, at the same line prices.
+export function SupplierStatistics({ supplierId, warehouseId = 0n }: SupplierStatisticsProps) {
   const isMobile = useIsMobile();
   const { current } = useTeam();
   const { t } = useTranslation();
@@ -82,6 +86,15 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
   const [restockTeamId, setRestockTeamId] = useUrlState("stat.team", 0n, idCodec);
   const [seriesPage, setSeriesPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
+
+  // Another warehouse chip is a new question too — back to the first page of both views. The chip is the page's, so the
+  // reset happens here, while rendering, the moment a new one arrives.
+  const [pagesOf, setPagesOf] = useState(warehouseId);
+  if (pagesOf !== warehouseId) {
+    setPagesOf(warehouseId);
+    setSeriesPage(1);
+    setProductPage(1);
+  }
 
   // A new window, grain or team filter is a new question — back to the first page of whatever it changes.
   const pickGrain = (next: PeriodGrain) => {
@@ -102,12 +115,18 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
   };
 
   const { from, to } = jakartaWindowOf(range);
-  const valid = from !== "" && to !== "" && from <= to;
+  // A YEAR AT MOST, at every grain (a-metric-reads-at-most-a-year; backlog #131): a range over 366 days — picked by hand
+  // on the calendar, or a hand-edited `stat.range` — is never sent, since supplier_service refuses it
+  // (`san_metric.CheckRange`); the line under the picker says so, as on the Supplier Report. Kept as picked, never
+  // trimmed. Every read is `listQueryWhile(valid)` (analytics.ts), so the last window's figures do not stay under it.
+  const span = spanDays(from, to);
+  const tooLong = span > MAX_PERIOD_DAYS;
+  const valid = from !== "" && to !== "" && from <= to && !tooLong;
 
   const teamId = current?.teamId;
 
   // The headline is read on BOTH views — the whole window, whichever way it is cut — and keyed without either page.
-  const headline = useSupplierHeadline({ teamId, supplierId, from, to, valid, restockTeamId });
+  const headline = useSupplierHeadline({ teamId, supplierId, from, to, valid, restockTeamId, warehouseId });
   // Each view's table only once that view is open — nobody waits on a table they are not looking at.
   const series = useSupplierFigureSeries({
     teamId,
@@ -116,6 +135,7 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
     to,
     valid: valid && view === "time",
     restockTeamId,
+    warehouseId,
     grain,
     page: seriesPage,
     pageSize: PAGE_SIZE,
@@ -127,6 +147,7 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
     to,
     valid: valid && view === "product",
     restockTeamId,
+    warehouseId,
     page: productPage,
     pageSize: PAGE_SIZE,
   });
@@ -140,7 +161,7 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
       testId="statistics-export"
       disabled={!valid}
       progress={exporter.progress}
-      onExport={() => void exporter.start({ supplierId, from, to, restockTeamId, view, grain })}
+      onExport={() => void exporter.start({ supplierId, from, to, restockTeamId, warehouseId, view, grain })}
     />
   ) : null;
 
@@ -210,7 +231,9 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
 
         {!valid && (
           <Text fontSize="sm" color="error.fg" data-testid="statistics-range-invalid">
-            {t("supplierFigures.rangeInvalid")}
+            {tooLong
+              ? t("supplierFigures.rangeTooLong", { days: span, max: MAX_PERIOD_DAYS })
+              : t("supplierFigures.rangeInvalid")}
           </Text>
         )}
 
@@ -236,7 +259,7 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
                   page={seriesPage}
                   onPageChange={setSeriesPage}
                   hasNext={series.isPlaceholderData ? undefined : series.data?.hasNext}
-                  resetKey={[grain, from, to, restockTeamId].join("|")}
+                  resetKey={[grain, from, to, restockTeamId, warehouseId].join("|")}
                   pageSize={PAGE_SIZE}
                   testId="statistics-series-pager"
                 />
@@ -259,7 +282,7 @@ export function SupplierStatistics({ supplierId }: SupplierStatisticsProps) {
                   page={productPage}
                   onPageChange={setProductPage}
                   hasNext={products.isPlaceholderData ? undefined : products.data?.hasNext}
-                  resetKey={[from, to, restockTeamId].join("|")}
+                  resetKey={[from, to, restockTeamId, warehouseId].join("|")}
                   pageSize={PAGE_SIZE}
                   testId="statistics-products-pager"
                 />
@@ -331,7 +354,7 @@ function SeriesTable({
         </Table.Header>
         <Table.Body>
           {points.map((point) => (
-            <Table.Row key={point.at} data-testid={`statistics-series-row-${point.at}`} css={LIGHTS_UP}>
+            <Table.Row key={point.at} data-testid={`statistics-series-row-${point.at}`}>
               <Table.Cell>
                 <Text fontSize="sm">{formatPeriod(point.at, grain)}</Text>
               </Table.Cell>
@@ -413,7 +436,7 @@ function ProductTable({
         </Table.Header>
         <Table.Body>
           {rows.map((row) => (
-            <Table.Row key={row.key} data-testid={`statistics-product-row-${row.key}`} css={LIGHTS_UP}>
+            <Table.Row key={row.key} data-testid={`statistics-product-row-${row.key}`}>
               <Table.Cell>
                 <Box minW="14rem">
                   <ProductListItem product={productOf(row)} />

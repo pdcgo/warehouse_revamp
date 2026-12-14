@@ -1,14 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { dialogGivesTheFocusBack, openRowSheet, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { SELLING_META, closeMenu, loaded, menuOf } from "./kit";
 
-// RESTOCK SELLING — the row's ⋯ — what each status offers, and the acts it runs from the row. The page's stories are grouped by the part of the screen they are about
+// RESTOCK SELLING — the row's menu (its ⋯: a dropdown on a desktop, a sheet on a phone — backlog #208) — what each status
+// offers, and the acts it runs from the row. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Actions",
+  title: "Pages/Selling/Inventories/Restock/List/Actions",
   ...SELLING_META,
 } satisfies Meta;
 
@@ -22,9 +24,10 @@ export const OngoingRowMenu: Story = {
   },
 };
 
-// the-warehouse-signs-and-accepts-the-team-does-the-rest — the row menu follows the status: ongoing Edit · Cancel ·
-// Mark Lost; arrived Edit Lines only; accepted, lost and cancelled nothing of their own — and Catatan last in every
-// one (the-list-opens-the-notes-in-a-dialog).
+// the-warehouse-signs-and-accepts-the-team-does-the-rest — the row menu follows the status: ongoing Edit · Ubah Tag ·
+// Catatan · Mark Lost · Cancel (risky, last); arrived Edit Lines · Ubah Tag · Catatan; accepted, lost and cancelled
+// Ubah Tag and Catatan (the-list-opens-the-notes-in-a-dialog; Ubah Tag in every status — #234,
+// ubah-tag-is-in-every-tagged-lists-row-menu, its own stories in TagEdit.stories.tsx).
 export const TheRowMenuFollowsTheStatus: Story = {
   name: "Menu by status",
   play: async ({ canvasElement }) => {
@@ -32,17 +35,18 @@ export const TheRowMenuFollowsTheStatus: Story = {
 
     await expect(await menuOf(canvas, 501)).toEqual([
       "restock-action-edit-501",
-      "restock-action-cancel-501",
-      "restock-action-mark-lost-501",
+      "restock-action-tags-501",
       "restock-action-notes-501",
+      "restock-action-mark-lost-501",
+      "restock-action-cancel-501",
     ]);
     await closeMenu();
 
-    await expect(await menuOf(canvas, 502)).toEqual(["restock-action-edit-lines-502", "restock-action-notes-502"]);
+    await expect(await menuOf(canvas, 502)).toEqual(["restock-action-edit-lines-502", "restock-action-tags-502", "restock-action-notes-502"]);
     await closeMenu();
 
     for (const id of [503, 504, 505, 507]) {
-      await expect(await menuOf(canvas, id)).toEqual([`restock-action-notes-${id}`]);
+      await expect(await menuOf(canvas, id)).toEqual([`restock-action-tags-${id}`, `restock-action-notes-${id}`]);
       await closeMenu();
     }
   },
@@ -61,7 +65,8 @@ export const EditLinesOpensTheEditForm: Story = {
 };
 
 // a-restock-names-its-paying-account — cancelling from the row asks the money question too, and the row moves to
-// cancelled.
+// cancelled. A cancel is just a cancel (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the
+// dialog says what it always said and asks about the money — no "will be checked" warning, no ⚠ mark.
 export const CancelFromTheRowAsksAboutTheMoney: Story = {
   name: "Cancel",
   play: async ({ canvasElement }) => {
@@ -72,11 +77,13 @@ export const CancelFromTheRowAsksAboutTheMoney: Story = {
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
-    // It warns that a cancellation is checked (a-restock-cancel-warns-it-will-be-checked).
-    const review = screen.getByTestId("restock-cancel-review");
-    await expect(review).toHaveTextContent("Cancelling a restock will be checked.");
-    // …and nothing checks it yet: marked, the list's fifth.
-    await expect(within(review).getByTestId("not-implemented-cancelReview")).toHaveTextContent("5");
+    const dialog = await screen.findByRole("alertdialog");
+    await expect(dialog).toHaveTextContent("It is still on its way. Once cancelled it cannot be reopened.");
+    await expect(dialog).toHaveTextContent("Did the money come back?");
+    // No check is warned of, and nothing is marked as missing.
+    await expect(dialog).not.toHaveTextContent(/will be checked/i);
+    await expect(screen.queryByTestId("restock-cancel-review")).toBeNull();
+    await expect(dialog.querySelector('[data-testid^="not-implemented-"]')).toBeNull();
     await expect(confirm).toBeDisabled();
     await userEvent.click(screen.getByTestId("restock-cancel-money-no"));
     await waitFor(() => expect(confirm).toBeEnabled());
@@ -84,8 +91,8 @@ export const CancelFromTheRowAsksAboutTheMoney: Story = {
 
     const row = canvas.getByTestId("restock-row-501");
     await waitFor(() => expect(within(row).getByTestId(`restock-status-${RestockRequestStatus.CANCELLED}`)).toBeVisible());
-    // Cancelled, its menu is Catatan alone (the-list-opens-the-notes-in-a-dialog).
-    await expect(await menuOf(canvas, 501)).toEqual(["restock-action-notes-501"]);
+    // Cancelled, its menu is Ubah Tag and Catatan (the-list-opens-the-notes-in-a-dialog; tags in every status, #234).
+    await expect(await menuOf(canvas, 501)).toEqual(["restock-action-tags-501", "restock-action-notes-501"]);
     await closeMenu();
     // The dialog did not navigate the row behind it.
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
@@ -106,5 +113,76 @@ export const MarkLostFromTheRow: Story = {
 
     const row = canvas.getByTestId("restock-row-501");
     await waitFor(() => expect(within(row).getByTestId(`restock-status-${RestockRequestStatus.LOST}`)).toBeVisible());
+  },
+};
+
+// a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click (backlog #208, owner's 🔄 *"three dot in right is
+// better than right click"*, then "B") — no row of this list has a button (the team's work ends once the restock is
+// sent): the Aksi column holds the row's ⋯, which opens the menu under it — its first line naming the restock, Batalkan
+// last in red after a rule — without opening the restock; a right-click on the row opens nothing of ours; the row's own
+// click still opens it.
+export const NoButtonTheDotsOpenTheMenu: Story = {
+  name: "No button: the ⋯ opens the menu, a right-click nothing",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const table = canvas.getByTestId("restock-requests-table");
+    await rightClickOpensNothing(canvas.getByTestId("restock-row-501"), "restock-menu-501");
+
+    await expect(within(table).getByRole("columnheader", { name: /actions/i })).toBeVisible();
+    await expect(within(canvas.getByTestId("restock-row-501")).queryAllByRole("button", { name: /^restock actions$/i })).toHaveLength(1);
+    const menu = await openRowSheet(canvas.getByTestId("restock-actions-501"), "restock-menu-501");
+    await expect(within(menu).getByTestId("restock-menu-501-title")).toHaveTextContent("Restock #501");
+    await expect(rowMenuOrder(menu)).toEqual([
+      "restock-menu-501-title",
+      "restock-action-edit-501",
+      "restock-action-tags-501",
+      "restock-action-notes-501",
+      "restock-action-mark-lost-501",
+      "restock-menu-501-rule",
+      "restock-action-cancel-501",
+    ]);
+    // The risky one is drawn red — not in the plain items' colour.
+    const color = (testId: string) => getComputedStyle(within(menu).getByTestId(testId)).color;
+    await expect(color("restock-action-cancel-501")).not.toBe(color("restock-action-edit-501"));
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+    await closeMenu();
+
+    // The row's own click still opens the restock.
+    await userEvent.click(within(canvas.getByTestId("restock-row-501")).getByTestId("restock-value-501"));
+    await canvas.findByTestId("at-restock-detail");
+  },
+};
+
+// …and on a phone, the block's ⋯ (`restock-actions-<id>`) opens the same items as a bottom sheet; a tap there never opens
+// the restock.
+export const OnAPhoneTheDotsOpenASheet: Story = {
+  name: "Phone: the ⋯ opens the same items as a sheet",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(await menuOf(canvas, 501)).toEqual([
+      "restock-action-edit-501",
+      "restock-action-tags-501",
+      "restock-action-notes-501",
+      "restock-action-mark-lost-501",
+      "restock-action-cancel-501",
+    ]);
+    const sheet = screen.getByTestId("restock-menu-501");
+    await expect(within(sheet).getByTestId("restock-menu-501-title")).toHaveTextContent("Restock #501");
+    await expect(within(sheet).getByTestId("restock-menu-501-rule")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+  },
+};
+
+/**
+ * THE NOTES DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 501's ⋯ → Catatan, then Esc, three times over
+ * with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const NotesGivesTheFocusBack: Story = {
+  name: "Desktop — the notes dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("restock-row-501"), "restock-menu-501", "restock-action-notes-501");
   },
 };

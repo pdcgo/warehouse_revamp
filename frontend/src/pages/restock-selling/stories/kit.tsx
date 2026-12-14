@@ -2,6 +2,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockSellingPage } from "../index";
 
@@ -42,18 +43,17 @@ export async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-// The items of the row's open menu — portalled, so read off `screen`.
+// The items of the row's menu, in order — opened by the row's ⋯ (`restock-actions-<id>`): a dropdown on a desktop, a
+// bottom sheet on a phone (backlog #208). Portalled, so read off the menu itself.
 export async function menuOf(canvas: ReturnType<typeof within>, id: number): Promise<string[]> {
-  await userEvent.click(canvas.getByTestId(`restock-actions-${id}`));
-  const [first] = await screen.findAllByRole("menuitem", {}, { timeout: 2000 });
-  await waitFor(() => expect(first).toBeVisible());
+  const menu = await openRowSheet(canvas.getByTestId(`restock-actions-${id}`), `restock-menu-${id}`);
 
-  return screen.getAllByRole("menuitem").map((item) => item.dataset.testid ?? "");
+  return rowMenuOrder(menu).filter((testId) => testId.startsWith("restock-action-"));
 }
 
 export async function closeMenu() {
   await userEvent.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryAllByRole("menuitem").filter((el) => el.offsetParent !== null)).toHaveLength(0));
+  await waitFor(() => expect(screen.queryByTestId(/^restock-menu-\d+$/)).toBeNull(), { timeout: 5000 });
 }
 
 export const digits = (el: HTMLElement) => Number((el.textContent ?? "").replace(/\D/g, ""));

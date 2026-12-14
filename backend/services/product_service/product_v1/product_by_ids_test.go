@@ -8,6 +8,7 @@ import (
 
 	productv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
+	"github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_service_models"
 )
 
 // #138 — a warehouse must be able to name the box on its own shelf, even when the box belongs to
@@ -98,5 +99,45 @@ func TestProductByIds_ResolvesADeletedProduct(t *testing.T) {
 	}
 	if !rows[id].GetArchived() {
 		t.Fatal("a deleted product must come back marked deleted, so a caller can tell")
+	}
+}
+
+// THE PRODUCT'S OWN RISET SWITCH ON ITS ROW (a-research-team-marks-its-research-products): the by-ids PRODUCT row answers
+// the mark as stored, both ways — the discover detail derives its badges from it with the owning team's marks, so a row
+// that read false for a marked product would hide its Riset badge, and one that read true for every product would invent
+// it. The row mapper is the one every row read shares (ProductList, ProductDiscover, ProductByIds).
+func TestProductByIds_TheRowCarriesTheResearchMark(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	marked := insertProduct(t, db, 3, "R-1", "Riset")
+	plain := insertProduct(t, db, 3, "R-2", "Biasa")
+
+	err := db.
+		Model(&product_service_models.Product{}).
+		Where("id = ?", marked).
+		Update("research", true).
+		Error
+	if err != nil {
+		t.Fatalf("mark the product: %v", err)
+	}
+
+	resp, err := svc.ProductByIds(context.Background(), connect.NewRequest(&productv1.ProductByIdsRequest{
+		TeamId: 2,
+		Filter: &productv1.ProductByIdsFilter{Ids: []uint64{marked, plain}},
+	}))
+	if err != nil {
+		t.Fatalf("ProductByIds: %v", err)
+	}
+
+	rows := byIdsRows(resp.Msg.GetItems())
+	if len(rows) != 2 {
+		t.Fatalf("resolved %d products, want 2: %+v", len(rows), resp.Msg.GetItems())
+	}
+	if !rows[marked].GetResearch() {
+		t.Error("the marked product's row reads research false — want true, as stored")
+	}
+	if rows[plain].GetResearch() {
+		t.Error("the unmarked product's row reads research true — want false, as stored")
 	}
 }

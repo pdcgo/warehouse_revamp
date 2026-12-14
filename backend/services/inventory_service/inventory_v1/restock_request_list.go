@@ -2,9 +2,6 @@ package inventory_v1
 
 import (
 	"context"
-	"strconv"
-	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -23,68 +20,9 @@ func (s *Service) RestockRequestList(
 	teamID := req.Msg.GetTeamId()
 	page := req.Msg.GetPage()
 
-	query := s.db.
-		WithContext(ctx).
-		Model(&inventory_service_models.Restock{}).
-		// The parentheses are explicit, not load-bearing here: GORM wraps a chained Where containing an
-		// OR before AND-ing the next one, so the status filter below already applies to both legs.
-		// (Verified against the emitted SQL — an earlier comment here claimed they were required, and
-		// that was wrong.) They stay because precedence is what makes an OR-plus-filter go wrong, and
-		// this should be readable from the line rather than resting on ORM behaviour.
-		Where("(team_id = ? OR warehouse_id = ?)", teamID, teamID)
-
-	// One status, or all of them (#130). Filtered HERE and not in the client because the list is
-	// paginated: a client-side tab would filter this page only, and the count would still be the
-	// unfiltered total.
-	if status := restockStatusToText(req.Msg.GetFilter().GetStatus()); status != "" {
-		query = query.Where("status = ?", status)
-	}
-
-	// Only requests carrying THIS product on a line (#159). EXISTS rather than a JOIN, for the same
-	// reason: a join against the lines would return a request once per matching line, double-counting
-	// both the rows and the paginated total.
-	if productID := req.Msg.GetFilter().GetProductId(); productID != 0 {
-		query = query.Where(
-			"EXISTS (SELECT 1 FROM restock_items i "+
-				"WHERE i.restock_id = restocks.id AND i.product_id = ?)",
-			productID,
-		)
-	}
-
-	// Only restocks going to ONE warehouse (owner). A selling team ships to several, and this is how
-	// it asks "what is going to Jakarta" rather than "what is going anywhere".
-	if warehouseID := req.Msg.GetFilter().GetWarehouseId(); warehouseID != 0 {
-		query = query.Where("warehouse_id = ?", warehouseID)
-	}
-
-	// Only restocks raised by ONE selling team (owner) — the mirror of the warehouse lens above, and
-	// the receiving side's version of the same question: "what is coming from Bandung" rather than
-	// "what is coming".
-	//
-	// It NARROWS the two-sided scope, it does not widen it: the OR above still applies, so a warehouse
-	// asking for team 9's restocks gets the ones addressed to itself and not team 9's whole book.
-	if requesterID := req.Msg.GetFilter().GetRequestingTeamId(); requesterID != 0 {
-		query = query.Where("team_id = ?", requesterID)
-	}
-
-	// BY PERSON (owner): whose orders these are, and who was at the door. Two independent filters that
-	// AND together — see the proto for why they are not one "involved this person" field.
-	//
-	// Both match the ACTOR columns, so a restock raised before those columns existed (0) matches
-	// neither. That is deliberate: the record does not say who raised it, and returning it under
-	// somebody's name would invent the one fact being filtered on.
-	if createdBy := req.Msg.GetFilter().GetCreatedByUserId(); createdBy != 0 {
-		query = query.Where("created_by_user_id = ?", createdBy)
-	}
-
-	// Implies an accepted restock — a pending or cancelled one has 0 here, so it drops out without a
-	// status filter having to say so.
-	if acceptedBy := req.Msg.GetFilter().GetAcceptedByUserId(); acceptedBy != 0 {
-		query = query.Where("accepted_by_user_id = ?", acceptedBy)
-	}
-
-	query = applyRestockDateRange(query, req.Msg.GetFilter())
-	query = applyRestockSearch(query, req.Msg.GetFilter().GetQ())
+	// THE LIST'S ONE PREDICATE (restock_list_scope.go): both sides' scope and every filter — the same set its statistics
+	// and its export read.
+	query := restockListScope(s.db.WithContext(ctx), teamID, req.Msg.GetFilter())
 
 	var total int64
 
@@ -100,7 +38,8 @@ func (s *Service) RestockRequestList(
 		// so a page of requests costs 2 queries rather than N+1 (#124).
 		// Items only — NOT their placements or damage (#154). The list shows product names; loading
 		// every line's shelves for twenty requests would be weight nobody renders. A caller that needs
-		// them opens the request, where RestockRequestDetail loads them.
+		// them opens the request, where RestockRequestDetail loads them. What the rows DO draw of the
+		// damage — each line's missing and broken units — comes as counts below (withRestockProblemCounts).
 		Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("id ASC") }).
 		Order("id DESC").
 		Offset(pageOffset(page)).
@@ -127,6 +66,27 @@ func (s *Service) RestockRequestList(
 		r.ArrivedByIsOverride = step.Arrived
 		r.AcceptedByIsOverride = step.Accepted
 		out = append(out, r)
+	}
+
+	// ITS TAGS (backlog #87) — the page's, in ONE statement on the key of `restock_tags`.
+	err = withRestockTags(s.db.WithContext(ctx), out...)
+	if err != nil {
+		return nil, restockErr(err)
+	}
+
+	// WHAT WENT WRONG AT THE DOOR, AS COUNTS (backlog #89, the-restock-tags-prototype-is-accepted: *on accepted rows kurang
+	// N · rusak N*; a-restock-problem-is-a-system-tag: *the problem list is the restock listed with missing and broken
+	// count*) — the page's, in ONE grouped statement.
+	err = withRestockProblemCounts(s.db.WithContext(ctx), rrs, out)
+	if err != nil {
+		return nil, restockErr(err)
+	}
+
+	// HOW MANY RESOLUTIONS EACH ROW HAS (backlog #101, the-restock-resolutions-prototype-is-accepted: a resolution count or
+	// *Selesai* beside the status) — the page's, in ONE grouped statement; the settled mark rides the row.
+	err = withResolutionCounts(s.db.WithContext(ctx), out...)
+	if err != nil {
+		return nil, restockErr(err)
 	}
 
 	items, ids := restockRequestListItems(out, req.Msg.GetDataRequest())
@@ -200,110 +160,69 @@ func restockStepOverrides(db *gorm.DB, rows []inventory_service_models.Restock) 
 	return out, nil
 }
 
-// restockDateColumn maps the caller's chosen date to its column (owner).
+// withRestockProblemCounts fills each line's `problems` on a page of list rows with what the rows draw of them — the
+// units counted MISSING and BROKEN at the door, per line and kind (the-restock-tags-prototype-is-accepted: *on accepted
+// rows kurang N · rusak N*). The lists read a line's problems by kind and count (features/restock/summary.ts
+// missingQuantity / brokenQuantity), so that is all a row carries: no price or total (a list row is read by both sides,
+// and a-warehouse-sees-no-seller-money), no note, no photo — those are the detail's (RestockRequestDetail preloads the
+// rows whole).
 //
-// A CLOSED switch over the enum, never a caller-supplied string: the result is concatenated into SQL
-// below, and the only safe way to do that is for every possible value to be written here. UNSPECIFIED
-// reads as created_at, which is the one date every row has.
-func restockDateColumn(field inventoryv1.RestockDateField) string {
-	switch field {
-	case inventoryv1.RestockDateField_RESTOCK_DATE_FIELD_ACCEPTED:
-		return "accepted_at"
-	case inventoryv1.RestockDateField_RESTOCK_DATE_FIELD_CANCELLED:
-		return "cancelled_at"
-	default:
-		return "created_at"
-	}
-}
-
-// applyRestockDateRange narrows to restocks whose CHOSEN date falls in the range (owner).
-//
-// Either bound may be left at 0, which means "open at that end" — a `to` alone is "everything up to
-// Friday". Both 0 is no filter at all, and the whole clause is skipped so a request with no range
-// pays nothing for it.
-//
-// Rows with no such date are EXCLUDED rather than kept. "Accepted last week" cannot be true of a
-// request nobody has accepted, and a NULL comparison would drop them anyway — the explicit IS NOT
-// NULL says so out loud, and lets the partial indexes from 00018 serve the query.
-func applyRestockDateRange(query *gorm.DB, filter *inventoryv1.RestockRequestListFilter) *gorm.DB {
-	from, to := filter.GetFromUnix(), filter.GetToUnix()
-
-	if from == 0 && to == 0 {
-		return query
-	}
-
-	column := restockDateColumn(filter.GetDateField())
-
-	if column != "created_at" {
-		query = query.Where(column + " IS NOT NULL")
-	}
-
-	if from != 0 {
-		query = query.Where(column+" >= ?", time.Unix(from, 0))
-	}
-
-	if to != 0 {
-		query = query.Where(column+" <= ?", time.Unix(to, 0))
-	}
-
-	return query
-}
-
-// applyRestockSearch narrows by FREE TEXT over what a person remembers about a restock (owner): its
-// number, the courier's tracking number, the order it was for, or a product code / product name on one of its
-// lines.
-//
-// The lines are matched with EXISTS rather than a JOIN, for the reason the product filter above gives:
-// a join returns a request once per matching line, double-counting both the rows and the paginated
-// total.
-//
-// A NUMBER IS AMBIGUOUS, AND THE HASH IS HOW SOMEBODY RESOLVES IT.
-//
-// "500" is both a plausible restock number and a plausible product code fragment (TMB-500-005), so a bare
-// numeric term searches the id AND the text — narrowing it to the id would make the product code unfindable.
-// The cost is that a short number is noisy: "9" also matches tracking number JP1830099.
-//
-// So "#9" means THE NUMBER, ALONE. The hash is what a person types when they mean the id — they copied
-// it off the screen, where it is printed with one — and it is the only way to ask for one delivery and
-// get one row. Either way the number matches WHOLE: "#31" must not find 310, or asking for one
-// delivery returns ten.
-func applyRestockSearch(query *gorm.DB, q string) *gorm.DB {
-	q = strings.TrimSpace(q)
-	if q == "" {
-		return query
-	}
-
-	// The explicit form first, because it is a NARROWER question and not one leg of a broader one.
-	if strings.HasPrefix(q, "#") {
-		id, err := strconv.ParseUint(strings.TrimPrefix(q, "#"), 10, 64)
-		if err == nil && id != 0 {
-			return query.Where("restocks.id = ?", id)
+// ONE grouped statement over the page's ACCEPTED restocks — the accept is the only write of problem rows
+// (tiba-marks-and-terima-is-final), so a page with none accepted asks nothing — served by the key the rows are unique on,
+// `restock_problem_items_one_per_kind` (restock_id, product_id, problem_type). Keyed by restock AND product: a product
+// appears once per restock (a-product-appears-once-per-restock), so the pair is the line, and one restock's rows never
+// land on another's line of the same product.
+func withRestockProblemCounts(db *gorm.DB, rows []inventory_service_models.Restock, wire []*inventoryv1.RestockRequest) error {
+	ids := make([]uint64, 0, len(rows))
+	for i := range rows {
+		if rows[i].Status == restockStatusAccepted {
+			ids = append(ids, rows[i].ID)
 		}
-		// A "#" followed by something that is not a number is NOT an id, and the term keeps its hash
-		// on the way into the text search below rather than being stripped: a hash inside a reference
-		// is real ("PO#4127"), so stripping it would make that reference unfindable. The consequence
-		// is that "#MP-4127" matches nothing while "MP-4127" matches the row — which is the same rule
-		// stated once, not two behaviours.
 	}
 
-	like := "%" + strings.ToLower(q) + "%"
-
-	conditions := []string{
-		"LOWER(receipt) LIKE ?",
-		"LOWER(invoice_ref_id) LIKE ?",
-		"EXISTS (SELECT 1 FROM restock_items i " +
-			"WHERE i.restock_id = restocks.id " +
-			"AND (LOWER(i.product_code) LIKE ? OR LOWER(i.name) LIKE ?))",
-	}
-	args := []any{like, like, like, like}
-
-	// "#312" and "312" are the same search — people copy the number off the screen, where it is
-	// printed with the hash.
-	id, err := strconv.ParseUint(strings.TrimPrefix(q, "#"), 10, 64)
-	if err == nil && id != 0 {
-		conditions = append(conditions, "restocks.id = ?")
-		args = append(args, id)
+	if len(ids) == 0 {
+		return nil
 	}
 
-	return query.Where("("+strings.Join(conditions, " OR ")+")", args...)
+	var counts []struct {
+		RestockID   uint64
+		ProductID   uint64
+		ProblemType string
+		Count       int64
+	}
+
+	err := db.
+		Model(&inventory_service_models.RestockProblemItem{}).
+		Select("restock_id, product_id, problem_type, SUM(count) AS count").
+		Where("restock_id IN ?", ids).
+		Group("restock_id, product_id, problem_type").
+		Order("restock_id, product_id, problem_type").
+		Scan(&counts).
+		Error
+	if err != nil {
+		return err
+	}
+
+	type line struct{ restock, product uint64 }
+
+	byLine := make(map[line]*inventoryv1.RestockRequestItem)
+	for _, r := range wire {
+		for _, item := range r.GetItems() {
+			byLine[line{r.GetId(), item.GetProductId()}] = item
+		}
+	}
+
+	for _, c := range counts {
+		item := byLine[line{c.RestockID, c.ProductID}]
+		if item == nil {
+			continue
+		}
+
+		item.Problems = append(item.Problems, &inventoryv1.RestockProblemItem{
+			Type:  restockProblemTypeFromText(c.ProblemType),
+			Count: c.Count,
+		})
+	}
+
+	return nil
 }

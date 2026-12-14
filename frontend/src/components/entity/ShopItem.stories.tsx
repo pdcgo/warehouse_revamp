@@ -95,3 +95,28 @@ export const AnUnrecordedMarketplaceDrawsNoBadge: Story = {
     );
   },
 };
+
+// A SMALL ACTION ON THE BADGE'S LINE (`badgeAction` — the Pesanan row's ✎, an-orders-shop-is-fixed-from-the-list-row): it
+// sits after the badge, on the badge's line, so the name keeps its own line whole and the item stays two lines.
+export const ABadgeActionSitsOnTheBadgeLine: Story = {
+  args: {
+    shop: { name: "Melati Official", marketplace: Marketplace.SHOPEE, shopId: 21n },
+    badgeAction: (
+      <Button size="2xs" data-testid="shop-item-badge-action">
+        Ubah
+      </Button>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const badge = canvas.getByTestId(`marketplace-badge-${Marketplace.SHOPEE}`).getBoundingClientRect();
+    const action = canvas.getByTestId("shop-item-badge-action").getBoundingClientRect();
+    const name = canvas.getByTestId("shop-item-name").getBoundingClientRect();
+
+    // Beside the badge, under the name — never a third line.
+    await expect(action.left).toBeGreaterThanOrEqual(badge.right);
+    await expect(Math.abs(action.top + action.height / 2 - (badge.top + badge.height / 2))).toBeLessThan(3);
+    await expect(action.top).toBeGreaterThanOrEqual(name.bottom - 1);
+  },
+};

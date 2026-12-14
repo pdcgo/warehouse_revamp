@@ -10,6 +10,7 @@ import (
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
 
@@ -18,16 +19,24 @@ import (
 // edit screen is the create form re-opened — and how much of it may change depends on where the box is:
 //
 //	ongoing  → every field (a-restock-is-edited-only-while-ongoing).
-//	arrived  → the LINES only: count, total, note. Lines may be added, never removed
+//	arrived  → the LINES only: count, total, line note. Lines may be added, never removed
 //	           (the-lines-stay-editable-until-accepted, lines-can-be-added-not-removed-while-arrived). A NEW line may
 //	           name its supplier and store; a stored line keeps its own (a-line-added-after-arrival-names-its-supplier).
 //	           Any other field that differs from what is stored is refused.
 //	otherwise → FailedPrecondition.
 //
-// Every edit is a row of the trail, the status unchanged (edits-are-in-the-same-trail).
+// Every edit is a row of the trail, the status unchanged (edits-are-in-the-same-trail), with what it changed under it —
+// each field before and after (restock_log_changes.go); an edit that changes nothing is still a row, with none.
+//
+// The restock's NOTE is not part of an edit: a restock's notes are a timeline, added to and never rewritten
+// (a-restocks-notes-are-a-timeline-added-to-never-edited — RestockRequestNoteAdd); the request carries none (backlog #218).
 //
 // The row is loaded FOR UPDATE and the status re-checked inside the transaction: the check and the write have to be
 // atomic, or an edit racing the warehouse's accept could land just after the box was counted.
+//
+// An edit's DIFFERENCE lands on Analytic's Restock on the edit day (the-restock-before-the-accept-prototype-is-accepted):
+// the ordered as it was out, as it is in — lines, shipping, warehouse — noted on the stock transaction's report, which
+// writes it as the transaction's last statement (restock_metric_fold.go).
 func (s *Service) RestockRequestUpdate(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.RestockRequestUpdateRequest],
@@ -60,9 +69,10 @@ func (s *Service) RestockRequestUpdate(
 		oldAmount  float64
 		editedAt   time.Time
 		editLogID  uint64
+		changes    []inventory_service_models.RestockLogChange
 	)
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = inventory_ledgers.StockTransaction(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		loadErr := tx.
 			Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("id = ? AND team_id = ?", msg.GetRequestId(), teamID).
@@ -127,12 +137,12 @@ func (s *Service) RestockRequestUpdate(
 			}
 		}
 
-		// The paying account is judged like a supplier: only a CHANGED one must be one of the team's active
-		// operational accounts (a-restock-names-its-paying-account). The form re-sends the account it prefilled, so an
-		// unchanged one PRESERVES what the restock already holds — re-checking it would lock the lines of a restock
-		// whose account was archived or un-marked since. An arrived restock cannot change it at all (editArrived).
+		// The paying account is judged like a supplier: only a CHANGED one must be one of the team's active accounts
+		// (a-restock-names-its-paying-account, any-active-account-pays). The form re-sends the account it prefilled,
+		// so an unchanged one PRESERVES what the restock already holds — re-checking it would lock the lines of a
+		// restock whose account was archived since. An arrived restock cannot change it at all (editArrived).
 		if rr.Status == restockStatusOngoing && msg.GetFinanceAccountId() != rr.FinanceAccountID {
-			accountErr := account.check()
+			accountErr := account.checkActive()
 			if accountErr != nil {
 				return accountErr
 			}
@@ -146,7 +156,16 @@ func (s *Service) RestockRequestUpdate(
 			oldAmount += stored[i].Total
 		}
 
-		editedAt = time.Now()
+		// WHAT THIS EDIT CHANGES, field by field (edits-are-in-the-same-trail) — read before it is applied, while `rr` and
+		// `stored` still hold what was there: editOngoing overwrites the restock, editArrived the stored lines in place.
+		changes = restockEditChanges(&rr, stored, msg)
+
+		// THE ORDERED AS IT WAS, taken out on the edit day — read here for the same reason: from the warehouse, the
+		// shipping and the lines still stored (the-restock-before-the-accept-prototype-is-accepted).
+		before := restockShareFacts(&rr, stored, restockOrdered, -1)
+
+		// The transaction's clock, so the trail's edit and its difference on Analytic share one day.
+		editedAt = inventory_ledgers.TxNow(tx)
 
 		var editErr error
 
@@ -179,17 +198,41 @@ func (s *Service) RestockRequestUpdate(
 
 		editLogID = row.ID
 
+		// Under the edit's own row, in the same transaction: the trail says what changed, never only that something did.
+		changesErr := recordRestockLogChanges(tx, row.ID, changes)
+		if changesErr != nil {
+			return changesErr
+		}
+
 		// Asking a warehouse to stock a product is what makes it VISIBLE there (#142) — a product added by this edit
-		// included. ON CONFLICT DO NOTHING, so the products already linked cost nothing.
-		return linkWarehouseProducts(tx, rr.WarehouseID, rr.Items)
+		// included, under the restock's team (the-warehouse-link-names-its-owner-team). ON CONFLICT DO NOTHING, so the
+		// products already linked cost nothing.
+		linkErr := linkWarehouseProducts(tx, rr.WarehouseID, rr.TeamID, rr.Items)
+		if linkErr != nil {
+			return linkErr
+		}
+
+		// THE DIFFERENCE: what was ordered out, what is ordered in — they net per key, so an unchanged line adds nothing,
+		// a moved restock leaves the old warehouse and reaches the new one, and changed shipping moves every line's share.
+		after := restockShareFacts(&rr, rr.Items, restockOrdered, 1)
+
+		return inventory_ledgers.NoteRestockFacts(tx, append(before, after...)...)
 	})
 	if err != nil {
+		// An ongoing edit to a resi or an Order ID another restock of the team holds
+		// (a-reference-in-use-stops-the-restock-form): 00048's unique index refused the UPDATE — or two edits trading
+		// references deadlocked on it. This restock is never its own duplicate — named once the transaction is gone
+		// (restock_reference_in_use.go).
+		if isReferenceClash(err) {
+			return nil, s.referenceRefusal(ctx, teamID, msg.GetRequestId(), msg.GetReceipt(), msg.GetInvoiceRefId(), err)
+		}
+
 		return nil, restockErr(err)
 	}
 
 	// AFTER the commit, and only when the edit moved money: the amount changed, or the paying account did
-	// (an-edit-sends-the-difference, an-edit-may-move-the-payment-to-another-account). A note or a tracking number
-	// changes nothing the account holds.
+	// (an-edit-sends-the-difference, an-edit-may-move-the-payment-to-another-account). A tracking number changes nothing
+	// the account holds.
 	if rr.FinanceAccountID != oldAccount || !san_money.Equal(restockAmount(&rr), oldAmount) {
 		s.publishRestockMoney(ctx, restockUpdatedEvent(&rr, editLogID, oldAccount, oldAmount, actorFrom(ctx), editedAt))
 	}
@@ -220,9 +263,8 @@ func (s *Service) editOngoing(
 	rr.InvoiceRefID = msg.GetInvoiceRefId()
 	rr.FinanceAccountID = msg.GetFinanceAccountId()
 	rr.ShipmentCost = msg.GetShipmentCost()
-	rr.Note = msg.GetNote()
 
-	// A map, not the struct: GORM skips a struct's zero values, which is precisely backwards here — clearing the note
+	// A map, not the struct: GORM skips a struct's zero values, which is precisely backwards here — clearing the resi
 	// or zeroing the freight IS the edit, and a struct update would silently keep the old value.
 	updErr := tx.
 		Model(rr).
@@ -234,7 +276,6 @@ func (s *Service) editOngoing(
 			"invoice_ref_id":     rr.InvoiceRefID,
 			"finance_account_id": rr.FinanceAccountID,
 			"shipment_cost":      rr.ShipmentCost,
-			"note":               rr.Note,
 			"updated_at":         editedAt,
 		}).
 		Error
@@ -355,8 +396,7 @@ func restockFieldsUnchanged(rr *inventory_service_models.Restock, msg *inventory
 		rr.ShipmentID == msg.GetShipmentId() &&
 		rr.InvoiceRefID == msg.GetInvoiceRefId() &&
 		rr.FinanceAccountID == msg.GetFinanceAccountId() &&
-		san_money.Equal(rr.ShipmentCost, msg.GetShipmentCost()) &&
-		rr.Note == msg.GetNote()
+		san_money.Equal(rr.ShipmentCost, msg.GetShipmentCost())
 }
 
 // supplierAnswer is supplier_service's answer about one supplier, taken before any lock.

@@ -24,22 +24,13 @@ import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { pathToRoot } from "../../features/categories/categoryTree";
 import { useAvailabilityByWarehouse } from "../../features/inventory/queries";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { DailySection } from "../../features/products/DailySection";
-import { sampleDaily } from "../../features/products/dailySample";
 import { DerivedSection } from "../../features/products/DerivedSection";
-import { sampleDerived } from "../../features/products/derivedSample";
 import { DiscoverBadges } from "../../features/products/DiscoverBadges";
-import {
-  discoverPriceOf,
-  sampleOngoingAt,
-  sampleStock,
-  sampleWarehouseCross,
-} from "../../features/products/discoverSample";
+import { ownPriceOf } from "../../features/products/discoverSample";
+import { divisionsOf, screenDivisions } from "../../features/products/division";
 import { FigureRows, type FigureRow } from "../../features/products/FigureRows";
-import { HistorySection, SampleHistorySection } from "../../features/products/HistorySection";
-import { sampleHistory } from "../../features/products/historySample";
+import { DiscoverHistorySection, HistorySection } from "../../features/products/HistorySection";
 import { ProductGallery } from "../../features/products/ProductGallery";
 import { lockedByMinimumNow } from "../../features/products/ProductLock";
 import { orderFormFor } from "../../features/products/presetProduct";
@@ -47,7 +38,14 @@ import { StartFormDialog } from "../../features/products/StartFormDialog";
 import { fromHere } from "../../lib/cameFrom";
 
 import { ProductStickyStrip, ProductTitleRow } from "../../features/products/ProductTitleRow";
-import { useDiscoverProduct, useOwnerStockByWarehouse, useProductActivity } from "../../features/products/queries";
+import {
+  useDiscoverGallery,
+  useDiscoverProduct,
+  useDiscoverStockByWarehouse,
+  useOwnerStockByWarehouse,
+  useProductActivity,
+  useProductDerived,
+} from "../../features/products/queries";
 import { StockHighlight } from "../../features/products/StockHighlight";
 import { SuppliersSection } from "../../features/products/SuppliersSection";
 import { WarehouseFilter, WarehouseNote } from "../../features/products/WarehouseLens";
@@ -55,11 +53,11 @@ import { useTeam } from "../../features/team/TeamContext";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { formatRupiahRange } from "../../lib/money";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { WarehouseStock, type WarehouseShelf } from "./components/WarehouseStock";
-import { DISCOVER_DETAIL_PENDING, type DiscoverDetailPendingId } from "./pending";
 import {
   DISCOVER_MAIN_SECTIONS,
   DISCOVER_SECTION_KEYS,
@@ -101,14 +99,17 @@ function parseProductId(raw: string | undefined): bigint {
 // under it — sticking in small once it scrolls away, a navigation beside ONE PAGE OF SECTIONS, Info with the picture,
 // the large ready figure and the record as one list down, and Produk Turunan beside it:
 //
-//   Info               the pictures, how much is ready (every shelf, summed), the team, the category, the cross price
-//   Produk Turunan ⚠   the owner's page's, beside it — no Penjualan Tim Lain: the lock is the title's badge
+//   Info               the pictures (the whole gallery), how much is ready (every shelf, summed), the team, the category,
+//                      the cross price
+//   Produk Turunan     the owner's page's, beside it — no Penjualan Tim Lain: the lock is the title's badge
 //   Harga per Gudang   every warehouse's ready stock and cross price — where the owner's page has Batch, never lensed
 //   Per Gudang         the owner's page's warehouse card WITHOUT Harga Modal (owner: *"per gudang itu masukkan ke detail
 //                      discover ini dengan tanpa harga modal"*, the-discover-detail-has-the-warehouse-zone): the picker,
 //                      then Overview (the lens's ready, on its way, stock age), Pemasok ⚠, Keluar Masuk Harian ⚠, Riwayat Stok
 //
-// Read-only, and it never calls ProductDetail: that RPC answers only the owning team.
+// Read-only, and it never calls ProductDetail: that RPC answers only the owning team. The gallery is ProductByIds' IMAGES
+// slice and another team's Riwayat Stok is DiscoverStockHistory — each the pictures or the units alone, nothing else of
+// the owner's.
 export function DiscoverProductDetailPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
@@ -122,9 +123,15 @@ export function DiscoverProductDetailPage() {
   const teamId = current?.teamId;
 
   const query = useDiscoverProduct({ teamId, productId: id });
+  // THE WHOLE GALLERY (the-discover-detail-shows-no-markup: "the pictures are the product page's gallery") — its own read,
+  // so a failure costs the pictures alone; the record's cover stands in while it loads or if it fails.
+  const gallery = useDiscoverGallery({ teamId, productId: id });
   const product = query.data?.product ?? null;
   const categories = query.data?.categories ?? [];
   const own = product !== null && product.teamId === teamId;
+  // PRODUK TURUNAN — the owner's page's section and its read: the return maps both ways, across teams, named
+  // (produk-turunan-is-the-return-map). Asked from the id in the address, beside the record's own read.
+  const derived = useProductDerived({ teamId, productId: id });
 
   // Three reads beside the record, each failing on its own: a missing owner name or warehouse figure
   // must never blank the product.
@@ -161,6 +168,13 @@ export function DiscoverProductDetailPage() {
     productId: own && offered ? id : 0n,
     warehouseIds: warehouseList.map((w) => w.id),
   });
+  // ANOTHER TEAM'S PRODUCT reads its card's figures — DiscoverStockByIds, every warehouse and each one: on its way and the
+  // cross price, never the cost. The same read as the card that opened this page, so the two never disagree.
+  const theirs = useDiscoverStockByWarehouse({
+    teamId,
+    productId: product !== null && !own ? id : 0n,
+    warehouseIds: warehouseList.map((w) => w.id),
+  });
 
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────
   // The side column only where there is room for it beside the nav — Chakra's `xl`, as on the owner's page; `ssr: false`
@@ -178,6 +192,9 @@ export function DiscoverProductDetailPage() {
 
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("discoverDetail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE PRODUCT (the-browser-tab-names-the-page-and-its-record) — its name, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: product && !error ? product.name : undefined });
 
   if (!current) {
     return (
@@ -224,8 +241,18 @@ export function DiscoverProductDetailPage() {
 
   const owner = owners.data?.[product.teamId.toString()];
   const cover = product.defaultImageUrl || product.defaultImageThumbnailUrl;
+  // Every picture, the cover first — the record's cover alone until the gallery answers (or if it cannot).
+  const pictures =
+    gallery.data && gallery.data.length > 0
+      ? gallery.data.map((image) => ({ url: image.url, thumbnailUrl: image.thumbnailUrl }))
+      : cover
+        ? [{ url: product.defaultImageUrl, thumbnailUrl: product.defaultImageThumbnailUrl }]
+        : [];
   const ownStock = ownActivity.data?.stock;
-  const price = discoverPriceOf(product.id, product.crossMarkupBps, own, ownStock);
+  // Another team's figures in a warehouse — "0" is every warehouse (DiscoverStockByIds, the card's read).
+  const theirsAt = (w: bigint) => theirs.data?.get(w.toString());
+  // What a reader pays — the team's own product priced from its own cost, another team's as its card prices it.
+  const price = own ? ownPriceOf(product.crossMarkupBps, ownStock) : { cross: theirsAt(0n)?.cross, cost: undefined };
 
   // EVERY SHELF, and READY as their sum — the large figure is the Per Gudang table added up, so the two can never
   // disagree. Unknown while any warehouse has not answered: a part of the shelves is not the total (#74).
@@ -236,22 +263,18 @@ export function DiscoverProductDetailPage() {
       : undefined;
 
   // EACH WAREHOUSE'S PRICE (each-warehouse-says-ready-and-its-price) — its units came in at their own costs. The team's
-  // own product reads them, in each warehouse's lens; another team's is the card's invented range, shared out among the
-  // warehouses holding it (⚠). Nothing on a shelf, nothing priced.
-  const sampleCross = sampleWarehouseCross(
-    product.id,
-    product.crossMarkupBps,
-    warehouseList.filter((w) => (readyAt(w.id) ?? 0n) > 0n).map((w) => w.id),
-  );
+  // own product reads them from its own cost, in each warehouse's lens; another team's from DiscoverStockByIds in that
+  // warehouse — the cost of the batches there with the markup on top, the cost itself never sent. Nothing on a shelf,
+  // nothing priced.
   const shelves: WarehouseShelf[] = warehouseList.map((w) => {
     const held = (readyAt(w.id) ?? 0n) > 0n;
-    const ownPrice = own ? discoverPriceOf(product.id, product.crossMarkupBps, true, ownByWarehouse.data?.get(w.id.toString())) : undefined;
+    const ownPrice = own ? ownPriceOf(product.crossMarkupBps, ownByWarehouse.data?.get(w.id.toString())) : undefined;
 
     return {
       id: w.id,
       name: w.name,
       ready: readyAt(w.id),
-      cross: !held ? undefined : own ? ownPrice?.cross : sampleCross.get(w.id.toString()),
+      cross: !held ? undefined : own ? ownPrice?.cross : theirsAt(w.id)?.cross,
       cost: held ? ownPrice?.cost : undefined,
     };
   });
@@ -259,9 +282,16 @@ export function DiscoverProductDetailPage() {
   // THE LENS — what is ready in the warehouse picked over the Per Gudang card (all of them while none is).
   const lensReady = warehouseId === 0n ? ready : readyAt(warehouseId);
 
-  // What is on its way — the owner's real figure on its own product, the card's invented one on anybody else's (⚠).
-  const ongoing = own ? ownStock?.ongoingQty : sampleStock(product.id).ongoing;
-  const mark = (part: DiscoverDetailPendingId) => <NotImplemented list={DISCOVER_DETAIL_PENDING} id={part} />;
+  // What is on its way — the owner's own figure on its own product, the card's (DiscoverStockByIds) on anybody else's.
+  const ongoing = own ? ownStock?.ongoingQty : theirsAt(0n)?.ongoingQty;
+  // THE DIVISION BESIDE THE NAME (a-research-team-marks-its-research-products) — derived by the server's own rule
+  // (division.ts `divisionsOf`) from the owning team's two marks (the TeamByIds read above) and the product's own Riset
+  // mark (ProductRowItem.research). Until the owner's read answers there is NO division badge — never a guess.
+  const divisions = owner
+    ? screenDivisions(
+        divisionsOf({ teamPriority: owner.priorityProduct, teamResearch: owner.research, productResearch: product.research }),
+      )
+    : undefined;
 
   /** A section card, keyed by its entry in `sections.ts` — its id, icon and title come from there. */
   const section = (key: DiscoverSectionKey, children: ReactNode, marks?: ReactNode) => {
@@ -320,7 +350,7 @@ export function DiscoverProductDetailPage() {
                 shelves summed, a minimum in force reads Terkunci · Min N pcs. */}
             <DiscoverBadges
               product={product}
-              divisionMark={stuck ? undefined : mark("division")}
+              divisions={divisions}
               totalReady={ready}
               testIdPrefix={stuck ? "discover-detail-sticky" : "discover-detail"}
             />
@@ -430,7 +460,6 @@ export function DiscoverProductDetailPage() {
       ) : (
         "—"
       ),
-      mark: price.sample ? mark("crossPrice") : undefined,
       testId: "discover-detail-cross",
     },
     // …and what it cost, under it — the team's own products only, as on the card.
@@ -449,22 +478,10 @@ export function DiscoverProductDetailPage() {
   const infoSection = section(
     "info",
     <Grid templateColumns={{ base: "1fr", md: "minmax(0, 1fr) minmax(0, 3fr)" }} gap="section" alignItems="start">
-      {/* THE PICTURES — the owner's page's gallery (owner: *"gambar produk ada"*). A by-ids row carries the cover and no
-          image list, so the cover is the one picture shown (⚠ gallery); none at all means the product has none, since
-          the cover is its first image. */}
-      <Stack gap="1.5">
-        <ProductGallery
-          images={cover ? [{ url: product.defaultImageUrl, thumbnailUrl: product.defaultImageThumbnailUrl }] : []}
-          name={product.name}
-          prefix="discover-detail"
-        />
-        {cover && (
-          <HStack gap="1" fontSize="xs" color="fg.muted">
-            <Text>{t("discoverDetail.coverOnly")}</Text>
-            {mark("gallery")}
-          </HStack>
-        )}
-      </Stack>
+      {/* THE PICTURES — the owner's page's gallery (owner: *"gambar produk ada"*, the-discover-detail-shows-no-markup):
+          one picture square, several as a carousel with thumbnails, none as a sentence — every one of them, read by the
+          by-ids IMAGES slice. */}
+      <ProductGallery images={pictures} name={product.name} prefix="discover-detail" />
 
       <Stack gap="section" minW="0">
         {notOffered ?? (
@@ -475,10 +492,7 @@ export function DiscoverProductDetailPage() {
               ongoing === undefined ? (
                 t("products.stat.pending")
               ) : (
-                <HStack gap="1">
-                  <Text as="span">{t("products.detail.highlight.ongoing", { n: ongoing.toString() })}</Text>
-                  {!own && mark("ongoing")}
-                </HStack>
+                <Text as="span">{t("products.detail.highlight.ongoing", { n: ongoing.toString() })}</Text>
               )
             }
           />
@@ -493,12 +507,15 @@ export function DiscoverProductDetailPage() {
     </Grid>,
   );
 
-  // ── PRODUK TURUNAN — the owner's page's section, its sample rows and all (owner: *"produk turunan juga
-  // ditampilkan"*). ──────────────────────────────────────────────────────────────────────────────────────────────────
+  // ── PRODUK TURUNAN — the owner's page's section, real rows and all (owner: *"produk turunan juga ditampilkan"*): what
+  // this product was mapped from, and every team's own product mapped from it. A refusal costs the section alone. ─────
   const derivedSection = section(
     "derived",
-    <DerivedSection derived={sampleDerived(product.id, product.name, product.productCode, product.defaultImageThumbnailUrl || cover)} />,
-    mark("derived"),
+    <DerivedSection
+      derived={derived.data}
+      loading={derived.isPending}
+      error={derived.isError ? rpcError(derived.error) : undefined}
+    />,
   );
 
   // ── HARGA PER GUDANG — every warehouse's ready stock and its cross price there (each-warehouse-says-ready-and-its-
@@ -515,13 +532,16 @@ export function DiscoverProductDetailPage() {
     offered ? (
       <WarehouseStock
         shelves={shelves}
-        loading={warehouses.isPending || availability.isPending || (own && ownByWarehouse.isPending)}
-        error={warehouses.isError || availability.isError ? rpcError(warehouses.error ?? availability.error) : undefined}
+        loading={warehouses.isPending || availability.isPending || (own ? ownByWarehouse.isPending : theirs.isPending)}
+        error={
+          warehouses.isError || availability.isError || theirs.isError
+            ? rpcError(warehouses.error ?? availability.error ?? theirs.error)
+            : undefined
+        }
       />
     ) : (
       notOfferedLine
     ),
-    own ? undefined : mark("crossPrice"),
   );
 
   // ── PER GUDANG — the owner's page's warehouse card WITHOUT Harga Modal (owner: *"per gudang itu masukkan ke detail
@@ -529,30 +549,30 @@ export function DiscoverProductDetailPage() {
   // full width under the title on a phone — and under it the tabs, only the open one mounted.
   //
   //   Overview        the lens's small figures — Siap, Dikirim, Umur stok — the owner's page's less Rentang HPP
-  //   Pemasok ⚠       the owner's page's tab, with the store it was bought at — and no cost (the-supplier-tab-names-the-store)
-  //   Harian ⚠        the owner's page's sample
-  //   Riwayat Stok    the owner's ledger — real on the team's own product; another team's cannot be read (⚠ missing)
+  //   Pemasok         the owner's page's tab, with the store it was bought at — and no cost (the-supplier-tab-names-the-store);
+  //                   real (ProductSupplierGoods), in the lens
+  //   Harian          the owner's page's tab — the last fourteen days, real (ProductDailyMoves), units only, in the lens
+  //   Riwayat Stok    the owner's ledger — the team's own product's whole (OwnerStockHistory), another team's units
+  //                   (DiscoverStockHistory, stock-history-is-everyones)
   //
   // Harga Modal's replacement is NOT a tab here: it is Harga per Gudang, the section above the card.
   // ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const picker = <WarehouseFilter value={warehouseId} onChange={setWarehouseId} testId="dd-warehouse-filter" />;
   const warehouseEntry = discoverSection("warehouse");
-  const tabMark = (key: DiscoverWarehouseTab) =>
-    key === "suppliers" ? mark("suppliers") : key === "daily" ? mark("daily") : key === "history" && !own ? mark("history") : null;
 
   // THE OVERVIEW'S FIGURES, in the lens — the owner's page's Overview (the-overview-is-small-details) with the CROSS PRICE
   // RANGE where Rentang HPP stood, and no stock age (owner: *"di overview tidak perlu umur [stok], malah butuh rentang
   // harga cross"*, the-overview-says-the-cross-range): Siap, Dikirim, Harga cross. The team's own product reads them all
-  // (OwnerStockByIds in the lens); another team's has its ready stock real (the shelves) and the rest invented, marked —
-  // the same samples Info and Harga per Gudang say, so the three never disagree.
+  // (OwnerStockByIds in the lens); another team's reads its card's read in the lens (DiscoverStockByIds) — the same
+  // figures Info and Harga per Gudang say, so the three never disagree.
   const lensStock = ownLens.data?.stock;
-  const lensOngoing = own ? lensStock?.ongoingQty : sampleOngoingAt(product.id, warehouseId, warehouseList.map((w) => w.id));
+  const lensOngoing = own ? lensStock?.ongoingQty : theirsAt(warehouseId)?.ongoingQty;
   const lensCross =
     warehouseId === 0n
       ? price.cross
       : own
-        ? discoverPriceOf(product.id, product.crossMarkupBps, true, lensStock).cross
-        : sampleCross.get(warehouseId.toString());
+        ? ownPriceOf(product.crossMarkupBps, lensStock).cross
+        : theirsAt(warehouseId)?.cross;
   const pcs = (n: bigint | undefined) => (n === undefined ? "—" : t("products.stat.pcs", { n: n.toString() }));
   const overviewRows: FigureRow[] = [
     { key: "ready", label: t("products.stat.ready"), value: pcs(lensReady), testId: "dd-overview-ready" },
@@ -560,7 +580,6 @@ export function DiscoverProductDetailPage() {
       key: "ongoing",
       label: t("products.stat.ongoing"),
       value: pcs(lensOngoing),
-      mark: own ? undefined : mark("ongoing"),
       testId: "dd-overview-ongoing",
     },
     // THE CROSS PRICE RANGE — red, as everywhere a borrower reads what it pays (a-discover-price-is-red-and-unlabelled).
@@ -575,7 +594,6 @@ export function DiscoverProductDetailPage() {
       ) : (
         "—"
       ),
-      mark: own ? undefined : mark("crossPrice"),
       testId: "dd-overview-cross",
     },
   ];
@@ -601,7 +619,6 @@ export function DiscoverProductDetailPage() {
           {DISCOVER_WAREHOUSE_TABS.map((key) => (
             <Tabs.Trigger key={key} value={key} flexShrink={0} whiteSpace="nowrap" data-testid={`dd-tab-${key}`}>
               {t(`products.detail.tab.${key}`)}
-              {tabMark(key)}
             </Tabs.Trigger>
           ))}
           <Tabs.Indicator />
@@ -614,19 +631,22 @@ export function DiscoverProductDetailPage() {
         </Tabs.Content>
 
         {/* PEMASOK — shown even when the product is locked or archived: a team may restock from another team's supplier
-            itself (a-team-restocks-from-another-teams-supplier). No cost: it is the owner's. */}
+            itself (a-team-restocks-from-another-teams-supplier). No cost: it is the owner's — the server sends it to the
+            owning team alone, and even the team's own product shows none here. In the picker's warehouse, as on the owner's
+            page (the-discover-detail-has-the-warehouse-zone). */}
         <Tabs.Content value="suppliers" data-testid="dd-panel-suppliers">
-          <SuppliersSection teamId={teamId} productId={product.id} showCost={false} />
+          <SuppliersSection teamId={teamId} productId={product.id} warehouseId={warehouseId} showCost={false} />
         </Tabs.Content>
 
         <Tabs.Content value="daily" data-testid="dd-panel-daily">
-          <DailySection days={sampleDaily(product.id, Number(lensReady ?? 0n))} />
+          <DailySection teamId={teamId} productId={product.id} warehouseId={warehouseId} />
         </Tabs.Content>
 
         {/* RIWAYAT STOK — every team may read it (owner: *"riwayat stok boleh dibaca semua orang"*,
-            stock-history-is-everyones), but the owner's ledger answers only the owning team: real on the team's own
-            product, the sample on another team's — each warehouse's story ending at its real shelf (⚠ history). No
-            Batch column on this page (the-discover-history-names-no-batch). */}
+            stock-history-is-everyones): the team's own product reads its owner's ledger as its own page does; another
+            team's reads the same ledger's units through DiscoverStockHistory — what came in and went out, where, and
+            what was left, never the owner's price or person. No Batch column on this page
+            (the-discover-history-names-no-batch). */}
         <Tabs.Content value="history" data-testid="dd-panel-history">
           {own ? (
             <HistorySection
@@ -637,14 +657,11 @@ export function DiscoverProductDetailPage() {
               batch={false}
             />
           ) : (
-            <SampleHistorySection
-              movements={sampleHistory(
-                product.id,
-                warehouseList.map((w) => ({ warehouseId: w.id, ready: readyAt(w.id) ?? 0n })),
-              )}
+            <DiscoverHistorySection
+              teamId={teamId}
+              productId={product.id}
               warehouseId={warehouseId}
               warehouseLabel={warehouseLabel}
-              batch={false}
             />
           )}
         </Tabs.Content>
@@ -660,8 +677,6 @@ export function DiscoverProductDetailPage() {
       data-testid="discover-detail-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
-      <NotImplementedSummary list={DISCOVER_DETAIL_PENDING} />
-
       <StartFormDialog
         kind="order"
         open={startingOrder}

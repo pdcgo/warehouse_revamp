@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
+import { userClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ShopsPage } from "../index";
 import { SHOPS_META, loaded } from "./kit";
@@ -11,7 +12,7 @@ import { SHOPS_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Shops/Shops/Filters",
+  title: "Pages/Selling/Shops/List/Filters",
   ...SHOPS_META,
 } satisfies Meta;
 
@@ -28,8 +29,12 @@ export const SearchesByNameOrCode: Story = {
     await waitFor(() => expect(canvas.queryByTestId("shop-row-MEL-SHP")).toBeNull());
     await expect(canvas.getByTestId("shop-row-MEL-LAZ")).toBeVisible();
 
-    await userEvent.clear(canvas.getByTestId("shop-search"));
-    await userEvent.type(canvas.getByTestId("shop-search"), "mel-tik", { delay: 40 });
+    // The old term REPLACED in one input event (select all, paste) — not cleared, then typed: the search is debounced,
+    // and under load the empty box or a prefix ("mel-") settles first, which lists MEL-TIK beside MEL-LAZ, so the wait
+    // below passed on it and the MEL-LAZ check read the stale rows. Pasted, the only new term is "mel-tik".
+    await userEvent.click(canvas.getByTestId("shop-search"));
+    await userEvent.keyboard("{Control>}a{/Control}");
+    await userEvent.paste("mel-tik");
     await waitFor(() => expect(canvas.getByTestId("shop-row-MEL-TIK")).toBeVisible());
     await expect(canvas.queryByTestId("shop-row-MEL-LAZ")).toBeNull();
   },
@@ -221,5 +226,29 @@ export const TheNewFiltersComeBackFromTheUrl: Story = {
     await expect(canvas.getByTestId("shops-marketplace-select")).not.toHaveTextContent("Lazada");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(/^$/));
     await waitFor(() => expect(canvas.getByTestId("shop-row-MEL-SHP")).toBeVisible(), { timeout: 4000 });
+  },
+};
+
+// THE PAGE'S PEOPLE ARE NAMED ONCE (#133, the-speed-audits-old-findings-are-fixed-smallest-first) — the rows' primary CS
+// and the CS filter's people come from ONE UserByIDs of both id sets; a read each was UserByIDs twice a load.
+export const ThePeopleAreNamedOnce: Story = {
+  name: "People named once",
+  beforeEach: () => {
+    const spy = spyOn(userClient, "userByIDs");
+
+    return () => spy.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("shop-primary-MEL-SHP")).toHaveTextContent("Ani Rahayu"));
+    await expect(canvas.getByTestId("shop-primary-MEL-LAZ")).toHaveTextContent("Eko Prasetyo");
+    await userEvent.click(within(canvas.getByTestId("shops-primary-filter")).getByRole("combobox"));
+    await waitFor(() => expect(screen.getByTestId("person-filter-option-65")).toBeVisible(), { timeout: 5000 });
+    await expect(screen.getByTestId("person-filter-option-65")).toHaveTextContent("Eko Prasetyo");
+
+    const calls = (userClient.userByIDs as unknown as { mock: { calls: [{ filter?: { ids?: bigint[] } }][] } }).mock.calls;
+    await expect(calls).toHaveLength(1);
+    await expect((calls[0]![0].filter?.ids ?? []).map(String).sort()).toEqual(["61", "65"]);
   },
 };

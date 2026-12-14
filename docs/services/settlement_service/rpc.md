@@ -24,7 +24,7 @@ that policy from sitting beside team-scoped reads.
 ```mermaid
 flowchart LR
   O["selling_service — order placed, order cancelled"] -->|"in-process, after commit"| W["SettlementPost write path"]
-  P["a person on the order page"] -->|"SettlementPost"| W
+  P["a person — the order page · Entri Toko's Reverse and Tambah Entri, a shop row with no order"] -->|"SettlementPost"| W
   X["settlement_importer_service — a statement, line by line"] -->|"SettlementPost, under the uploader's token"| W
   W -.->|"an imported shop row only — its primary CS"| SH["ShopAccessCheck"]
   W --> L[("settlement_logs + the two accounts")]
@@ -61,14 +61,24 @@ sequenceDiagram
   DB-->>-S: ok
   S->>+DB: SELECT the account FOR UPDATE
   DB-->>-S: the account, now serialised
-  S->>S: account's team and shop match? else refuse
+  S->>S: account's team matches? else refuse
+  opt an ORDER EVENT whose insert just CREATED the account (#222)
+    S->>DB: the order's opening lock, then the latest fix's order_to_shop_id from order_settlement_shop_moves
+    S->>DB: a fix kept before the account? UPDATE the account's shop to it
+  end
+  opt an ORDER EVENT, in-process (PostEntry from source order, CancelSale), naming another shop than the account's
+    S->>+DB: EXISTS a claim of the order whose order_from_shop_id is the named shop
+    DB-->>-S: a shop the order was in before a recorded fix, or not
+    S->>S: it was? then post under the account's shop
+  end
   S->>+DB: SELECT settlement_logs WHERE unique_id
   DB-->>-S: found or not
-  alt already written, on this account
+  alt already written, on this account — or, for a re-addressed order event, under the shop it named
     S-->>C: the existing row, created = false
   else already written, on another account — another order, or another shop's row
     S-->>C: InvalidArgument — refused, nothing written
   else new
+    S->>S: account's shop matches? else refuse — checked after the lookup, so a retry under a moved order's old shop is answered
     S->>S: live-sale rules — see below
     S->>+DB: INSERT settlement_logs — posted_on from the column default
     DB-->>-S: the row
@@ -81,7 +91,7 @@ sequenceDiagram
 
 ### The money is a double, stored exact as it posts (settlement 00010)
 
-Every rupiah this service holds — `settlement_logs.change`/`balance`, both accounts, both daily reports and both state
+Every rupiah this service holds — `settlement_logs.change`/`order_balance`/`shop_balance`, both accounts, both daily reports and both state
 reports — is `double precision` in the database and `double` on the wire since 2026-11-06
 ([every-ledger-moves-to-double-rounded-when-frozen](../../business/order/context_decision.md#every-ledger-moves-to-double-rounded-when-frozen)).
 **Posting is the freeze point**: `postEntry` refuses NaN and the infinities (`double.finite` on the wire, `errChangeNotFinite`
@@ -91,15 +101,38 @@ tolerance. Nothing downstream rounds: the fold adds the posted change as it is, 
 the folded sums. `OrderSettlementList` tells an unrecorded sale by `abs(initial_total) < 0.00005` (`san_money.ZeroBelow`),
 never `= 0`. Comparisons on these doubles use
 `san_money.Equal` / `IsZero` (4 places), never `==` — the over-cancel check, the re-fold's *same figures* and its carry.
-`SettlementLogPosted.change`/`balance` are doubles too; an event published while they were int64 still reads (protojson
+`SettlementLogPosted.change`/`order_balance`/`shop_balance` are doubles too; an event published while they were int64 still reads (protojson
 quoted the number, which a double accepts).
 
-### An imported shop row asks the shop — before the transaction
+### Every row keeps an order balance and a shop balance (settlement 00014)
+
+[the-log-keeps-an-order-balance-and-a-shop-balance](../../business/settlement/context_decision.md#the-log-keeps-an-order-balance-and-a-shop-balance)
+(2026-12-07). `SettlementEntry.balance` became **`order_balance`** (field 10, now `optional` — **unset on a shop
+entry**) and gained **`shop_balance`** (field 18); `SettlementLogPosted` the same (`order_balance` 11, `shop_balance` 18).
+
+| | |
+| --- | --- |
+| `order_balance` | the order's running position after the row — what the buyer paid minus what reached us (the gap in the profit). The order panel's running column; the old `balance`, same number |
+| `shop_balance` | the shop's running total after the row over EVERY row of the shop, order rows and shop entries alike, **leaving out the estimate** (`initial_total`, `initial_total_cancel`, which carry it unchanged) — the flow of money in the shop. Starts at 0 at the shop's first row |
+| `shop_settlements.last_balance` | that shop balance now — one account for every shop with a row |
+| the lock | every post locks its shop's account too: an order row AFTER its order's account, a shop row as before; `MoveOrderShop` locks both shops' accounts after the order's, in shop-id order. Measured on a busy shop (`post_entry_busy_shop_perf_test.go`: one 1 500-row import beside 600 order placements from four callers): the import ~3.5–4.3 → ~4.5–5.0 ms/row, an order placement's p50 ~5 → ~11 ms — the placements now queue on the shop's row behind the import's posts |
+| a shop move | its rows of the non-estimate types move the money out of the old shop's balance and into the new one's by themselves; the estimate's rows carry each shop's unchanged |
+
+### A shop row asks the shop — before the transaction
+
+**Every shop-addressed row asks** (2026-11-18,
+[settlement-and-expense-ask-the-shop-first](../../business/shop/context_decision.md#settlement-and-expense-ask-the-shop-first)):
+whether the shop is the caller's team's — so no team opens, or writes on, another team's shop account. Another team's
+shop, or one that never existed, answers **NotFound** — *"shop #N is not one of this team's shops"* — and nothing is
+written (no row, no account). A CLOSED shop is answered and its money rows still post
+([a-closed-shop-refuses-only-new-selling](../../business/shop/context_decision.md#a-closed-shop-refuses-only-new-selling)).
+Who in the team may post is unchanged (the request's policy). An account another team opened before this check is not
+re-homed: the shop's own team still meets PermissionDenied on it, and the team that opened it can add nothing new there.
 
 [settlement-asks-the-shop-for-its-primary-cs](../../business/settlement/settlement_importer_decision.md#settlement-asks-the-shop-for-its-primary-cs):
-a row the importer posts to a SHOP counts, in the per-user report, for the shop's primary CS. Settlement asks
-the shop itself and writes the person on the row as `user_id`; the importer passes no person. **Its one call
-into another service.**
+the same answer names who a row the importer posts to a SHOP counts for, in the per-user report — the shop's primary
+CS. Settlement asks the shop itself and writes the person on the row as `user_id`; the importer passes no person. **Its
+one call into another service.**
 
 ```mermaid
 sequenceDiagram
@@ -107,13 +140,13 @@ sequenceDiagram
   participant S as SettlementPost
   participant SH as ShopAccessCheck
   participant DB as postgres
-  I->>S: a shop row, source importer — under the uploader's token
+  I->>S: a shop row, imported or by hand — under the poster's token
   S->>SH: team_id, shop_id, the actor — the same token, forwarded
-  alt the shop answers a primary CS
-    SH-->>S: primary_user_id
-    S->>DB: the transaction — the row carries user_id, the actor stays the uploader
+  alt the team's shop, open or closed — and, for an imported row, a primary CS
+    SH-->>S: the shop, primary_user_id
+    S->>DB: the transaction — an imported row carries user_id, a row by hand counts for its actor
     S-->>I: created, or already there
-  else no primary CS, not the team's shop, or no answer
+  else not the team's shop, unknown, no answer, or an imported row with no primary CS
     SH-->>S: 0, NotFound or an error — HELD, not returned yet
     S->>DB: the transaction — the key looked up under the account's lock
     alt the key is stored — a retry
@@ -126,12 +159,13 @@ sequenceDiagram
 
 | | |
 | --- | --- |
-| which rows ask | an imported shop row only — an order row counts for its stamped creator, and a shop row posted by hand for its actor |
+| which rows ask | every shop row — imported or by hand — asks whether the shop is the team's; only an IMPORTED one takes the primary CS as its `user_id` (a row by hand counts for its actor). An order row asks nothing: its shop comes from the order, which its own service checked |
+| not the team's shop | another team's or an unknown shop is **NotFound** *"shop #N is not one of this team's shops"* — the same words for both, so the answer confirms no id. When the account already exists under another team, NotFound still wins over PermissionDenied |
 | when | ⚠ **before** the transaction — never while the shop's account row is locked `FOR UPDATE`, or every post on the shop waits on the network |
 | how | `ShopPrimary`, an interface settlement owns; the composition root answers it with a Connect client to `ShopAccessCheck` that forwards the caller's token (`san_auth.ForwardBearer`). A client, not the handler in-process: the shop lives in `selling_service`, which calls settlement on every placed order, so holding it would be a cycle — and the shop moving to its own service (the-shop-gets-its-own-service) changes only the adapter |
 | a failed ask | a NEW row is **refused**, with the ask's reason — never a quiet fallback to the actor, which would count the row for the wrong person for good. ⚠ The failure is **held** until the transaction's idempotency check, so a RETRY of a stored row is answered from the ledger whatever the shop says: the retry this RPC absorbs, and the re-post that republishes a lost event, never depend on the shop being up |
 | carried | `user_id` is on `SettlementLogPosted`, and the fold counts a shop row for it when set — a replay folds the person the row was written with, never asking again |
-| the cost | one call per imported shop row — a whole Shopee file when no order is found, and a retry asks too. [The performance audit](../../../audits/services/settlement_service/performances/SettlementPost.md) finds it heavy by the N+1 rule. A cache per `(team, shop)` is its open question |
+| the cost | one call per shop row (imported or by hand) — a whole Shopee file when no order is found, and a retry asks too. [The performance audit](../../../audits/services/settlement_service/performances/SettlementPost.md) finds it heavy by the N+1 rule. A cache per `(team, shop)` is its open question |
 
 ### The live-sale rules — read under the account's lock
 
@@ -141,6 +175,14 @@ sequenceDiagram
 | an `initial_total_cancel` may never exceed the live sale | the live sale would go negative and every screen would read a sale of less than nothing |
 | `CancelSale` takes its amount FROM the live sale | a person may have corrected the sale since placement — cancelling the order's original figure would cancel the wrong number |
 | the idempotency check runs BEFORE these rules | a retried cancel finds its own row, instead of being refused because the sale is now zero |
+
+**Who may add the sale — checked before the lock, on the request alone.** A NEW `initial_total` (no `reverses_id`) from a
+**selling admin** is refused with `PermissionDenied` before anything is read; its reversal is not. The sale figure is
+authored by root, the administrator, the selling owner and CS, never the team admin
+([initial-total-is-postable-by-cs-and-owners](../../business/settlement/context_decision.md#initial-total-is-postable-by-cs-and-owners)).
+The policy admits the admin for every other type, so the `SettlementPost` handler narrows it by `san_auth.GetCallerRole`;
+the order event's own opening row goes in-process (`PostEntry`) and is never asked. Pinned through the real access
+interceptor by `order_settlement_acceptance_test.go` (acceptance order_settlement 12 and 14; 2026-12-01, #195).
 
 ### A reversal — the opposite, once (2026-11-07)
 
@@ -164,9 +206,10 @@ logged and never fails the post; re-posting the same `unique_id` republishes it.
 
 | code | when |
 | --- | --- |
-| `PermissionDenied` | a cancel from a non-`order` source · the account belongs to another team |
+| `NotFound` | a shop row naming another team's shop or one that never existed — *"shop #N is not one of this team's shops"*, nothing written (2026-11-18) |
+| `PermissionDenied` | a new `initial_total` from a selling admin · a cancel from a non-`order` source · the order account belongs to another team · a shop account another team opened before the shop was asked (not re-homed) |
 | `FailedPrecondition` | a second live sale · a cancel exceeding the live sale · `CancelSale` with nothing live (`ErrNothingToCancel`) · a reversal of a row already reversed |
-| `InvalidArgument` | a `change` that is NaN or infinite · unknown type or source · a bad date · a shop that disagrees with the account · `reverses_id` naming nothing on this account · a reversal that is not the reversed row's type and opposite amount · a sale with no order · a `system_adjustment` on an order · a `unique_id` already used on another account |
+| `InvalidArgument` | a `change` that is NaN or infinite · unknown type or source · a bad date · a NEW row naming a shop that disagrees with the account (a retry of a row already written is answered first; an ORDER EVENT naming a shop the order was in before a recorded fix posts under the account's shop instead — see *A late order event lands on the moved account* and *A fix that comes before the account is kept*) · `reverses_id` naming nothing on this account · a reversal that is not the reversed row's type and opposite amount · a sale with no order · a `system_adjustment` on an order · a `unique_id` already used on another account |
 | `Internal` | the database |
 
 ---
@@ -214,6 +257,8 @@ sequenceDiagram
 | **the cancel's key is the ACT's date** | [the-cancel-key-is-order-plus-act-date](../../business/settlement/context_decision.md#the-cancel-key-is-order-plus-act-date) — the event's `occurred_at`, the instant the cancel was written, so a redelivery after midnight produces the same key |
 | **the creator** | the event's `actor_id` — `orders.created_by_user_id`, from `san_auth.GetIdentity` at placement — copied onto the account by the opening post and never again |
 | **the handler** | `OrderSaleHandler` in [order_sale.go](../../../backend/services/settlement_service/settlement_v1/order_sale.go), one handler behind both routes, switching on the variant |
+| **a late event after a shop fix** | both posts are ORDER EVENTS (`openSale` → `PostEntry` with source `order`, `cancelSale` → `CancelSale`) — the only event-driven posts into settlement that name a shop. One emitted before a fix of the order's shop and delivered after settlement applied the fix's move still names the old shop; it posts under the account's shop now when it names a shop the order was in before a recorded fix (2026-12-01, #217 — *A late order event lands on the moved account*, below — its proof selling's own move on the claims since #222). Its key is unchanged, so a redelivery finds its row |
+| **a fix before the placement** | a fix can reach settlement before the placement opens the account (the two topics arrive in any order): the placement then opens the account under the latest fix's shop, not the shop it names (2026-12-02, #222 — *A fix that comes before the account is kept*, below) |
 | **the order learns it opened** | after any committed `initial_total` on an order — this event, an opening by hand, an imported statement — `markOpened` tells the order service in-process (`OrderOpenedMarker` → `cmd/app_development/settlement_opened_marker.go` → `selling_v1.SettlementOpened`), which stamps `orders.settlement_opened_at` once with the row's `created_at` ([a-missing-account-is-found-by-its-opened-at](../../business/settlement/context_decision.md#a-missing-account-is-found-by-its-opened-at)). After the commit and never fatal, like the publish: a failed stamp leaves the order reading *not opened* — the safe side — and a re-post of the same unique_id (a redelivery does it) stamps it. OrderList's `settlement_not_opened` lists the orders still NULL |
 
 ```mermaid
@@ -228,6 +273,111 @@ sequenceDiagram
   O->>O: UPDATE orders SET settlement_opened_at WHERE id = N AND settlement_opened_at IS NULL
   O-->>S: nil, or an error that is only logged
 ```
+
+## An order's account moves with its shop — `MoveOrderShop` (2026-11-18)
+
+[an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day):
+selling fixes an order's shop (`OrderShopUpdate`, [selling rpc.md](../selling_service/rpc.md#an-orders-shop-is-fixed--ordershopupdate-2026-11-18))
+and publishes `OrderShopChanged`; settlement moves the order's account to the new shop on its OWN push subscription,
+`settlement-order-shop-changed` (`OrderShopHandler` → `MoveOrderShop`, `settlement_v1/order_shop_move.go`). After it, the
+new shop's statement posts onto the account — the importer's shop check
+([a-file-with-another-shops-orders-is-refused](../../business/settlement/settlement_importer_decision.md#a-file-with-another-shops-orders-is-refused))
+and `SettlementPost`'s shop check both meet the new shop.
+
+```mermaid
+sequenceDiagram
+  participant B as Pub/Sub
+  participant S as settlement MoveOrderShop
+  participant DB as postgres
+
+  B->>+S: OrderShopChanged - order, from and to shop, change id, the fix's instant
+  S->>+DB: SELECT order_settlements FOR UPDATE - the lock every post on the order takes
+  DB-->>-S: the account, or none yet
+  opt no account yet (#222)
+    S->>DB: the order's opening lock, then SELECT order_settlements FOR UPDATE again
+  end
+  S->>DB: MAX(change_id) of order_settlement_shop_moves for the order
+  S->>DB: INSERT order_settlement_shop_moves - the claim, the account's move and the order's own, ON CONFLICT DO NOTHING
+  alt claimed, an account on another shop, no later fix applied
+    S->>DB: the order's sums per shop and type, every shop but the new
+    S->>DB: INSERT a pair per type - minus under the old shop, plus under the new, source order, occurred_on the fix's day
+    S->>DB: UPDATE the account - shop_id the new, last_balance the last row's
+  else a redelivery, an older fix, already there, or no account
+    S->>S: nothing moves
+  end
+  S-->>-B: 200
+  S-)B: SettlementLogPosted per moving row - after commit, the reports fold them
+```
+
+| | |
+| --- | --- |
+| **the ledger is not edited** | its rows are immutable — a correction is a new row — so the move is a PAIR OF ROWS PER SETTLEMENT TYPE the order holds: the type's sum out of the old shop (−) and into the new (+). `unique_id` `order-shop-moved:<change>:<shop>:<type>`, `source_type` `order`, `occurred_on` the fix's Jakarta day, `posted_on` the day written, the fixer as actor (override stamped). The order's balance, live sale and creator are unchanged; only the account's `shop_id` moves |
+| **the reports** | folded like every row: on the day they are posted the old shop's report takes the order's figures out (its close back by the order's balance), the new shop's takes them in; the person grain nets to nothing. Past days never change ([a-fact-counts-on-the-day-it-happened](../../business/order/order_statistic_metric_decision.md#a-fact-counts-on-the-day-it-happened)) |
+| **once, in order** | `order_settlement_shop_moves` (00012), keyed by the fix's id: a redelivery inserts nothing and moves nothing; a fix whose id is below one already applied moves nothing (fixes of one order are serialised by selling's row lock, so ids ascend) — the account always ends on the order's latest shop. Since 00013 (#222) every claim also keeps the ORDER's own move as selling made it — `order_from_shop_id` / `order_to_shop_id`, from the event's `from_shop_id` / `to_shop_id` — whatever the account did (a fix sent with no from keeps the account's shop) |
+| **no account yet** | nothing moves (the account's from = to = 0), but the claim keeps the order's move: the order event that then opens the account opens it under the latest fix's shop (#222, below). The fix takes the order's opening lock and reads the account again under it, so an opening at the same moment is either moved like any account or opens after the claim. A statement line or a person's post that opens it still opens it under the shop it names |
+| **another team** | an account of another team under the order's id → PermissionDenied, nothing moved |
+| **a retry under the old shop** | an order event redelivered after the move — its row already in the ledger under the old shop — is answered with its own row (`SettlementPost`'s shop check comes after the `unique_id` lookup); a NEW row naming the old shop is refused as the wrong shop — unless it is an ORDER EVENT (#217, below) |
+| **the lock** | the order account's row, as every post; see [lock-order.md](../../../audits/services/settlement_service/concurrency/lock-order.md). With no account yet, the order's opening lock too (#222, below). Raced: a move against six statement lines naming either shop, and four redeliveries beside an older fix (`order_shop_move_race_test.go`); a move against the order's late cancel, delivered twice (`order_event_late_shop_race_test.go`); a fix against the placement with no account yet (`order_fix_before_account_race_test.go`) |
+| **tests** | `order_shop_move_test.go`; end to end through the importer's own adapters in `cmd/app_development/order_shop_fix_import_test.go` (refused before the fix, `Done — 1 posted` after it) |
+
+### A late order event lands on the moved account (2026-12-01, #217)
+
+[an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day)
+(the 🔄 *A late order event lands on the moved account*): with a fix possible in every status (#211), a fix AFTER a
+cancel can reach settlement first — its move applied, then the cancel's event, which still names the old shop. Refused
+as the wrong shop, it was redelivered until it dead-lettered and the sale stayed open. Now an ORDER EVENT naming a shop
+a recorded move took the account off posts under the account's shop — the same figures per shop and type, the same
+balance, the sale closed, whichever arrived first.
+
+| | |
+| --- | --- |
+| **which posts** | the order's OWN events, in-process: `PostEntry` from source `order` (`openSale`, topic `order-placed`) and `CancelSale` (`cancelSale`, topic `order-cancelled`) — `postOptions.orderEvent`. Never `SettlementPost`: the statement import (source `importer`, through the importer's adapter) and a person's post keep naming the account's shop or are refused, whatever source the request names ([a-file-with-another-shops-orders-is-refused](../../business/settlement/settlement_importer_decision.md#a-file-with-another-shops-orders-is-refused) unchanged) |
+| **the proof** | since #222, `orderLeftShop` (`order_shop_move.go`): a claim of the order whose `order_from_shop_id` — selling's own move, kept on every claim — is the named shop, so the delivery order of the fixes no longer matters (A → B → C: an event naming A or B lands on C, B included when fix 2 came first and fix 1 was overtaken). A shop the order was never in is refused (`errWrongShop`). *(Until #222: `movedOffShop`, a chain of the ACCOUNT's applied moves from the named shop to the account's — it refused an overtaken fix's shop, which the order WAS in.)* |
+| **where** | the one shared place `postEntry` decides `wrongShop`, under the account's lock — the lock every move takes. Read only on a mismatch |
+| **the key** | unchanged. A redelivery finds its row whether it was written under the old shop before the move (answered as before) or under the account's shop after it |
+| **the reports** | the late row is folded like every row — on the day it is posted, under the account's shop, `occurred_on` the act's own day. The totals match the other arrival order; only which shop's report shows the cancel on which day differs (cancel first: the old shop on the cancel's posting day, then out with the move on its day — move first: the new shop on the late cancel's posting day), as for any row posted late |
+| **the cost** | `order_event_late_shop_perf_test.go` (`-tags perfaudit`, 10 000 accounts, 2 000 moved): the common case — the event naming the account's shop — 6 statements a call before and after, median 4.00 → 3.77 ms (old, new, new, old × 2 on one seed, one process: noise) and never reads the moves; a late event 7 statements, 4.49 ms, the moves read by `order_settlement_shop_moves_order_idx` (Index Scan, 0.11 ms) |
+| **tests** | `order_event_late_shop_test.go` — both arrival orders end the same; a late placement; A → B → C and A → B → A → C; an overtaken fix; a shop never on, a chain that does not lead to the account's shop, the statement and a person's post (wire, any source) all still refused. Raced in `order_event_late_shop_race_test.go` (both orders hit, no deadlock) |
+
+### A fix that comes before the account is kept (2026-12-02, #222)
+
+[an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day)
+(the 🔄 *A fix that comes before the account is kept*): a fix A → B can reach settlement BEFORE the placement opens the
+order's account — the fix and the placement arrive on different topics, in any order. The fix then moved nothing and
+kept nothing, and the placement (naming A) opened the account under A for good: B's statement refused, the reports
+counting A. And with two fixes delivered out of order (fix 2, B → C, before fix 1, A → B), a cancel emitted between
+them named B, a shop the account never was on — refused until it dead-lettered. Now every fix is kept as selling made
+it, and selling's history decides.
+
+```mermaid
+sequenceDiagram
+  participant F as OrderShopChanged A to B
+  participant P as OrderPlaced naming A
+  participant S as settlement
+  participant DB as postgres
+
+  F->>+S: MoveOrderShop
+  S->>DB: no account - the order's opening lock, the account read again - still none
+  S->>DB: INSERT the claim - account 0 to 0, order A to B
+  S-->>-F: 200 - nothing moved, the fix kept
+  P->>+S: PostEntry, source order
+  S->>DB: INSERT the account ON CONFLICT DO NOTHING - created, under A
+  S->>DB: the order's opening lock, then the latest fix's order_to_shop_id - B
+  S->>DB: UPDATE the account's shop to B
+  S->>DB: the event names A, the account is on B - A is a fix's order_from_shop_id
+  S->>DB: INSERT initial_total under B, keyed order-placed:ID as ever
+  S-->>-P: 200
+```
+
+| | |
+| --- | --- |
+| **kept** | every claim keeps the order's own move (`order_from_shop_id` / `order_to_shop_id`, 00013) beside the account's applied move, whatever the account did. Claims written before 00013 were filled from the account's from / to; one written with no account holds 0 / 0 = unknown |
+| **the opening** | the post that OPENS an order's account (its insert created the row) from an ORDER EVENT (`postOptions.orderEvent`) opens it under the latest fix's `order_to_shop_id` (largest `change_id`, `openUnderLatestFix`) instead of the shop the event names — no moving rows: the fix already happened. No fix kept (the common placement): the account stays as inserted |
+| **a late event** | an order event naming a shop the account is not on lands on the account's shop when the named shop is any claim's `order_from_shop_id` (`orderLeftShop`, the one shared check where `postEntry` decides `wrongShop`, on a mismatch only, under the account's lock); otherwise `errWrongShop` as before. The opening placement goes through it too: one naming a shop no recorded fix left yet (fix 1 still in flight) is refused, its account rolled back, and opens under the last fix once fix 1 is in |
+| **never for** | the statement import and a person's `SettlementPost`: an account they open is opened under the shop they name, and they still name the account's shop or are refused ([a-file-with-another-shops-orders-is-refused](../../business/settlement/settlement_importer_decision.md#a-file-with-another-shops-orders-is-refused) unchanged). Keys unchanged |
+| **the lock** | with no committed account row to lock, a fix finding no account and an order event whose insert created the account take the order's opening lock — `pg_advisory_xact_lock(hashtextextended('settlement-order-opening:<order>', 0))`, `lockAccountOpening` — and the fix reads the account again under it. Either the claim commits first and the placement opens under its shop, or the placement commits first and the fix moves the account like any. No deadlock: the opening's uncommitted row is visible to no one, so the fix never waits on it while holding the lock. Every other post, and every move of an existing account, takes no new lock |
+| **the cost** | `order_event_late_shop_perf_test.go` (`-tags perfaudit`, same seed, one process): the common case 6 statements a call, as before #217, and never reads the claims nor takes the opening lock; the opening placement 6 → 8 statements (the opening lock, the latest fix by `order_settlement_shop_moves_order_idx`, Index Scan Backward), 2.32 → 2.86 ms against the same opening with no rule; an opening under a kept fix 10 statements, 3.81 ms (the shop update, the history read) |
+| **tests** | `order_fix_before_account_test.go` — the fix before the placement (opens under B, B's statement imports, A's refused, the cancel naming A lands on B); two fixes before it in either delivery order (opens under the last); out-of-order fixes with a cancel naming B or A (lands on C, as in order); a shop never in refused, a placement before the fix that left its shop refused and rolled back; the import and a person's post unchanged; the push handler keeps selling's move. Raced and interleaved in `order_fix_before_account_race_test.go` (the fix and the placement at once, both orders hit; the fix landing while the placement opens, and the placement opening while the fix is claimed — each shown to block on the lock) |
 
 ---
 
@@ -277,6 +427,8 @@ sequenceDiagram
   S->>S: start_date before the window's first whole Jakarta day? REFUSE, naming the window
   S->>+DB: process_event_lock FOR UPDATE — take it if off, or on past its one-minute lease
   DB-->>-S: taken with its updated_at, or refuse
+  S->>+G: can it seek at all? learnt once, by a probe seek to now
+  G-->>-S: yes, or Unimplemented (the local emulator) - REFUSE, nothing deleted, lock released
   S->>+DB: one transaction — DELETE day at or after start from the two daily tables and settlement_event_logs, then last_day of every person state the cut reached = MAX(day) left
   DB-->>-S: counts
   S->>+G: seek settlement-fold to start_date 00:00 WIB
@@ -289,9 +441,10 @@ sequenceDiagram
 | refused when | |
 | --- | --- |
 | the window cannot be read | a guard that guesses deletes days nothing can rebuild — [the-replay-is-bounded-by-the-subscription-retention](../../business/settlement/context_decision.md#the-replay-is-bounded-by-the-subscription-retention) |
-| the window is zero | a seek would deliver nothing, and the replay would only delete |
+| the window is zero | a seek would deliver nothing, and the replay would only delete. The local Pub/Sub emulator always lands here: it reports no topic retention |
 | `start_date` is older than the window | older damage is repaired with a `system_adjustment` |
 | the lock is already held | another replay, under a minute old — past that it is a dead replay's and is taken over ([a-dead-replays-lock-expires-after-a-minute](../../business/settlement/meta_context_decision.md#a-dead-replays-lock-expires-after-a-minute)) |
+| the broker cannot seek | the local Pub/Sub emulator answers a seek with *Unimplemented* on an ordered subscription — every fold's is — so a cleared range would never come back. The broker learns it ONCE, by a probe seek to now, and keeps the answer; it is asked last, under the lock, right before the delete, because a seek to now is a real seek on a broker that can seek — the replay's own seek to `start_date` follows at once, and the two together are that seek alone (backlog #341, [the-replay-seeks-the-broker](../../business/settlement/context_decision.md#the-replay-seeks-the-broker)) |
 
 ⚠ **"started", never "done"** — the seek is asynchronous. ⚠ The state tables are not in the delete: they
 are derived from the newest daily row on every fold, so each redelivered event re-derives them. The one exception is
@@ -326,6 +479,67 @@ page.
 - `order_id` breaks ties, so equal rows keep one order across pages. `OrderSettlementDetail` returns the log **oldest first and unpaginated** — it grows with one order's
 activity — and an order with no account is **`NotFound`**, never a zeroed row.
 
+### The tab row — `filter.tab` (2026-12-01, #212)
+
+`OrderSettlementListFilter.tab` (`OrderSettlementListTab`, `defined_only`) is the list's tab row
+([the-settlement-list-prototype-is-accepted](../../technical/frontend/order_settlement_decision.md#the-settlement-list-prototype-is-accepted)).
+It narrows the SAME filtered query, so the **count, the page and the sums** all read it; the sort, the scope and the
+other filters are unchanged. Besides *Semua* an order sits in at most one tab, checked in this order — ONE SQL rule,
+`tabClause` in `settlement_list.go`:
+
+| tab | SQL added to the list's `WHERE` |
+| --- | --- |
+| `UNSPECIFIED` — *Semua* | nothing — the list's old SQL, byte for byte |
+| `UNRECORDED` — *Tanpa harga jual* | `NOT (abs(initial_total) >= ZeroBelow)` — no recorded sale |
+| `AWAITING` — *Belum cair* | a recorded sale AND `NOT paidOut` |
+| `MINUS` — *Penyesuaian minus* | a recorded sale AND `paidOut` AND `last_balance <= −ZeroBelow` |
+| `PLUS` — *Penyesuaian plus* | a recorded sale AND `paidOut` AND `last_balance >= ZeroBelow` |
+
+A balance zero within `san_money.ZeroBelow` is in *Semua* only. **`paidOut`** — a PAYOUT is a live `fund` row of the
+order: `EXISTS` a `settlement_logs` row with the order's id **and team**, `settlement_type = 'fund'`, `reverses_id IS
+NULL` (not itself a reversal) and no row whose `reverses_id` is its id (not reversed). A payout reversed in full is
+no payout — the order is back in *Belum cair*; any other entry (an ads fee) is not a payout.
+
+⚠ **The team equality is for speed, not for the answer** (an order's rows are its account's team's). The planner turns
+the `EXISTS` into a hash semi/anti join; without `fund.team_id = order_settlements.team_id` its hash side is EVERY
+team's payout rows. Measured (`settlement_list_tab_perf_test.go`, `-tags perfaudit`; 100 000 orders a team, two teams,
+~260 000 log rows each; EXPLAIN ANALYZE, median of 3) — without → with the equality: *Belum cair* count 240 → 102 ms,
+sums 239 → 110 ms; *plus* count 245 → 119 ms; *minus* count 231 → 204 ms. The whole call (count + sums + page, wall
+median, page 1): *Semua* 105 ms (its SQL unchanged); *Belum cair* 766 → 374 ms, *minus* 614 → 544 ms, *plus* 438 →
+283 ms, *Tanpa harga jual* 93 ms; one shop over a month, every tab ≤ 110 ms. An `OFFSET 0` fence (a per-order probe) took
+21–25 s. A partial index of the payout rows `(team_id, order_id, id) WHERE settlement_type = 'fund' AND reverses_id IS
+NULL` cut the tabs' statements a further 1.1–2.5× (*plus* count 119 → 46 ms) — **not built**: the plan works without
+it and its cost on `settlement_logs`' writers was not measured.
+
+### An order's ledger names its actors — `OrderSettlementDetail` (2026-11-21)
+
+A manual row's badge reads *Manual · \<who typed it\>* ([the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge)),
+so the detail fills every entry's `actor_name`, as `ShopSettlementEntryList` does — through the same `UserNames` seam
+(`UserByIDs`, in-process), never settlement reading the users table.
+
+```mermaid
+sequenceDiagram
+  participant P as Order page — the ledger
+  participant D as OrderSettlementDetail
+  participant DB as settlement_logs
+  participant U as user read (in-process)
+  P->>D: team, order
+  D->>DB: the account (order_settlements)
+  D->>DB: the whole log, id ASC
+  D->>U: names of the log's distinct actors (0 left out) — ONE call
+  D-->>P: settlement, entries (actor_name filled)
+```
+
+| | |
+| --- | --- |
+| lookup | ONE `UserNames` call per answer over the log's distinct non-zero `actor_id`s — never one per row; none when every row is the system's (actor 0) |
+| an unknown id | a user the read no longer knows (removed) comes back absent: the row keeps its `actor_id` and an empty `actor_name`, and the screen falls back to the id (`Manual · 64`) — the behaviour before names were filled |
+| the read is down | `Unavailable`, as `ShopSettlementEntryList` answers |
+| other rows | an Order or Import row carries its OWN actor's name; its badge draws no name (`SettlementSourceBadge`, `OnlyManualCarriesAName`) |
+
+`SettlementPost`'s answer still leaves `entry.actor_name` empty: no screen draws it (the ledger re-reads the detail after
+a post), and the importer posts one call per statement line, so naming it there would add a user read per imported line.
+
 ### A shop's own rows — `ShopSettlementEntryList` (2026-11-07)
 
 Shop Entries ([the-shop-entries-page-is-accepted](../../technical/frontend/settlement_report_decision.md#the-shop-entries-page-is-accepted)):
@@ -345,7 +559,8 @@ sequenceDiagram
   L->>DB: reversals of the page (reverses_id IN page)
   L->>I: StatementLinesBySettlementLogIds(team, imported ids)
   L->>U: names of the posters and uploaders
-  L-->>S: ids, rows (entry, reversed_by_id, statement), page_info, totals
+  L->>DB: Σ shop_settlements.last_balance (the team's shops, or the one picked)
+  L-->>S: ids, rows (entry, reversed_by_id, statement), page_info, totals, total_shop_balance
 ```
 
 | | |
@@ -353,12 +568,41 @@ sequenceDiagram
 | rows | `order_id IS NULL`, the team's (`settlement_logs_shop_rows_idx (team_id, posted_on DESC, id DESC) WHERE order_id IS NULL`, 00011) |
 | filters | `shop_id` (0 = every shop), `settlement_types` (empty = all eleven; the sale and its cancel are refused — never a shop row), `posted_from` / `posted_to` — the LEARNED day, a Jakarta `DATE`, inclusive ([posted-on-buckets-the-report](../../business/settlement/context_decision.md#posted-on-buckets-the-report)) |
 | totals | `page_info.total_items` = Entries; `total_received` = Σ change of every row but withdrawals; `total_withdrawn` = −Σ withdrawals — over the filtered set, never the page ([the-report-headline-is-position-to-date](../../technical/frontend/settlement_report_decision.md#the-report-headline-is-position-to-date)) |
+| the shop balance | `total_shop_balance` (6, 2026-12-07, #289, [shop-entries-show-the-shop-balance](../../technical/frontend/settlement_report_decision.md#shop-entries-show-the-shop-balance)) = Σ `shop_settlements.last_balance` over the picked shop, or every shop of the scope (the root team: every team's) — today's balance, **never narrowed by the kind, the window or the search**. Each row's `entry.shop_balance` is its own shop's after it. One more statement (`shop_settlements_team_idx`; the primary key for one shop): 0.5 ms for a team of ~1 000 shops, 0.9 ms for the root team over ~4 000 — 3 → 4 queries a page, the RPC's wall within the run's noise (`shop_settlement_entry_list_perf_test.go`, before/after on one seed) |
 | a row | the `SettlementEntry` (`actor_name` resolved), `reversed_by_id` (0 = not reversed), and `statement` — the importer's line that POSTED it (file id, platform, period, sheet, description, ref, reason `SHOP_LINE` / `NO_ORDER` / `SEVERAL_ORDERS`, found orders, uploader + name); unset for a hand row |
 | seams | `StatementSources` → the importer's `StatementLinesBySettlementLogIds`, `UserNames` → `UserByIDs` — both in-process (`cmd/app_development/settlement_shop_entries.go`); settlement reads neither service's tables |
 
 Five queries a page (count+sums, page, reversals, the importer's lines, the names): 1.7 ms at 200 000 log rows a team
 (5 000 shop rows), 68 ms without the partial index — `shop_settlement_entry_list_perf_test.go` reads both plans. Not
 heavy; no write-up. **Reverse** is SettlementPost of the opposite row (above).
+
+#### The search — `filter.q` (2026-12-07, #286)
+
+[shop-entries-search-the-reference](../../technical/frontend/settlement_report_decision.md#shop-entries-search-the-reference):
+what the Reference column shows is what `q` finds — the row's `note` (an imported or synced row's note IS its statement
+description) or the order ref of the line that posted it to the shop (`no_order` / `several_orders`), which only the
+importer holds. Case-insensitive, part of the text (`ILIKE`, a typed `%` / `_` escaped), trimmed; empty = the read
+above, byte for byte. It narrows the count, the sums and the page alike, beside every other filter.
+
+```mermaid
+sequenceDiagram
+  participant S as Shop Entries
+  participant L as ShopSettlementEntryList
+  participant I as importer (in-process)
+  participant DB as settlement_logs
+  S->>L: team, shop, kinds, window, q
+  L->>I: SettlementLogIdsByOrderRef(team, shop, q)
+  I-->>L: the rows whose posting line's ref holds q
+  L->>DB: COUNT and sums WHERE note ILIKE q OR id IN those rows
+  L->>DB: the page, same filter
+  L-->>S: ids, rows, page_info, totals of the searched rows
+```
+
+| | |
+| --- | --- |
+| the ask | ONE per read, before the two reads share its answer, under the request's team and shop (`StatementSources.SettlementLogIDsByOrderRef` → `cmd/app_development/settlement_shop_entries.go`); none for an empty `q` |
+| the filter | `note ILIKE '%q%' ESCAPE '\'` alone when the importer named nothing, else `(note ILIKE … OR id IN (SELECT unnest(CAST(? AS bigint[]))))` — one bound array, a `hashed SubPlan` whether the cached plan is custom or generic |
+| the cost | importer 52–71 ms, list +0–4 ms for a ref or a word at a year's volume; the importer's broad answer (a two-character part every ref shares, ~100 000 ids) costs the list 60–110 ms — [audits/…/ShopSettlementEntryList.md](../../../audits/services/settlement_service/performances/ShopSettlementEntryList.md) |
 
 ### Who a USER filter offers — `SettlementPersonList`
 

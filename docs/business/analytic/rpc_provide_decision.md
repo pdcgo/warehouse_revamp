@@ -702,6 +702,10 @@ flowchart LR
 | a fact with no group | a row of its own (`no shop`, `no supplier`), never only in the total |
 | the check | the summary's sum and the grouped metric's sum over every key are equal — a unit test of every pair |
 
+🔄 *(2026-11-30, owner in revamp_dev's desktop chat: *"A"*, as recommended — to: A drop `gt: 0` from `IDList.ids` so a fact with no group is a key-0 row; B leave the no-shop ads out of the by-shop view; C a screen-only line = headline − rows)* **Key 0 is a group's own row for "none".** `analytic_base` `IDList.ids` accepts 0, so a fact with no group (an ads expense naming no shop, a *Konten · endorse* row) is a row of its own — in the rows and in the headline — not dropped from both; the screen labels key 0 per group (*Tanpa toko* for a shop). First applied: the Ads expense metric by shop ([an-expense-names-a-shop-only-for-ads](../financial_account/context_decision.md#an-expense-names-a-shop-only-for-ads)); ⚠ my spec — every other metric service keeps its answers as today (it may now receive 0 in a filter and treats it as "no such key", never as "all"). ⛔ Not built — backlog #178.
+
+✅ **Built 2026-11-30** (backlog #178) — `analytic_base` `IDList.ids` lost `gt: 0` (max 200, unique kept; `analytic.proto` says so); only analytic_base's generated Go + TS were regenerated. **Ads expense by shop** (`expense_service/expense_v1`, `zeroIsARow` in `metric_search.go`): the ads naming no shop — an Iklan marketplace sent without one, every Konten · endorse — are one row keyed 0, ranked like any shop, filled by `MetricData` (key 0 = exactly those ads, never inside a real shop's row; a shop filter on a real shop leaves them out) and counted in the `rows_group` SHOP headline, so the headline is exactly the rows' sum; by Seller, Warehouse and Created by 0 stays no row and an asked 0 matches nothing. **Every other metric** keeps its answers: an asked 0 matches nothing and comes back all zero — `san_metric.IDsToFill` in inventory (Lost stock and the four stock metrics), selling's order metrics and supplier; settlement (`<> 0` in its SQL) and Finance (every key above 0) by construction. The Analytic screen labels a shop row keyed 0 with Biaya's *Tanpa toko* / *No shop* (`expenses.noShop`, `pages/analytic/format.ts` `keyLabel`); it offers no row-click filter, so no chip. Tests `metric_key_zero_test.go` in expense, financial_account, inventory, selling, settlement and supplier, `san_metric/keys_test.go`; stories `pages/analytic/expenseNoShop.stories.tsx`.
+
 ---
 
 ## the-report-lives-in-the-url
@@ -731,6 +735,8 @@ flowchart LR
 | a metric the URL names that no longer exists | dropped, and the filters it alone allowed go with it — as [a-new-metric-removes-the-filters-it-cannot-use](#a-new-metric-removes-the-filters-it-cannot-use) |
 | a malformed value | ignored — the report opens without it, never an error page |
 | the pager | `GrowingPager` opens at the URL's page, the trail starting there |
+
+🔄 *(2026-12-01, owner: "A")* **A bare link opens the remembered report, else the team's default.** `/analytic` with no report in it — the menu's entry — opens the person's remembered report, else the team's default, and the link is rewritten to it ([analytic-opens-on-the-teams-default-report](#analytic-opens-on-the-teams-default-report), [the-last-report-is-remembered-on-the-device](#the-last-report-is-remembered-on-the-device)). A link carrying a report still opens exactly that report.
 
 ---
 
@@ -1729,6 +1735,8 @@ flowchart LR
 | ⚠ my build detail — the picker | the date picker itself still lets a person pick a longer range by hand; its quick ranges stop at *Last 1 year* (365 or 366 days), and a longer hand-picked one is answered by the line above, never sent |
 | tests | `range_test.go` (a leap year fits, 367 does not), one 367-day refusal per service, the `ARangeOverAYearIsNotSent` story |
 
+✅ Built 2026-11-26 (#131) — the supplier **Statistics** tab (both supplier details, `features/suppliers/SupplierStatistics.tsx`) no longer sends a range over 366 days, at any grain: one picked by hand on the calendar or a hand-edited `stat.range` is kept and answered by the line under the picker — *That range covers 401 days. A report reads at most 366 — pick a year at most.* (`supplierFigures.rangeTooLong`, the Supplier Report's line) — nothing is asked, the Export is off, and through #130's `listQueryWhile(valid)` none of the last window's figures stay on screen. Stories `ARangeOverAYearIsNotSent`, `ARangeOverAYearInTheUrlIsNotSent`.
+
 ## a-money-metric-says-as-of-when
 
 > Owner, in chat (2026-10-31): *"tell more"*, then *"i follow your recomendation"* — to
@@ -2067,6 +2075,10 @@ The owner's tree listed Ads Expense only; this adds *Expenses*. Groups, filters,
 
 ✅ Built 2026-11-06 — the 18 accepted stories pass through the real wire path (stub `expenseAnalyticStub.ts`); the headline rule is `MetricDataRequest.rows_group` — the provider sends the table's group, and by Seller / Warehouse the server sums only that group's rows (`TestMetricData_TheHeadlineCountsOnlyTheGroupsRows`, story `RootReadsEveryTeamsExpenses`).
 
+🔄 *(2026-11-20)* The owner's later word: his acceptance checklist ([analytic/expense_metric.md](../../acceptances/analytic/expense_metric.md) givens 6–22, hfrada 2026-11-20 12:55 — later than the expense types' accept) gives each expense type its own figure in Analytic's *Expenses* (*<type> shown*), and its total moves as Biaya's month total does (prive raises it; setoran modal and money in lower it — financial_account/expense.md givens 17–22). The #99 build's *total stays spending only* was the build's default, not the owner's words; it gives way (backlog #107).
+
+✅ **Built 2026-11-20 (backlog #107)** — per the 🔄 line above ([analytic/expense_metric.md](../../acceptances/analytic/expense_metric.md) givens 6–22): `ExpensesMetric` gains one CURRENCY field per expense type (fields 9–26, appended in `ExpenseType`'s order — `ads_marketplace` … `other_in`), each the type's net signed as Biaya's month card shows it (money in and Setoran modal minus), labelled with Biaya's own words (`expenses.types.type.*`); **`total`'s meaning changes** — from the four groups' spending to Biaya's *Total bulan ini*, spending − money in + Prive − Setoran modal (the type fields plus the rows from before the types). `ads` · `payroll` · `operational` · `other` (each group's spending), `money_in`, `capital_out`, `capital_in` and Ads expense are unchanged. The report keys by type too (`expense_metric_daily_reports.type`, migration `expense_service` 00009; rows from before it type 0 — their group and the total only); `san report refold --report expense-daily --team <id> --date <day>` rebuilds a team's day from `expense_records` with the fold's own key. Tests `expense_v1/metric_types_test.go`, `metric_refold_test.go`, race `metric_refold_race_test.go`, `tools/san` `TestReportRefold_ExpenseDailyGivesOldRowsTheirTypes`; stories `pages/analytic/expense.stories.tsx` (`EachTypeIsAColumnInBiayasWords`, `TheTotalMovesAsBiayasMonthTotal`).
+
 ---
 
 ## the-four-inventory-metrics-filter-like-lost-stock
@@ -2090,3 +2102,387 @@ order-side return metrics already read returns by shop.
 **What it does NOT settle:** each metric's exact fields, its day (the accept's or the send's, for a transfer), who reads it
 (a warehouse its own, as [a-warehouse-sees-its-own-fee-amount](#a-warehouse-sees-its-own-fee-amount)?) — asked from the
 Storybook prototype, as Warehouse Fee's were. ⚠ Not built.
+
+✅ Built 2026-11-12 — the backend: `InventoryAnalyticService` serves `metrics/inventory/restock`, `…/transfer`, `…/return` and `…/ready` beside Lost stock, with its filters (date range required, seller, warehouse, product, supplier) and groups (summary, daily–yearly, product, supplier, seller, warehouse) — [inventory rpc.md](../../services/inventory_service/rpc.md#restock-transfer-returned-stock-and-ready-stock-on-the-analytic-composer--inventoryanalyticservice). The Analytic screens are not wired yet.
+
+✅ Built 2026-11-12 — the screens: each of the four takes Lost stock's filters and groups on the Analytic composer (story `EachTakesLostStocksFilters`).
+
+---
+
+## the-inventory-metrics-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to the Storybook prototype (`pages/analytic/inventoryMetrics.stories.tsx`, screenshots of the catalogue, each metric by product / warehouse / day, desktop and phone) of [the-four-inventory-metrics-filter-like-lost-stock](#the-four-inventory-metrics-filter-like-lost-stock).
+
+**The verdict.** Accepted as shown — drawn like [Lost stock](#the-inventory-lost-prototype-is-accepted), with its filters and groups.
+
+| metric (en / id) | fields | its day |
+| --- | --- | --- |
+| **Restock** / Restok | units accepted, value accepted, broken at the door, missing at the door | the accept day |
+| **Transfer** / Transfer | units and value **sent** (under the sender), units and value **received** (under the receiver), units and value **in transit** (a position, under the receiving warehouse) | asked separately |
+| **Returned stock** / Stok retur | units back on the shelf, value back, broken (thrown away), missing | the return accept day |
+| **Ready stock** / Stok siap | units on hand, stock value — **positions**: the headline is the last day, never a sum | the end of each Jakarta day |
+
+| | |
+| --- | --- |
+| no count of restocks or returns | [product-is-its-own-line-metric](../order/order_statistic_metric_decision.md#product-is-its-own-line-metric) — one restock of two products would land in two product rows |
+| who reads | every member of the team ([every-member-reads-every-metric-of-their-team](#every-member-reads-every-metric-of-their-team)); a **warehouse** sees **units only** on Restock, Transfer and Returned stock ([a-warehouse-sees-no-seller-money](../order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)); the seller and root see all |
+| still asked | the transfer's day; whether a warehouse sees Ready's value; how Ready's daily position is recorded |
+
+⚠ Not built.
+
+✅ Built 2026-11-12 — the backend: the accepted fields (`InventoryRestockMetric`, `InventoryTransferMetric`, `InventoryReturnMetric`, `InventoryReadyMetric`), no count of restocks or returns; Restock on the accept day, Returned stock on the return accept day; a warehouse caller gets the value fields of Restock, Transfer and Returned stock unset (`restock_metric_data_test.go`, `return_metric_data_test.go`, `transfer_metric_data_test.go`). The screens are still the Storybook prototype.
+
+✅ Built 2026-11-12 — the screens: Restock / Restok, Transfer / Transfer, Returned stock / Stok retur and Ready stock / Stok siap are live under Inventory on the Analytic composer, read off their served descriptors (`catalogue.ts` `INVENTORY_METRICS`) and answered by `MetricSearch` / `MetricData` — drawn as the prototype was; a warehouse reader gets no value tile, column or sort on Restock, Transfer and Returned stock (a link ranked by a value opens on units), Ready's value it reads; the prototype (`InventoryMetricsPrototype.tsx`, `inventoryPrototype.ts`, the sample-answerer hook) is deleted. Stories `pages/analytic/inventoryMetrics.stories.tsx` (24, through the stub), e2e `the_inventory_metrics.spec.ts`.
+
+🔄 *(2026-11-18)* The owner's later word widens *Restock*: his acceptance checklist ([inventory/restock.md](../../acceptances/inventory/restock.md), 2026-11-11/14) has a restock **recorded** at create, **adjusted** at every edit (warehouse, shipping cost, lines — ongoing and arrived), **lost** recorded at mark lost and the **COD** recorded at accept. So Restock reaches before the accept; how the fields read (an edit's difference on the edit day, as the owner's correction picks) goes to a composer prototype for his accept (backlog #85). The accept-day fields above stand.
+
+---
+
+## a-transfer-counts-each-side-on-its-own-day
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to: which day does the Transfer metric ([the-inventory-metrics-prototype-is-accepted](#the-inventory-metrics-prototype-is-accepted)) count a transfer on? (A: each side on its own day; B: sent on the ship day; C: the whole transfer once, on the accept day.)
+
+**The verdict.** Each side counts on **its own day**, the day the stock really changed:
+
+| | the day |
+| --- | --- |
+| **sent** (under the sender) | the create day — the units leave the sender then ([a-transfer-takes-from-the-sender-at-create](../inventory/warehouse_transfer_decision.md#a-transfer-takes-from-the-sender-at-create)); a cancel takes it back on the **cancel** day |
+| **received** (under the receiver) | the accept day |
+| **in transit** (a position, under the receiver) | every day from create to the day before accept |
+
+*Example:* created on the 3rd, accepted on the 5th — sent on the 3rd, in transit on the 3rd and the 4th, received on the 5th. ⚠ Not built.
+
+✅ Built 2026-11-12 — the backend: sent = the out-leg's `transfer_out` change rows under the sender on the create day (a cancel's reversal nets on the cancel day), received = `transfer_in` under the receiver on the accept day, in transit a units and value position under the receiver from the create to the day before the accept or cancel; the accept and the cancel stamp their day with the stock transaction's clock (`TestTransferMetric_EachSideCountsOnItsOwnDay`). Screens not wired yet.
+
+✅ Built 2026-11-12 — the screens: Transfer by warehouse shows each warehouse's sent and received; in transit is drawn as a position, the headline the window's last day (stories `TransferByWarehouseStory`, `TransferDailyInTransitIsAPosition`; e2e `the_inventory_metrics.spec.ts`).
+
+---
+
+## a-warehouse-sees-ready-value-but-a-shelf-only-units
+
+> Owner (Heri), in chat (2026-11-12): *"B, but in placement level, just only unit"* — to: does a warehouse see Ready stock's value? (A, recommended: units only, like Restock / Transfer / Returned stock; B: units and value — the rack page already shows a warehouse each shelf's value, never decided either way: [racks_decision.md](../../technical/frontend/racks_decision.md) keeps *the value on the shelf (no decision about a warehouse's money here)*.)
+
+**The verdict.** Two levels, two answers:
+
+| level | a warehouse sees |
+| --- | --- |
+| **Ready stock** on Analytic (the warehouse's whole stock, by day / product / supplier / team / warehouse) | **units on hand and stock value** — unlike Restock, Transfer and Returned stock ([the-inventory-metrics-prototype-is-accepted](#the-inventory-metrics-prototype-is-accepted)) |
+| the **placement level** — a rack and what sits on it (the rack list's *Di rak ini*, the rack page's shelf with *Harga/pcs · Nilai*, a placement's figures) | **units only** — no unit price, no value |
+
+The owning seller and root keep every figure. ⚠ My reading of *"in placement level, just only unit"* — the owner may correct it. ⚠ Not built: Ready stock's warehouse reader; the rack screens drop price and value for a warehouse reader.
+
+✅ Built 2026-11-12 — Ready stock's warehouse reader, the backend: a warehouse reads `on_hand_count` and `on_hand_value` (`TestReadyMetric_ByWarehouseAndWhoReads`). The rack screens' units only for a warehouse are not built.
+
+✅ Built 2026-11-12 — Ready stock's warehouse reader on screen: units on hand and stock value, sortable by it (story `ReadyAWarehouseReadsItsOwn`, e2e `the_inventory_metrics.spec.ts`). The rack screens' units only for a warehouse are still not built.
+
+✅ Built 2026-11-12 — the placement level in units for a warehouse: `RackDetail`'s value and unknown-cost count and `RackStock`'s unit price, cost-known and value are left unset for a caller acting with a warehouse role (Root from outside and the admin monitor keep them); the rack page draws the tile's value, *Harga/pcs · Nilai* and a phone block's price line only where sent (stories `RackDetail / Shelf`, e2e `the_warehouse_reads_a_shelf_in_units.spec.ts`). The rack list was units only already.
+
+🔄 *(2026-11-20)* The owner's later word: his acceptance checklist ([inventory/placement.md](../../acceptances/inventory/placement.md) given 11, hfrada 2026-11-20 17:25 — later than this entry) gives `warehouse:all` *each product with its units and value* on one rack. A warehouse now reads a rack's **value** too, as it reads the ready value; the shelf-in-units gate goes (backlog #109).
+
+✅ Built 2026-11-20 — the 🔄 above (backlog #109): the shelf-in-units gate is gone; `RackDetail` and `RackStock` give a warehouse the rack's value, unknown-cost count and each line's price, cost-known and value, as every other reader; the rack page draws *Harga/pcs · Nilai*, the tile's value and a phone block's price line for it again. The rack list stays counts (`TestRackDetail_EveryReaderIsGivenTheShelfsValue`, `TestRackStock_EveryReaderIsGivenEachLinesPriceAndValue`; stories `RackDetail / Shelf` *A warehouse reads the value* (+ phone)). The e2e `the_warehouse_reads_a_shelf_in_units.spec.ts` still pins the old reading — the tester's.
+
+---
+
+## ready-stock-is-folded-in-the-stock-changes-own-step
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to: how is Ready stock's daily position ([the-inventory-metrics-prototype-is-accepted](#the-inventory-metrics-prototype-is-accepted)) recorded? (A: in the same step as each stock change, as Lost stock is; B: a job catching up every few minutes — the timer path [a-report-is-fed-by-events-only-for-now](./context_decision.md#a-report-is-fed-by-events-only-for-now) ruled out; C: no table, read from the stock history every time.)
+
+**The verdict.** Every stock change — the order take included, and restock accept, transfer send / receive / cancel, return accept, loss, adjustment, opname, sample, revaluation — writes its **daily change row in its own transaction**, as Lost stock's fold does. A past day's position is read back from today's stock and the changes after that day. The figure is never behind and no change can be missed.
+
+| | |
+| --- | --- |
+| the cost | measured on the order take before and after, recorded in its perf audit |
+| the lock order | the report rows are the transaction's **last** locks, as Lost stock's (lock-order.md) |
+| a units position | units on hand and in transit are drawn as a **units position** — the money-only position type of [a-position-is-its-own-stat-type](#a-position-is-its-own-stat-type) gains a units sibling (its own *Positions (units)* graph) — an implementation reading, not asked |
+
+⚠ Not built.
+
+✅ Built 2026-11-12 — `inventory_ledgers.StockTransaction` around all 13 stock writers: the day's change rows (`inventory_stock_daily_changes`, inventory 00042) as the transaction's last upsert, after the door rows; a ledger write outside one is refused; a past day read backwards from today's batches; `FIELD_STAT_TYPE_QTY_POSITION = 5` is the units position. The order take: 12 → 13 statements, committed median +0.5 ms at one line, +0.9 ms at twenty ([OrderTransactionCreate.md](../../../audits/services/inventory_service/performances/OrderTransactionCreate.md#after-the-ready-fold-2026-11-12)); concurrent writers safe ([lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#the-stock-reports-are-every-stock-transactions-last-locks-2026-11-12)). Ready far back and root's year read 0.3–0.6 s at a busy year — open ([MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md)).
+
+✅ Built 2026-11-12 — the units position on screen: `QTY_POSITION` reads as the `unitsPosition` kind, written as units and drawn in its own *Positions (units)* / *Posisi (unit)* graph; positions are never added over time on screen — the headline and every row are the service's edges.
+
+---
+
+## the-order-status-moves-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-19): *"A"*, as recommended — to the Storybook prototype (`pages/analytic/orderMoves.stories.tsx`; screenshots: the Order picker, by day, by shop, a warehouse's view by seller, phone, and today's picker as BEFORE) of the order status moves his acceptance checklist records ([inventory/order.md](../../acceptances/inventory/order.md) rows 146, 154, 175, 202, 238, 297, 244, 302; [lost-is-a-metric-and-completed-is-not](../order/order_statistic_metric_decision.md#lost-is-a-metric-and-completed-is-not) 🔄 2026-11-18). Asked: **A** one metric with a count per move — one tick shows the whole flow, the Order menu grows by one; **B** seven metrics, one per move — the Order menu grows to twelve.
+
+**The verdict.** ONE metric, **Order status moves** / *Perpindahan status pesanan* (`metrics/orders/moves`), under Order after the five, with seven counts and no money field: Confirmed · Back to pending · Picked · Handed over · Shipped · Problem · Completed — drawn as the prototype shows.
+
+*(Not asked — the prototype's defaults, each from its decision:)*
+
+| | from |
+| --- | --- |
+| a move is named by the status the order moved **to** (a resolve is a Completed; picked → pending is a Back to pending) | [the-order-metric-ids-name-what-moved](../order/order_statistic_metric_decision.md#the-order-metric-ids-name-what-moved) |
+| each move counts on its own day | [a-fact-counts-on-the-day-it-happened](../order/order_statistic_metric_decision.md#a-fact-counts-on-the-day-it-happened) |
+| groups and filters as the five; Created by = the order's creator | [the-four-group-by-team-shop-warehouse-user-and-time](../order/order_statistic_metric_decision.md#the-four-group-by-team-shop-warehouse-user-and-time), [a-metrics-user-is-the-orders-creator](../order/order_statistic_metric_decision.md#a-metrics-user-is-the-orders-creator) |
+| a warehouse reads the orders it ships, every count (none is money) | [a-warehouse-reads-the-orders-it-ships](../order/order_statistic_metric_decision.md#a-warehouse-reads-the-orders-it-ships), [a-warehouse-sees-no-seller-money](../order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money) |
+| ticked whole; counted from the fold onward, no backfill | [a-metric-is-added-whole-for-now](#a-metric-is-added-whole-for-now), [the-order-metrics-count-from-the-fold-onward](../order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward) |
+| the labels (en / id) | the prototype's wording, accepted with it |
+
+⚠ Not built — the prototype only (backlog #84).
+
+✅ Built 2026-11-19 — served live by selling_service (`metrics/orders/moves`, `OrderMovesMetric`): every `OrderStatusChanged` into processed, pending (from processed or picked — the placement is Order Created's), picked, shipping, shipped, problem or completed (a resolve too) folds +1 into its own `moves_*` row of `order_daily_reports` (migration 00052) on the move's Jakarta day, under the order's seller, its shop at the move, its shipping warehouse and its creator, no money; the reads, the day re-fold and a shop fix's −1 / +1 cover it with the five's machinery; no backfill. The Analytic picker reads the served descriptor; `orderMoves.stories.tsx` pins the live metric. Pinned by `order_analytic_moves_test.go` (each move named by where it went and on its own day, Created by = the creator, the seller / shipping warehouse / root read every count and another team nothing — on the Go response —, the headline the sum of its rows, the re-fold and the shop fix) and `TestRace_OrderMovesFold_TwoMovesOfOneOrderAndTwoOrdersOnOneDay`.
+
+🔄 *(2026-11-20)* The owner's later word adds a figure: his acceptance checklist ([analytic/order_metric.md](../../acceptances/analytic/order_metric.md) given 14, 2026-11-19 16:19 — after this accept) has *disputes resolved shown*. **Disputes resolved** (problem → completed, on the resolve's Jakarta day) becomes its own count in Order status moves. *(Not asked — the build's default:)* *Completed* keeps counting resolves as accepted, so no figure already shown changes. Backlog #97.
+
+✅ Built 2026-11-20 — Disputes resolved (backlog #97): Order status moves' 8th count **Disputes resolved** / *Sengketa selesai* (`disputes_resolved_count`, sortable) — a move into completed whose previous status row on the order's timeline is problem folds +1 into `moves_disputes_resolved` of `order_daily_reports` (migration 00053) on the resolve's Jakarta day, under the same seller, shop at the move, shipping warehouse and creator as its Completed, which still counts it, so no figure already shown changes; the re-fold rebuilds it from the timeline and a shop fix carries it −1 / +1; no backfill. Pinned by `TestOrderMovesFold_AResolveCountsAsDisputesResolvedAndAsCompleted` (a resolve one of each on its day, a shipped → completed a Completed only, a note between problem and completed changing nothing), `TestOrderMovesData_EachReaderReadsItsOwn` (the shipping warehouse reads and ranks by it, another team nothing), `TestOrderMovesData_TheHeadlineIsTheSumOfItsRows`, `TestOrderDayRefold_RebuildsTheMovesAsTheFoldWould` (a lost resolve rebuilt both ways), `TestOrderMetricFold_AShopFixCarriesAResolve`, `TestRace_OrderMovesFold_ResolvesAndACompleteOnOneDay`, and the stories `DisputesResolvedBesideCompleted` / `DisputesResolvedInIndonesian` (`orderMoves.stories.tsx`).
+
+---
+
+## a-cancelled-restock-takes-its-ordered-back-on-its-day
+
+> Owner (Heri), in chat (2026-11-19): *"A"*, as recommended — to Q1 of the #85 composer prototype (`pages/analytic/restockPrototype.stories.tsx`, Restock widened before the accept per [the-inventory-metrics-prototype-is-accepted](#the-inventory-metrics-prototype-is-accepted) 🔄 2026-11-18): when a restock is cancelled, does *ordered* take it back on the cancel day? Example: 10 × Kaos ordered 7 Oct, cancelled 11 Oct. **A** yes — 11 Oct reads −10 / −Rp 460.000, *ordered* is what is still on order, as a transfer's cancel takes its *sent* back ([a-transfer-counts-each-side-on-its-own-day](#a-transfer-counts-each-side-on-its-own-day)) and an order cancel its warehouse fee ([a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day](#a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day)); **B** no — the create day keeps it and the cancel shows only in Finance.
+
+**The verdict.** A cancel takes the restock's **units and value ordered** back, as negatives, on the **cancel day** (Jakarta); the create day and every day before the cancel stay as they were. Restock's *ordered* therefore reads what is still on order.
+
+⚠ Not built — the prototype only (backlog #85).
+
+✅ Built 2026-11-19 (backlog #85) — `RestockRequestCancel` takes the restock's units and value ordered back, every line, on the cancel's Jakarta day, in the cancel's own transaction (`inventory_v1/restock_metric_fold.go`, the door report — migration `00056`); the create day keeps its figure (`TestRestockBeforeAccept_ACancelTakesItsOrderedBackOnItsDay`: R5 +10 / +Rp 460.000 on 7 Oct, −10 / −Rp 460.000 on 11 Oct).
+
+---
+
+## a-lost-box-that-turns-up-takes-its-lost-back-on-its-day
+
+> Owner (Heri), in chat (2026-11-19): *"A"*, as recommended — to Q2 of the #85 composer prototype: a lost box that turns up is signed for as arrived ([a-late-lost-box-is-signed-for-as-arrived](../inventory/restock_decision.md#a-late-lost-box-is-signed-for-as-arrived)) — does *lost* take it back on the day it arrives? Example: 5 × Kemeja lost 5 Oct, signed for 18 Oct, accepted 19 Oct. **A** yes — 18 Oct reads lost −5 / −Rp 615.000, *lost* is what is still lost, and the accept counts as usual on 19 Oct; **B** no — the lost day keeps it and the same units also count as accepted.
+
+**The verdict.** When a lost restock is signed for as arrived, its **units and value lost on the way** are taken back, as negatives, on the **arrival day** (Jakarta); the lost day stays as it was, and the accept counts as usual on its own day. Restock's *lost* therefore reads what is still lost.
+
+⚠ Not built — the prototype only (backlog #85).
+
+✅ Built 2026-11-19 (backlog #85) — `RestockRequestMarkLost` counts every line lost on the way on the lost day; `RestockRequestArrive` from lost takes it back on the sign's Jakarta day, an ordinary sign counts nothing, and the accept counts as usual on its own day (`TestRestockBeforeAccept_ALostBoxThatTurnsUpTakesItsLostBack`: R6 +5 / +Rp 615.000 on 5 Oct, −5 / −Rp 615.000 on 18 Oct, accepted 19 Oct).
+
+---
+
+## the-restock-before-the-accept-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-19): *"A"* to each question of the #85 composer prototype (`pages/analytic/restockPrototype.stories.tsx`; screenshots: the picker, by day table and graph, a warehouse change by warehouse, an edit by product, a warehouse's view by day, phone, and today's Restock as BEFORE), each *"as drawn"* — [a-cancelled-restock-takes-its-ordered-back-on-its-day](#a-cancelled-restock-takes-its-ordered-back-on-its-day), then [a-lost-box-that-turns-up-takes-its-lost-back-on-its-day](#a-lost-box-that-turns-up-takes-its-lost-back-on-its-day) — after being told the design would be recorded as accepted with the second answer.
+
+**The verdict.** *Restock* widens as drawn — before the accept, per [the-inventory-metrics-prototype-is-accepted](#the-inventory-metrics-prototype-is-accepted) 🔄 2026-11-18 and the owner's restock checklist ([inventory/restock.md](../../acceptances/inventory/restock.md)):
+
+| field (en / id) | its day |
+| --- | --- |
+| **Units ordered** / Unit dipesan, **Value ordered** / Nilai dipesan | the create day; an edit's difference (lines, warehouse, shipping cost — ongoing and arrived) on the edit day; a cancel takes it back on the cancel day |
+| **Units lost on the way** / Unit hilang di jalan, **Value lost on the way** / Nilai hilang di jalan | the lost day; taken back on the day a lost box is signed for as arrived |
+| the accepted four (units / value accepted, broken, missing) | unchanged — the accept day |
+| **Courier COD** / Ongkir COD | the accept day, Terima's final figure |
+
+*(Not asked — the prototype's defaults, each from its decision, README `accept85`:)* a warehouse change moves the units out of the old warehouse and into the new one on the edit day (checklist row 59); the value ordered is the restock's total (goods + the shipping its team paid), never the courier's COD; by product / supplier the shipping is spread over the units as the landed price spreads it; no count of restocks; groups and filters unchanged; a warehouse reads the units and the COD it paid, never a value; the labels are the prototype's wording, accepted with it.
+
+⚠ Not built — the prototype only (backlog #85).
+
+✅ Built 2026-11-19 (backlog #85) — LIVE: `InventoryRestockMetric` serves Units / Value ordered, Units / Value lost on the way, the accepted four and Courier COD (`cod_amount`), each on its day as the table above, folded by the restock's create, edit, cancel, lost, sign and accept in their own transactions into the door report the accept already writes (`inventory_door_daily_reports`, migration `00056` — [inventory rpc.md](../../services/inventory_service/rpc.md#restock-before-the-accept--ordered-lost-on-the-way-and-the-couriers-cod-built-2026-11-19-backlog-85)): an edit's difference per key (a warehouse change −/+ under the two warehouses on the edit day), the shipping and the COD spread over the units ordered, a warehouse caller's data carrying no value (the COD it reads); counted from the build, no history replayed (as `00042`'s door rows). The screen reads the served descriptor and the prototype gate is gone; its stories are the live metric's (`pages/analytic/restock.stories.tsx`, 15). Pinned by `restock_metric_before_accept_test.go` (R1–R7 through the real writes, every October day as accepted) and `restock_metric_race_test.go`.
+
+---
+
+## a-warehouse-reads-the-newest-counts-as-accepted
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — to: *"On the 19th you approved these pictures (`accepts/accept84/06_warehouse_view_by_seller.png`, `accepts/accept85/08_warehouse_view_by_day.png`), where a warehouse sees every count of the orders it ships, plus restock units and the COD it paid, never values. That afternoon, hfrada's checklist rows for the same counts named only the selling team. **A** keep it as approved, and add the warehouse to those checklist rows — the warehouse already sees every one of these statuses on its own order list; **B** narrow it — a warehouse sees only Confirmed, Back to pending, Picked and Handed over in Order status moves, and in Restock no longer sees Units ordered, Lost on the way or Courier COD."*
+
+**The verdict.** What a warehouse reads stays as accepted ([the-order-status-moves-prototype-is-accepted](#the-order-status-moves-prototype-is-accepted), [the-restock-before-the-accept-prototype-is-accepted](#the-restock-before-the-accept-prototype-is-accepted)): in *Order status moves* every count of the orders it ships (now also *Disputes resolved*); in *Restock* the units and the courier COD it paid, never a value. His acceptance rows gain the role on his word: [analytic/order_metric.md](../../acceptances/analytic/order_metric.md) givens 11–14 and [analytic/inventory_metric.md](../../acceptances/analytic/inventory_metric.md) givens 9–12 now read `selling:all` · `warehouse:all` (their statuses unchanged).
+
+✅ Built — nothing to change: the live code already serves this (#84, #85, #97).
+
+---
+
+## the-expense-metric-shows-each-type-not-the-three-summaries
+
+> Owner (Heri), in chat (2026-11-20): *"B"*, as recommended (pictures `D:/hermes/profiles/revamp_dev/accepts/q107/` — 01 as built, 02 the mock of B) — to: *"Analytic's Biaya now shows 26 figures. Three of the older ones repeat the new types: Uang masuk, Prive and Setoran modal. In Indonesian, Setoran modal appears twice. The table scrolls sideways inside its box; the page itself still fits. **B** hide those 3 older figures — the type figures and the total already cover them, and the duplicate name goes away; 23 figures; **A** keep all 26 as built; **C** add a picker so you choose which figures to show — a new pattern, its own design."*
+
+**The verdict.** Analytic's *Expenses* metric shows the four groups, the 18 types and the total (23 figures); the three #99 summaries — `money_in`, `capital_out`, `capital_in` — are not offered on the screen (the catalogue leaves them out; the proto keeps them, so nothing on the wire changes). The 18 types and the total ([the-expense-prototype-is-accepted](#the-expense-prototype-is-accepted) 🔄 2026-11-20) say the same money once.
+
+⚠ Not built (backlog #107).
+
+✅ Built 2026-11-20 (backlog #107) — the catalogue leaves the three #99 summaries out of *Expenses* (`EXPENSE_SUMMARIES_NOT_SHOWN` in `frontend/src/features/analytic/catalogue.ts`): the screen offers the four groups, the total and the 18 types — 23 headline cards, 23 columns, 23 sorts — and a link sorted by `money_in`, `capital_out` or `capital_in` opens on the default sort. The proto, expense_service and its answer are unchanged (`EXPENSES_AS_SERVED` keeps every field; the Storybook stub answers with it, as the server does); Finance's Account changes keeps its own `money_in`. At 1440 beside the open sidebar the page fits (1141 px) and the table scrolls in its own box (2154 px en, 2014 px id). Pinned by the stories *Not the three summaries · English* / *· Indonesian* (`pages/analytic/expense.stories.tsx` — the answer carries the three, none shows; *Setoran modal* heads one column in Indonesian) and *A link sorted by a summary opens on the default sort*, each red when one summary is put back.
+
+---
+
+## analytic-opens-on-the-teams-default-report
+
+> Owner, in revamp_dev's desktop chat (2026-11-30): *"in page analytic in selling and warehouse, add default selected metric, and if we custom it, saved in localstorage so the view stay if it refreshed"* — then (2026-12-01) **"A"**, as recommended, to *"what should Analytic show by default, before anything is saved?"* (the period stays the last 30 days): **A** a selling team grouped by *Shop* with *Orders created*, most orders first, a warehouse *Daily* with *Orders created* (the orders it ships), newest day first; B both *Daily* with *Orders created*; C selling by *Shop* with *Orders created* + *Settlement*, a warehouse *Daily* with *Orders created* + *Ready stock*.
+> It also settles the backlog's waiting row *"A warehouse team's first open of Analytic reads the group Shop"* (the tester's
+> note `e2e_report/tester/20261201-024000-note-filter-accounts-given-10-closed.md`) — with *Daily*, not that row's options
+> (A *Gudang*, B *Tim penjual*, C leave it).
+
+**The verdict.** A bare `/analytic` — the menu's entry, no report in the link, nothing remembered
+([the-last-report-is-remembered-on-the-device](#the-last-report-is-remembered-on-the-device)) — opens on the team's
+default report instead of the empty *Add a metric to start* hint. Orders created is the one metric both team types read;
+a warehouse reads its counts only ([a-warehouse-sees-no-seller-money](../order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)).
+
+```mermaid
+flowchart LR
+  m["menu - /analytic, no report in the link"] --> r{"a report remembered?"}
+  r -->|"yes"| v["the remembered report"]
+  r -->|"no"| t{"team type"}
+  t -->|"selling"| s["group Shop - Orders created - most orders first - 30 days"]
+  t -->|"warehouse"| w["group Daily - Orders created - newest day first - 30 days"]
+  t -->|"root, admin"| e["no metric - the add-a-metric hint, as today"]
+```
+
+**The spec.**
+
+| | |
+| --- | --- |
+| selling | `?g=shop&m=metrics/orders/created&r=30d` — sorted by `created_count`, largest first (the default sort of an id group) |
+| warehouse | `?g=daily&m=metrics/orders/created&r=30d` — newest day first (the default sort of a time group) |
+| root, admin | no default — the empty report and its hint, as before |
+| the link | rewritten in place to the report it opened on, so *Open in new tab* and a sent link carry it ([the-report-lives-in-the-url](#the-report-lives-in-the-url)) |
+| a link carrying a report | opens exactly that report — the default never overrides one |
+| what is given up | the empty first open; a person who wants another first view changes it once and it is remembered |
+
+**What it amends.** [the-report-lives-in-the-url](#the-report-lives-in-the-url) — a bare link is no longer the empty
+report. `docs/acceptances/analytic/report.md` given 1's then *"hint to add a metric shown"* now contradicts it for a
+selling team — reported to the owner, the row left alone (an acceptance row is written only with him).
+
+**What it does NOT settle.** A default for root or the admin team; any default filter.
+
+⛔ Not built — backlog #187.
+
+🔄 *(2026-12-01, owner, later the same morning)* **A warehouse's default is grouped by *Penjual*, not *Daily*.** In revamp_dev's chat "Root user managing other teams' orders", asked the backlog's earlier waiting row *"what should a warehouse team's first open of Analytic be?"* (A *Gudang* — recommended; **B *Tim penjual***, the selling teams it ships for; C leave it), the owner answered *"B"*. This is his later word, so the spec's *warehouse* row becomes `?g=team&m=metrics/orders/created&r=30d`: *Orders created* grouped by the seller (`GROUP_TYPE_TEAM`, which `metrics/orders/created` supports), sorted by an id group's default sort for a warehouse reader (`defaultSort(…, readerIsWarehouse)`). The mermaid's warehouse branch reads the same. Selling, root and admin are unchanged. ⛔ Not built: #187 is building the Daily version, so fold this into #187 before its snapshot, or build it right after (backlog #188).
+
+🔄 *(2026-12-01, owner, in revamp_dev's desktop chat "Discuss root statistic")* **The root team opens on *Daily* with *Orders created*, every team together.** He asked *"can we have all first without team grouped?"* (against a proposed *Tim penjual* grouping), then answered **"A"**, as recommended, to *"what should root's first view show?"* (the period stays the last 30 days): **A** *Daily* with *Orders created*, newest day first; B *Daily* with *Orders created* + *Settlement*; C *Monthly* with *Orders created*. So the spec's *root, admin* row splits: the **root team** (`TEAM_TYPE_ROOT` — Root and the System Administrator alike) opens on `?g=daily&m=metrics/orders/created&r=30d`, newest day first — one row per day with every team's orders added together (the root team reads every team's figures), the headline the total of all teams, its money columns shown (root keeps every figure); one selling team or warehouse is a *Tim penjual* / *Gudang* filter away. *Reset to default* on the root team goes back to this report, not the empty one ([the-last-report-is-remembered-on-the-device](#the-last-report-is-remembered-on-the-device)'s *root, admin* row). ⚠ *My reading, not asked:* the **admin team** (`TEAM_TYPE_ADMIN`) keeps no default — its own Analytic reads its own team only (only the root team crosses teams), so an every-team default would show it nothing. The mermaid's *root, admin* branch reads the same. ⛔ Not built — backlog #189: folded into #187 if it is not yet snapshotted, else right after #187 / #188 (same file).
+
+✅ **Built 2026-12-01 — #188 and #189 together** (on top of #187's snapshot, which went out with the Daily warehouse default): `features/analytic/remembered.ts` `DEFAULT_GROUP` — selling `shop`, warehouse `team`, root team `daily`, each with *Orders created* over 30 days; the admin team (and an unknown team) none, so it keeps the empty report. The sort is the page's default for the group (`defaultSort`): an id group by `created_count`, largest first — a warehouse is never given the money fields —, a time group newest day first. *Reset to default* on the root team goes back to its Daily report. Tests: unit `remembered.test.ts` (18); stories `Pages/Analytic/Remembered` `AWarehouseOpensOnOrdersBySeller`, `TheRootTeamOpensOnEveryTeamsOrdersByDay`, `TheRootTeamsDefaultNamesNoTeam` (every figure asked as the root team, no seller or warehouse filter), `TheRootTeamsResetGoesBackToItsDefault`, `TheAdminTeamStillOpensEmpty` — the first four and `AnotherTeamsReportIsNotOpened` red with the old defaults.
+
+---
+
+## the-last-report-is-remembered-on-the-device
+
+> The owner's request above ([analytic-opens-on-the-teams-default-report](#analytic-opens-on-the-teams-default-report)): *"if we custom it, saved in localstorage so the view stay if it refreshed"*. The spec below was proposed with that question (*"tell me if any point is wrong"*) and accepted with the same **"A"**, unchanged. It follows [the-label-settings-are-remembered](../../technical/frontend/restock_decision.md#the-label-settings-are-remembered).
+
+**The verdict.** The report a person builds on Analytic is saved on the device, by itself, on every change, and opened
+again from the menu — per person and per team. A refresh already kept it (the link carries it); now a new visit does too.
+
+```mermaid
+flowchart LR
+  c["a change - metric, group, filter, sort, view"] --> l["the link"]
+  c --> d{"equal to the team default?"}
+  d -->|"no"| s["stored - analytic.report.v1 user team"]
+  d -->|"yes"| f["nothing stored - the stored one forgotten"]
+  o["menu - bare /analytic"] --> s
+  x["Reset to default"] --> f
+```
+
+**The spec.**
+
+| | |
+| --- | --- |
+| where | this device's local storage, one entry per person per team — `analytic.report.v1:<user id>:<team id>`; a team's filters name its own shops and accounts |
+| when | on every change the person makes — there is no Save |
+| what | the group, the metrics, the period, the filters, the sort, table or graph, rows per page — never the page, which starts at 1 |
+| only a custom view | a report equal to the team's default stores nothing and forgets a stored one, so a later change of the default reaches whoever never changed it |
+| a link wins | a link carrying a report (a refresh, a sent link, *Open in new tab*) opens exactly that report; only a bare `/analytic` opens the remembered one |
+| reset | a button puts the team's default back and forgets the stored view |
+| root, admin | remembered too; with no default, reset goes back to the empty report |
+| safe | storage missing or refusing leaves the page on the default; a stored report is read as forgivingly as a link — a metric gone is dropped |
+
+*(Not asked — the build's defaults: opening a link is not a change, so it never overwrites the remembered report; the
+button reads* Reset to default */* Kembalikan default *and shows while the report is not the team's default.)*
+
+**What it amends.** [the-report-lives-in-the-url](#the-report-lives-in-the-url) — the link stays the report's state;
+the device only says which report a bare link opens.
+
+**What it does NOT settle.** Saving a report under a name; carrying it to another device or account.
+
+⛔ Not built — backlog #187.
+
+---
+
+## a-root-teams-expense-counts-in-the-totals-not-the-team-rows
+
+> Owner, in revamp_dev's desktop chat "Discuss root statistic" (2026-12-01): **"A"**, as recommended, to the backlog's waiting row *"where should head office's own expenses show up in Analytic › Expenses?"* (#176) — **A** keep it so: the totals carry it, the by-Seller and by-Warehouse tables stay the teams', headline = rows still holds; B under *Seller* as the root team's own row (a fold change + refold; a non-seller under Seller); C a key-0 *Kantor pusat* row (needs telling it apart from a warehouse's expenses, also seller 0).
+
+**The verdict.** An expense the root team records for itself ([the-root-team-manages-its-own-and-every-teams-money](../financial_account/context_decision.md#the-root-team-manages-its-own-and-every-teams-money)) is stored with seller 0 and warehouse 0 and stays so. It counts wherever a read is not split by team; the team breakdowns are the teams' alone.
+
+| read | a root-team expense |
+| --- | --- |
+| ungrouped headline, Daily / Weekly / Monthly / Yearly, by person (*Dibuat oleh*) | counted |
+| by Seller, by Warehouse | no row — and the headline beside them counts only that group's rows ([the-headline-is-the-sum-of-its-rows](#the-headline-is-the-sum-of-its-rows), `rows_group`), so it is left out there too |
+| what is given up | head office's costs have no row of their own in a team breakdown; read them from the Daily or by-person table, or the root team's *Biaya* list |
+
+No build — this is what #176 shipped. ⚠ No test names a root-team expense yet: the headline tests (`metric_data_test.go`, by Seller / by Warehouse / ungrouped / by month) use a seller's and a warehouse's expense; the same seller-0 / warehouse-0 path carries the root team's.
+
+---
+
+## the-analytic-report-downloads-as-excel
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-11): *"Can we add feature Download Csv"* on the Analytic page — shown the rule every report export follows ([a-report-export-is-the-whole-view-as-a-file](../../technical/frontend/context_decision.md#a-report-export-is-the-whole-view-as-a-file)) and the Indonesian-Excel separator catch, he asked *"can we export as excel ?"*; told that the other reports' Excel is written by their one service, while an Analytic report joins up to five services' metrics in the browser, and asked *"Where to make the Excel: **A** (recommended): in the browser, from the reads the page already makes — it fetches every row, not just the page on screen, and writes one sheet with the screen's columns and headings, money and quantities as real numbers; it works for any mix of metrics without touching the five services; it adds one small Excel-writing library to the frontend, loaded only when you press the button. **B**: on the servers, like the other reports — each of the five services gets an export for its metrics, plus a step that joins them into one file; about five times the work, and every new metric needs its own export. **C**: CSV after all."*, he answered: **"but creating file is not came from backend, its generating from frontend, and frontend iterate over page until all data exported"** — A, as recommended, in his own words.
+
+**The verdict.** The Analytic report downloads as an **Excel file made in the browser**: the frontend reads the report **page after page until every row is in**, then writes the file. No server export, no new RPC; one small Excel-writing library joins the frontend (his pick approves it), loaded only when the button is pressed.
+
+| point | rule |
+| --- | --- |
+| the file | owner: Excel (.xlsx), generated in the frontend |
+| how it is filled | owner: the frontend iterates over the report's pages until all of it is read — the same reads the table makes |
+| what it holds | the whole view ([a-report-export-is-the-whole-view-as-a-file](../../technical/frontend/context_decision.md#a-report-export-is-the-whole-view-as-a-file)): every metric picked, every row the period, group and filters hold — a time group every period of the window, as the table draws it — in the screen's sort, with the screen's columns and headings in the app's language |
+| the figures | as that rule says: exact (the screen rounds, the file does not); ⚠ my spec: money and quantities written as numbers, so Excel can sum them; a warehouse team's hidden fields stay out, as on screen |
+| the button | ⚠ my spec: **Ekspor** in the header, like the other reports ([export-is-a-header-action](../../technical/frontend/warehouse_order_list_decision.md#export-is-a-header-action)); while it reads, the rows read so far and a cancel; a failed read stops with the usual error and no file |
+| the sheet | ⚠ my spec: one sheet; the file named for the report and its period (the build's exact name) |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #377** (card t_36c34e7a).
+
+✅ **Built 2026-12-11 — #377** (card t_36c34e7a; *built, e2e pending* — the tester tests it next). Analytic's header has **Ekspor** — a labelled button on a desktop, its icon on a phone (`HeaderActions`). Pressed, the frontend reads the report as composed — group, metrics, filters, the screen's sort — with the table's own reads (`loadReport`, 200 rows a page, the most a MetricSearch page takes), the headline once with the first page, until a page says none follows (`features/analytic/export.ts` `readWholeReport`); it names each page's rows with the table's own lookups (`pages/analytic/format.ts` `fetchKeyNames`, through the by-ids reads' options objects, so they share the screen's cache), then writes ONE .xlsx in the browser (`lib/xlsxFile.ts`) and downloads it (`pages/analytic/useReportExport.ts`, `exportSheet.ts`). Under the title while it runs: *Membaca laporan — N baris sejauh ini*, then *Menyusun file — N baris*, and **Batal** (`components/ExportProgress.tsx`). The build's defaults, beside the ⚠ rows above (*Not asked — the build's defaults*):
+
+| point | built |
+| --- | --- |
+| the library | **excel-builder-vanilla** 5.4.0 (MIT, maintained; one dependency, fflate) — its own chunk (`vite.config.ts` `manualChunks` → `xlsx`), loaded on the press (a dynamic import, out of every page's first paint); ~51 KB minified / ~17 KB gzipped. Measured against write-excel-file 4.1.12: 76 KB / 21 KB, and ~35 node-only packages installed beside it |
+| the sheet | one sheet, *Analitik* / *Analytic*; the header row is the table's headings in the app's language; the first column names each row as the table does (a shop's name, *1 Okt 2026*, *Minggu …*), headed by the group or *Periode*; every figure the number itself, exact; a ratio the exact ratio under a `0.00%` display; a figure the screen reads "—" an empty cell, never 0 |
+| no total row | the screen's table has none (the headline is its cards above), and the server-made exports add a Total only where the screen's table ends with one |
+| the file's name | `<report>-<group>-<from>-<to>.xlsx` in the app's language — `analitik-toko-2026-11-12-2026-12-11.xlsx` |
+| a warehouse | the columns its headline came back with (`answeredFields`) — no seller money in its file, as on its screen |
+| Batal, or leaving the page | stops it at once: no file, no toast; an answer still on its way is dropped |
+| a failed read, or a failed name lookup | the app's error toast (*Ekspor tidak dapat diselesaikan* + the error), no file — a file of `#<id>` rows is not the report |
+| a team the admin monitors | keeps Ekspor — it only reads ([monitoring-keeps-what-only-reads](../../technical/frontend/context_decision.md#monitoring-keeps-what-only-reads)) |
+| off | while no metric is picked, or the range is refused (over a year) |
+| a row that moves across a page's edge while it reads | written once, where it was first read |
+
+Pinned by unit tests (`features/analytic/export.test.ts`, `pages/analytic/exportSheet.test.ts`, `pages/analytic/format.test.ts`, `lib/xlsxFile.test.ts` — the file opened back from its zip) and *Pages/Every Team/Analytic/Export* (450 shops over three pages, every row in the file; progress and Batal; a failed read; a warehouse; a phone).
+
+🔄 *(2026-12-12)* **The file's headings become two rows** with the screen's — each metric's name merged over its fields: [the-analytic-table-heads-each-metric-over-its-fields](#the-analytic-table-heads-each-metric-over-its-fields) (backlog #417).
+
+---
+
+## the-analytic-table-heads-each-metric-over-its-fields
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-12): *"we need refine easy view table in metric context, each metric bring the field, so in table we have table header first metric name and the field"*, with his example:
+>
+> ```
+> | 	restock 		| 	ready stock		|
+> | ongoing | accepted | broken 	| unit on hand | stock value 	|
+> ```
+>
+> His own instruction — no options asked.
+
+**The verdict.** The Analytic table's heading is **two rows**: the first names each **metric** once, across its fields; the second names each **field** under it.
+
+| point | rule |
+| --- | --- |
+| the two rows | owner: the metric's name on top, spanning its fields; the fields under it |
+| the group column | ⚠ my spec: *Periode* / *Toko* / … spans both rows |
+| a field's heading | ⚠ my spec: under its metric it drops the words the metric already says — *Orders created*: *Count · Total · MP total*, not *Orders created · Created total · Created MP total*; a field with nothing to drop keeps today's words |
+| two lines at most | each heading, on either row, as [one-context-per-column-and-never-three-lines](../../technical/frontend/context_decision.md#one-context-per-column-and-never-three-lines) |
+| sorting | ⚠ my spec: unchanged — on the field headings |
+| between metrics | ⚠ my spec: a thin rule between one metric's columns and the next |
+| a phone | ⚠ my spec: each row's block groups its figures under the metric's name, a small muted subheading, with the short field names |
+| the Excel | ⚠ my spec: the same two heading rows — the metric's name merged across its fields, the group heading merged down both — since the file carries the screen's headings ([the-analytic-report-downloads-as-excel](#the-analytic-report-downloads-as-excel)) |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #417** (card t_0cfed379).
+
+✅ **Built 2026-12-12 — #417** (card t_0cfed379; *built, e2e pending* — the tester tests it next). The Analytic table's heading is **two rows** (`pages/analytic/components/ReportTable.tsx`, read from one builder, `pages/analytic/format.ts` `metricHeadings`): each metric's name once, spanning its fields (`colSpan`; test id `analytic-head-metric-<metric slug>`), its fields under it in short words; the group's column (*Periode*, *Toko*, …) spans both rows; the sort stays on the field headings, with the same sort ids and test ids (`analytic-sort-<field>`). The Excel file carries the same two heading rows (`exportSheet.ts` → `lib/xlsxFile.ts` heading groups). The build's defaults, beside the ⚠ rows above (*Not asked — the build's defaults*):
+
+| point | built |
+| --- | --- |
+| the short words | `analytic.fieldShort.<metric>.<field>` (en + id), only for fields whose words the metric's name already says: the five order metrics *Count · Total · MP total* / *Jumlah · Total · Total MP*; Lost stock *Units · Amount* / *Unit · Nilai*; Warehouse fee *Transactions · Amount* / *Transaksi · Jumlah*; Expenses' total *Total*; Account changes' net *Net* / *Bersih*. A field whose every word the metric says reads *Amount* / *Jumlah* (Ads expense's one field, *Ads spend* / *Biaya iklan*). Every other field keeps today's words — Restock, Transfer, Returned stock, Order status moves, Settlement, Settlement by type, Change types, Expenses' kinds, and its types in Biaya's own words |
+| Ready stock | keeps *Units on hand · Stock value* under *Ready stock*, as the owner's own example draws them |
+| the metric's name | at its columns' start, beside the rule, bold like every heading, at most two lines (the same `inTwoLines` as the fields); held in view while a wide metric's columns scroll past (sticky inside its heading) — centred, Expenses' name sat off-screen over its 33 figures at 1440 and the first heading row read empty |
+| the thin rule | a 1 px line (the `border` colour) opening each metric's columns — its name, its first field, its first figure on every row; the first metric's too, so the row names stand apart from the figures |
+| a phone | each row's block: the metric's name as a small muted subheading (`xs`, semibold, `fg.muted`; test id `analytic-sub-metric-<metric slug>` inside the row's block — not `analytic-row-…`, which names the rows), its figures under it in the short words |
+| the Excel | two header rows: each metric's name on the first, merged across its fields, at their start as on screen (a one-field metric's needs no merge); the fields on the second; the group's heading merged down both; a name wider than its columns widens them evenly |
+| the headline cards, the graphs, the phone's sort list | keep the full labels — no metric's name stands above them there |
+| the width | unchanged: Account changes by account (the account and 13 figures) at 1440 beside the open sidebar measured 1380 px in a 1141 px box with one heading row and with two — it scrolls inside its own box, as before, and the page does not |
+
+Pinned by unit tests (`pages/analytic/metricHeadings.test.ts` — spans, the order picked, a one-field metric, a warehouse's fields, the fallback, both languages, every short key a real field; `exportSheet.test.ts`; `lib/xlsxFile.test.ts` — the file opened back from its zip: the two rows, the merges, the widths) and stories (*Pages/Every Team/Analytic/Two-row headings* — several metrics in both languages, a one-field metric by day, fourteen columns at 1440 beside the sidebar, a wide metric's name in view while its columns scroll, the phone in both languages; *Headings* now measures both rows at most two lines).

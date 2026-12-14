@@ -5,6 +5,7 @@ import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/p
 import { settlementImports, shops, teams } from "../../../.storybook/fixtures";
 import { settlementImportScenario } from "../../../.storybook/settlementImportScenario";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { SettlementImportsPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — docs/business/settlement/settlement_importer_decision.md.
@@ -31,7 +32,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Settlement/Imports",
+  title: "Pages/Selling/Settlement/Imports",
   component: SettlementImportsPage,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asTeam(TEAM.id),
@@ -102,6 +103,19 @@ export const EveryUploadIsARow: Story = {
   },
 };
 
+// WHEN IT WAS UPLOADED IS WIB (a-table-date-is-short-and-every-time-is-wib, backlog #169) — 09:10 WIB on 28 Sep, written
+// as the seconds, read through the app's WIB formatter on any machine. Before, the row printed the browser's own
+// `toLocaleString()`: 02:10 on a laptop on UTC, 10:10 in Makassar.
+export const TheUploadTimeIsWib: Story = {
+  name: "Upload time is WIB",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(done!.createdAt?.seconds).toBe(1_790_561_400n); // 2026-09-28T09:10:00+07:00
+    await expect(canvas.getByTestId(`import-row-${done!.id}`)).toHaveTextContent(formatUnixDateTime(1_790_561_400n));
+  },
+};
+
 // an-import-finishes-whether-anyone-watches: a server stopped mid-file leaves the row interrupted — and the
 // row says how to finish it.
 export const AnInterruptedFileSaysHowToFinishIt: Story = {
@@ -141,7 +155,7 @@ export const OnlyShopeeAndTikTokCanImport: Story = {
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 
-    await expect(await d.findByTestId("import-unsupported")).toBeVisible();
+    await waitFor(() => expect(d.getByTestId("import-unsupported")).toBeVisible(), { timeout: 5000 });
     await expect(d.getByTestId("start-import")).toBeDisabled();
   },
 };
@@ -260,7 +274,7 @@ export const FiltersLiveInTheUrl: Story = {
     const location = canvas.getByTestId("location-search");
 
     await expect(status).toHaveValue("done");
-    // Re-queried each try: the search select remounts once its shops land (so a prefilled pick is not left blank).
+    // Re-queried each try: the search select reads its prefilled pick's name only once its shops land.
     await waitFor(
       () => expect(within(canvas.getByTestId("imports-shop-filter")).getByTestId("shop-select")).toHaveValue(SHOPEE.name),
       { timeout: 3000 },

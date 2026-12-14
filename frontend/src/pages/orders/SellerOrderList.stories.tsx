@@ -1,25 +1,23 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { orders, shops, teams, users } from "../../../.storybook/fixtures";
 import { asAdminTeam, orderExportScenario, orderStatScenario } from "../../../.storybook/sessionScenario";
 import { closeShopForStory } from "../../../.storybook/shopStub";
+import { teamClient, userClient } from "../../api/clients";
+import { toastSays } from "../../components/feedback/toastStory";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrdersPage } from "./index";
 
 // THE ORDER LIST AS THE SELLING TEAM SEES IT — Toko Melati, standing in front of the orders it took.
 //
-// One page component, two versions, because OrderList is read from BOTH ENDS (#151): `team_id` means
-// "the team you hold a role in", and the server matches it against the order's selling team OR its
-// warehouse. The warehouse's version of this same screen is in WarehouseOrderList.stories.tsx, and
-// the two files exist so the differences between them are pinned rather than described:
-//
-//   |                    | seller (Toko Melati)              | warehouse (Gudang Pusat)          |
-//   | ------------------ | --------------------------------- | --------------------------------- |
-//   | which rows         | the orders IT PLACED              | the orders SHIPPING FROM IT       |
-//   | the shop filter    | shown — a shop belongs to a team  | hidden — a warehouse holds none   |
-//   | the Drafts badge   | its half-typed orders             | 0 — a warehouse never types one   |
+// OrderList is read from BOTH ENDS (#151): `team_id` means "the team you hold a role in", and the server matches it
+// against the order's selling team OR its warehouse. A warehouse's orders are its own screen at `/warehouse-orders`
+// (Pages/Warehouse Order/List); a warehouse team that opens `/orders` is sent there (the-old-warehouse-list-is-retired,
+// the story `AWarehouseOnOrdersLandsOnItsList` below).
 //
 // The team is chosen by planting the current-team key before the providers mount (`asTeam`), which
 // is the same thing the team switcher does — the page itself has no prop for it, and should not.
@@ -32,6 +30,7 @@ const Routed = routedPage(
     marker("/orders/new", "at-order-create"),
     marker("/orders/:orderId", "at-order-detail"),
     marker("/order-drafts", "at-order-drafts"),
+    marker("/warehouse-orders", "at-warehouse-orders"),
   ],
   "/orders",
 );
@@ -57,7 +56,7 @@ async function filterControls(canvasElement: HTMLElement) {
 }
 
 const meta = {
-  title: "Pages/Order/SellerOrderListPage",
+  title: "Pages/Selling/Orders/List",
   component: OrdersPage,
   parameters: {
     // `useTeam()` throws outside a TeamProvider, and this page reads the current team on every path.
@@ -101,6 +100,90 @@ export const Mobile: Story = {
 // THE SCOPE IS THE TEAM, whichever warehouse the goods leave from. A selling team's list is every
 // order it took and nothing else — another team's orders are not "not shown yet", they are not this
 // team's business at all.
+/**
+ * A WAREHOUSE ON `/orders` LANDS ON ITS OWN LIST (the-old-warehouse-list-is-retired) — the old warehouse list is gone; an
+ * old bookmark or a pasted link opens `/warehouse-orders` instead of a screen nobody maintains.
+ */
+export const AWarehouseOnOrdersLandsOnItsList: Story = {
+  beforeEach: asTeam(teams[0]!.id),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findByTestId("at-warehouse-orders")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("orders-table")).toBeNull();
+  },
+};
+
+// THE TEAM KNOWN LATE (#351): until the memberships answer there is no team, so the page draws nothing and asks
+// nothing — never the seller's screen for a beat, whose Tim column's team names (TeamList over every type) went out
+// with no team (`rowShowsShop` reads false then): the speed audit's orders sent one TeamList too many on some loads.
+// The warehouse filter's own TeamList (warehouses only) is the screen's, and still goes out once the team is known.
+let membershipsHeld: HeldRpc | undefined;
+
+function holdMemberships() {
+  membershipsHeld = holdRpc(userClient, "teamAccessList");
+  const teamList = spyOn(teamClient, "teamList");
+
+  return () => {
+    membershipsHeld?.restore();
+    teamList.mockRestore();
+  };
+}
+
+/** The Tim column's names — the TeamList over every team type; the warehouse filter asks for warehouses only. */
+const timColumnReads = () =>
+  callsOf(teamClient.teamList).filter(
+    ([req]) => ((req as { filter?: { teamType?: TeamType } }).filter?.teamType ?? TeamType.UNSPECIFIED) === TeamType.UNSPECIFIED,
+  );
+
+/** While the memberships are held: they are asked, nothing else of the team's is, and neither screen draws. */
+async function nothingBeforeTheTeam(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+
+  await waitFor(() => expect(callsOf(userClient.teamAccessList)).toHaveLength(1), { timeout: 5000 });
+  await expect(callsOf(teamClient.teamList)).toHaveLength(0);
+  await expect(canvas.queryByTestId("orders-no-team")).toBeNull();
+  await expect(canvas.queryByTestId("orders-search")).toBeNull();
+  await expect(canvas.queryByTestId("at-warehouse-orders")).toBeNull();
+}
+
+export const TheTeamKnownLate: Story = {
+  name: "Team known late",
+  beforeEach: holdMemberships,
+  play: async ({ canvasElement }) => {
+    await nothingBeforeTheTeam(canvasElement);
+
+    membershipsHeld?.release();
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("orders-table")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("orders-no-team")).toBeNull();
+    // A selling team's rows name SHOPS: the team names are never asked.
+    await expect(timColumnReads()).toHaveLength(0);
+  },
+};
+
+/** …and a warehouse that opens the address waits for its team too, then lands on its own list — never the seller's
+ * screen, nor its team names, on the way. */
+export const AWarehouseKnownLateLandsOnItsList: Story = {
+  name: "Team known late — a warehouse",
+  beforeEach: () => {
+    asTeam(teams[0]!.id)();
+
+    return holdMemberships();
+  },
+  play: async ({ canvasElement }) => {
+    await nothingBeforeTheTeam(canvasElement);
+
+    membershipsHeld?.release();
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findByTestId("at-warehouse-orders", {}, { timeout: 5000 })).toBeInTheDocument();
+    await expect(canvas.queryByTestId("orders-table")).toBeNull();
+    await expect(callsOf(teamClient.teamList)).toHaveLength(0);
+  },
+};
+
 export const ShowsEveryOrderThisTeamPlacedAndNobodyElses: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -385,7 +468,7 @@ export const TheDateWindowHidesTheOldOrder: Story = {
 // THE WINDOW CAN MEAN SEVEN DATES, AND READS EACH (the-order-list-filters-by-seven-dates). Picked inside the panel
 // (a-date-type-is-picked-inside-the-range-panel), a status date keeps the panel open, is named on the trigger, kept in
 // the URL and given its date column — and narrows by the FIRST time each order entered that status: a pending order
-// cancelled before it was ever processed goes, a picked one that was processed last week stays, dated on the day it was processed.
+// cancelled before it was ever processed goes, a packed one that was processed last week stays, dated on the day it was processed.
 const AtOrdersWithUrl = routedPage(
   [{ path: "/orders", element: <><OrdersPage /><LocationProbe /></> }],
   "/orders",
@@ -397,7 +480,7 @@ export const AStatusDateNarrowsByItsFirstEntry: Story = {
     const canvas = within(canvasElement);
     const old = OWN.find((o) => o.id === 108n)!; // shipping, placed 120 days back
     const neverProcessed = OWN.find((o) => o.id === 107n)!; // cancelled from pending 7 days back — never processed
-    const pickedSince = OWN.find((o) => o.id === 105n)!; // picked, placed 5 days back — so processed then too
+    const packedSince = OWN.find((o) => o.id === 105n)!; // packed, placed 5 days back — so processed then too
 
     await waitFor(() => expect(canvas.getByTestId(`order-row-${old.id}`)).toBeInTheDocument(), { timeout: 4000 });
 
@@ -420,11 +503,11 @@ export const AStatusDateNarrowsByItsFirstEntry: Story = {
     await waitFor(() => expect(controls.getByTestId("orders-date")).toHaveTextContent("Processed · Last 1 month"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("date=processed"));
 
-    // Never processed: gone. Processed 120 days back: still gone. Processed last week and picked since: here.
+    // Never processed: gone. Processed 120 days back: still gone. Processed last week and packed since: here.
     await waitFor(() => expect(canvas.queryByTestId(`order-row-${neverProcessed.id}`)).toBeNull(), { timeout: 4000 });
     await expect(canvas.queryByTestId(`order-row-${old.id}`)).toBeNull();
 
-    const row = await canvas.findByTestId(`order-row-${pickedSince.id}`);
+    const row = await canvas.findByTestId(`order-row-${packedSince.id}`);
     await waitFor(() => expect(canvas.getByRole("columnheader", { name: /processed on/i })).toBeInTheDocument());
     // Dated on the day it was processed, though it is no longer in that status.
     await expect(within(row).getByTestId("order-placed-stage")).toHaveTextContent(/\d/);
@@ -575,7 +658,7 @@ export const ExportSendsTheListAsAFile: Story = {
     await waitFor(() => expect(canvas.getByTestId(`order-row-${OWN[0]!.id}`)).toBeInTheDocument());
     await userEvent.click(canvas.getByTestId("orders-export"));
 
-    await expect(await screen.findByText("Export ready — the file is downloading")).toBeInTheDocument();
+    await toastSays("Export ready — the file is downloading");
 
     const asked = orderExportScenario.last!;
     await expect(asked.view).toBe(OrderExportView.SELLER);
@@ -664,5 +747,35 @@ export const MonitoringOffersNoWrite: Story = {
     await expect(canvas.queryByTestId("orders-import")).toBeNull();
     await expect(canvas.queryByTestId("orders-export")).toBeNull();
     await expect(canvas.queryByTestId("orders-actions")).toBeNull();
+  },
+};
+
+// THE PAGE'S PEOPLE ARE NAMED ONCE (#133, the-speed-audits-old-findings-are-fixed-smallest-first) — whoever typed each row
+// in and the "created by" filter's people come from ONE UserByIDs of both id sets; a read each was UserByIDs twice a load.
+export const ThePeopleAreNamedOnce: Story = {
+  name: "People named once",
+  beforeEach: () => {
+    const spy = spyOn(userClient, "userByIDs");
+
+    return () => spy.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const eko = users[4]!;
+    const ekos = OWN.find((o) => o.createdByUserId === eko.id)!;
+
+    const row = await canvas.findByTestId(`order-row-${ekos.id}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(within(row).getByTestId("order-placed-by")).toHaveTextContent(eko.name));
+
+    const controls = await filterControls(canvasElement);
+    await userEvent.click(within(controls.getByTestId("orders-creator-filter")).getByRole("combobox"));
+    await waitFor(() => expect(screen.getByTestId(`person-filter-option-${eko.id}`)).toBeVisible(), { timeout: 5000 });
+    await expect(screen.getByTestId(`person-filter-option-${eko.id}`)).toHaveTextContent(eko.name);
+
+    const calls = (userClient.userByIDs as unknown as { mock: { calls: [{ filter?: { ids?: bigint[] } }][] } }).mock.calls;
+    await expect(calls).toHaveLength(1);
+    // Both sets in the one read: everyone who typed this team's orders in, the rows' typists among them.
+    const typists = [...new Set(OWN.map((o) => o.createdByUserId).filter((id) => id > 0n))].map(String).sort();
+    await expect((calls[0]![0].filter?.ids ?? []).map(String).sort()).toEqual(typists);
   },
 };

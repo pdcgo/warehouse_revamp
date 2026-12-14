@@ -3,6 +3,7 @@ package document_v1
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -47,9 +48,18 @@ func (s *Service) ConfirmUpload(
 			errors.New("the file was not uploaded to storage"))
 	}
 
-	if size > s.cfg.MaxSizeBytes {
+	// The type's own cap (maxSizeFor), held on what LANDED — a browser may have PUT more than it declared.
+	maxSize := s.maxSizeFor(doc.ResourceType)
+	if size > maxSize {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			errors.New("the uploaded file exceeds the size limit"))
+			fmt.Errorf("the uploaded file exceeds the %d-byte limit of its type (%s)", maxSize, doc.ResourceType))
+	}
+
+	// The type's own content types (requireContentType), held on what LANDED too — sniffed from its first bytes, since
+	// a browser may PUT other bytes than the type it declared. Only an app icon has any.
+	err = s.requireLandedContentType(doc)
+	if err != nil {
+		return nil, err
 	}
 
 	assetKey := objectKey(docstore.AssetPrefix, doc.TeamID, doc.ID, doc.Filename)

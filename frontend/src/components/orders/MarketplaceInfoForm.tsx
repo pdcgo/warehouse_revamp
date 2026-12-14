@@ -117,7 +117,8 @@ export function MarketplaceInfoForm({
           <Field.HelperText>{t("orders.marketplaceHelp")}</Field.HelperText>
         </Field.Root>
 
-        <Field.Root required={required} disabled={disabled}>
+        {/* `data-jump`: where the order form's ready line takes you when it names the shop (#384). */}
+        <Field.Root required={required} disabled={disabled} data-jump="shop">
           <Field.Label>{t("orders.shop")}</Field.Label>
           <ShopSelect
             teamId={teamId}

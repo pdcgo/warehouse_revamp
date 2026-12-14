@@ -163,9 +163,13 @@ func readDevSeeds() (devSeeds, error) {
 
 // setupDatabase is every data step of `dev setup`: the schema first, then the rows that need it.
 //
-// Each step is the SAME function its own command runs — `migrate up-all`, `supplier move`, `supplier backfill-figures`,
-// `product recompose-codes`, `seed dev`, `seed categories`, `region load-seed` — so setup cannot drift from doing them
-// one at a time.
+// Each step is the SAME function its own command runs — `migrate up-all`, `supplier backfill-figures`,
+// `supplier backfill-links`, `supplier backfill-warehouses`, `product recompose-codes`, `expense import-capital`, `seed dev`,
+// `seed categories`,
+// `region load-seed` — so setup cannot drift from doing them one at a time.
+//
+// The `supplier move` step is retired with the command (existing-suppliers-move-with-their-ids): inventory_service's
+// 00046 drops the legacy supplier tables it read, and refuses on a database whose rows were never moved.
 func setupDatabase(ctx context.Context, db *sql.DB, target, password string, seeds devSeeds) error {
 	fmt.Println("→ migrate up-all")
 
@@ -174,20 +178,31 @@ func setupDatabase(ctx context.Context, db *sql.DB, target, password string, see
 		return err
 	}
 
-	// Right after the schema: inventory_service's 00023 moved its suppliers aside, and until they are copied
-	// into supplier_service the screens show none (existing-suppliers-move-with-their-ids). Safe to re-run.
-	fmt.Println("→ supplier move")
+	// The supplier figures of every restock accepted before RestockAccepted existed (past-accepts-are-backfilled-once).
+	// Once only — a second setup says so.
+	fmt.Println("→ supplier backfill-figures")
 
-	err = moveSuppliersOn(ctx, db, target)
+	err = backfillFiguresOn(ctx, db, target)
 	if err != nil {
 		return err
 	}
 
-	// The supplier figures of every restock accepted before RestockAccepted existed (past-accepts-are-backfilled-once).
-	// After the move, so a restock naming a moved supplier finds it. Once only — a second setup says so.
-	fmt.Println("→ supplier backfill-figures")
+	// Every accepted line's product linked to its supplier and store (restock-accepted-links-the-product-to-its-channel)
+	// — the accepts before the link table, and the figures a restock mixing suppliers never got. After the figures
+	// backfill; repeatable, so a second setup writes nothing.
+	fmt.Println("→ supplier backfill-links")
 
-	err = backfillFiguresOn(ctx, db, target)
+	err = backfillLinksOn(ctx, db, target)
+	if err != nil {
+		return err
+	}
+
+	// Both supplier daily reports keyed by the warehouse each figure came from (the-supplier-reports-carry-the-warehouse):
+	// the rows supplier_service's 00006 filed under no warehouse, re-folded from history. After the links (whose re-fold
+	// already writes warehouses); repeatable, so a second setup finds nothing to re-fold.
+	fmt.Println("→ supplier backfill-warehouses")
+
+	err = backfillWarehousesOn(ctx, db, target)
 	if err != nil {
 		return err
 	}
@@ -198,6 +213,16 @@ func setupDatabase(ctx context.Context, db *sql.DB, target, password string, see
 	fmt.Println("→ product recompose-codes")
 
 	err = recomposeCodesOn(ctx, db, target)
+	if err != nil {
+		return err
+	}
+
+	// A selling team's Setor / Tarik Modal made on the account page before capital's second door, brought into Biaya as
+	// the same one record (prive-and-deposit-on-pengeluaran-are-the-accounts-capital). After the schema (expense 00008);
+	// a second setup finds every row already there.
+	fmt.Println("→ expense import-capital")
+
+	err = importCapitalOn(ctx, db, target)
 	if err != nil {
 		return err
 	}
@@ -216,7 +241,10 @@ func setupDatabase(ctx context.Context, db *sql.DB, target, password string, see
 		return err
 	}
 
+	// A no-op on a migrated database: region_service's 00003, applied by migrate up-all above, already holds this CSV
+	// (the-regions-are-seeded-by-a-migration), so the upsert finds every row holding its values and writes nothing. It
+	// stays as the decision keeps it — it only writes when a region was changed by hand, which it puts back.
 	fmt.Println("→ region load-seed")
 
-	return loadRegions(ctx, db, target, seeds.regions)
+	return loadRegions(ctx, db, target, seeds.regions, false)
 }

@@ -71,6 +71,8 @@ type OrderDraftServiceClient interface {
 	// the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop carrying any of these marketplace refs —
 	// shaped like OrderService.OrderByExternalRefs. ⚠ Team-wide, not the caller's own: a colleague's scrape of the
 	// same ref is exactly the double the warning exists to name. The drafts list keeps its own-drafts rule.
+	// No shop (0) = the team's drafts in every shop — the extension's side panel marks
+	// (the-panel-marks-what-is-already-in-our-system).
 	OrderDraftByExternalRefs(context.Context, *connect.Request[v1.OrderDraftByExternalRefsRequest]) (*connect.Response[v1.OrderDraftByExternalRefsResponse], error)
 }
 
@@ -186,6 +188,8 @@ type OrderDraftServiceHandler interface {
 	// the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop carrying any of these marketplace refs —
 	// shaped like OrderService.OrderByExternalRefs. ⚠ Team-wide, not the caller's own: a colleague's scrape of the
 	// same ref is exactly the double the warning exists to name. The drafts list keeps its own-drafts rule.
+	// No shop (0) = the team's drafts in every shop — the extension's side panel marks
+	// (the-panel-marks-what-is-already-in-our-system).
 	OrderDraftByExternalRefs(context.Context, *connect.Request[v1.OrderDraftByExternalRefsRequest]) (*connect.Response[v1.OrderDraftByExternalRefsResponse], error)
 }
 

@@ -8,13 +8,16 @@ import (
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 )
 
 // MetricData FILLS the keys a search returned with Lost stock — or, grouped by SUMMARY with no keys, reads the headline:
-// the same figures over the whole scope (the-headline-is-the-metric-grouped-by-summary).
+// the same figures over the whole scope (the-headline-is-the-metric-grouped-by-summary). Restock, Transfer, Returned
+// stock and Ready stock are answered by stockMetricData (inventory_metric_shared.go), each asked metric in turn.
 //
 //   - The filters scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters): every asked key
-//     comes back, one with no loss all zero — never missing.
+//     comes back, one with no loss all zero — never missing. An asked 0 matches nothing (the-headline-is-the-sum-of-
+//     its-rows, owner 2026-11-30): it comes back all zero.
 //   - Both fields for every reader (a-warehouse-sees-its-lost-amount).
 //   - `as_of_unix` is the read's own time: the report is written in the loss's own transaction, so it never lags.
 //
@@ -25,13 +28,45 @@ func (s *Service) MetricData(
 ) (*connect.Response[inventoryv1.MetricDataResponse], error) {
 	msg := req.Msg
 
+	// Every id is checked before anything is read.
 	for _, id := range msg.GetMetricIds() {
+		if stockMetricByID(id) != nil {
+			continue
+		}
+
 		err := checkLostMetric(id)
 		if err != nil {
 			return nil, err
 		}
 	}
 
+	// One answer per asked metric, in the asked order (one-call-answers-every-asked-metric).
+	datas := make([]*inventoryv1.MetricData, 0, len(msg.GetMetricIds()))
+
+	for _, id := range msg.GetMetricIds() {
+		var (
+			data *inventoryv1.MetricData
+			err  error
+		)
+
+		if metric := stockMetricByID(id); metric != nil {
+			data, err = s.stockMetricData(ctx, metric, msg)
+		} else {
+			data, err = s.lostData(ctx, msg)
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		datas = append(datas, data)
+	}
+
+	return connect.NewResponse(&inventoryv1.MetricDataResponse{MetricDatas: datas, AsOfUnix: time.Now().Unix()}), nil
+}
+
+// lostData is Lost stock's answer — the asked keys, or the headline under SUMMARY.
+func (s *Service) lostData(ctx context.Context, msg *inventoryv1.MetricDataRequest) (*inventoryv1.MetricData, error) {
 	filters, err := parseLostFilters(msg.GetFilters())
 	if err != nil {
 		return nil, err
@@ -39,25 +74,11 @@ func (s *Service) MetricData(
 
 	reader := lostReaderOf(msg.GetTeamId())
 
-	var data *inventoryv1.MetricData
-
 	if msg.GetGroupBy() == analytic_basev1.GroupType_GROUP_TYPE_SUMMARY {
-		data, err = s.lostSummary(ctx, reader, filters, msg.GetKeys())
-	} else {
-		data, err = s.lostByKey(ctx, reader, filters, msg.GetGroupBy(), msg.GetKeys())
+		return s.lostSummary(ctx, reader, filters, msg.GetKeys())
 	}
 
-	if err != nil {
-		return nil, err
-	}
-
-	// One answer per asked metric, in the asked order (one-call-answers-every-asked-metric) — one metric, so one each.
-	datas := make([]*inventoryv1.MetricData, 0, len(msg.GetMetricIds()))
-	for range msg.GetMetricIds() {
-		datas = append(datas, data)
-	}
-
-	return connect.NewResponse(&inventoryv1.MetricDataResponse{MetricDatas: datas, AsOfUnix: time.Now().Unix()}), nil
+	return s.lostByKey(ctx, reader, filters, msg.GetGroupBy(), msg.GetKeys())
 }
 
 func (s *Service) lostSummary(
@@ -158,10 +179,14 @@ func (s *Service) lostByKey(
 		items[id] = LostSums{}.message()
 	}
 
-	if len(ids) > 0 {
+	// An asked 0 is looked up nowhere (san_metric.IDsToFill): a loss naming no supplier is no row here, so key 0 comes
+	// back all zero — never those losses.
+	lookup := san_metric.IDsToFill(ids)
+
+	if len(lookup) > 0 {
 		var rows []lostIDRow
 
-		err = query.Where(key.sql+" IN ?", ids).Scan(&rows).Error
+		err = query.Where(key.sql+" IN ?", lookup).Scan(&rows).Error
 		if err != nil {
 			return nil, lostDBError(err)
 		}

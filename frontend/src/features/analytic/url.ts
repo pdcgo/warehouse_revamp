@@ -109,6 +109,12 @@ export function parseReportState(params: URLSearchParams): ReportState {
   };
 }
 
+/**
+ * Every key a link's report is written with (formatReportState). A link with none of them is BARE — the menu's entry —
+ * and opens the remembered report, else the team's default (remembered.ts, analytic-opens-on-the-teams-default-report).
+ */
+export const REPORT_PARAMS = ["g", "m", "r", "shop", "product", "supplier", "team", "warehouse", "user", "acc", "s", "p", "n", "v"];
+
 export function formatReportState(state: ReportState): URLSearchParams {
   const params = new URLSearchParams();
   params.set("g", state.groupBy);
@@ -131,13 +137,14 @@ export function formatReportState(state: ReportState): URLSearchParams {
 
 /**
  * The sort a table falls back to: a time group reads newest first; an id group ranks by the first selected metric's first
- * sortable field, largest first. Unspecified reads DESC (the-key-breaks-every-tie).
+ * sortable field the reader is given, largest first — a warehouse is never given a seller's money (`warehouseHidden`).
+ * Unspecified reads DESC (the-key-breaks-every-tie).
  */
-export function defaultSort(groupBy: TableGroup, metricIds: string[]): ReportSort | null {
+export function defaultSort(groupBy: TableGroup, metricIds: string[], readerIsWarehouse = false): ReportSort | null {
   if (isTimeGroup(groupBy)) return { by: "key", dir: "desc" };
 
   for (const id of metricIds) {
-    const field = metricById(id)?.fields.find((f) => f.canSort);
+    const field = metricById(id)?.fields.find((f) => f.canSort && !(readerIsWarehouse && f.warehouseHidden));
     if (field) return { by: "field", metricId: id, field: field.name, dir: "desc" };
   }
 

@@ -19,7 +19,7 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [one-way-in-per-type](#one-way-in-per-type) | every type has exactly one way in — what another service records comes only from the broker, what no other service knows only by hand | owner | ✅ which account: a withdrawal ([a-shop-names-the-account-it-withdraws-into](#a-shop-names-the-account-it-withdraws-into)), an expense ([an-expense-must-name-the-account-that-paid](#an-expense-must-name-the-account-that-paid)) |
 | [revenue-stays-in-settlement](#revenue-stays-in-settlement) | revenue is settlement's — a financial account records the marketplace's money only when it is withdrawn, as `withdrawal` (was `revenue_fund`) | owner | [Q1](./context_clarify.md#question) — where a withdrawal lands |
 | [a-shop-names-the-account-it-withdraws-into](#a-shop-names-the-account-it-withdraws-into) | a withdrawal lands in the account its shop names in `shop_accounts` — set up once per shop, never chosen per withdrawal | owner | ✅ one account per shop: [a-shop-has-one-account](#a-shop-has-one-account) · ✅ a shop with no row: [a-shop-with-no-account-gets-an-unknown-one](#a-shop-with-no-account-gets-an-unknown-one) |
-| [operational-accounts-pay-for-operations](#operational-accounts-pay-for-operations) | a team marks which of its accounts pay for its operations — a restock first — in `operational_accounts` | owner | ✅ which one paid a given restock: [a-restock-must-name-the-account-that-paid](#a-restock-must-name-the-account-that-paid) |
+| [superseded-operational-accounts-pay-for-operations](#superseded-operational-accounts-pay-for-operations) | ⛔ reversed — see [any-active-account-pays](#any-active-account-pays) · a team marks which of its accounts pay for its operations — a restock first — in `operational_accounts` | owner | ✅ which one paid a given restock: [a-restock-must-name-the-account-that-paid](#a-restock-must-name-the-account-that-paid) |
 | [a-shop-has-one-account](#a-shop-has-one-account) | a shop names one account — `shop_id` is unique in `shop_accounts` · an account may take many shops | owner | — |
 | [the-team-record-holds-no-bank](#the-team-record-holds-no-bank) | `team_infos` holds no bank — its three bank columns are dropped, not copied, and a team's bank lives only as a financial account | owner | ✅ where a team is paid: [the-team-description-says-where-to-pay](#the-team-description-says-where-to-pay) |
 | [every-log-row-names-its-account](#every-log-row-names-its-account) | every log row carries `account_id` — the state and the log share one scope, the account | owner | — |
@@ -55,6 +55,16 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [the-expenses-phone-layout-is-accepted](#the-expenses-phone-layout-is-accepted) | the phone Expenses page: one-row header with a + icon, compact totals, each expense a block with a ⋯ menu | owner | — |
 | [an-expense-posts-on-its-own-day](#an-expense-posts-on-its-own-day) | an expense's account row and its corrections count on the expense's own date | owner, as recommended | — |
 | [a-transfers-shipping-posts-as-an-expense](#a-transfers-shipping-posts-as-an-expense) | a warehouse transfer's shipping cost leaves the paying account as `expense` — amends one-way-in-per-type | owner, against my recommendation | ✅ not on the Expenses screen — posted straight from the transfer |
+| [expense-types-sit-under-groups](#expense-types-sit-under-groups) | expense types sit under the four groups | owner, as recommended | — |
+| [prive-and-deposit-on-pengeluaran-are-the-accounts-capital](#prive-and-deposit-on-pengeluaran-are-the-accounts-capital) | a prive or deposit on Pengeluaran is the account's capital row | owner, as recommended | — |
+| [money-in-on-biaya-is-its-own-change-type](#money-in-on-biaya-is-its-own-change-type) | money in typed on Biaya is a money_in row on the account | owner, as recommended | — |
+| [the-expense-types-prototype-is-accepted](#the-expense-types-prototype-is-accepted) | the expense types design is accepted as drawn | owner, as recommended | — |
+| [a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses) | a warehouse team records its expenses on the same Biaya screen as a selling team — Gaji, Operasional and Lainnya; no Iklan, no capital types | owner | — |
+| [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs) | five types join the one shared list — Sewa tempat, Bahan packing, Transport · bensin · parkir, Perbaikan · perawatan, Upah harian · lembur — and Listrik reads Listrik · air | owner, as recommended | — |
+| [the-root-team-manages-its-own-and-every-teams-money](#the-root-team-manages-its-own-and-every-teams-money) | the root team holds its own accounts and expenses, and its Akun and Biaya screens pick any team to manage as an override — owner C, against my recommendation | owner, against my recommendation | — |
+| [any-active-account-pays](#any-active-account-pays) | the operational mark is dropped — every form naming the account that paid offers every active account of the team (never archived, never `unknown`) | owner, as recommended | — |
+| [bank-and-wallet-offer-other](#bank-and-wallet-offer-other) | each picked provider list ends with an other provider — bank: BCA · BNI · Jago · Bank lain, wallet: ShopeePay · Dompet lain; an ordinary account whose name says which · Kas and Lainnya unchanged | owner, his own instruction | — |
+| [a-statement-row-says-how-it-came-where-from-and-who](#a-statement-row-says-how-it-came-where-from-and-who) | every statement row says how it came in bold (Manual / Otomatis), then for an automatic row where from (Ekstensi Chrome, Impor file, a later app by its own source) and who — a withdrawal typed on Entri Toko reads Manual | owner, as recommended | — |
 
 ## the-accounts-are-one-ledger
 
@@ -278,6 +288,10 @@ flowchart LR
 | the way in | by hand — no other service sees the owner's own money ([Q10](./context_clarify.md#question)) |
 | who types it | [Q8](./context_clarify.md#question) |
 
+🔄 *(2026-11-20)* Capital now has a second door: *Prive* and *Setoran modal* on Pengeluaran write this same capital row, and a capital row of a selling team's account shows on Pengeluaran — still never an expense in the profit ([prive-and-deposit-on-pengeluaran-are-the-accounts-capital](#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)).
+
+✅ **Built 2026-11-20 (P2)** — the second door: a selling team's Setor / Tarik Modal on the account page shows on Biaya as the same record ([prive-and-deposit-on-pengeluaran-are-the-accounts-capital](#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)); still one capital row, by hand, and never an expense in the profit.
+
 ## adjustment-is-for-reconciling-only
 
 > Chat *(owner, 2026-09-29)* — *"yes, adjsutment for reconcil only"*, to [Q4](./context_clarify.md#question) as
@@ -313,6 +327,8 @@ sequenceDiagram
 | ⚠ my spec — last checked | the account stamps `reconciled_at`, and shows how long ago it was checked |
 | who reconciles | [Q8](./context_clarify.md#question) |
 | the way in | by hand — only a person looking at the bank app knows the figure ([Q10](./context_clarify.md#question)) |
+
+🔄 *(2026-11-20)* ⚠ My reading, not asked: the new expense type *adjustment · uncovered transaction* ([financial_account/expense.md](../../acceptances/financial_account/expense.md) given 6) is an expense type under a group ([expense-types-sit-under-groups](#expense-types-sit-under-groups)), posted as `expense`; the account's reconcile adjustment is unchanged. Its name is settled at the expense types' prototype, since Pengeluaran already calls its correction rows *adjustments*.
 
 ## the-log-says-balance-after
 
@@ -428,6 +444,10 @@ flowchart LR
 - 🔄 [Q3](./context_clarify.md#question) — that an expense is typed in `expense_service`, never here, is settled here.
   Left: whether it names the account it was paid from, and which expenses name none.
 
+🔄 *(2026-11-20)* For **capital**: two doors, still one row — the account screens' Setor / Tarik Modal and Pengeluaran's *Prive* / *Setoran modal* write the same capital row ([prive-and-deposit-on-pengeluaran-are-the-accounts-capital](#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)).
+
+✅ **Built 2026-11-20 (P2)** — capital keeps one row per act through both doors: Biaya's Prive / Setoran modal post it from the broker (P1); the account page's Setor / Tarik Modal posts it by hand and Biaya hears it (`FinancialAccountCapitalRecorded`) without posting again.
+
 ## seeing-is-team-wide-moving-is-admin-and-up
 
 > Chat *(owner, 2026-09-29)* — *"for q8, for now all user in team can see that, and admin up can move the money"*, to
@@ -539,7 +559,9 @@ flowchart LR
 | a shop with no row | [Q11](./context_clarify.md#question) |
 | ⚠ my spec — the account | the shop's own team's, and active |
 
-## operational-accounts-pay-for-operations
+## superseded-operational-accounts-pay-for-operations
+
+> ⛔ **SUPERSEDED** by [any-active-account-pays](#any-active-account-pays) — the mark is dropped, any active account pays (owner, 2026-12-04).
 
 > `context.md` §Table that Named `operational_accounts` *(owner, 2026-09-30)* — *"It's used to decide what account
 > used for operational like restock"* *(lines 26–34)*. The *which account* part of [Q2](./context_clarify.md#question).
@@ -603,6 +625,8 @@ in the team's total from the day it arrived, and every withdrawal keeps its own 
 reconciles short by what the unknown account holds until it is identified — which is the right signal, and it points
 at the missing name.
 
+🔄 *(2026-12-04)* [any-active-account-pays](#any-active-account-pays) drops the operational mark; an `unknown` account stays out of every *Paid from* list.
+
 ## an-unknown-account-is-filled-in-or-moved-in
 
 > In chat *(owner, 2026-09-30)* — *"for q12 follow recomend"*. [Q12](./context_clarify.md#question) as recommended.
@@ -651,7 +675,7 @@ flowchart LR
 
 | | |
 | --- | --- |
-| which account | **required** at create — one of the team's operational accounts ([operational-accounts-pay-for-operations](#operational-accounts-pay-for-operations)), pre-filled when there is only one · replaces `payment_type` on new restocks |
+| which account | **required** at create — one of the team's operational accounts ([operational-accounts-pay-for-operations](#superseded-operational-accounts-pay-for-operations)), pre-filled when there is only one · replaces `payment_type` on new restocks |
 | how much | goods plus shipping, from the restock's own lines — no separate *amount paid* |
 | when | at create — the money left when the restock was raised |
 | an edit | posts the difference, never the whole again |
@@ -668,6 +692,8 @@ flowchart LR
 A restock bought on credit — the supplier paid days later — is recorded as paid the day it is raised: the account
 drops before the bank does, and a reconcile in between finds the gap. The gain: no restock is ever left with its
 payment unrecorded.
+
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](#any-active-account-pays)**: the operational mark is dropped — read *one of the team's operational accounts* here as *one of the team's active accounts* (never archived, never `unknown`).
 
 ## an-expense-must-name-the-account-that-paid
 
@@ -702,6 +728,8 @@ flowchart LR
 
 An expense cannot be recorded until someone knows which account paid it — a receipt with no account waits. The gain:
 every expense typed is in a balance, so a reconcile finds only what was never typed.
+
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](#any-active-account-pays)**: the operational mark is dropped — read *one of the team's operational accounts* here as *one of the team's active accounts* (never archived, never `unknown`).
 
 ## settlement-ads-and-accounts-are-independent
 
@@ -783,7 +811,7 @@ flowchart LR
 | a shop's bank changes | edit its row — later withdrawals follow, earlier ones stay where they posted ([a-shop-names-the-account-it-withdraws-into](#a-shop-names-the-account-it-withdraws-into)) |
 | one account, many shops | allowed — one BCA may take every shop's withdrawals |
 | two withdrawals from a new shop at once | the second one's `shop_accounts` insert is refused ([a-shop-with-no-account-gets-an-unknown-one](#a-shop-with-no-account-gets-an-unknown-one)) · ⚠ my spec: its transaction rolls back whole — no orphan `unknown` account — and the retry finds the first one's row and posts there |
-| `operational_accounts` | unchanged — several per team ([operational-accounts-pay-for-operations](#operational-accounts-pay-for-operations)) |
+| `operational_accounts` | unchanged — several per team ([operational-accounts-pay-for-operations](#superseded-operational-accounts-pay-for-operations)) |
 
 ## the-team-record-holds-no-bank
 
@@ -1316,6 +1344,12 @@ flowchart LR
 | ⚠ one real account, once | the number is unique per provider ([a-real-account-is-recorded-once](#a-real-account-is-recorded-once)) — every bank outside the list shares *Lainnya*, so a Mandiri and a BRI account with the same number would collide. Rare; appending a bank to the list removes it for that bank |
 | ⚠ not built | the contract's `FinancialAccountCreateRequest.provider` allows 1–5 and `checkIdentity` refuses `unknown` — the screens offer it with a pending mark and a warning, and saving one is refused. The backend is not changed (owner) |
 
+🔄 *(2026-11-16, re-audit)* **Built, as reshaped** — a bank outside the list became **type** Lainnya ([the-type-decides-the-provider](#the-type-decides-the-provider)), and the server opens it ([lainnya-is-opened-by-the-server](#lainnya-is-opened-by-the-server)): `FinancialAccountCreate` passes `allowOther` to `checkIdentity` (`financial_account_service/financial_account_v1/financial_account_create.go`, `account_rules.go`), which takes type and provider `unknown` as a pair, number optional (`TestFinancialAccountCreate_TypeLainnyaOpensWithoutANumber`); a bank-type account with provider Lainnya stays refused as half a pair (`TestFinancialAccountCreate_RefusesHalfALainnyaPairOrTomorrow`); the *⚠ not built* row above is history.
+
+🔄 *(2026-12-08, owner)* **Its shape is back, on a provider of its own** — a bank outside the list is a bank account again, an ordinary account whose name says the bank, now under provider `other_bank` (a wallet: `other_wallet`), never `unknown`: [bank-and-wallet-offer-other](#bank-and-wallet-offer-other). ⛔ Not built — backlog #306.
+
+✅ *(2026-12-08)* **Built (#306)** — a bank or wallet outside the list now opens as *Bank lain* / *Dompet lain*: [bank-and-wallet-offer-other](#bank-and-wallet-offer-other) carries the built line.
+
 ## the-type-decides-the-provider
 
 > In chat *(owner, 2026-10-06)* — *"gini aja, tambah jenis lainnya, penyedianya jelas lainnya, no rekening tidak wajib ·
@@ -1352,6 +1386,12 @@ flowchart LR
   Lainnya, not a bank account with provider Lainnya. Its number-collision caveat moves with it: every Lainnya account
   shares provider *Lainnya*, so the same number at two banks outside the list would collide — a number is optional
   there, which lessens it.
+
+🔄 *(2026-11-16, re-audit)* **Built** — [lainnya-is-opened-by-the-server](#lainnya-is-opened-by-the-server) lifted the no-API-change rule for Lainnya: New Account opens type and provider `unknown` as a pair, number optional, through `checkIdentity`'s `allowOther` (`financial_account_service/financial_account_v1/account_rules.go`, `financial_account_create.go`; `TestFinancialAccountCreate_TypeLainnyaOpensWithoutANumber`, `TestFinancialAccountCreate_ALainnyaIsAllowedWhatAnUnknownIs`), and no pending mark is left on the account screens (`features/financialAccount/`); the *⚠ not built* row above is history.
+
+🔄 *(2026-12-08, owner)* **Each picked list ends with an other provider** — bank → BCA · BNI · Jago · *Bank lain*, digital wallet → ShopeePay · *Dompet lain* ([bank-and-wallet-offer-other](#bank-and-wallet-offer-other)). A bank or wallet outside the list is a bank or wallet account again, not type Lainnya; Kas and Lainnya keep their fixed provider. ⛔ Not built — backlog #306.
+
+✅ *(2026-12-08)* **Built (#306)** — a bank or wallet outside the list now opens as *Bank lain* / *Dompet lain*: [bank-and-wallet-offer-other](#bank-and-wallet-offer-other) carries the built line.
 
 ## lainnya-is-opened-by-the-server
 
@@ -1423,6 +1463,14 @@ Also confirmed the same day: *"When create expense it need financial account"* �
 
 ✅ **Built 2026-11-04** (verified in code 2026-11-05) — `ExpenseCreate`'s `shopRule` (`expense_service/expense_v1/expense_create.go`): ADS needs a shop, every other kind names none (InvalidArgument).
 
+🔄 *(2026-11-30, owner in revamp_dev's desktop chat: *"shop in selling expense should optional"*)* **The shop on a selling team's expense is optional.** *Iklan Marketplace* keeps its shop field, but the form can be sent without one and the server takes `shop_id = 0` on it; a shop it names must still be the team's own. ⚠ My reading: only the type that shows a shop today changes — every other type still names none (the other reading, every type may name a shop, is the 2026-07-21 rule this entry reversed; say so if that is what was meant). An ads expense with no shop reads *Tanpa toko* where expenses are shown or grouped by shop (the list, the Ads expense metric's by-shop view). ⛔ Not built — backlog #173.
+
+✅ **Built 2026-11-30** (backlog #173) — `shopRule` (`expense_service/expense_v1/expense_create.go`) takes Iklan marketplace with `shop_id = 0`; a shop it names is still asked of the shop service (another team's or an unknown one is NotFound), and every other type still refuses a shop (`errAdsNeedsAShop` is gone; the `expense.proto` comments say *optional*). The record dialog keeps the shop field on Iklan marketplace, optional — *Toko (opsional)*, its placeholder, never in the missing list — and sends shop 0 when none is picked; the Biaya list reads *Tanpa toko* under an Iklan marketplace row naming none (`expense-shop-<id>`, `data-shop-id="0"`). Tests `expense_create_test.go`, `expense_types_test.go`, `expense_create_shop_test.go`; stories `RecordExpenseDialog` (*Ads Without A Shop Sends Shop 0*), `RecordTypes`, `ExpenseTypes` (*Ads · no shop*). ⚠ Not built: the Ads expense metric's by-shop *Tanpa toko* row — Analytic's key list refuses id 0 (`analytic_base` `IDList`, `gt: 0`), so an ads expense with no shop stays out of the by-shop rows and that view's headline alike (they still agree); put to the owner by revamp_dev.
+
+🔄 *(2026-11-30, owner *"A"*, as recommended)* The Ads expense metric's by-shop view gets its *Tanpa toko* row too: the Analytic contract takes key 0 (`analytic_base` `IDList.ids` loses `gt: 0`), expense's search keeps the ads with no shop as a row of their own — counted in the headline — and the screen labels key 0 *Tanpa toko* ([the-headline-is-the-sum-of-its-rows](../analytic/rpc_provide_decision.md#the-headline-is-the-sum-of-its-rows)). ⛔ Not built — backlog #178.
+
+✅ **Built 2026-11-30** (#178) — the Ads expense metric by shop draws the no-shop ads as one row keyed 0, *Tanpa toko* / *No shop* (`expense_v1/metric_search.go` `zeroIsARow`, `pages/analytic/format.ts` `keyLabel`), counted in the headline; details under [the-headline-is-the-sum-of-its-rows](../analytic/rpc_provide_decision.md#the-headline-is-the-sum-of-its-rows).
+
 ---
 
 ## the-paid-from-prototype-is-accepted
@@ -1492,3 +1540,283 @@ Also confirmed the same day: *"When create expense it need financial account"* �
 
 ✅ **Built 2026-11-04.** `financial_account_v1/transfer_shipping_listener.go` (`TransferShippingHandler`) on the warehouse-transfer created · updated · cancelled subscriptions — `expense` rows *"Warehouse transfer #N shipping"*, the difference per cost revision, account moves, the refund on cancel; shares `postPaymentLegs` with the restock listener. Tests `transfer_shipping_listener_test.go`, race `transfer_shipping_race_test.go`, perf 7 statements ≈2.3 ms.
 
+---
+
+## expense-types-sit-under-groups
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended, after asking for the pictures (*"Where the image after"*; mock-ups drawn over today's screens: `D:/hermes/profiles/revamp_dev/accepts/q_expense_types/03–06`) — to: *"Your checklist adds about 16 new kinds of cost (electricity, internet, team meals, tools, equipment, content/endorsement, bank fee, basic salary, bonus, contributions, …). Today there are only 4 kinds: Iklan, Gaji, Operasional, Lainnya. **A** groups — today's 4 kinds become groups, each new type sits under one; the totals and the filter show each group with its types inside; expenses already recorded keep their group, so none gets a guessed type; **B** one flat list, totals per type; **C** flat when you record, grouped only in the totals and the filter."* It settles the ❓ Open of his acceptance checklist ([financial_account/expense.md](../../acceptances/financial_account/expense.md), 2026-11-18: *groups or one flat list*).
+
+**The verdict.** An expense has a **type**, and every type sits under one **group**. Today's kinds are the groups — **Iklan**, **Gaji**, **Operasional**, **Lainnya** (Stok hilang/rusak stays the automatic one, never typed by hand — [restock-is-never-typed-by-hand](#restock-is-never-typed-by-hand)). The record dialog's picker lists the types under their group's heading; the month's totals show each group's total with its types' totals under it; the filter takes a group or one type. An expense recorded before the types keeps its group and no type — no guessed backfill.
+
+*(Not asked — the mock's example, settled at the prototype:)* which type sits under which group — the mock put content/endorse under Iklan; basic salary, bonus, contributions under Gaji; electricity, internet, kitchen, tools, equipment, bank fee, the uncovered-transaction adjustment under Operasional; outside debt and other money in/out under Lainnya. Where *prive* and *setoran modal* sit is the next question.
+
+⚠ Not built — a Storybook prototype first (backlog *Expense types*).
+
+✅ **Built 2026-11-20 (P1)** — `expense.proto` `ExpenseType` (18 types, appended) + `ExpenseRecord.type` / `ExpenseCreateRequest.type` / `ExpenseListFilter.type` / `ExpenseTotals` (`by_type`, `spending`, `money_in`, `capital`, `by_kind_untyped`); the fixed table `expense_service/expense_v1/expense_types.go` (group, direction, capital, names-a-shop); kind written from the type; migration `expense_service` 00007 (`type` column, no backfill — old rows *Tanpa jenis*). Screen: the grouped picker, *Grup › Jenis* rows, the group-or-type filter (`?kind=` + `?type=`), the month card — `pages/expenses/components/ExpenseTypeParts.tsx`, `features/expense/expenseTypes.ts`. Tests `expense_v1/expense_types_test.go`; stories `pages/expenses/stories/ExpenseTypes`, `RecordTypes`.
+
+🔄 *(2026-11-30, owner *"A"*)* Five more types and *Listrik · air*: [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs).
+
+---
+
+## prive-and-deposit-on-pengeluaran-are-the-accounts-capital
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended (mock-ups `D:/hermes/profiles/revamp_dev/accepts/q_expense_types/07–09`) — to: *"Your checklist lets the owner record prive (taking money out) and setoran modal (putting money in) on Pengeluaran. Today that is done only on the account page with Setor / Tarik Modal, and the account history marks it Modal. Should both be the same record? **A** one record that both pages show — a prive typed on Pengeluaran is the same Modal record as Tarik Modal on the account page, and a Tarik Modal done on the account page shows on Pengeluaran too; the account history still keeps your own money apart from earnings; **B** separate records — a prive on Pengeluaran is an ordinary expense and Tarik Modal stays apart, so the same money can be typed twice; **C** owner's money stays on the account page only, and Prive and Setoran modal are dropped from Pengeluaran."* His acceptance checklist: [financial_account/expense.md](../../acceptances/financial_account/expense.md) givens 18 (*prive · owner takes capital*) and 19 (*deposit · owner adds capital*).
+
+**The verdict.** One act, one record, two doors. *Prive* and *Setoran modal* typed on Pengeluaran write the account's **capital** row ([capital-joins-the-types](#capital-joins-the-types)) — exactly what Tarik / Setor Modal on the account page writes — and a Setor / Tarik Modal made on a selling team's account shows on Pengeluaran too. The account history still says *capital*, so given money stays apart from earned money, and a capital row never counts as an expense in the profit. Warehouse teams keep the account action as today (Pengeluaran is the selling team's).
+
+⚠ Not built — with the expense types' Storybook prototype first (backlog #99).
+
+✅ **Built 2026-11-20 (P1 — the Biaya door)** — Prive / Setoran modal typed on Biaya post the account's `capital` row (out −, in +; corrections the same type, the other way) from `financial_account_v1/expense_payment_listener.go`, on any of the team's active accounts (`paying_accounts.go`); `FinancialAccountLog.expense_id` (migration `financial_account_service` 00004) gives the history's *dari Biaya #N* (`financial-account-detail/components/ViaExpenses.tsx`). Never in Biaya's spending or the metric's group fields. The second door (the account page's Setor / Tarik Modal calling ExpenseCreate, its *Dicatat di halaman akun* mark, the CapitalDialog line, the one-time import) is P2 — still the prototype (`CapitalFromExpenses.stories.tsx`).
+
+✅ **Built 2026-11-20 (P2 — the account-page door)** — a SELLING team's Setor / Tarik Modal on the account page is the one record on Biaya: `FinancialAccountCapital` still posts its by-hand `capital` row at once (*manual · who*, roles unchanged), then publishes `FinancialAccountCapitalRecorded` (event 700, `financial_account_v1/capital_recorded.go`); expense_service's listener (`expense_v1/capital_from_account.go`, subscription `expense-financial-account-capital-recorded`) records a selling team's as Setoran modal (in) / Prive (out), origin `ACCOUNT_PAGE` (*Dicatat di halaman akun*), linked to the account row (`expense_records.account_log_id`, unique — once per row, idempotent on replay), and publishes nothing back, so one capital row per act; a warehouse team's is dropped (stays off Biaya). Adjust / Batalkan of such a row are Biaya's ordinary corrections. The Setor / Tarik Modal dialog's line on a selling team's account (`capital-on-expenses-hint`). Migration `expense_service` 00008. Tests `expense_v1/capital_from_account_test.go`, `financial_account_v1/capital_recorded_test.go`, `cmd/app_development/capital_doors_test.go`, race `capital_from_account_race_test.go`, `capital_recorded_race_test.go`; stories `financial-account-detail/stories/Actions` (*Setor Modal shows on Biaya*), `expenses/stories/ExpenseTypes` (*From the account page*). The prototype (`CapitalFromExpenses.stories.tsx`, `expenseTypesPrototype.tsx`) is deleted.
+
+---
+
+## money-in-on-biaya-is-its-own-change-type
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — the first question of the #99 expense types prototype's accept (pictures `D:/hermes/profiles/revamp_dev/accepts/accept99/`, README there): *"Money coming in that is typed on Biaya, like Piutang luar diterima or Uang masuk lain. What should the account's history call that row? **A** a new kind, Uang masuk — the account's expense rows stay spending only; **B** an expense row with a plus sign — it reads like a refund."* His acceptance checklist: [financial_account/expense.md](../../acceptances/financial_account/expense.md) givens 21 (*other · money in*) and 22 (*outside receivable received*).
+
+**The verdict.** Money in typed on Biaya posts a row of a **new change type**, *Uang masuk* (`money_in`), on the operational account it enters — never a plus-sign `expense`. The account's `expense` / `ads_expense` rows stay spending only, and the type list of [context.md](./context.md) §What is `change_type` gains `money_in` beside `capital`.
+
+⚠ Not built (backlog #99).
+
+✅ **Built 2026-11-20 (P1)** — `CHANGE_TYPE_MONEY_IN` / `money_in` (the `financial_account_logs_type_known` CHECK, the daily report's `money_in` column, `AccountChangeMetric.money_in`, the report CSV's *Uang masuk*; migration `financial_account_service` 00004); Piutang luar diterima and Uang masuk lain post it INTO the operational account; *Uang masuk* in the account history and the report columns. Tests `financial_account_v1/expense_types_listener_test.go`, race `expense_types_race_test.go`.
+
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](#any-active-account-pays)**: the operational mark is dropped — read *one of the team's operational accounts* here as *one of the team's active accounts* (never archived, never `unknown`).
+
+---
+
+## the-expense-types-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — the second and last question of the #99 prototype's accept (pictures `D:/hermes/profiles/revamp_dev/accepts/accept99/` 01–17, README there): *"Approve the expense types design as drawn? **A** approve as drawn; **B** approve, but move some types to another group; **C** change something first."* The message listed what *as drawn* means (the table below). The first question: [money-in-on-biaya-is-its-own-change-type](#money-in-on-biaya-is-its-own-change-type).
+
+**The verdict.** The expense types design ([expense-types-sit-under-groups](#expense-types-sit-under-groups), [prive-and-deposit-on-pengeluaran-are-the-accounts-capital](#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)) is accepted as drawn: Biaya's month card with **Biaya · Uang masuk · Modal · Total bulan ini** and the four groups with their types (folding on a phone); the record dialog's grouped picker with the direction badge and line, and the account label *Dibayar dari* / *Diambil dari* / *Masuk ke*; the filter by group or one type; the account history's **Modal** row marked *dari Biaya #N*, and the Setor / Tarik Modal dialog's line that it shows on Biaya. The adjustment type of [expense.md](../../acceptances/financial_account/expense.md) given 6 is named *Selisih · transaksi tak tercatat* (en *Discrepancy · unrecorded transaction*); *Penyesuaian* stays the correction rows' and the reconcile's word.
+
+*(As drawn — listed to the owner in the accept message:)*
+
+| | |
+| --- | --- |
+| the groups | **Iklan**: Iklan marketplace, Konten · endorse · **Gaji**: Gaji pokok, Bonus, Iuran (BPJS) · **Operasional**: Listrik, Internet, Dapur, Alat, Perlengkapan, Biaya bank, Selisih · **Lainnya**: Utang luar dibayar, Piutang luar diterima, Prive, Setoran modal, Uang keluar lain, Uang masuk lain |
+| a shop | only *Iklan marketplace* names a shop; the whole Iklan group posts as `ads_expense` |
+| Biaya (spending) | every money-out type except Prive — an outside debt paid counts as spending |
+| Total bulan ini | moves as the checklist's givens 17–22: prive raises it, setoran and money in lower it |
+| accounts | Prive and Setoran on any of the team's active accounts; every other type on an operational account; money in goes into an operational account |
+| corrections | every typed row, Modal ones too, keeps Adjust and Batalkan (a signed row of the same type) |
+| old rows | a selling team's old Setor / Tarik Modal are brought into Biaya once (exact type, linked so nothing posts twice); old expenses stay without a type (*Tanpa jenis*) |
+| the filter | one group or one type, kept in the page link (`?kind=`, `?type=`) |
+| phone | the groups fold; a tap opens one |
+
+Wording: the README's table (en / id) — the prototype's.
+
+⚠ Not built — go-live is backlog #99.
+
+✅ **Built 2026-11-20 (P1)** — as drawn, on Biaya: the table's groups, shop rule, spending, month total (givens 17–22), accounts, corrections, old rows *Tanpa jenis*, filter, phone fold; `ExpensesMetric` gains `money_in`, `capital_out`, `capital_in` (the group fields and `total` stay spending only; `metric_fold.go`'s flow key, migration 00007). Not yet: the old capital rows' one-time import and the account page's second door (P2).
+
+✅ **Built 2026-11-20 (P2)** — the rest of *as drawn*: old rows — a selling team's Setor / Tarik Modal made before the build are brought into Biaya once by `san expense import-capital` (also a `dev setup` step; `--dry-run`): exact type (in → Setoran modal, out → Prive), the account row's amount, day, note, who and account, linked to it so nothing posts twice (run twice → once; a warehouse team's rows untouched; `tools/san/expense_test.go`). The second door's marks: *Dicatat di halaman akun* on Biaya, *manual · who* kept on the account, the dialog's line on a selling team's account only.
+
+---
+
+## a-warehouse-records-its-expenses
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-11-30): *"and warehouse should have expense menu too"* — said with *"shop in selling expense should optional"* ([an-expense-names-a-shop-only-for-ads](#an-expense-names-a-shop-only-for-ads) 🔄). Until now the Expenses screen (*Biaya*) was a selling team's alone (`layouts/nav.ts` `accountsFor`): a warehouse's expenses were only the automatic ones — the stock it writes off and a transfer's shipping ([a-transfers-shipping-posts-as-an-expense](#a-transfers-shipping-posts-as-an-expense)) — which its daily Statement already subtracts.
+
+**The verdict.** A **warehouse team records its expenses too**: *Biaya* is in its accounts menu, the same screen as a selling team's — record, adjust, cancel, the month's totals, the list and its filters, paid from one of the team's operational accounts.
+
+| | |
+| --- | --- |
+| who | ⚠ my spec — the team's managers (owner, admin), as on a selling team (`isTeamManager`; the server's expense RPCs are scoped to managers already) |
+| the types | ⚠ my spec — **Gaji**, **Operasional** and **Lainnya**; not **Iklan** (a warehouse sells nothing and has no shops), and not *Prive* / *Setoran modal* (a warehouse's Setor / Tarik Modal stays on its account page — [capital-joins-the-types](#capital-joins-the-types) brings only a selling team's onto Biaya) |
+| the automatic rows | the stock it writes off and a transfer's shipping show in its list as they post today — nothing new is written for them |
+| where else it shows | its daily Statement (income − expenses) and the Expenses metric, under *Warehouse* — both read every expense already |
+| not changed | a selling team's Biaya |
+
+⛔ Not built — backlog #174.
+
+🔄 *(2026-11-30, owner *"A"*)* Its types gain the five of [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs) — rent, packing, transport, repairs (Operasional), day wages and overtime (Gaji) — shared with a selling team.
+
+✅ **Built 2026-11-30** (backlog #174) — *Biaya* sits in a warehouse's accounts menu for its owner and admin, where a selling team has it (`layouts/nav.ts` `accountsFor`, after the account report); `ExpenseCreate`, `ExpenseList` and `ExpenseAdjust` admit `ROLE_WAREHOUSE_OWNER` / `ROLE_WAREHOUSE_ADMIN` (staff refused, as a selling CS); `ExpenseCreate` refuses an Iklan type, Prive and Setoran modal from a warehouse team — InvalidArgument naming why, asked first (`warehouseRule`, the team's side from `TeamSides`); the record dialog's picker offers Gaji, Operasional and Lainnya without the capital pair (`recordableTypes`), so no shop field; adjust, cancel, the month card, the list, its filter and the phone layout as a selling team's. Its stock-loss rows list as inventory posts them, with no Adjust / Cancel (⚠ my reading — a write-off is the stock's, never typed here); a transfer's shipping stays on the account only (it is no Biaya record). The Statement and the Expenses metric read the by-hand rows with no code change (ExpenseDaily sums every row of the team; the fold puts them under Warehouse). Tests `expense_create_warehouse_test.go` (the real access interceptor included), `expense_types_test.go`; `layouts/nav.test.ts`; stories `pages/expenses/stories/Warehouse.stories.tsx`. The 🔄's five types are not in it (backlog #175): added to the shared table under Gaji / Operasional, they reach a warehouse's picker through `recordableTypes` with no change there.
+
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](#any-active-account-pays)**: the operational mark is dropped — read *one of the team's operational accounts* here as *one of the team's active accounts* (never archived, never `unknown`).
+
+---
+
+## five-types-for-a-warehouses-costs
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-11-30): *"any recomendation for expense type for warehouse ?"*, then **"A"**, as recommended, to: A add five types to the ONE shared list (a selling team may use them too) and relabel *Listrik* as *Listrik · air*; B the same five for warehouses only, hidden from a selling team — two lists to keep; C no new types, a warehouse makes do with *Perlengkapan* and *Uang keluar lain*.
+
+**The verdict.** Five types join the one list of [expense-types-sit-under-groups](#expense-types-sit-under-groups), for every team — the costs a warehouse runs on that had no type:
+
+| group | new type | covers |
+| --- | --- | --- |
+| Operasional | **Sewa tempat** | the building's rent |
+| Operasional | **Bahan packing** | boxes, tape, bubble wrap, plastic, thermal labels |
+| Operasional | **Transport · bensin · parkir** | runs to the courier or post office, fuel, parking |
+| Operasional | **Perbaikan · perawatan** | repairs to racks, trolleys, printers and scanners, the building |
+| Gaji | **Upah harian · lembur** | day labourers, overtime at peaks |
+
+| | |
+| --- | --- |
+| *Listrik* | relabelled **Listrik · air** — the same type, so water has a home; no row changes |
+| a warehouse's picker | Gaji, Operasional and Lainnya with the new types ([a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses)) |
+| a selling team's picker | the new types too |
+| expenses already recorded | keep their type; nothing is re-typed |
+
+⛔ Not built — backlog #175.
+
+✅ **Built 2026-11-30** (backlog #175) — `expense.proto` `ExpenseType` gains, appended (none renumbered), `EXPENSE_TYPE_RENT` (19, *Sewa tempat*), `PACKING_MATERIAL` (20, *Bahan packing*), `TRANSPORT` (21, *Transport · bensin · parkir*), `REPAIRS` (22, *Perbaikan · perawatan*) under Operasional and `DAILY_WAGES` (23, *Upah harian · lembur*) under Gaji — money out, no shop, not capital, posted to the account as `expense` (`expense_v1/expense_types.go`'s table; no migration: `expense_records.type` and the report's `type` hold any number). They are in the one list: a selling team's picker and a warehouse's (`recordableTypes` lets them through; `warehouseRule` refuses only Iklan and the capital pair). The picker places them under their groups, the older types keeping their order: Gaji — Gaji pokok, **Upah harian · lembur**, Bonus, Iuran (BPJS); Operasional — **Sewa tempat**, Listrik · air, Internet, Dapur, Alat, Perlengkapan, **Bahan packing**, **Transport · bensin · parkir**, **Perbaikan · perawatan**, Biaya bank, Selisih (`features/expense/expenseTypes.ts`); en *Rent*, *Packing material*, *Transport · fuel · parking*, *Repairs · maintenance*, *Daily wages · overtime*. *Listrik* reads **Listrik · air** (en *Electricity · water*) — the label only. Everything that lists the types takes them from that one table: the month card's lines, the group-or-type filter, the rows' *Grup › Jenis*, Analytic's Expenses — five fields appended (`ExpensesMetric` 27–31: `rent`, `packing_material`, `transport`, `repairs`, `daily_wages`), shown under their groups in Biaya's order, so it offers 28 figures where [the-expense-metric-shows-each-type-not-the-three-summaries](../analytic/rpc_provide_decision.md#the-expense-metric-shows-each-type-not-the-three-summaries) counted 23. With it, a warehouse's Biaya no longer draws what it can never use: its month card has no Iklan group and no *Modal* at Rp 0, and its filter no Iklan group, Prive or Setoran modal — the same `recordableTypes` the record dialog reads (`ExpenseTypeParts.tsx`; either still draws if it carries a figure, so the groups add up to the total); a selling team's is unchanged. Tests `expense_v1/expense_types_warehouse_costs_test.go`, `expense_types_test.go`, `metric_types_test.go`, `expense_create_warehouse_test.go`, `financial_account_v1/expense_types_listener_test.go`; stories `pages/expenses/stories/Warehouse`, `RecordTypes`, `ExpenseTypes`, `pages/analytic/expense`.
+
+---
+
+## the-root-team-manages-its-own-and-every-teams-money
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-11-30): *"Account and Expense also can manage in root team"*, then, asked what it means — A the root team holds its own accounts and expenses, head office's money (recommended); B from inside the root team, Accounts and Biaya get a team picker to manage any selling or warehouse team's money without switching (what the switcher's *All teams* already reaches — [the-switcher-offers-every-team](../user/context_decision.md#the-switcher-offers-every-team)); C both — *"B"*, then *"oh C seems good"*: **C**, against my recommendation.
+
+**The verdict.** The **root team** gets *Akun* (the accounts list and the account report) and *Biaya* in its menu, and they do two things:
+
+| | |
+| --- | --- |
+| its own money | the root team holds accounts and records expenses as a team — head office's bank accounts and costs; the same screens as a warehouse's ([a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses)) |
+| every team's money | a **team picker** on those screens: *Root team* (its own, the default) or any selling or warehouse team, searched like the switcher's *All teams*; the screen then reads and writes that team's accounts and expenses exactly as inside it — what Root records there is an override, stamped and badged *by Root team* ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)) |
+| who | ⚠ my spec — Root and the Administrator ([seeing-is-team-wide-moving-is-admin-and-up](#seeing-is-team-wide-moving-is-admin-and-up): *the root team, over every team*); the admin team (`TEAM_TYPE_ADMIN`) is not named and is left as it is |
+| the root team's expense types | ⚠ my spec — a warehouse's: Gaji, Operasional, Lainnya with [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs); no Iklan (head office has no shops), no *Prive* / *Setoran modal* (its capital stays on its account page) |
+| a picked team's types and shops | that team's — a selling team's full list and its shops, a warehouse's list |
+| not changed | switching into a team through *All teams* still works as today |
+
+⛔ Not built — backlog #176 (the root team's own accounts and Biaya) and #177 (the team picker).
+
+✅ **Built 2026-11-30 (#176 — its own money)** — the table's first row; the team picker (#177) is not in it. *Akun Keuangan* ▸ *Daftar Akun* · *Laporan Akun* · *Biaya* sits in the root team's Finance section for Root and the Administrator (`layouts/nav.ts` `rootTeamHoldsMoney`, `accountsFor`); no *Kewajiban* there — its RPCs admit Root, but no liability names the root team as a party, so its own list would always be empty; the admin team's menu and the root team's phone bar are unchanged. No proto change: every financial_account and expense request policy already names `ROLE_ROOT` and `ROLE_ADMINISTRATOR` (and the access interceptor admits the root team's two roles before any policy), and the account service asks no team type — the root team opens, lists, reads, reports, archives / restores, marks operational, transfers, records capital and reconciles its own accounts, and records, lists, adjusts and cancels its own expenses. Root in its OWN team holds its role there, so nothing it writes is an override (`is_override` false; the same person in a team it holds no role in still is — [an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)). Its types are a warehouse's: #174's rule is now *Iklan and the capital pair are a selling team's alone* (`expense_create.go` `sellingTypesRule`) — a warehouse keeps its words, the root team is refused InvalidArgument *only a selling team records an ads expense — this team sells nothing and has no shops* / *only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page*; `recordableTypes(teamType)` gives it a warehouse's picker, month card and filter. It has no shops (no withdrawals, no shop filter or links) and no Statement; its Setor / Tarik Modal stays on its account page (the capital door drops a team that does not sell). ⚠ Not decided: in Analytic's Expenses a root-team expense folds on neither side (seller 0, warehouse 0) — counted in the summary and time views, in no Seller or Warehouse row — [the-warehouse-is-its-own-group](../analytic/rpc_provide_decision.md#the-warehouse-is-its-own-group) names no group for it (asked as A/B/C). Tests `expense_v1/expense_create_root_team_test.go`, `financial_account_v1/root_team_accounts_test.go` (the real access interceptor); `layouts/nav.test.ts`; stories `pages/expenses/stories/RootTeam.stories.tsx`.
+
+✅ **Built 2026-12-01 (#177 — every team's money)** — the table's second row, in #179's accepted look ([the-root-team-products-prototype-is-accepted](../product/context_decision.md#the-root-team-products-prototype-is-accepted)). On the root team, for Root and the System Administrator, *Daftar Akun*, an account's page, *Laporan Akun* and *Biaya* sit under ONE scope (`router.tsx`: #179's `features/team/RootTeamScope.tsx` as a layout route over the four, with `features/financialAccount/rootTeamMoney.ts` `ROOT_MONEY_SCOPE`): no pick is the root team's OWN money — the screens as #176 built them, under a bar whose picker reads *Tim Root* (no pick prompt) — and the picker (`TeamSelect`: *Tim Root* first, then every selling team and warehouse, searched like *All teams*; never an admin team) enters the picked team by id in a second team context, under the *Bukan anggota tim ini — bertindak sebagai Root.* strip: its accounts, book, report and Biaya read and written exactly as inside it (a selling team's full types, Iklan and its shops included; a warehouse's list). The pick rides the address (`?team=12`) and every link between the screens through `useScopedPath` — a row to its account's page, the page's and the report's way back, *Laporan*, the report's account links, Biaya's *no operational account* link; picking *Tim Root* again (or clearing the field) drops it. A pick made on Biaya stays on Biaya, on the report on the report, on an account's page goes to the list. What Root writes there is stamped `is_override` by the server and badged *oleh tim Root* where a row names its person (the account book, Biaya). ⚠ my build details: a `?team=` naming no team the picker offers draws the bar and a prompt to pick; Root who also holds a role in the picked team acts there as that member, without the strip (as Produk). No server change: a Go test through the real access interceptor lets every RPC the screens call in for Root and the Administrator with a selling team's and a warehouse's id as scope and the override mark, refuses another team's Owner, and the real financial_account and expense services stamp every account row and Biaya row Root writes there (the payment Biaya posts included) — `backend/cmd/app_development/root_team_money_test.go`. Stories: `Pages/FinancialAccount/Accounts/RootTeam`, `Pages/Expenses/ExpensesPage/RootTeamPick`, `Layouts/RootTeamMoney`, `Components/Teams/TeamSelect/SeveralTypes`.
+
+---
+
+## any-active-account-pays
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-04): *"what is used for, its no sense ? just mark operational or
+> not"*, then *"because, now expense, restock and other can choose the account"*, and *"A"* — to: **A** drop the mark —
+> any active account of the team pays a restock, a Biaya or a payment, as a transfer's shipping already does
+> (recommended); **B** keep it only as a default — every active account offered, the marked ones first and pre-filled;
+> **C** keep it as it is and only fix the warehouse's confirm wording. **As recommended.** It reverses
+> [superseded-operational-accounts-pay-for-operations](#superseded-operational-accounts-pay-for-operations).
+
+**The verdict.** The operational mark is **dropped**. Every form that names the account that paid — a restock, a Biaya,
+a liability payment, a courier's cost — offers **every active account of the team**, and the server takes any of them.
+Nothing marks an account operational any more.
+
+```mermaid
+flowchart LR
+  T["the team's active accounts — BCA, ShopeePay, Kas Gudang"] --> P["Paid from — restock, Biaya, payment, shipping"]
+  U["an unknown account, an archived one"] -.->|"never offered"| P
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| what a form offers | the team's **active** accounts — never an archived one, never an `unknown` one ([a-shop-with-no-account-gets-an-unknown-one](#a-shop-with-no-account-gets-an-unknown-one): *never offered as Paid from* stands) |
+| what goes | the `operational_accounts` table, `FinancialAccountOperationalSet`, the account's `operational` field and the list's `operational_only` filter, the *Tandai / Hapus Tanda Operasional* menu items and their confirm, the accounts list's operational badge and its *Hanya operasional* filter, the server's *not operational* refusals (restock, Biaya, payment) |
+| the restock form with no account | keeps the *no account yet — create one* half for the owner and admin, CS still told to ask them; the *none marked operational* half goes ([the-account-box-points-to-the-accounts-page](../inventory/restock_decision.md#the-account-box-points-to-the-accounts-page)) |
+| not changed | a shop's withdrawal account (`shop_accounts`, *Arahkan*), the archived filter, who opens, archives and moves an account |
+| data | not in production — the table is dropped with its rows; the migration's Down recreates it empty |
+| what is given up | a way to keep an account (savings, a shop's withdrawal account) out of staff's *Paid from* list — each form's own account choice is the control now |
+
+### What it amends
+
+- [a-restock-must-name-the-account-that-paid](#a-restock-must-name-the-account-that-paid), [an-expense-must-name-the-account-that-paid](#an-expense-must-name-the-account-that-paid), [a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses), [money-in-on-biaya-is-its-own-change-type](#money-in-on-biaya-is-its-own-change-type) — *operational* → *active*.
+- [a-transfers-shipping-is-paid-from-any-active-account](../inventory/warehouse_transfer_decision.md#a-transfers-shipping-is-paid-from-any-active-account) — no longer the exception: one rule everywhere.
+- The screens' [superseded-operational-asks-before-it-changes](../../technical/frontend/financial_accounts_decision.md#superseded-operational-asks-before-it-changes) and the operational half of [superseded-operational-and-archived-share-one-filter-panel](../../technical/frontend/financial_accounts_decision.md#superseded-operational-and-archived-share-one-filter-panel).
+- Closes the backlog's parked row on the warehouse's mark / unmark confirm wording — there is no mark left to word.
+
+### What it does NOT settle
+
+Nothing open.
+
+⛔ Not built — backlog #247 (P1: every check and screen stops asking; the RPC, the field and the table stay so the
+tester's fixtures keep working) and #248 (P2: the RPC, the fields and the table removed, once the tester's specs stop
+calling it). Code comments, proto comments and `gen/` change with the build.
+
+🔄 *(2026-12-11, owner A)* **The acceptance rows follow it.** The rows #248 left stale are brought to this decision:
+[account.md](../../acceptances/financial_account/account.md) givens 10–11 lose *operational* and keep the shop link,
+12 and 32–35 read *⛔ replaced by any-active-account-pays* with what the app does now;
+[expense.md](../../acceptances/financial_account/expense.md) given 11 and
+[restock.md](../../acceptances/inventory/restock.md) givens 32–34 the same (35's given reads *no account*). Every then
+whose words changed went back to ⬜ for the tester to re-mark. Then (owner A, same day) restock.md and expense.md
+say *paying account* for the account that paid and list a given's account without *operational* — wording only,
+every status kept.
+
+✅ **Built 2026-12-04 (#247, P1)** — every check and screen stops asking; the RPC, the `operational` field, `operational_only` and `operational_accounts` stay for #248. Server: one rule per seam — inventory's `checkActive` (restock create, an ongoing update that changes the account, a transfer's shipping, a courier, a resolution's refund) and expense's `checkPayingAccount` (every type, Prive and Setoran modal included) take any ACTIVE account of the team and refuse an archived one, an `unknown` one (new `PayingAccount.Unknown`, read from the account's type by the composition root's `restock_accounts.go` / `expense_accounts.go` — the transfer path used to take one) and another team's, FailedPrecondition *"<name> is archived — it is not one of the team's active accounts"*, *"<name> has no bank named yet — it is …"*, *"account #N is …"*; `errAccountNotOperational` / `errNotOperational` and the *ask an admin to mark it operational* wording are gone; proto comments only (`restock_request`, `custom_shipment`, `expense`, `event`, `financial_account`). Screens: `FinancialAccountSelect` has no `operationalOnly` (every *Paid from* shares one read of the team's active accounts, `unknown` left out); the accounts list and the account page lose *Tandai / Hapus Tanda Operasional* and its confirm (`account-mark-operational-<id>`, `account-unmark-operational-<id>` removed), the Operasional badge (`account-operational-<id>` removed; the page's header badge had no id) and the Filter panel — it held *Hanya operasional* alone, the archived switch having left for its own view (`account-operational-only`, `account-options-trigger`, `account-options-panel`, `account-options-count` removed; the `?operational=` URL key dropped); `useOperationalSet` deleted. The restock form's account box keeps *Belum ada akun — buat satu.* (owner, admin, with the link) and *Minta owner atau admin Anda menyiapkan akun.* (CS) — `data-case="unmarked"` removed, the picker's empty line *Belum ada akun*; Biaya's hint *Tim ini belum punya rekening …* (`expense-no-operational` → `expense-no-account`), shown for every type, and switching type keeps the picked account. Tests: `cmd/app_development/restock_accounts_test.go`, `expense_accounts_test.go` (the real seam: an active, unmarked account raises a restock and records a Biaya; archived, `unknown` and another team's refused), `inventory_v1` `TestRestockRequestCreate_TakesAnyActiveAccount`, `TestRestockRequestUpdate_TakesAnyChangedActiveAccount`, the transfer and courier tests (+`unknown`), `expense_v1` `TestExpenseCreate_AnyActiveAccountPays`, `TestExpenseCreate_EveryTypeTakesAnyActiveAccount`, `TestExpenseAcceptance_11_AnActiveUnmarkedAccountPays`; stories `Pages/FinancialAccount/Accounts/Operational` (no mark), `…/Filters`, `…/Rows`, `…/RowMenu`, `Pages/FinancialAccount/Account/Actions` › *No operational mark*, `Components/Pickers/FinancialAccountSelect` › *Every active account*, `Pages/Inventory/Restock/RestockForm/Helpers` › *Account · …*, `pages/expenses` (RecordExpenseDialog, RecordTypes, Warehouse, RootTeamPick).
+
+✅ **Built 2026-12-10 (#248, P2)** — the mark is gone from the code and the data: `FinancialAccountOperationalSet` deleted (handler, tests, Storybook stub; its NAME and its two messages kept as empty tombstones with every field number and name reserved — protobuf cannot reserve a method), the account's `operational` field (10) and the list filter's `operational_only` (3) reserved, the `OperationalAccount` model removed and `operational_accounts` dropped by financial_account `00007` (Down recreates it empty, so `00001`'s Down still finds it). An account's answer is re-read in one query fewer (its shops only); Archive no longer deletes a mark. Seeds: `san audit frontend`'s seed opens its two paying accounts without marking them (184 calls); the perf seeds and every Go test that marked an account first stopped marking (the acceptance tests' *Account n operational* is a no-op helper until the givens are reworded). The acceptance givens that still set or read the mark — financial_account/account.md 10–12 and 32–35, expense.md 11, inventory/restock.md 32–35, and the *operational* word in other givens — are the owner's / hfrada's to rewrite; nothing in `docs/acceptances/` was edited.
+
+---
+
+## bank-and-wallet-offer-other
+
+> In chat *(owner, 2026-12-08)* — *"in every provider of the type, add other"*, right after he was told a digital wallet
+> offers ShopeePay alone and any other wallet opens as type Lainnya. His own instruction.
+
+**The verdict.** Every type whose provider a person picks ends its list with an **other** provider: a bank account
+offers BCA · BNI · Jago · **Bank lain**, a digital wallet ShopeePay · **Dompet lain**. A Mandiri or a GoPay account is
+then a bank or a wallet like any other — not type Lainnya.
+
+```mermaid
+flowchart LR
+  T{"type"} -->|"Rekening bank"| B["BCA · BNI · Jago · Bank lain"]
+  T -->|"Dompet digital"| W["ShopeePay · Dompet lain"]
+  T -->|"Kas"| K["Kas — set by itself, unchanged"]
+  T -->|"Lainnya"| L["Lainnya — set by itself, unchanged"]
+  B --> A["an ordinary account — its name says which bank or wallet"]
+  W --> A
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| the providers | two new values, one per type: `other_bank` — *Bank lain* / *Other bank* — and `other_wallet` — *Dompet lain* / *Other wallet*. ⚠ my spec: one per type, so the Account Report's provider groups keep banks and wallets apart and each label says which; never `unknown`, which stays the listener's and type Lainnya's |
+| the pair | ⚠ my spec: `other_bank` only with type bank, `other_wallet` only with type wallet — the server refuses any other pair, as it refuses half of the `unknown` pair ([lainnya-is-opened-by-the-server](#lainnya-is-opened-by-the-server)) |
+| cash | unchanged — its provider is Kas, set by the type, so there is no list to add to (⚠ my reading of *every provider of the type*) |
+| type Lainnya | unchanged — still the type for an account outside bank / wallet / cash, provider Lainnya, number optional |
+| which bank or wallet it is | the account's name — *Mandiri Operasional* — as [another-bank-is-provider-lainnya](#another-bank-is-provider-lainnya) had it. ⚠ my spec: the name field's placeholder suggests it once an other provider is picked |
+| what the account may do | everything a bank or wallet account does — reconcile, *Paid from*, receive a transfer, take a shop's withdrawals, a team payment — with no warning and no *Tentukan Rekening* |
+| the number | required, as for every bank and wallet · unique per provider ([a-real-account-is-recorded-once](#a-real-account-is-recorded-once)) — ⚠ so every bank outside the list shares `other_bank`: a Mandiri and a BRI account with the same number would collide. Rare; adding that bank to the list removes it |
+| the order and the default | ⚠ my spec: the other provider is last in its list; a new wallet still opens with ShopeePay picked (today's flow), a bank with none picked |
+| Tentukan Rekening | its fill-in offers the same lists, so an unknown account can become a *Bank lain* or *Dompet lain* account |
+| the storage | ⚠ my spec: `FinancialAccountProvider` gains `OTHER_BANK` 7 and `OTHER_WALLET` 8; a new migration widens `financial_accounts_provider_known` with `other_bank`, `other_wallet` |
+| every place a provider is named | the shared vocabulary, the Account Report's provider groups and its export, the analytic labels — each names both |
+| existing type-Lainnya accounts | left as they are (not in production) |
+| acceptance | no then lists the provider choices, so every given holds — `financial_account/account.md` 14–21 name BCA, 19 names type and provider other (Lainnya) |
+
+⛔ **Not built** — backlog #306, ⏸ waits for the Kanban switch (it starts as a card there).
+
+✅ **Built 2026-12-08 (#306)** — proto `FinancialAccountProvider` gains `OTHER_BANK` 7 and `OTHER_WALLET` 8 (FinancialAccountCreate takes providers 1–8, Tentukan Rekening's fill-in 1–5, 7, 8); `financial_account_service` migration `00005_other_bank_and_other_wallet` widens `financial_accounts_provider_known` with `other_bank`, `other_wallet`; `checkIdentity` (`financial_account_v1/account_rules.go`) refuses *Bank lain* off a bank account and *Dompet lain* off a digital wallet — InvalidArgument *"provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet"*, on New Account and Tentukan Rekening alike, the other providers still taken in any pair; the report export names them *Bank lain* / *Dompet lain* (`providerLabels`), each its own *Per Penyedia* group. Screens: `PROVIDERS_BY_TYPE` (`features/financialAccount/vocab.ts`) ends the bank list with *Bank lain* (Other bank) and the wallet list with *Dompet lain* (Other wallet), on New Account and Tentukan Rekening; a new wallet still opens on ShopeePay (`providerFor`), a bank with none picked; once an other provider is picked the name's example reads *mis. Mandiri Operasional* / *mis. GoPay Operasional* (Tentukan Rekening: *mis. Mandiri TikTok* / *mis. GoPay TikTok*, `namePlaceholderKey`); its badge is gray; Edit shows it in the fixed line; the Analytic page's provider rows name both (`pages/analytic/format.ts`). Tests: `TestFinancialAccountCreate_AnOtherBankAndAnOtherWalletOpen`, `…_AnOtherBankStillNeedsAUniqueNumber`, `…_AnOtherProviderGoesWithItsOwnTypeOnly`, `…_AnOtherBankIsAnOrdinaryAccount`, `TestFinancialAccountIdentify_FillInAsAnOtherBank` / `…_FillInAsAnOtherWallet`, `TestFinancialAccountReportExport_OtherProvidersReadAsBankLainAndDompetLain`, `features/financialAccount/vocab.test.ts`, stories *Pages/FinancialAccount/Accounts/Create* › Type decides provider · Other bank · Other wallet and *Pages/FinancialAccount/Account/Unknown* › Fill in as other bank.
+
+---
+
+## a-statement-row-says-how-it-came-where-from-and-who
+
+> Owner (Heri), in chat (2026-12-08, `revamp_dev` desktop chat): first *"withdrawal can be automatic and manual"* and *"and when automatic, it can read the identity right ?"* (both true — #297's Tambah Entri posts a withdrawal by hand; an imported or synced one stores its uploader, [every-entry-names-its-actor](../settlement/context_decision.md#every-entry-names-its-actor)); then *"A, and add bold on type automatic or manual, and in automatic can we change with by chrome extension ? so when we have other 3rd party app we can add other too later"* — to *"8 of 8: what should a withdrawal row on the account page say? **A** (recommended): it names its person either way: *otomatis · Ani Rahayu* (who imported or synced it) when it came from an import, and *manual · Ani Rahayu* when it was typed on Entri Toko, the same as a transfer row; result 2 becomes "the withdrawal row names the person who imported it". **B**: keep the page as it is — every withdrawal reads *otomatis* with no name, even one typed by hand. **C**: imported withdrawals stop storing the person."* (mock `D:/hermes/profiles/revamp_dev/accepts/q8_withdrawal_actor/` 01, 02; his additions drawn after the answer as 03). Raised by acceptance `financial_account/account.md` id 47's second then, *"the withdrawal row names no one"* (#171).
+
+**The verdict.** On an account's statement (the table and the row's detail dialog) every row says **how it came** — the word in **bold** — then, for an automatic row, **where it came from**, then **who**:
+
+| the row | reads (id · en) |
+| --- | --- |
+| typed by a person — opening, transfer, capital, adjustment, and a withdrawal posted by hand on Entri Toko (settlement source *Manual*) | **Manual** · Ani Rahayu · **By hand** · Ani Rahayu |
+| a withdrawal synced from the Chrome extension (settlement source *Extension*, the Shopee wallet sync) | **Otomatis** · Ekstensi Chrome · Ani Rahayu · **Automatic** · Chrome extension · Ani Rahayu |
+| a withdrawal from an uploaded statement file (settlement source *Importer*) | **Otomatis** · Impor file · Ani Rahayu · **Automatic** · File import · Ani Rahayu |
+| a later third-party app | its own settlement source value and its own name in the same slot — the label list is keyed by source, so adding an app is one value + one name |
+
+The person is the one settlement names for the row (the uploader / syncer / typer, override badge as today). It reverses the account page's *automatic — from where it happened* for every withdrawal (the type decided it) and id 47's *"names no one"*.
+
+| point | ⚠ my spec |
+| --- | --- |
+| where the source comes from | financial_account keeps the settlement row's `source_type` (already on `SettlementLogPosted`) on the withdrawal's account row and returns it in `FinancialAccountLogList`; a withdrawal posted by hand reads *Manual* although its type is a listener's |
+| rows with no source | an account row written before this (no source kept) or by another listener (Biaya, team payments) keeps **Otomatis** — dari tempat kejadiannya, the word bold; no backfill (dev data only, not in production) |
+| an automatic row with no person | the source with no name (**Otomatis** · Ekstensi Chrome) |
+| Biaya rows (`ViaExpenses`) | unchanged but for the bold word |
+| the words | *Ekstensi Chrome* is the owner's *"by chrome extension"*; the settlement ledger's own badge keeps *Ekstensi* / *Impor* ([the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge)) |
+| acceptance | id 47's second then contradicts this — reported to the tester to reword (*"the withdrawal row names the person who imported it"*); id 46's *"says automatic"* still holds |
+
+⛔ Not built — the build card is filed on the board (tier 4).
+
+✅ **Built 2026-12-08 (#316)** — proto `FinancialAccountLog.settlement_source = 15` (settlement's own `SourceType`, so a later app is one value there); `financial_account_service` migration `00006_withdrawal_settlement_source` adds `financial_account_logs.settlement_source TEXT NOT NULL DEFAULT ''` (no CHECK, no backfill); the withdrawal listener keeps `SettlementLogPosted.source_type` in settlement's own words — `manual`, `importer`, `extension`, read off the enum's name (`settlementSourceText` / `settlementSourceEnum`, `financial_account_v1/mapper.go`), a word the enum lost reads UNSPECIFIED — and `FinancialAccountLogList` returns it. Screens: `LogWay` (`pages/financial-account-detail/components/LogWay.tsx`, replacing `ViaExpenses`) draws the line under every row of `AccountLogTable` and the *Oleh* line of `AccountLogDetailDialog`: **Manual** · Ani Rahayu / **Otomatis** · Ekstensi Chrome · Ani Rahayu / **Otomatis** · Impor file · Ani Rahayu / **Otomatis** — dari tempat kejadiannya (en **By hand** / **Automatic** · Chrome extension / File import / — from where it happened), the bold word only; `cameByHand` + `SOURCE_KEY` in `features/financialAccount/vocab.ts` (MANUAL by hand whatever the type, any other source automatic, no source by type). ⚠ my spec, the build's defaults (not asked): a row with no person shows no name (**Otomatis** · Ekstensi Chrome, as the table says, and **Manual** alone); a source this screen has no name for (`ORDER`, never a withdrawal's) reads as no source; a Biaya capital row reads **Manual** · dari Biaya #N · who; a no-source automatic row shows no name even when a person is stored (the table's *keeps* wording). Test ids: `account-log-how-<id>` (`data-how` manual / automatic), `account-log-source-<id>`, `account-log-detail-how`, `account-log-detail-source`. Tests: `TestWithdrawal_KeepsHowItCame`, `TestWithdrawal_EverySettlementSourceComesBackAsItWent`, `TestFinancialAccountLogList_AWithdrawalSaysHowItCame`, `features/financialAccount/vocab.test.ts` (*where an automatic row came from*), stories *Pages/FinancialAccount/Account/How it came* (every kind, en + id, 1662, 1181, phone detail) and the updated *Row origin*, *Statement › Which way in*, *FromBiaya*.

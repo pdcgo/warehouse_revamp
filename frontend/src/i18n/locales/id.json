@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Beranda",
+    "notifications": "Notifikasi",
     "teams": "Tim",
     "categories": "Kategori",
     "shipping": "Pengiriman",
@@ -43,13 +44,15 @@
     "discoverSupplier": "Temukan Pemasok",
     "supplierReport": "Laporan Pemasok",
     "warehouseTransfer": "Transfer Stok",
+    "ordersList": "Daftar",
+    "orderDraftsShort": "Draf",
+    "customShipments": "Kirim Paket",
     "sectionOperations": "Operasional",
     "sectionFinance": "Keuangan",
     "sectionTeam": "Tim",
     "bundles": "Bundel",
-    "ordersList": "Daftar",
-    "orderDraftsShort": "Draf",
     "foundStock": "Stok Ditemukan",
+    "apps": "Aplikasi",
     "stockThoniRestock": "Restok (Thoni)",
     "stockThoniRacks": "Rak (Thoni)",
     "stockThoniProducts": "Produk (Thoni)"
@@ -163,6 +166,7 @@
     "statusRecorded": "Menunggu",
     "statusConfirmed": "Diterima",
     "statusRejected": "Ditolak",
+    "statusCancelled": "Dibatalkan",
     "statusUnknown": "—",
     "kindWarehouse": "Tim gudang",
     "kindSelling": "Tim penjual",
@@ -181,6 +185,13 @@
     "rejectReasonPlaceholder": "Contoh: tidak ada transfer sejumlah ini masuk ke rekening kami",
     "rejectReasonHelp": "Pembayar membaca ini. Beri tahu mereka apakah harus mengirim ulang bukti atau uangnya.",
     "rejectLabel": "Tolak Pembayaran",
+    "cancel": "Batalkan",
+    "cancelTitle": "Batalkan Pembayaran",
+    "cancelMessage": "Tarik kembali pembayaran tertunda sebesar {{amount}} ini? Belum ada yang dicatat, jadi saldo tetap seperti semula. {{name}} tidak akan melihatnya lagi untuk diterima, pembayaran ini tetap ada di riwayat Anda sebagai dibatalkan, dan Anda bisa membuat pembayaran baru.",
+    "cancelConfirm": "Batalkan Pembayaran",
+    "cancelKeep": "Simpan Pembayaran",
+    "cancelDone": "Pembayaran dibatalkan",
+    "cancelFailed": "Pembayaran tidak dapat dibatalkan",
     "recordTitle": "Buat Pembayaran",
     "recordDescription": "Catat pembayaran yang Anda kirim ke {{name}}. Statusnya tertunda sampai mereka mengonfirmasi telah menerimanya — mencatat saja tidak menggerakkan buku besar.",
     "recordAmount": "Jumlah",
@@ -215,6 +226,7 @@
     "requestSent": "Anda meminta {{name}} membayar {{amount}} pada {{date}}.",
     "causeReturnIncidentalFee": "Biaya kurir retur · pesanan #{{id}}",
     "causeTransferFee": "Biaya kurir transfer · transfer #{{id}}",
+    "causeCustomShipmentFee": "Biaya kurir kirim paket · paket #{{id}}",
     "recordNotePlaceholder": "Contoh: transfer BCA tanggal 7 Nov",
     "tabAll": "Semua",
     "emptyAll": "Tidak ada perubahan saldo antara Anda dalam rentang ini.",
@@ -236,6 +248,11 @@
     "copied": "Tersalin",
     "copyFailed": "Gagal menyalin — pilih teksnya dan salin manual",
     "filters": "Filter",
+    "apply": "Terapkan",
+    "reset": "Reset",
+    "activeFilters": "Filter aktif",
+    "removeFilter": "Hapus filter {{name}}",
+    "all": "Semua",
     "done": "Selesai",
     "sortBy": "Urutkan menurut {{column}}",
     "previousPage": "Halaman sebelumnya",
@@ -252,6 +269,7 @@
       "failed": "Ekspor tidak dapat diselesaikan",
       "noFile": "Ekspor berakhir tanpa file"
     },
+    "opensInNewTab": "terbuka di tab baru",
     "moreFilters": "Filter Lainnya"
   },
   "readyLine": {
@@ -310,71 +328,43 @@
     "toOnly": "Sampai {{date}}"
   },
   "returns": {
-    "title": "Retur",
     "selectTeam": "Pilih tim untuk melihat retur-nya.",
-    "warehouseOnly": "Retur adalah antrean tim gudang.",
-    "preview": "Data pratinjau",
-    "forceReturn": "Paksa Retur",
-    "statOngoing": "Berjalan",
-    "statOngoingHint": "dalam perjalanan — belum diterima",
-    "statOngoingValue": "Nilai berjalan",
-    "statOngoingValueHint": "pada perkiraan nilai refund",
-    "statReceived": "Diterima · 30 hari terakhir",
-    "statReceivedHint": "dihitung & diperiksa",
-    "searchPlaceholder": "Cari retur, pesanan, atau pelanggan",
-    "statusAll": "Semua",
-    "teamAll": "Semua tim",
-    "shopAll": "Semua toko",
-    "colReturn": "Retur",
-    "colOrder": "Pesanan",
-    "colTeam": "Tim",
-    "colShop": "Toko",
-    "colCustomer": "Pelanggan",
-    "colNote": "Catatan",
-    "colItems": "Item",
-    "colValue": "Nilai",
-    "colCreated": "Dibuat",
-    "colAccepted": "Diterima",
-    "acceptedBy": "oleh {{name}}",
-    "colStatus": "Status",
-    "noOrder": "Tanpa pesanan",
-    "empty": "Tidak ada retur yang cocok.",
-    "dateField": {
-      "created": "Retur dibuat",
-      "orderCreated": "Pesanan dibuat",
+    "warehouseOnly": "Retur adalah antrean tim gudang."
+  },
+  "returnList": {
+    "pending": {
+      "acceptedDate": {
+        "label": "Tanggal diterima",
+        "reason": "Memilih Diterima belum menyaring daftar — rentang tanggalnya diabaikan, karena daftar belum bisa dibaca menurut tanggal retur diterima."
+      }
+    },
+    "title": "Retur",
+    "searchPlaceholder": "Cari no. pesanan, ref, resi atau pelanggan",
+    "tab": {
+      "waiting": "Menunggu diterima",
+      "accepted": "Sudah diterima",
+      "all": "Semua"
+    },
+    "col": {
+      "order": "Pesanan",
+      "seller": "Penjual",
+      "asked": "Menunggu",
       "accepted": "Diterima"
     },
-    "detail": {
-      "back": "Retur",
-      "notFound": "Retur tidak ditemukan.",
-      "invalidId": "ID retur tidak valid.",
-      "receive": "Terima & Periksa",
-      "receivePreview": "Alur terima & periksa hadir saat layanan retur tersedia.",
-      "summary": "Retur",
-      "receivedOn": "Diterima pada",
-      "receivedByLabel": "Diterima oleh",
-      "lines": "Barang retur",
-      "sku": "Kode produk",
-      "product": "Produk",
-      "qty": "Jumlah",
-      "sellable": "Layak jual",
-      "writtenOff": "Dihapusbukukan",
-      "placed": "Ditempatkan",
-      "unplaced": "Belum ditempatkan",
-      "lineValue": "Refund",
-      "expectedTotal": "Total item",
-      "sellableTotal": "Layak jual",
-      "writtenOffTotal": "Dihapusbukukan",
-      "valueTotal": "Nilai refund",
-      "inspectionPending": "Barang belum tiba — dihitung & diperiksa saat diterima.",
-      "cancelledNote": "Retur ini dibatalkan — barang tidak pernah tiba.",
-      "unknownProduct": "Barang tidak dikenal"
+    "goesTo": "Dikirim ke {{warehouse}}",
+    "goesToWhy": "{{warehouse}} adalah gudang retur {{seller}}, jadi paket ini dikirim ke sana dan hanya {{warehouse}} yang bisa menerimanya. Pesanan ini tampil di sini karena dikirim dari gudang ini.",
+    "noReturnWarehouseWhy": "{{seller}} belum mengatur gudang retur, jadi belum ada gudang yang bisa menerima retur ini.",
+    "noReturnWarehouse": "Belum ada gudang retur",
+    "accept": "Terima",
+    "acceptLabel": "Terima retur #{{id}}",
+    "empty": {
+      "waiting": "Tidak ada retur yang menunggu diterima.",
+      "accepted": "Belum ada retur yang diterima.",
+      "hint": "Retur muncul di sini setelah CS menandai pesanan sebagai retur, atau kru menemukannya lewat Terima Retur."
     },
-    "status": {
-      "ongoing": "Berjalan",
-      "received": "Diterima",
-      "cancelled": "Dibatalkan",
-      "lost": "Hilang"
+    "block": {
+      "asked": "Menunggu sejak {{when}}",
+      "accepted": "Diterima {{when}}"
     }
   },
   "customerLineItem": {
@@ -394,6 +384,9 @@
     "priceUnknown": "Harga tidak terbaca",
     "total": "Total",
     "totalPartial": "Sebagian"
+  },
+  "teamItem": {
+    "viewImage": "Lihat gambar {{name}}"
   },
   "productListItem": {
     "stock": "Stok {{n}}",
@@ -453,47 +446,10 @@
     },
     "division": {
       "label": "Pembagian produk",
+      "all": "Semua",
       "priority": "Prioritas",
       "research": "Riset",
       "general": "Umum"
-    },
-    "pending": {
-      "warehouse": {
-        "label": "Filter gudang",
-        "reason": "Stok dicatat di layanan inventaris, sedangkan daftar ini datang dari katalog produk. Menyaring daftar berhalaman menurut gudang butuh satu bacaan yang menggabungkan keduanya. Pilihannya disimpan, tapi belum menyaring."
-      },
-      "division": {
-        "label": "Pembagian produk",
-        "reason": "Prioritas, Riset dan Umum ditetapkan per produk, tapi aturannya belum ada di context bisnis dan belum disimpan di mana pun. Pilihannya disimpan, tapi belum menyaring."
-      },
-      "category": {
-        "label": "Filter kategori",
-        "reason": "Pencarian produk lintas tim belum menerima filter kategori. Pilihannya disimpan, tapi belum menyaring."
-      },
-      "stock": {
-        "label": "Filter stok",
-        "reason": "Sama seperti gudang: stok siap ada di layanan inventaris, dan daftar ini belum bisa disaring dengannya. Pilihannya disimpan, tapi belum menyaring."
-      },
-      "crossRange": {
-        "label": "Filter harga cross",
-        "reason": "Harga modal produk tim lain belum bisa dibaca lintas tim, jadi harga cross-nya belum bisa disaring. Isiannya disimpan, tapi belum menyaring."
-      },
-      "crossPrice": {
-        "label": "Harga cross produk tim lain",
-        "reason": "Harga modal produk tim lain belum bisa dibaca lintas tim. Harga cross yang tampil adalah contoh, dihitung dengan markup asli produknya. Produk tim Anda sendiri memakai angka asli."
-      },
-      "cardStock": {
-        "label": "Stok produk tim lain",
-        "reason": "Stok siap dan stok yang dikirim hanya bisa dibaca untuk produk tim Anda sendiri. Angka di kartu produk tim lain adalah contoh."
-      },
-      "divisionBadge": {
-        "label": "Badge pembagian produk",
-        "reason": "Pembagian Prioritas, Riset dan Umum belum disimpan di mana pun. Badge di kartu adalah contoh."
-      },
-      "lockFilter": {
-        "label": "Filter kunci",
-        "reason": "Produk yang dikunci kini dikirim server ke Discover, tapi server belum punya filter kunci, dan apakah minimum sudah mengunci sebuah produk bergantung pada stok siapnya, yang ada di layanan inventaris. Pilihannya disimpan, tapi belum menyaring."
-      }
     },
     "stock": {
       "ready": "Siap",
@@ -518,7 +474,7 @@
       "open": "Terbuka",
       "locked": "Terkunci",
       "openHint": "Tim lain bisa mengambilnya sekarang",
-      "lockedHint": "Dikunci pemiliknya, atau stok siapnya sudah di batas minimum atau di bawahnya"
+      "lockedHint": "Dikunci pemiliknya, atau stok siapnya di semua gudang di bawah batas minimum"
     }
   },
   "discoverDetail": {
@@ -527,7 +483,6 @@
     "invalidId": "ID produk tidak valid.",
     "notFound": "Produk tidak ditemukan.",
     "team": "Tim",
-    "coverOnly": "Hanya sampul",
     "crossPrice": "Harga cross",
     "cost": "Harga modal",
     "openOwn": "Buka di Produk Saya",
@@ -539,41 +494,7 @@
     "stockHelp": "Pesanan dikirim dari satu gudang — di sinilah stoknya siap, dan berapa harganya di gudang itu.",
     "warehouse": "Gudang",
     "ready": "Siap",
-    "noWarehouses": "Belum ada gudang.",
-    "pending": {
-      "division": {
-        "label": "Prioritas / Riset",
-        "reason": "data contoh — pembagian produk diatur per produk tapi belum disimpan di mana pun, jadi sama dengan contoh di kartu Temukan Produk"
-      },
-      "gallery": {
-        "label": "Gambar",
-        "reason": "hanya sampul — galeri lengkap datang dari ProductDetail, yang hanya menjawab tim pemilik"
-      },
-      "ongoing": {
-        "label": "Dalam pengiriman",
-        "reason": "data contoh — stok tim lain yang masih dikirim belum bisa dibaca lintas tim; stok siap di atasnya nyata, jumlah semua rak"
-      },
-      "crossPrice": {
-        "label": "Harga cross",
-        "reason": "data contoh — modal dikarang lalu ditambah markup asli produk, di Info dan dibagi per gudang yang menyimpannya; modal tim lain belum bisa dibaca, dan siapa yang boleh melihatnya belum diputuskan"
-      },
-      "derived": {
-        "label": "Produk turunan",
-        "reason": "data contoh — barang yang diretur ke tim lain menjadi produk tim itu; tautan itu belum dicatat, jadi baris yang tampil sama dengan contoh di halaman produk pemiliknya"
-      },
-      "suppliers": {
-        "label": "Pemasok",
-        "reason": "data contoh — pemasok, toko pemasok, dan link tokonya asli; bahwa produk ini dibeli di toko itu, serta jumlah kiriman dan unitnya, masih karangan sampai restok yang diterima mencatat tokonya"
-      },
-      "daily": {
-        "label": "Keluar masuk harian",
-        "reason": "data contoh — pergerakan stok belum dijumlahkan per hari; sama dengan contoh di halaman produk pemiliknya"
-      },
-      "history": {
-        "label": "Riwayat stok",
-        "reason": "data contoh — riwayat stok boleh dibaca semua tim, tapi baru tim pemilik yang bisa membacanya; tiap gudang berakhir di stok siapnya yang asli. Produk tim Anda sendiri memakai riwayat asli"
-      }
-    }
+    "noWarehouses": "Belum ada gudang."
   },
   "products": {
     "toast": {
@@ -597,6 +518,12 @@
     "totalStat": "Total produk",
     "noTeam": "Pilih tim untuk mengelola produknya.",
     "newProduct": "Produk Baru",
+    "rootTeam": {
+      "lead": "Katalog tim penjual mana pun — pilih tim yang produknya Anda kelola.",
+      "teamLabel": "Tim penjual",
+      "pickPlaceholder": "Pilih tim penjual",
+      "pickPrompt": "Pilih tim penjual untuk melihat dan mengelola produknya."
+    },
     "archiveView": {
       "open": "Arsip",
       "title": "Arsip Produk",
@@ -607,16 +534,6 @@
       "lockedNow": "Terkunci sekarang",
       "stockAgeAll": "Semua umur stok",
       "stockAgeAtLeast": "{{days}} hari atau lebih"
-    },
-    "pending": {
-      "lockFilter": {
-        "label": "Filter kunci",
-        "reason": "Daftar produk belum bisa disaring menurut kunci — pilihannya disimpan, tapi semua produk tetap tampil."
-      },
-      "stockAgeFilter": {
-        "label": "Filter umur stok",
-        "reason": "Daftar produk belum bisa disaring menurut umur stok — umurnya ada di data stok, jadi pilihannya disimpan, tapi semua produk tetap tampil."
-      }
     },
     "lock": {
       "title": "Kunci",
@@ -641,6 +558,13 @@
       "lockedNow": "Terkunci",
       "lockedNowHint": "Total stok {{total}} di bawah minimum {{min}} — tim lain tidak bisa memesannya sekarang",
       "saved": "Kunci disimpan"
+    },
+    "research": {
+      "label": "Produk riset",
+      "hint": "Tampil di Riset pada Temukan Produk",
+      "savedOn": "Ditandai sebagai produk riset",
+      "savedOff": "Bukan produk riset lagi",
+      "failed": "Gagal mengubah tanda riset"
     },
     "lead": "Katalog tim ini — yang dijual, yang ada di rak, dan yang sedang dikirim.",
     "none": "Belum ada produk.",
@@ -676,6 +600,9 @@
       "product": "Produk",
       "ready": "Siap",
       "ongoing": "Dikirim",
+      "inTransit": "Dalam transfer",
+      "inTransitTitle": "Unit dalam transfer antar gudang, belum diterima",
+      "inTransitToTitle": "Unit menuju {{warehouse}}, belum diterima",
       "reserved": "Dipesan",
       "oldestBatch": "Batch terlama",
       "lastOrder": "Pesanan terakhir",
@@ -723,14 +650,18 @@
         "batch": "Batch",
         "cross": "Tim lain",
         "derived": "Turunan",
-        "warehouse": "Per gudang"
+        "warehouse": "Per gudang",
+        "tags": "Tag",
+        "history": "Riwayat"
       },
       "section": {
         "info": "Info Produk",
         "batch": "Batch",
         "cross": "Penjualan Tim Lain",
         "derived": "Produk Turunan",
-        "warehouse": "Per Gudang"
+        "warehouse": "Per Gudang",
+        "tags": "Tag",
+        "history": "Riwayat Produk"
       },
       "layer": {
         "unitCost": "Harga modal",
@@ -748,20 +679,6 @@
       "emptyInWarehouse": "Coba gudang lain, atau semua gudang.",
       "batchTotal": "Siap dengan modal diketahui: {{value}}",
       "historyEmpty": "Belum ada pergerakan.",
-      "pending": {
-        "suppliers": {
-          "label": "Pemasok",
-          "reason": "Pemasok, toko pemasok, dan link tokonya asli. Bahwa produk ini dibeli di toko itu masih karangan sampai restok yang diterima mencatat tokonya, dan kiriman, unit, serta modal terakhir perlu batch dikelompokkan per pemasok oleh server."
-        },
-        "derived": {
-          "label": "Produk turunan",
-          "reason": "Barang yang diretur ke tim lain selain pemiliknya menjadi produk tim itu. Tautan itu belum dicatat, dan baris yang tampil — dua arah — adalah contoh."
-        },
-        "daily": {
-          "label": "Keluar masuk harian",
-          "reason": "Setiap pergerakan ada di Riwayat Stok, tapi belum ada yang menjumlahkannya per hari — yang masuk, yang keluar, dan sisa stok di akhir hari. Baris yang tampil adalah contoh."
-        }
-      },
       "suppliers": {
         "supplier": "Pemasok",
         "store": "Toko pemasok",
@@ -770,7 +687,10 @@
         "lastCost": "Modal terakhir",
         "last": "Kiriman terakhir",
         "deliveriesCount_other": "{{count}} kiriman",
-        "none": "Belum ada pemasok yang tercatat untuk produk ini."
+        "none": "Belum ada pemasok yang tercatat untuk produk ini.",
+        "unknownSupplier": "Pemasok #{{id}}",
+        "unknownStore": "Toko #{{id}}",
+        "noStore": "Dibeli tanpa toko pemasok"
       },
       "derived": {
         "from": "Turunan dari",
@@ -799,6 +719,7 @@
       "highlight": {
         "ready": "{{n}} pcs siap",
         "ongoing": "+{{n}} pcs dalam pengiriman",
+        "inTransit": "+{{n}} pcs dalam transfer",
         "value": "modal {{value}}",
         "status": {
           "out": "Habis",
@@ -827,6 +748,7 @@
         "skuTaken": "kode produk yang belum dipakai",
         "name": "nama",
         "category": "kategori",
+        "categoryGone": "kategori yang masih ada",
         "markup": "markup cross yang benar",
         "minimum": "stok minimum"
       },
@@ -843,6 +765,7 @@
       "descriptionPlaceholder": "Contoh: kopi arabika bubuk kemasan 250 g, sangrai medium, tahan 12 bulan",
       "categoryPlaceholder": "Pilih kategori",
       "categoryHelp": "Setiap produk dikelompokkan di bawah kategori akhir.",
+      "categoryGone": "Kategori ini sudah dihapus — pilih kategori lain",
       "crossMarkupHelp": "Tambahan yang dibayar tim lain di atas harga modal Anda saat menjual produk ini di pesanan mereka. Kosongkan jika tidak ada.",
       "crossMarkupInvalid": "Masukkan persen antara 0 dan 1000.",
       "units": "pcs",
@@ -861,6 +784,9 @@
       "readyHint": "harga modal",
       "ongoing": "Dikirim",
       "ongoingHint": "perkiraan, harga modal",
+      "inTransit": "Dalam transfer",
+      "inTransitHint": "antar gudang, harga modal",
+      "inTransitToHint": "menuju {{warehouse}}, harga modal",
       "pcs": "{{n}} pcs",
       "pending": "Menunggu layanan stok",
       "lastOrder": "Pesanan terakhir",
@@ -884,15 +810,82 @@
     },
     "picker": {
       "archived": "Arsip",
-      "none": "Produk tidak ditemukan",
-      "typeTwo": "Ketik minimal 2 huruf nama atau kode produk",
-      "pending": {
-        "warehouseOpensEmpty": {
-          "label": "Produk gudang ini, dibuka tanpa ketikan",
-          "reason": "Pencarian produk gudang masih meminta 2 huruf, jadi daftarnya belum bisa tampil sebelum diketik."
-        }
+      "none": "Produk tidak ditemukan"
+    },
+    "tags": {
+      "column": "Tag",
+      "filterAll": "Semua tag",
+      "filterSearch": "Cari tag",
+      "filterEmpty": "Belum ada tag",
+      "noMatch": "Tidak ada tag yang cocok",
+      "none": "Produk ini belum punya tag.",
+      "add": "Tambah tag…",
+      "addLabel": "Tambah tag",
+      "typeToCreate": "Ketik nama untuk membuat tag baru",
+      "createCustom": "Buat tag “{{name}}”",
+      "createSystem": "Buat tag sistem “{{name}}”",
+      "adminOnly": "Khusus admin",
+      "alreadyOn": "Sudah ada di produk ini",
+      "shared": "Tim pemilik dan setiap gudang yang menyimpan stoknya melihat tag yang sama.",
+      "lockedHint": "Tag sistem (bergembok) dipasang oleh aplikasi atau admin; Anda tidak bisa mengubahnya.",
+      "adminHint": "Sebagai admin, Anda juga bisa membuat tag sistem, memasang atau melepasnya, serta mengganti nama atau menghapus tag apa pun selain tag aplikasi.",
+      "byApp": "Dipasang aplikasi",
+      "saveFailed": "Tag tidak tersimpan",
+      "editItem": "Ubah Tag",
+      "rowTitle": "Tag · {{code}}",
+      "manage": {
+        "open": "Kelola tag",
+        "title": "Kelola tag produk",
+        "hint": "Tag produk semua tim. Ganti nama atau hapus berlaku di setiap produk yang memakainya.",
+        "usage_one": "{{count}} produk",
+        "usage_other": "{{count}} produk",
+        "rename": "Ganti nama {{name}}",
+        "delete": "Hapus {{name}}",
+        "save": "Simpan",
+        "taken": "Nama ini sudah dipakai tag lain.",
+        "deleteTitle": "Hapus tag “{{name}}”?",
+        "deleteMessage_one": "Tag ini dilepas dari {{count}} produk yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessage_other": "Tag ini dilepas dari {{count}} produk yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessageNone": "Belum ada produk yang memakainya. Tag ini hilang dari daftar semua tim.",
+        "deleteConfirm": "Hapus tag"
       }
-    }
+    },
+    "history": {
+      "none": "Belum ada perubahan.",
+      "codeChanged": "Kode berubah",
+      "by": "oleh {{name}}",
+      "updated": "Produk diubah",
+      "changed": "diubah",
+      "changedField": "Sebuah isian",
+      "notLocked": "Tidak dikunci"
+    },
+    "reprint": {
+      "open_one": "Cetak ulang kode ({{count}})",
+      "open_other": "Cetak ulang kode ({{count}})",
+      "title": "Cetak Ulang Kode",
+      "warehouseOnly": "Hanya gudang yang mencetak ulang labelnya.",
+      "back": "Kembali ke Produk",
+      "count_one": "{{labels}} label · {{count}} produk",
+      "count_other": "{{labels}} label · {{count}} produk",
+      "none": "Tidak ada kode yang menunggu dicetak ulang di sini",
+      "noneHint": "Setiap produk yang kodenya berganti sudah dicetak label barunya di gudang ini.",
+      "lead": "Kode produk berikut sudah berganti. Cetak labelnya dan tempel di raknya, menutup stiker lama — setelah dicetak, produknya tidak lagi menunggu di sini, dan tagnya lepas setelah setiap gudang yang menyimpannya mencetak.",
+      "settingsLine": "Pengaturan label: {{width}} × {{height}} mm · {{rows}} × {{columns}} — sesuai Cetak Label di perangkat ini.",
+      "more_one": "{{count}} label lagi menunggu cetakan berikutnya — satu cetakan mengirim sebanyak batas perangkat.",
+      "more_other": "{{count}} label lagi menunggu cetakan berikutnya — satu cetakan mengirim sebanyak batas perangkat.",
+      "toPrintLine_one": "{{count}} label, satu per rak",
+      "toPrintLine_other": "{{count}} label, satu per rak",
+      "formerCode": "dulu {{code}}",
+      "where_one": "{{placement}} · {{count}} pcs di rak",
+      "where_other": "{{placement}} · {{count}} pcs di rak",
+      "printed_one": "Dicetak — {{count}} produk tidak lagi menunggu di sini.",
+      "printed_other": "Dicetak — {{count}} produk tidak lagi menunggu di sini.",
+      "codeChanged_one": "Kode {{count}} produk berganti lagi sejak halaman ini dibaca — cetak label barunya sekarang.",
+      "codeChanged_other": "Kode {{count}} produk berganti lagi sejak halaman ini dibaca — cetak label barunya sekarang.",
+      "moreProducts_one": "{{count}} produk lagi menunggu setelah ini — tampil di sini setelah yang ini dicetak.",
+      "moreProducts_other": "{{count}} produk lagi menunggu setelah ini — tampil di sini setelah yang ini dicetak."
+    },
+    "rowMenuTitle": "Produk {{code}}"
   },
   "bundles": {
     "title": "Bundel",
@@ -983,9 +976,17 @@
       "lockedShort": "Dikunci pemiliknya",
       "archivedShort": "Diarsipkan",
       "sum": "{{per}} per bundel · {{ready}} siap · cukup untuk {{enough}}"
-    }
+    },
+    "rowMenuTitle": "Bundel {{name}}"
   },
   "orders": {
+    "rowStep": {
+      "complete": "Selesai",
+      "ship": "Kirim"
+    },
+    "rowMenu": {
+      "title": "Pesanan {{ref}}"
+    },
     "recipient": "Penerima",
     "placed": "Dipesan",
     "placedBy": "oleh {{name}}",
@@ -996,14 +997,14 @@
     "actions": "Aksi",
     "viewDetail": "Lihat Detail",
     "step": {
-      "confirm": "Dikonfirmasi",
-      "picked": "Sudah diambil",
+      "confirm": "Dikemas",
+      "packed": "Selesai dikemas",
       "handover": "Sudah diserahkan"
     },
     "stage": {
       "pending": "Menunggu",
       "processed": "Diproses",
-      "picked": "Sudah diambil",
+      "packed": "Selesai dikemas",
       "shipping": "Sudah diserahkan",
       "shipped": "Dikirim",
       "completed": "Selesai",
@@ -1203,14 +1204,13 @@
     "detail": {
       "tab": {
         "info": "Info",
-        "timeline": "Riwayat",
-        "settlement": "Penyelesaian"
+        "timeline": "Riwayat"
       }
     },
     "timeline": {
       "placed": "Pesanan dibuat",
       "confirmed": "Pesanan dikonfirmasi",
-      "picked": "Sudah diambil",
+      "packed": "Selesai dikemas",
       "shipping": "Diserahkan ke kurir",
       "shipped": "Sedang dikirim",
       "completed": "Pesanan selesai",
@@ -1231,7 +1231,9 @@
       "awaitingShip": "Menunggu kurir",
       "awaitingShipped": "Menunggu terlihat jalan di platform",
       "awaitingDelivery": "Dalam perjalanan ke pembeli",
-      "awaitingReturn": "Menunggu barang kembali"
+      "awaitingReturn": "Menunggu barang kembali",
+      "forced": "dipaksa, tanpa scan · oleh {{who}}",
+      "forcedNoActor": "dipaksa, tanpa scan"
     },
     "rowAction": {
       "cancel": "Batalkan Order",
@@ -1250,8 +1252,8 @@
       "markLost": "Jadikan pesanan #{{id}} lost? Pesanan dihapusbukukan dan barangnya tidak kembali."
     },
     "editReceipt": {
-      "intro": "Hanya selama paket masih di gudang. Ubah nomor resi, file label, atau keduanya — setiap perubahan dicatat di catatan pesanan.",
-      "file": "File label",
+      "intro": "Hanya selama paket masih di gudang. Ubah nomor resi, file resi, atau keduanya — setiap perubahan dicatat di catatan pesanan.",
+      "file": "File resi",
       "save": "Simpan",
       "saved": "Nomor resi diperbarui"
     },
@@ -1283,17 +1285,94 @@
     "noWarehouseOrdersHint": "Pesanan dari tim penjual yang dikirim dari gudang ini muncul di sini.",
     "statusMoved": "Pesanan dipindah ke {{status}}",
     "label": {
-      "notShippedHere": "Pesanan #{{id}} tidak dikirim dari gudang ini — labelnya bukan untuk dicetak di sini",
-      "noLabel": "Pesanan #{{id}} belum punya label — minta penjual melampirkannya",
-      "refused": "Label pesanan #{{id}} tidak bisa dibuka",
-      "unreadable": "File label pesanan #{{id}} tidak bisa dibaca — minta penjual mengunggahnya lagi",
-      "someLeftOut_one": "{{count}} label tidak ada di PDF",
-      "someLeftOut_other": "{{count}} label tidak ada di PDF",
-      "noneToPrint": "Tidak ada label yang bisa dicetak"
+      "notShippedHere": "Pesanan #{{id}} tidak dikirim dari gudang ini — resinya bukan untuk dicetak di sini",
+      "noLabel": "Pesanan #{{id}} belum punya resi — minta penjual melampirkannya",
+      "refused": "Resi pesanan #{{id}} tidak bisa dibuka",
+      "unreadable": "File resi pesanan #{{id}} tidak bisa dibaca — minta penjual mengunggahnya lagi",
+      "someLeftOut_one": "{{count}} resi tidak ada di PDF",
+      "someLeftOut_other": "{{count}} resi tidak ada di PDF",
+      "noneToPrint": "Tidak ada resi yang bisa dicetak"
     },
     "settlementMissing": {
       "filter": "Settlement belum terbuka",
       "badge": "Belum ada akun settlement"
+    },
+    "changeShop": {
+      "action": "Ubah Toko",
+      "intro": "Untuk pesanan yang tercatat di toko yang salah. Hanya toko dengan marketplace yang sama dan yang boleh Anda kelola yang ditawarkan. Catatan pesanan menyebut kedua toko, dan laporan menghitung perpindahannya hari ini.",
+      "current": "Toko sekarang",
+      "newShop": "Toko baru",
+      "placeholder": "Pilih toko",
+      "next": "Lanjut",
+      "back": "Kembali",
+      "confirm": "Pindahkan pesanan #{{id}} dari {{from}} ke {{to}}? Settlement-nya ikut pindah, jadi statement {{to}} bisa diimpor.",
+      "saved": "Toko diubah",
+      "rowEdit": "Ubah toko pesanan {{ref}}",
+      "rowOrder": "Pesanan {{ref}}",
+      "hint": "Hanya toko {{marketplace}} tim ini yang boleh Anda kelola."
+    },
+    "reprintLabel": {
+      "badge": "Cetak ulang resi",
+      "badgeHint": "Penjual mengganti nomor resi atau file resi setelah dicetak — cetak lagi.",
+      "pickHint": "Penjual mengganti nomor resi atau file resi pesanan ini setelah dicetak. Cetak resi baru sebelum dikemas.",
+      "filter": "Perlu cetak ulang",
+      "handover": "Cetak ulang resi dulu",
+      "handoverHint": "Pesanan #{{id}}: resinya diganti setelah dicetak — cetak yang baru lalu tempel.",
+      "sellerHint": "Gudang sudah mencetak resi ini. Perubahan yang disimpan meminta gudang mencetak ulang resi."
+    },
+    "tags": {
+      "title": "Tag",
+      "column": "Tag",
+      "nav": "Tag",
+      "filterAll": "Semua tag",
+      "filterSearch": "Cari tag",
+      "filterEmpty": "Belum ada tag",
+      "noMatch": "Tidak ada tag yang cocok",
+      "none": "Pesanan ini belum punya tag.",
+      "editItem": "Ubah Tag",
+      "rowTitle": "Tag · {{ref}}",
+      "add": "Tambah tag…",
+      "addLabel": "Tambah tag",
+      "typeToCreate": "Ketik nama untuk membuat tag baru",
+      "createCustom": "Buat tag “{{name}}”",
+      "createSystem": "Buat tag sistem “{{name}}”",
+      "adminOnly": "Khusus admin",
+      "alreadyOn": "Sudah ada di pesanan ini",
+      "shared": "Tim penjual dan gudang pengirimnya melihat tag yang sama.",
+      "lockedHint": "Tag sistem (bergembok) dipasang oleh admin; Anda tidak bisa mengubahnya.",
+      "adminHint": "Sebagai admin, Anda juga bisa membuat tag sistem, memasang atau melepasnya, serta mengganti nama atau menghapus tag pesanan apa pun.",
+      "saveFailed": "Tag tidak tersimpan",
+      "manage": {
+        "open": "Kelola tag",
+        "title": "Kelola tag pesanan",
+        "hint": "Tag pesanan semua tim. Ganti nama atau hapus berlaku di setiap pesanan yang memakainya.",
+        "usage_one": "{{count}} pesanan",
+        "usage_other": "{{count}} pesanan",
+        "rename": "Ganti nama {{name}}",
+        "delete": "Hapus {{name}}",
+        "save": "Simpan",
+        "taken": "Nama ini sudah dipakai tag pesanan lain.",
+        "deleteTitle": "Hapus tag “{{name}}”?",
+        "deleteMessage_one": "Tag ini dilepas dari {{count}} pesanan yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessage_other": "Tag ini dilepas dari {{count}} pesanan yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessageNone": "Belum ada pesanan yang memakainya. Tag ini hilang dari daftar semua tim.",
+        "deleteConfirm": "Hapus tag"
+      }
+    },
+    "trackOnCourierSite": "Lacak di situs kurir",
+    "rootTeam": {
+      "teamLabel": "Tim penjual",
+      "pickPlaceholder": "Pilih tim penjual",
+      "createHelp": "Pesanan dibuat untuk tim ini — dengan toko, gudang, stok, dan kreditnya — dan ditandai “oleh tim Root”.",
+      "importSubtitle": "Pilih tim penjual yang pesanannya diperbarui file ini"
+    },
+    "confirmList": {
+      "awb": "AWB",
+      "orderId": "Order ID",
+      "courier": "Kurir"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]]."
     }
   },
   "orderDetail": {
@@ -1344,6 +1423,7 @@
       "title": "Pengiriman",
       "deadline": "Batas kirim",
       "noTracking": "Belum ada jejak pengiriman. Kebanyakan pesanan memang tidak punya — belum ada yang membaca balik dari kurir.",
+      "noResi": "Belum ada resi — jejak pengiriman terbaca setelah resi diisi.",
       "outbound": "Pengiriman order",
       "trail": "Jejak pengiriman"
     },
@@ -1368,10 +1448,12 @@
       "loss": "Rugi"
     },
     "settlement": {
-      "title": "Settlement"
+      "title": "Settlement",
+      "readFailed": "Settlement tidak dapat dibaca"
     }
   },
   "orderDrafts": {
+    "rowMenuTitle": "Draf {{ref}}",
     "title": "Draf Pesanan",
     "intro": "Pesanan yang belum selesai, dikirim aplikasi lain. Buka untuk melengkapinya di form pesanan, atau hapus yang tidak dipakai; tidak ada yang hilang sendiri di sini, dan stok tidak ditahan.",
     "selectTeamView": "Pilih tim untuk melihat draf pesanannya.",
@@ -1391,6 +1473,8 @@
     "gapRef": "Nomor pesanan marketplace",
     "shortHelp": "Mempromosikan draft berarti membuat pesanan, dan pesanan langsung mengambil barangnya dari rak — jadi draft tidak bisa dipromosikan jika stok kurang. Kurangi jumlahnya, kirim dari gudang yang stoknya cukup, atau biarkan draft ini sampai restock datang.",
     "noDrafts": "Belum ada draf pesanan.",
+    "noDraftsMatching": "Tidak ada draf yang cocok dengan filter ini.",
+    "searchPlaceholder": "Cari no. pesanan, pelanggan, telepon, resi atau produk",
     "selectAll": "Pilih semua draf di halaman ini",
     "selectOne": "Pilih draf {{id}}",
     "deleteSelected": "Hapus {{count}}",
@@ -1472,44 +1556,11 @@
         "valueLine": "barang + ongkir",
         "details": "Rincian",
         "paymentsTitle": "Nilai Transaksi per Akun Pembayar",
-        "paymentsNone": "Belum ada akun operasional untuk membayar restok."
-      },
-      "pending": {
-        "export": {
-          "label": "Ekspor",
-          "reason": "Belum ada yang membuat file restok — kliknya dibuang."
-        },
-        "courier": {
-          "label": "Filter kurir",
-          "reason": "Daftar restok belum bisa memfilter kurir — pilihannya disimpan, barisnya tidak berubah."
-        },
-        "summary": {
-          "label": "Statistik restok",
-          "reason": "Belum ada yang menghitung restok tim per status — semua angka contoh, dan tidak mengikuti filter."
-        },
-        "payments": {
-          "label": "Nilai per akun pembayar",
-          "reason": "Setiap restok menyimpan akun pembayarnya, tapi belum ada yang menjumlahkannya — akunnya asli, pembagiannya contoh."
-        },
-        "cancelReview": {
-          "label": "Pemeriksaan pembatalan",
-          "reason": "Dialog pembatalan bilang pembatalan akan diperiksa; belum ada yang memeriksanya."
-        },
-        "sellingNoteBy": {
-          "label": "Siapa dan kapan catatan ditulis",
-          "reason": "Tidak tersimpan — yang tampil adalah pembuatan atau perubahan terakhir restok, yang mungkin hanya mengubah baris."
-        },
-        "warehouseNote": {
-          "label": "Catatan gudang",
-          "reason": "Belum ada tempat menyimpan catatan gudang pada restok."
-        },
-        "lateNote": {
-          "label": "Mengubah catatan setelahnya",
-          "reason": "Setelah restok tiba, server mengunci catatannya — perubahan saat itu tidak tersimpan."
-        }
+        "paymentsNone": "Belum ada restok di status ini.",
+        "noAccount": "Tanpa akun pembayar",
+        "accountRef": "Akun #{{id}}"
       },
       "export": "Ekspor",
-      "exportPending": "Ekspor restok belum tersedia.",
       "courierAll": "Semua kurir"
     },
     "searchPlaceholder": "Cari restok, resi, pesanan atau kode produk",
@@ -1541,17 +1592,6 @@
       "printPicked_other": "Cetak {{count}} Restok",
       "clearPicked": "Hapus pilihan",
       "pickFull": "Maksimal {{max}} restok sekali cetak — sisanya tidak bisa dicentang.",
-      "pending": {
-        "cod": {
-          "label": "Ongkir COD dibayar",
-          "reason": "Belum ada yang menjumlahkan ongkir COD yang dibayar gudang — angkanya contoh."
-        },
-        "arrivalCod": {
-          "label": "Ongkir COD saat Tandai Tiba",
-          "reason": "Ongkir COD, keterangan dan foto nota yang diisi di dialog Tandai Tiba belum tersimpan — Tandai Tiba belum menerimanya. Isi lagi saat Terima.",
-          "conflict": "ongkir COD diisi saat Terima."
-        }
-      },
       "title": "Restok Masuk",
       "subtitle": "Kiriman yang menuju gudang ini — tandai tiba saat paket datang, terima untuk menghitungnya ke rak.",
       "empty": "Belum ada kiriman masuk ke gudang ini.",
@@ -1597,6 +1637,8 @@
       "courierCharge": "Biaya kurir di pintu",
       "courierChargeOwedBySelling": "Dibayar oleh {{warehouse}} saat paket diserahkan. Timmu berutang ke gudang — tidak termasuk total.",
       "courierChargeOwedToUs": "Dibayar oleh gudang ini saat paket diserahkan. {{team}} berutang kembali — tidak termasuk total.",
+      "courierChargeNotedBySelling": "Dicatat oleh {{warehouse}} saat paket ditandai tiba — final saat diterima, dan sejak itu timmu berutang ke gudang. Tidak termasuk total.",
+      "courierChargeNotedToUs": "Dicatat oleh gudang ini saat paket ditandai tiba — final saat diterima, dan sejak itu {{team}} berutang kembali. Tidak termasuk total.",
       "courierChargeNone": "Tidak ada — kurir tidak meminta apa pun di pintu.",
       "note": "Catatan",
       "products": "Produk",
@@ -1610,56 +1652,11 @@
       "goodOfOrdered": "Stok aman untuk diterima gudang",
       "missingBadge_one": "kurang {{count}}",
       "missingBadge_other": "kurang {{count}}",
-      "pending": {
-        "cancelReview": {
-          "label": "Pemeriksaan pembatalan",
-          "reason": "Dialog pembatalan bilang pembatalan akan diperiksa; belum ada yang memeriksanya."
-        },
-        "sellingNoteBy": {
-          "label": "Siapa dan kapan catatan ditulis",
-          "reason": "Tidak tersimpan — yang tampil adalah pembuatan atau perubahan terakhir restok, yang mungkin hanya mengubah baris."
-        },
-        "warehouseNote": {
-          "label": "Catatan gudang",
-          "reason": "Belum ada tempat menyimpan catatan gudang pada restok."
-        },
-        "trailChanges": {
-          "label": "Isi perubahan di Riwayat",
-          "reason": "Server mencatat bahwa restok diubah, bukan apa yang berubah."
-        },
-        "lateNote": {
-          "label": "Mengubah catatan setelahnya",
-          "reason": "Setelah restok tiba, server mengunci catatannya — perubahan saat itu tidak tersimpan."
-        },
-        "arrivalCod": {
-          "label": "Ongkir COD saat Tandai Tiba",
-          "reason": "Ongkir COD, keterangan dan foto nota yang diisi di dialog Tandai Tiba belum tersimpan — Tandai Tiba belum menerimanya. Isi lagi saat Terima.",
-          "conflict": "ongkir COD diisi saat Terima."
-        },
-        "brokenPhoto": {
-          "label": "Foto barang rusak",
-          "reason": "Contoh — belum ada foto yang tersimpan, jadi setiap baris rusak menampilkan gambar yang sama."
-        },
-        "courierPhoto": {
-          "label": "Foto nota",
-          "reason": "Contoh — foto nota belum tersimpan, jadi setiap restok yang punya ongkir COD menampilkan gambar yang sama."
-        },
-        "brokenRack": {
-          "label": "Rak barang rusak",
-          "reason": "Contoh — pilihan Ditaruh di rak belum tersimpan, jadi tempat pertama baris ini ditampilkan sebagai rak barang rusaknya.",
-          "conflict": "barang rusak dibuang — tidak ada rak yang menyimpannya."
-        },
-        "warehouseNoteKept": {
-          "label": "Catatan gudang",
-          "reason": "Ditulis di sini dan belum tersimpan — catatan gudang belum punya tempat; simpan mengatakannya."
-        }
-      },
       "navLabel": "Bagian restok",
       "receiptPhotoLabel": "Foto resi",
       "section": {
         "courier": "Ongkir COD"
       },
-      "warehouseNoteNone": "Belum ada catatan dari gudang.",
       "adjustment": "Penyesuaian",
       "adjustmentOpen": "Penyesuaian {{name}}",
       "asOrdered": "Sesuai",
@@ -1674,7 +1671,6 @@
         "title": "Foto Nota",
         "alt": "Foto nota kurir"
       },
-      "brokenRack": "Rusak {{count}} → {{rack}}",
       "stat": {
         "products": "Produk",
         "ordered_other": "{{count}} pcs dipesan",
@@ -1693,7 +1689,39 @@
       "lost": "Ditandai hilang",
       "changed": "Status berubah",
       "awaitingSign": "Menunggu gudang menandai paket tiba",
-      "awaitingCount": "Menunggu gudang menghitungnya masuk"
+      "awaitingCount": "Menunggu gudang menghitungnya masuk",
+      "change": {
+        "none": "—",
+        "unknownWarehouse": "Gudang #{{id}}",
+        "unknownCourier": "Kurir #{{id}}",
+        "unknownAccount": "Akun #{{id}}",
+        "warehouse": "Gudang {{from}} → {{to}}",
+        "receipt": "Resi {{from}} → {{to}}",
+        "receiptFileAdded": "Foto resi ditambahkan",
+        "receiptFileReplaced": "Foto resi diganti",
+        "receiptFileRemoved": "Foto resi dihapus",
+        "shipment": "Kurir {{from}} → {{to}}",
+        "invoiceRef": "Order ID {{from}} → {{to}}",
+        "account": "Dibayar dari {{from}} → {{to}}",
+        "shipmentCost": "Ongkir {{from}} → {{to}}",
+        "noteSet": "Catatan “{{to}}”",
+        "noteChanged": "Catatan “{{from}}” → “{{to}}”",
+        "noteRemoved": "Catatan dihapus",
+        "warehouseNoteSet": "Catatan gudang “{{to}}”",
+        "warehouseNoteChanged": "Catatan gudang “{{from}}” → “{{to}}”",
+        "warehouseNoteRemoved": "Catatan gudang dihapus",
+        "lineAdded": "Ditambah {{name}} × {{count}}",
+        "lineRemoved": "Dihapus {{name}} × {{count}}",
+        "count": "{{from}} → {{to}} pcs",
+        "total": "total {{from}} → {{to}}",
+        "supplier": "pemasok {{from}} → {{to}}",
+        "supplierSet": "pemasok {{to}}",
+        "store": "toko {{from}} → {{to}}",
+        "storeSet": "toko {{to}}",
+        "lineNoteSet": "“{{to}}”",
+        "lineNoteChanged": "“{{from}}” → “{{to}}”",
+        "lineNoteRemoved": "catatan dihapus"
+      }
     },
     "summary": {
       "totalProducts": "Total produk",
@@ -1774,7 +1802,7 @@
       "clearSupplier": "Hapus supplier",
       "allSupplierPick": "Pilih Supplier",
       "supplierTitle": "Supplier",
-      "supplierHelp": "Setiap produk perlu supplier — pilih satu untuk semua, atau atur di tiap produk.",
+      "supplierHelp": "Opsional — pilih satu supplier untuk semua produk, atau atur di tiap produk.",
       "allSupplierNone": "Belum dipilih",
       "clearAllSupplier": "Hapus supplier semua produk",
       "followsAll": "Ikut semua",
@@ -1785,14 +1813,18 @@
       "addedLine": "Ditambahkan",
       "paymentAndParcel": "Pembayaran dan Paket",
       "financeAccount": "Dibayar dari",
-      "financeAccountHelp": "Rekening operasional tim yang membayar restok ini.",
+      "financeAccountHelp": "Rekening tim yang membayar restok ini.",
+      "noAccount": "Belum ada akun",
+      "accountNoneYet": "Belum ada akun — buat satu.",
+      "accountAskOwner": "Minta owner atau admin Anda menyiapkan akun.",
+      "openAccounts": "Buka Akun Keuangan",
       "invoiceRef": "Order ID",
       "invoiceRefHelp": "Order ID dari toko tempat membeli — satu per restok.",
       "invoiceRefPlaceholder": "Contoh: INV/2026/10/1001",
       "courier": "Kurir",
       "courierHelp": "Yang membawa paket ke gudang.",
       "trackingNumber": "Nomor resi",
-      "trackingNumberHelp": "Resi pada label paket — cara gudang menemukan restok ini saat paket tiba.",
+      "trackingNumberHelp": "Nomor resi pada paket — cara gudang menemukan restok ini saat paket tiba.",
       "trackingNumberPlaceholder": "Contoh: JNE0123456789",
       "labelPhoto": "Foto resi",
       "restockNote": "Catatan Restok",
@@ -1831,21 +1863,16 @@
       "invoiceRefTaken": "Order ID ini sudah dipakai restok #{{id}}",
       "receiptTaken": "Resi ini sudah dipakai restok #{{id}}",
       "refCheckFailed": "Belum bisa dicek apakah sudah dipakai restok lain.",
-      "pending": {
-        "invoiceRefCheck": {
-          "label": "Cek Order ID",
-          "reason": "Dicek di layar ini saja. Server belum menolak Order ID yang sama, jadi dua simpan di saat yang sama tetap lolos."
-        },
-        "receiptCheck": {
-          "label": "Cek resi",
-          "reason": "Dicek di layar ini, hanya atas restok tim ini — resi yang sudah dipakai restok tim lain belum tertangkap, dan server belum menolak resi yang sama."
-        }
+      "receiptHeldByOtherTeam": "Resi ini sudah dipakai tim lain",
+      "rootTeam": {
+        "teamLabel": "Tim penjual",
+        "pickPlaceholder": "Pilih tim penjual",
+        "createHelp": "Restok dibuat untuk tim ini — dengan gudang, supplier, produk, dan akunnya — dan ditandai “oleh tim Root”."
       }
     },
     "cancel": {
       "title": "Batalkan Restok #{{id}}",
       "message": "Restok ini masih dalam perjalanan. Setelah dibatalkan, tidak bisa dibuka lagi.",
-      "review": "Pembatalan restok akan diperiksa.",
       "confirm": "Batalkan Restok",
       "keep": "Simpan Restok",
       "moneyQuestion": "Apakah uangnya kembali?",
@@ -1887,12 +1914,6 @@
       "printShortcut": "Cetak (Ctrl+P)",
       "nothingToPrint": "Tidak ada label untuk dicetak — semua jumlahnya 0.",
       "headingMany": "Label · {{count}} Restok",
-      "pending": {
-        "byIds": {
-          "label": "Restok dibaca satu per satu",
-          "reason": "Belum ada pembacaan beberapa restok sekaligus, jadi tiap restok dibaca sendiri — detailnya, dan label untuk yang Diterima: 5 restok sampai 10 panggilan, 50 sampai 100. Dengan pembacaan per ids cukup 2."
-        }
-      },
       "backAny": "Kembali",
       "restocks": {
         "title": "Restok",
@@ -1970,8 +1991,8 @@
         "tracking": "Nomor resi",
         "orderId": "Order ID",
         "raised": "Dibuat",
-        "signedFor": "Diterima di pintu",
-        "note": "Catatan tim penjual"
+        "signedFor": "Ditandai tiba",
+        "notes": "Catatan"
       },
       "confirm": {
         "title": "Terima Kiriman Ini",
@@ -1982,8 +2003,7 @@
       },
       "toast": {
         "accepted": "Kiriman diterima",
-        "failed": "Tidak dapat menerima kiriman",
-        "notKept": "Belum tersimpan: {{parts}}."
+        "failed": "Tidak dapat menerima kiriman"
       },
       "actions": "Aksi",
       "notAcceptable": {
@@ -1999,8 +2019,9 @@
         "chargeNote": "untuk apa ongkir COD",
         "received": "jumlah diterima · {{name}}",
         "count": "hitungan yang pas · {{name}}",
-        "brokenRack": "rak barang rusak · {{name}}",
-        "placement": "penempatan · {{name}}"
+        "placement": "penempatan · {{name}}",
+        "photo": "foto masih diunggah · {{name}}",
+        "slipPhoto": "foto nota masih diunggah"
       },
       "lineNote": "Tim penjual:",
       "count": "Yang tiba",
@@ -2024,6 +2045,8 @@
       "tooMany": "kelebihan {{count}}",
       "placed": "{{count}} ditempatkan",
       "placementPlaceholder": "Pilih penempatan",
+      "noRack": "Gudang ini belum punya rak.",
+      "openRacks": "Buka Rak",
       "placementQty": "Jumlah di penempatan ini",
       "courier": {
         "title": "Ongkir COD dari kurir",
@@ -2047,36 +2070,9 @@
       "brokenPhoto": {
         "alt": "Foto barang rusak"
       },
-      "pending": {
-        "brokenPhoto": {
-          "label": "Foto barang rusak",
-          "reason": "Dipilih di layar ini dan tidak diunggah — Terima belum menyimpan foto."
-        },
-        "courierPhoto": {
-          "label": "Foto nota",
-          "reason": "Dipilih di layar ini dan tidak diunggah — Terima menyimpan ongkir dan keterangannya, belum fotonya."
-        },
-        "brokenRack": {
-          "label": "Rak barang rusak",
-          "reason": "Pilihan Ditaruh di rak belum tersimpan — barang rusak tetap tercatat dibuang.",
-          "conflict": "barang rusak dibuang — tidak ada rak yang menyimpannya."
-        },
-        "codFromArrival": {
-          "label": "Ongkir COD dari Tandai Tiba",
-          "reason": "Isian ongkir dibuka dengan ongkir restok ini — dan Tandai Tiba belum menyimpannya, jadi yang dicatat di sana perlu diisi lagi."
-        }
-      },
-      "brokenTo": {
-        "label": "Barang rusak",
-        "discard": "Dibuang",
-        "rack": "Ditaruh di rak",
-        "rackRequired": "Pilih rak untuk barang rusak.",
-        "pickInPutaway": "Raknya dipilih di Taruh ke penempatan."
-      },
-      "notKept": {
-        "courierPhoto": "foto nota",
-        "brokenPhoto": "foto barang rusak",
-        "brokenRack": "rak barang rusak"
+      "expiry": {
+        "label": "Tanggal kedaluwarsa",
+        "hint": "Tanggal di kotak berbeda-beda? Pilih yang paling awal."
       }
     },
     "createdByAll": "Siapa saja yang membuat",
@@ -2094,22 +2090,28 @@
     "supplierPicker": {
       "trigger": "Hubungkan Kanal Supplier",
       "title": "Hubungkan Kanal Supplier",
-      "searchPlaceholder": "Cari supplier dari semua tim",
+      "tabMine": "Supplier Saya",
+      "tabOthers": "Supplier Lain",
+      "searchMine": "Cari supplier tim Anda",
+      "searchOthers": "Cari supplier tim lain",
       "supplier": "Supplier",
       "store": "Toko",
       "teamUnknown": "Tim #{{id}}",
-      "yourTeam": "Tim Anda",
       "noStores": "Tanpa toko online",
       "storeCount_one": "{{count}} toko",
       "storeCount_other": "{{count}} toko",
       "noMatch": "Tidak ada supplier yang cocok.",
-      "empty": "Belum ada supplier.",
+      "emptyMine": "Tim Anda belum punya supplier.",
+      "emptyOthers": "Belum ada tim lain yang punya supplier.",
+      "createSupplier": "Buat Supplier",
+      "createSupplierHint": "Buat di tab baru — supplier tampil di sini saat Anda kembali.",
       "pickSupplierFirst": "Pilih supplier untuk melihat tokonya.",
       "noStore": "Tanpa toko — dibeli langsung",
       "noStoreHelp": "Lapak di pasar, atau dibeli langsung.",
       "connect": "Hubungkan"
     },
     "actions": {
+      "rowMenuTitle": "Restok #{{id}}",
       "edit": "Ubah",
       "editLines": "Ubah Baris",
       "cancel": "Batalkan",
@@ -2122,7 +2124,7 @@
         "message": "Pastikan kurir sudah menyerahkan paket ini. Restok menjadi Tiba — stok belum bertambah sampai kamu menerimanya, dan tim penjual masih bisa memperbaiki barisnya sampai saat itu.",
         "messageLost": "Restok ini sudah ditandai hilang, dan paketnya ternyata datang. Menandainya tiba memindahkannya ke Tiba, lalu terima seperti biasa.",
         "dismiss": "Belum",
-        "tracking": "Nomor resi di label: {{receipt}}",
+        "tracking": "Nomor resi di paket: {{receipt}}",
         "noTracking": "Tidak ada nomor resi — cocokkan paket dengan barisnya.",
         "courierHint": "Kalau kurir meminta biaya saat menyerahkan paket — masih bisa diisi atau diubah saat Terima."
       },
@@ -2132,7 +2134,6 @@
         "lost": "Restok ditandai hilang",
         "lostFailed": "Gagal menandai hilang",
         "arrived": "Restok ditandai tiba",
-        "arrivedCodNotKept": "Isian biaya kurir belum tersimpan — isi lagi saat Terima.",
         "arriveFailed": "Gagal menandai tiba"
       },
       "notes": "Catatan"
@@ -2148,21 +2149,64 @@
     },
     "notes": {
       "title": "Catatan Restok",
-      "edit": "Ubah",
-      "editTitle": "Ubah Catatan",
-      "sellingLabel": "Catatan tim penjual",
-      "save": "Simpan Catatan",
-      "saved": "Catatan disimpan",
-      "saveFailed": "Gagal menyimpan catatan",
-      "notStored": "Catatan belum tersimpan — setelah restok tiba, server belum menerima perubahan catatan.",
-      "warehouseNotStored": "Catatan gudang belum tersimpan — belum ada tempat menyimpannya.",
-      "warehouseLabel": "Catatan gudang",
-      "warehouseEditTitle": "Ubah Catatan Gudang"
+      "add": "Tambah Catatan",
+      "addLabel": "Catatan baru untuk restok",
+      "addPlaceholder": "Contoh: Kardus penyok di sudut, isi aman",
+      "added": "Catatan ditambahkan",
+      "addFailed": "Gagal menambahkan catatan",
+      "empty": "Belum ada catatan.",
+      "writerUnknown": "penulis tidak tercatat",
+      "sheetSave": "Simpan"
     },
     "photo": {
       "add": "Tambah Foto",
       "replace": "Ganti Foto",
-      "remove": "Hapus foto"
+      "remove": "Hapus foto",
+      "uploadFailed": "Foto gagal diunggah",
+      "kept": "Foto tersimpan"
+    },
+    "tags": {
+      "editItem": "Ubah Tag",
+      "rowTitle": "Tag · #{{id}}",
+      "title": "Tag",
+      "column": "Tag",
+      "filterAll": "Semua tag",
+      "filterSearch": "Cari tag",
+      "filterEmpty": "Belum ada tag",
+      "noMatch": "Tidak ada tag yang cocok",
+      "none": "Restok ini belum punya tag.",
+      "add": "Tambah tag…",
+      "addLabel": "Tambah tag",
+      "typeToCreate": "Ketik nama untuk membuat tag baru",
+      "createCustom": "Buat tag “{{name}}”",
+      "createSystem": "Buat tag sistem “{{name}}”",
+      "system": "Tag sistem",
+      "adminOnly": "Khusus admin",
+      "alreadyOn": "Sudah ada di restok ini",
+      "remove": "Lepas tag {{name}}",
+      "saveFailed": "Tag tidak tersimpan",
+      "shared": "Tim penjual dan gudang melihat tag yang sama.",
+      "lockedHint": "Tag sistem (bergembok) dipasang oleh aplikasi atau admin; Anda tidak bisa mengubahnya.",
+      "adminHint": "Sebagai admin, Anda juga bisa membuat tag sistem, memasang atau melepasnya, serta mengganti nama atau menghapus tag apa pun.",
+      "brokenBadge_one": "rusak {{count}}",
+      "brokenBadge_other": "rusak {{count}}",
+      "manage": {
+        "open": "Kelola tag",
+        "title": "Kelola tag",
+        "hint": "Tag semua tim. Ganti nama atau hapus berlaku di setiap restok yang memakainya.",
+        "usage_one": "{{count}} restok",
+        "usage_other": "{{count}} restok",
+        "rename": "Ganti nama {{name}}",
+        "delete": "Hapus {{name}}",
+        "save": "Simpan",
+        "taken": "Nama ini sudah dipakai tag lain.",
+        "deleteTitle": "Hapus tag “{{name}}”?",
+        "deleteMessage_one": "Tag ini dilepas dari {{count}} restok yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessage_other": "Tag ini dilepas dari {{count}} restok yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessageNone": "Belum ada restok yang memakainya. Tag ini hilang dari daftar semua tim.",
+        "deleteConfirm": "Hapus tag"
+      },
+      "byApp": "Dipasang aplikasi"
     }
   },
   "shops": {
@@ -2193,7 +2237,11 @@
       "create": "Buat",
       "namePlaceholder": "Contoh: Melati Official",
       "shopCodePlaceholder": "Contoh: MEL-SHP",
-      "descriptionPlaceholder": "Contoh: toko utama di Shopee, kopi dan teh"
+      "descriptionPlaceholder": "Contoh: toko utama di Shopee, kopi dan teh",
+      "url": "URL Toko",
+      "urlPlaceholder": "https://shopee.co.id/nama-toko",
+      "urlInvalid": "Isi tautan lengkap, diawali http:// atau https://",
+      "urlTooLong": "Tautan terlalu panjang — maksimal 500 karakter"
     },
     "users": {
       "userAdded": "Pengguna ditambahkan ke toko",
@@ -2208,7 +2256,6 @@
       "removeTitle": "Hapus Akses",
       "removeConfirm": "Hapus akses {{label}} ke toko ini?",
       "remove": "Hapus",
-      "primaryBadge": "Utama",
       "makePrimaryLabel": "Jadikan {{label}} CS utama",
       "primaryChanged": "CS utama diganti",
       "makePrimaryFailed": "Gagal mengganti CS utama",
@@ -2223,6 +2270,13 @@
       "makePrimaryConfirmNone": "Jadikan {{name}} CS utama? Baris laporan impor yang tidak punya pesanan akan dicatat atas namanya, dan toko ini bisa mengimpor lagi."
     },
     "detail": {
+      "nav": {
+        "label": "Bagian toko",
+        "details": "Detail Toko",
+        "withdrawal": "Akun Toko",
+        "access": "Akses",
+        "activity": "Aktivitas"
+      },
       "invalidId": "ID toko tidak valid.",
       "selectTeam": "Pilih tim untuk melihat tokonya.",
       "back": "Kembali ke Toko",
@@ -2230,9 +2284,11 @@
       "title": "Detail Toko",
       "edit": "Ubah",
       "code": "Kode",
-      "description": "Deskripsi"
+      "description": "Deskripsi",
+      "url": "URL Toko"
     },
     "noPrimary": "Belum ada CS utama",
+    "primaryBadge": "Utama",
     "lead": "Etalase marketplace tempat tim ini berjualan — masing-masing dengan kodenya, marketplace-nya, dan orang yang mengurusnya.",
     "none": "Tidak ada toko yang cocok",
     "emptyHint": "Tambahkan etalase marketplace tempat tim ini berjualan.",
@@ -2244,7 +2300,6 @@
       "chooseTitle": "Pilih CS Utama",
       "why": "Baris laporan impor yang tidak punya pesanan — biaya, iklan, penarikan — dicatat atas nama CS utama. Hanya pengguna yang punya akses ke toko ini yang bisa dipilih.",
       "pick": "Pengguna dengan akses",
-      "current": "Saat ini",
       "nobody": "Belum ada yang punya akses",
       "nobodyHint": "Beri akses di halaman toko — orang pertama otomatis jadi CS utama.",
       "openShop": "Buka Toko",
@@ -2257,23 +2312,47 @@
       "primaryAll": "Semua CS utama",
       "optionsClear": "Hapus filter di panel"
     },
+    "activity": {
+      "title": "Aktivitas Toko",
+      "description": "Halaman lain, dibuka langsung tersaring ke toko ini.",
+      "open": "Buka",
+      "openLabel": "Buka {{name}}",
+      "orders": {
+        "name": "Pesanan",
+        "hint": "Pesanan toko ini"
+      },
+      "entries": {
+        "name": "Entri Toko",
+        "hint": "Baris penyelesaian milik toko ini — penarikan, biaya, baris tanpa pesanan"
+      },
+      "imports": {
+        "name": "Impor Laporan",
+        "hint": "Laporan marketplace yang diimpor untuk toko ini"
+      }
+    },
     "withdrawal": {
-      "title": "Akun Penarikan",
+      "title": "Akun Toko",
       "description": "Rekening tempat dana marketplace toko ini ditarik.",
-      "none": "Belum ada akun penarikan",
+      "none": "Belum ada akun toko",
       "noneHint": "Hubungkan toko ini ke rekening di Akun Keuangan — penarikan dananya dicatat ke sana.",
       "openAccount": "Buka Akun",
       "openAccounts": "Buka Akun Keuangan",
-      "closedNone": "Toko yang ditutup tidak bisa dihubungkan ke akun baru — buka lagi untuk menghubungkannya."
+      "closedNone": "Toko yang ditutup tidak bisa dihubungkan ke akun baru — buka lagi untuk menghubungkannya.",
+      "set": "Atur Akun Toko",
+      "link": "Hubungkan Akun",
+      "change": "Ganti Akun",
+      "dialogTitle": "Akun Toko {{shop}}",
+      "account": "Akun",
+      "noActiveAccount": "Tim ini belum punya akun aktif — buat satu di Akun Keuangan, lalu pilih di sini."
     },
     "status": {
       "label": "Status",
       "closed": "Ditutup",
       "closedOn": "Ditutup · {{date}}",
-      "filter": {
-        "open": "Toko buka",
-        "closed": "Toko ditutup",
-        "all": "Semua toko"
+      "tab": {
+        "open": "Buka",
+        "closed": "Ditutup",
+        "all": "Semua"
       },
       "noneClosed": "Belum ada toko yang ditutup",
       "noneClosedHint": "Toko yang berhenti berjualan ditutup, tidak pernah dihapus — tampil di sini, dan bisa dibuka lagi."
@@ -2288,7 +2367,7 @@
         "orders": "Pesanan baru, dan draf yang dikirim aplikasi luar",
         "picker": "Toko hilang dari pilihan toko di form pesanan",
         "drafts": "Draf yang menunggu tetap ada, tapi tidak bisa jadi pesanan sampai toko dibuka lagi",
-        "account": "Tidak bisa dihubungkan ke akun penarikan baru",
+        "account": "Tidak bisa dihubungkan ke akun toko baru",
         "edit": "Nama, kode dan deskripsinya dikunci"
       },
       "keepsTitle": "Yang tetap berjalan",
@@ -2298,7 +2377,7 @@
         "access": "Akses pengguna dan CS utamanya tetap bisa diubah"
       },
       "codeFreed": "Kodenya {{code}} bisa dipakai toko baru.",
-      "noPrimary": "Toko ini belum punya CS utama — pilih dulu, atau laporan terakhirnya tidak bisa diimpor.",
+      "noPrimary": "Belum ada CS utama — pilih dulu, atau laporan terakhirnya tidak bisa diimpor.",
       "done": "{{name}} ditutup",
       "failed": "Gagal menutup toko"
     },
@@ -2312,6 +2391,15 @@
       "title": "Toko ini ditutup",
       "since": "Ditutup pada {{date}}.",
       "body": "Toko ini tidak menerima pesanan atau draf baru. Pesanan yang sudah dibuat berjalan sampai selesai, laporannya tetap bisa diimpor, dan akses penggunanya tetap bisa diubah. Nama, kode dan deskripsinya dikunci sampai toko dibuka lagi."
+    },
+    "openStore": "Buka toko di {{marketplace}}",
+    "openStoreAny": "Buka toko",
+    "rowMenuTitle": "Toko {{name}}",
+    "select": {
+      "unavailable": "Toko tidak tersedia",
+      "noneOnMarketplace": "Tidak ada toko {{marketplace}}",
+      "placeholder": "Pilih toko",
+      "noneFound": "Toko tidak ditemukan"
     }
   },
   "racks": {
@@ -2406,7 +2494,10 @@
         }
       },
       "emptyHint": "Barang masuk ke sini saat kiriman diterima ke rak ini, atau dipindah dari rak lain.",
-      "noHistoryHint": "Setiap barang yang ditaruh, dipindah, atau diambil sebagai sampel di rak ini muncul di sini."
+      "noHistoryHint": "Setiap barang yang ditaruh, dipindah, atau diambil sebagai sampel di rak ini muncul di sini.",
+      "adjustStock": "Sesuaikan Stok",
+      "rowActions": "Aksi produk",
+      "actionsColumn": "Aksi"
     },
     "move": {
       "action": "Pindah Rak",
@@ -2477,18 +2568,14 @@
       "stock": "Stok di rak",
       "stockNote": "pcs semua rak, dijumlah"
     },
-    "pending": {
-      "pageTotals": {
-        "label": "Terisi, Kosong dan Stok di rak",
-        "reason": "Belum ada yang menjumlahkan semua rak, jadi ketiganya dihitung dari rak di halaman ini — rak di halaman lain tidak masuk."
-      }
-    },
     "reportFound": {
       "action": "Temuan",
       "title": "Laporkan Temuan di {{code}}",
       "product": "Produk yang ditemukan",
       "productPlaceholder": "Cari produk yang Anda temukan"
-    }
+    },
+    "editAction": "Ubah",
+    "rowMenuTitle": "Rak {{code}}"
   },
   "suppliers": {
     "title": "Pemasok",
@@ -2552,28 +2639,6 @@
         "contact": "Kontak",
         "description": "Deskripsi"
       },
-      "pending": {
-        "products": {
-          "label": "Produk",
-          "reason": "data contoh — produk ditautkan ke toko pemasok saat restok yang dibeli di sana diterima, dan itu belum dibangun"
-        },
-        "sold": {
-          "label": "Terjual",
-          "reason": "angka contoh — baris tab Produk masih karangan, begitu pula unit terjual dan pesanan terakhir tiap produk; angka per toko di tab Toko sudah nyata"
-        },
-        "ready": {
-          "label": "Siap",
-          "reason": "angka contoh — baris tab Produk masih karangan, begitu pula stok siap tiap produk; angka per toko di tab Toko sudah nyata"
-        },
-        "warehouseFilter": {
-          "label": "Filter gudang",
-          "reason": "pilihan gudang baru mengganti ringkasan di bawahnya — belum ada tab yang bisa disaring per gudang"
-        },
-        "export": {
-          "label": "Ekspor",
-          "reason": "baris tab Produk masih karangan, jadi filenya menunggu baris nyata — tab Toko dan Statistik sudah bisa diekspor"
-        }
-      },
       "teamAll": "Semua tim",
       "view": {
         "label": "Tampilan",
@@ -2599,12 +2664,6 @@
     },
     "editAction": "Ubah",
     "actions": "Aksi pemasok",
-    "pending": {
-      "warehouse": {
-        "label": "Filter Gudang",
-        "reason": "pilihan gudang hanya tampil di layar — daftar pemasok belum bisa disaring dengan gudang tempat barangnya diterima"
-      }
-    },
     "lastOrder": "pesanan {{date}}",
     "lastRestock": "restok {{date}}",
     "rangeAll": "Semua",
@@ -2622,10 +2681,12 @@
         "orders": "dari {{n}} transaksi",
         "restocks": "{{n}} restok",
         "last": "terakhir {{date}}"
-      }
+      },
+      "showAll": "Semua Gudang"
     },
     "emptyHint": "Tambahkan pemasok tempat tim ini membeli stok.",
-    "rangeClear": "Hapus {{figure}}"
+    "rangeClear": "Hapus {{figure}}",
+    "rowMenuTitle": "Pemasok {{name}}"
   },
   "supplierChannel": {
     "deleted": "Toko \"{{name}}\" dihapus",
@@ -2673,28 +2734,6 @@
       "descriptionPlaceholder": "Contoh: gratis ongkir di atas 5 rol"
     },
     "editAction": "Ubah",
-    "pending": {
-      "products": {
-        "label": "Produk",
-        "reason": "data contoh — produk ditautkan ke toko pemasok saat restok yang dibeli di sana diterima, dan itu belum dibangun, jadi baris ini karangan"
-      },
-      "sold": {
-        "label": "Terjual",
-        "reason": "angka contoh — baris tab Produk masih karangan, begitu pula unit terjual dan pesanan terakhir tiap produk; angka per toko di tab Toko sudah nyata"
-      },
-      "ready": {
-        "label": "Siap",
-        "reason": "angka contoh — baris tab Produk masih karangan, begitu pula stok siap tiap produk; angka per toko di tab Toko sudah nyata"
-      },
-      "warehouseFilter": {
-        "label": "Filter gudang",
-        "reason": "pilihan gudang baru mengganti ringkasan di bawahnya — belum ada tab yang bisa disaring per gudang"
-      },
-      "export": {
-        "label": "Ekspor",
-        "reason": "baris tab Produk masih karangan, jadi filenya menunggu baris nyata — tab Toko dan Statistik sudah bisa diekspor"
-      }
-    },
     "tab": {
       "channels": "Toko",
       "products": "Produk",
@@ -2709,13 +2748,18 @@
       "empty": "Belum ada produk.",
       "search": "Cari produk, kode produk, atau toko",
       "storeAll": "Semua toko",
+      "noStore": "Tanpa toko",
       "none": "Tidak ada produk yang cocok.",
-      "emptyHint": "Produk muncul di sini setelah restok yang dibeli di toko pemasok ini diterima."
+      "emptyHint": "Produk muncul di sini setelah restok yang dibeli dari pemasok ini diterima.",
+      "noneAtWarehouse": "Tidak ada produk di gudang ini.",
+      "noneAtWarehouseHint": "Belum ada barang dari pemasok ini yang diterima di gudang yang dipilih."
     },
     "filter": {
       "search": "Cari nama, tautan, atau deskripsi",
       "typeAll": "Semua jenis toko",
-      "none": "Tidak ada toko pemasok yang cocok."
+      "none": "Tidak ada toko pemasok yang cocok.",
+      "noneAtWarehouse": "Tidak ada toko pemasok di gudang ini.",
+      "noneAtWarehouseHint": "Belum ada barang dari toko pemasok ini yang diterima di gudang yang dipilih."
     }
   },
   "supplierFigures": {
@@ -2872,7 +2916,22 @@
     "ownerPlaceholder": "Cari orang berdasarkan nama, nama pengguna, atau telepon",
     "ownerRequired": "Pilih pemilik tim, atau buat pengguna baru.",
     "createOwner": "Buat Pengguna Baru",
-    "backToOwnerSearch": "Kembali ke Pencarian"
+    "backToOwnerSearch": "Kembali ke Pencarian",
+    "codeEdit": {
+      "help": "Produk tim ini ikut berganti kode; gudang yang menyimpan stoknya mencetak ulang label.",
+      "typeFixed": "Tipe tim tidak dapat diubah setelah dibuat."
+    },
+    "marks": {
+      "makePriority": "Jadikan Prioritas",
+      "removePriority": "Hapus Prioritas",
+      "makeResearch": "Jadikan Tim Riset",
+      "removeResearch": "Hapus Tim Riset",
+      "priorityOn": "{{name}} sekarang tim Prioritas",
+      "priorityOff": "{{name}} bukan tim Prioritas lagi",
+      "researchOn": "{{name}} sekarang tim Riset",
+      "researchOff": "{{name}} bukan tim Riset lagi",
+      "failed": "Gagal mengubah tanda tim"
+    }
   },
   "users": {
     "title": "Pengguna",
@@ -3023,7 +3082,8 @@
       "failed": "Riwayat keanggotaan gagal dimuat.",
       "empty": "Belum ada yang bergabung, keluar, atau berganti peran."
     },
-    "formerUser": "Mantan pengguna #{{id}}"
+    "formerUser": "Mantan pengguna #{{id}}",
+    "rowMenuTitle": "Pengguna @{{username}}"
   },
   "inventory": {
     "title": "Inventaris",
@@ -3056,7 +3116,6 @@
     "placeRequiredError": "Pilih tempat yang Anda hitung — sebuah rak, atau tumpukan yang belum ditempatkan.",
     "adjustedToast": "Menyesuaikan {{productCode}} menjadi {{counted}} di tempat ini",
     "adjustStockTitle": "Sesuaikan Stok",
-    "adjustProductSummary": "{{name}} ({{productCode}}) — {{onHand}} tersedia di seluruh tempat di gudang ini",
     "placeCounted": "Tempat yang dihitung",
     "placeCountedHelper": "Rak yang Anda hitung, atau tumpukan yang belum ditempatkan.",
     "countedOnHand": "Stok terhitung",
@@ -3068,6 +3127,18 @@
     "adjustReasonLost": "Hilang",
     "adjustReasonFound": "Ditemukan",
     "adjustBatch": "Batch",
+    "adjustAvailable": "Tersedia",
+    "adjustLeft": "Tersisa",
+    "adjustUnits_one": "{{count}} unit",
+    "adjustUnits_other": "{{count}} unit",
+    "adjustPreview": "Pratinjau",
+    "adjustBefore": "Stok sebelumnya",
+    "adjustDiff": "Selisih",
+    "adjustTotal": "Total",
+    "adjustTotalApproved": "Total setelah disetujui",
+    "adjustDown": "Berkurang",
+    "adjustUp": "Bertambah",
+    "adjustSame": "Tetap",
     "batchSelectPlaceholder": "Cari nomor batch atau restok",
     "batchSelectNone": "Tidak ada batch yang cocok",
     "batchSelectNoStock": "Tidak ada batch yang masih berstok",
@@ -3101,7 +3172,8 @@
       "batch": "Batch",
       "place": "Tempat",
       "product": "Produk",
-      "warehouse": "Gudang"
+      "warehouse": "Gudang",
+      "givenTo": "diberikan kepada {{name}}"
     },
     "transaction": {
       "restock": "Restok",
@@ -3120,7 +3192,17 @@
     "adjustFoundSend": "Kirim untuk Disetujui",
     "adjustFoundSentToast": "{{count}} × {{productCode}} dikirim untuk disetujui",
     "adjustFoundSentToastDetail": "Tidak ada yang berubah sampai Owner atau Admin gudang menyetujuinya.",
-    "pickHeldHelp": "Hanya produk yang ada atau pernah ada di gudang ini. Produk yang belum pernah masuk ke sini datang lewat restock timnya."
+    "pickHeldHelp": "Hanya produk yang ada atau pernah ada di gudang ini. Produk yang belum pernah masuk ke sini datang lewat restock timnya.",
+    "foundFromOrder": {
+      "title": "Laporkan Temuan dari Pesanan #{{id}}",
+      "staysLost": "Pesanan tetap hilang dan riwayatnya mencatat laporan ini. Stok berubah setelah disetujui Owner atau Admin gudang lain.",
+      "product": "Produk pesanan",
+      "productPlaceholder": "Pilih produk pesanan",
+      "rack": "Rak tujuan",
+      "rackPlaceholder": "Pilih rak",
+      "amountHelper": "Paling banyak {{n}} — yang diambil pesanan."
+    },
+    "rowMenuTitle": "Produk {{code}}"
   },
   "address": {
     "loading": "Memuat…",
@@ -3195,18 +3277,15 @@
       "moveHelp": "Pilih induk barunya, atau kosongkan untuk menjadikannya kategori teratas. Sub-kategorinya ikut pindah.",
       "movedToast": "\"{{name}}\" dipindahkan",
       "deleteBlocked": "Hapus sub-kategorinya dulu",
+      "deleteBlockedProducts_one": "Masih ada {{count}} produk di kategori ini",
+      "deleteBlockedProducts_other": "Masih ada {{count}} produk di kategori ini",
       "namePlaceholder": "Contoh: Audio",
       "newSubTitle": "Sub-kategori Baru",
       "childrenColumn": "Sub-kategori",
       "productsColumn": "Produk",
       "productCount_one": "{{count}} produk",
       "productCount_other": "{{count}} produk",
-      "pending": {
-        "productCount": {
-          "label": "Jumlah produk",
-          "reason": "angka contoh — belum ada yang menghitung produk di sebuah kategori: daftar produk belum bisa disaring per kategori."
-        }
-      }
+      "productTotal": "{{count}} total"
     },
     "categorySelect": {
       "placeholder": "Pilih kategori…",
@@ -3248,11 +3327,18 @@
     "changePicture": "Ubah Foto",
     "selectTeamForPicture": "Pilih tim terlebih dahulu untuk mengubah foto Anda.",
     "pictureHint": "JPG atau PNG, ditampilkan di seluruh aplikasi.",
+    "teamPictureChange": "Ubah foto",
+    "teamPictureHint": "JPG atau PNG, ditampilkan di seluruh aplikasi.",
+    "teamPictureSelectTeam": "Pilih tim terlebih dahulu untuk mengubah fotonya.",
+    "teamPictureOnlyManagers": "Hanya pemilik tim atau admin yang dapat mengubah foto tim.",
+    "teamPictureUpdated": "Foto tim diperbarui",
     "settings": "Pengaturan",
     "selectTeamToManage": "Pilih tim untuk mengelola pengaturannya.",
     "teamNameUpdated": "Nama tim diperbarui",
     "teamPicture": "Foto Tim",
     "teamName": "Nama Tim",
+    "teamProfile": "Profil tim",
+    "personalDetails": "Data diri",
     "onlyOwnerCanRename": "Hanya pemilik tim atau admin yang dapat mengubah nama tim.",
     "signedIn": "Sudah masuk",
     "userLabel": "Pengguna:",
@@ -3293,6 +3379,41 @@
       "capZero": "Batas atas 0 berarti tidak ada biaya — kosongkan untuk tanpa batas.",
       "frozen": "Setiap pesanan menyimpan biaya saat pesanan dibuat, dan itulah yang ditagihkan ledger. Perubahan di sini berlaku untuk pesanan berikutnya, tidak untuk pesanan yang sudah dibuat.",
       "saved": "Biaya gudang disimpan"
+    },
+    "noAnswer": {
+      "title": "Tidak ada jawaban dari server — Anda masih masuk.",
+      "help": "Sesi masuk Anda belum bisa diperiksa, jadi tetap disimpan. Tekan Coba Lagi, atau halaman ini memeriksa lagi sendiri saat koneksi kembali.",
+      "tryAgain": "Coba Lagi"
+    },
+    "warehouseHours": {
+      "title": "Jam dan lokasi",
+      "hint": "Kapan gedung buka, kapan menerima pesanan, dan di mana lokasinya. Formulir pesanan penjual memberi peringatan saat gudang ini tutup.",
+      "promptTitle": "Atur jam penerimaan pesanan Anda",
+      "promptBody": "Jam ini belum diatur, jadi pesanan penjual tidak menampilkan peringatan tutup untuk gudang ini. Atur di bawah.",
+      "saved": "Jam dan lokasi disimpan"
+    },
+    "teamCode": {
+      "title": "Kode tim",
+      "lead": "Awalan setiap kode produk milik tim ini — {{example}}.",
+      "label": "Kode",
+      "help": "Paling banyak {{max}} karakter. Kode lama tetap milik tim ini.",
+      "tooLong": "Kode tim paling banyak {{max}} karakter.",
+      "taken": "{{code}} sudah ada — dipakai {{team}}.",
+      "former": "{{code}} sudah ada — pernah dipakai tim lain, dan kode tim yang pernah dipakai tidak diberikan ke tim lain.",
+      "onlyManagers": "Hanya pemilik tim atau admin yang dapat mengganti kode tim.",
+      "saved_one": "Kode tim sekarang {{code}} — {{count}} produk ikut berganti kode.",
+      "saved_other": "Kode tim sekarang {{code}} — {{count}} produk ikut berganti kode.",
+      "confirm": {
+        "title": "Ganti kode tim menjadi {{code}}?",
+        "action": "Ganti Kode",
+        "products_one": "{{count}} produk ikut berganti kode — {{old}} menjadi {{new}}.",
+        "products_other": "{{count}} produk ikut berganti kode — {{old}} menjadi {{new}}, dan seterusnya.",
+        "productsNone": "Belum ada produk yang memakai kode tim ini, jadi tidak ada kode produk yang berubah.",
+        "reprint": "Setiap gudang yang menyimpan stoknya mencetak ulang label: {{warehouses}}. Sampai dicetak, produknya bertag {{tag}}.",
+        "reprintNone": "Tidak ada gudang yang menyimpan stoknya, jadi tidak ada label yang perlu dicetak ulang.",
+        "past": "Pesanan, restock dan transfer yang sudah ada tetap memakai kode saat dibuat.",
+        "former": "{{code}} tetap milik tim ini: stiker lama masih menemukan produknya, dan tim lain tidak bisa memakai {{code}}."
+      }
     }
   },
   "picking": {
@@ -3301,23 +3422,22 @@
     "warehouseOnly": "Pesanan dikirim dari gudang. Ganti ke tim gudang untuk melihatnya.",
     "empty": "Belum ada pesanan.",
     "emptyFiltered": "Tidak ada pesanan {{status}}.",
-    "tab": {
-      "return": "Retur"
-    },
     "table": {
       "status": "Status",
       "product": "Produk",
       "qty": "Jml",
       "shelf": "Rak",
-      "unplaced": "Belum Dirakkan",
-      "noRecordedShelf": "Rak tidak tercatat"
+      "unplaced": "Diproses",
+      "noRecordedShelf": "Tidak ada",
+      "scanned": "Dipindai"
     },
     "action": {
       "confirm": "Konfirmasi Pesanan",
       "markHandedOver": "Tandai Diserahkan",
       "acceptReturn": "Terima Retur",
       "forceReturn": "Paksa Retur",
-      "receiveReturn": "Terima Retur"
+      "receiveReturn": "Terima Retur",
+      "reportFound": "Laporkan Temuan"
     },
     "detail": {
       "title": "Pesanan #{{id}}",
@@ -3328,7 +3448,7 @@
     },
     "toast": {
       "confirmed": "Pesanan dikonfirmasi",
-      "picked": "Ditandai sudah diambil",
+      "packed": "Ditandai dikemas",
       "handedOver": "Ditandai diserahkan",
       "stepFailed": "Tidak dapat mencatat langkah itu"
     },
@@ -3343,18 +3463,31 @@
       "accepted": "Retur diterima"
     },
     "returnAccept": {
-      "intro": "Paketnya sudah di tangan Anda. Seluruh pesanan kembali — per baris cukup tulis yang kurang dan yang rusak, lalu taruh unit yang layak di rak.",
       "back": "Kembali",
       "openOrder": "Buka Pesanan",
       "actions": "Aksi",
       "failed": "Retur tidak bisa diterima",
-      "countSummary": "{{placed}} dari {{sound}} pcs layak sudah di rak",
-      "progress_other": "{{count}} baris belum selesai",
+      "countPcs": "{{placed}} dari {{sound}} pcs",
+      "countOnRacks": "sudah di rak",
+      "blocker": {
+        "count": "hitungan yang pas · {{name}}",
+        "rack": "rak · {{name}}"
+      },
       "ready": "Semua unit layak sudah punya rak",
-      "ordered_other": "Dipesan {{count}}",
+      "ordered": "Dipesan",
+      "pcs": "{{n}} pcs",
       "relabelTitle": "Ganti label — kembali sebagai produk tim penjual sendiri",
       "relabelCount_other": "Cetak {{count}} label dan tempel di atas {{code}}",
       "relabelNone": "Tidak ada unit layak yang kembali — tidak ada label dicetak",
+      "relabelPrint": {
+        "title": "Cetak Label",
+        "accepted": "Retur #{{id}} diterima — cetak labelnya sekarang",
+        "intro": "Tempel tiap label di atas label lama sebelum unit masuk rak, agar scan saat pick cocok.",
+        "total_other": "{{count}} label dicetak",
+        "paper": "di kertas label perangkat ini, {{width}} × {{height}} mm",
+        "print": "Cetak Label",
+        "done": "Selesai"
+      },
       "cameBack": "Yang kembali",
       "missing": "Kurang",
       "missingOf": "Unit {{name}} yang kurang",
@@ -3383,14 +3516,9 @@
       "toPlace_other": "{{count}} belum ditaruh",
       "tooMany_other": "Kelebihan {{count}}",
       "placed_other": "{{count}} ditaruh",
-      "summaryShelf": "Masuk rak",
-      "summaryShelfOf_other": "dari {{count}} dipesan",
-      "summaryThrown": "Dibuang",
-      "summaryThrownHint": "Rusak — tidak masuk rak",
-      "summaryMissing": "Kurang",
-      "summaryMissingHint": "Tidak ada di paket",
       "summaryLabels": "Label dicetak",
       "summaryLabelsHint": "Unit pinjaman, diganti label",
+      "statThrown": "dibuang",
       "borneBy_other": "{{count}} unit ditanggung {{team}}, bukan gudang ini — dicatat di catatan pesanan agar customer service bisa mengklaimnya ke platform.",
       "allSound": "Semua unit layak dan kembali ke rak.",
       "elsewhere": {
@@ -3406,8 +3534,25 @@
       "notInReturn": "Pesanan #{{id}} berstatus \"{{status}}\" — tandai retur dari pesanan dulu.",
       "confirm": {
         "title": "Terima Retur #{{id}}",
-        "message": "{{sound}} pcs masuk ke rak yang Anda pilih, {{broken}} rusak dibuang dan {{missing}} dicatat kurang, ditanggung tim penjual. Ini tidak dapat dibatalkan.",
+        "sound": "Layak",
+        "thrown": "Dibuang",
+        "missing": "Kurang",
+        "racks": "Masuk rak",
+        "labels": "Label dicetak",
+        "charge": "Biaya kurir dibayar gudang",
+        "noCharge": "Tidak ada biaya kurir.",
+        "message": "Unit layak masuk ke rak yang Anda pilih. Ini tidak dapat dibatalkan.",
         "keepCounting": "Lanjut Menghitung"
+      },
+      "info": {
+        "return": "Retur",
+        "orderId": "Order ID",
+        "team": "Tim",
+        "shop": "Toko",
+        "parcel": "Paket",
+        "courier": "Kurir",
+        "tracking": "Nomor resi",
+        "waiting": "Menunggu sejak"
       }
     },
     "forceReturn": {
@@ -3418,13 +3563,29 @@
     },
     "receive": {
       "title": "Terima Retur",
-      "intro": "Scan label pada paket, atau ketik nomor pesanan atau resinya lalu tekan Enter.",
+      "intro": "Scan resi pada paket, atau ketik nomor pesanan atau resinya lalu tekan Enter.",
+      "scanHint": "Scan resi paket yang kembali — pesanannya dicari di gudang ini, tanpa perlu klik apa pun.",
+      "finds": {
+        "title": "Yang bisa ditemukan",
+        "return": {
+          "when": "Status Retur",
+          "then": "Terima Retur: hitung barangnya, lalu taruh di rak"
+        },
+        "force": {
+          "when": "Sudah dikirim, selesai atau bermasalah",
+          "then": "Paksa Retur dulu, lalu Terima Retur"
+        },
+        "never": {
+          "when": "Belum keluar gudang, batal atau lost",
+          "then": "tidak bisa diterima, alasannya ditampilkan"
+        }
+      },
       "placeholder": "Nomor pesanan atau resi",
       "search": "Cari",
       "searching": "Mencari…",
       "resultsFor": "Hasil untuk {{term}}",
       "notFound": "Tidak ada pesanan gudang ini yang cocok dengan {{term}}.",
-      "notFoundHint": "Periksa nomor pada label. Paket yang pesanannya tidak dikirim dari gudang ini tidak ditemukan di sini — tanyakan ke customer service.",
+      "notFoundHint": "Periksa nomor pada resi. Paket yang pesanannya tidak dikirim dari gudang ini tidak ditemukan di sini — tanyakan ke customer service.",
       "ref": "No. Pesanan",
       "tracking": "Resi",
       "shop": "Toko",
@@ -3437,16 +3598,15 @@
     "scan": {
       "title": "Pindai Barang",
       "help": "Scan setiap barang. Tandai Sudah Diambil aktif setelah semua baris pas.",
+      "helpPacked": "Scan setiap barang. Tandai Selesai Dikemas aktif setelah semua baris pas.",
       "unknown": "Tidak ada di order ini: {{code}}",
       "over": "{{name}} — melebihi jumlah pesanan",
       "complete": "Semua barang sudah pas",
-      "setPicked": "Tandai Sudah Diambil"
+      "setPicked": "Tandai Sudah Diambil",
+      "setPacked": "Tandai Selesai Dikemas"
     },
     "pending": {
-      "barcode": {
-        "label": "Barcode",
-        "reason": "Produk belum punya barcode, jadi scan barang mencocokkan kode produk setiap barang."
-      }
+      "barcode": {}
     }
   },
   "batches": {
@@ -3475,11 +3635,19 @@
     "colExpiring": "Kedaluwarsa",
     "costUnknown": "Tidak diketahui",
     "depleted": "Habis",
+    "available": "Tersedia",
+    "rowMenuTitle": "Batch #{{id}}",
+    "rowActions": "Aksi batch",
+    "adjustRecount": "Hitung Ulang",
+    "adjustDamaged": "Rusak",
+    "adjustLost": "Hilang",
+    "adjustFound": "Ditemukan",
     "empty": "Tidak ada batch yang cocok.",
     "backToList": "Kembali ke Batch",
     "subtitle": "Stok yang masuk bersamaan dengan harga yang sama — satu per produk di tiap restok yang diterima.",
     "fromRestock": "Restok #{{id}}",
     "fromReturn": "Retur",
+    "fromReturnOrder": "Retur · order #{{id}}",
     "none": "Belum ada batch",
     "noneHint": "Batch dibuat saat restok diterima — satu untuk tiap produk yang ada unit bagusnya.",
     "statBatchesNote": "di daftar ini",
@@ -3505,16 +3673,7 @@
       "ago_one": "lewat {{count}} hari",
       "ago_other": "lewat {{count}} hari"
     },
-    "pending": {
-      "returnLink": {
-        "label": "Retur asal batch",
-        "reason": "Data batch hanya membawa nomor restok, jadi batch dari retur belum tahu nomor returnya — belum bisa membuka halaman returnya."
-      },
-      "teamFilter": {
-        "label": "Filter tim",
-        "reason": "Daftar batch belum bisa disaring per tim — pilihannya disimpan, tapi semua batch tetap tampil."
-      }
-    }
+    "colRacks": "Rak"
   },
   "batchDetail": {
     "title": "Batch",
@@ -3526,7 +3685,7 @@
     "expiring": "Kedaluwarsa {{date}}",
     "openProduct": "Buka Produk",
     "move": "Pindah",
-    "adjust": "Koreksi",
+    "adjust": "Sesuaikan",
     "printReceipt": "Cetak Resi",
     "notFound": "Batch ini tidak ditemukan.",
     "product": "Produk",
@@ -3548,7 +3707,15 @@
     "lost": "Hilang",
     "used": "Terpakai",
     "ready": "Siap",
-    "tabPlacements": "Ditaruh Saat Diterima",
+    "arrivedAt": "Tiba pada",
+    "readyNote": "Stok di rak, bisa untuk transaksi",
+    "arrivedNote": "Stok yang diterima di batch ini",
+    "brokenNote": "Stok yang mengalami kerusakan",
+    "lostNote": "Stok yang tidak sampai atau hilang",
+    "usedNote": "Stok yang telah ditransaksikan",
+    "tabPlacements": "Penempatan",
+    "placementsLine": "Rak tempat batch ini ditaruh saat diterima.",
+    "historyLine": "Setiap pergerakan stok batch ini, dari diterima sampai keluar.",
     "tabInfo": "Info Batch",
     "tabHistory": "Riwayat",
     "navLabel": "Bagian batch",
@@ -3568,7 +3735,8 @@
     "searchRack": "Cari rak…",
     "noRackMatch": "Tidak ada rak yang cocok.",
     "lastOpname": "Opname terakhir",
-    "neverCounted": "Belum pernah dihitung",
+    "lastOpnameShort": "Opname",
+    "neverCounted": "Belum pernah",
     "actions": "Aksi batch",
     "noHistoryHint": "Setiap barang batch ini yang ditaruh, diambil, dipindah, atau dihitung muncul di sini."
   },
@@ -3613,7 +3781,14 @@
       "move": "Dipindahkan",
       "return": "Dikembalikan",
       "unknown": "Tidak diketahui",
-      "sample": "Sampel"
+      "sample": "Sampel",
+      "all": "Semua kegiatan",
+      "none": "Tidak ada kegiatan yang cocok",
+      "cancel": "Dibatalkan",
+      "broken": "Rusak",
+      "found": "Ditemukan",
+      "title": "Kegiatan",
+      "search": "Cari kegiatan"
     },
     "incoming": "Dalam perjalanan",
     "lastOrder": "Pesanan terakhir",
@@ -3638,12 +3813,12 @@
     "title": "Laporan",
     "selectTeam": "Pilih tim untuk melihat laporannya.",
     "rangeUnbounded": "Pilih tanggal mulai dan tanggal akhir — laporan membutuhkan keduanya.",
-    "rangeTooLong": "Rentang itu mencakup {{days}} hari. Laporan maksimal {{max}} hari.",
+    "rangeTooLong": "Rentang itu mencakup {{span}} {{unit}}. {{grain}} membaca maksimal {{max}} {{unit}}.",
     "expectedMargin": "Perkiraan margin",
     "marginSource": "Dari pesanan pada periode ini",
     "feesEarned": "Fee diterima",
-    "feesSource": "Fee penanganan pada periode ini",
-    "codNotice": "{{amount}} COD masih menjadi hak Anda tetapi TIDAK dihitung sebagai pemasukan — itu penggantian uang yang sudah dibayarkan ke kurir.",
+    "feesSource": "Biaya pesanan pada periode ini",
+    "codNotice": "{{amount}} ongkir COD masih menjadi hak Anda tetapi TIDAK dihitung sebagai pemasukan — itu penggantian uang yang sudah dibayarkan ke kurir.",
     "expenses": "Biaya",
     "expensesSource": "Tercatat pada periode ini",
     "ofWhichStockLoss": "termasuk {{amount}} stok yang dihapusbukukan",
@@ -3659,7 +3834,7 @@
       "shipping": "Ongkir",
       "margin": "Margin",
       "fees": "Fee",
-      "cod": "COD",
+      "cod": "Ongkir COD",
       "stockLoss": "Stok hilang/rusak",
       "otherExpenses": "Biaya lain",
       "expenses": "Biaya",
@@ -3672,7 +3847,6 @@
         "year": "Tahun"
       }
     },
-    "grainCapped": "Data di balik layar ini mencakup maksimal {{max}} hari, jadi tampilan tahunan hanya bisa menampilkan tahun ini — bukan tahun lalu di sebelahnya.",
     "unit": {
       "day": "hari",
       "day_other": "hari",
@@ -3784,10 +3958,13 @@
       "confirm": "Batalkan"
     },
     "paidFrom": "Dibayar dari",
-    "paidFromHelp": "Rekening operasional tim yang membayar biaya ini.",
-    "noOperational": "Tim ini belum punya rekening operasional, jadi biaya belum bisa dicatat. Admin menandainya di halaman akun.",
+    "paidFromHelp": "Rekening tim yang membayar biaya ini.",
+    "noAccountYet": "Tim ini belum punya rekening, jadi biaya belum bisa dicatat. Admin membuatnya di halaman akun.",
     "openAccounts": "Buka Akun Keuangan",
-    "shopAdsHelp": "Toko tempat iklan ini berjalan.",
+    "shopAdsHelp": "Toko tempat iklan ini berjalan — kosongkan bila iklan tidak untuk satu toko.",
+    "shopOptional": "Toko (opsional)",
+    "shopNonePlaceholder": "Tanpa toko — pilih bila iklan untuk satu toko",
+    "noShop": "Tanpa toko",
     "noAccount": "Tanpa rekening",
     "adjustPaidFrom": "Dibayar dari {{account}} — koreksi dicatat di sini.",
     "adjustNoAccount": "Biaya ini tidak menyebut rekening, jadi koreksi tidak mengubah saldo apa pun.",
@@ -3795,12 +3972,61 @@
       "title": "Masih dibutuhkan sebelum menyimpan:",
       "kind": "jenisnya",
       "amount": "jumlah di atas 0",
-      "account": "rekening yang membayar",
-      "shop": "toko tempat iklan berjalan"
+      "account": "rekening yang membayar"
     },
     "cancelAccount": "{{net}} kembali ke {{account}}.",
     "cancelNoAccount": "Biaya ini tidak menyebut rekening, jadi tidak ada saldo yang berubah.",
-    "recordedBy": "Dicatat oleh {{name}}"
+    "recordedBy": "Dicatat oleh {{name}}",
+    "types": {
+      "choose": "Pilih jenis",
+      "type": {
+        "adsMarketplace": "Iklan marketplace",
+        "contentEndorse": "Konten · endorse",
+        "basicSalary": "Gaji pokok",
+        "dailyWages": "Upah harian · lembur",
+        "bonus": "Bonus",
+        "contributions": "Iuran (BPJS)",
+        "rent": "Sewa tempat",
+        "electricity": "Listrik · air",
+        "internet": "Internet · paket data",
+        "kitchen": "Dapur · makan tim",
+        "tools": "Alat",
+        "equipment": "Perlengkapan",
+        "packingMaterial": "Bahan packing",
+        "transport": "Transport · bensin · parkir",
+        "repairs": "Perbaikan · perawatan",
+        "bankFee": "Biaya bank",
+        "discrepancy": "Selisih · transaksi tak tercatat",
+        "outsideDebtPaid": "Utang luar dibayar",
+        "outsideReceivableReceived": "Piutang luar diterima",
+        "prive": "Prive · ambil modal",
+        "capitalDeposit": "Setoran modal",
+        "otherOut": "Uang keluar lain",
+        "otherIn": "Uang masuk lain"
+      },
+      "noType": "Tanpa jenis",
+      "allOf": "Semua {{group}}",
+      "in": "Masuk",
+      "capital": "Modal",
+      "moneyIn": "Uang masuk",
+      "moneyOut": "Uang keluar",
+      "inLine": "Jumlahnya tetap positif — menambah saldo rekening dan mengurangi total bulan ini.",
+      "outLine": "Jumlahnya tetap positif — keluar dari rekening.",
+      "priveLine": "Dicatat sebagai modal (prive) di riwayat rekening — sama dengan Tarik Modal di halaman akun. Satu catatan, tampil di kedua halaman; tidak pernah dihitung sebagai biaya di laba.",
+      "depositLine": "Dicatat sebagai modal (setoran) di riwayat rekening — sama dengan Setor Modal di halaman akun. Satu catatan, tampil di kedua halaman; tidak pernah dihitung sebagai pendapatan di laba.",
+      "receivedInto": "Masuk ke",
+      "takenFrom": "Diambil dari",
+      "receivedIntoHelp": "Rekening tim yang menerima uang ini.",
+      "capitalAccountHelp": "Rekening tim mana pun — seperti Setor / Tarik Modal di halaman akun.",
+      "fromAccountPage": "Dicatat di halaman akun",
+      "spending": "Biaya",
+      "capitalNet": "Modal (prive − setoran)",
+      "capitalHint": "Bukan biaya di laba",
+      "monthTotal": "Total bulan ini",
+      "monthTotalHint": "biaya − uang masuk + modal",
+      "viaExpenses": "dari Biaya #{{id}} · {{name}}",
+      "capitalOnExpenses": "Juga tampil di Biaya — Tarik sebagai Prive, Setor sebagai Setoran modal. Satu catatan."
+    }
   },
   "periodGrain": {
     "label": "Kelompokkan per",
@@ -3848,6 +4074,7 @@
     "title": "Entri Toko",
     "subtitle": "Uang yang dipindahkan marketplace untuk toko itu sendiri, bukan untuk pesanan — penarikan, biaya tingkat toko, dan baris laporan yang tidak cocok dengan pesanan mana pun.",
     "selectTeam": "Pilih tim untuk melihat entri tokonya.",
+    "searchPlaceholder": "Cari referensi, no. pesanan atau deskripsi",
     "allShops": "Semua toko",
     "allKinds": "Semua jenis",
     "kindLabel": "Jenis",
@@ -3860,13 +4087,17 @@
       "received": "Diterima",
       "receivedLine": "Pembayaran, biaya dan penyesuaian — tanpa penarikan",
       "withdrawn": "Ditarik",
-      "withdrawnLine": "Dipindahkan dari dompet marketplace ke bank"
+      "withdrawnLine": "Dipindahkan dari dompet marketplace ke bank",
+      "balance": "Saldo",
+      "balanceLine": "Hari ini, semua toko — tidak dipersempit oleh jenis, periode atau pencarian",
+      "balanceLineShop": "Hari ini, toko ini — tidak dipersempit oleh jenis, periode atau pencarian"
     },
     "col": {
       "date": "Tanggal",
       "shop": "Toko",
       "kind": "Jenis",
       "amount": "Jumlah",
+      "balance": "Saldo",
       "reference": "Referensi",
       "statement": "Dari"
     },
@@ -3890,7 +4121,14 @@
     "reversed": "Entri #{{id}} dibalikkan",
     "reverseFailed": "Entri tidak dapat dibalikkan",
     "reversedBadge": "Dibalikkan",
-    "reversalOf": "Membalikkan #{{id}}"
+    "reversalOf": "Membalikkan #{{id}}",
+    "balanceAfter": "Saldo {{amount}}",
+    "add": {
+      "previewIn": "Ini akan menambah {{amount}} ke toko.",
+      "previewOut": "Ini akan mengurangi {{amount}} dari toko.",
+      "posted": "Entri dicatat di {{shop}}",
+      "refused": "Entri tidak tercatat"
+    }
   },
   "orderSettlement": {
     "tab": "Settlement",
@@ -3994,6 +4232,7 @@
     },
     "source": {
       "importer": "Impor",
+      "extension": "Ekstensi",
       "manual": "Manual",
       "order": "Order"
     },
@@ -4006,6 +4245,13 @@
       "totalBeli": "Total beli",
       "difference": "Selisih = penyesuaian",
       "deducted": "Potongan saat cair"
+    },
+    "listTab": {
+      "all": "Semua",
+      "awaiting": "Belum cair",
+      "minus": "Penyesuaian minus",
+      "plus": "Penyesuaian plus",
+      "unrecorded": "Tanpa harga jual"
     }
   },
   "terms": {
@@ -4097,15 +4343,54 @@
       "placeholder": "Pilih kurir",
       "unavailable": "Kurir tidak tersedia",
       "empty": "Kurir tidak ditemukan"
-    }
+    },
+    "trackingUrl": "Link pelacakan",
+    "trackingUrlHelp": "Opsional. Halaman lacak kurir, dengan {resi} di tempat nomor resi (mis. https://…/track?awb={resi}). Resi pesanannya lalu terbuka di sana; tanpa link, resi hanya bisa disalin.",
+    "trackingUrlNotHttps": "Link harus diawali https://",
+    "trackingUrlNoResi": "Link harus memuat {resi}, di tempat nomor resi",
+    "trackingUrlNotAUrl": "Ini bukan alamat web",
+    "biteshipCode": "Kode pelacakan",
+    "biteshipCodeField": "Kode pelacakan (Biteship)",
+    "biteshipCodeHelp": "Kosong = pesanan kurir ini tidak dilacak di aplikasi",
+    "biteshipCodeInvalid": "Hanya huruf kecil, angka dan _",
+    "biteshipCodePlaceholder": "mis. jne",
+    "rowMenuTitle": "Kurir {{name}}"
+  },
+  "shipmentTracking": {
+    "status": {
+      "confirmed": "Dikonfirmasi",
+      "allocated": "Kurir ditugaskan",
+      "pickingUp": "Kurir menuju penjemputan",
+      "picked": "Diterima di gerai",
+      "inTransit": "Dalam perjalanan",
+      "droppingOff": "Dibawa kurir",
+      "returnInTransit": "Dalam perjalanan kembali",
+      "onHold": "Ditahan",
+      "delivered": "Terkirim",
+      "rejected": "Ditolak",
+      "courierNotFound": "Kurir tidak tersedia",
+      "returned": "Dikembalikan",
+      "cancelled": "Dibatalkan",
+      "disposed": "Dimusnahkan"
+    },
+    "read": "Dibaca {{time}} dari Biteship",
+    "stale": "Gagal membaca data terbaru — menampilkan data {{time}}",
+    "notTrackable": "Kurir ini tidak dilacak di aplikasi",
+    "notTrackableOpen": "buka",
+    "notTrackableLink": "di situs kurir",
+    "notFound": "Resi belum terbaca di kurir — biasanya muncul beberapa jam setelah paket diserahkan",
+    "failed": "Gagal membaca data dari kurir — coba buka lagi nanti",
+    "loading": "Membaca jejak pengiriman"
   },
   "warehouseOrders": {
     "col": {
+      "id": "ID",
       "createdBy": "Dibuat oleh",
       "shop": "Toko MP",
       "awb": "AWB",
       "created": "Tanggal",
-      "mpDate": "Tanggal MP"
+      "mpDate": "Tanggal MP",
+      "items": "Barang"
     },
     "tab": {
       "toConfirm": "Perlu konfirmasi",
@@ -4113,22 +4398,53 @@
     },
     "filter": {
       "team": "Semua tim",
-      "courier": "Semua jasa kirim"
+      "courier": "Semua jasa kirim",
+      "group": {
+        "marketplace": "Marketplace",
+        "courier": "Jasa kirim",
+        "tag": "Tag",
+        "reprint": "Cetak ulang"
+      }
+    },
+    "pile": {
+      "title": "Cari di Tumpukan",
+      "textLabel": "Resi yang dicari",
+      "placeholder": "Tempel atau ketik resi, satu per baris",
+      "help": "Satu resi per baris. Shift+Enter untuk mencari. Hanya baris yang berisi yang dihitung.",
+      "valid": "Resi valid {{count}}",
+      "invalid": "Tidak valid {{count}}",
+      "repeated_one": "{{count}} baris ganda dihitung sekali",
+      "repeated_other": "{{count}} baris ganda dihitung sekali",
+      "search": "Cari",
+      "total": "Total",
+      "found": "Ditemukan",
+      "notFound": "Belum ditemukan",
+      "scanHint": "Scan resi setiap paket di tumpukan — yang ada di daftar langsung ditandai Ditemukan, tanpa perlu klik apa pun.",
+      "answer": {
+        "found": "Ditemukan: {{code}}",
+        "again": "Sudah ditemukan: {{code}}",
+        "notListed": "Tidak ada di daftar: {{code}}"
+      },
+      "edit": "Ubah Daftar"
     },
     "header": {
-      "scanHandover": "Pindai Serah Kurir",
-      "scanLabel": "Pindai Label"
+      "scanHandover": "Pindai untuk Diserahkan",
+      "scanLabel": "Pindai Resi"
     },
     "bulk": {
       "selected": "{{count}} dipilih",
-      "changeStep": "Ubah Langkah",
+      "changeStep": "Ubah Status",
       "print": "Cetak Resi",
-      "handover": "Serah Kurir",
-      "clear": "Batal Pilih",
-      "skipped": "{{count}} belum diambil — dilewati",
-      "hint": "Centang order untuk aksi massal",
-      "exportSelected": "Ekspor {{count}}",
+      "clear": "Batalkan Pilihan",
+      "title": "Pilih order untuk aksi massal",
+      "hint": "Centang order yang ingin diproses secara bersamaan.",
+      "ofTotal_other": "dari {{count}} order",
       "exportAll": "Ekspor Semua"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "many_other": "{{count}} order yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "skipped_other": "{{count}} order lain yang dicentang tidak ikut — statusnya bukan [[from]]."
     },
     "row": {
       "actions": "Aksi order",
@@ -4136,10 +4452,14 @@
       "backTo": "Kembalikan ke {{step}}",
       "findParcel": "Cari Paket",
       "printLabel": "Cetak Resi",
-      "open": "Buka Daftar Ambil",
+      "open": "Ambil Pesanan",
       "noReceipt": "Tidak Ada File Resi",
       "select": "Pilih order {{id}}",
-      "selectAll": "Pilih semua order di halaman ini"
+      "selectAll": "Pilih semua order di halaman ini",
+      "detail": "Detail Pesanan",
+      "pickShort": "Ambil",
+      "handoverShort": "Serahkan",
+      "menuTitle": "Order #{{id}}"
     },
     "back": {
       "title": "Kembalikan ke Perlu Konfirmasi",
@@ -4149,47 +4469,76 @@
       "confirm": "Kembalikan Order"
     },
     "scan": {
-      "placeholder": "Scan, atau ketik lalu tekan Enter"
+      "placeholder": "Scan, atau ketik lalu tekan Enter",
+      "manual": "Input manual",
+      "manualPlaceholder": "Ketik nomor resi lalu tekan Enter"
     },
     "handover": {
-      "title": "Serah ke Kurir",
-      "mass": "Ambil massal",
-      "massOn": "Hasil scan dikumpulkan di daftar, lalu diserahkan sekaligus.",
-      "massOff": "Setiap scan yang valid langsung diserahkan.",
+      "title": "Pindai untuk Diserahkan",
+      "scanHint": "Scan resi — paketnya terdeteksi otomatis, tanpa perlu klik apa pun.",
       "ready": "Siap",
-      "wrongStep": "Belum diambil — {{step}}",
+      "wrongStep": "Belum selesai dikemas — {{step}}",
       "notFound": "Tidak ditemukan",
       "handedOver": "Sudah diserahkan",
       "failed": "Gagal",
       "submit": "Serahkan {{count}} Paket",
-      "empty": "Scan label paket untuk mulai.",
       "done_one": "{{count}} paket diserahkan",
       "done_other": "{{count}} paket diserahkan",
       "several": "Beberapa order — tidak ada yang diserahkan",
-      "severalHint": "{{orders}} memakai label ini. Tanyakan ke tim seller atau admin gudang mana yang dikirim."
+      "severalHint": "{{orders}} memakai resi ini. Tanyakan ke tim seller atau admin gudang mana yang dikirim.",
+      "perCourier": "Per kurir",
+      "parcels_one": "{{count}} paket",
+      "parcels_other": "{{count}} paket"
     },
     "find": {
       "title": "Cari Paket Ini",
       "lookingFor": "Mencari",
-      "help": "Scan label di tumpukan sampai ada yang berbunyi cocok.",
+      "help": "Scan resi di tumpukan sampai ada yang berbunyi cocok.",
       "match": "Cocok — ini paketnya",
       "noMatch": "Bukan paket ini"
     },
     "moved": "Dipindah ke {{step}}",
     "notMoved": "{{count}} pesanan tidak dipindah",
     "scanLabel": {
-      "title": "Pindai Label",
-      "help": "Scan label paket — nomor resi, nomor order marketplace, atau ID order. Satu order gudang ini langsung membuka halaman ambilnya.",
+      "title": "Pindai Resi",
+      "help": "Scan resi paket — nomor resi, nomor order marketplace, atau ID order. Satu order gudang ini langsung membuka halaman ambilnya.",
       "searching": "Mencari {{code}}…",
-      "none": "Tidak ada order gudang ini dengan label {{code}}.",
-      "cancelledOnly": "Label {{code}} hanya milik order yang sudah batal ({{orders}}) — tidak ada yang perlu diambil.",
-      "several": "Beberapa order memakai label {{code}} — tanyakan ke tim seller atau admin gudang mana yang diproses.",
+      "none": "Tidak ada order gudang ini dengan resi {{code}}.",
+      "cancelledOnly": "Resi {{code}} hanya milik order yang sudah batal ({{orders}}) — tidak ada yang perlu diambil.",
+      "several": "Beberapa order memakai resi {{code}} — tanyakan ke tim seller atau admin gudang mana yang diproses.",
       "open": "Buka",
-      "failed": "Label tidak bisa dicari.",
+      "failed": "Resi tidak bisa dicari.",
       "units_one": "{{count}} unit",
       "units_other": "{{count}} unit"
     },
-    "emptyReturns": "Tidak ada retur ke gudang ini."
+    "emptyReturns": "Tidak ada retur ke gudang ini.",
+    "pickStation": {
+      "door": "Pindai untuk Kemas",
+      "title": "Pindai untuk Kemas",
+      "labelHelp": "Hanya pesanan Dikemas gudang ini yang masuk daftar. Pesanan lain ditampilkan dengan statusnya.",
+      "scanHint": "Scan resi — pesanannya masuk daftar. Lalu Ambil Pesanan membuka daftar ambil untuk semuanya.",
+      "list_other": "Pesanan dipindai ({{count}})",
+      "remove": "Hapus dari daftar",
+      "pick_other": "Ambil Pesanan {{count}}",
+      "force": "Paksa Selesai Dikemas",
+      "forceTitle": "Paksa Selesai Dikemas tanpa scan?",
+      "forceBody": "{{ref}} jadi Selesai dikemas tanpa barangnya dipindai. Riwayat pesanan mencatat dipaksa, tanpa scan oleh {{who}}.",
+      "forceConfirm": "Ya, Paksa Selesai Dikemas",
+      "notConfirmed": "Tidak masuk daftar: hanya pesanan Dikemas yang diambil.",
+      "refused": "Tidak dipindah: {{reason}}",
+      "moveFailed": "Pesanan tidak bisa dipindah.",
+      "statusPopup": {
+        "title": "Ubah status",
+        "open": "Ubah status {{ref}}",
+        "now": "Sekarang",
+        "moveTo": "Pindah ke {{step}}",
+        "scan": "Kemas dengan scan",
+        "scanHint": "Membuka Pindai untuk Kemas dengan pesanan ini di daftarnya",
+        "forceHint": "Selesai dikemas tanpa memindai barangnya",
+        "forcedToast": "{{ref}} selesai dikemas — dipaksa, tanpa scan."
+      },
+      "forceBodyMany": "{{count}} pesanan jadi Selesai dikemas tanpa barangnya dipindai. Riwayat tiap pesanan mencatat dipaksa, tanpa scan oleh {{who}}."
+    }
   },
   "settlementImports": {
     "title": "Impor Penyelesaian",
@@ -4197,6 +4546,9 @@
     "importFile": "Impor File",
     "empty": "Belum ada laporan yang diimpor.",
     "interruptedHint": "Server berhenti di tengah file. Unggah file yang sama lagi untuk menyelesaikannya — baris yang sudah tercatat tetap ada.",
+    "kind": {
+      "extension": "Sinkron ekstensi"
+    },
     "filter": {
       "allShops": "Semua toko",
       "clearShop": "Hapus filter toko",
@@ -4265,11 +4617,17 @@
         "skipped_one": "Dilewati ({{count}})",
         "skipped_other": "Dilewati ({{count}})",
         "toShop_one": "Tercatat ke toko ({{count}})",
-        "toShop_other": "Tercatat ke toko ({{count}})"
+        "toShop_other": "Tercatat ke toko ({{count}})",
+        "posted_one": "Tercatat ({{count}})",
+        "posted_other": "Tercatat ({{count}})",
+        "existing_one": "Sudah ada ({{count}})",
+        "existing_other": "Sudah ada ({{count}})"
       },
       "heldNote": "Baris ini tidak bisa tercatat. Setelah penyebabnya diperbaiki, unggah file yang sama lagi — hanya baris ini yang masuk.",
       "skippedNote": "Baris ini sengaja tidak dicatat — mengulang uang yang sudah dibawa baris lain, atau penarikan yang tidak berhasil.",
       "toShopNote": "Baris ini tercatat ke toko: pesanannya tidak ditemukan, atau ref-nya ada di beberapa pesanan aktif (masing-masing disebut). Pesanan yang dibuat kemudian tidak menerimanya.",
+      "postedNote": "Semua baris yang tercatat — masing-masing ke pesanan yang disebut ref-nya, atau ke toko: baris yang tidak menyebut pesanan, seperti penarikan, atau yang pesanannya tidak ditemukan (juga ada di Tercatat ke toko).",
+      "existingNote": "Baris ini sudah ada di buku penyelesaian — baris yang sama, diimpor sebelumnya — jadi tidak dicatat lagi.",
       "noLines": "Tidak ada baris di sini."
     },
     "line": {
@@ -4289,7 +4647,15 @@
       "refused": "Ditolak oleh penyelesaian",
       "repeatsOrderDetails": "Mengulang baris pesanan",
       "failedWithdrawal": "Penarikan yang tidak berhasil",
-      "severalOrders": "Ada di beberapa pesanan aktif — tidak ada yang dikreditkan"
+      "severalOrders": "Ada di beberapa pesanan aktif — tidak ada yang dikreditkan",
+      "beforeFileLine": "Sudah lewat impor file — hanya file yang membawanya",
+      "otherShop": "Pesanannya milik toko lain — ditolak, tidak dicatat",
+      "syncedByExtension": "Sejak transaksi pertama yang disinkron — dibawa ekstensi"
+    },
+    "result": {
+      "postedToOrder": "Tercatat ke pesanannya",
+      "postedToShop": "Tercatat ke toko — baris ini tidak menyebut pesanan",
+      "existing": "Sudah ada di buku penyelesaian — diimpor sebelumnya"
     },
     "type": {
       "unspecified": "—",
@@ -4367,7 +4733,6 @@
     "searchPlaceholder": "Cari nama, atas nama, atau nomor",
     "allTypes": "Semua",
     "archived": "Diarsipkan",
-    "operational": "Operasional",
     "neverChecked": "Belum pernah dicek",
     "accountNotSet": "Rekening belum ditentukan",
     "noStatement": "Tidak ada mutasi untuk dicek",
@@ -4409,7 +4774,9 @@
       "bni": "BNI",
       "jago": "Jago",
       "shopeepay": "ShopeePay",
-      "unknown": "Lainnya"
+      "unknown": "Lainnya",
+      "otherBank": "Bank lain",
+      "otherWallet": "Dompet lain"
     },
     "type": {
       "wallet": "Dompet digital",
@@ -4427,12 +4794,12 @@
       "openingBalance": "Saldo awal",
       "transfer": "Transfer",
       "teamPayment": "Pembayaran tim",
-      "capital": "Modal"
+      "capital": "Modal",
+      "moneyIn": "Uang masuk"
     },
     "select": {
       "placeholder": "Pilih akun",
       "empty": "Tidak ada akun untuk dipilih",
-      "noOperational": "Belum ada akun operasional — minta admin menandainya",
       "unavailable": "Akun tidak tersedia"
     },
     "form": {
@@ -4453,6 +4820,8 @@
       "openingOn": "Per tanggal",
       "fixedHelp": "tetap: nomor lain berarti akun lain",
       "namePlaceholder": "mis. BCA Operasional",
+      "namePlaceholderOtherBank": "mis. Mandiri Operasional",
+      "namePlaceholderOtherWallet": "mis. GoPay Operasional",
       "numberPlaceholder": "mis. 1234567890",
       "holderPlaceholder": "mis. PT Melati Sejahtera",
       "descriptionPlaceholder": "mis. Menampung penarikan toko dan membayar restock"
@@ -4498,7 +4867,9 @@
       "fillHelp": "Akun ini menjadi akun tersebut — barisnya tetap, tiap penarikan di harinya sendiri.",
       "into": "Pindahkan uangnya ke",
       "moveHelp": "{{amount}} pindah ke akun itu, {{shops}} menarik ke sana mulai sekarang, dan akun ini diarsipkan.",
-      "namePlaceholder": "mis. BCA TikTok"
+      "namePlaceholder": "mis. BCA TikTok",
+      "namePlaceholderOtherBank": "mis. Mandiri TikTok",
+      "namePlaceholderOtherWallet": "mis. GoPay TikTok"
     },
     "actions": {
       "label": "Aksi akun",
@@ -4507,8 +4878,6 @@
       "reconcile": "Cocokkan Saldo",
       "capital": "Setor / Tarik Modal",
       "edit": "Ubah",
-      "markOperational": "Tandai Operasional",
-      "unmarkOperational": "Hapus Tanda Operasional",
       "identify": "Tentukan Rekening",
       "archive": "Arsipkan",
       "archiveOnlyAtZero": "hanya saat nol",
@@ -4530,8 +4899,6 @@
       "movedIn": "Dipindahkan ke {{name}}",
       "restored": "{{name}} dipulihkan",
       "archived": "{{name}} diarsipkan",
-      "markedOperational": "{{name}} kini membayar operasional",
-      "unmarkedOperational": "{{name}} tidak lagi membayar operasional",
       "shopSet": "{{shop}} kini menarik ke {{name}}"
     },
     "shops": {
@@ -4561,15 +4928,19 @@
       "by": "Oleh",
       "recorded": "Dicatat",
       "recordedOn": "dicatat {{date}}",
-      "byHand": "manual · {{name}}",
-      "automatic": "otomatis — dari tempat kejadiannya",
+      "manual": "Manual",
+      "automatic": "Otomatis",
+      "fromWhereItHappened": "dari tempat kejadiannya",
+      "source": {
+        "extension": "Ekstensi Chrome",
+        "importer": "Impor file"
+      },
       "allTypes": "Semua jenis",
       "searchType": "Cari jenis",
       "noType": "Tidak ada jenis yang cocok.",
       "emptyHint": "Mutasi muncul di sini saat uang masuk atau keluar dari akun ini."
     },
     "allShops": "Semua toko",
-    "operationalOnly": "Hanya operasional",
     "sort": {
       "label": "Urutkan",
       "default": "Bawaan — aktif dulu, lalu nama",
@@ -4583,8 +4954,7 @@
       }
     },
     "links": {
-      "showAll": "Lihat semua yang terhubung ke akun ini",
-      "operationalHelp": "Ditandai operasional — restock dan biaya boleh dibayar dari akun ini."
+      "showAll": "Lihat semua yang terhubung ke akun ini"
     },
     "archivedView": {
       "open": "Arsip",
@@ -4592,13 +4962,13 @@
       "subtitle": "Akun yang ditutup saat saldonya nol. Pulihkan untuk memakainya lagi.",
       "back": "Akun Aktif"
     },
-    "operationalDialog": {
-      "markTitle": "Tandai {{name}} sebagai Operasional",
-      "markMessage": "{{name}} akan bisa dipilih untuk membayar restock dan biaya.",
-      "unmarkTitle": "Hapus Tanda Operasional {{name}}",
-      "unmarkMessage": "{{name}} tidak lagi bisa dipilih untuk membayar restock dan biaya."
-    },
-    "emptyHint": "Tambahkan rekening bank, e-wallet, dan kas tim ini."
+    "emptyHint": "Tambahkan rekening bank, e-wallet, dan kas tim ini.",
+    "rootTeam": {
+      "ownTeam": "Tim Root",
+      "teamLabel": "Tim",
+      "pickPlaceholder": "Pilih tim",
+      "pickPrompt": "Pilih Tim Root, tim penjual, atau gudang untuk melihat dan mengelola uangnya."
+    }
   },
   "pending": {
     "title_one": "{{count}} bagian layar ini belum diimplementasi",
@@ -4654,7 +5024,9 @@
       "noMatch": "Tidak ada bundel yang cocok",
       "searching": "Mencari…",
       "slotLocked": "Dikunci pemiliknya — isi slot ini dengan produk lain.",
-      "slotArchived": "Diarsipkan — isi slot ini dengan produk lain."
+      "slotArchived": "Diarsipkan — isi slot ini dengan produk lain.",
+      "blockedBySlots_one": "{{count}} slot bundel belum berisi tepat jumlahnya × bundel yang dipesan — penuhi dulu untuk membuat pesanan.",
+      "blockedBySlots_other": "{{count}} slot bundel belum berisi tepat jumlahnya × bundel yang dipesan — penuhi dulu untuk membuat pesanan."
     },
     "returnMap": {
       "title": "Pemetaan Retur",
@@ -4735,9 +5107,9 @@
       "dropHere": "atau taruh filenya di sini",
       "pdfNoPreview": "PDF — buka untuk membaca nomornya",
       "scan": {
-        "multipleLabels": "File ini berisi beberapa label — lampirkan label untuk pesanan ini saja.",
-        "notShippingLabel": "File ini bukan label pengiriman kurir — pastikan filenya benar.",
-        "unreadable": "File ini tidak bisa dibaca — ketik nomornya dari label."
+        "multipleLabels": "File ini berisi beberapa resi — lampirkan resi untuk pesanan ini saja.",
+        "notShippingLabel": "File ini bukan resi kurir — pastikan filenya benar.",
+        "unreadable": "File ini tidak bisa dibaca — ketik nomornya dari resi."
       }
     },
     "checks": {
@@ -4784,7 +5156,10 @@
     },
     "draftHints": {
       "title": "Produk yang Harus Dikirim",
-      "quantity": "{{n}} × ",
+      "product": "Produk",
+      "qty": "Jml",
+      "price": "Harga",
+      "unread": "tidak terbaca",
       "from": "Dari {{source}} — pilih produknya di bawah",
       "fromManual": "Dari draf yang disimpan di form ini — pilih produknya di bawah"
     },
@@ -4832,7 +5207,19 @@
       "title": "{{name}} sudah ditutup",
       "body": "Toko yang ditutup tidak menerima pesanan baru, jadi draf ini tidak bisa dibuat pesanan. Hapus draf ini, atau minta owner atau admin tim membuka kembali tokonya."
     },
-    "courierRequired": "Pilih kurir — pesanan tidak bisa dibuat tanpa kurir."
+    "courierRequired": "Pilih kurir — pesanan tidak bisa dibuat tanpa kurir.",
+    "missing": {
+      "warehouse": "gudang",
+      "ref": "ID pesanan",
+      "courier": "kurir",
+      "shop": "toko",
+      "sellPrice": "harga jual",
+      "orderDate": "tanggal order",
+      "products": "produk",
+      "bundles": "bundel",
+      "quantity": "jumlah tiap produk",
+      "customerName": "nama pelanggan"
+    }
   },
   "quantityInput": {
     "increase": "Tambah",
@@ -4888,6 +5275,11 @@
     "emptyFiltered": "Tidak ada transfer {{status}}.",
     "emptyOutgoing": "Tidak ada yang keluar dari gudang ini.",
     "emptyIncoming": "Tidak ada yang menuju gudang ini.",
+    "none": "Tidak ada transfer yang cocok.",
+    "emptyHint": "Buat transfer untuk memindahkan stok dari satu gudang ke gudang lain.",
+    "emptyOutgoingHint": "Transfer yang keluar dari gudang ini muncul di sini begitu tim penjualnya membuatnya — proses, lalu kirim.",
+    "emptyIncomingHint": "Transfer yang menuju gudang ini muncul sejak dibuat, jadi tempatnya bisa disiapkan.",
+    "shippingCost": "Ongkir {{amount}}",
     "direction": {
       "label": "Arah",
       "outgoing": "Keluar",
@@ -4937,13 +5329,14 @@
       "by": "oleh {{name}}"
     },
     "actions": {
+      "rowMenuTitle": "Transfer #{{id}}",
       "menu": "Aksi transfer",
       "editCost": "Ubah Biaya",
       "cancel": "Batalkan Transfer",
       "markLost": "Tandai Hilang",
       "process": "Proses",
       "ship": "Kirim",
-      "arrive": "Terima Paket",
+      "arrive": "Tandai Tiba",
       "accept": "Terima"
     },
     "cost": {
@@ -4966,7 +5359,7 @@
     },
     "lost": {
       "title": "Tandai Transfer #{{id}} Hilang",
-      "message": "Paket tidak pernah sampai. Kerugiannya ditanggung tim Anda. Jika paket muncul, gudang penerima masih bisa menerimanya.",
+      "message": "Paket tidak pernah sampai. Kerugiannya ditanggung tim Anda. Jika paket muncul, gudang penerima masih bisa menandainya tiba.",
       "reason": "Alasan",
       "confirm": "Tandai Hilang",
       "keep": "Tetap Menunggu"
@@ -4978,7 +5371,7 @@
     },
     "ship": {
       "title": "Kirim Transfer #{{id}}",
-      "message": "Catat isi label saat paket diserahkan.",
+      "message": "Catat isi resi saat paket diserahkan.",
       "courier": "Kurir",
       "courierPlaceholder": "Pilih kurir",
       "tracking": "Nomor resi",
@@ -4987,9 +5380,9 @@
       "dismiss": "Nanti Saja"
     },
     "arrive": {
-      "title": "Terima Paket Transfer #{{id}}",
+      "title": "Tandai Tiba Transfer #{{id}}",
       "message": "Paket sudah sampai. Anda bisa menghitungnya sekarang atau nanti.",
-      "messageLost": "Paket ini sudah ditandai hilang. Menerimanya mencatat bahwa paket ternyata sampai.",
+      "messageLost": "Paket ini sudah ditandai hilang. Menandainya tiba mencatat bahwa paket ternyata sampai.",
       "dismiss": "Nanti Saja"
     },
     "timeline": {
@@ -4998,7 +5391,7 @@
       "changed": "Status berubah",
       "process": "Dikonfirmasi gudang pengirim",
       "shipped": "Diserahkan ke kurir",
-      "arrived": "Diterima di gudang penerima",
+      "arrived": "Ditandai tiba di gudang penerima",
       "accepted": "Dihitung masuk",
       "cancelled": "Dibatalkan",
       "lost": "Ditandai hilang",
@@ -5021,8 +5414,8 @@
       "processFailed": "Gagal mengonfirmasi transfer",
       "shipped": "Transfer dikirim",
       "shipFailed": "Gagal mengirim transfer",
-      "arrived": "Paket diterima",
-      "arriveFailed": "Gagal menerima paket",
+      "arrived": "Paket ditandai tiba",
+      "arriveFailed": "Gagal menandai paket tiba",
       "accepted": "Transfer diterima",
       "acceptFailed": "Gagal menerima transfer"
     },
@@ -5087,6 +5480,7 @@
     "accept": {
       "back": "Kembali ke Transfer",
       "title": "Terima Transfer #{{id}}",
+      "heading": "Terima Transfer",
       "notAcceptable": "Transfer ini tidak sedang menunggu dihitung di gudang ini.",
       "sent": "{{count}} dikirim",
       "lineOk": "Sudah dihitung",
@@ -5296,6 +5690,7 @@
     },
     "finalize": {
       "title": "Finalisasi Opname #{{id}}",
+      "heading": "Finalisasi Opname",
       "subtitle": "Yang diposting saat finalisasi, per produk, dalam transaksi masalah, ditemukan, dan pindah tiap tim. Finalisasi berarti menyetujui utang: gudang membayar tim untuk yang rusak atau hilang.",
       "block": {
         "notActive": "Opname ini tidak aktif.",
@@ -5384,6 +5779,13 @@
       "change_type": "jenis perubahan"
     },
     "addMetric": "Tambah Metrik",
+    "resetView": "Kembalikan default",
+    "export": {
+      "action": "Ekspor",
+      "reading_other": "Membaca laporan — {{count}} baris sejauh ini",
+      "writing_other": "Menyusun file — {{count}} baris",
+      "cancel": "Batal"
+    },
     "removeMetric": "Hapus {{metric}}",
     "removeFilter": "Hapus filter {{filter}}",
     "searchMetric": "Cari metrik",
@@ -5402,6 +5804,7 @@
       "ordersReturnCreated": "Retur dibuat",
       "ordersReturnArrived": "Retur diterima",
       "ordersLostCreated": "Pesanan hilang",
+      "ordersMoves": "Perpindahan status pesanan",
       "settlement": "Penyelesaian",
       "settlementTypes": "Penyelesaian per jenis",
       "ads": "Biaya iklan",
@@ -5409,7 +5812,11 @@
       "warehouseFee": "Biaya gudang",
       "financialAccounts": "Perubahan akun",
       "financialAccountTypes": "Jenis perubahan",
-      "inventoryLost": "Stok hilang"
+      "inventoryLost": "Stok hilang",
+      "inventoryRestock": "Restok",
+      "inventoryTransfer": "Transfer",
+      "inventoryReturn": "Stok retur",
+      "inventoryReady": "Stok siap"
     },
     "field": {
       "created_count": "Pesanan dibuat",
@@ -5454,6 +5861,16 @@
       "ordersCancelled": {
         "mp_total": "Total MP dibatalkan"
       },
+      "ordersMoves": {
+        "confirmed_count": "Dikemas",
+        "back_to_pending_count": "Kembali menunggu",
+        "packed_count": "Selesai dikemas",
+        "handed_over_count": "Sudah diserahkan",
+        "shipped_count": "Dikirim",
+        "problem_count": "Bermasalah",
+        "completed_count": "Selesai",
+        "disputes_resolved_count": "Sengketa selesai"
+      },
       "financialAccounts": {
         "opening_balance": "Saldo awal",
         "expense": "Biaya",
@@ -5465,6 +5882,7 @@
         "transfer": "Transfer",
         "team_payment": "Pembayaran tim",
         "capital": "Modal",
+        "money_in": "Uang masuk",
         "change": "Perubahan bersih",
         "closing_balance": "Saldo akhir"
       },
@@ -5483,7 +5901,83 @@
         "payroll": "Gaji",
         "operational": "Operasional",
         "other": "Lainnya",
-        "total": "Total biaya"
+        "total": "Total biaya",
+        "money_in": "Uang masuk",
+        "capital_out": "Prive",
+        "capital_in": "Setoran modal"
+      },
+      "inventoryRestock": {
+        "ordered_count": "Unit dipesan",
+        "ordered_value": "Nilai dipesan",
+        "lost_count": "Unit hilang di jalan",
+        "lost_value": "Nilai hilang di jalan",
+        "accepted_count": "Unit diterima",
+        "accepted_value": "Nilai diterima",
+        "broken_count": "Rusak saat diterima",
+        "missing_count": "Kurang saat diterima",
+        "cod_amount": "Ongkir COD"
+      },
+      "inventoryTransfer": {
+        "sent_count": "Unit dikirim",
+        "sent_value": "Nilai dikirim",
+        "received_count": "Unit diterima",
+        "received_value": "Nilai diterima",
+        "in_transit_count": "Unit di perjalanan",
+        "in_transit_value": "Nilai di perjalanan"
+      },
+      "inventoryReturn": {
+        "back_count": "Unit kembali ke rak",
+        "back_value": "Nilai kembali",
+        "broken_count": "Rusak, dibuang",
+        "missing_count": "Kurang"
+      },
+      "inventoryReady": {
+        "on_hand_count": "Unit siap",
+        "on_hand_value": "Nilai stok"
+      }
+    },
+    "fieldShort": {
+      "ordersCreated": {
+        "created_count": "Jumlah",
+        "created_total": "Total",
+        "mp_total": "Total MP"
+      },
+      "ordersCancelled": {
+        "cancel_count": "Jumlah",
+        "cancel_total": "Total",
+        "mp_total": "Total MP"
+      },
+      "ordersReturnCreated": {
+        "return_created_count": "Jumlah",
+        "return_created_total": "Total",
+        "return_created_mp_total": "Total MP"
+      },
+      "ordersReturnArrived": {
+        "return_arrived_count": "Jumlah",
+        "return_arrived_total": "Total",
+        "return_arrived_mp_total": "Total MP"
+      },
+      "ordersLostCreated": {
+        "lost_created_count": "Jumlah",
+        "lost_created_total": "Total",
+        "lost_created_mp_total": "Total MP"
+      },
+      "inventoryLost": {
+        "lost_count": "Unit",
+        "lost_amount": "Nilai"
+      },
+      "ads": {
+        "amount": "Jumlah"
+      },
+      "warehouseFee": {
+        "transaction_count": "Transaksi",
+        "amount": "Jumlah"
+      },
+      "expenses": {
+        "total": "Total"
+      },
+      "financialAccounts": {
+        "change": "Bersih"
       }
     },
     "cannotGroup": "Tidak bisa dikelompokkan per {{group}}",
@@ -5523,6 +6017,7 @@
       "count": "Jumlah",
       "money": "Nilai (Rp)",
       "position": "Posisi (Rp)",
+      "unitsPosition": "Posisi (unit)",
       "ratio": "Rasio (%)"
     },
     "view": {
@@ -5587,7 +6082,7 @@
       "factReadOnly": "Hanya bisa membaca — tidak bisa menambah, mengubah, atau menghapus apa pun.",
       "factBuyer": "Pesanan sampai ke {{client}} utuh — termasuk nama, telepon, dan alamat pembeli.",
       "factDays": "Koneksi berlaku 90 hari; setelah itu hubungkan lagi.",
-      "factRevoke": "Bisa dicabut kapan saja dari Profil Anda.",
+      "factRevoke": "Bisa dicabut kapan saja dari aplikasi Agen AI (MCP) di Aplikasi.",
       "team": "Tim",
       "teamPlaceholder": "Pilih tim yang dibaca",
       "noTeamFound": "Tim tidak ditemukan",
@@ -5598,7 +6093,7 @@
       "notAllowedHint": "Minta pemilik {{team}} menyalakannya di Pengaturan tim.",
       "name": "Nama koneksi",
       "namePlaceholder": "Contoh: ChatGPT, laptop Heri",
-      "nameHelper": "Nama ini tampil di Profil Anda.",
+      "nameHelper": "Nama ini tampil di Agen Saya, di halaman aplikasi Agen AI (MCP).",
       "failed": "Gagal menghubungkan",
       "deny": "Tolak",
       "allow": "Izinkan",
@@ -5609,10 +6104,7 @@
     },
     "profile": {
       "hint": "Agen yang Anda hubungkan membaca data dengan kredensialnya sendiri — hanya membaca, selama 90 hari. Mencabut satu agen tidak mengeluarkan Anda dari sesi lain.",
-      "emptyTitle": "Belum ada agen yang terhubung",
-      "emptyHint": "Hubungkan ChatGPT atau Claude dengan URL di bawah.",
-      "howTitle": "Hubungkan Agen",
-      "howHint": "Di ChatGPT atau Claude, tambahkan custom connector dengan URL ini:"
+      "emptyTitle": "Belum ada agen yang terhubung"
     },
     "team": {
       "hint": "Agen mengirim yang dibacanya — termasuk nama, telepon, dan alamat pembeli — ke penyedianya. Pemilik dan admin boleh menghubungkan agen; CS dan staf hanya bila ini menyala.",
@@ -5667,7 +6159,8 @@
       "withdrawn": "Ditarik oleh {{name}} · {{when}}",
       "settledBy": "Ditutup oleh finalisasi {{name}} · {{when}}",
       "settledByCount": "Diselesaikan opname #{{id}}",
-      "settledLine": "Opname menghitung unit ini di rak dan mempostingnya sendiri — tidak ada lagi yang diposting."
+      "settledLine": "Opname menghitung unit ini di rak dan mempostingnya sendiri — tidak ada lagi yang diposting.",
+      "fromOrder": "Dari pesanan hilang #{{id}}"
     },
     "lines": {
       "type": "Diposting",
@@ -5677,7 +6170,9 @@
       "amount": "Jumlah",
       "newBatch": "Batch baru",
       "newBatchId": "Batch baru #{{id}}",
-      "claims": "kehilangan #{{id}} tanggal {{date}}"
+      "claims": "kehilangan #{{id}} tanggal {{date}}",
+      "orderBatch": "Batch baru, harga pesanan",
+      "orderBatchId": "Batch baru #{{id}}, harga pesanan"
     },
     "table": {
       "no": "No.",
@@ -5689,7 +6184,8 @@
       "value": "Nilai",
       "actions": "Aksi",
       "units_one": "{{count}} unit",
-      "units_other": "{{count}} unit"
+      "units_other": "{{count}} unit",
+      "order": "Pesanan #{{id}}"
     },
     "detail": {
       "title": "Rincian Temuan #{{id}}"
@@ -5697,7 +6193,8 @@
     "post": {
       "unspecified": "—",
       "claim": "Diklaim kembali",
-      "mint": "Stok baru"
+      "mint": "Stok baru",
+      "orderMint": "Kembali dari pesanan"
     },
     "block": {
       "ownReport": "Anda yang melaporkannya — Owner atau Admin lain yang menyetujuinya.",
@@ -5719,7 +6216,9 @@
     "withdraw": "Tarik",
     "withdrawTitle": "Tarik Stok Ditemukan #{{id}}",
     "withdrawMessage": "Anda yang melaporkannya. Tidak ada yang diposting; tulis alasan Anda menariknya.",
-    "withdrawnToast": "Stok ditemukan #{{id}} ditarik"
+    "withdrawnToast": "Stok ditemukan #{{id}} ditarik",
+    "rowMenuTitle": "Temuan #{{id}}",
+    "rowActions": "Aksi stok ditemukan"
   },
   "serverError": {
     "canceled": "Permintaan dibatalkan.",
@@ -5731,11 +6230,1038 @@
     "dataLoss": "Terjadi kesalahan di server. Coba lagi.",
     "permissionDenied": "Anda tidak diizinkan melakukan ini.",
     "unauthenticated": "Sesi masuk Anda telah berakhir. Silakan masuk lagi.",
-    "refused": "Server menolak permintaan ini."
+    "refused": "Server menolak permintaan ini.",
+    "traceCode": "Kode: {{code}}"
   },
   "override": {
     "byRootTeam": "oleh tim Root",
     "byRootTeamHint": "Root atau System Administrator melakukannya di dalam tim ini — mereka bukan anggota tim ini."
+  },
+  "correctPrice": {
+    "action": "Koreksi Harga",
+    "actionsColumn": "Aksi",
+    "title": "Koreksi Harga",
+    "batchLine": "Batch #{{id}} · {{warehouse}}",
+    "current": "Harga satuan sekarang",
+    "newPrice": "Harga satuan baru",
+    "newPriceHelper": "Untuk salah ketik atau penurunan harga. Ongkos yang datang setelah diterima dicatat sebagai pengeluaran, bukan koreksi harga.",
+    "reason": "Alasan",
+    "reasonPlaceholder": "Contoh: di nota Rp 44.500 — salah ketik Rp 45.700 saat diterima",
+    "reasonHelper": "Tampil di riwayat batch — gudang yang menyimpannya ikut membacanya.",
+    "save": "Simpan Harga",
+    "saved": "Batch #{{id}}: {{from}} → {{to}}",
+    "effect": {
+      "title": "Yang berubah",
+      "units": "Unit tersisa",
+      "unitsValue": "{{n}} pcs · tetap",
+      "value": "Nilai stoknya",
+      "delta": "Selisih",
+      "sold": "Unit yang sudah terpakai, terjual, atau hilang tetap dengan harga saat keluar. Tidak ada unit yang berpindah dan tidak ada rak yang berubah."
+    },
+    "confirm": {
+      "title": "Koreksi harga batch #{{id}}?",
+      "message": "{{from}} → {{to}} untuk {{units}} pcs yang tersisa — nilai stoknya berubah {{delta}}. Tidak bisa dibatalkan: harga yang salah diperbaiki dengan koreksi lagi.",
+      "action": "Koreksi Harga",
+      "dismiss": "Kembali"
+    },
+    "error": {
+      "samePrice": "Itu harga sekarang — tidak ada yang dikoreksi.",
+      "notPositive": "Harga harus di atas Rp 0.",
+      "reasonRequired": "Tulis alasannya — tampil di riwayat batch.",
+      "noUnits": "Batch ini tidak punya unit tersisa. Koreksi harga hanya mengubah harga unit yang tersisa, jadi tidak ada yang dikoreksi."
+    },
+    "history": {
+      "kind": "Harga dikoreksi"
+    },
+    "info": {
+      "correctedFrom": "dikoreksi dari {{from}}"
+    }
+  },
+  "receivedCount": {
+    "action": "Koreksi Jumlah Terima",
+    "title": "Koreksi Jumlah Terima",
+    "subtitleRestock": "Restok {{ref}}",
+    "subtitleTransfer": "Transfer #{{id}}",
+    "intro": "Ketik berapa yang benar-benar ada di kotak, per baris. Unit yang tidak pernah ada keluar dari batch sebagai Kurang (koreksi); unit yang terlewat masuk ke batch yang sama.",
+    "ordered": "Dipesan {{count}}",
+    "sent": "Dikirim {{count}}",
+    "accepted": "Diterima {{count}}",
+    "broken": "rusak {{count}}",
+    "real": "Jumlah sebenarnya",
+    "realOf": "Jumlah sebenarnya {{name}}",
+    "batchHolds": "Batch #{{id}} · masih {{count}} di gudang ini",
+    "noBatch": "Belum ada batch di sini — unit yang masuk membuat batch baru di harga baris",
+    "effect": {
+      "out": "{{count}} Kurang (koreksi) — keluar dari batch #{{id}}",
+      "in": "{{count}} masuk ke batch #{{id}}",
+      "inNew": "{{count}} masuk ke batch baru"
+    },
+    "fromRack": "Diambil dari rak",
+    "toRack": "Ditaruh di rak",
+    "rackOption": "{{code}} · berisi {{count}}",
+    "rackPlaceholder": "Pilih rak",
+    "error": {
+      "belowBroken": "Tidak boleh kurang dari yang rusak ({{count}})",
+      "overOrdered": "Lebih dari yang dipesan ({{count}}) — koreksi tidak menambah unit di atas baris",
+      "overSent": "Lebih dari yang dikirim ({{count}})",
+      "overBatch": "Batch #{{id}} tinggal {{count}} di sini — hanya unit yang masih ada yang bisa dikeluarkan",
+      "overRack": "{{code}} hanya berisi {{count}}",
+      "noRack": "Pilih raknya",
+      "reasonRequired": "Alasan wajib diisi",
+      "unchanged": "Belum ada jumlah yang berubah."
+    },
+    "reason": "Alasan",
+    "reasonPlaceholder": "Contoh: dihitung ulang di rak — isi kotak 18, terketik 20",
+    "reasonHelper": "Tim penjual membacanya di riwayat, beserta siapa yang mengoreksi.",
+    "sold": "Unit yang sudah keluar (terjual, dipindah, hilang) tetap di harga saat keluar; harga batch tidak berubah.",
+    "save": "Simpan Koreksi",
+    "saved": "Jumlah terima dikoreksi",
+    "failed": "Koreksi tidak tersimpan",
+    "confirm": {
+      "title": "Koreksi jumlah terima?",
+      "message": "{{lines}}. Langsung berlaku dan tidak bisa dibatalkan — koreksi yang salah diperbaiki dengan koreksi berikutnya.",
+      "line": "{{name}} {{from}} → {{to}}",
+      "dismiss": "Kembali"
+    },
+    "was": "dikoreksi dari {{count}}",
+    "mark": {
+      "only": "{{count}} (koreksi)",
+      "plus": "{{door}} + {{count}} (koreksi)",
+      "minus": "{{door}} − {{count}} (koreksi)"
+    },
+    "badge": "Kurang (koreksi) {{count}}",
+    "missingCorrection": "Kurang (koreksi)",
+    "borne": "senilai {{amount}} · ditanggung tim penjual",
+    "lifted": "beban tim penjual berkurang {{amount}}",
+    "history": {
+      "title": "Jumlah terima dikoreksi · {{from}} → {{to}}",
+      "out": "{{count}} Kurang (koreksi)",
+      "in": "{{count}} masuk ke batch",
+      "kind": "Jumlah terima dikoreksi"
+    }
+  },
+  "bulkPick": {
+    "title": "Daftar Ambil",
+    "bar": "Ambil Pesanan",
+    "summary_other": "{{count}} pesanan · {{units}} barang",
+    "view": {
+      "product": "Per Produk",
+      "order": "Per Pesanan"
+    },
+    "staysNote": "Daftar untuk berkeliling rak — status pesanan tetap Dikonfirmasi. Tiap paket tetap di-scan di halaman pesanannya sebelum Dikemas.",
+    "col": {
+      "total": "Total Jml",
+      "racks": "Rak · jml",
+      "orders": "Pesanan"
+    },
+    "forOrders_other": "untuk {{count}} pesanan",
+    "units_other": "{{count}} barang",
+    "open": "Buka",
+    "openLabel": "Buka pesanan {{ref}} untuk di-scan",
+    "empty": {
+      "title": "Belum ada pesanan dipilih",
+      "hint": "Centang pesanan Dikemas di daftar, lalu Daftar Ambil."
+    },
+    "skipped": "{{count}} bukan Dikemas — dilewati",
+    "noneConfirmed": "Tidak ada pesanan Dikemas yang dicentang"
+  },
+  "printReceipts": {
+    "title": "Cetak Resi",
+    "back": "Kembali ke daftar order",
+    "print": "Cetak",
+    "warehouseOnly": "Hanya gudang yang mencetak resi order yang dikirimnya.",
+    "none": "Tidak ada order di cetakan ini",
+    "noneHint": "Centang order di daftar order gudang, lalu tekan Cetak Resi.",
+    "settings": {
+      "title": "Pengaturan Cetak",
+      "statusChange": "Konfirmasi setelah dicetak",
+      "statusChangeOn": "Order yang statusnya Perlu konfirmasi ketika dicetak, sekaligus diubah statusnya menjadi Dikemas.",
+      "statusChangeOff": "Resi dicetak dan setiap order tetap di langkahnya.",
+      "monitorHint": "Tim pemantau hanya mencetak — tidak ada order yang dipindah.",
+      "unboxing": "Peringatan unboxing",
+      "unboxingOn": "Kotak peringatan dicetak di bagian paling bawah setiap halaman resi.",
+      "unboxingOff": "Resi dicetak apa adanya.",
+      "reset": "Default",
+      "paper": "Kertas",
+      "width": "Lebar",
+      "height": "Tinggi",
+      "added": "Ditambahkan ke Resi",
+      "sku": "Cetak SKU",
+      "skuOn": "SKU, nama, dan jumlah setiap barang dicetak di bawah resi.",
+      "skuOff": "Resi dicetak tanpa daftar barang.",
+      "invert": "Balik warna",
+      "invertOn": "Kotak putih, tulisan hitam.",
+      "invertOff": "Kotak hitam, tulisan putih.",
+      "after": "Setelah Dicetak",
+      "remembered": "Kertas dan yang ditambahkan ke resi diingat di perangkat ini."
+    },
+    "list": {
+      "loading": "Membaca order…",
+      "notFound": "Bukan order gudang ini."
+    },
+    "label": {
+      "attached": "Resi",
+      "missing": "Tanpa resi",
+      "attachedPages_one": "Resi · {{count}} halaman",
+      "attachedPages_other": "Resi · {{count}} halaman",
+      "reason": {}
+    },
+    "move": {
+      "title": "Konfirmasi Pesanan",
+      "message_one": "{{count}} order yang statusnya [[from]] akan sekaligus diubah menjadi [[to]] bersama dengan proses print.",
+      "message_other": "{{count}} order yang statusnya [[from]] akan sekaligus diubah menjadi [[to]] bersama dengan proses print.",
+      "onlyThis": "Yang diubah hanya status yang [[from]], di luar ini statusnya tidak berubah.",
+      "printOnly": "Hanya Cetak",
+      "confirm": "Ubah Status",
+      "awb": "AWB",
+      "courier": "Kurir"
+    },
+    "preview": {
+      "title": "Pratinjau",
+      "paper": "kertas {{width}} × {{height}} mm",
+      "preparing": "menyiapkan {{done}} dari {{total}} resi…",
+      "page": "Halaman {{n}} dari {{total}}",
+      "invalid": {
+        "notHere": "Bukan order gudang ini.",
+        "noLabel": "Tanpa resi — minta penjual melampirkannya.",
+        "awb": "AWB ini tidak valid — hanya huruf, angka, - dan |.",
+        "notFile": "File ini bukan PDF atau gambar."
+      },
+      "orderId": "Order ID",
+      "subtitle": "Gambaran AWB yang akan dicetak nantinya"
+    },
+    "zoom": {
+      "in": "Perbesar",
+      "out": "Perkecil",
+      "fit": "Pas lebar pratinjau"
+    },
+    "nav": {
+      "title": "AWB",
+      "noAwb": "Tanpa AWB",
+      "checkOne": "Cetak resi order #{{id}}",
+      "selectAll": "Pilih semua",
+      "group": "{{name}} ({{count}})",
+      "toPrint_one": "{{count}} akan dicetak",
+      "toPrint_other": "{{count}} akan dicetak"
+    },
+    "sku": {
+      "more_one": "+{{count}} barang lainnya",
+      "more_other": "+{{count}} barang lainnya"
+    },
+    "printShortcut": "Cetak (Ctrl+P)",
+    "pending": {
+      "labelRead": {
+        "label": "Setiap resi dibaca sendiri-sendiri",
+        "reason": "Belum ada pembacaan file resi banyak order sekaligus, jadi file setiap order diambil satu per satu, tiga sekaligus. Yang tampil benar; hanya datangnya lebih lambat."
+      }
+    },
+    "printed": {
+      "kept": "Tanda sudah dicetak disimpan {{hours}} jam di perangkat ini."
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "order pada sesi ini",
+      "printed": "Sudah dicetak",
+      "printedNote": "sudah dicetak dalam jangka waktu {{hours}} jam",
+      "notPrinted": "Belum dicetak",
+      "notPrintedNote": "AWB valid dan belum dicetak",
+      "reprint": "Cetak ulang",
+      "reprintNote": "resi diganti setelah dicetak",
+      "invalid": "Tidak valid",
+      "invalidNote": "tanpa resi, bukan file, atau AWB salah"
+    },
+    "printCount_one": "Cetak {{count}} Resi",
+    "printCount_other": "Cetak {{count}} Resi",
+    "state": {
+      "notPrinted": "Belum dicetak",
+      "printed": "Sudah dicetak",
+      "reprint": "Cetak ulang",
+      "invalid": "Tidak valid"
+    },
+    "invalid": {
+      "notHere": "Bukan dari gudang ini",
+      "noLabel": "Tanpa resi",
+      "awb": "AWB tidak valid",
+      "notFile": "Bukan PDF atau gambar"
+    },
+    "toast": {
+      "printed_one": "{{count}} resi dikirim ke printer",
+      "printed_other": "{{count}} resi dikirim ke printer",
+      "notPrinted": "Tidak dicetak: {{list}}",
+      "moved_one": "{{count}} order dipindah ke Dikemas",
+      "moved_other": "{{count}} order dipindah ke Dikemas",
+      "notMoved_one": "{{count}} order tidak dipindah",
+      "notMoved_other": "{{count}} order tidak dipindah"
+    }
+  },
+  "customShipment": {
+    "title": "Kirim Paket",
+    "titleWarehouse": "Paket untuk Dikirim",
+    "new": "Paket Baru",
+    "sellingOnly": "Kirim Paket dibuat oleh tim penjual.",
+    "warehouseOnly": "Halaman ini milik gudang pengirim.",
+    "teamRef": "Tim #{{id}}",
+    "userRef": "Pengguna #{{id}}",
+    "searchPlaceholder": "Cari #, penerima atau produk",
+    "kindAll": "Semua jenis",
+    "warehouseAll": "Semua gudang",
+    "none": "Tidak ada paket yang cocok",
+    "empty": "Belum ada paket",
+    "emptyHint": "Kirim sampel ke seseorang, atau barang rusak restok bermasalah kembali ke suppliernya.",
+    "emptyWarehouse": "Tidak ada paket untuk dikirim",
+    "emptyTab": "Tidak ada paket {{status}}",
+    "tab": {
+      "all": "Semua"
+    },
+    "status": {
+      "requested": "Diminta",
+      "picked": "Diambil",
+      "handedOver": "Diserahkan",
+      "cancelled": "Dibatalkan"
+    },
+    "kind": {
+      "sample": "Sampel",
+      "reship": "Kirim balik ke supplier"
+    },
+    "payer": {
+      "team": "Kami bayar",
+      "warehouse": "Gudang bayar",
+      "teamForWarehouse": "{{team}} bayar — jangan bayar kurir",
+      "warehouseForWarehouse": "Gudang bayar — ditagih ke {{team}}"
+    },
+    "actions": {
+      "menu": "Aksi paket",
+      "rowMenuTitle": "Paket #{{id}}",
+      "editCost": "Ubah Ongkir",
+      "cancel": "Batalkan",
+      "handover": "Serahkan ke Kurir"
+    },
+    "table": {
+      "parcel": "Paket",
+      "recipient": "Penerima",
+      "warehouse": "Gudang",
+      "owner": "Pemilik",
+      "products": "Produk",
+      "shipping": "Kurir",
+      "value": "Nilai",
+      "actions": "Aksi",
+      "by": "oleh {{name}}",
+      "more_one": "+{{count}} lainnya",
+      "more_other": "+{{count}} lainnya",
+      "itemsSummary_one": "{{count}} produk · {{pieces}} pcs",
+      "itemsSummary_other": "{{count}} produk · {{pieces}} pcs",
+      "units_one": "{{count}} unit",
+      "units_other": "{{count}} unit",
+      "teamPays": "Kami bayar · {{amount}}",
+      "costNotYet": "ongkir belum diisi",
+      "teamPaysForWarehouse": "Dibayar tim",
+      "warehousePays": "Gudang bayar · saat diserahkan",
+      "warehousePaid": "Gudang bayar {{amount}}",
+      "product": "Produk",
+      "qty": "Jumlah",
+      "rack": "Rak",
+      "brokenNote": "Catatan rusak",
+      "kind": "Jenis",
+      "created": "Dibuat"
+    },
+    "form": {
+      "back": "Kembali",
+      "kind": "Jenis",
+      "sampleHint": "Barang tim dari rak gudang, dikirim ke seseorang. Sampel yang diserahkan langsung di gudang tetap dicatat di rak.",
+      "reshipHint": "Barang rusak restok bermasalah, dikirim kembali ke suppliernya. Barang ini tidak pernah di rak, jadi stok rak tidak diambil.",
+      "goods": "Barang",
+      "warehouse": "Gudang",
+      "warehousePlaceholder": "Pilih gudang",
+      "products": "Produk",
+      "pickProducts": "Pilih Produk",
+      "warehouseFirst": "Pilih gudang dulu — produknya diambil dari raknya.",
+      "noLines": "Belum ada produk.",
+      "available": "{{count}} tersedia",
+      "availableUnknown": "stok belum diketahui",
+      "removeLine": "Hapus",
+      "restock": "Restok bermasalah",
+      "restockPlaceholder": "Pilih restok yang ada barang rusak",
+      "restockOption_one": "#{{id}} · {{warehouse}} · {{count}} unit rusak",
+      "restockOption_other": "#{{id}} · {{warehouse}} · {{count}} unit rusak",
+      "restockFacts": "Diterima di {{warehouse}} pada {{date}} — dikirim dari sana.",
+      "noRestock": "Tidak ada restok diterima yang masih punya barang rusak untuk dikirim balik.",
+      "supplier": "Supplier",
+      "supplierHint": "Satu paket untuk satu supplier — barang rusak supplier lain jadi paket sendiri.",
+      "noSupplier": "Tanpa supplier",
+      "brokenNote": "Rusak: {{note}}",
+      "brokenLeft": "sisa {{count}} rusak",
+      "brokenLeftAfterSent": "sisa {{count}} · {{broken}} rusak, {{sent}} sudah di paket lain",
+      "brokenLeftAfterSentGone": "sisa {{count}} · {{broken}} rusak, {{sent}} di paket lain, {{gone}} tidak ketemu",
+      "brokenLeftAfterGone": "sisa {{count}} · {{broken}} rusak, {{gone}} tidak ketemu",
+      "recipient": "Penerima",
+      "prefilled": "Diisi dari data supplier {{name}} — ubah bila perlu.",
+      "prefilledPartly": "Diisi dari data supplier {{name}}, yang belum punya kontak atau alamat — isi yang kurang.",
+      "prefilledNone": "Baris ini tidak menyebut supplier — isi penerimanya.",
+      "name": "Nama",
+      "namePlaceholder": "Contoh: Rina Kusuma",
+      "phone": "Telepon",
+      "phonePlaceholder": "Contoh: 0812-3456-7890",
+      "address": "Alamat",
+      "addressPlaceholder": "Contoh: Jl. Merdeka 12, Sukajadi, Bandung 40162",
+      "shipping": "Pengiriman",
+      "courier": "Kurir",
+      "courierPlaceholder": "Pilih kurir",
+      "payer": "Siapa bayar ongkir",
+      "warehousePaysHint": "Gudang membayar kurir saat menyerahkan paket dan mengisi ongkir sebenarnya; tim menggantinya lewat Saldo Tim.",
+      "teamPaysHint": "Tim membayar dari salah satu rekeningnya — dicatat sebagai pengeluaran. Ongkir bisa diisi atau diubah sampai paket diserahkan.",
+      "account": "Dibayar dari",
+      "cost": "Ongkir",
+      "costHint": "Boleh diisi nanti, sampai paket diserahkan.",
+      "note": "Catatan untuk gudang",
+      "notePlaceholder": "Contoh: bungkus bubble wrap, kirim sebelum Jumat",
+      "sampleValueHint": "Diambil dari rak saat dibuat, senilai batch-nya — keluar sebagai sampel.",
+      "reshipValueHint": "Hanya unit rusak — stok rak tidak diambil.",
+      "ready": "Siap dibuat",
+      "submit": "Buat Paket",
+      "missing": {
+        "warehouse": "gudang",
+        "lines": "produk",
+        "count": "jumlah",
+        "stock": "melebihi stok",
+        "restock": "restok",
+        "supplier": "supplier",
+        "broken": "unit rusak",
+        "overBroken": "melebihi jumlah rusak",
+        "name": "nama",
+        "phone": "telepon",
+        "address": "alamat",
+        "courier": "kurir",
+        "account": "rekening"
+      }
+    },
+    "detail": {
+      "title": "Paket #{{id}}",
+      "back": "Kembali",
+      "backToQueue": "Kembali",
+      "notFound": "Paket tidak ditemukan.",
+      "parcel": "Paket",
+      "kind": "Jenis",
+      "fromRestock": "dari restok #{{id}}",
+      "warehouse": "Dikirim dari",
+      "owner": "Pemilik",
+      "recipient": "Penerima",
+      "address": "Alamat",
+      "courier": "Kurir",
+      "payer": "Siapa bayar",
+      "ongkir": "Ongkir",
+      "account": "Dibayar dari",
+      "accountRef": "Rekening #{{id}}",
+      "resi": "No. resi",
+      "created": "Dibuat",
+      "note": "Catatan",
+      "costNotYet": "Belum diisi — sampai paket diserahkan",
+      "doNotPay": "Dibayar tim — bukan urusan gudang",
+      "costAtHandover": "Diisi gudang saat diserahkan",
+      "owedToWarehouse": "{{amount}} — diganti ke gudang lewat Saldo Tim",
+      "owedByTeam": "{{amount}} — ditagih ke {{team}}",
+      "lines": "Barang",
+      "brokenHint": "Unit rusak restok #{{id}} — tidak pernah di rak.",
+      "noteFromTeam": "Catatan dari tim"
+    },
+    "pick": {
+      "title": "Daftar ambil",
+      "noRack": "Tidak ada rak tercatat"
+    },
+    "timeline": {
+      "title": "Riwayat",
+      "created": "Diminta",
+      "picked": "Diambil",
+      "handedOver": "Diserahkan ke kurir",
+      "cancelled": "Dibatalkan",
+      "changed": "Diubah",
+      "costEdited": "Ongkir diubah",
+      "awaitingPick": "Menunggu gudang mengambil",
+      "awaitingHandover": "Menunggu diserahkan",
+      "warehousePaid": "Gudang membayar {{amount}} — diganti lewat Saldo Tim",
+      "teamPaid": "Ongkir kami yang bayar",
+      "teamPaidForWarehouse": "Dibayar tim",
+      "resi": "Resi {{resi}}"
+    },
+    "cost": {
+      "title": "Ongkir #{{id}}",
+      "message": "Rekening kami dan ongkirnya — sampai paket diserahkan.",
+      "confirm": "Simpan"
+    },
+    "cancel": {
+      "title": "Batalkan paket #{{id}}?",
+      "confirm": "Batalkan Paket",
+      "dismiss": "Tetap",
+      "messageSample": "Unitnya kembali ke rak asalnya.",
+      "messageReship": "Unit rusaknya bisa dikirim di paket lain."
+    },
+    "handover": {
+      "title": "Serahkan #{{id}} ke kurir",
+      "confirm": "Serahkan",
+      "cost": "Ongkir yang dibayar gudang",
+      "costHint": "Ditagih ke {{team}} lewat Saldo Tim. Boleh 0.",
+      "teamPays": "{{team}} yang membayar kurir ini — gudang tidak membayar.",
+      "resi": "No. resi",
+      "resiPlaceholder": "Contoh: JNE0123456789"
+    },
+    "toast": {
+      "created": "Paket dibuat",
+      "createFailed": "Paket tidak dibuat",
+      "cancelled": "Paket dibatalkan",
+      "costSaved": "Ongkir disimpan",
+      "picked": "Paket diambil",
+      "handedOver": "Diserahkan ke kurir",
+      "refused": "Tidak bisa pada status ini"
+    },
+    "goodsMissing": {
+      "action": "Barang Tidak Ketemu",
+      "badge": "Barang tidak ketemu",
+      "badgeHint_one": "{{count}} unit tidak ketemu di gudang — tim yang memutuskan",
+      "badgeHint_other": "{{count}} unit tidak ketemu di gudang — tim yang memutuskan",
+      "title": "Barang Tidak Ketemu · Paket #{{id}}",
+      "warning": "Paket tetap Diminta — {{team}} yang memutuskan: membatalkan atau menunggu. Gudang tidak membatalkan, dan stok tidak berubah: hitung stok yang menemukan kekurangannya.",
+      "warningReship": "Paket tetap Diminta — {{team}} yang memutuskan: membatalkan atau menunggu. Gudang tidak membatalkan; stok rak tidak berubah.",
+      "otherRack": "Ada di rak lain? Ambil saja dari sana — hitung stok berikutnya merapikan raknya. Catat di sini hanya yang tidak ada di rak mana pun.",
+      "brokenHint": "Unit rusak restok #{{id}} — tidak pernah di rak. Catat unit yang tidak ketemu atau sudah dibuang.",
+      "ofBroken": "×{{count}} rusak",
+      "missing": "Tidak ketemu",
+      "missingOf": "Tidak ketemu — {{name}}",
+      "note": "Catatan untuk tim",
+      "notePlaceholder": "Contoh: sudah cek A-01-1 dan rak di sebelahnya",
+      "total_one": "{{count}} unit tidak ketemu",
+      "total_other": "{{count}} unit tidak ketemu",
+      "waiting": "Isi berapa yang tidak ketemu",
+      "confirm": "Catat Barang Tidak Ketemu",
+      "toast": "Barang tidak ketemu dicatat",
+      "toastDetail": "{{team}} melihatnya di paket ini dan memutuskan.",
+      "lineRack": "{{name}} ×{{count}} · rak {{rack}}",
+      "lineNoRack": "{{name}} ×{{count}} · tidak ada rak tercatat",
+      "lineBroken": "{{name}} ×{{count}} · rusak, tidak pernah di rak",
+      "trailTitle": "Barang tidak ketemu",
+      "trailWarehouse": "Paket tetap Diminta — {{team}} yang memutuskan: batalkan atau tunggu.",
+      "trailSelling": "Dari {{warehouse}} · paket tetap Diminta — batalkan, atau tunggu.",
+      "notice": {
+        "sellingTitle": "{{warehouse}} tidak menemukan barangnya",
+        "sellingSample": "Paket tetap Diminta. Batalkan bila tidak bisa menunggu — unitnya kembali tercatat di rak asalnya, dan hitung stok gudang menemukan kekurangannya.",
+        "sellingReship": "Paket tetap Diminta. Batalkan bila tidak bisa menunggu — stok rak tidak berubah.",
+        "warehouseTitle": "Barang tidak ketemu sudah dicatat · {{when}}",
+        "warehouse": "Menunggu keputusan {{team}} — batalkan, atau tunggu. Ternyata ketemu? Pindai seperti biasa."
+      }
+    },
+    "tags": {
+      "title": "Tag",
+      "column": "Tag",
+      "filterAll": "Semua tag",
+      "filterSearch": "Cari tag",
+      "filterEmpty": "Belum ada tag",
+      "noMatch": "Tidak ada tag yang cocok",
+      "none": "Paket ini belum punya tag.",
+      "add": "Tambah tag…",
+      "addLabel": "Tambah tag",
+      "typeToCreate": "Ketik nama untuk membuat tag baru",
+      "createCustom": "Buat tag “{{name}}”",
+      "createSystem": "Buat tag sistem “{{name}}”",
+      "adminOnly": "Khusus admin",
+      "alreadyOn": "Sudah ada di paket ini",
+      "shared": "Tim penjual dan gudangnya melihat tag yang sama.",
+      "lockedHint": "Tag sistem (bergembok) dipasang oleh admin; Anda tidak bisa mengubahnya.",
+      "adminHint": "Sebagai admin, Anda juga bisa membuat tag sistem, memasang atau melepasnya, serta mengganti nama atau menghapus tag kirim paket apa pun.",
+      "rowEdit": "Ubah tag #{{id}}",
+      "rowTitle": "Tag · #{{id}}",
+      "editItem": "Ubah Tag",
+      "saveFailed": "Tag tidak tersimpan",
+      "manage": {
+        "open": "Kelola tag",
+        "title": "Kelola tag kirim paket",
+        "hint": "Tag kirim paket semua tim. Ganti nama atau hapus berlaku di setiap paket yang memakainya.",
+        "usage_one": "{{count}} paket",
+        "usage_other": "{{count}} paket",
+        "rename": "Ganti nama {{name}}",
+        "delete": "Hapus {{name}}",
+        "save": "Simpan",
+        "taken": "Nama ini sudah dipakai tag kirim paket lain.",
+        "deleteTitle": "Hapus tag “{{name}}”?",
+        "deleteMessage_one": "Tag ini dilepas dari {{count}} paket yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessage_other": "Tag ini dilepas dari {{count}} paket yang memakainya, di semua tim. Tidak bisa dibatalkan.",
+        "deleteMessageNone": "Belum ada paket yang memakainya. Tag ini hilang dari daftar semua tim.",
+        "deleteConfirm": "Hapus tag"
+      }
+    }
+  },
+  "restockResolution": {
+    "title": "Resolusi",
+    "type": {
+      "refund": "Refund",
+      "return": "Retur",
+      "reshipping": "Kirim Ulang"
+    },
+    "record": "Catat Resolusi",
+    "settle": "Tandai Selesai",
+    "save": "Simpan",
+    "menu": {
+      "refund": "Refund",
+      "refundHint": "Uang kembali ke salah satu akun",
+      "return": "Retur ke Supplier",
+      "returnHint": "Barang rusak dikirim balik — lewat paket Kirim balik ke supplier",
+      "returnNone": "Tidak ada barang rusak untuk dikirim balik",
+      "reshipping": "Kirim Ulang",
+      "reshippingHint": "Supplier mengirim barangnya lagi — paket masuk ke gudang"
+    },
+    "settled": {
+      "title": "Selesai",
+      "body": "Ditandai selesai oleh {{name}} · {{when}}. Tag Barang kurang dan Barang rusak dilepas; resolusinya tetap tercatat.",
+      "bodyLost": "Ditandai selesai oleh {{name}} · {{when}}. Restok ini tidak lagi di tab Hilang; resolusinya tetap tercatat."
+    },
+    "empty": "Belum ada resolusi. Catat refund, retur, atau kiriman ulang dari supplier — lalu tandai selesai.",
+    "emptyLost": "Belum ada resolusi. Catat refund atau kiriman ulang — lalu tandai selesai.",
+    "settleDialog": {
+      "title": "Tandai Restok #{{id}} Selesai?",
+      "message": "Tag Barang kurang dan Barang rusak dilepas dan restok keluar dari daftar masalah. Resolusinya tetap tercatat; resolusi berikutnya masih bisa dicatat dan restok tetap selesai.",
+      "messageLost": "Restok keluar dari tab Hilang. Resolusinya tetap tercatat; resolusi berikutnya masih bisa dicatat dan restok tetap selesai.",
+      "none": "Belum ada resolusi — restok diselesaikan tanpa resolusi.",
+      "onTheWay_one": "{{count}} kiriman ulang masih dalam perjalanan — gudang tetap menerimanya saat tiba.",
+      "onTheWay_other": "{{count}} kiriman ulang masih dalam perjalanan — gudang tetap menerimanya saat tiba."
+    },
+    "toast": {
+      "settled": "Restok ditandai selesai",
+      "recorded": "Resolusi dicatat",
+      "reshipping": "Kiriman ulang dicatat — paket masuknya ada di daftar gudang",
+      "resiSaved": "Resi disimpan",
+      "lost": "Paket ditandai hilang",
+      "received": "Paket diterima",
+      "pricesSaved": "Harga disimpan",
+      "failed": "Perubahan tidak tersimpan"
+    },
+    "row": {
+      "refund": "{{amount}} ke {{account}}",
+      "returnParcel": "Paket #{{id}}",
+      "inboundParcel": "Kiriman ulang #{{id}}",
+      "pcs": "{{count}} pcs",
+      "outcome": "Diterima: {{good}} baik · {{broken}} rusak · {{short}} kurang"
+    },
+    "refund": {
+      "title": "Catat Refund — Restok #{{id}}",
+      "message": "Uang yang dikembalikan supplier atau platform.",
+      "confirm": "Catat Refund",
+      "amount": "Jumlah",
+      "account": "Masuk ke akun",
+      "accountHint": "Terbuka pada akun yang membayar restok ini. Saldonya naik sebesar refund dan tercatat di riwayatnya."
+    },
+    "note": "Catatan",
+    "notePlaceholder": "mis. disepakati dengan supplier lewat WhatsApp, 18 Nov",
+    "settledBadge": "Selesai",
+    "countBadge_one": "{{count}} resolusi",
+    "countBadge_other": "{{count}} resolusi",
+    "trail": {
+      "recorded": "Resolusi dicatat · {{type}}",
+      "settled": "Ditandai selesai",
+      "settledDetail": "Tag Barang kurang dan Barang rusak dilepas.",
+      "settledDetailLost": "Restok keluar dari tab Hilang.",
+      "recordedTitle": "Resolusi dicatat",
+      "reopened": "Dibuka lagi",
+      "reopenedDetail": "Kiriman ulang #{{id}} diterima kurang atau rusak — restok dibuka lagi.",
+      "short": "{{name}}: kurang {{count}}",
+      "broken": "{{name}}: rusak {{count}}"
+    },
+    "returnForm": {
+      "title": "Retur untuk restok #{{id}}",
+      "hint": "Saat dibuat, paket ini dicatat sebagai resolusi Retur restok itu, lalu kembali ke halaman restoknya."
+    },
+    "inbound": {
+      "kind": "Kiriman ulang dari supplier",
+      "title": "Kiriman Ulang #{{id}}",
+      "editResi": "Ubah Resi",
+      "markLost": "Tandai Hilang",
+      "receive": "Terima",
+      "resiTitle": "Resi — Kiriman Ulang #{{id}}",
+      "resiMessage": "Bisa diubah sampai gudang menandai paket tiba.",
+      "lostTitle": "Tandai Kiriman Ulang #{{id}} Hilang?",
+      "lostMessage": "Paketnya tidak pernah sampai. Restoknya tetap terbuka sampai kamu tandai selesai.",
+      "signTitle": "Tandai Tiba Kiriman Ulang #{{id}}",
+      "signMessage": "Paket sudah di pintu gudang. Ongkir yang diminta kurir dicatat sekarang dan final saat diterima.",
+      "receiveTitle": "Terima Kiriman Ulang #{{id}}",
+      "receiveMessage": "Ketik isi paket dan berapa yang rusak. Barang baik masuk rak; yang rusak dan kurang dicatat dan tetap terbuka di restoknya.",
+      "sent": "Dikirim {{count}} pcs",
+      "received": "Isi paket",
+      "broken": "Rusak",
+      "over": "Lebih dari yang dikirim",
+      "rack": "Rak untuk {{count}} baik",
+      "countLine": "{{good}} baik ke rak · {{short}} kurang",
+      "forRestock": "untuk restok #{{id}} · {{team}}",
+      "forRestockShort": "untuk restok #{{id}}",
+      "fromSupplier": "Dari {{name}}",
+      "noResi": "Resi belum ada",
+      "from": "Dari",
+      "to": "Ke",
+      "owner": "Pemilik",
+      "forLabel": "Untuk",
+      "restockRef": "Restok #{{id}}",
+      "noCharge": "Tidak ada",
+      "chargeNoted": "dicatat saat tiba — final saat diterima",
+      "chargeOwedSelling": "dibayar {{warehouse}} di pintu; timmu berutang ke gudang",
+      "chargeOwedWarehouse": "dibayar gudang ini di pintu; {{team}} berutang kembali",
+      "lines": "Barang",
+      "priceHint": "Harga ini menilai stok — tidak ada uang yang berpindah.",
+      "sentHeader": "Dikirim",
+      "goodHeader": "Baik",
+      "shortHeader": "Kurang",
+      "rackHeader": "Rak",
+      "value": "Nilai",
+      "trail": {
+        "created": "Dicatat",
+        "arrived": "Tiba",
+        "received": "Diterima",
+        "lost": "Hilang"
+      },
+      "supplierUnknown": "Supplier",
+      "editPrices": "Ubah Harga",
+      "pricesTitle": "Harga — Kiriman Ulang #{{id}}",
+      "pricesMessage": "Bisa diubah sampai gudang menerima paket. Harga ini menilai stok — tidak ada uang yang berpindah."
+    },
+    "form": {
+      "back": "Kembali ke Restok #{{id}}",
+      "title": "Kiriman Ulang dari Supplier",
+      "subtitle": "Restok #{{id}} · {{supplier}} mengirim barangnya lagi. Menyimpan mencatat resolusi dan membuat paket masuk.",
+      "subtitleLost": "Restok hilang #{{id}} · {{supplier}} mengirim barangnya lagi. Menyimpan mencatat resolusi dan membuat paket masuk.",
+      "lines": "Barang yang dikirim ulang",
+      "linesHint": "Terbuka pada masalah restok dengan harga satuannya. Produk, jumlah, dan harga boleh diubah — harga menilai stok, tidak ada uang berpindah.",
+      "count": "Jumlah",
+      "price": "Harga satuan",
+      "removeLine": "Hapus baris",
+      "addLine": "Tambah Baris",
+      "shipping": "Pengiriman",
+      "warehouse": "Ke gudang",
+      "warehouseHint": "Terbuka pada gudang restok ini.",
+      "resiHint": "Boleh menyusul — bisa diubah sampai paket tiba.",
+      "ready": "Siap dicatat",
+      "save": "Catat Kiriman Ulang",
+      "missing": {
+        "product": "produk di setiap baris",
+        "count": "jumlah",
+        "price": "harga",
+        "warehouse": "gudang",
+        "courier": "kurir"
+      },
+      "pickProduct": "Cari produk dari nama atau kode"
+    }
+  },
+  "warehouseOrderDetail": {
+    "section": {
+      "items": "Barang",
+      "info": "Info",
+      "return": "Retur"
+    },
+    "itemsLine_one": "{{count}} unit masuk paket ini — dan rak tempat diambil",
+    "itemsLine_other": "{{count}} unit masuk paket ini — dan rak tempat masing-masing diambil",
+    "orderRef": "Order ID",
+    "team": "Tim",
+    "shopRef": "Toko #{{id}}",
+    "courier": "Kurir",
+    "labelFile": "File resi",
+    "infoMore": "Lihat Selengkapnya",
+    "infoLess": "Sembunyikan",
+    "return": {
+      "waitingSince": "Menunggu sejak",
+      "acceptedAt": "Diterima",
+      "acceptedBy": "Diterima oleh",
+      "notRead": "Belum terbaca"
+    },
+    "pending": {
+      "returnCount": {
+        "label": "Hitungan retur",
+        "reason": "Yang dicatat saat Terima Retur — baik, rusak dan kurang per produk, raknya, label yang dicetak dan ongkir kurir — belum bisa dibaca kembali, jadi kartu retur yang sudah diterima menampilkan —."
+      }
+    },
+    "returnTitle": "Retur #{{id}}",
+    "returnTitleLabel": "Retur"
+  },
+  "warehousePick": {
+    "progress": {
+      "label": "Proses ambil",
+      "value": "{{done}} / {{total}} item"
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "Item yang harus diambil",
+      "picked": "Sudah diambil",
+      "pickedNote": "Di-scan atau dihitung manual",
+      "remaining": "Sisa",
+      "remainingNote": "Belum diambil",
+      "unplaced": "Tanpa rak",
+      "unplacedNote": "Item tanpa rak untuk didatangi"
+    },
+    "products": {
+      "title": "Produk",
+      "line": "Daftar produk yang harus diambil pada sesi kali ini",
+      "lineAwb": "Barang tiap pesanan, dikelompokkan per AWB",
+      "scan": "Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah."
+    },
+    "view": {
+      "label": "Tampilkan produk",
+      "product": "Produk",
+      "awb": "Per AWB"
+    },
+    "card": {
+      "inc": "Tambah satu",
+      "dec": "Kurangi satu",
+      "fill": "Penuhi"
+    },
+    "awb": {
+      "title": "AWB {{awb}}",
+      "none": "Tanpa AWB"
+    },
+    "details": {
+      "title": "Detail Sesi",
+      "orders": "Pesanan",
+      "products": "Produk",
+      "racks": "Rak"
+    },
+    "orders": {
+      "title": "Pesanan",
+      "line": "Centang pesanan yang sudah terpenuhi, lalu tandai selesai dikemas",
+      "awb": "AWB",
+      "leftOut": "Tidak ikut diambil — bukan Dikemas",
+      "checkAll": "Centang semua yang terpenuhi",
+      "check": "Centang pesanan {{id}}",
+      "open": "Buka pesanan {{id}}",
+      "setPacked_one": "Tandai {{count}} Pesanan Selesai Dikemas",
+      "setPacked_other": "Tandai {{count}} Pesanan Selesai Dikemas"
+    },
+    "nothing": {
+      "title": "Tidak ada yang perlu diambil",
+      "hint": "Tidak ada pesanan Dikemas di sini — tidak ada yang menunggu diambil."
+    },
+    "notFound": {
+      "title": "Tidak ada pesanan untuk diambil",
+      "hint": "Tidak ada pesanan ini yang dikirim dari gudang ini."
+    },
+    "toast": {
+      "packed_one": "{{count}} pesanan ditandai selesai dikemas",
+      "packed_other": "{{count}} pesanan ditandai selesai dikemas"
+    },
+    "state": {
+      "waiting": "Menunggu",
+      "partial": "Sebagian",
+      "picked": "Diambil"
+    }
+  },
+  "markdown": {
+    "write": "Tulis",
+    "preview": "Pratinjau",
+    "previewEmpty": "Belum ada yang bisa dipratinjau — tulis dulu.",
+    "hint": "# judul · **tebal** · 1. langkah · [tautan](https://…)",
+    "taskDone": "Selesai",
+    "taskOpen": "Belum selesai"
+  },
+  "apps": {
+    "title": "Aplikasi",
+    "subtitleRoot": "Terbitkan aplikasi untuk tim — centang siapa yang melihatnya, lalu unggah versinya.",
+    "subtitleTeam": "Aplikasi dari tim Root untuk tim Anda — unduh, atau hubungkan agen AI.",
+    "add": "Tambah Aplikasi",
+    "table": {
+      "app": "Aplikasi",
+      "showTo": "Tampil untuk",
+      "latest": "Versi terbaru",
+      "uploadedBy": "Diunggah oleh",
+      "actions": "Aksi"
+    },
+    "noVersion": "Belum ada versi",
+    "download": "Unduh",
+    "downloadFull": "Unduh versi terbaru",
+    "downloadFailed": "Filenya tidak bisa diunduh",
+    "history": {
+      "latest": "Terbaru",
+      "noNote": "Tanpa catatan",
+      "emptyTitle": "Belum ada versi",
+      "download": "Unduh",
+      "delete": "Hapus",
+      "deleteTitle": "Hapus Versi {{version}}",
+      "deleteMessage": "Versi {{version}} dari {{name}} dihapus, beserta filenya. Tidak ada yang bisa mengunduhnya lagi.",
+      "deleteLatest": "Ini versi terbaru — {{previous}} menjadi versi terbaru.",
+      "deleteOnly": "Ini satu-satunya versi — aplikasi tidak punya versi lagi, dan tim tidak melihatnya lagi.",
+      "deleted": "Versi {{version}} dihapus"
+    },
+    "menu": {
+      "upload": "Unggah Versi",
+      "edit": "Ubah",
+      "delete": "Hapus",
+      "label": "Aksi aplikasi"
+    },
+    "empty": {
+      "rootTitle": "Belum ada aplikasi",
+      "rootDescription": "Tambahkan aplikasi, centang tim yang melihatnya, lalu unggah versi pertamanya.",
+      "teamTitle": "Belum ada aplikasi untuk tim ini",
+      "teamDescription": "Aplikasi yang dibagikan tim Root untuk tim {{type}} akan tampil di sini untuk diunduh."
+    },
+    "form": {
+      "addTitle": "Tambah Aplikasi",
+      "editTitle": "Ubah Aplikasi",
+      "name": "Nama",
+      "namePlaceholder": "Contoh: San Warehouse Extension",
+      "description": "Deskripsi",
+      "showTo": "Tampilkan untuk",
+      "showToHelp": "Jenis tim yang melihatnya — minimal satu.",
+      "create": "Tambah Aplikasi",
+      "save": "Simpan",
+      "readyCreate": "Siap ditambahkan",
+      "readySave": "Siap disimpan",
+      "missingName": "nama",
+      "missingShowTo": "tampilkan untuk",
+      "nameTaken": "Nama “{{name}}” sudah dipakai aplikasi lain.",
+      "created": "{{name}} ditambahkan",
+      "saved": "{{name}} disimpan",
+      "loadingUsage": "Memuat Cara pakai…",
+      "loadFailed": "Cara pakai tidak terbaca — {{reason}}. Tutup lalu buka lagi."
+    },
+    "upload": {
+      "title": "Unggah Versi",
+      "latest": "Versi terbaru {{version}}",
+      "none": "Belum ada versi",
+      "version": "Versi",
+      "versionPlaceholder": "Contoh: 1.3.0",
+      "note": "Catatan",
+      "notePlaceholder": "Contoh: Memperbaiki cetak label untuk nama produk yang panjang.",
+      "noteHelp": "Apa yang berubah di versi ini.",
+      "file": "File",
+      "pick": "Pilih File",
+      "replace": "Ganti File",
+      "fileHelp": "Satu file jenis apa pun, maks. 50 MB — .zip untuk ekstensi.",
+      "tooBig": "{{name}} berukuran {{size}} — batasnya 50 MB. Pilih file yang lebih kecil.",
+      "removeFile": "Lepas file",
+      "submit": "Unggah",
+      "uploading": "Mengunggah… {{percent}}%",
+      "ready": "Siap diunggah",
+      "missingVersion": "versi",
+      "missingFile": "file",
+      "versionTaken": "Versi {{version}} sudah ada di aplikasi ini.",
+      "fileRefused": "File yang diunggah tidak diterima — pilih lagi filenya lalu unggah sekali lagi.",
+      "uploaded": "{{name}} {{version}} diunggah",
+      "savedAs": "Diunduh sebagai {{file}}"
+    },
+    "detail": {
+      "open": "Detail",
+      "openFull": "Buka halaman aplikasi",
+      "back": "Kembali ke Aplikasi",
+      "backShort": "Aplikasi",
+      "latestTitle": "Versi Terbaru",
+      "noVersionHint": "Unggah versi pertamanya — tim baru melihat aplikasi ini setelah ada versi.",
+      "historyTitle": "Riwayat Versi",
+      "showTo": "Tampil untuk",
+      "actions": "Aksi aplikasi",
+      "notFoundTitle": "Aplikasi tidak ditemukan",
+      "notFoundDescription": "Aplikasi ini sudah dihapus, atau tidak dibagikan ke tim ini."
+    },
+    "icon": {
+      "label": "Ikon",
+      "help": "Gambar PNG, JPG, atau WebP persegi, maksimal 1 MB. Tanpa ikon, huruf pertama nama aplikasi tampil di kotak berwarna.",
+      "none": "Belum ada ikon — huruf pertamanya yang tampil",
+      "current": "Ikon aplikasi ini",
+      "pick": "Pilih",
+      "replace": "Ganti",
+      "remove": "Hapus",
+      "alt": "Ikon {{name}}",
+      "view": "Lihat ikon {{name}}",
+      "wrongType": "{{name}} bukan gambar PNG, JPG, atau WebP — pilih yang lain.",
+      "tooBig": "{{name}} berukuran {{size}} — ikon maksimal {{limit}}. Pilih gambar yang lebih kecil.",
+      "refused": "Ikon tidak diterima: {{reason}} — pilih gambar lain."
+    },
+    "usage": {
+      "label": "Cara pakai",
+      "title": "Cara Pakai",
+      "help": "Langkah yang diikuti tim, dalam teks berformat — tampil di halaman aplikasi.",
+      "placeholder": "Contoh:\n## Cara pasang\n1. Ekstrak file-nya\n2. Buka chrome://extensions lalu nyalakan **Mode pengembang**",
+      "descriptionHelp": "Satu kalimat pendek tentang gunanya — langkah-langkahnya di Cara pakai.",
+      "descriptionPlaceholder": "Contoh: Membaca pesanan marketplace langsung ke San Warehouse.",
+      "addTitle": "Belum ada panduan",
+      "addDescription": "Tulis langkah yang diikuti tim — mereka membacanya di sini sebelum dan sesudah mengunduh.",
+      "add": "Tulis Panduan"
+    },
+    "deleteApp": {
+      "title": "Hapus Aplikasi",
+      "message": "{{name}} dihapus beserta setiap versi dan filenya: {{versions}}.",
+      "messageNone": "{{name}} belum punya versi — hanya aplikasinya yang dihapus.",
+      "andMore": "dan {{count}} lainnya",
+      "confirm": "Hapus Aplikasi",
+      "deleted": "{{name}} dihapus"
+    },
+    "connector": {
+      "builtIn": "Bawaan",
+      "connectTitle": "Hubungkan Agen",
+      "connectHint": "Di ChatGPT atau Claude, tambahkan custom connector dengan URL ini — langkahnya ada di Cara Pakai.",
+      "copy": "Salin",
+      "copied": "Tersalin",
+      "copyFailed": "Browser menolak menyalin — pilih URL-nya lalu salin manual.",
+      "notAllowed": "Pemilik tim belum mengizinkan CS dan staf menghubungkan agen",
+      "agentsTitle": "Agen Saya",
+      "agentsEmptyHint": "Salin URL-nya dan tambahkan di ChatGPT atau Claude — agennya tampil di sini.",
+      "iconNone": "Belum ada ikon — simbol Bot yang tampil",
+      "iconHelp": "Gambar PNG, JPG, atau WebP persegi, maksimal 1 MB. Tanpa ikon, simbol Bot tampil di kotaknya.",
+      "settingsLink": "Cara menghubungkan"
+    }
+  },
+  "notification": {
+    "title": "Notifikasi",
+    "unreadCount": "{{count}} belum dibaca",
+    "markAllRead": "Tandai Semua Dibaca",
+    "emptyTitle": "Belum ada notifikasi",
+    "emptyHint": "Saat tim lain melakukan sesuatu yang menyangkut tim ini, kabarnya muncul di sini.",
+    "unread": "Belum dibaca",
+    "moreUnread": "{{more}} · ada notifikasi belum dibaca",
+    "loadFailed": "Notifikasi tidak dapat dimuat",
+    "markFailed": "Notifikasi tidak dapat ditandai dibaca",
+    "page": {
+      "subtitle": "Kabar dari tim lain yang menyangkut tim ini, terbaru di atas.",
+      "show": "Tampilkan",
+      "all": "Semua",
+      "unreadEmptyTitle": "Semua sudah dibaca",
+      "unreadEmptyHint": "Tidak ada notifikasi yang belum dibaca di tim ini.",
+      "showAll": "Lihat Semua",
+      "actions": "Aksi"
+    },
+    "kind": {
+      "restockSent": "mengirim restok",
+      "restockCancelled": "membatalkan restok",
+      "restockReceived": "menerima restok Anda",
+      "restockCountCorrected": "mengoreksi jumlah diterima restok Anda",
+      "transferSent": "mengirim transfer stok",
+      "transferCancelled": "membatalkan transfer stok",
+      "transferReceived": "menerima transfer stok Anda",
+      "packageSent": "mengirim paket",
+      "packageCancelled": "membatalkan paket",
+      "packageHandedOver": "menyerahkan paket Anda ke kurir",
+      "packageReceived": "menerima paket masuk Anda",
+      "returnAccepted": "menerima retur pesanan Anda",
+      "paymentConfirmed": "mengonfirmasi pembayaran Anda",
+      "other": "melakukan sesuatu yang menyangkut tim ini"
+    },
+    "record": {
+      "restock": "Restok #{{ref}}",
+      "transfer": "Transfer #{{ref}}",
+      "transferWith": "Transfer #{{ref}} · dengan {{other}}",
+      "transferFrom": "Transfer #{{ref}} · dari {{other}}",
+      "package": "Paket #{{ref}}",
+      "order": "Pesanan #{{ref}}",
+      "liability": "Kewajiban · {{ref}}",
+      "other": "#{{ref}}"
+    },
+    "push": {
+      "askTitle": "Aktifkan notifikasi",
+      "askHint": "Dapat kabar di perangkat ini, walau aplikasi tertutup.",
+      "askButton": "Aktifkan",
+      "blockedTitle": "Notifikasi diblokir di browser ini",
+      "blockedHint": "Klik ikon gembok di samping alamat → Notifikasi → Izinkan.",
+      "homeScreenTitle": "Aktifkan notifikasi",
+      "homeScreenHint": "Di iPhone: Bagikan → Tambah ke Layar Utama, lalu buka aplikasi dari sana.",
+      "unsupported": "Browser ini tidak bisa menerima notifikasi push.",
+      "allowed": "Browser ini menerima notifikasi push.",
+      "sectionTitle": "Notifikasi",
+      "switchLabel": "Notifikasi push",
+      "switchHint": "Kabar untuk tim Anda sampai ke perangkat Anda saat aplikasi tertutup. Halaman Notifikasi tetap mencatat semuanya.",
+      "switchAsks": "Menyalakannya akan meminta izin browser ini.",
+      "generic": "Notifikasi baru",
+      "askFailed": "Notifikasi tidak dapat diaktifkan",
+      "switchFailed": "Pengaturan notifikasi push tidak dapat disimpan",
+      "opening": "Membuka notifikasi…"
+    }
   },
   "stock": {
     "status": {

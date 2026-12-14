@@ -37,14 +37,13 @@ import { useElementWidth } from "../../lib/useElementWidth";
 import { useFitToWindow } from "../../lib/useFitToWindow";
 import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
-import { LabelPaper, LabelSticker } from "./components/LabelPaper";
+import { LabelPaper, LabelSticker } from "../../features/labels/LabelPaper";
+import { PrintStyles } from "../../features/labels/PrintStyles";
 import { LabelSettingsPanel } from "./components/LabelSettingsPanel";
 import { RestocksCard } from "./components/RestocksCard";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { RESTOCK_LABELS_PENDING } from "./pending";
 import type { LabelSet } from "./labelSets";
 import { useLabelSets } from "./labelSets";
-import type { LabelSettings } from "./settings";
+import type { LabelSettings } from "../../features/labels/settings";
 import {
   DEFAULT_SETTINGS,
   PX_PER_MM,
@@ -55,7 +54,7 @@ import {
   papersOf,
   runOf,
   saveSettings,
-} from "./settings";
+} from "../../features/labels/settings";
 
 /** One label on the print — the restock it is from, and what it is a label OF. */
 interface Entry {
@@ -96,12 +95,12 @@ function idsOf(search: string): bigint[] {
 // RestockLabelsPage prints the stickers for an ACCEPTED delivery — the step after counting it in: one label per
 // shelved unit (or per placement) so a picker can find and scan what just landed.
 //
-// It is warehouse-only, like accepting: the crew that shelved the goods prints them. The QR encodes
-// `sku/batch-id` — one batch per line (one-batch-per-line). Every good unit is on a placement
-// (there-is-no-unplaced-pile), so every label has one; there is no holding pile to print.
+// It is warehouse-only, like accepting: the crew that shelved the goods prints them. The QR is the product's code
+// alone (the-label-qr-is-the-product-code), so the sticker scans wherever the product is asked for. Every good unit is
+// on a placement (there-is-no-unplaced-pile), so every label has one; there is no holding pile to print.
 //
 // AN ACCEPTED RESTOCK — AND AN ARRIVED ONE (owner: *"halaman ini juga bisa diakses status tiba, tapi tanpa penempatan
-// harusnya"*, labels-print-from-arrived). Accepted, the labels are the server's: one per placement, its batch in the QR.
+// harusnya"*, labels-print-from-arrived). Accepted, the labels are the server's: one per placement.
 // Arrived, the box is signed for and not yet counted, so nothing is on a placement and no batch exists: the labels are
 // the restock's own lines — one per product, as many as were ordered, NO PLACEMENT, the SKU alone in the QR. Any other
 // status has none, and the page says so rather than asking for labels the server would refuse.
@@ -427,11 +426,6 @@ export function RestockLabelsPage() {
 
       {mobile && <Box className="no-print">{summary}</Box>}
 
-      {/* What is not wired yet — the restocks are read one by one (pending.ts). */}
-      <Box className="no-print">
-        <NotImplementedSummary list={RESTOCK_LABELS_PENDING} />
-      </Box>
-
       {/* THE SETTINGS BESIDE THE PREVIEW where there is room — held in view while the preview scrolls
           (the-label-page-is-settings-and-a-preview); on the right, what is printed: the restocks, the Pratinjau, Yang
           Dicetak. On a phone it all stacks, the restocks first (labels-print-several-restocks).
@@ -689,24 +683,5 @@ function LabelItem({
         />
       </Flex>
     </Stack>
-  );
-}
-
-// The page's print rules — the page's size IS the paper's, no margin; the app and everything but the run's papers is
-// dropped; one paper a page. Written with the settings in it, because `@page` takes no variables.
-function PrintStyles({ settings }: { settings: LabelSettings }) {
-  return (
-    <style>{`
-      .labels-print-root { display: none; }
-      @media print {
-        @page { size: ${settings.paperWidth}mm ${settings.paperHeight}mm; margin: 0; }
-        html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-        body > *:not(.labels-print-root) { display: none !important; }
-        .labels-print-root { display: block !important; }
-        .labels-print-root .label-paper { break-after: page; page-break-after: always; }
-        .labels-print-root .label-paper:last-child { break-after: auto; page-break-after: auto; }
-        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      }
-    `}</style>
   );
 }

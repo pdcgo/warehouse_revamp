@@ -7,7 +7,7 @@ import { dateTimeInputToUnix, unixToDateTimeInput } from "../../lib/datetime";
 export { dateTimeInputToUnix, unixToDateTimeInput };
 
 export const description =
-  "Single instant field — `DatePicker` with its time row on. The trigger is a button showing the chosen date AND time; the popover holds the calendar with a time input under it. Holds a `yyyy-mm-ddThh:mm` string (\"\" = unset), minute precision; pass `clearable` for an inline reset. Convert with `dateTimeInputToUnix`/`unixToDateTimeInput` (0 = unset). Local time — the value maps to the same wall clock the user sees, never UTC.";
+  "Single instant field — `DatePicker` with its time row on. The trigger is a button showing the chosen date AND time; the popover holds the calendar with a time input under it. Holds a `yyyy-mm-ddThh:mm` string (\"\" = unset), minute precision; pass `clearable` for an inline reset. Convert with `dateTimeInputToUnix`/`unixToDateTimeInput` (0 = unset). Jakarta time (WIB), whatever the viewer's zone — a typed 15:00 is 15:00 WIB and the same unix second on every machine, and the button reads it back as 15:00.";
 
 export interface DateTimePickerProps {
   /** The chosen instant as `yyyy-mm-ddThh:mm`; `""` means nothing chosen. */

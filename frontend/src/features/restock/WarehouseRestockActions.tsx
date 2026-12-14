@@ -4,20 +4,29 @@ import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, HStack, Icon, IconButton, Menu, Portal, Separator } from "@chakra-ui/react";
-import { MoreHorizontal, PackageCheck, PackageOpen, Printer } from "lucide-react";
+import { ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Printer, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
-import { useArriveRestockRequest } from "./queries";
+import { useArriveRestockRequest, useCorrectRestockReceivedCount } from "./queries";
 import { labelsPath } from "./labelsPath";
 import { toRupiah } from "./counting";
 import { CourierCharge } from "./CourierCharge";
+import { keptPhoto, photoUploading } from "./doorPhoto";
+import type { DoorPhoto } from "./doorPhoto";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { fromHere } from "../../lib/cameFrom";
+import { useTeam } from "../team/TeamContext";
+import { canCorrectReceivedCount } from "../receivedCount/rules";
+import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
+import { brokenQuantity } from "./summary";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 // WHAT THE WAREHOUSE MAY DO TO A RESTOCK COMING TO IT, BY STATUS — the one matrix both the inbound list's rows and the
 // warehouse detail's header read. The warehouse owns the two acts that happen at its door
@@ -30,6 +39,9 @@ import { fromHere } from "../../lib/cameFrom";
 //   lost     → Sign for Box            the parcel turned up after all — the same restock, signed for as arrived
 //                                      (a-late-lost-box-is-signed-for-as-arrived)
 //   accepted → Print                   what the crew does right after counting it in — not a status change
+//              · Correct Received Count  on the restock's OWN page only (not on the list — see useWarehouseRestockRow), for the receiving
+//                                      warehouse's Owner or Admin and Root / the System Administrator
+//                                      (the-received-count-prototype-is-accepted) — Koreksi Jumlah Terima
 //   cancelled → nothing
 //
 // *Print* is the labels — the action says the verb alone (owner: *"cetak label di action, cetak saja"*,
@@ -37,7 +49,7 @@ import { fromHere } from "../../lib/cameFrom";
 // decision, and is not needed (owner: *"struk tidak dibutuhkan ternyata"*, there-is-no-struk).
 //
 // Editing, cancelling and marking lost are the SELLING team's, and never appear here.
-export type WarehouseAction = "signForBox" | "accept" | "labels";
+export type WarehouseAction = "signForBox" | "accept" | "labels" | "correctCount";
 
 export function warehouseActions(status: RestockRequestStatus): WarehouseAction[] {
   switch (status) {
@@ -58,41 +70,33 @@ const LOOK: Record<WarehouseAction, { icon: LucideIcon; labelKey: string; slug: 
   signForBox: { icon: PackageOpen, labelKey: "restock.actions.signForBox", slug: "sign" },
   accept: { icon: PackageCheck, labelKey: "restock.actions.accept", slug: "accept", primary: true },
   labels: { icon: Printer, labelKey: "restock.labels.action", slug: "labels" },
+  // Koreksi Jumlah Terima (a-wrong-stock-in-is-a-received-count-correction).
+  correctCount: { icon: ClipboardPen, labelKey: "receivedCount.action", slug: "correct-count" },
 };
 
-export interface WarehouseRestockActionsProps {
-  request: RestockRequest;
-  teamId: bigint;
-  /**
-   * `row` — small labelled buttons for a list row (never more than two, so they stay inline). `buttons` — a desktop
-   * header. `menu` — one ⋯ trigger. `compact` — a phone header's, and a sticky bar's: each action its icon, past two all
-   * of them under ⋯ (a-phone-header-action-is-an-icon, CompactActions).
-   */
-  variant: "row" | "buttons" | "menu" | "compact";
-  /**
-   * The page's pending mark for the courier's charge in the sign dialog — typed there and NOT kept yet
-   * (the-cod-can-be-noted-when-the-box-arrives). Each page passes its own, numbered in its own list.
-   */
-  codMark?: ReactNode;
-  /** Appended to every test id — the sticky bar's copy (`-sticky`), so a test finds each of the page's once. */
-  idSuffix?: string;
-}
+// THE LIST ROW'S ONE BUTTON (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208) — the
+// crew's next step for the restock's status; every other act is in the row's right-click menu (a phone block's ⋯):
+//
+//   ongoing  → [Tandai Tiba]     the menu: Tandai Tiba · Terima      (the box is signed for first)
+//   arrived  → [Terima]          the menu: Terima · Cetak
+//   accepted → [Cetak]           the menu: Cetak                      (labels go on right after the count)
+//   lost     → —                 the menu: Tandai Tiba               (a late box is the rare case)
+//
+// A monitor keeps Cetak only, as everywhere (monitoring-keeps-what-only-reads).
+const ROW_STEP: Partial<Record<RestockRequestStatus, WarehouseAction>> = {
+  [RestockRequestStatus.ONGOING]: "signForBox",
+  [RestockRequestStatus.ARRIVED]: "accept",
+  [RestockRequestStatus.ACCEPTED]: "labels",
+};
 
-export function WarehouseRestockActions({ request, teamId, variant, codMark, idSuffix = "" }: WarehouseRestockActionsProps) {
-  const { t } = useTranslation();
+/** Sign for Box, Accept and Print, run the same from the list row and the restock's own page. */
+function useDoorActs(request: RestockRequest) {
   const navigate = useNavigate();
   const location = useLocation();
   const [signing, setSigning] = useState(false);
-  // Nothing to change here while the admin team monitors the team (the-admin-team-monitors-read-only) — printing the
-  // labels changes nothing, so it stays.
-  const writable = useCanWrite();
-
-  const actions = warehouseActions(request.status).filter((action) => writable || action === "labels");
-  if (actions.length === 0) return null;
-
   const id = request.id.toString();
 
-  function run(action: WarehouseAction) {
+  function run(action: Exclude<WarehouseAction, "correctCount">) {
     switch (action) {
       case "signForBox":
         setSigning(true);
@@ -111,6 +115,114 @@ export function WarehouseRestockActions({ request, teamId, variant, codMark, idS
     }
   }
 
+  return { run, signing, endSigning: () => setSigning(false) };
+}
+
+/**
+ * A LIST ROW's acts: its one step button (or null), every act as a menu item — the button's own under its id + `-menu`,
+ * so a test opening the menu finds each once — and the Sign for Box dialog, which the caller mounts BESIDE the row.
+ *
+ * *UBAH TAG* (#234, ubah-tag-is-in-every-tagged-lists-row-menu) leads the menu, before the door's moves — the restock's
+ * one edit here, as the selling list keeps its edits before Catatan and the moves — in every status, for whoever may tag
+ * the restock (`onTags` given: the list asks tagQueries `mayTagRestock`, the restock pages' gate; a monitor never). It
+ * opens the restock pages' Tag box in the shared row-tag popup, which the list mounts (RestockRowTags). Never the row's
+ * button.
+ */
+export function useWarehouseRestockRow(
+  request: RestockRequest,
+  teamId: bigint | undefined,
+  onTags?: () => void,
+): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const writable = useCanWrite();
+  const door = useDoorActs(request);
+  const id = request.id.toString();
+  const actions = warehouseActions(request.status).filter((action) => writable || action === "labels");
+  const wanted = ROW_STEP[request.status];
+  const step = wanted !== undefined && actions.includes(wanted) ? wanted : undefined;
+  const runRow = (action: WarehouseAction) => {
+    if (action !== "correctCount") door.run(action);
+  };
+
+  return {
+    title: t("restock.actions.rowMenuTitle", { id }),
+    items: [
+      ...(onTags ? [{ id: "tags", label: t("restock.tags.editItem"), icon: Tag, testId: `restock-action-tags-${id}`, onSelect: onTags }] : []),
+      ...actions.map((action) => ({
+        id: action,
+        label: t(LOOK[action].labelKey),
+        icon: LOOK[action].icon,
+        testId: `restock-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+        onSelect: () => runRow(action),
+      })),
+    ],
+    step:
+      step === undefined ? null : (
+        <RowStepButton
+          icon={LOOK[step].icon}
+          label={t(LOOK[step].labelKey)}
+          fullLabel={t(LOOK[step].labelKey)}
+          testId={`restock-action-${LOOK[step].slug}-${id}`}
+          onClick={() => runRow(step)}
+        />
+      ),
+    dialog:
+      door.signing && teamId !== undefined ? <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} /> : null,
+  };
+}
+
+export interface WarehouseRestockActionsProps {
+  request: RestockRequest;
+  teamId: bigint;
+  /**
+   * `buttons` — a desktop header. `menu` — one ⋯ trigger. `compact` — a phone header's, and a sticky bar's: each action
+   * its icon, past two all of them under ⋯ (a-phone-header-action-is-an-icon, CompactActions). A LIST row is
+   * `useWarehouseRestockRow`'s.
+   */
+  variant: "buttons" | "menu" | "compact";
+  /** Appended to every test id — the sticky bar's copy (`-sticky`), so a test finds each of the page's once. */
+  idSuffix?: string;
+}
+
+export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "" }: WarehouseRestockActionsProps) {
+  const { t } = useTranslation();
+  const door = useDoorActs(request);
+  const [correcting, setCorrecting] = useState(false);
+  const { current } = useTeam();
+  const correct = useCorrectRestockReceivedCount();
+  // KOREKSI JUMLAH TERIMA on the restock's own page (never a list row) once accepted, for the receiving warehouse's Owner
+  // or Admin and Root (the-warehouse-corrects-a-wrong-stock-in-alone, the-received-count-prototype-is-accepted). The
+  // form's facts — each line's batch, what it still holds, the racks — come with the detail for the receiving warehouse
+  // only; without them there is no form to open. ⚠ UX only — the server's policy is the boundary.
+  const correctable =
+    (variant === "buttons" || variant === "compact") &&
+    request.status === RestockRequestStatus.ACCEPTED &&
+    request.items.length > 0 &&
+    request.items.every((item) => item.correctionFacts !== undefined) &&
+    canCorrectReceivedCount(current, request.warehouseId);
+  // Nothing to change here while the admin team monitors the team (the-admin-team-monitors-read-only) — printing the
+  // labels changes nothing, so it stays.
+  const writable = useCanWrite();
+
+  const actions = [
+    ...warehouseActions(request.status).filter((action) => writable || action === "labels"),
+    ...(correctable ? (["correctCount"] as const) : []),
+  ];
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
+  if (actions.length === 0) return null;
+
+  const id = request.id.toString();
+
+  function run(action: WarehouseAction) {
+    if (action === "correctCount") {
+      setCorrecting(true);
+      return;
+    }
+    door.run(action);
+  }
+
 
   return (
     <>
@@ -127,7 +239,7 @@ export function WarehouseRestockActions({ request, teamId, variant, codMark, idS
           }))}
         />
       ) : variant === "menu" ? (
-        <Menu.Root>
+        <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
             <IconButton
               size="xs"
@@ -140,7 +252,7 @@ export function WarehouseRestockActions({ request, teamId, variant, codMark, idS
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
-              <Menu.Content>
+              <Menu.Content ref={letGo.contentRef}>
                 {actions.map((action) => (
                   <Menu.Item
                     key={action}
@@ -157,11 +269,10 @@ export function WarehouseRestockActions({ request, teamId, variant, codMark, idS
           </Portal>
         </Menu.Root>
       ) : (
-        <HStack gap={variant === "row" ? "1" : "2"} justify="end" wrap="wrap">
+        <HStack gap="2" justify="end" wrap="wrap">
           {actions.map((action) => (
             <Button
               key={action}
-              size={variant === "row" ? "xs" : undefined}
               variant={LOOK[action].primary ? "solid" : "outline"}
               colorPalette={LOOK[action].primary ? "brand" : undefined}
               data-testid={`restock-action-${LOOK[action].slug}-${id}${idSuffix}`}
@@ -174,14 +285,37 @@ export function WarehouseRestockActions({ request, teamId, variant, codMark, idS
         </HStack>
       )}
 
-      {signing && (
-        <SignForBoxDialog request={request} teamId={teamId} codMark={codMark} onClose={() => setSigning(false)} />
+      {door.signing && <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} />}
+
+      {correctable && (
+        <CorrectReceivedCountDialog
+          subject="restock"
+          warehouseId={request.warehouseId}
+          subtitle={t("receivedCount.subtitleRestock", { ref: request.receipt || `#${id}` })}
+          lines={request.items.map((item) => ({
+            lineId: item.id,
+            productId: item.productId,
+            name: item.name,
+            productCode: item.productCode,
+            ceiling: item.count,
+            received: item.receivedCount,
+            broken: brokenQuantity(item),
+            batchId: item.correctionFacts?.batchId ?? 0n,
+            batchHolds: item.correctionFacts?.batchHolds ?? 0n,
+            shelves: (item.correctionFacts?.shelves ?? []).map((s) => ({ rackId: s.placementId, units: s.units })),
+          }))}
+          open={correcting}
+          onOpenChange={setCorrecting}
+          onSubmit={(lines: CorrectedLineInput[], reason: string) =>
+            correct.mutateAsync({ teamId: request.warehouseId, requestId: request.id, reason, lines })
+          }
+        />
       )}
     </>
   );
 }
 
-// SIGN FOR THE BOX — the courier handed it over: ongoing (or lost) → arrived. It cannot be taken back, so it confirms;
+// SET ARRIVED (an-arrival-is-set-arrived) — the courier handed it over: ongoing (or lost) → arrived. It cannot be taken back, so it confirms;
 // it is not destructive, so the confirm is the brand colour, not red.
 //
 // TIBA ONLY MARKS; TERIMA IS FINAL (owner: *"tiba itu untuk menandai, diterima itu final"*,
@@ -189,18 +323,18 @@ export function WarehouseRestockActions({ request, teamId, variant, codMark, idS
 //
 // THE COURIER'S CHARGE CAN BE NOTED HERE (owner: *"ongkir cod bisa keduanya"*, the-cod-can-be-noted-when-the-box-arrives)
 // — when the courier asks for it at the door, which is now. ASKED FIRST (the-charge-is-asked-for-before-it-is-filled): unticked,
-// the sign goes ahead with nothing to fill; ticked, the amount and the note are required and the sign waits for them.
-// ⚠ RestockRequestArrive takes no charge, so it is NOT KEPT (`dropped`): the mark says so, and so does a toast after the
-// sign — enter it again at Terima.
+// the sign goes ahead with nothing to fill; ticked, the amount is required and the sign waits for it — the note is
+// optional (the-couriers-charge-note-is-optional).
+// KEPT (owner: *"arrived can set that, and can edited too in accept stock"*,
+// the-courier-charge-is-noted-at-tiba-and-final-at-terima): the sign sends the charge, its note and its slip, and the
+// restock keeps them — both restock pages show it, and Terima opens with it, its figure final. No money moves here.
 function SignForBoxDialog({
   request,
   teamId,
-  codMark,
   onClose,
 }: {
   request: RestockRequest;
   teamId: bigint;
-  codMark?: ReactNode;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -209,21 +343,27 @@ function SignForBoxDialog({
   const [asked, setAsked] = useState(false);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  // The courier's slip, optional (the-courier-slip-has-an-optional-photo) — not kept with the rest of the charge.
-  const [photo, setPhoto] = useState<File | null>(null);
+  // The courier's slip, optional (the-courier-slip-has-an-optional-photo) — kept with the charge, as at Terima: uploaded
+  // the moment it is picked, under this warehouse (`photoUploadTo`), and sent with the charge.
+  const [photo, setPhoto] = useState<DoorPhoto | null>(null);
 
-  const charged = asked && toRupiah(amount) > 0;
-  // Ticked, both are required; the note's error shows once there is an amount, so a fresh tick is not all red.
-  const incomplete = asked && (!charged || note.trim() === "");
-  const noteMissing = charged && note.trim() === "";
+  const charge = asked ? toRupiah(amount) : 0;
+  const charged = charge > 0;
+  // Ticked, the amount is required; the note is not (the-couriers-charge-note-is-optional). A slip still uploading holds
+  // the sign for the seconds it takes, as it holds Terima — it would go without it.
+  const incomplete = asked && (!charged || photoUploading(photo));
 
   async function confirm() {
     try {
-      await arrive.mutateAsync({ teamId, requestId: request.id });
+      await arrive.mutateAsync({
+        teamId,
+        requestId: request.id,
+        // On Tidak ada, nothing — whatever was typed before; on Ada, the charge, its note and its slip, as Terima sends them.
+        warehouseAdditionalCost: charge,
+        warehouseAdditionalCostNote: charged ? note.trim() : "",
+        warehouseAdditionalCostFile: charged ? keptPhoto(photo) : "",
+      });
       toaster.create({ type: "success", title: t("restock.actions.toast.arrived") });
-      if (asked) {
-        toaster.create({ type: "warning", title: t("restock.actions.toast.arrivedCodNotKept") });
-      }
     } catch (err) {
       toaster.create({ type: "error", title: t("restock.actions.toast.arriveFailed"), description: rpcError(err) });
     }
@@ -254,13 +394,12 @@ function SignForBoxDialog({
         onAsked={setAsked}
         amount={amount}
         note={note}
-        noteMissing={noteMissing}
         onAmount={setAmount}
         onNote={setNote}
         photo={photo}
         onPhoto={setPhoto}
+        photoUploadTo={teamId}
         hint={t("restock.actions.sign.courierHint")}
-        mark={codMark}
         testId="sign-courier"
       />
     </ConfirmDialog>

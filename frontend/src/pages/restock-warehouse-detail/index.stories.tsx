@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { At503, WAREHOUSE_DETAIL_META, loaded } from "./stories/kit";
 
 // RESTOCK WAREHOUSE DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under RestockWarehouseDetail
@@ -15,7 +16,7 @@ import { At503, WAREHOUSE_DETAIL_META, loaded } from "./stories/kit";
 //   Timeline    the selling team's edit in the warehouse's trail
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouseDetail",
+  title: "Pages/Warehouse/Inventories/Restock/Detail",
   ...WAREHOUSE_DETAIL_META,
 } satisfies Meta;
 
@@ -26,13 +27,16 @@ type Story = StoryObj<typeof meta>;
  * An ongoing delivery at Gudang Pusat — THE SCREEN RULES AND THE SELLING PAGE'S SHAPE
  * (the-warehouse-restock-detail-follows-the-screen-rules): the tracking number is the title, never the order id; the
  * sections are one page under a nav; the selling team's note is read, with no Ubah. And THE BOX, NOT THE PURCHASE
- * (the-warehouse-reads-the-box-not-the-purchase): no Pembayaran, no supplier, no price or line total.
+ * (the-warehouse-reads-the-box-not-the-purchase): no Pembayaran, no supplier, no price or line total. The browser tab
+ * names the restock by that tracking number (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("restock-detail-title")).toHaveTextContent("JNE0123456789");
+    await tabTitleIs("JNE0123456789 · PDC Warehouse");
     await expect(canvas.queryByTestId("restock-detail-invoice")).toBeNull();
     await expect(canvas.getByTestId("restock-detail-from")).toHaveTextContent("Toko Melati");
     await expect(canvas.queryByTestId("restock-detail-paid-from")).toBeNull();
@@ -48,9 +52,10 @@ export const Default: Story = {
     await expect(canvas.queryAllByTestId(/^restock-detail-supplier-/)).toHaveLength(0);
     await expect(canvas.getByTestId("restock-detail-items")).not.toHaveTextContent("Rp");
 
+    // The notes, one timeline (a-restocks-notes-are-a-timeline-added-to-never-edited): the selling team's read here, no Ubah.
     const notes = canvas.getByTestId("restock-detail-note-section");
-    await expect(within(notes).getByTestId("restock-detail-note")).toHaveTextContent("Untuk promo 10.10");
-    await expect(within(notes).queryByTestId("restock-notes-edit")).toBeNull();
+    await waitFor(() => expect(within(notes).getByTestId("restock-note-list")).toHaveTextContent("Untuk promo 10.10"));
+    await expect(within(notes).queryByRole("button", { name: /^edit$/i })).toBeNull();
   },
 };
 

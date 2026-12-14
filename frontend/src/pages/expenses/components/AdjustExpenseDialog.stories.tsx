@@ -7,8 +7,9 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { expenseScenario, someoneElseAdjusts } from "../../../../.storybook/expenseStub";
 import { CURRENT_MONTH, EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
+import { toastSays } from "../../../components/feedback/toastStory";
 import type { ExpenseRecord } from "../../../gen/warehouse/expense/v1/expense_pb";
-import { ExpenseKind } from "../../../gen/warehouse/expense/v1/expense_pb";
+import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
@@ -39,7 +40,7 @@ import { AdjustExpenseDialog } from "./AdjustExpenseDialog";
 const EXPENSE_ID = 503n;
 
 function Harness({ expenseId = EXPENSE_ID }: { expenseId?: bigint }) {
-  const query = useExpenses({ teamId: EXPENSE_TEAM, month: CURRENT_MONTH, kind: ExpenseKind.UNSPECIFIED, page: 1, pageSize: 50 });
+  const query = useExpenses({ teamId: EXPENSE_TEAM, month: CURRENT_MONTH, kind: ExpenseKind.UNSPECIFIED, type: ExpenseType.UNSPECIFIED, page: 1, pageSize: 50 });
   // The row the page would have clicked — captured once, as `adjusting` is on the page.
   const [expense, setExpense] = useState<ExpenseRecord | null>(null);
   const [closed, setClosed] = useState(false);
@@ -58,7 +59,7 @@ function Harness({ expenseId = EXPENSE_ID }: { expenseId?: bigint }) {
 }
 
 const meta = {
-  title: "Pages/Expenses/AdjustExpenseDialog",
+  title: "Pages/Every Team/Accounts/Expenses/AdjustExpenseDialog",
   // The harness, not the dialog: it hands the dialog the row the page would have read.
   component: Harness,
   beforeEach: asRole(Role.SELLING_OWNER),
@@ -121,7 +122,7 @@ export const ACorrectionUpdatesTheList: Story = {
     await userEvent.type(dialog.getByTestId("adjust-note"), "Late fee on the invoice", { delay: 20 });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
-    await expect((await screen.findAllByText("Adjustment recorded"))[0]).toBeInTheDocument();
+    await toastSays("Adjustment recorded");
     await expect(await canvas.findByTestId("probe-closed")).toBeInTheDocument();
     await waitFor(() => expect(canvas.getByTestId("probe-net")).toHaveTextContent("Rp 950.000"));
     await expect(canvas.getByTestId("probe-total")).toHaveTextContent("Rp 6.450.000");

@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { teams } from "../../../../.storybook/fixtures";
 import { returnWarehouseOf } from "../../../../.storybook/returnConfigurationStub";
 import { ReturnWarehouseCard } from "./ReturnWarehouseCard";
+import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 
 // THE RETURN WAREHOUSE CARD on Settings (the-return-warehouse-lives-in-team-return-configurations) — where a
 // selling team's returned parcels are received. It is the editor the create check waits on
@@ -16,9 +17,11 @@ const KENANGA = 13n;
 const CABANG = teams.find((t) => t.teamCode === "WH-02")!; // Gudang Cabang (14)
 
 const meta = {
-  title: "Pages/Settings/ReturnWarehouseCard",
+  title: "Pages/Every Team/Settings/ReturnWarehouseCard",
   component: ReturnWarehouseCard,
   args: { teamId: MELATI, canEdit: true },
+  // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).
+  beforeEach: () => localStorage.removeItem(SETTINGS_FOLDED_KEY),
 } satisfies Meta<typeof ReturnWarehouseCard>;
 
 export default meta;
@@ -44,7 +47,7 @@ export const NotSet: Story = {
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
 
-    await expect(await card.findByTestId("return-warehouse-not-set")).toBeVisible();
+    await waitFor(() => expect(card.getByTestId("return-warehouse-not-set")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-return-warehouse")).toBeDisabled();
   },
 };

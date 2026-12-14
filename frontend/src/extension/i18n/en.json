@@ -1,0 +1,327 @@
+{
+  "name": "San Warehouse Extension",
+  "panel": {
+    "loading": "Checking who is signed in…",
+    "settings": "Settings",
+    "shopRemembered": "Remembered for {{username}}",
+    "notOrder": {
+      "title": "Open a Shopee order",
+      "description": "Open an order's page in Shopee Seller Centre in this window — it shows here, ready to send as a draft."
+    },
+    "unread": {
+      "title": "This Shopee order cannot be read yet",
+      "description": "This is a Shopee order page, but reading it is not built yet — it comes with the page reader."
+    },
+    "tiktok": {
+      "title": "TikTok Shop",
+      "preparing": {
+        "title": "TikTok Shop support is being prepared",
+        "description": "For now only Orders works on TikTok Shop."
+      },
+      "notOrder": {
+        "title": "Open a TikTok Shop order",
+        "description": "Open the order list or an order's page in TikTok Shop Seller Center in this window — its orders show here."
+      },
+      "unread": {
+        "title": "This TikTok Shop order could not be read",
+        "description": "Seller Center did not give this order. Check that you are signed in to Seller Center, then open the order again."
+      },
+      "order": {
+        "title": "TikTok Shop Order",
+        "courier": "Courier on TikTok Shop"
+      },
+      "send": {
+        "buyerHidden": "TikTok hides the buyer's name, phone and address details: the draft goes without them — fill them in on the order form."
+      },
+      "list": {
+        "tab": {
+          "all": "All",
+          "to_ship": "To Ship",
+          "shipped": "Shipped",
+          "completed": "Completed",
+          "pending": "In Process",
+          "cancellation": "Cancelled",
+          "fail_delivery": "Failed Delivery"
+        },
+        "loading": "Reading TikTok Shop's order list…",
+        "notSignedIn": {
+          "title": "Not signed in to TikTok Shop Seller Center",
+          "description": "Sign in to Seller Center in this browser, then open the order list again."
+        }
+      }
+    },
+    "settlement": {
+      "title": "Transactions",
+      "flow": {
+        "label": "Which way the money went",
+        "all": "All",
+        "in": "In",
+        "out": "Out"
+      },
+      "period": {
+        "label": "Period",
+        "month": "This Month",
+        "week": "This Week",
+        "days30": "30 Days"
+      },
+      "type": {
+        "other": "Transaction {{type}}"
+      },
+      "detail": {
+        "transaction": "Transaction No.",
+        "type": "Type",
+        "time": "Time",
+        "amount": "Amount",
+        "order": "Order No.",
+        "buyer": "Buyer",
+        "product": "Product",
+        "note": "Note",
+        "reason": "Alasan Penyesuaian"
+      },
+      "count": "{{n}} shown",
+      "loading": "Reading Shopee's balance transactions…",
+      "empty": {
+        "title": "No transactions yet",
+        "description": "Seller Centre lists no balance transaction for this choice."
+      },
+      "noneYet": "None of this kind among the transactions read so far — load more to look further.",
+      "notSignedIn": "Sign in to Seller Centre in this browser, then open this tab again.",
+      "failed": {
+        "title": "The transactions could not be read",
+        "description": "Seller Centre did not give them. Try again in a moment."
+      },
+      "more": "Load More",
+      "moreFailed": "The next page could not be read — load it again.",
+      "followsPage": "Following the Shopee page's filter",
+      "followsPageRange": "{{from}} – {{to}}"
+    },
+    "tiktokSettlement": {
+      "title": "Transactions",
+      "status": {
+        "label": "Which transactions",
+        "settled": "Settled",
+        "toSettle": "To Be Settled"
+      },
+      "count": "{{n}} transactions",
+      "loading": "Reading TikTok Shop's transactions…",
+      "estimated": "Estimated",
+      "empty": {
+        "title": "No transactions yet",
+        "description": "Seller Center lists no transaction for this choice."
+      },
+      "notSignedIn": "Sign in to TikTok Shop Seller Center in this browser, then open this tab again.",
+      "failed": {
+        "title": "The transactions could not be read",
+        "description": "Seller Center did not give them. Try again in a moment."
+      },
+      "detail": {
+        "reference": "Order/Adjustment ID",
+        "type": "Type",
+        "placed": "Order Date",
+        "settled": "Settlement Date",
+        "estimated": "Estimated Settlement Date",
+        "reason": "Status",
+        "earning": "Earnings",
+        "fees": "Fees",
+        "amount": "Settlement Amount",
+        "estimatedAmount": "Estimated Settlement Amount",
+        "order": "Order No."
+      },
+      "sync": {
+        "pickShop": "Pick a TikTok Shop shop",
+        "pickShopHint": "Pick a TikTok Shop shop to sync the settled transactions to our settlement.",
+        "pickShopFirst": "Pick a TikTok Shop shop above first.",
+        "commissionFailed": "The affiliate commission could not be read — nothing was synced",
+        "commissionMissing": "TikTok Shop gave no detail for {{n}} order(s), so their affiliate commission is not known."
+      }
+    },
+    "sync": {
+      "shop": "Sync to shop",
+      "pickShop": "Pick a Shopee shop",
+      "pickShopHint": "Pick a Shopee shop to sync transactions to our settlement.",
+      "pickShopFirst": "Pick a Shopee shop above first.",
+      "signedOut": "Sign in to San Warehouse on the Orders tab to sync these transactions to our settlement.",
+      "state": {
+        "synced": "Already in San",
+        "beforeFileLine": "Covered by a file import",
+        "notMapped": "Not mapped",
+        "skipped": "Not recorded"
+      },
+      "check": "Select {{title}} to sync",
+      "all": "Select all ({{n}})",
+      "button": "Sync",
+      "buttonCount": "Sync ({{n}})",
+      "title": "Sync to Settlement",
+      "confirmOne": "This transaction will be recorded in {{shop}}'s settlement.",
+      "confirmMany": "{{n}} transactions will be recorded in {{shop}}'s settlement.",
+      "posted": "{{n}} recorded in settlement",
+      "already": "{{n}} already in settlement",
+      "refused": "{{n}} not recorded",
+      "why": {
+        "beforeFileLine": "covered by a file import — only a file brings it in",
+        "notMapped": "its type is not mapped",
+        "skipped": "a failed withdrawal or its refund is not recorded",
+        "otherShop": "its order belongs to another shop of the team",
+        "failed": "could not be recorded",
+        "unknown": "The server gave no reason."
+      },
+      "unsent": "{{n}} not sent — {{error}}",
+      "failed": "Nothing synced",
+      "stateFailed": "Sync status could not be read",
+      "stateRetry": "Try again"
+    },
+    "order": {
+      "title": "Shopee Order",
+      "number": "Order number",
+      "buyer": "Buyer",
+      "username": "Username",
+      "customer": "Recipient",
+      "phone": "Phone",
+      "address": "Address",
+      "ordered": "Ordered",
+      "shipBy": "Ship by",
+      "total": "Platform total",
+      "courier": "Courier on Shopee",
+      "resi": "Resi",
+      "channel": "Our courier",
+      "notMatched": "Not matched",
+      "pickChannel": "Pick a courier",
+      "missing": "Not on the page",
+      "streetMissing": "Street not on the page",
+      "products": "Products on the Page",
+      "noProducts": "The page showed no product line.",
+      "draftMayMiss": "What the page did not show stays empty in the draft — whoever finishes it fills it in."
+    },
+    "send": {
+      "title": "Send To",
+      "team": "Team",
+      "pickTeam": "Pick a selling team",
+      "noTeam": "You are in no selling team that may send drafts.",
+      "shop": "Shop",
+      "pickShop": "Select a Shopee shop",
+      "warehouse": "Warehouse",
+      "pickWarehouse": "Select a warehouse",
+      "button": "Send as Draft",
+      "update": "Update Draft",
+      "updateNote": "This order is already a draft — the button updates it. Fields someone changed in the web app stay as they are.",
+      "isOrder": "Already an order",
+      "orders": "{{n}} orders",
+      "openOrder": "Open Order",
+      "wasCancelled": "This order was cancelled — send it again to make a new draft",
+      "uploadReceipt": "Upload Receipt",
+      "replaceReceipt": "Replace Receipt",
+      "needsTeam": "Pick a team first.",
+      "created": "Draft created",
+      "createdBody": "Shopee order {{number}} is now a draft in {{team}}.",
+      "updated": "Draft updated",
+      "updatedBody": "Shopee order {{number}} was already a draft — it was updated.",
+      "openDraft": "Open the Draft",
+      "again": "Send Again",
+      "failed": "The draft was not sent",
+      "buyerNotSaved": "The draft was sent, but the buyer details were not saved to it",
+      "buyerNotSavedHint": "They are still kept here — press the button again to save them."
+    },
+    "buyer": {
+      "title": "Buyer details",
+      "fill": "Fill in buyer details",
+      "edit": "Edit buyer details",
+      "kept": "Typed here — sent with the draft.",
+      "introKept": "Order {{number}} — kept in this panel until the browser closes, then sent with the draft.",
+      "introDraft": "Order {{number}} — saved straight to its draft; the order form opened from it starts with them.",
+      "readAddress": "On the page: {{address}}",
+      "draftAddress": "On the draft: {{address}}",
+      "save": "Save",
+      "saved": "Buyer details saved to the draft",
+      "readFailed": "The draft could not be read"
+    },
+    "list": {
+      "tab": {
+        "all": "All",
+        "unpaid": "Unpaid",
+        "toship": "To Ship",
+        "shipping": "Shipping",
+        "completed": "Completed"
+      },
+      "count": "{{n}} in this tab",
+      "countOf": "{{shown}} of {{total}}",
+      "more": "+{{n}} more",
+      "noNumber": "No order number",
+      "noItem": "No item shown",
+      "loading": "Reading Shopee's order list…",
+      "empty": {
+        "title": "No orders in this tab",
+        "description": "Seller Centre lists no order on this tab."
+      },
+      "notSignedIn": {
+        "title": "Not signed in to Shopee Seller Centre",
+        "description": "Sign in to Seller Centre in this browser, then open the order list again."
+      },
+      "failed": {
+        "title": "The order list could not be read",
+        "description": "Seller Centre did not give the list. Try again in a moment.",
+        "retry": "Try Again"
+      },
+      "back": "Back to the List",
+      "orderLoading": "Reading the order…"
+    },
+    "mark": {
+      "draft": "Draft",
+      "openOrder": "Open this order in the web app",
+      "openDraft": "Open this draft in the web app",
+      "several": "{{n}} orders carry this number — the newest is shown"
+    },
+    "ship": {
+      "button": "Mark as Shipped",
+      "complete": "Mark as Completed",
+      "sync": "Sync status",
+      "syncCount": "Sync status ({{n}})",
+      "all": "Select all ({{n}})",
+      "pick": "Pick {{number}} to move to {{status}}",
+      "target": "Will move to {{status}}",
+      "targetTwo": "Will move to {{first}}, then {{status}}",
+      "confirmOne": "Order {{ref}} at [[from]] will be changed to [[to]].",
+      "confirmMany": "{{n}} orders at [[from]] will be changed to [[to]].",
+      "confirmMixed": "{{n}} orders will change status:",
+      "shopeeNumber": "Shopee order number",
+      "tiktokNumber": "TikTok Shop order number",
+      "ourOrder": "Our order",
+      "movedOne": "Order moved to {{status}}",
+      "moved": "{{n}} moved to {{status}}",
+      "refused": "{{n}} not moved",
+      "toStatus": "to {{status}}",
+      "noReason": "The server gave no reason.",
+      "failed": "The status did not change"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "server": {
+      "title": "Server",
+      "api": "API address",
+      "apiHelp": "The server the extension signs in to and sends drafts to. Empty: this build's address.",
+      "web": "Web app address",
+      "webHelp": "Where Open the Draft opens the web app. Empty: the API address when one is set, else this build's.",
+      "webSameAsApi": "Same as the API address",
+      "invalid": "Enter an http(s) address with a host, e.g. http://localhost:8095",
+      "signsOut": "Saving a new API address signs you out — a sign-in belongs to one server.",
+      "inUse": "In use",
+      "inUseApi": "API",
+      "inUseWeb": "Web app",
+      "save": "Save",
+      "useBuild": "Use the Build's Address",
+      "saved": "Saved — Open the Draft now opens this web app.",
+      "refused": "Chrome did not allow access to {{host}} — nothing was saved."
+    },
+    "account": {
+      "title": "Account",
+      "signedIn": "Signed in",
+      "signOut": "Sign Out",
+      "loading": "Checking who is signed in…",
+      "signedOut": "Sign in through the side panel"
+    },
+    "team": {
+      "title": "Team",
+      "none": "No team yet"
+    }
+  }
+}

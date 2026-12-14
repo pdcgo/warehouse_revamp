@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Home",
+    "notifications": "Notifications",
     "teams": "Teams",
     "categories": "Categories",
     "shipping": "Shipping",
@@ -43,13 +44,15 @@
     "discoverSupplier": "Discover Supplier",
     "supplierReport": "Supplier Report",
     "warehouseTransfer": "Transfers",
+    "ordersList": "List",
+    "orderDraftsShort": "Drafts",
+    "customShipments": "Custom Shipments",
     "sectionOperations": "Operations",
     "sectionFinance": "Finance",
     "sectionTeam": "Team",
     "bundles": "Bundles",
-    "ordersList": "List",
-    "orderDraftsShort": "Drafts",
     "foundStock": "Found Stock",
+    "apps": "Apps",
     "stockThoniRestock": "Restock (Thoni)",
     "stockThoniRacks": "Racks (Thoni)",
     "stockThoniProducts": "Products (Thoni)"
@@ -163,6 +166,7 @@
     "statusRecorded": "Pending",
     "statusConfirmed": "Accepted",
     "statusRejected": "Rejected",
+    "statusCancelled": "Cancelled",
     "statusUnknown": "—",
     "kindWarehouse": "Warehouse team",
     "kindSelling": "Selling team",
@@ -181,6 +185,13 @@
     "rejectReasonPlaceholder": "e.g. no transfer of this amount reached our account",
     "rejectReasonHelp": "The payer reads this. Tell them whether to re-send the proof or the money.",
     "rejectLabel": "Reject Payment",
+    "cancel": "Cancel",
+    "cancelTitle": "Cancel Payment",
+    "cancelMessage": "Take back this pending payment of {{amount}}? Nothing has been posted, so the balance stays as it is. {{name}} will no longer see it to accept, it stays in your history as cancelled, and you can make a new payment.",
+    "cancelConfirm": "Cancel Payment",
+    "cancelKeep": "Keep Payment",
+    "cancelDone": "Payment cancelled",
+    "cancelFailed": "Could not cancel the payment",
     "recordTitle": "Make a Payment",
     "recordDescription": "Record a payment you are sending to {{name}}. It stays pending until they confirm it arrived — recording alone does not move the ledger.",
     "recordAmount": "Amount",
@@ -215,6 +226,7 @@
     "requestSent": "You asked {{name}} to pay {{amount}} on {{date}}.",
     "causeReturnIncidentalFee": "Courier at a return · order #{{id}}",
     "causeTransferFee": "Courier on a transfer · transfer #{{id}}",
+    "causeCustomShipmentFee": "Courier on a custom shipment · parcel #{{id}}",
     "recordNotePlaceholder": "e.g. BCA transfer on 7 Nov",
     "tabAll": "All",
     "emptyAll": "Nothing has moved between you in this range.",
@@ -236,6 +248,11 @@
     "copied": "Copied",
     "copyFailed": "Could not copy — select the text and copy it by hand",
     "filters": "Filters",
+    "apply": "Apply",
+    "reset": "Reset",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove the {{name}} filter",
+    "all": "All",
     "done": "Done",
     "sortBy": "Sort by {{column}}",
     "previousPage": "Previous page",
@@ -252,6 +269,7 @@
       "failed": "The export could not be finished",
       "noFile": "The export ended without a file"
     },
+    "opensInNewTab": "opens in a new tab",
     "moreFilters": "More Filters"
   },
   "readyLine": {
@@ -315,71 +333,43 @@
     "toOnly": "Until {{date}}"
   },
   "returns": {
-    "title": "Returns",
     "selectTeam": "Select a team to view its returns.",
-    "warehouseOnly": "Returns are a warehouse team's queue.",
-    "preview": "Preview data",
-    "forceReturn": "Force Return",
-    "statOngoing": "Ongoing",
-    "statOngoingHint": "in flight — not yet received",
-    "statOngoingValue": "Ongoing value",
-    "statOngoingValueHint": "at expected refund value",
-    "statReceived": "Received · last 30 days",
-    "statReceivedHint": "counted & inspected",
-    "searchPlaceholder": "Search return, order, or customer",
-    "statusAll": "All",
-    "teamAll": "All teams",
-    "shopAll": "All shops",
-    "colReturn": "Return",
-    "colOrder": "Order",
-    "colTeam": "Team",
-    "colShop": "Shop",
-    "colCustomer": "Customer",
-    "colNote": "Note",
-    "colItems": "Items",
-    "colValue": "Value",
-    "colCreated": "Created",
-    "colAccepted": "Accepted",
-    "acceptedBy": "by {{name}}",
-    "colStatus": "Status",
-    "noOrder": "No order",
-    "empty": "No returns match.",
-    "dateField": {
-      "created": "Return created",
-      "orderCreated": "Order created",
+    "warehouseOnly": "Returns are a warehouse team's queue."
+  },
+  "returnList": {
+    "pending": {
+      "acceptedDate": {
+        "label": "Accepted date",
+        "reason": "Picking Accepted does not narrow the list yet — the date range is left out, because the list cannot be read by the day a return was accepted."
+      }
+    },
+    "title": "Returns",
+    "searchPlaceholder": "Search order #, ref, resi or customer",
+    "tab": {
+      "waiting": "Awaiting acceptance",
+      "accepted": "Accepted",
+      "all": "All"
+    },
+    "col": {
+      "order": "Order",
+      "seller": "Seller",
+      "asked": "Waiting",
       "accepted": "Accepted"
     },
-    "detail": {
-      "back": "Returns",
-      "notFound": "Return not found.",
-      "invalidId": "Invalid return id.",
-      "receive": "Receive & Inspect",
-      "receivePreview": "The receive & inspect flow lands with the return service.",
-      "summary": "Return",
-      "receivedOn": "Received on",
-      "receivedByLabel": "Received by",
-      "lines": "Returned items",
-      "sku": "Product code",
-      "product": "Product",
-      "qty": "Qty",
-      "sellable": "Sellable",
-      "writtenOff": "Written off",
-      "placed": "Placed",
-      "unplaced": "Unplaced",
-      "lineValue": "Refund",
-      "expectedTotal": "Items",
-      "sellableTotal": "Sellable",
-      "writtenOffTotal": "Written off",
-      "valueTotal": "Refund value",
-      "inspectionPending": "Goods not yet arrived — counted & inspected on receipt.",
-      "cancelledNote": "This return was cancelled — the goods never arrived.",
-      "unknownProduct": "Unidentified item"
+    "goesTo": "Sent to {{warehouse}}",
+    "goesToWhy": "{{warehouse}} is {{seller}}'s return warehouse, so this parcel is sent there and only {{warehouse}} can accept it. It shows here because it was shipped from this warehouse.",
+    "noReturnWarehouseWhy": "{{seller}} has no return warehouse set, so no warehouse can accept this return yet.",
+    "noReturnWarehouse": "No return warehouse set",
+    "accept": "Accept",
+    "acceptLabel": "Accept return #{{id}}",
+    "empty": {
+      "waiting": "No return is waiting to be accepted.",
+      "accepted": "No return has been accepted yet.",
+      "hint": "A return shows here once customer service marks an order returned, or the crew finds it with Receive a Return."
     },
-    "status": {
-      "ongoing": "Ongoing",
-      "received": "Received",
-      "cancelled": "Cancelled",
-      "lost": "Lost"
+    "block": {
+      "asked": "Waiting since {{when}}",
+      "accepted": "Accepted {{when}}"
     }
   },
   "customerLineItem": {
@@ -399,6 +389,9 @@
     "priceUnknown": "Price not read",
     "total": "Total",
     "totalPartial": "Partial"
+  },
+  "teamItem": {
+    "viewImage": "View the picture of {{name}}"
   },
   "productListItem": {
     "stock": "Stock {{n}}",
@@ -459,47 +452,10 @@
     },
     "division": {
       "label": "Product division",
+      "all": "All",
       "priority": "Priority",
       "research": "Research",
       "general": "General"
-    },
-    "pending": {
-      "warehouse": {
-        "label": "Warehouse filter",
-        "reason": "Stock is recorded by the inventory service, while this list comes from the product catalogue. Narrowing a paged list by warehouse needs one read that joins the two. The pick is kept, but narrows nothing yet."
-      },
-      "division": {
-        "label": "Product division",
-        "reason": "Priority, Research and General are set per product, but the rule is not in the business context yet and nothing stores it. The pick is kept, but narrows nothing yet."
-      },
-      "category": {
-        "label": "Category filter",
-        "reason": "The cross-team product search takes no category filter yet. The pick is kept, but narrows nothing yet."
-      },
-      "stock": {
-        "label": "Stock filter",
-        "reason": "As with the warehouse: ready stock lives in the inventory service, and this list cannot be narrowed by it yet. The pick is kept, but narrows nothing yet."
-      },
-      "crossRange": {
-        "label": "Cross price filter",
-        "reason": "Another team's unit cost cannot be read across teams yet, so its cross price cannot be filtered. What is typed is kept, but narrows nothing yet."
-      },
-      "crossPrice": {
-        "label": "Other teams' cross price",
-        "reason": "Another team's unit cost cannot be read across teams yet. The cross price shown is a sample, worked out with the product's real markup. Your own team's products use real figures."
-      },
-      "cardStock": {
-        "label": "Other teams' stock",
-        "reason": "Ready and ongoing stock can only be read for your own team's products. The figures on another team's card are a sample."
-      },
-      "divisionBadge": {
-        "label": "Product division badge",
-        "reason": "The Priority, Research and General division is stored nowhere yet. The badge on a card is a sample."
-      },
-      "lockFilter": {
-        "label": "Lock filter",
-        "reason": "A locked product is sent to Discover by the server now, but it has no lock filter, and whether a minimum has closed a product depends on its ready stock, which lives in the inventory service. The pick is kept, but narrows nothing yet."
-      }
     },
     "stock": {
       "ready": "Ready",
@@ -524,7 +480,7 @@
       "open": "Open",
       "locked": "Locked",
       "openHint": "Another team may take it now",
-      "lockedHint": "Locked by its owner, or its ready stock is at its minimum or under it"
+      "lockedHint": "Locked by its owner, or its ready stock across every warehouse is under its minimum"
     }
   },
   "discoverDetail": {
@@ -533,7 +489,6 @@
     "invalidId": "Invalid product id.",
     "notFound": "Product not found.",
     "team": "Team",
-    "coverOnly": "Cover only",
     "crossPrice": "Cross price",
     "cost": "Cost",
     "openOwn": "Open in My Product",
@@ -545,41 +500,7 @@
     "stockHelp": "An order ships from one warehouse — this is where it is ready, and what it costs there.",
     "warehouse": "Warehouse",
     "ready": "Ready",
-    "noWarehouses": "No warehouses yet.",
-    "pending": {
-      "division": {
-        "label": "Priority / Research",
-        "reason": "sample — a product's division is set per product but stored nowhere yet, so it is the same invented one the Discover card shows"
-      },
-      "gallery": {
-        "label": "Images",
-        "reason": "only the cover — the full gallery comes from ProductDetail, which answers only the owning team"
-      },
-      "ongoing": {
-        "label": "On its way",
-        "reason": "sample — another team's stock on its way cannot be read across teams yet; the ready figure above it is real, every shelf summed"
-      },
-      "crossPrice": {
-        "label": "Cross price",
-        "reason": "sample — an invented cost with the product's real markup over it, in Info and shared out among the warehouses holding it; another team's cost cannot be read yet, and who may see it is not decided"
-      },
-      "derived": {
-        "label": "Derived products",
-        "reason": "sample — goods returned to another team become that team's product; the link is not recorded yet, so the rows are the same ones the owner's product page shows"
-      },
-      "suppliers": {
-        "label": "Suppliers",
-        "reason": "sample — the suppliers, their stores and the stores' links are real; that this product was bought at that store, and the deliveries and units, are invented until an accepted restock records the store"
-      },
-      "daily": {
-        "label": "Daily in and out",
-        "reason": "sample — stock movements are not summed per day yet; the same sample as the owner's product page"
-      },
-      "history": {
-        "label": "Stock history",
-        "reason": "sample — every team may read the stock history, but only the owning team can read it yet; each warehouse ends at its real ready stock. Your own team's products show the real history"
-      }
-    }
+    "noWarehouses": "No warehouses yet."
   },
   "products": {
     "toast": {
@@ -603,6 +524,12 @@
     "totalStat": "Total products",
     "noTeam": "Select a team to manage its products.",
     "newProduct": "New Product",
+    "rootTeam": {
+      "lead": "Any selling team's catalogue — pick the team whose products you manage.",
+      "teamLabel": "Selling team",
+      "pickPlaceholder": "Pick a selling team",
+      "pickPrompt": "Pick a selling team to see and manage its products."
+    },
     "archiveView": {
       "open": "Archive",
       "title": "Archived Products",
@@ -613,16 +540,6 @@
       "lockedNow": "Locked now",
       "stockAgeAll": "Any stock age",
       "stockAgeAtLeast": "{{days}} days or more"
-    },
-    "pending": {
-      "lockFilter": {
-        "label": "Lock filter",
-        "reason": "The product list cannot filter by lock yet — the pick is kept, but every product still shows."
-      },
-      "stockAgeFilter": {
-        "label": "Stock age filter",
-        "reason": "The product list cannot filter by stock age yet — the age lives with the stock, so the pick is kept, but every product still shows."
-      }
     },
     "lock": {
       "title": "Lock",
@@ -647,6 +564,13 @@
       "lockedNow": "Locked",
       "lockedNowHint": "Total stock {{total}} is below the minimum {{min}} — other teams cannot order it now",
       "saved": "Lock saved"
+    },
+    "research": {
+      "label": "Research product",
+      "hint": "Shown under Research on Discover",
+      "savedOn": "Marked as a research product",
+      "savedOff": "No longer a research product",
+      "failed": "Could not change the research mark"
     },
     "lead": "This team's catalogue — what it sells, what is on a shelf, and what is on its way.",
     "none": "No products yet.",
@@ -682,6 +606,9 @@
       "product": "Product",
       "ready": "Ready",
       "ongoing": "Ongoing",
+      "inTransit": "In transit",
+      "inTransitTitle": "Units on a transfer between warehouses, not yet accepted",
+      "inTransitToTitle": "Units on their way to {{warehouse}}, not yet accepted",
       "reserved": "Reserved",
       "oldestBatch": "Oldest batch",
       "lastOrder": "Last order",
@@ -730,14 +657,18 @@
         "batch": "Batches",
         "cross": "Other teams",
         "derived": "Derived",
-        "warehouse": "Per warehouse"
+        "warehouse": "Per warehouse",
+        "tags": "Tags",
+        "history": "History"
       },
       "section": {
         "info": "Product Info",
         "batch": "Batches",
         "cross": "Sales by Other Teams",
         "derived": "Derived Products",
-        "warehouse": "Per Warehouse"
+        "warehouse": "Per Warehouse",
+        "tags": "Tags",
+        "history": "Product history"
       },
       "layer": {
         "unitCost": "Unit cost",
@@ -755,20 +686,6 @@
       "emptyInWarehouse": "Try another warehouse, or all of them.",
       "batchTotal": "Ready at known cost: {{value}}",
       "historyEmpty": "Nothing has moved yet.",
-      "pending": {
-        "suppliers": {
-          "label": "Suppliers",
-          "reason": "The suppliers, their stores and the stores' links are real. That this product was bought at that store is invented until an accepted restock records the store, and the deliveries, units and last cost need the server to group the batches per supplier."
-        },
-        "derived": {
-          "label": "Derived products",
-          "reason": "Goods returned to a team other than their owner become a product of that team. Nothing records that link yet, and the rows shown — both ways — are samples."
-        },
-        "daily": {
-          "label": "Daily in and out",
-          "reason": "Every movement is listed under Stock History, but nothing sums them per day — what came in, what went out, and the stock at the end of the day. The rows shown are samples."
-        }
-      },
       "suppliers": {
         "supplier": "Supplier",
         "store": "Supplier store",
@@ -778,7 +695,10 @@
         "last": "Last delivery",
         "deliveriesCount_one": "{{count}} delivery",
         "deliveriesCount_other": "{{count}} deliveries",
-        "none": "No supplier is recorded for this product yet."
+        "none": "No supplier is recorded for this product yet.",
+        "unknownSupplier": "Supplier #{{id}}",
+        "unknownStore": "Store #{{id}}",
+        "noStore": "Bought from no store of the supplier"
       },
       "derived": {
         "from": "Derived from",
@@ -807,6 +727,7 @@
       "highlight": {
         "ready": "{{n}} pcs ready",
         "ongoing": "+{{n}} pcs on the way",
+        "inTransit": "+{{n}} pcs in transit",
         "value": "cost {{value}}",
         "status": {
           "out": "Out of stock",
@@ -835,6 +756,7 @@
         "skuTaken": "an unused product code",
         "name": "name",
         "category": "category",
+        "categoryGone": "a category that still exists",
         "markup": "a valid cross markup",
         "minimum": "minimum stock"
       },
@@ -851,6 +773,7 @@
       "descriptionPlaceholder": "e.g. ground arabica in a 250 g pouch, medium roast, best before 12 months",
       "categoryPlaceholder": "Select a category",
       "categoryHelp": "Every product is filed under an end category.",
+      "categoryGone": "This category was deleted — pick another",
       "crossMarkupHelp": "What another team pays over your cost when it sells this product on its own order. Leave empty for none.",
       "crossMarkupInvalid": "Enter a percent between 0 and 1000.",
       "units": "units",
@@ -869,6 +792,9 @@
       "readyHint": "at cost",
       "ongoing": "Ongoing",
       "ongoingHint": "estimated, at cost",
+      "inTransit": "In transit",
+      "inTransitHint": "between warehouses, at cost",
+      "inTransitToHint": "on its way to {{warehouse}}, at cost",
       "pcs": "{{n}} pcs",
       "pending": "Awaiting the stock service",
       "lastOrder": "Last order",
@@ -892,15 +818,82 @@
     },
     "picker": {
       "archived": "Archived",
-      "none": "No products found",
-      "typeTwo": "Type at least 2 letters of a name or product code",
-      "pending": {
-        "warehouseOpensEmpty": {
-          "label": "This warehouse's products, opened with nothing typed",
-          "reason": "A warehouse's product search still needs 2 letters, so the list cannot show before they are typed."
-        }
+      "none": "No products found"
+    },
+    "tags": {
+      "column": "Tags",
+      "filterAll": "All tags",
+      "filterSearch": "Search tags",
+      "filterEmpty": "No tags yet",
+      "noMatch": "No tag matches",
+      "none": "No tags on this product yet.",
+      "add": "Add a tag…",
+      "addLabel": "Add a tag",
+      "typeToCreate": "Type a name to make a new tag",
+      "createCustom": "Create tag “{{name}}”",
+      "createSystem": "Create system tag “{{name}}”",
+      "adminOnly": "Admin only",
+      "alreadyOn": "Already on this product",
+      "shared": "The owning team and every warehouse holding its stock see the same tags.",
+      "lockedHint": "A system tag (with a lock) is put on by the app or an admin; you cannot change it.",
+      "adminHint": "As an admin you may also make a system tag, put one on or take it off, and rename or delete any tag but the app's.",
+      "byApp": "Put on by the app",
+      "saveFailed": "The tags were not saved",
+      "editItem": "Edit Tags",
+      "rowTitle": "Tags · {{code}}",
+      "manage": {
+        "open": "Manage tags",
+        "title": "Manage product tags",
+        "hint": "Every team's product tags. A rename or a delete applies to every product that carries the tag.",
+        "usage_one": "{{count}} product",
+        "usage_other": "{{count}} products",
+        "rename": "Rename {{name}}",
+        "delete": "Delete {{name}}",
+        "save": "Save",
+        "taken": "Another tag already has this name.",
+        "deleteTitle": "Delete tag “{{name}}”?",
+        "deleteMessage_one": "It comes off the {{count}} product that carries it, for every team. This cannot be undone.",
+        "deleteMessage_other": "It comes off the {{count}} products that carry it, for every team. This cannot be undone.",
+        "deleteMessageNone": "No product carries it. It leaves the list for every team.",
+        "deleteConfirm": "Delete tag"
       }
-    }
+    },
+    "history": {
+      "none": "No changes yet.",
+      "codeChanged": "Code changed",
+      "by": "by {{name}}",
+      "updated": "Product edited",
+      "changed": "changed",
+      "changedField": "A field",
+      "notLocked": "Not locked"
+    },
+    "reprint": {
+      "open_one": "Reprint codes ({{count}})",
+      "open_other": "Reprint codes ({{count}})",
+      "title": "Reprint Codes",
+      "warehouseOnly": "Only a warehouse reprints its labels.",
+      "back": "Back to Products",
+      "count_one": "{{labels}} to print · {{count}} product",
+      "count_other": "{{labels}} to print · {{count}} products",
+      "none": "Nothing waits to be reprinted here",
+      "noneHint": "Every product whose code changed has its new labels printed in this warehouse.",
+      "lead": "These products' codes changed. Print the labels and stick each one on its shelf over the old sticker — once printed, the products stop waiting here, and their tag comes off when every warehouse holding them has printed.",
+      "settingsLine": "Label setup: {{width}} × {{height}} mm · {{rows}} × {{columns}} — as set up on this device's Cetak Label.",
+      "more_one": "{{count}} more label waits for the next print — one print sends as many as the device's run allows.",
+      "more_other": "{{count}} more labels wait for the next print — one print sends as many as the device's run allows.",
+      "toPrintLine_one": "{{count}} label, one per shelf spot",
+      "toPrintLine_other": "{{count}} labels, one per shelf spot",
+      "formerCode": "was {{code}}",
+      "where_one": "{{placement}} · {{count}} pc on the shelf",
+      "where_other": "{{placement}} · {{count}} pcs on the shelf",
+      "printed_one": "Printed — {{count}} product no longer waits here.",
+      "printed_other": "Printed — {{count}} products no longer wait here.",
+      "codeChanged_one": "{{count}} product's code changed again since this page read it — print its new label now.",
+      "codeChanged_other": "{{count}} products' codes changed again since this page read them — print their new labels now.",
+      "moreProducts_one": "{{count}} more product waits after these — it shows here once these are printed.",
+      "moreProducts_other": "{{count}} more products wait after these — they show here once these are printed."
+    },
+    "rowMenuTitle": "Product {{code}}"
   },
   "bundles": {
     "title": "Bundles",
@@ -995,9 +988,17 @@
       "lockedShort": "Locked by its owner",
       "archivedShort": "Archived",
       "sum": "{{per}} per bundle · {{ready}} ready · enough for {{enough}}"
-    }
+    },
+    "rowMenuTitle": "Bundle {{name}}"
   },
   "orders": {
+    "rowStep": {
+      "complete": "Complete",
+      "ship": "Ship"
+    },
+    "rowMenu": {
+      "title": "Order {{ref}}"
+    },
     "recipient": "Recipient",
     "placed": "Placed",
     "placedBy": "by {{name}}",
@@ -1008,14 +1009,14 @@
     "actions": "Actions",
     "viewDetail": "View Detail",
     "step": {
-      "confirm": "Confirmed",
-      "picked": "Picked",
+      "confirm": "Packing",
+      "packed": "Packed",
       "handover": "Handed over"
     },
     "stage": {
       "pending": "Pending",
       "processed": "Processed",
-      "picked": "Picked",
+      "packed": "Packed",
       "shipping": "Handed over",
       "shipped": "Shipped",
       "completed": "Completed",
@@ -1215,14 +1216,13 @@
     "detail": {
       "tab": {
         "info": "Info",
-        "timeline": "Timeline",
-        "settlement": "Settlement"
+        "timeline": "Timeline"
       }
     },
     "timeline": {
       "placed": "Order placed",
       "confirmed": "Order confirmed",
-      "picked": "Picked",
+      "packed": "Packed",
       "shipping": "Handed to the courier",
       "shipped": "On its way",
       "completed": "Order completed",
@@ -1243,7 +1243,9 @@
       "awaitingShip": "Waiting for the courier",
       "awaitingShipped": "Waiting to show as moving on the platform",
       "awaitingDelivery": "On its way to the buyer",
-      "awaitingReturn": "Waiting for the goods to come back"
+      "awaitingReturn": "Waiting for the goods to come back",
+      "forced": "forced, no scan · by {{who}}",
+      "forcedNoActor": "forced, no scan"
     },
     "rowAction": {
       "cancel": "Cancel Order",
@@ -1306,6 +1308,83 @@
     "settlementMissing": {
       "filter": "Settlement not opened",
       "badge": "No settlement account"
+    },
+    "changeShop": {
+      "action": "Change Shop",
+      "intro": "For an order filed under the wrong shop. Only shops of the same marketplace that you may write are offered. The order's notes name both shops, and the reports count the move today.",
+      "current": "Current shop",
+      "newShop": "New shop",
+      "placeholder": "Choose a shop",
+      "next": "Next",
+      "back": "Back",
+      "confirm": "Move order #{{id}} from {{from}} to {{to}}? Its settlement moves too, so {{to}}'s statement can import it.",
+      "saved": "Shop changed",
+      "rowEdit": "Change the shop of order {{ref}}",
+      "rowOrder": "Order {{ref}}",
+      "hint": "Only this team's {{marketplace}} shops that you may write."
+    },
+    "reprintLabel": {
+      "badge": "Reprint label",
+      "badgeHint": "The seller changed the tracking number or the label after it was printed — print it again.",
+      "pickHint": "The seller changed this order's tracking number or label after it was printed. Print the new label before packing.",
+      "filter": "Needs reprint",
+      "handover": "Reprint the label first",
+      "handoverHint": "Order #{{id}}: its label changed after it was printed — print the new one and stick it on.",
+      "sellerHint": "The warehouse has already printed this label. Saving a change asks it to print the label again."
+    },
+    "tags": {
+      "title": "Tags",
+      "column": "Tags",
+      "nav": "Tags",
+      "filterAll": "All tags",
+      "filterSearch": "Search tags",
+      "filterEmpty": "No tags yet",
+      "noMatch": "No tag matches",
+      "none": "No tags on this order yet.",
+      "editItem": "Edit Tags",
+      "rowTitle": "Tags · {{ref}}",
+      "add": "Add a tag…",
+      "addLabel": "Add a tag",
+      "typeToCreate": "Type a name to make a new tag",
+      "createCustom": "Create tag “{{name}}”",
+      "createSystem": "Create system tag “{{name}}”",
+      "adminOnly": "Admin only",
+      "alreadyOn": "Already on this order",
+      "shared": "The selling team and the warehouse shipping it see the same tags.",
+      "lockedHint": "A system tag (with a lock) is put on by an admin; you cannot change it.",
+      "adminHint": "As an admin you may also make a system tag, put one on or take it off, and rename or delete any order tag.",
+      "saveFailed": "The tags were not saved",
+      "manage": {
+        "open": "Manage tags",
+        "title": "Manage order tags",
+        "hint": "Every team's order tags. A rename or a delete applies to every order that carries the tag.",
+        "usage_one": "{{count}} order",
+        "usage_other": "{{count}} orders",
+        "rename": "Rename {{name}}",
+        "delete": "Delete {{name}}",
+        "save": "Save",
+        "taken": "Another order tag already has this name.",
+        "deleteTitle": "Delete tag “{{name}}”?",
+        "deleteMessage_one": "It comes off the {{count}} order that carries it, for every team. This cannot be undone.",
+        "deleteMessage_other": "It comes off the {{count}} orders that carry it, for every team. This cannot be undone.",
+        "deleteMessageNone": "No order carries it. It leaves the list for every team.",
+        "deleteConfirm": "Delete tag"
+      }
+    },
+    "trackOnCourierSite": "Track on the courier's site",
+    "rootTeam": {
+      "teamLabel": "Selling team",
+      "pickPlaceholder": "Pick a selling team",
+      "createHelp": "The order is placed for this team — with its shops, warehouses, stock and credit — and marked “by Root team”.",
+      "importSubtitle": "Pick the selling team whose orders this file updates"
+    },
+    "confirmList": {
+      "awb": "AWB",
+      "orderId": "Order ID",
+      "courier": "Courier"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} at [[from]] will be changed to [[to]]."
     }
   },
   "orderDetail": {
@@ -1356,6 +1435,7 @@
       "title": "Shipping",
       "deadline": "Ship by",
       "noTracking": "No tracking trail recorded. Most orders have none — nothing reads the courier back yet.",
+      "noResi": "No resi yet — the trail is read once a resi is entered.",
       "outbound": "Order shipment",
       "trail": "Tracking trail"
     },
@@ -1380,10 +1460,12 @@
       "loss": "Loss"
     },
     "settlement": {
-      "title": "Settlement"
+      "title": "Settlement",
+      "readFailed": "The settlement could not be read"
     }
   },
   "orderDrafts": {
+    "rowMenuTitle": "Draft {{ref}}",
     "title": "Order Drafts",
     "intro": "Orders that are not finished yet, pushed in by another app. Open one to finish it in the order form, or delete what you will not use; nothing here expires on its own, and no stock is held.",
     "selectTeamView": "Select a team to view its order drafts.",
@@ -1403,6 +1485,8 @@
     "gapRef": "Marketplace order number",
     "shortHelp": "Promoting a draft places the order, which takes its goods off the shelf — so it cannot be promoted short. Lower the quantity, ship it from a warehouse that has the stock, or leave the draft until a restock arrives.",
     "noDrafts": "No order drafts.",
+    "noDraftsMatching": "No drafts match these filters.",
+    "searchPlaceholder": "Search order #, customer, phone, resi or product",
     "selectAll": "Select every draft on this page",
     "selectOne": "Select draft {{id}}",
     "deleteSelected": "Delete {{count}}",
@@ -1484,44 +1568,11 @@
         "valueLine": "goods + shipping",
         "details": "Details",
         "paymentsTitle": "Transaction Value by Paying Account",
-        "paymentsNone": "No operational account to pay restocks from."
-      },
-      "pending": {
-        "export": {
-          "label": "Export",
-          "reason": "Nothing makes a restock file yet — the click is thrown away."
-        },
-        "courier": {
-          "label": "Filtering by courier",
-          "reason": "The restock list cannot ask for a courier yet — the pick is kept, the rows do not move."
-        },
-        "summary": {
-          "label": "Restock statistics",
-          "reason": "Nothing counts a team's restocks by status yet — every figure is a sample, and it does not follow the filters."
-        },
-        "payments": {
-          "label": "Value by paying account",
-          "reason": "Each restock names its paying account, but nothing sums them yet — the accounts are real, the split is a sample."
-        },
-        "cancelReview": {
-          "label": "Checking a cancellation",
-          "reason": "The cancel dialog says a cancellation will be checked; nothing checks it yet."
-        },
-        "sellingNoteBy": {
-          "label": "Who wrote the note, and when",
-          "reason": "Not stored — shown is the restock's last raise or edit, which may have changed only a line."
-        },
-        "warehouseNote": {
-          "label": "The warehouse's note",
-          "reason": "Nothing stores a warehouse note on the restock yet."
-        },
-        "lateNote": {
-          "label": "Editing the note later",
-          "reason": "Once the restock has arrived the server keeps its note closed — an edit then is not saved."
-        }
+        "paymentsNone": "No restock in this status.",
+        "noAccount": "No paying account",
+        "accountRef": "Account #{{id}}"
       },
       "export": "Export",
-      "exportPending": "Exporting restocks is not available yet.",
       "courierAll": "All couriers"
     },
     "searchPlaceholder": "Search restock, tracking, order or product code",
@@ -1555,19 +1606,8 @@
       "printPicked_other": "Print {{count}} Restocks",
       "clearPicked": "Clear the selection",
       "pickFull": "At most {{max}} restocks a print — the rest cannot be ticked.",
-      "pending": {
-        "cod": {
-          "label": "COD paid",
-          "reason": "Nothing sums the courier's charge this warehouse paid yet — the figure is a sample."
-        },
-        "arrivalCod": {
-          "label": "Courier's charge at Mark Arrived",
-          "reason": "The charge, its note and the slip's photo typed in the Mark Arrived dialog are not kept — marking arrived takes none of them yet. Enter them again at Accept.",
-          "conflict": "the courier's charge is entered at accept."
-        }
-      },
       "title": "Incoming Restocks",
-      "subtitle": "Deliveries on their way to this warehouse — sign for a box when it arrives, accept it to count it onto the shelves.",
+      "subtitle": "Deliveries on their way to this warehouse — set a box arrived when it comes in, accept it to count it onto the shelves.",
       "empty": "Nothing is coming in to this warehouse yet.",
       "emptyHint": "A restock shows here when a selling team sends goods to this warehouse.",
       "fromAll": "From any team",
@@ -1610,6 +1650,8 @@
       "courierCharge": "Courier's charge at the door",
       "courierChargeOwedBySelling": "Paid by {{warehouse}} when the box was handed over. Your team owes it to the warehouse — it is not part of the total.",
       "courierChargeOwedToUs": "Paid by this warehouse when the box was handed over. {{team}} owes it back — it is not part of the total.",
+      "courierChargeNotedBySelling": "Noted by {{warehouse}} when the box was set arrived — final when it is accepted, and from then your team owes it to the warehouse. It is not part of the total.",
+      "courierChargeNotedToUs": "Noted by this warehouse when the box was set arrived — final when it is accepted, and from then {{team}} owes it back. It is not part of the total.",
       "courierChargeNone": "None — the courier asked for nothing at the door.",
       "note": "Note",
       "products": "Products",
@@ -1623,56 +1665,11 @@
       "goodOfOrdered": "Safe stock taken in by the warehouse",
       "missingBadge_one": "{{count}} missing",
       "missingBadge_other": "{{count}} missing",
-      "pending": {
-        "cancelReview": {
-          "label": "Checking a cancellation",
-          "reason": "The cancel dialog says a cancellation will be checked; nothing checks it yet."
-        },
-        "sellingNoteBy": {
-          "label": "Who wrote the note, and when",
-          "reason": "Not stored — shown is the restock's last raise or edit, which may have changed only a line."
-        },
-        "warehouseNote": {
-          "label": "The warehouse's note",
-          "reason": "Nothing stores a warehouse note on the restock yet."
-        },
-        "trailChanges": {
-          "label": "What an edit changed",
-          "reason": "The server records that the restock was edited, not what changed."
-        },
-        "lateNote": {
-          "label": "Editing the note later",
-          "reason": "Once the restock has arrived the server keeps its note closed — an edit then is not saved."
-        },
-        "arrivalCod": {
-          "label": "Courier's charge at Mark Arrived",
-          "reason": "The charge, its note and the slip's photo typed in the Mark Arrived dialog are not kept — marking arrived takes none of them yet. Enter them again at Accept.",
-          "conflict": "the courier's charge is entered at accept."
-        },
-        "brokenPhoto": {
-          "label": "Broken product photo",
-          "reason": "A sample — no photo is kept yet, so every broken line shows the same drawing."
-        },
-        "courierPhoto": {
-          "label": "Courier's slip photo",
-          "reason": "A sample — no photo of the slip is kept yet, so every restock with a charge shows the same drawing."
-        },
-        "brokenRack": {
-          "label": "Broken products' rack",
-          "reason": "A sample — Put on a rack is not kept yet, so the line's first place is shown as where the broken units went.",
-          "conflict": "a broken unit is thrown away — no rack holds it."
-        },
-        "warehouseNoteKept": {
-          "label": "The warehouse's note",
-          "reason": "Written here and not kept — the warehouse's note has nowhere to go yet; a save says so."
-        }
-      },
       "navLabel": "Restock sections",
       "receiptPhotoLabel": "Label photo",
       "section": {
         "courier": "Courier COD"
       },
-      "warehouseNoteNone": "No note from the warehouse yet.",
       "adjustment": "Adjustment",
       "adjustmentOpen": "Adjustment of {{name}}",
       "asOrdered": "As ordered",
@@ -1687,7 +1684,6 @@
         "title": "Courier's Slip",
         "alt": "Photo of the courier's slip"
       },
-      "brokenRack": "Broken {{count}} → {{rack}}",
       "stat": {
         "products": "Products",
         "ordered_one": "{{count}} pc ordered",
@@ -1705,11 +1701,43 @@
       "cancelled": "Cancelled",
       "noDate": "Date not recorded",
       "edited": "Edited",
-      "arrived": "Signed for the box",
+      "arrived": "Set arrived",
       "lost": "Marked lost",
       "changed": "Status changed",
-      "awaitingSign": "Waiting for the warehouse to sign for the box",
-      "awaitingCount": "Waiting for the warehouse to count it in"
+      "awaitingSign": "Waiting for the warehouse to set it arrived",
+      "awaitingCount": "Waiting for the warehouse to count it in",
+      "change": {
+        "none": "—",
+        "unknownWarehouse": "Warehouse #{{id}}",
+        "unknownCourier": "Courier #{{id}}",
+        "unknownAccount": "Account #{{id}}",
+        "warehouse": "Warehouse {{from}} → {{to}}",
+        "receipt": "Tracking no. {{from}} → {{to}}",
+        "receiptFileAdded": "Label photo added",
+        "receiptFileReplaced": "Label photo replaced",
+        "receiptFileRemoved": "Label photo removed",
+        "shipment": "Courier {{from}} → {{to}}",
+        "invoiceRef": "Order ID {{from}} → {{to}}",
+        "account": "Paid from {{from}} → {{to}}",
+        "shipmentCost": "Shipping {{from}} → {{to}}",
+        "noteSet": "Note “{{to}}”",
+        "noteChanged": "Note “{{from}}” → “{{to}}”",
+        "noteRemoved": "Note removed",
+        "warehouseNoteSet": "Warehouse note “{{to}}”",
+        "warehouseNoteChanged": "Warehouse note “{{from}}” → “{{to}}”",
+        "warehouseNoteRemoved": "Warehouse note removed",
+        "lineAdded": "Added {{name}} × {{count}}",
+        "lineRemoved": "Removed {{name}} × {{count}}",
+        "count": "{{from}} → {{to}} pcs",
+        "total": "total {{from}} → {{to}}",
+        "supplier": "supplier {{from}} → {{to}}",
+        "supplierSet": "supplier {{to}}",
+        "store": "store {{from}} → {{to}}",
+        "storeSet": "store {{to}}",
+        "lineNoteSet": "“{{to}}”",
+        "lineNoteChanged": "“{{from}}” → “{{to}}”",
+        "lineNoteRemoved": "note removed"
+      }
     },
     "summary": {
       "totalProducts": "Total products",
@@ -1790,7 +1818,7 @@
       "clearSupplier": "Clear supplier",
       "allSupplierPick": "Choose Supplier",
       "supplierTitle": "Supplier",
-      "supplierHelp": "Every product needs a supplier — choose one for all of them, or set it on each product.",
+      "supplierHelp": "Optional — choose one supplier for all products, or set it on each product.",
       "allSupplierNone": "Not chosen yet",
       "clearAllSupplier": "Clear the supplier for all products",
       "followsAll": "Same as all",
@@ -1801,7 +1829,11 @@
       "addedLine": "Added",
       "paymentAndParcel": "Payment and Parcel",
       "financeAccount": "Paid from",
-      "financeAccountHelp": "The team's operational account that paid for this restock.",
+      "financeAccountHelp": "The team's account that paid for this restock.",
+      "noAccount": "No account yet",
+      "accountNoneYet": "No account yet — create one.",
+      "accountAskOwner": "Ask your owner or admin to set up an account.",
+      "openAccounts": "Open Financial Accounts",
       "invoiceRef": "Order ID",
       "invoiceRefHelp": "The order ID at the store it was bought from — one per restock.",
       "invoiceRefPlaceholder": "Example: INV/2026/10/1001",
@@ -1847,21 +1879,16 @@
       "invoiceRefTaken": "This Order ID is already on restock #{{id}}",
       "receiptTaken": "This tracking number is already on restock #{{id}}",
       "refCheckFailed": "Could not check whether another restock has it.",
-      "pending": {
-        "invoiceRefCheck": {
-          "label": "Order ID check",
-          "reason": "Checked on this screen only. The server does not refuse a repeated Order ID yet, so two saves at the same moment both pass."
-        },
-        "receiptCheck": {
-          "label": "Tracking number check",
-          "reason": "Checked on this screen, over this team's restocks only — a tracking number on another team's restock is not caught, and the server does not refuse a repeated one yet."
-        }
+      "receiptHeldByOtherTeam": "This resi is already used by another team",
+      "rootTeam": {
+        "teamLabel": "Selling team",
+        "pickPlaceholder": "Pick a selling team",
+        "createHelp": "The restock is raised for this team — with its warehouses, suppliers, products and accounts — and marked “by Root team”."
       }
     },
     "cancel": {
       "title": "Cancel Restock #{{id}}",
       "message": "It is still on its way. Once cancelled it cannot be reopened.",
-      "review": "Cancelling a restock will be checked.",
       "confirm": "Cancel Restock",
       "keep": "Keep Restock",
       "moneyQuestion": "Did the money come back?",
@@ -1903,12 +1930,6 @@
       "printShortcut": "Print (Ctrl+P)",
       "nothingToPrint": "No labels to print — every count is 0.",
       "headingMany": "Labels · {{count}} Restocks",
-      "pending": {
-        "byIds": {
-          "label": "Restocks read one by one",
-          "reason": "There is no read of several restocks at once yet, so each is read on its own — its detail, and an accepted one's labels: 5 restocks are up to 10 calls, 50 up to 100. With a read by ids it would be two."
-        }
-      },
       "backAny": "Back",
       "restocks": {
         "title": "Restocks",
@@ -1986,8 +2007,8 @@
         "tracking": "Tracking number",
         "orderId": "Order ID",
         "raised": "Raised",
-        "signedFor": "Signed for",
-        "note": "Selling team's note"
+        "signedFor": "Set arrived",
+        "notes": "Notes"
       },
       "confirm": {
         "title": "Accept This Delivery",
@@ -1998,8 +2019,7 @@
       },
       "toast": {
         "accepted": "Delivery accepted",
-        "failed": "Could not accept the delivery",
-        "notKept": "Not kept: {{parts}}."
+        "failed": "Could not accept the delivery"
       },
       "actions": "Actions",
       "notAcceptable": {
@@ -2015,8 +2035,9 @@
         "chargeNote": "what the courier's charge was for",
         "received": "received · {{name}}",
         "count": "a count that fits · {{name}}",
-        "brokenRack": "rack for the broken units · {{name}}",
-        "placement": "placement · {{name}}"
+        "placement": "placement · {{name}}",
+        "photo": "photo still uploading · {{name}}",
+        "slipPhoto": "slip photo still uploading"
       },
       "lineNote": "Selling team:",
       "count": "What arrived",
@@ -2040,6 +2061,8 @@
       "tooMany": "{{count}} too many",
       "placed": "{{count}} placed",
       "placementPlaceholder": "Select a placement",
+      "noRack": "This warehouse has no rack yet.",
+      "openRacks": "Open Racks",
       "placementQty": "Units on this placement",
       "courier": {
         "title": "Courier's COD charge",
@@ -2063,36 +2086,9 @@
       "brokenPhoto": {
         "alt": "Photo of the broken products"
       },
-      "pending": {
-        "brokenPhoto": {
-          "label": "Broken product photo",
-          "reason": "Picked on this screen and not uploaded — accepting keeps no photo yet."
-        },
-        "courierPhoto": {
-          "label": "Courier's slip photo",
-          "reason": "Picked on this screen and not uploaded — accepting keeps the charge and its note, not the photo."
-        },
-        "brokenRack": {
-          "label": "Broken products' rack",
-          "reason": "Put on a rack is not kept — the broken units are still recorded as thrown away.",
-          "conflict": "a broken unit is thrown away — no rack holds it."
-        },
-        "codFromArrival": {
-          "label": "Charge noted at Mark Arrived",
-          "reason": "The charge opens with the restock's own — and marking arrived keeps none yet, so one noted there must be entered again."
-        }
-      },
-      "brokenTo": {
-        "label": "Broken units",
-        "discard": "Thrown away",
-        "rack": "Put on a rack",
-        "rackRequired": "Pick a rack for the broken units.",
-        "pickInPutaway": "Its rack is picked under Put away to placements."
-      },
-      "notKept": {
-        "courierPhoto": "the courier's slip photo",
-        "brokenPhoto": "the broken products' photo",
-        "brokenRack": "the broken products' rack"
+      "expiry": {
+        "label": "Expiry date",
+        "hint": "Several dates in the box? Pick the soonest."
       }
     },
     "createdByAll": "Anyone who raised it",
@@ -2110,33 +2106,39 @@
     "supplierPicker": {
       "trigger": "Connect Supplier Channel",
       "title": "Connect Supplier Channel",
-      "searchPlaceholder": "Search suppliers of every team",
+      "tabMine": "My Supplier",
+      "tabOthers": "Other Supplier",
+      "searchMine": "Search your team's suppliers",
+      "searchOthers": "Search other teams' suppliers",
       "supplier": "Supplier",
       "store": "Store",
       "teamUnknown": "Team #{{id}}",
-      "yourTeam": "Your team",
       "noStores": "No online store",
       "storeCount_one": "{{count}} store",
       "storeCount_other": "{{count}} stores",
       "noMatch": "No supplier matches this search.",
-      "empty": "No suppliers yet.",
+      "emptyMine": "Your team has no supplier yet.",
+      "emptyOthers": "No other team has a supplier yet.",
+      "createSupplier": "Create Supplier",
+      "createSupplierHint": "Create one in a new tab — it is listed here when you come back.",
       "pickSupplierFirst": "Pick a supplier to see its stores.",
       "noStore": "No store — bought offline",
       "noStoreHelp": "A market stall, or bought in person.",
       "connect": "Connect"
     },
     "actions": {
+      "rowMenuTitle": "Restock #{{id}}",
       "edit": "Edit",
       "editLines": "Edit Lines",
       "cancel": "Cancel",
       "markLost": "Mark Lost",
-      "signForBox": "Sign for Box",
+      "signForBox": "Set Arrived",
       "accept": "Accept",
       "menu": "Restock actions",
       "sign": {
-        "title": "Sign for Restock #{{id}}",
+        "title": "Set Arrived — Restock #{{id}}",
         "message": "Confirm the courier has handed this box over. The restock moves to Arrived — stock does not go up until you accept it, and the selling team can still correct its lines until then.",
-        "messageLost": "This restock was marked lost, and the box has turned up after all. Signing for it moves it to Arrived, and you accept it as usual.",
+        "messageLost": "This restock was marked lost, and the box has turned up after all. Setting it arrived moves it to Arrived, and you accept it as usual.",
         "dismiss": "Not Yet",
         "tracking": "Tracking number on the label: {{receipt}}",
         "noTracking": "No tracking number was given — check the box against its lines.",
@@ -2148,14 +2150,13 @@
         "lost": "Restock marked lost",
         "lostFailed": "Mark lost failed",
         "arrived": "Restock marked as arrived",
-        "arrivedCodNotKept": "What was entered for the courier's charge was not kept — enter it again at Accept.",
-        "arriveFailed": "Sign for box failed"
+        "arriveFailed": "Set arrived failed"
       },
       "notes": "Notes"
     },
     "lost": {
       "title": "Mark Restock #{{id}} as Lost",
-      "message": "The parcel never came. If it turns up later, the warehouse signs for it and it goes on as usual.",
+      "message": "The parcel never came. If it turns up later, the warehouse sets it arrived and it goes on as usual.",
       "confirm": "Mark Lost",
       "keep": "Keep Waiting",
       "reason": "Why",
@@ -2164,21 +2165,64 @@
     },
     "notes": {
       "title": "Restock Notes",
-      "edit": "Edit",
-      "editTitle": "Edit Note",
-      "sellingLabel": "The selling team's note",
-      "save": "Save Notes",
-      "saved": "Notes saved",
-      "saveFailed": "Couldn't save the notes",
-      "notStored": "Not saved — once the restock has arrived the server does not take a note change yet.",
-      "warehouseNotStored": "The warehouse's note was not kept — nothing stores it yet.",
-      "warehouseLabel": "The warehouse's note",
-      "warehouseEditTitle": "Edit the Warehouse's Note"
+      "add": "Add Note",
+      "addLabel": "A new note on the restock",
+      "addPlaceholder": "Example: Box dented at one corner, contents fine",
+      "added": "Note added",
+      "addFailed": "Couldn't add the note",
+      "empty": "No notes yet.",
+      "writerUnknown": "writer not recorded",
+      "sheetSave": "Save"
     },
     "photo": {
       "add": "Add Photo",
       "replace": "Replace Photo",
-      "remove": "Remove photo"
+      "remove": "Remove photo",
+      "uploadFailed": "The photo could not be uploaded",
+      "kept": "Saved photo"
+    },
+    "tags": {
+      "editItem": "Edit Tags",
+      "rowTitle": "Tags · #{{id}}",
+      "title": "Tags",
+      "column": "Tags",
+      "filterAll": "All tags",
+      "filterSearch": "Search tags",
+      "filterEmpty": "No tags yet",
+      "noMatch": "No tag matches",
+      "none": "No tags on this restock yet.",
+      "add": "Add a tag…",
+      "addLabel": "Add a tag",
+      "typeToCreate": "Type a name to make a new tag",
+      "createCustom": "Create tag “{{name}}”",
+      "createSystem": "Create system tag “{{name}}”",
+      "system": "System tag",
+      "adminOnly": "Admin only",
+      "alreadyOn": "Already on this restock",
+      "remove": "Remove tag {{name}}",
+      "saveFailed": "The tags were not saved",
+      "shared": "The selling team and the warehouse see the same tags.",
+      "lockedHint": "A system tag (with a lock) is put on by the app or an admin; you cannot change it.",
+      "adminHint": "As an admin you may also make a system tag, put one on or take it off, and rename or delete any tag.",
+      "brokenBadge_one": "{{count}} broken",
+      "brokenBadge_other": "{{count}} broken",
+      "manage": {
+        "open": "Manage tags",
+        "title": "Manage tags",
+        "hint": "Every team's tags. A rename or a delete applies to every restock that carries the tag.",
+        "usage_one": "{{count}} restock",
+        "usage_other": "{{count}} restocks",
+        "rename": "Rename {{name}}",
+        "delete": "Delete {{name}}",
+        "save": "Save",
+        "taken": "Another tag already has this name.",
+        "deleteTitle": "Delete tag “{{name}}”?",
+        "deleteMessage_one": "It comes off the {{count}} restock that carries it, for every team. This cannot be undone.",
+        "deleteMessage_other": "It comes off the {{count}} restocks that carry it, for every team. This cannot be undone.",
+        "deleteMessageNone": "No restock carries it. It leaves the list for every team.",
+        "deleteConfirm": "Delete tag"
+      },
+      "byApp": "Put on by the app"
     }
   },
   "shops": {
@@ -2209,7 +2253,11 @@
       "create": "Create",
       "namePlaceholder": "Example: Melati Official",
       "shopCodePlaceholder": "Example: MEL-SHP",
-      "descriptionPlaceholder": "Example: the main Shopee store, coffee and tea"
+      "descriptionPlaceholder": "Example: the main Shopee store, coffee and tea",
+      "url": "Shop URL",
+      "urlPlaceholder": "https://shopee.co.id/nama-toko",
+      "urlInvalid": "Enter the full link, starting with http:// or https://",
+      "urlTooLong": "The link is too long — up to 500 characters"
     },
     "users": {
       "userAdded": "User added to the shop",
@@ -2224,7 +2272,6 @@
       "removeTitle": "Remove Access",
       "removeConfirm": "Remove {{label}}'s access to this shop?",
       "remove": "Remove",
-      "primaryBadge": "Primary",
       "makePrimaryLabel": "Make {{label}} the primary CS",
       "primaryChanged": "Primary CS changed",
       "makePrimaryFailed": "Could not change the primary CS",
@@ -2239,6 +2286,13 @@
       "makePrimaryConfirmNone": "Make {{name}} the primary CS? An imported statement's rows with no order will be counted for them, and the shop can import again."
     },
     "detail": {
+      "nav": {
+        "label": "Shop sections",
+        "details": "Details",
+        "withdrawal": "Shop Account",
+        "access": "Access",
+        "activity": "Activity"
+      },
       "invalidId": "Invalid shop id.",
       "selectTeam": "Select a team to view its shops.",
       "back": "Back to Shops",
@@ -2246,9 +2300,11 @@
       "title": "Shop Details",
       "edit": "Edit",
       "code": "Code",
-      "description": "Description"
+      "description": "Description",
+      "url": "Shop URL"
     },
     "noPrimary": "No primary CS",
+    "primaryBadge": "Primary",
     "lead": "The marketplace storefronts this team sells through — each with its code, its marketplace and the people who work on it.",
     "none": "No shop matches",
     "emptyHint": "Add the storefronts this team sells through.",
@@ -2260,7 +2316,6 @@
       "chooseTitle": "Choose Primary CS",
       "why": "An imported statement's rows with no order — fees, ads, withdrawals — are counted for the primary CS. Only someone with access to this shop can be it.",
       "pick": "Users with access",
-      "current": "Current",
       "nobody": "Nobody has access yet",
       "nobodyHint": "Give someone access on the shop's page — the first one becomes its primary CS.",
       "openShop": "Open Shop",
@@ -2273,23 +2328,47 @@
       "primaryAll": "Any primary CS",
       "optionsClear": "Clear the panel's filters"
     },
+    "activity": {
+      "title": "Shop Activity",
+      "description": "Other pages, opened already narrowed to this shop.",
+      "open": "Open",
+      "openLabel": "Open {{name}}",
+      "orders": {
+        "name": "Orders",
+        "hint": "This shop's orders"
+      },
+      "entries": {
+        "name": "Shop Entries",
+        "hint": "This shop's own settlement rows — withdrawals, fees, lines no order matched"
+      },
+      "imports": {
+        "name": "Settlement Imports",
+        "hint": "Marketplace statements imported for this shop"
+      }
+    },
     "withdrawal": {
-      "title": "Withdrawal Account",
+      "title": "Shop Account",
       "description": "Where this shop's marketplace withdrawals land.",
-      "none": "No withdrawal account",
+      "none": "No shop account",
       "noneHint": "Link this shop to an account in Financial Accounts — its withdrawals are recorded there.",
       "openAccount": "Open Account",
       "openAccounts": "Open Financial Accounts",
-      "closedNone": "A closed shop takes no new account link — reopen it to link one."
+      "closedNone": "A closed shop takes no new account link — reopen it to link one.",
+      "set": "Set Shop Account",
+      "link": "Link Account",
+      "change": "Change Account",
+      "dialogTitle": "Shop Account for {{shop}}",
+      "account": "Account",
+      "noActiveAccount": "This team has no active account yet — open one in Financial Accounts, then choose it here."
     },
     "status": {
       "label": "Status",
       "closed": "Closed",
       "closedOn": "Closed · {{date}}",
-      "filter": {
-        "open": "Open shops",
-        "closed": "Closed shops",
-        "all": "All shops"
+      "tab": {
+        "open": "Open",
+        "closed": "Closed",
+        "all": "All"
       },
       "noneClosed": "No closed shops",
       "noneClosedHint": "A shop that stops selling is closed, never deleted — it shows here, and can be reopened."
@@ -2304,7 +2383,7 @@
         "orders": "New orders, and drafts pushed in by an outside app",
         "picker": "It leaves the order form's shop list",
         "drafts": "Its waiting drafts stay listed, but cannot become orders until it is reopened",
-        "account": "No new withdrawal account can be linked to it",
+        "account": "No new shop account can be linked to it",
         "edit": "Its name, code and description are locked"
       },
       "keepsTitle": "It keeps working",
@@ -2314,7 +2393,7 @@
         "access": "Who has access, and its primary CS, can still be changed"
       },
       "codeFreed": "Its code {{code}} becomes free for a new shop.",
-      "noPrimary": "It has no primary CS — choose one, or its last statements cannot be imported.",
+      "noPrimary": "No primary CS — choose one, or its last statements cannot be imported.",
       "done": "{{name}} is closed",
       "failed": "Could not close the shop"
     },
@@ -2328,6 +2407,15 @@
       "title": "This shop is closed",
       "since": "Closed on {{date}}.",
       "body": "It takes no new orders or drafts. Its placed orders run to their end, its statements still import, and who has access can still change. Its name, code and description are locked until it is reopened."
+    },
+    "openStore": "Open the store on {{marketplace}}",
+    "openStoreAny": "Open the store",
+    "rowMenuTitle": "Shop {{name}}",
+    "select": {
+      "unavailable": "Shops unavailable",
+      "noneOnMarketplace": "No {{marketplace}} shops",
+      "placeholder": "Select a shop",
+      "noneFound": "No shops found"
     }
   },
   "racks": {
@@ -2422,7 +2510,10 @@
         }
       },
       "emptyHint": "Goods land here when a delivery is accepted onto this rack, or moved to it from another.",
-      "noHistoryHint": "Every delivery put away here, move and sample shows up in this list."
+      "noHistoryHint": "Every delivery put away here, move and sample shows up in this list.",
+      "adjustStock": "Adjust Stock",
+      "rowActions": "Product actions",
+      "actionsColumn": "Actions"
     },
     "move": {
       "action": "Move",
@@ -2493,18 +2584,14 @@
       "stock": "Stock on racks",
       "stockNote": "every rack's pieces, summed"
     },
-    "pending": {
-      "pageTotals": {
-        "label": "Holding stock, Empty and Stock on racks",
-        "reason": "Nothing sums every rack yet, so these three are counted from the racks on this page — racks on the other pages are not in them."
-      }
-    },
     "reportFound": {
       "action": "Found",
       "title": "Report Found on {{code}}",
       "product": "Product found",
       "productPlaceholder": "Search the product you found"
-    }
+    },
+    "editAction": "Edit",
+    "rowMenuTitle": "Rack {{code}}"
   },
   "suppliers": {
     "title": "Suppliers",
@@ -2568,28 +2655,6 @@
         "contact": "Contact",
         "description": "Description"
       },
-      "pending": {
-        "products": {
-          "label": "Products",
-          "reason": "sample rows — a product is linked to a supplier store when a restock bought there is accepted, and that is not built yet"
-        },
-        "sold": {
-          "label": "Sold",
-          "reason": "sample figures — the Products tab's rows are invented, and so is each product's units sold and last order; a store's figures on the Stores tab are real"
-        },
-        "ready": {
-          "label": "Ready",
-          "reason": "sample figures — the Products tab's rows are invented, and so is each product's ready stock; a store's figures on the Stores tab are real"
-        },
-        "warehouseFilter": {
-          "label": "Warehouse filter",
-          "reason": "picking a warehouse only switches the summary under it — no tab can be narrowed by a warehouse yet"
-        },
-        "export": {
-          "label": "Export",
-          "reason": "the Products tab's rows are invented, so its file waits for real rows — the Stores and Statistics tabs export"
-        }
-      },
       "teamAll": "Any team",
       "view": {
         "label": "View",
@@ -2615,12 +2680,6 @@
     },
     "editAction": "Edit",
     "actions": "Supplier actions",
-    "pending": {
-      "warehouse": {
-        "label": "Warehouse filter",
-        "reason": "the picked warehouse is held on screen only — the supplier list cannot be narrowed by where its goods were received yet"
-      }
-    },
     "lastOrder": "ordered {{date}}",
     "lastRestock": "restocked {{date}}",
     "rangeAll": "All",
@@ -2638,10 +2697,12 @@
         "orders": "from {{n}} orders",
         "restocks": "{{n}} restocks",
         "last": "last {{date}}"
-      }
+      },
+      "showAll": "All Warehouses"
     },
     "emptyHint": "Add the suppliers this team buys its stock from.",
-    "rangeClear": "Clear {{figure}}"
+    "rangeClear": "Clear {{figure}}",
+    "rowMenuTitle": "Supplier {{name}}"
   },
   "supplierChannel": {
     "deleted": "Store \"{{name}}\" deleted",
@@ -2689,28 +2750,6 @@
       "descriptionPlaceholder": "e.g. free shipping over 5 rolls"
     },
     "editAction": "Edit",
-    "pending": {
-      "products": {
-        "label": "Products",
-        "reason": "sample rows — a product is linked to a supplier store when a restock bought there is accepted, and that is not built yet, so these are invented"
-      },
-      "sold": {
-        "label": "Sold",
-        "reason": "sample figures — the Products tab's rows are invented, and so is each product's units sold and last order; a store's figures on the Stores tab are real"
-      },
-      "ready": {
-        "label": "Ready",
-        "reason": "sample figures — the Products tab's rows are invented, and so is each product's ready stock; a store's figures on the Stores tab are real"
-      },
-      "warehouseFilter": {
-        "label": "Warehouse filter",
-        "reason": "picking a warehouse only switches the summary under it — no tab can be narrowed by a warehouse yet"
-      },
-      "export": {
-        "label": "Export",
-        "reason": "the Products tab's rows are invented, so its file waits for real rows — the Stores and Statistics tabs export"
-      }
-    },
     "tab": {
       "channels": "Stores",
       "products": "Products",
@@ -2725,13 +2764,18 @@
       "empty": "No products yet.",
       "search": "Search product, product code or store",
       "storeAll": "Every store",
+      "noStore": "No store",
       "none": "No products match.",
-      "emptyHint": "Products appear here once a restock bought at this supplier's stores is accepted."
+      "emptyHint": "Products appear here once a restock bought from this supplier is accepted.",
+      "noneAtWarehouse": "No products at this warehouse.",
+      "noneAtWarehouseHint": "None of this supplier's products had goods received at the chosen warehouse."
     },
     "filter": {
       "search": "Search name, link or description",
       "typeAll": "All store types",
-      "none": "No supplier stores match."
+      "none": "No supplier stores match.",
+      "noneAtWarehouse": "No supplier stores at this warehouse.",
+      "noneAtWarehouseHint": "None of this supplier's stores had goods received at the chosen warehouse."
     }
   },
   "supplierFigures": {
@@ -2888,7 +2932,22 @@
     "ownerPlaceholder": "Search a person by name, username or phone",
     "ownerRequired": "Pick the team's owner, or create them.",
     "createOwner": "Create a New User",
-    "backToOwnerSearch": "Back to Search"
+    "backToOwnerSearch": "Back to Search",
+    "codeEdit": {
+      "help": "The team's products take the new code; the warehouses holding their stock reprint the labels.",
+      "typeFixed": "The type is fixed after creation."
+    },
+    "marks": {
+      "makePriority": "Make Priority",
+      "removePriority": "Remove Priority",
+      "makeResearch": "Make Research Team",
+      "removeResearch": "Remove Research Team",
+      "priorityOn": "{{name}} is now a priority team",
+      "priorityOff": "{{name}} is no longer a priority team",
+      "researchOn": "{{name}} is now a research team",
+      "researchOff": "{{name}} is no longer a research team",
+      "failed": "Could not change the team's mark"
+    }
   },
   "users": {
     "title": "Users",
@@ -3039,7 +3098,8 @@
       "failed": "The membership history could not be loaded.",
       "empty": "No one has joined, left or changed role yet."
     },
-    "formerUser": "Former user #{{id}}"
+    "formerUser": "Former user #{{id}}",
+    "rowMenuTitle": "User @{{username}}"
   },
   "inventory": {
     "title": "Inventory",
@@ -3072,7 +3132,6 @@
     "placeRequiredError": "Choose the place you counted — a rack, or the unplaced pile.",
     "adjustedToast": "Adjusted {{productCode}} to {{counted}} at this place",
     "adjustStockTitle": "Adjust Stock",
-    "adjustProductSummary": "{{name}} ({{productCode}}) — {{onHand}} on hand across every place in this warehouse",
     "placeCounted": "Place counted",
     "placeCountedHelper": "The rack you stood at and counted, or the unplaced pile.",
     "countedOnHand": "Counted on-hand",
@@ -3084,6 +3143,18 @@
     "adjustReasonLost": "Lost",
     "adjustReasonFound": "Found",
     "adjustBatch": "Batch",
+    "adjustAvailable": "Available",
+    "adjustLeft": "Left",
+    "adjustUnits_one": "{{count}} unit",
+    "adjustUnits_other": "{{count}} units",
+    "adjustPreview": "Preview",
+    "adjustBefore": "Stock before",
+    "adjustDiff": "Difference",
+    "adjustTotal": "Total",
+    "adjustTotalApproved": "Total once approved",
+    "adjustDown": "Decreased",
+    "adjustUp": "Increased",
+    "adjustSame": "Unchanged",
     "batchSelectPlaceholder": "Search a batch or restock number",
     "batchSelectNone": "No batch matches",
     "batchSelectNoStock": "No batch still holds stock",
@@ -3117,7 +3188,8 @@
       "batch": "Batch",
       "place": "Place",
       "product": "Product",
-      "warehouse": "Warehouse"
+      "warehouse": "Warehouse",
+      "givenTo": "given to {{name}}"
     },
     "transaction": {
       "restock": "Restock",
@@ -3136,7 +3208,17 @@
     "adjustFoundSend": "Send for Approval",
     "adjustFoundSentToast": "{{count}} × {{productCode}} sent for approval",
     "adjustFoundSentToastDetail": "Nothing changes until the warehouse Owner or Admin approves it.",
-    "pickHeldHelp": "Only products this warehouse holds or has held. One never stocked here comes in by its team's restock."
+    "pickHeldHelp": "Only products this warehouse holds or has held. One never stocked here comes in by its team's restock.",
+    "foundFromOrder": {
+      "title": "Report Found from Order #{{id}}",
+      "staysLost": "The order stays lost and its timeline names this report. Stock changes once another Owner or Admin approves it.",
+      "product": "Product of the order",
+      "productPlaceholder": "Pick a product of the order",
+      "rack": "Rack it goes on",
+      "rackPlaceholder": "Pick a rack",
+      "amountHelper": "At most {{n}} — what the order took."
+    },
+    "rowMenuTitle": "Product {{code}}"
   },
   "address": {
     "loading": "Loading…",
@@ -3211,18 +3293,15 @@
       "moveHelp": "Pick its new parent, or clear it to make it a top-level category. Its sub-categories move with it.",
       "movedToast": "\"{{name}}\" moved",
       "deleteBlocked": "Delete its sub-categories first",
+      "deleteBlockedProducts_one": "This category still holds {{count}} product",
+      "deleteBlockedProducts_other": "This category still holds {{count}} products",
       "namePlaceholder": "Example: Audio",
       "newSubTitle": "New Sub-category",
       "childrenColumn": "Sub-categories",
       "productsColumn": "Products",
       "productCount_one": "{{count}} product",
       "productCount_other": "{{count}} products",
-      "pending": {
-        "productCount": {
-          "label": "Product count",
-          "reason": "sample figures — nothing counts the products filed under a category yet: the product list cannot be narrowed by category."
-        }
-      }
+      "productTotal": "{{count}} total"
     },
     "categorySelect": {
       "placeholder": "Select category…",
@@ -3264,11 +3343,18 @@
     "changePicture": "Change Picture",
     "selectTeamForPicture": "Select a team first to change your picture.",
     "pictureHint": "JPG or PNG, shown across the app.",
+    "teamPictureChange": "Change picture",
+    "teamPictureHint": "JPG or PNG, shown across the app.",
+    "teamPictureSelectTeam": "Select a team first to change its picture.",
+    "teamPictureOnlyManagers": "Only a team owner or admin can change the picture.",
+    "teamPictureUpdated": "Team picture updated",
     "settings": "Settings",
     "selectTeamToManage": "Select a team to manage its settings.",
     "teamNameUpdated": "Team name updated",
     "teamPicture": "Team Picture",
     "teamName": "Team Name",
+    "teamProfile": "Team profile",
+    "personalDetails": "Personal details",
     "onlyOwnerCanRename": "Only a team owner or admin can change the team name.",
     "signedIn": "Signed in",
     "userLabel": "User:",
@@ -3309,6 +3395,41 @@
       "capZero": "A cap of 0 would charge nothing — leave it empty for no cap.",
       "frozen": "Each order keeps the fee it was placed at, and that is what the ledger charges. A change here prices the next order, never one already placed.",
       "saved": "Warehouse fee saved"
+    },
+    "noAnswer": {
+      "title": "No answer from the server — you are still signed in.",
+      "help": "Your sign-in could not be checked, so it is kept. Try Again, or this page checks again by itself when the connection comes back.",
+      "tryAgain": "Try Again"
+    },
+    "warehouseHours": {
+      "title": "Hours and location",
+      "hint": "When the building is open, when it receives orders, and where it is. A seller's order form warns when this warehouse is closed.",
+      "promptTitle": "Set your order-receiving hours",
+      "promptBody": "They are not set yet, so a seller's order shows no closed warning for this warehouse. Set them below.",
+      "saved": "Hours and location saved"
+    },
+    "teamCode": {
+      "title": "Team code",
+      "lead": "The prefix in front of every product code this team owns — {{example}}.",
+      "label": "Code",
+      "help": "Up to {{max}} characters. The old code stays this team's.",
+      "tooLong": "A team code has at most {{max}} characters.",
+      "taken": "{{code}} already exists — {{team}} uses it.",
+      "former": "{{code}} already exists — another team used it before, and a team code once used is never given to another team.",
+      "onlyManagers": "Only the team's owner or admin can change the team code.",
+      "saved_one": "The team code is {{code}} now — {{count}} product took the new code.",
+      "saved_other": "The team code is {{code}} now — {{count}} products took the new code.",
+      "confirm": {
+        "title": "Change the team code to {{code}}?",
+        "action": "Change Code",
+        "products_one": "{{count}} product takes the new code — {{old}} becomes {{new}}.",
+        "products_other": "{{count}} products take the new code — {{old}} becomes {{new}}, and so on.",
+        "productsNone": "No product carries the team code yet, so no product code changes.",
+        "reprint": "Each warehouse holding their stock reprints the labels: {{warehouses}}. Until it has, the products carry the tag {{tag}}.",
+        "reprintNone": "No warehouse holds their stock, so no label needs reprinting.",
+        "past": "Past orders, restocks and transfers keep the code they were written with.",
+        "former": "{{code}} stays this team's: an old sticker still finds its product, and no other team can take {{code}}."
+      }
     }
   },
   "picking": {
@@ -3317,23 +3438,22 @@
     "warehouseOnly": "Orders ship from a warehouse. Switch to a warehouse team to see them.",
     "empty": "No orders yet.",
     "emptyFiltered": "No {{status}} orders.",
-    "tab": {
-      "return": "Returns"
-    },
     "table": {
       "status": "Status",
       "product": "Product",
       "qty": "Qty",
       "shelf": "Shelf",
-      "unplaced": "Unplaced",
-      "noRecordedShelf": "No recorded shelf"
+      "unplaced": "Processing",
+      "noRecordedShelf": "None",
+      "scanned": "Scanned"
     },
     "action": {
       "confirm": "Confirm Order",
       "markHandedOver": "Mark Handed Over",
       "acceptReturn": "Accept Return",
       "forceReturn": "Force Return",
-      "receiveReturn": "Receive a Return"
+      "receiveReturn": "Receive a Return",
+      "reportFound": "Report Found"
     },
     "detail": {
       "title": "Order #{{id}}",
@@ -3344,7 +3464,7 @@
     },
     "toast": {
       "confirmed": "Order confirmed",
-      "picked": "Marked picked",
+      "packed": "Marked packed",
       "handedOver": "Marked handed over",
       "stepFailed": "Could not record that step"
     },
@@ -3359,21 +3479,33 @@
       "accepted": "Return accepted"
     },
     "returnAccept": {
-      "intro": "The parcel is in your hands. The whole order comes back — per line, type only what is missing and what is broken, and put the sound units on racks.",
       "back": "Back",
       "openOrder": "Open Order",
       "actions": "Actions",
       "failed": "The return could not be accepted",
-      "countSummary": "{{placed}} of {{sound}} sound pcs on a rack",
-      "progress_one": "{{count}} line to finish",
-      "progress_other": "{{count}} lines to finish",
+      "countPcs": "{{placed}} of {{sound}} pcs",
+      "countOnRacks": "on the racks",
+      "blocker": {
+        "count": "a count that fits · {{name}}",
+        "rack": "racks · {{name}}"
+      },
       "ready": "Every sound unit has a rack",
-      "ordered_one": "Ordered {{count}}",
-      "ordered_other": "Ordered {{count}}",
+      "ordered": "Ordered",
+      "pcs": "{{n}} pcs",
       "relabelTitle": "Relabel — it comes back as the selling team's own",
       "relabelCount_one": "Print {{count}} label and stick it over {{code}}",
       "relabelCount_other": "Print {{count}} labels and stick each over {{code}}",
       "relabelNone": "Nothing sound comes back — no label to print",
+      "relabelPrint": {
+        "title": "Print the Labels",
+        "accepted": "Return #{{id}} is accepted — print its labels now",
+        "intro": "Stick each label over the old one before the units go on the shelf, so a later pick scan matches.",
+        "total_one": "{{count}} label to print",
+        "total_other": "{{count}} labels to print",
+        "paper": "on this device's label paper, {{width}} × {{height}} mm",
+        "print": "Print Labels",
+        "done": "Done"
+      },
       "cameBack": "What came back",
       "missing": "Missing",
       "missingOf": "Missing units of {{name}}",
@@ -3406,15 +3538,9 @@
       "tooMany_other": "{{count}} too many",
       "placed_one": "{{count}} placed",
       "placed_other": "{{count}} placed",
-      "summaryShelf": "On the shelf",
-      "summaryShelfOf_one": "of {{count}} ordered",
-      "summaryShelfOf_other": "of {{count}} ordered",
-      "summaryThrown": "Thrown away",
-      "summaryThrownHint": "Broken — never shelved",
-      "summaryMissing": "Missing",
-      "summaryMissingHint": "Not in the box",
       "summaryLabels": "Labels to print",
       "summaryLabelsHint": "Borrowed units, relabelled",
+      "statThrown": "thrown away",
       "borneBy_one": "{{count}} unit is borne by {{team}}, not this warehouse — it is named on the order's note for customer service to claim from the platform.",
       "borneBy_other": "{{count}} units are borne by {{team}}, not this warehouse — they are named on the order's note for customer service to claim from the platform.",
       "allSound": "Every unit is sound and goes back on a rack.",
@@ -3431,8 +3557,25 @@
       "notInReturn": "Order #{{id}} is \"{{status}}\" — mark it returned from the order first.",
       "confirm": {
         "title": "Accept Return #{{id}}",
-        "message": "{{sound}} pcs go onto the racks you named, {{broken}} broken are thrown away and {{missing}} are recorded missing, borne by the selling team. This cannot be undone.",
+        "sound": "Sound",
+        "thrown": "Thrown away",
+        "missing": "Missing",
+        "racks": "On the racks",
+        "labels": "Labels to print",
+        "charge": "Courier's charge paid by the warehouse",
+        "noCharge": "No courier's charge.",
+        "message": "The sound units go onto the racks you named. This cannot be undone.",
         "keepCounting": "Keep Counting"
+      },
+      "info": {
+        "return": "Return",
+        "orderId": "Order ID",
+        "team": "Team",
+        "shop": "Shop",
+        "parcel": "Parcel",
+        "courier": "Courier",
+        "tracking": "Tracking number",
+        "waiting": "Waiting since"
       }
     },
     "forceReturn": {
@@ -3444,6 +3587,22 @@
     "receive": {
       "title": "Receive a Return",
       "intro": "Scan the label on the parcel, or type its order ref or tracking number and press Enter.",
+      "scanHint": "Scan the label of a parcel that came back — its order is looked up in this warehouse, no click needed.",
+      "finds": {
+        "title": "What a scan can find",
+        "return": {
+          "when": "In return",
+          "then": "Accept Return: count its goods, then rack them"
+        },
+        "force": {
+          "when": "Shipped, completed or in a problem",
+          "then": "Force Return first, then Accept Return"
+        },
+        "never": {
+          "when": "Never left, cancelled or lost",
+          "then": "it cannot be received, and the reason is shown"
+        }
+      },
       "placeholder": "Order ref or tracking number",
       "search": "Search",
       "searching": "Searching…",
@@ -3462,16 +3621,15 @@
     "scan": {
       "title": "Scan the Items",
       "help": "Scan every item. Set Picked turns on once every line is exact.",
+      "helpPacked": "Scan every item. Mark Packed turns on once every line is exact.",
       "unknown": "Not on this order: {{code}}",
       "over": "{{name}} — more than ordered",
       "complete": "Every item is exact",
-      "setPicked": "Set Picked"
+      "setPicked": "Set Picked",
+      "setPacked": "Mark Packed"
     },
     "pending": {
-      "barcode": {
-        "label": "Barcode",
-        "reason": "Products have no barcode yet, so the item scan matches each item's product code."
-      }
+      "barcode": {}
     }
   },
   "batches": {
@@ -3500,11 +3658,19 @@
     "colExpiring": "Expiring",
     "costUnknown": "Unknown",
     "depleted": "Depleted",
+    "available": "Available",
+    "rowMenuTitle": "Batch #{{id}}",
+    "rowActions": "Batch actions",
+    "adjustRecount": "Recount",
+    "adjustDamaged": "Damaged",
+    "adjustLost": "Lost",
+    "adjustFound": "Found",
     "empty": "No batches match.",
     "backToList": "Back to Batches",
     "subtitle": "Stock that came in together at one price — one per product of each accepted restock.",
     "fromRestock": "Restock #{{id}}",
     "fromReturn": "Return",
+    "fromReturnOrder": "Return · order #{{id}}",
     "none": "No batches yet",
     "noneHint": "A batch is made when a restock is accepted — one for each product with good units.",
     "statBatchesNote": "in this list",
@@ -3530,16 +3696,7 @@
       "ago_one": "expired {{count}} day ago",
       "ago_other": "expired {{count}} days ago"
     },
-    "pending": {
-      "returnLink": {
-        "label": "The return a batch came from",
-        "reason": "A batch read carries the restock's number only, so a batch a return made does not know its return — it cannot open the return's page yet."
-      },
-      "teamFilter": {
-        "label": "Team filter",
-        "reason": "The batch list cannot be narrowed by team yet — the pick is kept, but every batch still shows."
-      }
-    }
+    "colRacks": "Racks"
   },
   "batchDetail": {
     "title": "Batch",
@@ -3573,7 +3730,15 @@
     "lost": "Lost",
     "used": "Used",
     "ready": "Ready",
-    "tabPlacements": "Put Away at Accept",
+    "arrivedAt": "Arrived at",
+    "readyNote": "Stock on the shelf, available for transactions",
+    "arrivedNote": "Stock received in this batch",
+    "brokenNote": "Stock that was damaged",
+    "lostNote": "Stock that never arrived or was lost",
+    "usedNote": "Stock already transacted",
+    "tabPlacements": "Placement",
+    "placementsLine": "The racks this batch was put on when it was accepted.",
+    "historyLine": "Every movement of this batch's stock, from its arrival to its leaving.",
     "tabInfo": "Batch Info",
     "tabHistory": "History",
     "navLabel": "Batch sections",
@@ -3593,7 +3758,8 @@
     "searchRack": "Search rack…",
     "noRackMatch": "No rack matches your search.",
     "lastOpname": "Last opname",
-    "neverCounted": "Never counted",
+    "lastOpnameShort": "Opname",
+    "neverCounted": "Never",
     "actions": "Batch actions",
     "noHistoryHint": "Every put-away, pick, move and count of this batch shows up here."
   },
@@ -3638,7 +3804,14 @@
       "move": "Moved",
       "return": "Returned",
       "unknown": "Unknown",
-      "sample": "Sample"
+      "sample": "Sample",
+      "all": "All activities",
+      "none": "No activity matches",
+      "cancel": "Cancelled",
+      "broken": "Broken",
+      "found": "Found",
+      "title": "Activity",
+      "search": "Search activities"
     },
     "incoming": "On its way",
     "lastOrder": "Last order",
@@ -3663,12 +3836,12 @@
     "title": "Statement",
     "selectTeam": "Select a team to view its statement.",
     "rangeUnbounded": "Pick a start and an end date — a statement needs both ends.",
-    "rangeTooLong": "That range covers {{days}} days. A statement covers at most {{max}}.",
+    "rangeTooLong": "That range covers {{span}} {{unit}}. {{grain}} reads at most {{max}} {{unit}}.",
     "expectedMargin": "Expected margin",
     "marginSource": "From orders placed in this period",
     "feesEarned": "Fees earned",
-    "feesSource": "Handling fees charged in this period",
-    "codNotice": "{{amount}} of COD is owed back to you but is NOT counted as income — it reimburses cash already paid to couriers.",
+    "feesSource": "Order fees charged in this period",
+    "codNotice": "{{amount}} in Courier COD is owed back to you but is NOT counted as income — it reimburses cash already paid to couriers.",
     "expenses": "Expenses",
     "expensesSource": "Recorded against this period",
     "ofWhichStockLoss": "of which {{amount}} stock written off",
@@ -3685,7 +3858,7 @@
       "shipping": "Shipping",
       "margin": "Margin",
       "fees": "Fees",
-      "cod": "COD",
+      "cod": "Courier COD",
       "stockLoss": "Stock loss",
       "otherExpenses": "Other expenses",
       "expenses": "Expenses",
@@ -3698,7 +3871,6 @@
         "year": "Year"
       }
     },
-    "grainCapped": "The series behind this screen covers at most {{max}} days, so a yearly view can only show this year — not last year beside it.",
     "unit": {
       "day": "day",
       "day_other": "days",
@@ -3811,10 +3983,13 @@
       "confirm": "Cancel Expense"
     },
     "paidFrom": "Paid from",
-    "paidFromHelp": "The team's operational account that paid for this expense.",
-    "noOperational": "This team has no operational account, so an expense cannot be recorded yet. An admin marks one on the accounts page.",
+    "paidFromHelp": "The team's account that paid for this expense.",
+    "noAccountYet": "This team has no account yet, so an expense cannot be recorded. An admin creates one on the accounts page.",
     "openAccounts": "Open Accounts",
-    "shopAdsHelp": "The shop these ads ran for.",
+    "shopAdsHelp": "The shop these ads ran for — leave it empty when they ran for no single shop.",
+    "shopOptional": "Shop (optional)",
+    "shopNonePlaceholder": "No shop — pick one if the ads ran for it",
+    "noShop": "No shop",
     "noAccount": "No account",
     "adjustPaidFrom": "Paid from {{account}} — the correction posts here.",
     "adjustNoAccount": "This expense names no account, so the correction moves no balance.",
@@ -3822,12 +3997,61 @@
       "title": "Still needed before saving:",
       "kind": "the kind",
       "amount": "an amount above 0",
-      "account": "the account that paid",
-      "shop": "the shop the ads ran for"
+      "account": "the account that paid"
     },
     "cancelAccount": "{{net}} goes back to {{account}}.",
     "cancelNoAccount": "This expense names no account, so no balance moves.",
-    "recordedBy": "Recorded by {{name}}"
+    "recordedBy": "Recorded by {{name}}",
+    "types": {
+      "choose": "Choose a type",
+      "type": {
+        "adsMarketplace": "Marketplace ads",
+        "contentEndorse": "Content · endorsement",
+        "basicSalary": "Basic salary",
+        "dailyWages": "Daily wages · overtime",
+        "bonus": "Bonus",
+        "contributions": "Contributions (BPJS)",
+        "rent": "Rent",
+        "electricity": "Electricity · water",
+        "internet": "Internet · data package",
+        "kitchen": "Kitchen · team meals",
+        "tools": "Tools",
+        "equipment": "Equipment",
+        "packingMaterial": "Packing material",
+        "transport": "Transport · fuel · parking",
+        "repairs": "Repairs · maintenance",
+        "bankFee": "Bank fee",
+        "discrepancy": "Discrepancy · unrecorded transaction",
+        "outsideDebtPaid": "Outside debt paid",
+        "outsideReceivableReceived": "Outside receivable received",
+        "prive": "Prive · owner takes capital",
+        "capitalDeposit": "Deposit · owner adds capital",
+        "otherOut": "Other money out",
+        "otherIn": "Other money in"
+      },
+      "noType": "No type",
+      "allOf": "All {{group}}",
+      "in": "In",
+      "capital": "Capital",
+      "moneyIn": "Money in",
+      "moneyOut": "Money out",
+      "inLine": "The amount stays positive — it adds to the account and lowers the month's total.",
+      "outLine": "The amount stays positive — it leaves the account.",
+      "priveLine": "Recorded as capital (prive) in the account's history — the same record as Withdraw Capital on the account page. One record, shown on both pages; never an expense in the profit.",
+      "depositLine": "Recorded as capital (deposit) in the account's history — the same record as Add Capital on the account page. One record, shown on both pages; never income in the profit.",
+      "receivedInto": "Received into",
+      "takenFrom": "Taken from",
+      "receivedIntoHelp": "The team's account the money came into.",
+      "capitalAccountHelp": "Any of the team's accounts — as Add / Withdraw Capital on the account page.",
+      "fromAccountPage": "Recorded on the account page",
+      "spending": "Spending",
+      "capitalNet": "Capital (prive − deposit)",
+      "capitalHint": "Not an expense in the profit",
+      "monthTotal": "Month total",
+      "monthTotalHint": "spending − money in + capital",
+      "viaExpenses": "from Expenses #{{id}} · {{name}}",
+      "capitalOnExpenses": "Also shown on Expenses — Withdraw as Prive, Add as Deposit. One record."
+    }
   },
   "periodGrain": {
     "label": "Group by",
@@ -3875,6 +4099,7 @@
     "title": "Shop Entries",
     "subtitle": "Money the marketplace moved for the shop itself, not for an order — withdrawals, shop-level fees, and statement lines no order matched.",
     "selectTeam": "Select a team to view its shop entries.",
+    "searchPlaceholder": "Search reference, order ref or description",
     "allShops": "All shops",
     "allKinds": "All kinds",
     "kindLabel": "Kind",
@@ -3887,13 +4112,17 @@
       "received": "Received",
       "receivedLine": "Payouts, fees and adjustments — withdrawals left out",
       "withdrawn": "Withdrawn",
-      "withdrawnLine": "Moved from the marketplace wallet to the bank"
+      "withdrawnLine": "Moved from the marketplace wallet to the bank",
+      "balance": "Balance",
+      "balanceLine": "Today, every shop — not narrowed by kind, period or search",
+      "balanceLineShop": "Today, this shop — not narrowed by kind, period or search"
     },
     "col": {
       "date": "Date",
       "shop": "Shop",
       "kind": "Kind",
       "amount": "Amount",
+      "balance": "Balance",
       "reference": "Reference",
       "statement": "From"
     },
@@ -3917,7 +4146,14 @@
     "reversed": "Entry #{{id}} reversed",
     "reverseFailed": "Could not reverse the entry",
     "reversedBadge": "Reversed",
-    "reversalOf": "Reverses #{{id}}"
+    "reversalOf": "Reverses #{{id}}",
+    "balanceAfter": "Balance {{amount}}",
+    "add": {
+      "previewIn": "This will add {{amount}} to the shop.",
+      "previewOut": "This will take {{amount}} from the shop.",
+      "posted": "Entry posted to {{shop}}",
+      "refused": "The entry was not posted"
+    }
   },
   "orderSettlement": {
     "tab": "Settlement",
@@ -4022,6 +4258,7 @@
     },
     "source": {
       "importer": "Import",
+      "extension": "Extension",
       "manual": "Manual",
       "order": "Order"
     },
@@ -4034,6 +4271,13 @@
       "totalBeli": "Total cost",
       "difference": "Difference = the adjustment",
       "deducted": "Deducted at payout"
+    },
+    "listTab": {
+      "all": "All",
+      "awaiting": "Awaiting payout",
+      "minus": "Negative adjustment",
+      "plus": "Positive adjustment",
+      "unrecorded": "No selling price"
     }
   },
   "terms": {
@@ -4125,15 +4369,54 @@
       "placeholder": "Select a courier",
       "unavailable": "Couriers unavailable",
       "empty": "No couriers found"
-    }
+    },
+    "trackingUrl": "Tracking link",
+    "trackingUrlHelp": "Optional. The courier's tracking page, with {resi} where the tracking number goes (e.g. https://…/track?awb={resi}). Its orders then open their resi there; without a link, the resi stays copy-only.",
+    "trackingUrlNotHttps": "The link must start with https://",
+    "trackingUrlNoResi": "The link must contain {resi}, where the tracking number goes",
+    "trackingUrlNotAUrl": "This is not a web address",
+    "biteshipCode": "Tracking code",
+    "biteshipCodeField": "Tracking code (Biteship)",
+    "biteshipCodeHelp": "Empty = this courier's orders are not tracked in the app",
+    "biteshipCodeInvalid": "Lower-case letters, digits and _ only",
+    "biteshipCodePlaceholder": "e.g. jne",
+    "rowMenuTitle": "Courier {{name}}"
+  },
+  "shipmentTracking": {
+    "status": {
+      "confirmed": "Confirmed",
+      "allocated": "Courier assigned",
+      "pickingUp": "Courier on the way to pick up",
+      "picked": "Picked up by the courier",
+      "inTransit": "In transit",
+      "droppingOff": "Out for delivery",
+      "returnInTransit": "Returning to the sender",
+      "onHold": "On hold",
+      "delivered": "Delivered",
+      "rejected": "Rejected",
+      "courierNotFound": "No courier available",
+      "returned": "Returned",
+      "cancelled": "Cancelled",
+      "disposed": "Disposed"
+    },
+    "read": "Read {{time}} from Biteship",
+    "stale": "Could not read the latest — showing the data from {{time}}",
+    "notTrackable": "This courier is not tracked in the app",
+    "notTrackableOpen": "open",
+    "notTrackableLink": "on the courier's site",
+    "notFound": "The courier has not read this resi yet — it usually shows a few hours after the parcel is handed over",
+    "failed": "Could not read the courier's data — try opening it again later",
+    "loading": "Reading the tracking trail"
   },
   "warehouseOrders": {
     "col": {
+      "id": "ID",
       "createdBy": "Created by",
       "shop": "Marketplace shop",
       "awb": "AWB",
       "created": "Date",
-      "mpDate": "Marketplace date"
+      "mpDate": "Marketplace date",
+      "items": "Items"
     },
     "tab": {
       "toConfirm": "To confirm",
@@ -4141,22 +4424,56 @@
     },
     "filter": {
       "team": "All teams",
-      "courier": "All couriers"
+      "courier": "All couriers",
+      "group": {
+        "marketplace": "Marketplace",
+        "courier": "Courier",
+        "tag": "Tag",
+        "reprint": "Reprint"
+      }
+    },
+    "pile": {
+      "title": "Find in the Pile",
+      "textLabel": "Tracking numbers to find",
+      "placeholder": "Paste or type tracking numbers, one per line",
+      "help": "One tracking number per line. Shift+Enter searches. Only a line with something in it is counted.",
+      "valid": "Valid {{count}}",
+      "invalid": "Not valid {{count}}",
+      "repeated_one": "{{count}} repeated line counted once",
+      "repeated_other": "{{count}} repeated lines counted once",
+      "search": "Search",
+      "total": "Total",
+      "found": "Found",
+      "notFound": "Not found yet",
+      "scanHint": "Scan the label of each parcel in the pile — one on the list is marked Found, no click needed.",
+      "answer": {
+        "found": "Found: {{code}}",
+        "again": "Already found: {{code}}",
+        "notListed": "Not on the list: {{code}}"
+      },
+      "edit": "Edit List"
     },
     "header": {
-      "scanHandover": "Scan Handover",
+      "scanHandover": "Scan to Hand Over",
       "scanLabel": "Scan Label"
     },
     "bulk": {
       "selected": "{{count}} selected",
-      "changeStep": "Change Step",
+      "changeStep": "Change Status",
       "print": "Print Labels",
-      "handover": "Hand Over",
       "clear": "Clear Selection",
-      "skipped": "{{count}} not picked yet — skipped",
-      "hint": "Tick orders for bulk actions",
-      "exportSelected": "Export {{count}}",
+      "title": "Select orders for bulk actions",
+      "hint": "Tick the orders to process together.",
+      "ofTotal_one": "of {{count}} order",
+      "ofTotal_other": "of {{count}} orders",
       "exportAll": "Export All"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} at [[from]] will be changed to [[to]].",
+      "many_one": "{{count}} order at [[from]] will be changed to [[to]].",
+      "many_other": "{{count}} orders at [[from]] will be changed to [[to]].",
+      "skipped_one": "{{count}} other ticked order is left out — it is not at [[from]].",
+      "skipped_other": "{{count}} other ticked orders are left out — they are not at [[from]]."
     },
     "row": {
       "actions": "Order actions",
@@ -4164,10 +4481,14 @@
       "backTo": "Back to {{step}}",
       "findParcel": "Find Parcel",
       "printLabel": "Print Label",
-      "open": "Open Pick List",
+      "open": "Pick Order",
       "noReceipt": "No Receipt File",
       "select": "Select order {{id}}",
-      "selectAll": "Select every order on this page"
+      "selectAll": "Select every order on this page",
+      "detail": "Order Detail",
+      "pickShort": "Pick",
+      "handoverShort": "Hand Over",
+      "menuTitle": "Order #{{id}}"
     },
     "back": {
       "title": "Back to To Confirm",
@@ -4177,24 +4498,26 @@
       "confirm": "Return Order"
     },
     "scan": {
-      "placeholder": "Scan, or type and press Enter"
+      "placeholder": "Scan, or type and press Enter",
+      "manual": "Manual input",
+      "manualPlaceholder": "Type the label's number and press Enter"
     },
     "handover": {
-      "title": "Hand Over to Courier",
-      "mass": "Mass pickup",
-      "massOn": "Scans collect into the list; hand them over together.",
-      "massOff": "Each good scan is handed over at once.",
+      "title": "Scan to Hand Over",
+      "scanHint": "Scan a label — its parcel is found by itself, nothing to click first.",
       "ready": "Ready",
-      "wrongStep": "Not picked — {{step}}",
+      "wrongStep": "Not packed yet — {{step}}",
       "notFound": "Not found",
       "handedOver": "Handed over",
       "failed": "Failed",
       "submit": "Hand Over {{count}}",
-      "empty": "Scan a parcel's label to begin.",
       "done_one": "{{count}} parcel handed over",
       "done_other": "{{count}} parcels handed over",
       "several": "Several orders — none handed over",
-      "severalHint": "{{orders}} carry this label. Ask the selling team or the warehouse admin which one ships."
+      "severalHint": "{{orders}} carry this label. Ask the selling team or the warehouse admin which one ships.",
+      "perCourier": "Per courier",
+      "parcels_one": "{{count}} parcel",
+      "parcels_other": "{{count}} parcels"
     },
     "find": {
       "title": "Find This Parcel",
@@ -4218,7 +4541,37 @@
       "units_one": "{{count}} unit",
       "units_other": "{{count}} units"
     },
-    "emptyReturns": "No returns to this warehouse."
+    "emptyReturns": "No returns to this warehouse.",
+    "pickStation": {
+      "door": "Scan to Pack",
+      "title": "Scan to Pack",
+      "labelHelp": "Only this warehouse's Packing orders go into the list. Any other order is shown with its status.",
+      "scanHint": "Scan a label — its order goes into the list. Then Pick Orders opens the pick list with all of them.",
+      "list_one": "Scanned orders ({{count}})",
+      "list_other": "Scanned orders ({{count}})",
+      "remove": "Remove from the list",
+      "pick_one": "Pick Orders {{count}}",
+      "pick_other": "Pick Orders {{count}}",
+      "force": "Force Packed",
+      "forceTitle": "Force Packed without a scan?",
+      "forceBody": "{{ref}} becomes Packed without its items scanned. The order's history records forced, no scan by {{who}}.",
+      "forceConfirm": "Yes, Force Packed",
+      "notConfirmed": "Not taken into the list: only an order in Packing is picked.",
+      "refused": "Not moved: {{reason}}",
+      "moveFailed": "The order could not be moved.",
+      "statusPopup": {
+        "title": "Change status",
+        "open": "Change the status of {{ref}}",
+        "now": "Now",
+        "moveTo": "Move to {{step}}",
+        "scan": "Pack with scan",
+        "scanHint": "Opens Scan to Pack with this order in its list",
+        "forceHint": "Packed without scanning its items",
+        "forcedToast": "{{ref}} packed — forced, no scan."
+      },
+      "forceBodyMany_one": "{{count}} order becomes Packed without its items scanned. Its history records forced, no scan by {{who}}.",
+      "forceBodyMany_other": "{{count}} orders become Packed without their items scanned. Each order's history records forced, no scan by {{who}}."
+    }
   },
   "settlementImports": {
     "title": "Settlement Imports",
@@ -4226,6 +4579,9 @@
     "importFile": "Import File",
     "empty": "No statement has been imported yet.",
     "interruptedHint": "The server stopped mid-file. Upload the same file again to finish it — rows already posted are kept.",
+    "kind": {
+      "extension": "Extension sync"
+    },
     "filter": {
       "allShops": "All shops",
       "clearShop": "Clear shop filter",
@@ -4294,11 +4650,17 @@
         "skipped_one": "Skipped ({{count}})",
         "skipped_other": "Skipped ({{count}})",
         "toShop_one": "Posted to the shop ({{count}})",
-        "toShop_other": "Posted to the shop ({{count}})"
+        "toShop_other": "Posted to the shop ({{count}})",
+        "posted_one": "Posted ({{count}})",
+        "posted_other": "Posted ({{count}})",
+        "existing_one": "Already there ({{count}})",
+        "existing_other": "Already there ({{count}})"
       },
       "heldNote": "These rows could not post. Once the reason is fixed, upload the same file again — only these rows go in.",
       "skippedNote": "These rows are not recorded, by design — they repeat money another row already carries, or a withdrawal that did not go through.",
       "toShopNote": "These rows went to the shop: their order was not found, or their ref is on several live orders (each named). An order entered later does not receive them.",
+      "postedNote": "Every row that posted — each to the order its ref names, or to the shop: a row that names no order, like a withdrawal, or whose order was not found (those are also under Posted to the shop).",
+      "existingNote": "These rows were already in the ledger — the same rows, imported before — so nothing was posted again.",
       "noLines": "No rows here."
     },
     "line": {
@@ -4318,7 +4680,15 @@
       "refused": "Refused by settlement",
       "repeatsOrderDetails": "Repeats the order rows",
       "failedWithdrawal": "A withdrawal that did not succeed",
-      "severalOrders": "On several live orders — none was credited"
+      "severalOrders": "On several live orders — none was credited",
+      "beforeFileLine": "At or before the shop's file import — only a file brings it in",
+      "otherShop": "Its order is another shop's — refused, nothing posted",
+      "syncedByExtension": "From the shop's first synced transaction on — the extension brings it"
+    },
+    "result": {
+      "postedToOrder": "Posted to its order",
+      "postedToShop": "Posted to the shop — the row names no order",
+      "existing": "Already in the ledger — imported before"
     },
     "type": {
       "unspecified": "—",
@@ -4396,7 +4766,6 @@
     "searchPlaceholder": "Search a name, holder or number",
     "allTypes": "All",
     "archived": "Archived",
-    "operational": "Operational",
     "neverChecked": "Never checked",
     "accountNotSet": "No account set yet",
     "noStatement": "No statement to check",
@@ -4438,7 +4807,9 @@
       "bni": "BNI",
       "jago": "Jago",
       "shopeepay": "ShopeePay",
-      "unknown": "Other"
+      "unknown": "Other",
+      "otherBank": "Other bank",
+      "otherWallet": "Other wallet"
     },
     "type": {
       "wallet": "Digital wallet",
@@ -4456,12 +4827,12 @@
       "openingBalance": "Opening balance",
       "transfer": "Transfer",
       "teamPayment": "Team payment",
-      "capital": "Capital"
+      "capital": "Capital",
+      "moneyIn": "Money in"
     },
     "select": {
       "placeholder": "Choose an account",
       "empty": "No account to choose",
-      "noOperational": "No operational account — ask an admin to mark one",
       "unavailable": "Accounts unavailable"
     },
     "form": {
@@ -4482,6 +4853,8 @@
       "openingOn": "True on",
       "fixedHelp": "fixed: another number is another account",
       "namePlaceholder": "e.g. BCA Operasional",
+      "namePlaceholderOtherBank": "e.g. Mandiri Operasional",
+      "namePlaceholderOtherWallet": "e.g. GoPay Operasional",
       "numberPlaceholder": "e.g. 1234567890",
       "holderPlaceholder": "e.g. PT Melati Sejahtera",
       "descriptionPlaceholder": "e.g. Takes the shops' withdrawals and pays restocks"
@@ -4527,7 +4900,9 @@
       "fillHelp": "This account becomes it — its rows stay, each withdrawal on its own day.",
       "into": "Move the money into",
       "moveHelp": "{{amount}} moves into it, {{shops}} withdraws there from now on, and this account is archived.",
-      "namePlaceholder": "e.g. BCA TikTok"
+      "namePlaceholder": "e.g. BCA TikTok",
+      "namePlaceholderOtherBank": "e.g. Mandiri TikTok",
+      "namePlaceholderOtherWallet": "e.g. GoPay TikTok"
     },
     "actions": {
       "label": "Account actions",
@@ -4536,8 +4911,6 @@
       "reconcile": "Match Balance",
       "capital": "Add / Withdraw Capital",
       "edit": "Edit",
-      "markOperational": "Mark Operational",
-      "unmarkOperational": "Unmark Operational",
       "identify": "Set Account",
       "archive": "Archive",
       "archiveOnlyAtZero": "only at zero",
@@ -4559,8 +4932,6 @@
       "movedIn": "Moved into {{name}}",
       "restored": "{{name}} restored",
       "archived": "{{name}} archived",
-      "markedOperational": "{{name}} pays for operations now",
-      "unmarkedOperational": "{{name}} no longer pays for operations",
       "shopSet": "{{shop}} withdraws into {{name}} now"
     },
     "shops": {
@@ -4590,15 +4961,19 @@
       "by": "By",
       "recorded": "Recorded",
       "recordedOn": "recorded {{date}}",
-      "byHand": "by hand · {{name}}",
-      "automatic": "automatic — from where it happened",
+      "manual": "By hand",
+      "automatic": "Automatic",
+      "fromWhereItHappened": "from where it happened",
+      "source": {
+        "extension": "Chrome extension",
+        "importer": "File import"
+      },
       "allTypes": "All types",
       "searchType": "Search a type",
       "noType": "No type matches.",
       "emptyHint": "Movements appear here as money comes into or goes out of this account."
     },
     "allShops": "All shops",
-    "operationalOnly": "Operational only",
     "sort": {
       "label": "Sort",
       "default": "Default — active first, then name",
@@ -4612,8 +4987,7 @@
       }
     },
     "links": {
-      "showAll": "Show everything this account is linked to",
-      "operationalHelp": "Marked operational — a restock or an expense may be paid from it."
+      "showAll": "Show everything this account is linked to"
     },
     "archivedView": {
       "open": "Archive",
@@ -4621,13 +4995,13 @@
       "subtitle": "Accounts closed at zero. Restore one to use it again.",
       "back": "Active Accounts"
     },
-    "operationalDialog": {
-      "markTitle": "Mark {{name}} as Operational",
-      "markMessage": "{{name}} can then be picked to pay restocks and expenses.",
-      "unmarkTitle": "Unmark {{name}} as Operational",
-      "unmarkMessage": "{{name}} will no longer be offered to pay restocks and expenses."
-    },
-    "emptyHint": "Add this team's bank, e-wallet and cash accounts."
+    "emptyHint": "Add this team's bank, e-wallet and cash accounts.",
+    "rootTeam": {
+      "ownTeam": "Root team",
+      "teamLabel": "Team",
+      "pickPlaceholder": "Pick a team",
+      "pickPrompt": "Pick Root team, a selling team or a warehouse to see and manage its money."
+    }
   },
   "pending": {
     "title_one": "{{count}} part of this screen is not implemented yet",
@@ -4685,7 +5059,9 @@
       "noMatch": "No bundle matches that",
       "searching": "Searching…",
       "slotLocked": "Locked by its owner — fill this slot with something else.",
-      "slotArchived": "Archived — fill this slot with something else."
+      "slotArchived": "Archived — fill this slot with something else.",
+      "blockedBySlots_one": "{{count}} bundle slot does not hold exactly its quantity × the bundles ordered — fill it to create the order.",
+      "blockedBySlots_other": "{{count}} bundle slots do not hold exactly their quantity × the bundles ordered — fill them to create the order."
     },
     "returnMap": {
       "title": "Return Mapping",
@@ -4815,7 +5191,10 @@
     },
     "draftHints": {
       "title": "Products to Send",
-      "quantity": "{{n}} × ",
+      "product": "Product",
+      "qty": "Qty",
+      "price": "Price",
+      "unread": "not read",
       "from": "From {{source}} — pick our products below",
       "fromManual": "From a draft saved on this form — pick our products below"
     },
@@ -4863,7 +5242,19 @@
       "title": "{{name}} is closed",
       "body": "A closed shop takes no new orders, so this draft cannot be placed. Delete the draft, or ask the team's owner or admin to reopen the shop."
     },
-    "courierRequired": "Pick the courier — an order cannot be created without one."
+    "courierRequired": "Pick the courier — an order cannot be created without one.",
+    "missing": {
+      "warehouse": "warehouse",
+      "ref": "order ID",
+      "courier": "courier",
+      "shop": "shop",
+      "sellPrice": "sell price",
+      "orderDate": "order date",
+      "products": "products",
+      "bundles": "bundles",
+      "quantity": "a quantity on every product",
+      "customerName": "customer name"
+    }
   },
   "quantityInput": {
     "increase": "Increase",
@@ -4919,6 +5310,11 @@
     "emptyFiltered": "No {{status}} transfers.",
     "emptyOutgoing": "Nothing is leaving this warehouse.",
     "emptyIncoming": "Nothing is coming to this warehouse.",
+    "none": "No transfers match.",
+    "emptyHint": "Open a transfer to move stock from one warehouse to another.",
+    "emptyOutgoingHint": "A transfer leaving this warehouse shows here once its selling team opens it — process it, then ship it.",
+    "emptyIncomingHint": "A transfer coming here shows from the moment it is opened, so the space for it can be planned.",
+    "shippingCost": "Shipping {{amount}}",
     "direction": {
       "label": "Direction",
       "outgoing": "Outgoing",
@@ -4968,13 +5364,14 @@
       "by": "by {{name}}"
     },
     "actions": {
+      "rowMenuTitle": "Transfer #{{id}}",
       "menu": "Transfer actions",
       "editCost": "Edit Cost",
       "cancel": "Cancel Transfer",
       "markLost": "Mark Lost",
       "process": "Process",
       "ship": "Ship",
-      "arrive": "Sign for Box",
+      "arrive": "Set Arrived",
       "accept": "Accept"
     },
     "cost": {
@@ -4997,7 +5394,7 @@
     },
     "lost": {
       "title": "Mark Transfer #{{id}} Lost",
-      "message": "The box never came. The loss is your team's. If it turns up, the receiving warehouse can still sign for it.",
+      "message": "The box never came. The loss is your team's. If it turns up, the receiving warehouse can still set it arrived.",
       "reason": "Reason",
       "confirm": "Mark Lost",
       "keep": "Keep Waiting"
@@ -5018,9 +5415,9 @@
       "dismiss": "Not Yet"
     },
     "arrive": {
-      "title": "Sign for Transfer #{{id}}",
+      "title": "Set Arrived — Transfer #{{id}}",
       "message": "The box is here. You can count it in now or later.",
-      "messageLost": "This box was marked lost. Signing for it records that it turned up after all.",
+      "messageLost": "This box was marked lost. Setting it arrived records that it turned up after all.",
       "dismiss": "Not Yet"
     },
     "timeline": {
@@ -5029,7 +5426,7 @@
       "changed": "Status changed",
       "process": "Confirmed by the sending warehouse",
       "shipped": "Handed to the courier",
-      "arrived": "Signed for at the receiving warehouse",
+      "arrived": "Set arrived at the receiving warehouse",
       "accepted": "Counted in",
       "cancelled": "Cancelled",
       "lost": "Marked lost",
@@ -5052,8 +5449,8 @@
       "processFailed": "Could not confirm the transfer",
       "shipped": "Transfer shipped",
       "shipFailed": "Could not ship the transfer",
-      "arrived": "Box signed for",
-      "arriveFailed": "Could not sign for the box",
+      "arrived": "Box set arrived",
+      "arriveFailed": "Could not set the box arrived",
       "accepted": "Transfer accepted",
       "acceptFailed": "Could not accept the transfer"
     },
@@ -5118,6 +5515,7 @@
     "accept": {
       "back": "Back to Transfer",
       "title": "Accept Transfer #{{id}}",
+      "heading": "Accept Transfer",
       "notAcceptable": "This transfer is not waiting to be counted at this warehouse.",
       "sent": "{{count}} sent",
       "lineOk": "Counted",
@@ -5327,6 +5725,7 @@
     },
     "finalize": {
       "title": "Finalize Count #{{id}}",
+      "heading": "Finalize Count",
       "subtitle": "What finalizing posts, per product, in each team's problem, found and move transactions. Finalizing agrees the debt: the warehouse pays the teams for what is broken or lost.",
       "block": {
         "notActive": "This count is not active.",
@@ -5415,6 +5814,15 @@
       "change_type": "change types"
     },
     "addMetric": "Add Metric",
+    "resetView": "Reset to default",
+    "export": {
+      "action": "Export",
+      "reading_one": "Reading the report — {{count}} row so far",
+      "reading_other": "Reading the report — {{count}} rows so far",
+      "writing_one": "Writing the file — {{count}} row",
+      "writing_other": "Writing the file — {{count}} rows",
+      "cancel": "Cancel"
+    },
     "removeMetric": "Remove {{metric}}",
     "removeFilter": "Remove the {{filter}} filter",
     "searchMetric": "Search metrics",
@@ -5433,6 +5841,7 @@
       "ordersReturnCreated": "Returns created",
       "ordersReturnArrived": "Returns arrived",
       "ordersLostCreated": "Orders lost",
+      "ordersMoves": "Order status moves",
       "settlement": "Settlement",
       "settlementTypes": "Settlement by type",
       "ads": "Ads expense",
@@ -5440,7 +5849,11 @@
       "warehouseFee": "Warehouse fee",
       "financialAccounts": "Account changes",
       "financialAccountTypes": "Change types",
-      "inventoryLost": "Lost stock"
+      "inventoryLost": "Lost stock",
+      "inventoryRestock": "Restock",
+      "inventoryTransfer": "Transfer",
+      "inventoryReturn": "Returned stock",
+      "inventoryReady": "Ready stock"
     },
     "field": {
       "created_count": "Orders created",
@@ -5485,6 +5898,16 @@
       "ordersCancelled": {
         "mp_total": "Cancelled MP total"
       },
+      "ordersMoves": {
+        "confirmed_count": "Packing",
+        "back_to_pending_count": "Back to pending",
+        "packed_count": "Packed",
+        "handed_over_count": "Handed over",
+        "shipped_count": "Shipped",
+        "problem_count": "Problem",
+        "completed_count": "Completed",
+        "disputes_resolved_count": "Disputes resolved"
+      },
       "financialAccounts": {
         "opening_balance": "Opening balance",
         "expense": "Expense",
@@ -5496,6 +5919,7 @@
         "transfer": "Transfer",
         "team_payment": "Team payment",
         "capital": "Capital",
+        "money_in": "Money in",
         "change": "Net change",
         "closing_balance": "Closing balance"
       },
@@ -5514,7 +5938,83 @@
         "payroll": "Payroll",
         "operational": "Operational",
         "other": "Other",
-        "total": "Total expenses"
+        "total": "Total expenses",
+        "money_in": "Money in",
+        "capital_out": "Prive",
+        "capital_in": "Capital deposit"
+      },
+      "inventoryRestock": {
+        "ordered_count": "Units ordered",
+        "ordered_value": "Value ordered",
+        "lost_count": "Units lost on the way",
+        "lost_value": "Value lost on the way",
+        "accepted_count": "Units accepted",
+        "accepted_value": "Value accepted",
+        "broken_count": "Broken at the door",
+        "missing_count": "Missing at the door",
+        "cod_amount": "Courier COD"
+      },
+      "inventoryTransfer": {
+        "sent_count": "Units sent",
+        "sent_value": "Value sent",
+        "received_count": "Units received",
+        "received_value": "Value received",
+        "in_transit_count": "Units in transit",
+        "in_transit_value": "Value in transit"
+      },
+      "inventoryReturn": {
+        "back_count": "Units back on the shelf",
+        "back_value": "Value back",
+        "broken_count": "Broken, thrown away",
+        "missing_count": "Missing"
+      },
+      "inventoryReady": {
+        "on_hand_count": "Units on hand",
+        "on_hand_value": "Stock value"
+      }
+    },
+    "fieldShort": {
+      "ordersCreated": {
+        "created_count": "Count",
+        "created_total": "Total",
+        "mp_total": "MP total"
+      },
+      "ordersCancelled": {
+        "cancel_count": "Count",
+        "cancel_total": "Total",
+        "mp_total": "MP total"
+      },
+      "ordersReturnCreated": {
+        "return_created_count": "Count",
+        "return_created_total": "Total",
+        "return_created_mp_total": "MP total"
+      },
+      "ordersReturnArrived": {
+        "return_arrived_count": "Count",
+        "return_arrived_total": "Total",
+        "return_arrived_mp_total": "MP total"
+      },
+      "ordersLostCreated": {
+        "lost_created_count": "Count",
+        "lost_created_total": "Total",
+        "lost_created_mp_total": "MP total"
+      },
+      "inventoryLost": {
+        "lost_count": "Units",
+        "lost_amount": "Amount"
+      },
+      "ads": {
+        "amount": "Amount"
+      },
+      "warehouseFee": {
+        "transaction_count": "Transactions",
+        "amount": "Amount"
+      },
+      "expenses": {
+        "total": "Total"
+      },
+      "financialAccounts": {
+        "change": "Net"
       }
     },
     "cannotGroup": "Cannot be grouped by {{group}}",
@@ -5554,6 +6054,7 @@
       "count": "Counts",
       "money": "Amounts (Rp)",
       "position": "Positions (Rp)",
+      "unitsPosition": "Positions (units)",
       "ratio": "Rates (%)"
     },
     "view": {
@@ -5619,7 +6120,7 @@
       "factReadOnly": "It can only read — it cannot add, change or delete anything.",
       "factBuyer": "Orders reach {{client}} whole — the buyer's name, phone and address included.",
       "factDays": "The connection lasts 90 days; after that you connect it again.",
-      "factRevoke": "You can revoke it at any time from your Profile.",
+      "factRevoke": "You can revoke it at any time from the Agen AI (MCP) app, under Apps.",
       "team": "Team",
       "teamPlaceholder": "Select the team it reads",
       "noTeamFound": "No teams found",
@@ -5630,7 +6131,7 @@
       "notAllowedHint": "Ask the owner of {{team}} to turn it on in the team's Settings.",
       "name": "Connection name",
       "namePlaceholder": "e.g. ChatGPT, Heri's laptop",
-      "nameHelper": "You will see this name in your Profile.",
+      "nameHelper": "You will see this name under My Agents, on the Agen AI (MCP) app's page.",
       "failed": "Could not connect",
       "deny": "Deny",
       "allow": "Allow",
@@ -5641,10 +6142,7 @@
     },
     "profile": {
       "hint": "Agents you connected read your data with their own credential — read-only, for 90 days. Revoking one signs you out of nothing else.",
-      "emptyTitle": "No agent connected",
-      "emptyHint": "Connect ChatGPT or Claude with the URL below.",
-      "howTitle": "Connect an Agent",
-      "howHint": "In ChatGPT or Claude, add a custom connector with this URL:"
+      "emptyTitle": "No agent connected"
     },
     "team": {
       "hint": "An agent sends what it reads — the buyers' names, phones and addresses included — to its provider. The owner and admins may connect one; CS and staff only when this is on.",
@@ -5699,7 +6197,8 @@
       "withdrawn": "Withdrawn by {{name}} · {{when}}",
       "settledBy": "Closed by {{name}}'s finalize · {{when}}",
       "settledByCount": "Settled by count #{{id}}",
-      "settledLine": "The count counted these units on the rack and posted them itself — nothing more posts."
+      "settledLine": "The count counted these units on the rack and posted them itself — nothing more posts.",
+      "fromOrder": "From lost order #{{id}}"
     },
     "lines": {
       "type": "Posts",
@@ -5709,7 +6208,9 @@
       "amount": "Amount",
       "newBatch": "New batch",
       "newBatchId": "New batch #{{id}}",
-      "claims": "loss #{{id}} of {{date}}"
+      "claims": "loss #{{id}} of {{date}}",
+      "orderBatch": "New batch, at the order's cost",
+      "orderBatchId": "New batch #{{id}}, at the order's cost"
     },
     "table": {
       "no": "No.",
@@ -5721,7 +6222,8 @@
       "value": "Value",
       "actions": "Actions",
       "units_one": "{{count}} unit",
-      "units_other": "{{count}} units"
+      "units_other": "{{count}} units",
+      "order": "Order #{{id}}"
     },
     "detail": {
       "title": "Found #{{id}} Details"
@@ -5729,7 +6231,8 @@
     "post": {
       "unspecified": "—",
       "claim": "Claimed back",
-      "mint": "New stock"
+      "mint": "New stock",
+      "orderMint": "Back from the order"
     },
     "block": {
       "ownReport": "You reported it — another Owner or Admin approves it.",
@@ -5751,7 +6254,9 @@
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw Found Stock #{{id}}",
     "withdrawMessage": "You reported it. Nothing is posted; say why you take it back.",
-    "withdrawnToast": "Found stock #{{id}} withdrawn"
+    "withdrawnToast": "Found stock #{{id}} withdrawn",
+    "rowMenuTitle": "Found #{{id}}",
+    "rowActions": "Found stock actions"
   },
   "serverError": {
     "canceled": "The request was cancelled.",
@@ -5763,11 +6268,1041 @@
     "dataLoss": "Something went wrong on the server. Try again.",
     "permissionDenied": "You are not allowed to do this.",
     "unauthenticated": "Your sign-in has ended. Sign in again.",
-    "refused": "The server refused this request."
+    "refused": "The server refused this request.",
+    "traceCode": "Code: {{code}}"
   },
   "override": {
     "byRootTeam": "by Root team",
     "byRootTeamHint": "Root or the System Administrator did this inside this team — they are not one of its members."
+  },
+  "correctPrice": {
+    "action": "Correct Price",
+    "actionsColumn": "Actions",
+    "title": "Correct Price",
+    "batchLine": "Batch #{{id}} · {{warehouse}}",
+    "current": "Current unit price",
+    "newPrice": "New unit price",
+    "newPriceHelper": "For a typo or a markdown. A cost that arrived after the accept is an expense, not a price correction.",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. the invoice says Rp 44.500 — typed Rp 45.700 at the accept",
+    "reasonHelper": "Shown in the batch's history — the warehouse holding it reads it too.",
+    "save": "Save Price",
+    "saved": "Batch #{{id}}: {{from}} → {{to}}",
+    "effect": {
+      "title": "What changes",
+      "units": "Units left",
+      "unitsValue": "{{n}} pcs · unchanged",
+      "value": "Their stock value",
+      "delta": "Difference",
+      "sold": "Units already used, sold or lost keep the price they left at. No unit moves and no rack changes."
+    },
+    "confirm": {
+      "title": "Correct the price of batch #{{id}}?",
+      "message": "{{from}} → {{to}} for the {{units}} pcs left — their stock value changes by {{delta}}. It cannot be undone: a wrong price is put right by another correction.",
+      "action": "Correct Price",
+      "dismiss": "Back"
+    },
+    "error": {
+      "samePrice": "That is the current price — nothing to correct.",
+      "notPositive": "The price must be above Rp 0.",
+      "reasonRequired": "Say why — it is shown in the batch's history.",
+      "noUnits": "This batch has no units left. A price correction reprices only the units left, so there is nothing to correct."
+    },
+    "history": {
+      "kind": "Price corrected"
+    },
+    "info": {
+      "correctedFrom": "corrected from {{from}}"
+    }
+  },
+  "receivedCount": {
+    "action": "Correct Received Count",
+    "title": "Correct Received Count",
+    "subtitleRestock": "Restock {{ref}}",
+    "subtitleTransfer": "Transfer #{{id}}",
+    "intro": "Type how many the box really held, line by line. Units that were never there leave the batch as Missing (correction); units that were missed go into the same batch.",
+    "ordered": "Ordered {{count}}",
+    "sent": "Sent {{count}}",
+    "accepted": "Received {{count}}",
+    "broken": "broken {{count}}",
+    "real": "Real count",
+    "realOf": "Real count of {{name}}",
+    "batchHolds": "Batch #{{id}} · {{count}} still in this warehouse",
+    "noBatch": "No batch here yet — units in start one at the line's price",
+    "effect": {
+      "out": "{{count}} Missing (correction) — out of batch #{{id}}",
+      "in": "{{count}} into batch #{{id}}",
+      "inNew": "{{count}} into a new batch"
+    },
+    "fromRack": "Take off rack",
+    "toRack": "Put on rack",
+    "rackOption": "{{code}} · holds {{count}}",
+    "rackPlaceholder": "Pick a rack",
+    "error": {
+      "belowBroken": "Not below the broken units ({{count}})",
+      "overOrdered": "More than ordered ({{count}}) — a correction adds no units over the line",
+      "overSent": "More than sent ({{count}})",
+      "overBatch": "Batch #{{id}} still holds {{count}} here — only the units still there can be taken out",
+      "overRack": "{{code}} holds only {{count}}",
+      "noRack": "Pick the rack",
+      "reasonRequired": "A reason is required",
+      "unchanged": "No count has changed yet."
+    },
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. Recounted the rack — the box held 18, 20 was typed",
+    "reasonHelper": "The selling team reads it in the history, with who corrected it.",
+    "sold": "Units already gone (sold, moved, lost) keep the price they left at; the batch's price never changes.",
+    "save": "Save Correction",
+    "saved": "Received count corrected",
+    "failed": "The correction was not saved",
+    "confirm": {
+      "title": "Correct the received count?",
+      "message": "{{lines}}. It applies at once and is never undone — a wrong correction is put right by another one.",
+      "line": "{{name}} {{from}} → {{to}}",
+      "dismiss": "Back"
+    },
+    "was": "corrected from {{count}}",
+    "mark": {
+      "only": "{{count}} (correction)",
+      "plus": "{{door}} + {{count}} (correction)",
+      "minus": "{{door}} − {{count}} (correction)"
+    },
+    "badge": "Missing (correction) {{count}}",
+    "missingCorrection": "Missing (correction)",
+    "borne": "worth {{amount}} · borne by the selling team",
+    "lifted": "{{amount}} less borne by the selling team",
+    "history": {
+      "title": "Received count corrected · {{from}} → {{to}}",
+      "out": "{{count}} Missing (correction)",
+      "in": "{{count}} into the batch",
+      "kind": "Received count corrected"
+    }
+  },
+  "bulkPick": {
+    "title": "Pick List",
+    "bar": "Pick Orders",
+    "summary_one": "{{count}} order · {{units}} units",
+    "summary_other": "{{count}} orders · {{units}} units",
+    "view": {
+      "product": "By Product",
+      "order": "By Order"
+    },
+    "staysNote": "A list for walking the racks — the orders stay Confirmed. Each parcel is still scanned on its order's page before it is Packed.",
+    "col": {
+      "total": "Total Qty",
+      "racks": "Racks · qty",
+      "orders": "Orders"
+    },
+    "forOrders_one": "for {{count}} order",
+    "forOrders_other": "for {{count}} orders",
+    "units_one": "{{count}} unit",
+    "units_other": "{{count}} units",
+    "open": "Open",
+    "openLabel": "Open order {{ref}} to scan it",
+    "empty": {
+      "title": "No orders chosen",
+      "hint": "Tick Packing orders on the list, then Pick List."
+    },
+    "skipped": "{{count}} not in Packing — skipped",
+    "noneConfirmed": "None of the ticked orders is in Packing"
+  },
+  "printReceipts": {
+    "title": "Print Labels",
+    "back": "Back to the order list",
+    "print": "Print",
+    "warehouseOnly": "Only a warehouse prints the labels of the orders it ships.",
+    "none": "No order on this print",
+    "noneHint": "Tick orders on the warehouse's order list, then press Print Labels.",
+    "settings": {
+      "title": "Print Settings",
+      "statusChange": "Confirm after printing",
+      "statusChangeOn": "Orders still To confirm when they print move to Packing at the same time.",
+      "statusChangeOff": "The labels print and every order keeps its step.",
+      "monitorHint": "A monitoring team prints only — no order moves.",
+      "unboxing": "Unboxing warning",
+      "unboxingOn": "The warning box prints at the foot of every label page.",
+      "unboxingOff": "The labels print as they are.",
+      "reset": "Default",
+      "paper": "Paper",
+      "width": "Width",
+      "height": "Height",
+      "added": "On the Label",
+      "sku": "Print SKU",
+      "skuOn": "Each line's SKU, name and quantity print under the label.",
+      "skuOff": "The label prints without the order's lines.",
+      "invert": "Invert colours",
+      "invertOn": "A white box with black words.",
+      "invertOff": "A black box with white words.",
+      "after": "After Printing",
+      "remembered": "The paper and what is added to the label are remembered on this device."
+    },
+    "list": {
+      "loading": "Reading the order…",
+      "notFound": "Not an order of this warehouse."
+    },
+    "label": {
+      "attached": "Label",
+      "missing": "No label",
+      "attachedPages_one": "Label · {{count}} page",
+      "attachedPages_other": "Label · {{count}} pages",
+      "reason": {}
+    },
+    "move": {
+      "title": "Confirm Orders",
+      "message_one": "{{count}} order at [[from]] will be changed to [[to]] together with the print.",
+      "message_other": "{{count}} orders at [[from]] will be changed to [[to]] together with the print.",
+      "onlyThis": "Only orders at [[from]] are changed; every other order keeps its status.",
+      "printOnly": "Print Only",
+      "confirm": "Change Status",
+      "awb": "AWB",
+      "courier": "Courier"
+    },
+    "preview": {
+      "title": "Preview",
+      "paper": "paper {{width}} × {{height}} mm",
+      "preparing": "preparing {{done}} of {{total}} labels…",
+      "page": "Page {{n}} of {{total}}",
+      "invalid": {
+        "notHere": "Not an order of this warehouse.",
+        "noLabel": "No label — ask the seller to attach it.",
+        "awb": "This AWB is not valid — letters, digits, - and | only.",
+        "notFile": "This file is not a PDF or a picture."
+      },
+      "orderId": "Order ID",
+      "subtitle": "How the AWBs will look when printed"
+    },
+    "zoom": {
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit to the preview"
+    },
+    "nav": {
+      "title": "AWB",
+      "noAwb": "No AWB",
+      "checkOne": "Print the label of order #{{id}}",
+      "selectAll": "Select all",
+      "group": "{{name}} ({{count}})",
+      "toPrint_one": "{{count}} to print",
+      "toPrint_other": "{{count}} to print"
+    },
+    "sku": {
+      "more_one": "+{{count}} more line",
+      "more_other": "+{{count}} more lines"
+    },
+    "printShortcut": "Print (Ctrl+P)",
+    "pending": {
+      "labelRead": {
+        "label": "Each label is read on its own",
+        "reason": "There is no read of many orders' label files at once, so every order's file is fetched by itself, three at a time. What you see is true; it only arrives slower."
+      }
+    },
+    "printed": {
+      "kept": "Printed marks are kept {{hours}} hours on this device."
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "orders in this session",
+      "printed": "Printed",
+      "printedNote": "printed within the last {{hours}} hours",
+      "notPrinted": "Not printed",
+      "notPrintedNote": "valid AWB, not printed yet",
+      "reprint": "Reprint",
+      "reprintNote": "label changed after it was printed",
+      "invalid": "Invalid",
+      "invalidNote": "no label, no file, or a bad AWB"
+    },
+    "printCount_one": "Print {{count}} Label",
+    "printCount_other": "Print {{count}} Labels",
+    "state": {
+      "notPrinted": "Not printed",
+      "printed": "Printed",
+      "reprint": "Reprint",
+      "invalid": "Invalid"
+    },
+    "invalid": {
+      "notHere": "Not shipped from here",
+      "noLabel": "No label",
+      "awb": "AWB not valid",
+      "notFile": "Not a PDF or picture"
+    },
+    "toast": {
+      "printed_one": "{{count}} label sent to the printer",
+      "printed_other": "{{count}} labels sent to the printer",
+      "notPrinted": "Not printed: {{list}}",
+      "moved_one": "{{count}} order moved to Packing",
+      "moved_other": "{{count}} orders moved to Packing",
+      "notMoved_one": "{{count}} order not moved",
+      "notMoved_other": "{{count}} orders not moved"
+    }
+  },
+  "customShipment": {
+    "title": "Custom Shipments",
+    "titleWarehouse": "Parcels to Ship",
+    "new": "New Parcel",
+    "sellingOnly": "Custom shipments are created by a selling team.",
+    "warehouseOnly": "This page is the shipping warehouse's.",
+    "teamRef": "Team #{{id}}",
+    "userRef": "User #{{id}}",
+    "searchPlaceholder": "Search #, recipient or product",
+    "kindAll": "All kinds",
+    "warehouseAll": "All warehouses",
+    "none": "No parcels match",
+    "empty": "No custom shipments yet",
+    "emptyHint": "Send a sample to someone, or a problem restock's broken goods back to its supplier.",
+    "emptyWarehouse": "No parcels to ship",
+    "emptyTab": "No {{status}} parcels",
+    "tab": {
+      "all": "All"
+    },
+    "status": {
+      "requested": "Requested",
+      "picked": "Picked",
+      "handedOver": "Handed over",
+      "cancelled": "Cancelled"
+    },
+    "kind": {
+      "sample": "Sample",
+      "reship": "Back to supplier"
+    },
+    "payer": {
+      "team": "We pay",
+      "warehouse": "Warehouse pays",
+      "teamForWarehouse": "{{team}} pays — do not pay the courier",
+      "warehouseForWarehouse": "Warehouse pays — billed to {{team}}"
+    },
+    "actions": {
+      "menu": "Parcel actions",
+      "rowMenuTitle": "Parcel #{{id}}",
+      "editCost": "Edit Shipping Cost",
+      "cancel": "Cancel",
+      "handover": "Hand Over to Courier"
+    },
+    "table": {
+      "parcel": "Parcel",
+      "recipient": "Recipient",
+      "warehouse": "Warehouse",
+      "owner": "Owner",
+      "products": "Products",
+      "shipping": "Courier",
+      "value": "Value",
+      "actions": "Actions",
+      "by": "by {{name}}",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more",
+      "itemsSummary_one": "{{count}} product · {{pieces}} pcs",
+      "itemsSummary_other": "{{count}} products · {{pieces}} pcs",
+      "units_one": "{{count}} unit",
+      "units_other": "{{count}} units",
+      "teamPays": "We pay · {{amount}}",
+      "costNotYet": "cost not set yet",
+      "teamPaysForWarehouse": "Paid by the team",
+      "warehousePays": "Warehouse pays · at handover",
+      "warehousePaid": "Warehouse paid {{amount}}",
+      "product": "Product",
+      "qty": "Qty",
+      "rack": "Rack",
+      "brokenNote": "Broken note",
+      "kind": "Kind",
+      "created": "Created"
+    },
+    "form": {
+      "back": "Back",
+      "kind": "Kind",
+      "sampleHint": "The team's goods from the warehouse's racks, sent to someone. A sample handed over in person is still recorded on the rack.",
+      "reshipHint": "A problem restock's broken units, sent back to its supplier. They were never on a rack, so no rack stock is taken.",
+      "goods": "Goods",
+      "warehouse": "Warehouse",
+      "warehousePlaceholder": "Select a warehouse",
+      "products": "Products",
+      "pickProducts": "Pick Products",
+      "warehouseFirst": "Pick the warehouse first — the products come from its shelves.",
+      "noLines": "No products yet.",
+      "available": "{{count}} on hand",
+      "availableUnknown": "on hand unknown",
+      "removeLine": "Remove",
+      "restock": "Problem restock",
+      "restockPlaceholder": "Select a restock with broken goods",
+      "restockOption_one": "#{{id}} · {{warehouse}} · {{count}} broken unit",
+      "restockOption_other": "#{{id}} · {{warehouse}} · {{count}} broken units",
+      "restockFacts": "Received at {{warehouse}} on {{date}} — it ships from there.",
+      "noRestock": "No received restock has broken goods left to send back.",
+      "supplier": "Supplier",
+      "supplierHint": "One parcel goes to one supplier — the others' broken goods are a parcel of their own.",
+      "noSupplier": "No supplier named",
+      "brokenNote": "Broken: {{note}}",
+      "brokenLeft": "{{count}} broken left",
+      "brokenLeftAfterSent": "{{count}} left · {{broken}} broken, {{sent}} already on a parcel",
+      "brokenLeftAfterSentGone": "{{count}} left · {{broken}} broken, {{sent}} on a parcel, {{gone}} not found",
+      "brokenLeftAfterGone": "{{count}} left · {{broken}} broken, {{gone}} not found",
+      "recipient": "Recipient",
+      "prefilled": "Filled in from {{name}}'s supplier record — change it if needed.",
+      "prefilledPartly": "Filled in from {{name}}'s supplier record, which lacks a contact or an address — type what is missing.",
+      "prefilledNone": "These lines name no supplier — type the recipient.",
+      "name": "Name",
+      "namePlaceholder": "e.g. Rina Kusuma",
+      "phone": "Phone",
+      "phonePlaceholder": "e.g. 0812-3456-7890",
+      "address": "Address",
+      "addressPlaceholder": "e.g. Jl. Merdeka 12, Sukajadi, Bandung 40162",
+      "shipping": "Shipping",
+      "courier": "Courier",
+      "courierPlaceholder": "Select a courier",
+      "payer": "Who pays the courier",
+      "warehousePaysHint": "The warehouse pays the courier at the handover and types the real cost; the team owes it back through Team Balance.",
+      "teamPaysHint": "The team pays from one of its accounts — an expense. The cost can be set or changed until the handover.",
+      "account": "Paid from",
+      "cost": "Shipping cost",
+      "costHint": "May be typed later, until the handover.",
+      "note": "Note for the warehouse",
+      "notePlaceholder": "e.g. wrap in bubble wrap, send before Friday",
+      "sampleValueHint": "Taken from the racks at create, at the batches' value — it leaves as a sample.",
+      "reshipValueHint": "Broken units only — no rack stock is taken.",
+      "ready": "Ready to create",
+      "submit": "Create Parcel",
+      "missing": {
+        "warehouse": "warehouse",
+        "lines": "products",
+        "count": "quantity",
+        "stock": "over stock",
+        "restock": "restock",
+        "supplier": "supplier",
+        "broken": "broken units",
+        "overBroken": "over the broken count",
+        "name": "name",
+        "phone": "phone",
+        "address": "address",
+        "courier": "courier",
+        "account": "account"
+      }
+    },
+    "detail": {
+      "title": "Parcel #{{id}}",
+      "back": "Back",
+      "backToQueue": "Back",
+      "notFound": "Parcel not found.",
+      "parcel": "Parcel",
+      "kind": "Kind",
+      "fromRestock": "from restock #{{id}}",
+      "warehouse": "Ships from",
+      "owner": "Owner",
+      "recipient": "Recipient",
+      "address": "Address",
+      "courier": "Courier",
+      "payer": "Who pays",
+      "ongkir": "Shipping cost",
+      "account": "Paid from",
+      "accountRef": "Account #{{id}}",
+      "resi": "Receipt number",
+      "created": "Created",
+      "note": "Note",
+      "costNotYet": "Not set yet — until the handover",
+      "doNotPay": "Paid by the team — not the warehouse's",
+      "costAtHandover": "Typed by the warehouse at the handover",
+      "owedToWarehouse": "{{amount}} — owed to the warehouse through Team Balance",
+      "owedByTeam": "{{amount}} — billed to {{team}}",
+      "lines": "Goods",
+      "brokenHint": "Broken units of restock #{{id}} — never on a rack.",
+      "noteFromTeam": "Note from the team"
+    },
+    "pick": {
+      "title": "Pick list",
+      "noRack": "No recorded rack"
+    },
+    "timeline": {
+      "title": "Timeline",
+      "created": "Requested",
+      "picked": "Picked",
+      "handedOver": "Handed over to the courier",
+      "cancelled": "Cancelled",
+      "changed": "Changed",
+      "costEdited": "Shipping cost changed",
+      "awaitingPick": "Waiting for the warehouse to pick",
+      "awaitingHandover": "Waiting for the handover",
+      "warehousePaid": "The warehouse paid {{amount}} — owed back through Team Balance",
+      "teamPaid": "The courier is paid by us",
+      "teamPaidForWarehouse": "Paid by the team",
+      "resi": "Receipt {{resi}}"
+    },
+    "cost": {
+      "title": "Shipping cost of #{{id}}",
+      "message": "Our account and the cost — until the parcel is handed over.",
+      "confirm": "Save"
+    },
+    "cancel": {
+      "title": "Cancel parcel #{{id}}?",
+      "confirm": "Cancel Parcel",
+      "dismiss": "Keep",
+      "messageSample": "Its units go back on the racks they were taken from.",
+      "messageReship": "Its broken units can go on another parcel."
+    },
+    "handover": {
+      "title": "Hand over #{{id}} to the courier",
+      "confirm": "Hand Over",
+      "cost": "Shipping cost the warehouse paid",
+      "costHint": "Billed to {{team}} through Team Balance. 0 is allowed.",
+      "teamPays": "{{team}} pays this courier — the warehouse does not pay.",
+      "resi": "Receipt number",
+      "resiPlaceholder": "e.g. JNE0123456789"
+    },
+    "toast": {
+      "created": "Parcel created",
+      "createFailed": "Parcel not created",
+      "cancelled": "Parcel cancelled",
+      "costSaved": "Shipping cost saved",
+      "picked": "Parcel picked",
+      "handedOver": "Handed over to the courier",
+      "refused": "Not allowed in this status"
+    },
+    "goodsMissing": {
+      "action": "Goods Missing",
+      "badge": "Goods missing",
+      "badgeHint_one": "{{count}} unit the warehouse cannot find — yours to decide",
+      "badgeHint_other": "{{count}} units the warehouse cannot find — yours to decide",
+      "title": "Goods Missing · Parcel #{{id}}",
+      "warning": "The parcel stays Requested — {{team}} decides: cancel it, or wait. The warehouse does not cancel, and no stock moves: a stock count finds the shortfall.",
+      "warningReship": "The parcel stays Requested — {{team}} decides: cancel it, or wait. The warehouse does not cancel; no rack stock moves.",
+      "otherRack": "On another rack? Take it from there — the next stock count puts the racks right. Write here only what is on no rack.",
+      "brokenHint": "Broken units of restock #{{id}} — never on a rack. Write the units that cannot be found or were already thrown away.",
+      "ofBroken": "×{{count}} broken",
+      "missing": "Missing",
+      "missingOf": "Missing — {{name}}",
+      "note": "Note for the team",
+      "notePlaceholder": "e.g. checked A-01-1 and the racks beside it",
+      "total_one": "{{count}} unit missing",
+      "total_other": "{{count}} units missing",
+      "waiting": "Type how many are missing",
+      "confirm": "Record Goods Missing",
+      "toast": "Goods missing recorded",
+      "toastDetail": "{{team}} sees it on this parcel and decides.",
+      "lineRack": "{{name}} ×{{count}} · rack {{rack}}",
+      "lineNoRack": "{{name}} ×{{count}} · no rack recorded",
+      "lineBroken": "{{name}} ×{{count}} · broken, never on a rack",
+      "trailTitle": "Goods missing",
+      "trailWarehouse": "The parcel stays Requested — {{team}} decides: cancel, or wait.",
+      "trailSelling": "From {{warehouse}} · the parcel stays Requested — cancel it, or wait.",
+      "notice": {
+        "sellingTitle": "{{warehouse}} cannot find the goods",
+        "sellingSample": "The parcel stays Requested. Cancel it if it cannot wait — its units go back on the book of the racks they left, and the warehouse's stock count finds the shortfall.",
+        "sellingReship": "The parcel stays Requested. Cancel it if it cannot wait — no rack stock moves.",
+        "warehouseTitle": "Goods missing recorded · {{when}}",
+        "warehouse": "Waiting for {{team}} to decide — cancel, or wait. Found after all? Scan it as usual."
+      }
+    },
+    "tags": {
+      "title": "Tags",
+      "column": "Tags",
+      "filterAll": "All tags",
+      "filterSearch": "Search tags",
+      "filterEmpty": "No tags yet",
+      "noMatch": "No tag matches",
+      "none": "No tags on this parcel yet.",
+      "add": "Add a tag…",
+      "addLabel": "Add a tag",
+      "typeToCreate": "Type a name to make a new tag",
+      "createCustom": "Create tag “{{name}}”",
+      "createSystem": "Create system tag “{{name}}”",
+      "adminOnly": "Admin only",
+      "alreadyOn": "Already on this parcel",
+      "shared": "The selling team and the warehouse see the same tags.",
+      "lockedHint": "A system tag (with a lock) is put on by an admin; you cannot change it.",
+      "adminHint": "As an admin you may also make a system tag, put one on or take it off, and rename or delete any custom shipment tag.",
+      "rowEdit": "Change the tags of #{{id}}",
+      "rowTitle": "Tags · #{{id}}",
+      "editItem": "Edit Tags",
+      "saveFailed": "The tags were not saved",
+      "manage": {
+        "open": "Manage tags",
+        "title": "Manage custom shipment tags",
+        "hint": "Every team's custom shipment tags. A rename or a delete applies to every parcel that carries the tag.",
+        "usage_one": "{{count}} parcel",
+        "usage_other": "{{count}} parcels",
+        "rename": "Rename {{name}}",
+        "delete": "Delete {{name}}",
+        "save": "Save",
+        "taken": "Another custom shipment tag already has this name.",
+        "deleteTitle": "Delete tag “{{name}}”?",
+        "deleteMessage_one": "It comes off the {{count}} parcel that carries it, for every team. This cannot be undone.",
+        "deleteMessage_other": "It comes off the {{count}} parcels that carry it, for every team. This cannot be undone.",
+        "deleteMessageNone": "No parcel carries it. It leaves the list for every team.",
+        "deleteConfirm": "Delete tag"
+      }
+    }
+  },
+  "restockResolution": {
+    "title": "Resolutions",
+    "type": {
+      "refund": "Refund",
+      "return": "Return",
+      "reshipping": "Reshipping"
+    },
+    "record": "Record Resolution",
+    "settle": "Mark Settled",
+    "save": "Save",
+    "menu": {
+      "refund": "Refund",
+      "refundHint": "The money comes back into an account",
+      "return": "Return to Supplier",
+      "returnHint": "The broken units go back — a back-to-supplier parcel",
+      "returnNone": "No broken units to send back",
+      "reshipping": "Reshipping",
+      "reshippingHint": "The supplier sends the goods again — an incoming parcel"
+    },
+    "settled": {
+      "title": "Settled",
+      "body": "Marked settled by {{name}} · {{when}}. Barang kurang and Barang rusak came off; the resolutions stay.",
+      "bodyLost": "Marked settled by {{name}} · {{when}}. It has left the Lost tab; the resolutions stay."
+    },
+    "empty": "No resolution yet. Record the supplier's refund, a return or a reshipping — then mark it settled.",
+    "emptyLost": "No resolution yet. Record the refund or a reshipping — then mark it settled.",
+    "settleDialog": {
+      "title": "Mark Restock #{{id}} Settled?",
+      "message": "Barang kurang and Barang rusak come off this restock and it leaves the problem list. Its resolutions stay; a later one can still be recorded, and it stays settled.",
+      "messageLost": "It leaves the Lost tab. Its resolutions stay; a later one can still be recorded, and it stays settled.",
+      "none": "No resolution is recorded — it is settled with none.",
+      "onTheWay_one": "{{count}} reshipping is still on its way — the warehouse still counts it in when it arrives.",
+      "onTheWay_other": "{{count}} reshippings are still on their way — the warehouse still counts them in when they arrive."
+    },
+    "toast": {
+      "settled": "Restock marked settled",
+      "recorded": "Resolution recorded",
+      "reshipping": "Reshipping recorded — the incoming parcel is on the warehouse's list",
+      "resiSaved": "Tracking number saved",
+      "lost": "Parcel marked lost",
+      "received": "Parcel counted in",
+      "pricesSaved": "Prices saved",
+      "failed": "The change was not saved"
+    },
+    "row": {
+      "refund": "{{amount}} into {{account}}",
+      "returnParcel": "Parcel #{{id}}",
+      "inboundParcel": "Reshipping #{{id}}",
+      "pcs": "{{count}} pcs",
+      "outcome": "Counted in: {{good}} good · {{broken}} broken · {{short}} short"
+    },
+    "refund": {
+      "title": "Record Refund — Restock #{{id}}",
+      "message": "The money the supplier or the platform paid back.",
+      "confirm": "Record Refund",
+      "amount": "Amount",
+      "account": "Into account",
+      "accountHint": "Opens on the account that paid for the restock. Its balance rises by the refund and its history shows it."
+    },
+    "note": "Note",
+    "notePlaceholder": "e.g. agreed with the supplier on WhatsApp, 18 Nov",
+    "settledBadge": "Settled",
+    "countBadge_one": "{{count}} resolution",
+    "countBadge_other": "{{count}} resolutions",
+    "trail": {
+      "recorded": "Resolution recorded · {{type}}",
+      "settled": "Marked settled",
+      "settledDetail": "Barang kurang and Barang rusak came off.",
+      "settledDetailLost": "It left the Lost tab.",
+      "recordedTitle": "Resolution recorded",
+      "reopened": "Reopened",
+      "reopenedDetail": "Reshipping #{{id}} was counted in short or broken — the restock is open again.",
+      "short": "{{name}}: {{count}} short",
+      "broken": "{{name}}: {{count}} broken"
+    },
+    "returnForm": {
+      "title": "Return for restock #{{id}}",
+      "hint": "Creating this parcel records it as the restock's return resolution, then takes you back to the restock."
+    },
+    "inbound": {
+      "kind": "Reshipping from supplier",
+      "title": "Reshipping #{{id}}",
+      "editResi": "Edit Tracking Number",
+      "markLost": "Mark Lost",
+      "receive": "Count In",
+      "resiTitle": "Tracking Number — Reshipping #{{id}}",
+      "resiMessage": "Editable until the warehouse sets the parcel arrived.",
+      "lostTitle": "Mark Reshipping #{{id}} Lost?",
+      "lostMessage": "The parcel never came. The restock stays open until you mark it settled.",
+      "signTitle": "Set Arrived — Reshipping #{{id}}",
+      "signMessage": "The parcel is at the door. A charge the courier asks for is noted now and final at count-in.",
+      "receiveTitle": "Count In Reshipping #{{id}}",
+      "receiveMessage": "Type what is in the box and how many are broken. Good units go on a rack; broken and short ones are written down and stay open on the restock.",
+      "sent": "Sent {{count}} pcs",
+      "received": "In the box",
+      "broken": "Broken",
+      "over": "More than was sent",
+      "rack": "Rack for {{count}} good",
+      "countLine": "{{good}} good to the rack · {{short}} short",
+      "forRestock": "for restock #{{id}} · {{team}}",
+      "forRestockShort": "for restock #{{id}}",
+      "fromSupplier": "From {{name}}",
+      "noResi": "No tracking number yet",
+      "from": "From",
+      "to": "To",
+      "owner": "Owner",
+      "forLabel": "Settles",
+      "restockRef": "Restock #{{id}}",
+      "noCharge": "None",
+      "chargeNoted": "noted at Tiba — final at count-in",
+      "chargeOwedSelling": "paid by {{warehouse}} at the door; your team owes it back",
+      "chargeOwedWarehouse": "paid by this warehouse at the door; {{team}} owes it back",
+      "lines": "Goods",
+      "priceHint": "Your price values the stock — no money moves.",
+      "sentHeader": "Sent",
+      "goodHeader": "Good",
+      "shortHeader": "Short",
+      "rackHeader": "Rack",
+      "value": "Value",
+      "trail": {
+        "created": "Recorded",
+        "arrived": "Arrived",
+        "received": "Counted in",
+        "lost": "Lost"
+      },
+      "supplierUnknown": "Supplier",
+      "editPrices": "Edit Prices",
+      "pricesTitle": "Prices — Reshipping #{{id}}",
+      "pricesMessage": "Editable until the warehouse counts the parcel in. The price values the stock — no money moves."
+    },
+    "form": {
+      "back": "Back to Restock #{{id}}",
+      "title": "Reshipping from Supplier",
+      "subtitle": "Restock #{{id}} · {{supplier}} sends the goods again. Saving records the resolution and creates the incoming parcel.",
+      "subtitleLost": "Lost restock #{{id}} · {{supplier}} sends the goods again. Saving records the resolution and creates the incoming parcel.",
+      "lines": "Goods sent again",
+      "linesHint": "Opened on the restock's problem at its unit price. Any product, count or price may change — the price values the stock, no money moves.",
+      "count": "Count",
+      "price": "Price per unit",
+      "removeLine": "Remove line",
+      "addLine": "Add Line",
+      "shipping": "Shipping",
+      "warehouse": "To warehouse",
+      "warehouseHint": "Opens on the restock's warehouse.",
+      "resiHint": "May follow — editable until the parcel arrives.",
+      "ready": "Ready to record",
+      "save": "Record Reshipping",
+      "missing": {
+        "product": "a product on every line",
+        "count": "a count",
+        "price": "a price",
+        "warehouse": "warehouse",
+        "courier": "courier"
+      },
+      "pickProduct": "Search a product by name or code"
+    }
+  },
+  "warehouseOrderDetail": {
+    "section": {
+      "items": "Items",
+      "info": "Info",
+      "return": "Return"
+    },
+    "itemsLine_one": "{{count}} unit goes in this parcel — and the rack it was taken from",
+    "itemsLine_other": "{{count}} units go in this parcel — and the racks each was taken from",
+    "orderRef": "Order ID",
+    "team": "Team",
+    "shopRef": "Shop #{{id}}",
+    "courier": "Courier",
+    "labelFile": "Label file",
+    "infoMore": "Show More",
+    "infoLess": "Show Less",
+    "return": {
+      "waitingSince": "Waiting since",
+      "acceptedAt": "Accepted",
+      "acceptedBy": "Accepted by",
+      "notRead": "Not read yet"
+    },
+    "pending": {
+      "returnCount": {
+        "label": "The return's count",
+        "reason": "What Accept Return recorded — each line's good, broken and missing, the racks, the labels printed and the courier's charge — is not read back yet, so an accepted return's cards show —."
+      }
+    },
+    "returnTitle": "Return #{{id}}",
+    "returnTitleLabel": "Return"
+  },
+  "warehousePick": {
+    "progress": {
+      "label": "Picking progress",
+      "value": "{{done}} / {{total}} items"
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "Items to pick",
+      "picked": "Picked",
+      "pickedNote": "Scanned or counted by hand",
+      "remaining": "Remaining",
+      "remainingNote": "Still to take",
+      "unplaced": "Unplaced",
+      "unplacedNote": "Items with no rack to walk to"
+    },
+    "products": {
+      "title": "Products",
+      "line": "The products to pick in this session",
+      "lineAwb": "Each order's products, under its AWB",
+      "scan": "Scan the QR code on a product to fill it in automatically, or fill it in by hand below."
+    },
+    "view": {
+      "label": "Show the products",
+      "product": "Products",
+      "awb": "By AWB"
+    },
+    "card": {
+      "inc": "Add one",
+      "dec": "Remove one",
+      "fill": "Fill"
+    },
+    "awb": {
+      "title": "AWB {{awb}}",
+      "none": "No AWB"
+    },
+    "details": {
+      "title": "Session Details",
+      "orders": "Orders",
+      "products": "Products",
+      "racks": "Racks"
+    },
+    "orders": {
+      "title": "Orders",
+      "line": "Tick a fulfilled order, then mark it packed",
+      "awb": "AWB",
+      "leftOut": "Not on this pick — not in Packing",
+      "checkAll": "Tick every fulfilled order",
+      "check": "Tick order {{id}}",
+      "open": "Open order {{id}}",
+      "setPacked_one": "Mark {{count}} Order Packed",
+      "setPacked_other": "Mark {{count}} Orders Packed"
+    },
+    "nothing": {
+      "title": "Nothing to pick",
+      "hint": "None of these orders is in Packing — none is waiting to be picked."
+    },
+    "notFound": {
+      "title": "No order to pick",
+      "hint": "None of these orders ships from this warehouse."
+    },
+    "toast": {
+      "packed_one": "{{count}} order marked packed",
+      "packed_other": "{{count}} orders marked packed"
+    },
+    "state": {
+      "waiting": "Waiting",
+      "partial": "Partial",
+      "picked": "Picked"
+    }
+  },
+  "markdown": {
+    "write": "Write",
+    "preview": "Preview",
+    "previewEmpty": "Nothing to preview yet — write something first.",
+    "hint": "# heading · **bold** · 1. step · [link](https://…)",
+    "taskDone": "Done",
+    "taskOpen": "Not done"
+  },
+  "apps": {
+    "title": "Apps",
+    "subtitleRoot": "Publish apps for the teams — tick who sees each one, then upload its versions.",
+    "subtitleTeam": "Apps the Root team shares with your team — download one, or connect an AI agent.",
+    "add": "Add App",
+    "table": {
+      "app": "App",
+      "showTo": "Shown to",
+      "latest": "Latest version",
+      "uploadedBy": "Uploaded by",
+      "actions": "Actions"
+    },
+    "noVersion": "No version yet",
+    "download": "Download",
+    "downloadFull": "Download the latest version",
+    "downloadFailed": "The file cannot be downloaded",
+    "history": {
+      "latest": "Latest",
+      "noNote": "No note",
+      "emptyTitle": "No version yet",
+      "download": "Download",
+      "delete": "Delete",
+      "deleteTitle": "Delete Version {{version}}",
+      "deleteMessage": "Version {{version}} of {{name}} is deleted, and its file with it. Nobody can download it again.",
+      "deleteLatest": "It is the latest version — {{previous}} becomes the latest.",
+      "deleteOnly": "It is the only version — the app has no version left, and the teams no longer see it.",
+      "deleted": "Version {{version}} deleted"
+    },
+    "menu": {
+      "upload": "Upload Version",
+      "edit": "Edit",
+      "delete": "Delete",
+      "label": "App actions"
+    },
+    "empty": {
+      "rootTitle": "No app yet",
+      "rootDescription": "Add an app, tick the teams it shows to, then upload its first version.",
+      "teamTitle": "No app is shared with this team yet",
+      "teamDescription": "When the Root team shares an app with {{type}} teams, it shows here to download."
+    },
+    "form": {
+      "addTitle": "Add App",
+      "editTitle": "Edit App",
+      "name": "Name",
+      "namePlaceholder": "Example: San Warehouse Extension",
+      "description": "Description",
+      "showTo": "Show to",
+      "showToHelp": "The team types that see it — at least one.",
+      "create": "Add App",
+      "save": "Save",
+      "readyCreate": "Ready to add",
+      "readySave": "Ready to save",
+      "missingName": "name",
+      "missingShowTo": "show to",
+      "nameTaken": "Another app is already named “{{name}}”.",
+      "created": "{{name}} added",
+      "saved": "{{name}} saved",
+      "loadingUsage": "Reading the guide…",
+      "loadFailed": "The guide could not be read — {{reason}}. Close it and open it again."
+    },
+    "upload": {
+      "title": "Upload Version",
+      "latest": "Latest version {{version}}",
+      "none": "No version yet",
+      "version": "Version",
+      "versionPlaceholder": "Example: 1.3.0",
+      "note": "Note",
+      "notePlaceholder": "Example: Fixes the label print for long product names.",
+      "noteHelp": "What changed in this version.",
+      "file": "File",
+      "pick": "Choose File",
+      "replace": "Change File",
+      "fileHelp": "One file of any type, up to 50 MB — a .zip for an extension.",
+      "tooBig": "{{name}} is {{size}} — the limit is 50 MB. Pick a smaller file.",
+      "removeFile": "Remove the file",
+      "submit": "Upload",
+      "uploading": "Uploading… {{percent}}%",
+      "ready": "Ready to upload",
+      "missingVersion": "version",
+      "missingFile": "file",
+      "versionTaken": "Version {{version}} already exists for this app.",
+      "fileRefused": "The uploaded file was not accepted — pick it again and upload once more.",
+      "uploaded": "{{name}} {{version}} uploaded",
+      "savedAs": "Downloads as {{file}}"
+    },
+    "detail": {
+      "open": "Detail",
+      "openFull": "Open the app's page",
+      "back": "Back to Apps",
+      "backShort": "Apps",
+      "latestTitle": "Latest Version",
+      "noVersionHint": "Upload its first version — the teams see the app once it has one.",
+      "historyTitle": "Version History",
+      "showTo": "Shown to",
+      "actions": "App actions",
+      "notFoundTitle": "App not found",
+      "notFoundDescription": "It was deleted, or it is not shared with this team."
+    },
+    "icon": {
+      "label": "Icon",
+      "help": "A square PNG, JPG or WebP picture, up to 1 MB. With none, the app's first letter shows on a coloured tile.",
+      "none": "No icon — the first letter shows",
+      "current": "The app's icon",
+      "pick": "Choose",
+      "replace": "Change",
+      "remove": "Remove",
+      "alt": "Icon of {{name}}",
+      "view": "View the icon of {{name}}",
+      "wrongType": "{{name}} is not a PNG, JPG or WebP picture — pick another.",
+      "tooBig": "{{name}} is {{size}} — an icon is at most {{limit}}. Pick a smaller picture.",
+      "refused": "The icon was not accepted: {{reason}} — pick another picture."
+    },
+    "usage": {
+      "label": "How to use",
+      "title": "How to Use",
+      "help": "The steps the teams follow, in formatted text — shown on the app's page.",
+      "placeholder": "Example:\n## Install\n1. Unzip the file\n2. Open chrome://extensions and turn on **Developer mode**",
+      "descriptionHelp": "A short line on what it does — the steps go in How to use.",
+      "descriptionPlaceholder": "Example: Reads marketplace orders straight into San Warehouse.",
+      "addTitle": "No guide yet",
+      "addDescription": "Write the steps the teams follow — they read them here before and after they download.",
+      "add": "Write a Guide"
+    },
+    "deleteApp": {
+      "title": "Delete App",
+      "message": "{{name}} is deleted with every version and its file: {{versions}}.",
+      "messageNone": "{{name}} has no version — only the app is deleted.",
+      "andMore": "and {{count}} more",
+      "confirm": "Delete App",
+      "deleted": "{{name}} deleted"
+    },
+    "connector": {
+      "builtIn": "Built-in",
+      "connectTitle": "Connect an Agent",
+      "connectHint": "In ChatGPT or Claude, add a custom connector with this URL — the steps are in How to Use.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "The browser refused the copy — select the URL and copy it by hand.",
+      "notAllowed": "The team's owner has not allowed CS and staff to connect agents yet",
+      "agentsTitle": "My Agents",
+      "agentsEmptyHint": "Copy the URL and add it in ChatGPT or Claude — the agent shows here.",
+      "iconNone": "No icon — the Bot symbol shows",
+      "iconHelp": "A square PNG, JPG or WebP picture, up to 1 MB. With none, the Bot symbol shows on its tile.",
+      "settingsLink": "How to connect"
+    }
+  },
+  "notification": {
+    "title": "Notifications",
+    "unreadCount": "{{count}} unread",
+    "markAllRead": "Mark All as Read",
+    "emptyTitle": "No notifications yet",
+    "emptyHint": "When another team does something that concerns this team, it shows here.",
+    "unread": "Unread",
+    "moreUnread": "{{more}} · unread notifications",
+    "loadFailed": "Could not load the notifications",
+    "markFailed": "Could not mark the notifications as read",
+    "page": {
+      "subtitle": "What other teams did that concerns this team, newest first.",
+      "show": "Show",
+      "all": "All",
+      "unreadEmptyTitle": "All caught up",
+      "unreadEmptyHint": "Nothing unread for this team.",
+      "showAll": "Show All",
+      "actions": "Actions"
+    },
+    "kind": {
+      "restockSent": "sent a restock",
+      "restockCancelled": "cancelled a restock",
+      "restockReceived": "received your restock",
+      "restockCountCorrected": "corrected your restock's received count",
+      "transferSent": "sent a stock transfer",
+      "transferCancelled": "cancelled a stock transfer",
+      "transferReceived": "received your stock transfer",
+      "packageSent": "sent a package",
+      "packageCancelled": "cancelled a package",
+      "packageHandedOver": "handed your package to the courier",
+      "packageReceived": "received your inbound package",
+      "returnAccepted": "accepted your order's return",
+      "paymentConfirmed": "confirmed your payment",
+      "other": "did something that concerns this team"
+    },
+    "record": {
+      "restock": "Restock #{{ref}}",
+      "transfer": "Transfer #{{ref}}",
+      "transferWith": "Transfer #{{ref}} · with {{other}}",
+      "transferFrom": "Transfer #{{ref}} · from {{other}}",
+      "package": "Package #{{ref}}",
+      "order": "Order #{{ref}}",
+      "liability": "Liability · {{ref}}",
+      "other": "#{{ref}}"
+    },
+    "push": {
+      "askTitle": "Turn on notifications",
+      "askHint": "Hear about it on this device, even while the app is closed.",
+      "askButton": "Turn On",
+      "blockedTitle": "Notifications are blocked in this browser",
+      "blockedHint": "Click the lock beside the address → Notifications → Allow.",
+      "homeScreenTitle": "Turn on notifications",
+      "homeScreenHint": "On an iPhone: Share → Add to Home Screen, then open the app from there.",
+      "unsupported": "This browser cannot receive push notifications.",
+      "allowed": "This browser receives push notifications.",
+      "sectionTitle": "Notifications",
+      "switchLabel": "Push notifications",
+      "switchHint": "Your teams' notifications reach your devices while the app is closed. The Notifications page still keeps everything.",
+      "switchAsks": "Turning it on asks this browser for permission.",
+      "generic": "New notification",
+      "askFailed": "Notifications could not be turned on",
+      "switchFailed": "The push setting could not be saved",
+      "opening": "Opening the notification…"
+    }
   },
   "stock": {
     "status": {

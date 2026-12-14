@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../.storybook/sessionScenario";
 import { supplierExportScenario } from "../../../.storybook/supplierExportScenario";
+import { supplierGoodsCalls } from "../../../.storybook/supplierGoodsStub";
 import { channelFixture, supplierFixture } from "../../../.storybook/supplierFixtures";
+import { toastSays } from "../../components/feedback/toastStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ChannelBrowser } from "./ChannelBrowser";
 
@@ -202,18 +204,20 @@ export const AnotherTeamsStoresAreReadable: Story = {
   },
 };
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-supplier-tab-row-lights-up) — driven by `data-hover`, which
-// Chakra's `_hover` honours; a synthetic pointer sets no CSS `:hover`.
-export const AStoreRowLightsUp: Story = {
+// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
+// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
+// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+export const AStoreRowDoesNotLightUp: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     const row = within(await canvas.findByTestId("channels-table")).getAllByRole("row")[1]!;
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[cells.length - 1]!).backgroundColor).toBe(getComputedStyle(cells[0]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 
@@ -223,7 +227,11 @@ export const ExportsTheTabAsFiltered: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("channels-search"), "tokopedia.com", { delay: 40 });
+    // One input event, not thirteen keystrokes: the search is debounced (250 ms), and a keystroke delayed past that
+    // under load settles a prefix ("tokopedia") that narrows to the same one store — the row count passed on it and
+    // Export carried the prefix. Pasted, the only term the tab ever settles on is "tokopedia.com".
+    await userEvent.click(canvas.getByTestId("channels-search"));
+    await userEvent.paste("tokopedia.com");
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 1));
 
     await userEvent.click(canvas.getByTestId("channels-export"));
@@ -231,7 +239,7 @@ export const ExportsTheTabAsFiltered: Story = {
     await waitFor(() => expect(supplierExportScenario.stores).toHaveLength(1));
     const asked = supplierExportScenario.stores[0]!;
     await expect(asked).toMatchObject({ teamId: TEAM, supplierId: SUMBER.id, q: "tokopedia.com", rows: 1 });
-    await expect((await screen.findAllByText("Export ready — the file is downloading")).length).toBeGreaterThan(0);
+    await toastSays("Export ready — the file is downloading");
   },
 };
 
@@ -242,5 +250,55 @@ export const AMonitorHasNoExport: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(canvas.queryByTestId("channels-export")).toBeNull();
+  },
+};
+
+// ── Under the page's warehouse chip (`a-supplier-page-is-scoped-by-its-warehouses`) ──────────────────────────
+
+const GUDANG_PUSAT = 11n;
+const GUDANG_CABANG = 14n;
+
+// A chip picked on the page narrows the tab ON THE SERVER: only the stores whose goods were received at that warehouse —
+// Gudang Cabang holds only the Tokopedia store's — and each reads what its goods did THERE (SupplierGoods asked with the
+// warehouse).
+export const AWarehouseNarrowsTheStores: Story = {
+  args: { warehouseId: GUDANG_CABANG },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 1));
+    await expect(canvas.getByTestId(`channel-row-${TOKOPEDIA_STORE.id}`)).toBeVisible();
+    await expect(canvas.queryByTestId(`channel-row-${SHOPEE_STORE.id}`)).toBeNull();
+    await waitFor(() => expect(canvas.getByTestId(`channel-sold-${TOKOPEDIA_STORE.id}`)).toHaveTextContent(/^303ordered /));
+    await expect(supplierGoodsCalls.at(-1)).toMatchObject({ supplierIds: [SUMBER.id], warehouseId: GUDANG_CABANG });
+  },
+};
+
+// …and its Export writes the tab as narrowed — the chip goes with the search and the type.
+export const ExportsUnderTheChip: Story = {
+  args: { warehouseId: GUDANG_PUSAT },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 2));
+    await userEvent.click(canvas.getByTestId("channels-export"));
+
+    await waitFor(() => expect(supplierExportScenario.stores).toHaveLength(1));
+    await expect(supplierExportScenario.stores[0]).toMatchObject({ supplierId: SUMBER.id, warehouseId: GUDANG_PUSAT, rows: 2 });
+  },
+};
+
+// A chip none of whose stores had goods received there says so — not "no stores yet" — and offers every warehouse back.
+export const NothingAtTheWarehouseOffersAll: Story = {
+  args: { warehouseId: 99n, onClearWarehouse: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+
+    const hint = await canvas.findByTestId("channels-none-at-warehouse", {}, { timeout: 4000 });
+    await expect(hint).toHaveTextContent("No supplier stores at this warehouse.");
+    await expect(canvas.queryByTestId("channels-empty")).toBeNull();
+
+    await userEvent.click(within(hint).getByRole("button", { name: "All Warehouses" }));
+    await expect(args.onClearWarehouse).toHaveBeenCalledOnce();
   },
 };

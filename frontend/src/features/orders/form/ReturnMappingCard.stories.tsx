@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { returnMapOf, seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { ReturnMappingCard } from "./ReturnMappingCard";
 import type { CrossLine, MappedProduct } from "./ReturnMappingCard";
 
@@ -189,7 +190,7 @@ export const AFailedWriteLeavesTheRowUnmapped: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(confirm);
 
-    await expect(await screen.findByText("The map was not saved")).toBeInTheDocument();
+    await toastSays("The map was not saved");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await expect(canvas.getByTestId("return-map-needs-72")).toBeVisible();
     await expect(canvas.queryByTestId("return-map-locked-72")).toBeNull();

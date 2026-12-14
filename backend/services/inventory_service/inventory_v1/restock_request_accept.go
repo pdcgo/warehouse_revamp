@@ -12,6 +12,7 @@ import (
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
@@ -30,13 +31,17 @@ func (s *Service) RestockRequestAccept(
 ) (*connect.Response[inventoryv1.RestockRequestAcceptResponse], error) {
 	warehouseID := req.Msg.GetTeamId()
 
-	// THE COURIER'S CHARGE AT THE DOOR — one per restock, with its note (the-courier-is-paid-once-per-restock). Checked
-	// before anything is written: the note rule spans two fields, which protovalidate cannot express.
+	// THE COURIER'S CHARGE AT THE DOOR — one per restock, with its note (the-courier-is-paid-once-per-restock). The note —
+	// what it was for — is OPTIONAL (the-couriers-charge-note-is-optional): an amount with no note is kept and owed as it
+	// is, and a note given is kept as typed.
 	courierCharge := req.Msg.GetWarehouseAdditionalCost()
 	courierNote := req.Msg.GetWarehouseAdditionalCostNote()
 
-	if courierCharge > 0 && courierNote == "" {
-		return nil, restockErr(errRestockCostNoteMissing)
+	// THE COURIER'S SLIP, optional (the-courier-slip-has-an-optional-photo) — kept beside the charge it belongs to, so
+	// only with a charge: with none there is no slip, and a photo sent anyway is dropped, never kept on its own.
+	courierSlip := ""
+	if courierCharge > 0 {
+		courierSlip = req.Msg.GetWarehouseAdditionalCostFile()
 	}
 
 	var (
@@ -44,7 +49,7 @@ func (s *Service) RestockRequestAccept(
 		acceptLog inventory_service_models.RestockLog
 	)
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := inventory_ledgers.StockTransaction(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		loadErr := tx.
 			Clauses(clause.Locking{Strength: "UPDATE"}).
 			// The lock is on the restock row — the SAME lock cancel takes, so an accept and a cancel at the same
@@ -76,7 +81,11 @@ func (s *Service) RestockRequestAccept(
 			broken      int64
 			brokenNote  string
 			missingNote string
+			// The broken units' photo, a document id; "" = none (a-broken-product-carries-a-photo).
+			brokenPhoto string
 			placements  []placement
+			// The expiry read off the box, its Jakarta midnight; nil = none (the-warehouse-types-the-expiry-at-the-accept).
+			expiredAt *time.Time
 		}
 
 		counted := make(map[uint64]countedLine, len(req.Msg.GetLines()))
@@ -94,11 +103,21 @@ func (s *Service) RestockRequestAccept(
 				broken:      line.GetBrokenCount(),
 				brokenNote:  line.GetBrokenNote(),
 				missingNote: line.GetMissingNote(),
+				brokenPhoto: line.GetBrokenPhotoFile(),
 			}
 
 			if cl.broken > cl.received {
 				return errRestockBrokenOverReceived
 			}
+
+			// THE EXPIRY READ OFF THE BOX — a Jakarta day; the pattern let through only its shape, so a day that is not
+			// on the calendar is refused here. A past day is not: the box says what it says.
+			expiredAt, expiryErr := expiryDay(line.GetExpiresOn())
+			if expiryErr != nil {
+				return expiryErr
+			}
+
+			cl.expiredAt = expiredAt
 
 			// WHERE THE GOOD UNITS WENT. Every unit in stock is on a placement (there-is-no-unplaced-pile), each named
 			// once, and together they hold exactly received − broken.
@@ -190,10 +209,12 @@ func (s *Service) RestockRequestAccept(
 
 			// THE PROBLEM ROWS, written before stock moves: broken as typed, missing worked out, each with the warehouse's
 			// optional note (a-broken-reason-is-optional) and the landed price — the same as a good unit's
-			// (all-qty-is-every-unit-ordered). Keyed by restock and product, one row per kind.
+			// (all-qty-is-every-unit-ordered). Keyed by restock and product, one row per kind. The broken row also keeps
+			// the units' photo (a-broken-product-carries-a-photo); a line with no broken unit has no such row, so a photo
+			// sent for it is stored nowhere, and a missing row never has one.
 			landed := inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty)
 
-			problem := func(kind string, count int64, note string) inventory_service_models.RestockProblemItem {
+			problem := func(kind string, count int64, note, photo string) inventory_service_models.RestockProblemItem {
 				return inventory_service_models.RestockProblemItem{
 					RestockID:         rr.ID,
 					ProductID:         item.ProductID,
@@ -203,15 +224,16 @@ func (s *Service) RestockRequestAccept(
 					PriceUnit:         landed,
 					Total:             landed * float64(count),
 					Note:              note,
+					PhotoFile:         photo,
 				}
 			}
 
 			if line.broken > 0 {
-				problems = append(problems, problem(restockProblemBroken, line.broken, line.brokenNote))
+				problems = append(problems, problem(restockProblemBroken, line.broken, line.brokenNote, line.brokenPhoto))
 			}
 
 			if missing := item.Count - line.received; missing > 0 {
-				problems = append(problems, problem(restockProblemMissing, missing, line.missingNote))
+				problems = append(problems, problem(restockProblemMissing, missing, line.missingNote, ""))
 			}
 
 			// Where the good units went, for the answer — the ledger's rack rows below are the record.
@@ -246,6 +268,45 @@ func (s *Service) RestockRequestAccept(
 			}
 
 			rr.Problems = append(rr.Problems, problems...)
+
+			// THE PROBLEM IS A SYSTEM TAG, NOT A STATUS (a-restock-problem-is-a-system-tag, the owner's "A": one tag per
+			// kind): missing units put *Barang kurang* on, broken units *Barang rusak* — the app puts them on, in this
+			// transaction, and the restock stays accepted. Nobody puts them on or takes them off by hand.
+			problemTagErr := putAppTags(tx, rr.ID, time.Now(), problemAppTasks(problems)...)
+			if problemTagErr != nil {
+				return problemTagErr
+			}
+		}
+
+		// THE DOOR on Analytic's Restock (the-inventory-metrics-prototype-is-accepted: broken and missing at the door),
+		// keyed like the batch the line's good units mint — the restock's warehouse and team, the line's supplier — and
+		// written as the transaction's last rows, with its stock changes (inventory_ledgers.StockTransaction).
+		door := make([]inventory_ledgers.DoorRow, 0, len(rr.Items))
+		for i := range rr.Items {
+			item := rr.Items[i]
+			line := counted[item.ID]
+
+			door = append(door, inventory_ledgers.DoorRow{
+				WarehouseID: rr.WarehouseID,
+				TeamID:      rr.TeamID,
+				ProductID:   item.ProductID,
+				SupplierID:  derefID(item.SupplierID),
+				Source:      inventory_ledgers.DoorRestock,
+				Broken:      line.broken,
+				Missing:     item.Count - line.received,
+			})
+		}
+
+		doorErr := inventory_ledgers.NoteDoor(tx, door...)
+		if doorErr != nil {
+			return doorErr
+		}
+
+		// THE COURIER'S COD on Analytic's Restock, on the accept day: Terima's final figure, spread over the lines by the
+		// units ordered as the landed price spreads it (the-restock-before-the-accept-prototype-is-accepted).
+		codErr := inventory_ledgers.NoteRestockFacts(tx, restockCODFacts(&rr, rr.Items, courierCharge)...)
+		if codErr != nil {
+			return codErr
 		}
 
 		// THE DECIDED LEDGERS, in the same transaction (the-decided-ledgers-come-before-the-restock-accept): one batch per
@@ -268,7 +329,9 @@ func (s *Service) RestockRequestAccept(
 				PriceUnit:         inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty),
 				SupplierID:        derefID(item.SupplierID),
 				SupplierChannelID: derefID(item.SupplierChannelID),
-				Placements:        placements,
+				// On the batch this line mints — none for a line with no good unit, so its date is stored nowhere.
+				ExpiredAt:  line.expiredAt,
+				Placements: placements,
 			})
 		}
 
@@ -294,9 +357,13 @@ func (s *Service) RestockRequestAccept(
 		rr.AcceptedByUserID = actor
 		rr.AcceptedAt = &acceptedAt
 
-		// The courier's charge: ONE per restock, on the restock, with its note (the-courier-is-paid-once-per-restock).
+		// The courier's charge: ONE per restock, on the restock, with its note (the-courier-is-paid-once-per-restock)
+		// and the photo of its slip (the-courier-slip-has-an-optional-photo) — on the row this transaction already holds.
+		// FINAL: it REPLACES whatever Tandai Tiba noted, never adds to it — the page opens with Tiba's and sends what is
+		// in its form (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
 		rr.WarehouseAdditionalCost = courierCharge
 		rr.WarehouseAdditionalCostNote = courierNote
+		rr.WarehouseAdditionalCostFile = courierSlip
 
 		updates := map[string]any{
 			"status":                         restockStatusAccepted,
@@ -304,6 +371,7 @@ func (s *Service) RestockRequestAccept(
 			"accepted_at":                    acceptedAt,
 			"warehouse_additional_cost":      courierCharge,
 			"warehouse_additional_cost_note": courierNote,
+			"warehouse_additional_cost_file": courierSlip,
 			"transaction_id":                 rr.TransactionID,
 			"updated_at":                     acceptedAt,
 		}
@@ -349,6 +417,36 @@ func (s *Service) RestockRequestAccept(
 	}), nil
 }
 
+// problemAppTasks is the app tasks whose tags the problem rows call for — "restock.problem.missing" for any missing
+// units, "restock.problem.broken" for any broken ones; each once.
+func problemAppTasks(problems []inventory_service_models.RestockProblemItem) []string {
+	var missing, broken bool
+
+	for _, p := range problems {
+		if p.Count <= 0 {
+			continue
+		}
+
+		switch p.ProblemType {
+		case restockProblemMissing:
+			missing = true
+		case restockProblemBroken:
+			broken = true
+		}
+	}
+
+	tasks := make([]string, 0, 2)
+	if missing {
+		tasks = append(tasks, appTaskProblemMissing)
+	}
+
+	if broken {
+		tasks = append(tasks, appTaskProblemBroken)
+	}
+
+	return tasks
+}
+
 // acceptDescription is the accept's trail row in words: what broke, what was missing and what the courier asked at the
 // door — "accepted — 1 broken, 2 missing; courier's charge Rp 5.000". The charge sits on the step that paid it, so the
 // team that owes it sees it on its own timeline (#184) without a step of its own (every-status-change-is-logged).
@@ -375,4 +473,20 @@ func derefID(id *uint64) uint64 {
 	}
 
 	return *id
+}
+
+// expiryDay is an accept line's expiry day as the batch stores it: that Jakarta day's midnight
+// (the-warehouse-types-the-expiry-at-the-accept — the date alone, Jakarta's). Empty is none (nil). A string of the right
+// shape that is not a day on the calendar ("2026-02-30") is refused.
+func expiryDay(day string) (*time.Time, error) {
+	if day == "" {
+		return nil, nil
+	}
+
+	at, err := time.ParseInLocation("2006-01-02", day, jakarta)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %q", errRestockExpiryInvalid, day)
+	}
+
+	return &at, nil
 }

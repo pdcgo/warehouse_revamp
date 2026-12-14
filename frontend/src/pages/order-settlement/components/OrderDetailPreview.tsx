@@ -15,7 +15,7 @@ import { OrderStatusBadge } from "../../../components/badges/OrderStatusBadge";
 import { InfoPanel } from "../../order-detail/components/InfoPanel";
 import { TimelinePanel } from "../../order-detail/components/TimelinePanel";
 import { OrderLedgerPanel } from "./OrderLedgerPanel";
-import type { EntryDraft } from "./AddEntryDialog";
+import type { EntryDraft } from "../../../features/settlement/AddEntryDialog";
 import type { OrderSettlement, PostingRole } from "../model";
 
 // THE SETTLEMENT LEDGER IN ITS REAL SEAT — `context.md` §What Frontend Expected 1:

@@ -1,8 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
+import { dayKey } from "../../../.storybook/fixtures";
+import { settlementWindowCalls } from "../../../.storybook/settlementAnalyticStub";
 import { closeShopForStory } from "../../../.storybook/shopStub";
+import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
+import { orderAnalyticClient, shopClient } from "../../api/clients";
+import { toastSays } from "../../components/feedback/toastStory";
+import { GroupType as PbGroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { METRICS, catalogueMetrics, metricById, tableGroups, TABLE_GROUPS } from "../../features/analytic/catalogue";
 import { AnalyticPage } from "./index";
 
@@ -43,7 +49,7 @@ const OrdersAndSettlementByDay = at(`?g=daily&m=${CREATED},metrics/settlement&r=
 const SettlementByDay = at("?g=daily&m=metrics/settlement&r=2026-10-01..2026-10-07");
 
 const meta = {
-  title: "Pages/Analytic/Composer",
+  title: "Pages/Every Team/Analytic/Composer",
   component: ByShop,
   // Signed in, as a team: the served metrics are read in its scope (a-warehouse-reads-the-orders-it-ships).
   parameters: { dataRouter: true, signedIn: true },
@@ -248,8 +254,7 @@ export const SwitchGroupToShop: Story = {
 
     await waitFor(() => expect(canvas.queryByTestId("analytic-chip-metrics-inventory-lost")).toBeNull());
     await expect(canvas.getByTestId("analytic-chip-metrics-orders-created")).toBeVisible();
-    const toast = await screen.findByText("Lost stock removed");
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays("Lost stock removed");
     await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(0));
   },
 };
@@ -309,8 +314,7 @@ export const AddingStockLostRemovesTheShopFilter: Story = {
     await userEvent.click(menu.getByTestId("analytic-metric-metrics-inventory-lost"));
 
     await waitFor(() => expect(canvas.queryByTestId("analytic-filter-shop")).toBeNull());
-    const toast = await screen.findByText("Shop filter removed");
-    await waitFor(() => expect(toast).toBeVisible());
+    await toastSays("Shop filter removed");
     await expect(canvas.getByTestId("analytic-chip-metrics-inventory-lost")).toBeVisible();
   },
 };
@@ -548,6 +552,86 @@ export const ARangeOverAYearIsNotSent: Story = {
   },
 };
 
+// A RANGE OVER A YEAR IS NOT LOADED (a-metric-reads-at-most-a-year; backlog #130). Orders created and Settlement by day,
+// loaded over the last 7 days; then today and the 400 days before it — 401 days — picked on the calendar: the line says a
+// year at most, nothing is asked of a service for it, and NOTHING of the last window stays on screen — every headline
+// card `—`, no row, no as-of, no refusal. (TanStack kept a DISABLED query's last answer as its placeholder, so the last
+// 7 days stood under a picker naming the 401-day window, as if they were its.) A valid range again loads as before. The
+// reads are counted at the settlement stub, which records every window it is asked for — the page asks every chosen
+// metric's service in one read, so none of them is asked when settlement is not.
+const TODAY = dayKey(0);
+const OVER_A_YEAR_FROM = dayKey(400);
+const OrdersAndSettlementOverAWeek = at(`?g=daily&m=${CREATED},metrics/settlement&r=7d`);
+
+/** Pick `from`–`to` on the range calendar, as a person does: the end day, back month by month to the start day, Apply. */
+async function pickRange(canvas: ReturnType<typeof within>, from: string, to: string) {
+  await userEvent.click(canvas.getByTestId("analytic-range"));
+  // The panel portals — it is on `screen`, not in the canvas — and animates in before it takes a click.
+  const end = await screen.findByTestId(`analytic-range-day-${to}`);
+  await waitFor(() => expect(end).toBeVisible());
+  await userEvent.click(end);
+  for (let i = 0; i < 24 && screen.queryByTestId(`analytic-range-day-${from}`) === null; i++) {
+    await userEvent.click(screen.getByTestId("analytic-range-prev"));
+  }
+  await userEvent.click(screen.getByTestId(`analytic-range-day-${from}`));
+  await userEvent.click(screen.getByTestId("analytic-range-apply"));
+}
+
+const anyRow = (canvas: ReturnType<typeof within>) => canvas.queryAllByTestId(/^analytic-row-/);
+
+async function aRangeOverAYearIsNotLoaded(canvasElement: HTMLElement, message: string) {
+  const canvas = await loaded(canvasElement);
+  // The loaded report the longer range must not keep showing.
+  await waitFor(() => expect(canvas.getByTestId(`analytic-row-${TODAY}`)).toBeVisible(), { timeout: 3000 });
+  await waitFor(() => expect(canvas.getByTestId("analytic-headline-sales-value")).toHaveTextContent(/300\.000/));
+  await expect(canvas.getByTestId("analytic-headline-created_count-value")).not.toHaveTextContent("—");
+  await waitFor(() => expect(canvas.getByTestId("analytic-as-of")).toBeVisible(), { timeout: 3000 });
+  settlementWindowCalls.splice(0);
+
+  await pickRange(canvas, OVER_A_YEAR_FROM, TODAY);
+
+  await expect(await canvas.findByTestId("analytic-range-invalid")).toHaveTextContent(message);
+  await waitFor(() => expect(canvas.getByTestId("analytic-headline-created_count-value")).toHaveTextContent("—"));
+  await expect(canvas.getByTestId("analytic-headline-sales-value")).toHaveTextContent("—");
+  await expect(anyRow(canvas)).toHaveLength(0);
+  await expect(canvas.getByTestId("analytic-table-empty")).toBeVisible();
+  await expect(canvas.queryByTestId("analytic-as-of")).toBeNull();
+  await expect(canvas.queryByTestId("analytic-error")).toBeNull();
+  // Not loaded: nothing was asked for that window.
+  await expect(settlementWindowCalls.filter((call) => call.from === OVER_A_YEAR_FROM)).toEqual([]);
+
+  // A valid range again — the last 14 days, a window not read before — loads as before.
+  await userEvent.click(canvas.getByTestId("analytic-range"));
+  const quick = await screen.findByTestId("analytic-range-quick-14");
+  await waitFor(() => expect(quick).toBeVisible());
+  await userEvent.click(quick);
+
+  await waitFor(() => expect(canvas.getByTestId(`analytic-row-${TODAY}`)).toBeVisible(), { timeout: 3000 });
+  await expect(canvas.queryByTestId("analytic-range-invalid")).toBeNull();
+  await waitFor(() => expect(canvas.getByTestId("analytic-headline-sales-value")).toHaveTextContent(/300\.000/));
+  await expect(canvas.getByTestId("analytic-headline-created_count-value")).not.toHaveTextContent("—");
+  await waitFor(() => expect(canvas.getByTestId("analytic-as-of")).toBeVisible(), { timeout: 3000 });
+  await expect(settlementWindowCalls).toContainEqual({ from: dayKey(13), to: TODAY });
+}
+
+export const ARangeOverAYearDrawsNoReport: Story = {
+  name: "A Range over a Year Draws No Report",
+  render: () => <OrdersAndSettlementOverAWeek />,
+  play: async ({ canvasElement }) =>
+    aRangeOverAYearIsNotLoaded(canvasElement, "That range covers 401 days. A report reads at most 366 — pick a year at most."),
+};
+
+export const ARangeOverAYearDrawsNoReportIndonesian: Story = {
+  name: "A Range over a Year Draws No Report (Indonesian)",
+  render: () => <OrdersAndSettlementOverAWeek />,
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) =>
+    aRangeOverAYearIsNotLoaded(
+      canvasElement,
+      "Rentang itu mencakup 401 hari. Laporan membaca maksimal 366 hari — pilih paling lama setahun.",
+    ),
+};
+
 // AS OF WHEN (a-money-metric-says-as-of-when): orders and settlement are two folds, so the table says the OLDER of their
 // two times — everything up to it is in every figure.
 export const SaysAsOfWhen: Story = {
@@ -556,5 +640,64 @@ export const SaysAsOfWhen: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(await canvas.findByTestId("analytic-as-of")).toHaveTextContent("14:04 WIB");
+  },
+};
+
+// THE HEADLINE IS ASKED WITH THE SEARCH (#134, the-speed-audits-old-findings-are-fixed-smallest-first) — a service's
+// SUMMARY needs no keys, so it goes out beside the search that ranks the rows, not after it; the rows' own figures still
+// wait for the search's keys.
+let searchHeld: HeldRpc | undefined;
+const metricDataGroups = () =>
+  callsOf(orderAnalyticClient.metricData).map(([req]) => (req as { groupBy: PbGroupType }).groupBy);
+
+export const TheHeadlineIsAskedWithTheSearch: Story = {
+  name: "Headline asked with the search",
+  render: () => <OrdersByShopAllRows />,
+  beforeEach: () => {
+    // The search answers late — the headline goes out meanwhile.
+    searchHeld = holdRpc(orderAnalyticClient, "metricSearch");
+    const spy = spyOn(orderAnalyticClient, "metricData");
+
+    return () => {
+      searchHeld?.restore();
+      spy.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(metricDataGroups()).toEqual([PbGroupType.SUMMARY]), { timeout: 5000 });
+
+    searchHeld?.release();
+    const canvas = await loaded(canvasElement);
+
+    await expect(metricDataGroups()).toEqual([PbGroupType.SUMMARY, PbGroupType.SHOP]);
+    await expect(canvas.getByTestId("analytic-headline-created_count")).toBeVisible();
+  },
+};
+
+// THE ROWS' NAMES ARE ASKED WITH THE SEARCH (#134) — a shop's name needs only the page's keys, which the search gives, so
+// ShopByIds goes out beside the figures for those keys, not after them; the rows then find their names already read, and
+// nothing asks them again.
+let figuresHeld: HeldRpc | undefined;
+
+export const TheRowNamesAreAskedWithTheSearch: Story = {
+  name: "Row names asked with the search",
+  render: () => <OrdersByShopAllRows />,
+  beforeEach: () => {
+    // The figures answer late — the rows' names go out meanwhile.
+    figuresHeld = holdRpc(orderAnalyticClient, "metricData");
+    const spy = spyOn(shopClient, "shopByIds");
+
+    return () => {
+      figuresHeld?.restore();
+      spy.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(callsOf(shopClient.shopByIds)).toHaveLength(1), { timeout: 5000 });
+
+    figuresHeld?.release();
+    await loaded(canvasElement);
+
+    await expect(callsOf(shopClient.shopByIds)).toHaveLength(1);
   },
 };

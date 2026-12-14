@@ -4,7 +4,8 @@ Assembles one configuration struct from layered sources: struct defaults, then a
 the environment — each layer overriding only what it actually defines.
 
 - **Runnable usage:** [example_test.go](example_test.go) — compiled by `go test`, so it cannot drift
-- **Real callers:** [backend/cmd/app_development/config.go](../../cmd/app_development/config.go),
+- **Real callers:** [backend/cmd/app_development/config.go](../../cmd/app_development/config.go) (its layers picked
+  by build tag in [stable/config.go](../../cmd/app_development/stable/config.go)),
   [tools/san/config.go](../../../tools/san/config.go)
 
 ```go
@@ -50,6 +51,7 @@ zero value ─→ struct defaults ─→ config.yaml ─→ environment ─→ c
 | `NewEnvSecretProvider(prefix)` | fields tagged `env:"NAME"`, read from the process environment. `prefix` is prepended: `"APP_"` + `PORT` → `APP_PORT` |
 | `NewYamlSecretProvider(path)` | a YAML file. Missing file is an **error** |
 | `NewOptionalYamlSecretProvider(path)` | same, but a missing file is a **no-op**. For the local override file that only exists on a developer's machine |
+| `&YamlSecretProvider{Path: p, Required: keys}` | a YAML file that must set each top-level key itself — one absent, or with no value, is an **error** naming the file and the key, and nothing is written. For a file whose missing key would quietly read a wrong default (the stable build's `config.yaml`, [backend/cmd/app_development/stable/config.go](../../cmd/app_development/stable/config.go)) |
 | `NewGoogleSecretProvider(ctx, project, secret)` | Secret Manager, parsed as YAML — and JSON is valid YAML, so a JSON payload works unchanged |
 | `NewGoogleSecretVersionProvider(ctx, name)` | the same, pinned to an exact version. **Prefer this in production** — `latest` means a deploy can silently pick up a secret someone changed an hour ago |
 

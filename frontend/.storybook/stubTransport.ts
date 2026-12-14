@@ -40,7 +40,14 @@ import {
   LiabilitySourceType,
   LiabilityTermsService,
 } from "../src/gen/warehouse/liability/v1/liability_pb";
-import { liabilityListCalls, resetLiabilityListCalls } from "./liabilityScenario";
+import {
+  liabilityListCalls,
+  liabilityPairScenario,
+  liabilityPaymentScenario,
+  resetLiabilityListCalls,
+} from "./liabilityScenario";
+import { firstDayOfBucket, resetStatementCalls, statementAsks, statementCalls } from "./statementScenario";
+import { GroupType } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
 import { OrderDraftService } from "../src/gen/warehouse/selling/v1/order_draft_pb";
 import type { OrderDraft } from "../src/gen/warehouse/selling/v1/order_draft_pb";
 import { draftGaps } from "../src/features/orderDrafts/draftReadiness";
@@ -55,6 +62,7 @@ import {
 import { ShopService } from "../src/gen/warehouse/selling/v1/selling_pb";
 import { ShipmentChannelService } from "../src/gen/warehouse/shipment/v1/shipment_pb";
 import { ReceiptCheckResult, ReceiptService } from "../src/gen/warehouse/shipment/v1/receipt_pb";
+import { ShipmentTrackingService } from "../src/gen/warehouse/shipment/v1/tracking_pb";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { TeamService, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
@@ -69,17 +77,26 @@ import {
 } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 import { shopEntrySettlementPost, shopSettlementEntryList } from "./shopEntriesStub";
 import * as settlementFixtures from "../src/pages/order-settlement/fixtures";
-import { resetSettlementImportScenario, settlementImportScenario } from "./settlementImportScenario";
+import { settlementScenario } from "./settlementScenario";
+import {
+  EXTENSION_SYNC_IMPORT,
+  EXTENSION_SYNC_LINES,
+  resetSettlementImportScenario,
+  settlementImportScenario,
+} from "./settlementImportScenario";
 import {
   ADMIN_TEAM,
   labelScanScenario,
   orderExportScenario,
   orderImportScenario,
+  orderCreateScenario,
   orderKeyScenario,
   orderStatScenario,
+  orderDraftListScenario,
   receiptCheckScenario,
   receiptUpdateScenario,
   orderLabelScenario,
+  returnAcceptScenario,
   sessionScenario,
   statusChangeScenario,
   takeRefusalScenario,
@@ -103,6 +120,8 @@ import { settlementAnalyticService } from "./settlementAnalyticStub";
 import { shopService } from "./shopStub";
 import { categoryService } from "./categoryStub";
 import {
+  discoverStockByIds,
+  discoverStockHistory,
   orderActivityStat,
   orderProductActivityByIds,
   ownerBatchList,
@@ -110,32 +129,82 @@ import {
   ownerStockHistory,
   ownerStockSample,
   ownerStockStat,
+  productDailyMoves,
   productService,
+  productSupplierGoods,
   shelfSample,
 } from "./productStub";
 import { restockRequestService } from "./restockStub";
+import { resetUploadScenario, uploadScenario } from "./uploadScenario";
 import { batchStubService } from "./batchStub";
+import { batchRevalue } from "./batchPriceStub";
 import { RestockRequestService } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
 import { warehouseTransferService } from "./warehouseTransferStub";
+import { customShipmentPickLocations, customShipmentService } from "./customShipmentStub";
+import { CustomShipmentService } from "../src/gen/warehouse/inventory/v1/custom_shipment_pb";
 import { opnameService } from "./opnameStub";
 import { OpnameService } from "../src/gen/warehouse/inventory/v1/opname_pb";
-import { batchList, foundRequestService, stockAdjust } from "./foundRequestStub";
+import { batchList, foundOrderNotesOf, foundRequestService, stockAdjust } from "./foundRequestStub";
 import { expenseService } from "./expenseStub";
 import { warehouseProductSearch } from "./warehouseProductSearchStub";
 import { warehouseStockList } from "./warehouseStockListStub";
+import { productReprintList, productReprintRecord } from "./productReprintStub";
+import { productTagService } from "./productTagStub";
+import { productCodeService } from "./productCodeStub";
+import { teamCodeService } from "./teamCodeStub";
+import { teamMarkService } from "./teamMarkStub";
 import { FoundRequestService } from "../src/gen/warehouse/inventory/v1/found_request_pb";
-import { rackService } from "./rackStub";
+import { rackAdjusted, rackService } from "./rackStub";
 import { stockRackService, stockRestockService, stockSkuService } from "./stockStub";
 import { RackService as StockRackService } from "../src/gen/warehouse/stock/v1/rack_pb";
 import { RestockService as StockRestockService } from "../src/gen/warehouse/stock/v1/restock_pb";
 import { SkuService as StockSkuService } from "../src/gen/warehouse/stock/v1/sku_pb";
 import { returnConfigurationService } from "./returnConfigurationStub";
 import { orderReturnAccept, orderStatusChange, readsOrder, returnLabelsOf, scenarioStatus } from "./returnAcceptStub";
+// Cetak ulang label's two stamps and the server's rule over them (a-changed-label-asks-the-warehouse-to-reprint).
+import {
+  labelPrintedAtOf,
+  reprintLabelOf,
+  reprintLabelScenario,
+  resetReprintLabels,
+  stampChanged,
+  stampPrinted,
+} from "./reprintLabelScenario";
+import {
+  carriesAnyTag,
+  createTag as createOrderTag,
+  deleteTag as deleteOrderTag,
+  listTags,
+  manageTags,
+  orderTagScenario,
+  refuseUnlessRole as refuseOrderTagRole,
+  renameTag as renameOrderTag,
+  resetOrderTagScenario,
+  setTag as setOrderTag,
+  tagsOnWire,
+} from "./orderTagScenario";
+import { OrderTagType } from "../src/gen/warehouse/selling/v1/order_tag_pb";
+import { orderShopUpdate, resetOrderShopFixes, shopFixNotesOf, shopOf } from "./orderShopStub";
+import { orderPickLines, stockPickLocations as stockPickLocationsOf } from "./bulkPickStub";
+import { orderPrintByIds } from "./orderPrintStub";
+import { orderRefsByIds, orderSettlementList } from "./settlementListStub";
 import { orderByExternalRefs, orderDraftByExternalRefs } from "./duplicateRefStub";
+import { recordTrackingLinkSave, resetTrackingLinkScenario, storyLinkOf } from "./trackingLinkStub";
+import {
+  checkedBiteshipCode,
+  resetTrackingScenario,
+  seededBiteshipCodes,
+  storyTrackingAnswer,
+} from "./shipmentTrackingStub";
+import { trackingLinkProblem } from "../src/features/shipment/trackingLink";
 import { orderAnswerInterceptor, refuseOrderCreateIfScripted } from "./orderAnswerStub";
 import { warehouseFeeService } from "./warehouseFeeStub";
 import { warehouseInfoService } from "./warehouseInfoStub";
+import { AppService } from "../src/gen/warehouse/app/v1/app_pb";
+import { appService, recordAppFile, recordAppIcon } from "./appStub";
 import { agentService } from "./agentStub";
+import { NotificationService } from "../src/gen/warehouse/notification/v1/notification_pb";
+import { notificationService } from "./notificationStub";
 import { supplierGoods } from "./supplierGoodsStub";
 import { AgentService } from "../src/gen/warehouse/user/v1/agent_pb";
 import { WarehouseFeeService } from "../src/gen/warehouse/warehouse/v1/warehouse_fee_pb";
@@ -179,9 +248,10 @@ import {
   expenseDays,
   orderDetailFor,
   orderDraftDetailFor,
+  orderDraftItems,
   orderDrafts,
+  regionMatchFor,
   STATUS_OFFSET,
-  pickLocationsByTransaction,
   orders,
   productCosts,
   products,
@@ -325,8 +395,11 @@ function ledgerFor(teamId: bigint, counterpartyId: bigint) {
 }
 
 function positionsFor(teamId: bigint) {
-  const rows =
-    teamId === 11n
+  // A story's own pairs for this team when it set them (liabilityPairScenario) — else Gudang Pusat's, or their mirror.
+  const own = liabilityPairScenario.positionsOf[teamId.toString()];
+  const rows = own
+    ? own.map((p) => ({ ...p }))
+    : teamId === 11n
       ? positionsTable
       : positionsTable
           .filter((p) => p.counterpartyId === teamId)
@@ -344,14 +417,52 @@ function positionsFor(teamId: bigint) {
 
 // The shipment channel table — WRITEABLE, because create, edit, delete and restore are the screen. The
 // rows carry real timestamps so the Updated column moves when a write lands. Reset per story.
-type StubChannel = (typeof shipmentChannels)[number] & { createdAt: ReturnType<typeof timestampFromDate>; updatedAt: ReturnType<typeof timestampFromDate> };
+//
+// THE TRACKING LINK (`tracking_url`): a seeded row carries none of its own (`trackingUrl` undefined) and is served the
+// link its story gave it (`trackingLinksForStory`, trackingLinkStub.ts — none by default); a Create or Update writes the
+// row's own, "" included, under the server's rule (shipment_v1 tracking_url.go — the same `trackingLinkProblem`).
+type StubChannel = (typeof shipmentChannels)[number] & {
+  createdAt: ReturnType<typeof timestampFromDate>;
+  updatedAt: ReturnType<typeof timestampFromDate>;
+  trackingUrl?: string;
+  // The code Biteship knows the courier by — seeded as shipment 00004 does (shipmentTrackingStub.ts), written by Create
+  // and Update under the server's rule; "" = not tracked.
+  biteshipCourierCode: string;
+};
 const channelSeedDate = new Date("2026-09-01T09:00:00+07:00");
 const seedChannels = (): StubChannel[] =>
-  shipmentChannels.map((c) => ({ ...c, createdAt: timestampFromDate(channelSeedDate), updatedAt: timestampFromDate(channelSeedDate) }));
+  shipmentChannels.map((c) => ({
+    ...c,
+    createdAt: timestampFromDate(channelSeedDate),
+    updatedAt: timestampFromDate(channelSeedDate),
+    biteshipCourierCode: seededBiteshipCodes[c.code] ?? "",
+  }));
 let channelTable: StubChannel[] = seedChannels();
 
 export function resetShipmentChannels() {
   channelTable = seedChannels();
+  resetTrackingLinkScenario();
+  // …and the tracking a story gave its resis (shipmentTrackingStub.ts): off again — the pages read as before tracking.
+  resetTrackingScenario();
+}
+
+/** A channel as the server answers it — with its tracking link (its own once written, else its story's). */
+function servedChannel(row: StubChannel): StubChannel {
+  return { ...row, trackingUrl: row.trackingUrl ?? storyLinkOf(row.id) };
+}
+
+// The server's refusals of a link, word for word (shipment_v1 tracking_url.go) — the form refuses the same first.
+const trackingRefusal = {
+  notHttps: "the tracking link must start with https://",
+  noResi: "the tracking link must hold {resi} where the resi goes",
+  notAUrl: "the tracking link is not a web address",
+} as const;
+
+function checkedTrackingUrl(raw: string): string {
+  const link = raw.trim();
+  const problem = trackingLinkProblem(link);
+  if (problem !== null) throw new ConnectError(trackingRefusal[problem], Code.InvalidArgument);
+  return link;
 }
 
 // THE NOTES WRITTEN IN A STORY (a-note-is-a-timeline-row) — WRITEABLE, because Add Note is the screen. Kept beside
@@ -365,6 +476,22 @@ let nextNoteLogId = 9_000n;
 export function resetOrderNotes() {
   writtenNotes = new Map();
   nextNoteLogId = 9_000n;
+  // …and the shops a story fixed, with their note rows (orderShopStub.ts).
+  resetOrderShopFixes();
+  // …and Cetak ulang label's prints and changes (reprintLabelScenario.ts), which a print or an Edit Resi writes.
+  resetReprintLabels();
+  // …and the order tags a story made, renamed, deleted, put on or took off (orderTagScenario.ts).
+  resetOrderTagScenario();
+}
+
+// AN ORDER'S TWO SIDES — the selling team that placed it and the warehouse that ships it — are the ones that tag it
+// (the-order-tags-prototype-is-accepted); any other caller, a return warehouse that does not ship it included, is
+// NotFound, as the server's `id = ? AND (team_id = ? OR warehouse_id = ?)`.
+function onOrderSide(teamId: bigint, orderId: bigint) {
+  const order = orderDetailFor(orderId);
+  if (!order || (order.teamId !== teamId && order.warehouseId !== teamId)) {
+    throw new ConnectError("order not found", Code.NotFound);
+  }
 }
 
 function channelById(id: bigint): StubChannel {
@@ -412,8 +539,8 @@ function refuseTakeIfScripted() {
 
 // THE ORDER IMPORT'S STREAM, as the server writes it (order_import.go): the reading, the count, one line per order —
 // WARN for one not applied — and the tally on the last. The same log for either platform; the request is kept.
-async function* orderImportLog(platform: "shopee" | "tiktok", req: { shopId: bigint; fileContent: Uint8Array }) {
-  orderImportScenario.last = { platform, shopId: req.shopId, bytes: req.fileContent.length };
+async function* orderImportLog(platform: "shopee" | "tiktok", req: { teamId: bigint; shopId: bigint; fileContent: Uint8Array }) {
+  orderImportScenario.last = { platform, teamId: req.teamId, shopId: req.shopId, bytes: req.fileContent.length };
 
   const info = OrderImportLogLevel.INFO;
 
@@ -487,12 +614,25 @@ function inLiabilityPeriod(unix: bigint, filter: { from?: string; to?: string } 
 // itself, so a shallow spread of the array would still hand the next story the mutated object — and
 // a claim another story already refused would render as terminal, making "there is a Reject button"
 // depend on which story ran first.
+// A story's payment statuses (liabilityPaymentScenario), applied on the first payment call after its `beforeEach` set
+// them and then emptied — so a creditor's story can open on a claim its payer already cancelled.
+function applyPaymentScenario() {
+  for (const [id, status] of Object.entries(liabilityPaymentScenario.statusOf)) {
+    const row = paymentsTable.find((p) => p.id === BigInt(id));
+    if (row) {
+      row.status = status;
+    }
+  }
+  liabilityPaymentScenario.statusOf = {};
+}
+
 export function resetLiabilityPayments() {
   paymentsTable = liabilityPayments.map((p) => ({ ...p }));
   nextPaymentId = 700n;
   positionsTable = liabilityPositions.map((p) => ({ ...p }));
   paymentRequestsTable = liabilityPaymentRequests.map((r) => ({ ...r }));
   resetLiabilityListCalls();
+  resetStatementCalls();
 }
 
 // ── The settlement importer — a statement in, rows posted, the import streamed ─────────────────────
@@ -516,6 +656,13 @@ export function resetSettlementImports() {
   nextImportLineId = 99_000n;
   resetSettlementImportScenario();
 }
+
+// With `settlementImportScenario.extensionSync`, the team's list also holds one EXTENSION sync, newest first, and its
+// lines (the-extension-syncs-shopee-wallet-transactions) — read at call time, so a story's beforeEach can turn it on.
+const importsNow = (): StubImport[] =>
+  settlementImportScenario.extensionSync ? [{ ...EXTENSION_SYNC_IMPORT, tally: { ...EXTENSION_SYNC_IMPORT.tally } }, ...importsTable] : importsTable;
+const importLinesNow = (): StubImportLine[] =>
+  settlementImportScenario.extensionSync ? [...EXTENSION_SYNC_LINES, ...importLinesTable] : importLinesTable;
 
 type ImportMessage = { level: LogLevel; message: string; step?: number; count?: number; file?: StubImport };
 
@@ -758,7 +905,11 @@ let uploadSeq = 0;
 
 // The resource types a real Document carries a PUBLIC url for (document.proto). A receipt or a proof is
 // private: it has no public url and is opened through GetDownloadUrl instead.
-const PUBLIC_DOCUMENTS = new Set([DocumentResourceType.PROFILE_PICTURE, DocumentResourceType.PRODUCT_IMAGE]);
+const PUBLIC_DOCUMENTS = new Set([
+  DocumentResourceType.PROFILE_PICTURE,
+  DocumentResourceType.PRODUCT_IMAGE,
+  DocumentResourceType.APP_ICON,
+]);
 
 export function stubUploads() {
   for (const url of [...uploadedDocs.values(), ...[...pendingUploads.values()].map((p) => p.objectUrl)]) {
@@ -768,6 +919,9 @@ export function stubUploads() {
   uploadedDocs.clear();
   documentShares.length = 0;
   uploadSeq = 0;
+  resetUploadScenario();
+  // useDocumentUpload's PUT goes through XHR (for its progress) — the same made-up origin, played below.
+  stubXhrUploads();
 
   // Wrapped ONCE and kept: re-wrapping per story would nest a wrapper around a wrapper each time.
   const w = window as unknown as { __storybookRealFetch?: typeof fetch };
@@ -787,9 +941,58 @@ export function stubUploads() {
       return new Response(null, { status: 404, statusText: "Unknown upload token" });
     }
 
+    // A story holding the uploads (uploadScenario.ts): the bytes are still on their way until it lets them through.
+    if (uploadScenario.gate) await uploadScenario.gate;
+
     pending.objectUrl = URL.createObjectURL(init?.body instanceof Blob ? init.body : new Blob([]));
     return new Response(null, { status: 200 });
   }) as typeof fetch;
+}
+
+// THE SAME PUT THROUGH XHR (features/documents/useDocumentUpload.ts sends it so — `fetch` reports no upload progress).
+// Wrapped ONCE, like fetch: a PUT to the made-up origin reports 40% at once, waits while a story holds the uploads
+// (uploadScenario.gate — the uploading state a picture keeps), then 100% and a 200; every other XHR goes through as is.
+function stubXhrUploads() {
+  const proto = XMLHttpRequest.prototype as XMLHttpRequest & { __storybookStubbed?: boolean };
+  if (proto.__storybookStubbed) return;
+  proto.__storybookStubbed = true;
+
+  const realOpen = proto.open as (this: XMLHttpRequest, ...args: unknown[]) => void;
+  const realSend = proto.send;
+  const urls = new WeakMap<XMLHttpRequest, string>();
+
+  proto.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+    urls.set(this, String(args[1]));
+    realOpen.apply(this, args);
+  } as typeof proto.open;
+
+  proto.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
+    const url = urls.get(this) ?? "";
+    if (!url.startsWith(STUB_UPLOAD_ORIGIN + "/")) return realSend.call(this, body);
+
+    const xhr = this;
+    const total = body instanceof Blob ? body.size : 0;
+    const progress = (loaded: number) =>
+      xhr.upload.dispatchEvent(new ProgressEvent("progress", { lengthComputable: total > 0, loaded, total }));
+    const finish = (status: number) => {
+      Object.defineProperty(xhr, "status", { configurable: true, value: status });
+      Object.defineProperty(xhr, "readyState", { configurable: true, value: 4 });
+      xhr.dispatchEvent(new ProgressEvent("load"));
+      xhr.dispatchEvent(new ProgressEvent("loadend"));
+    };
+
+    void (async () => {
+      await Promise.resolve();
+      const pending = pendingUploads.get(url.slice(STUB_UPLOAD_ORIGIN.length + 1));
+      if (!pending) return finish(404);
+
+      progress(total * 0.4);
+      if (uploadScenario.gate) await uploadScenario.gate;
+      pending.objectUrl = URL.createObjectURL(body instanceof Blob ? body : new Blob([]));
+      progress(total);
+      finish(200);
+    })();
+  };
 }
 
 // ByIds answers a map of id → the same slice list, so an anti-join can look one id up directly.
@@ -843,13 +1046,17 @@ type OrderScopeFilter =
       dateField?: OrderDateField;
       // Only orders whose settlement account never opened (a-missing-account-is-found-by-its-opened-at).
       settlementNotOpened?: boolean;
+      // Perlu cetak ulang — only the orders marked Cetak ulang label (the-reprint-label-prototype-is-accepted).
+      reprintLabel?: boolean;
+      // Only orders carrying ANY of these order tags (the-order-tags-prototype-is-accepted).
+      tagIds?: bigint[];
     }
   | undefined;
 
 // The status each status date reads (the-order-list-filters-by-seven-dates).
 const ENTERED_STATUS: Partial<Record<OrderDateField, OrderStatus>> = {
   [OrderDateField.ENTERED_PROCESSED]: OrderStatus.PROCESSED,
-  [OrderDateField.ENTERED_PICKED]: OrderStatus.PICKED,
+  [OrderDateField.ENTERED_PACKED]: OrderStatus.PACKED,
   [OrderDateField.ENTERED_SHIPPING]: OrderStatus.SHIPPING,
   [OrderDateField.ENTERED_COMPLETED]: OrderStatus.COMPLETED,
   [OrderDateField.ENTERED_RETURN]: OrderStatus.RETURN,
@@ -858,7 +1065,7 @@ const ENTERED_STATUS: Partial<Record<OrderDateField, OrderStatus>> = {
 // How far along the line each status is — an order further along went through every earlier step.
 const LINE_RANK: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 1,
-  [OrderStatus.PICKED]: 2,
+  [OrderStatus.PACKED]: 2,
   [OrderStatus.SHIPPING]: 3,
   [OrderStatus.SHIPPED]: 4,
   [OrderStatus.PROBLEM]: 5,
@@ -925,6 +1132,9 @@ function visibleOrders(teamId: bigint, filter: OrderScopeFilter) {
   return orders
     // The return accept's scenario (returnAcceptStub.ts): a story reads some orders in `return`, then accepted.
     .map(scenarioStatus)
+    // The shop a story fixed it to (orderShopStub.ts) — the list's row reads it, and its shop filter matches it, as the
+    // server's `orders.shop_id` (an-orders-shop-is-fixed-from-the-list-row); the fixture's otherwise.
+    .map((o) => ({ ...o, shopId: shopOf(o) }))
     // A label a story gave to several orders (labelScanScenario) — their tracking number, as the server would read it.
     .map((o) => {
       const shared = labelScanScenario.receiptOf[o.id.toString()];
@@ -947,6 +1157,11 @@ function visibleOrders(teamId: bigint, filter: OrderScopeFilter) {
     .filter((o) => !filter?.warehouseId || o.warehouseId === filter.warehouseId)
     // settlement_opened_at IS NULL, as scopedOrders reads it.
     .filter((o) => !filter?.settlementNotOpened || o.settlementOpenedAtUnix === 0n)
+    // Perlu cetak ulang, as scopedOrders reads it — printed, changed after, still in the building (reprintLabelOf).
+    .filter((o) => !filter?.reprintLabel || reprintLabelOf(o.id, o.status))
+    // The Tag filter, ANY of the picked — inside the one scope, so the rows, the tab counts, the Statistik and Ekspor
+    // narrow alike (orderTagScenario.ts).
+    .filter((o) => carriesAnyTag(o.id, filter?.tagIds))
     // Newest first, which is the order the list promises.
     .sort((a, b) => (a.id < b.id ? 1 : -1));
 }
@@ -962,6 +1177,35 @@ function visibleOrders(teamId: bigint, filter: OrderScopeFilter) {
 const inPeriod = (date: string, filter: { from?: string; to?: string } | undefined) =>
   (!filter?.from || date >= filter.from) && (!filter?.to || date <= filter.to);
 
+// THE SPAN THE GRAIN UNLOCKS, refused as the server refuses it (backend/pkgs/san_period `CheckSpan`): 366 days, 60
+// months, 20 years, counted in the grain's own buckets with both ends' buckets included — so a story that sends a range
+// too long for its grain sees the server's InvalidArgument, not rows the real API would never return. Counted here from
+// the labels' calendar fields, independently of the screen's own check (lib/period `spanBuckets`).
+function refuseLongSpan(filter: { from?: string; to?: string } | undefined, groupBy: GroupType) {
+  const [fy, fm] = (filter?.from ?? "").split("-").map(Number);
+  const [ty, tm] = (filter?.to ?? "").split("-").map(Number);
+  if (!fy || !ty) return;
+
+  const [noun, adjective, max, buckets] =
+    groupBy === GroupType.YEARLY
+      ? ["year", "yearly", 20, ty - fy + 1]
+      : groupBy === GroupType.MONTHLY
+        ? ["month", "monthly", 60, (ty - fy) * 12 + (tm! - fm!) + 1]
+        : [
+            "day",
+            "daily",
+            366,
+            Math.round((Date.parse(`${filter!.to}T00:00:00Z`) - Date.parse(`${filter!.from}T00:00:00Z`)) / 86_400_000) + 1,
+          ];
+
+  if (buckets > max) {
+    throw new ConnectError(
+      `the period is longer than its grain allows: a ${adjective} series covers at most ${max} ${noun}s`,
+      Code.InvalidArgument,
+    );
+  }
+}
+
 // The days one team has in a series, resolved to real dates and ASCENDING — the order every Daily
 // response promises, and the order the screen's running total depends on.
 function periodDays<T extends { teamId: bigint; ago: number }>(
@@ -974,6 +1218,27 @@ function periodDays<T extends { teamId: bigint; ago: number }>(
     .map((r) => ({ ...r, date: dayKey(r.ago) }))
     .filter((r) => inPeriod(r.date, filter))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+// THE SERVER GROUPS (periods-are-grouped-on-the-server): the day items of a Daily RPC folded into one item per bucket
+// of the request's grain, keyed by the bucket's FIRST day — ascending, as the days were. At the daily grain (or unset)
+// every day is its own bucket and the items come back as they went in.
+function intoBuckets<T extends { date: string; entries: bigint }>(
+  days: T[],
+  groupBy: GroupType,
+  merge: (into: T, day: T) => void,
+): T[] {
+  const out: T[] = [];
+
+  for (const day of days) {
+    const at = firstDayOfBucket(day.date, groupBy);
+    const last = out[out.length - 1];
+
+    if (last && last.date === at) merge(last, day);
+    else out.push({ ...day, date: at });
+  }
+
+  return out;
 }
 
 // Sum a per-key money map into an accumulator — how every by-kind / by-source total is built.
@@ -996,6 +1261,9 @@ export const transport = createRouterTransport(({ service }) => {
             // then narrows a ProductDiscover by the ids — so a stub that ignored the filter would
             // hand back every team and make the Priority tab indistinguishable from Other.
             (!req.filter?.priorityProductOnly || t.priorityProduct) &&
+            // THE RESEARCH TEAMS, as team_service narrows them (`research = true` when set) — how Discover's Riset chip
+            // learns which teams are research teams (a-research-team-marks-its-research-products).
+            (!req.filter?.researchOnly || t.research) &&
             // THE TYPE FILTER, as team_service applies it (`type = ?` when set). A stub that ignored it
             // handed the order form's WAREHOUSE picker every selling team too — a bug that existed only
             // here, and so read as a real one to anybody reviewing the form in Storybook.
@@ -1025,6 +1293,12 @@ export const transport = createRouterTransport(({ service }) => {
         info: { teamId: req.teamId, defaultWarehouseId: WAREHOUSE_ID },
       },
     }),
+    // THE TEAM CODE EDIT (#150) — the preview the confirm opens on, and the write (teamCodeStub.ts).
+    teamCodePreview: (req) => teamCodeService.teamCodePreview(req),
+    teamCodeUpdate: (req) => teamCodeService.teamCodeUpdate(req),
+    // THE TEAM MARKS (#343) — Prioritas and Riset on a selling team, writing the fixture team (teamMarkStub.ts).
+    teamPrioritySet: (req) => teamMarkService.teamPrioritySet(req),
+    teamResearchSet: (req) => teamMarkService.teamResearchSet(req),
   });
 
   service(AuthService, {
@@ -1108,6 +1382,8 @@ export const transport = createRouterTransport(({ service }) => {
   service(RestockRequestService, restockRequestService);
   // The warehouse transfer — warehouseTransferStub.ts plays the same rules the server keeps (warehouse_transfer_decision.md).
   service(WarehouseTransferService, warehouseTransferService);
+  // Custom shipments (*Kirim Paket*, backlog #88) — customShipmentStub.ts plays the server's rules through the real proto.
+  service(CustomShipmentService, customShipmentService);
   // The stock count — a prototype: opnameStub.ts plays the decided opname rules (opname_decision.md).
   service(OpnameService, opnameService);
   // A found at the shelf waiting for the warehouse Owner or Admin (an-adjust-found-waits-for-the-owner-or-admin):
@@ -1139,8 +1415,13 @@ export const transport = createRouterTransport(({ service }) => {
   service(TeamReturnConfigurationService, returnConfigurationService);
   service(WarehouseFeeService, warehouseFeeService);
   service(WarehouseInfoService, warehouseInfoService);
+  // The apps Root publishes and the teams download — appStub.ts answers as app_service does, writeable.
+  service(AppService, appService);
   // The AI agents — agentStub.ts plays the decided connect rules (docs/business/mcp/context_decision.md), writeable.
   service(AgentService, agentService);
+  // The team's notification feed — the live bell's reads and marks; notificationStub.ts plays them, writeable, for one
+  // person (empty unless a story seeds it).
+  service(NotificationService, notificationService);
 
   // The global taxonomy — categoryStub.ts plays its rules, writeable: a parent must exist, a name once per parent, a
   // delete is soft and refused while the category has sub-categories.
@@ -1154,11 +1435,13 @@ export const transport = createRouterTransport(({ service }) => {
         .filter((c) => req.filter?.includeDeleted || !c.isDeleted)
         .filter((c) => match(req.filter?.q, c.code, c.name));
 
-      return pagedColumnar("channel", rows, req.page as PageReq);
+      return pagedColumnar("channel", rows.map(servedChannel), req.page as PageReq);
     },
-    // Deleted channels ARE returned (a-deleted-channel-still-resolves-by-id).
-    shipmentChannelByIds: (req) => byIds("channel", channelTable, req.filter?.ids ?? []),
+    // Deleted channels ARE returned (a-deleted-channel-still-resolves-by-id) — with their link.
+    shipmentChannelByIds: (req) => byIds("channel", channelTable.map(servedChannel), req.filter?.ids ?? []),
     shipmentChannelCreate: (req) => {
+      const trackingUrl = checkedTrackingUrl(req.trackingUrl);
+      const biteshipCourierCode = checkedBiteshipCode(req.biteshipCourierCode ?? "");
       const existing = channelTable.find((c) => c.code === req.code);
       if (existing) {
         // a-deleted-code-is-restored-not-recreated — the message says which way out.
@@ -1179,25 +1462,50 @@ export const transport = createRouterTransport(({ service }) => {
         isDeleted: false,
         createdAt: now,
         updatedAt: now,
+        trackingUrl,
+        biteshipCourierCode,
       };
       channelTable = [...channelTable, row];
+      recordTrackingLinkSave(row.id, trackingUrl);
 
       return { channel: row };
     },
+    // Every editable field is written as sent — an empty link clears it; the Biteship code only when it is SENT (absent
+    // leaves it, "" clears it), as the server does.
     shipmentChannelUpdate: (req) => {
+      const trackingUrl = checkedTrackingUrl(req.trackingUrl);
       const row = channelById(req.channelId);
-      Object.assign(row, { name: req.name, desc: req.desc, updatedAt: timestampFromDate(new Date()) });
-      return { channel: row };
+      const biteshipCourierCode =
+        req.biteshipCourierCode === undefined ? row.biteshipCourierCode : checkedBiteshipCode(req.biteshipCourierCode);
+      Object.assign(row, {
+        name: req.name,
+        desc: req.desc,
+        trackingUrl,
+        biteshipCourierCode,
+        updatedAt: timestampFromDate(new Date()),
+      });
+      recordTrackingLinkSave(row.id, trackingUrl);
+      return { channel: servedChannel(row) };
     },
     shipmentChannelDelete: (req) => {
       const row = channelById(req.channelId);
       Object.assign(row, { isDeleted: true, updatedAt: timestampFromDate(new Date()) });
-      return { channel: row };
+      return { channel: servedChannel(row) };
     },
     shipmentChannelRestore: (req) => {
       const row = channelById(req.channelId);
       Object.assign(row, { isDeleted: false, updatedAt: timestampFromDate(new Date()) });
-      return { channel: row };
+      return { channel: servedChannel(row) };
+    },
+  });
+
+  // A RESI'S TRACKING (an-orders-tracking-is-read-through-biteship) — the channel looked up as the server does (an id
+  // that never existed is NotFound, a deleted one still answers), then the story's answer (shipmentTrackingStub.ts):
+  // NOT_CONFIGURED unless the story turned tracking on.
+  service(ShipmentTrackingService, {
+    shipmentTrackingGet: (req) => {
+      const row = channelById(req.shipmentChannelId);
+      return storyTrackingAnswer(row.id, row.biteshipCourierCode, req.resi);
     },
   });
 
@@ -1276,11 +1584,38 @@ export const transport = createRouterTransport(({ service }) => {
     regionResolve: (req) => ({
       ancestry: regions.find((r) => r.desaCode === req.code),
     }),
+    // FOUR NAMES IN, THE ONE PLACE OUT — RegionMatch, as region_service answers it, over the fixture tree (fixtures.ts
+    // `regionMatchFor`, the rule OrderDraftDetail's `region_match` already uses here): the one place, else no match with
+    // `matches` 0 (the fixture rule does not tell none from several — no story asks for the count).
+    regionMatch: (req) => {
+      const match = regionMatchFor({
+        provinsiName: req.provinsiName,
+        kabupatenName: req.kabupatenName,
+        kecamatanName: req.kecamatanName,
+        desaName: req.desaName,
+        kodePos: req.kodePos,
+      });
+      if (!match) {
+        return { matches: 0 };
+      }
+
+      const { addressLine: _line, ...ancestry } = match;
+
+      return { match: ancestry, matches: 1 };
+    },
   });
 
   // The catalogue — productStub.ts, writeable, with the server's rules: a team lists its own, a SKU once among the
-  // live, archive is soft, restore can collide. Discovery and by-ids read the same rows.
-  service(ProductService, productService);
+  // live, archive is soft, restore can collide. Discovery and by-ids read the same rows. THE PRODUCT TAGS (#148) —
+  // productTagStub.ts over productTagScenario.ts: the eleven tag RPCs, on the server's rules.
+  // THE PRODUCT'S HISTORY (#150) — the Riwayat Produk card's ProductLogList (teamCodeStub.ts). THE CODES THAT STILL
+  // FIND A PRODUCT (#152) — the pick pages' ProductCodesByIds (productCodeStub.ts).
+  service(ProductService, {
+    ...productService,
+    ...productTagService,
+    ...productCodeService,
+    productLogList: (req) => teamCodeService.productLogList(req),
+  });
 
   service(InventoryService, {
     // A supplier's goods — the supplier pages' Terjual / Siap / Gudang terkait (supplierGoodsStub.ts).
@@ -1293,6 +1628,8 @@ export const transport = createRouterTransport(({ service }) => {
     ownerStockHistory: (req) => ownerStockHistory(req),
     // The warehouse's batches — the Batch list and a batch's page (batchStub.ts).
     ...batchStubService,
+    // Koreksi Harga — the owning team corrects a batch's price; the batch stubs read it back (batchPriceStub.ts).
+    batchRevalue: (req) => batchRevalue(req),
     // What the warehouse HOLDS, paged — the catalogue the order form's picker browses. Note the
     // shape: a flat `items` array of {product_id, available}, NOT the columnar envelope the governed
     // List RPCs use. Inventory answers with the figure the list was built from, so there is no second
@@ -1338,6 +1675,22 @@ export const transport = createRouterTransport(({ service }) => {
           (req.warehouseId === WAREHOUSE_ID ? (warehouseStock[id.toString()] ?? 0n) : 0n),
       })),
     }),
+
+    // DISCOVER'S CARD FIGURES — every product on the page, whoever owns it: ready, on its way, the every-warehouse total
+    // and the cross price, never the cost (productStub.ts `discoverStockSample`).
+    discoverStockByIds: (req) => discoverStockByIds(req),
+
+    // ANY TEAM'S STOCK HISTORY of a product — the owner's ledger's units, never its money or person
+    // (stock-history-is-everyones; productStub.ts `discoverStockHistory`).
+    discoverStockHistory: (req) => discoverStockHistory(req),
+
+    // PEMASOK — who supplies a product, any team's, per supplier and store in the lens; the last cost to the owning team
+    // alone (the-supplier-tab-names-the-store; productStub.ts `productSupplierGoods`).
+    productSupplierGoods: (req) => productSupplierGoods(req),
+
+    // KELUAR MASUK HARIAN — a product's last fourteen days, any team's, in the lens: each change type's net, Masuk,
+    // Keluar and Sisa walked back from today's stock (the-warehouse-zone-is-tabs; productStub.ts `productDailyMoves`).
+    productDailyMoves: (req) => productDailyMoves(req),
 
     // The SELLING side's own-stock read — what this team owns at a warehouse, plus what it has on
     // order elsewhere. Two lenses over one message, so `filter.warehouseId` decides which one the
@@ -1462,12 +1815,19 @@ export const transport = createRouterTransport(({ service }) => {
 
     // The shelves an order's goods were drawn from, read by the take's TRANSACTION id — the order's `transactionId`
     // (the-placement-page-reads-racks-by-transaction-id). A transaction no fixture order holds answers EMPTY, as the
-    // server would — "nothing was drawn" is a real answer, not an error.
-    stockPickLocations: (req) => ({ locations: pickLocationsByTransaction(req.transactionId) }),
+    // server would — "nothing was drawn" is a real answer, not an error. Many takes at once for the bulk pick list
+    // (the-bulk-pick-list-prototype-is-accepted) — bulkPickStub.ts. A custom shipment's sample take answers its own racks
+    // (customShipmentStub.ts) — the warehouse's pick page reads them by the parcel's transaction, as an order's.
+    stockPickLocations: (req) => customShipmentPickLocations(req) ?? stockPickLocationsOf(req),
 
     // The Adjust dialog (features/inventory/AdjustStockDialog): its write, and the batches Damaged and Lost pick from.
     // FOUND is refused here, as on the server — the dialog reports it through FoundRequestCreate (foundRequestStub.ts).
-    stockAdjust: (req) => stockAdjust(req),
+    // A post that passes lands on the rack stub's shelf too, so a rack page reads it again lowered (rackStub.ts, #364).
+    stockAdjust: (req) => {
+      const answer = stockAdjust(req);
+      rackAdjusted(req);
+      return answer;
+    },
     // ONE BatchList, TWO READERS: the Adjust dialog asks for ONE PRODUCT's batches (foundRequestStub.ts's register); the
     // Batch list asks for a warehouse's batches, never by product (batchStub.ts). Both registered under one key, the
     // later silently answered the Batch list too.
@@ -1483,6 +1843,12 @@ export const transport = createRouterTransport(({ service }) => {
     // warehouse, any team's, at 0 too, archived flagged, with its on hand; the same held set as the picker above
     // (warehouseStockListStub.ts).
     warehouseStockList: (req) => warehouseStockList(req),
+
+    // CETAK ULANG KODE (backlog #151) — the products still waiting for this warehouse's new labels, one label per shelf
+    // spot, and the recorded print that clears this warehouse's wait and takes the tag off after the last
+    // (productReprintStub.ts).
+    productReprintList: (req) => productReprintList(req),
+    productReprintRecord: (req) => productReprintRecord(req),
   });
 
   service(OrderService, {
@@ -1490,6 +1856,50 @@ export const transport = createRouterTransport(({ service }) => {
     // team 15 only (productStub.ts).
     orderProductActivityByIds: (req) => orderProductActivityByIds(req),
     orderActivityStat: (req) => orderActivityStat(req),
+
+    // ── THE ORDER TAGS (#100) — orderTagScenario.ts plays the rules; an order is tagged from EITHER side (onOrderSide). ──
+    // A READ — the orders' one list, every team's.
+    orderTagList: (req) => listTags(req.q, req.page),
+    orderTagManageList: (req) => {
+      refuseOrderTagRole(true);
+      return manageTags(req.q, req.page);
+    },
+    orderTagCreate: (req) => {
+      refuseOrderTagRole(false);
+      return createOrderTag(req.name, OrderTagType.CUSTOM);
+    },
+    orderTagSystemCreate: (req) => {
+      refuseOrderTagRole(true);
+      return createOrderTag(req.name, OrderTagType.SYSTEM);
+    },
+    orderTagRename: (req) => {
+      refuseOrderTagRole(true);
+      return renameOrderTag(req.tagId, req.name);
+    },
+    orderTagDelete: (req) => {
+      refuseOrderTagRole(true);
+      return deleteOrderTag(req.tagId);
+    },
+    orderTagAdd: (req) => {
+      refuseOrderTagRole(false);
+      onOrderSide(req.teamId, req.orderId);
+      return setOrderTag(req.orderId, req.tagId, false, true);
+    },
+    orderTagRemove: (req) => {
+      refuseOrderTagRole(false);
+      onOrderSide(req.teamId, req.orderId);
+      return setOrderTag(req.orderId, req.tagId, false, false);
+    },
+    orderSystemTagAdd: (req) => {
+      refuseOrderTagRole(true);
+      onOrderSide(req.teamId, req.orderId);
+      return setOrderTag(req.orderId, req.tagId, true, true);
+    },
+    orderSystemTagRemove: (req) => {
+      refuseOrderTagRole(true);
+      onOrderSide(req.teamId, req.orderId);
+      return setOrderTag(req.orderId, req.tagId, true, false);
+    },
     // The order form's duplicate marketplace-ref warning reads it (duplicateRefStub.ts) — every status, every shop of
     // the caller's team, as the handler answers; the form keeps the live orders of its own shop.
     orderByExternalRefs: (req) => orderByExternalRefs(req),
@@ -1505,6 +1915,7 @@ export const transport = createRouterTransport(({ service }) => {
       refuseTakeIfScripted();
       // Placed: the order now holds its key (the-order-stores-its-idempotency-key).
       orderKeyScenario.used.push(req.idempotencyKey);
+      orderCreateScenario.teams.push(req.teamId);
       return { order: { id: req.orderDraftId > 0n ? 902n : 900n, idempotencyKey: req.idempotencyKey } };
     },
 
@@ -1536,6 +1947,16 @@ export const transport = createRouterTransport(({ service }) => {
               ...o,
               itemQuantity: unitsOf(o.id),
               dateEnteredAtUnix: entered === undefined ? 0n : enteredAt(o, entered),
+              // Cetak ulang label, as the server's row carries it (a-changed-label-asks-the-warehouse-to-reprint).
+              reprintLabel: reprintLabelOf(o.id, o.status),
+              labelPrintedAtUnix: labelPrintedAtOf(o.id),
+              // The order's tags, as the server's row carries them (orderTagScenario.ts).
+              tags: tagsOnWire(o.id),
+              // A label a story lends the order (orderLabelScenario.labelled) rides on its row, as the server's list
+              // carries the order's `receipt` — so the row's ⋯ Print Label is on for it.
+              ...(orderLabelScenario.labelled.includes(o.id)
+                ? { receipt: { documentId: `doc-${o.id}`, filename: `resi-${o.id}.pdf`, mimeType: "application/pdf" } }
+                : {}),
             };
           }),
         req.page,
@@ -1566,7 +1987,23 @@ export const transport = createRouterTransport(({ service }) => {
         order: {
           // The status a return-accept story reads the order in (returnAcceptStub.ts); the fixture's otherwise.
           ...read,
-          timelineLogs: [...order.timelineLogs, ...(writtenNotes.get(order.id.toString()) ?? [])],
+          // The shop a story fixed it to (orderShopStub.ts); the fixture's otherwise.
+          shopId: shopOf(read),
+          // Cetak ulang label — the pick page's line, the seller's Edit Resi line (reprintLabelScenario.ts).
+          reprintLabel: reprintLabelOf(read.id, read.status),
+          labelPrintedAtUnix: labelPrintedAtOf(read.id),
+          // The order's tags (orderTagScenario.ts).
+          tags: tagsOnWire(read.id),
+          // …and the note a found naming this lost order wrote (a-found-lost-parcel-is-a-found-stock-in, foundRequestStub).
+          timelineLogs: [
+            ...order.timelineLogs,
+            ...(writtenNotes.get(order.id.toString()) ?? []),
+            ...foundOrderNotesOf(order.id),
+            // …and the note each fix of its shop wrote (an-orders-shop-is-fixed-and-counted-on-the-day).
+            ...shopFixNotesOf(order.id),
+            // …and the moves a story kept or seeded, each with its forced mark (statusChangeScenario).
+            ...(statusChangeScenario.logs[order.id.toString()] ?? []),
+          ],
         },
         // While it is a return, the code each borrowed line comes back as (a-returned-borrowed-unit-is-relabelled-at-the-accept).
         returnLabels: returnLabelsOf(read),
@@ -1577,13 +2014,24 @@ export const transport = createRouterTransport(({ service }) => {
     // warehouse — or any order, for the root team — with a label is included; another warehouse's order, or no such
     // order, is NOT_SHIPPED_HERE; one with no label is NO_LABEL. ONE id links that order's own file; SEVERAL read the
     // files (an `unreadable` one is UNREADABLE) and link one merged PDF. 1 to 50 ids, as the contract caps it.
+    // THE BULK PICK LIST'S ORDERS (the-bulk-pick-list-prototype-is-accepted) — bulkPickStub.ts.
+    orderPickLines: (req) => orderPickLines(req),
+    // THE PRINT PAGE'S ORDERS (the-print-page-and-the-courier-count-prototype-is-accepted) — orderPrintStub.ts.
+    orderPrintByIds: (req) => orderPrintByIds(req),
+    // THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop) — settlementListStub.ts.
+    orderRefsByIds: (req) => orderRefsByIds(req),
+
     orderLabels: (req) => {
       orderLabelScenario.last = { teamId: req.teamId, orderIds: [...req.orderIds] };
+      if (req.recordPrint) orderLabelScenario.printed = { teamId: req.teamId, orderIds: [...req.orderIds] };
+      // The unboxing warning is the server's to stamp — the stub only records that it was asked.
+      orderLabelScenario.unboxing = req.unboxingWarning;
       if (req.orderIds.length < 1 || req.orderIds.length > 50) {
         throw new ConnectError("order_ids: 1 to 50 orders", Code.InvalidArgument);
       }
 
-      const several = req.orderIds.length > 1;
+      // Several are merged — and so is ONE with the unboxing warning, whose page must carry the line.
+      const several = req.orderIds.length > 1 || req.unboxingWarning;
 
       const results = req.orderIds.map((orderId) => {
         const order = orderDetailFor(orderId);
@@ -1604,12 +2052,21 @@ export const transport = createRouterTransport(({ service }) => {
       });
 
       const included = results.filter((r) => r.included);
+      // THE PRINT PAGE'S PRINT IS RECORDED (record_print): every included order's label is printed now, which clears its
+      // Cetak ulang label; the order page's viewer asks without it and records nothing.
+      if (req.recordPrint) {
+        if (included.length > 0) stampPrinted(included.map((r) => r.orderId));
+      } else {
+        reprintLabelScenario.viewed.push([...req.orderIds]);
+      }
+      // ONE id links that document's file — a file the story lent (`files`, the print page's previews draw it), else
+      // the `example.invalid` link a viewer only opens.
       const url =
         included.length === 0
           ? ""
           : several
             ? `https://example.invalid/labels/merged-${included.map((r) => r.orderId).join("-")}.pdf`
-            : `https://example.invalid/label/${included[0]!.document}`;
+            : (orderLabelScenario.files[included[0]!.document!] ?? `https://example.invalid/label/${included[0]!.document}`);
 
       return {
         url,
@@ -1660,8 +2117,17 @@ export const transport = createRouterTransport(({ service }) => {
 
       receiptUpdateScenario.last = { orderId: req.orderId, receiptCode: req.receiptCode, documentId: req.receipt?.documentId };
 
+      // THE CHANGE IS STAMPED, as the server stamps `receipt_changed_at` — only when the number or the file differs.
+      const codeChanged = req.receiptCode !== undefined && req.receiptCode !== order.receiptCode;
+      const fileChanged = req.receipt !== undefined && (req.receipt.documentId ?? "") !== (order.receipt?.documentId ?? "");
+      if (codeChanged || fileChanged) stampChanged(order.id);
+
       return { order };
     },
+
+    // UBAH TOKO (an-orders-shop-is-fixed-and-counted-on-the-day) — orderShopStub.ts: the selling team only, from the
+    // order's handover on, a shop of the same team and marketplace the story's writer may write; the order reads in it after.
+    orderShopUpdate: (req) => orderShopUpdate(req),
 
     // Every plain move (one-status-change-for-every-plain-move). STATELESS on purpose: the page reads the
     // new status back through the invalidation, and a stub that remembered a move would leak it into the
@@ -1698,8 +2164,41 @@ export const transport = createRouterTransport(({ service }) => {
     orderReturnAccept: (req) => orderReturnAccept(req),
     // returnAcceptStub.ts: a move into `return` follows orderMoves and is kept, so a forced return is then accepted.
     orderStatusChange: (req) => {
-      statusChangeScenario.calls.push({ teamId: req.teamId, orderIds: [...req.orderIds], to: req.to });
-      return orderStatusChange(req);
+      statusChangeScenario.calls.push({
+        teamId: req.teamId,
+        orderIds: [...req.orderIds],
+        to: req.to,
+        // Paksa Dikemas — recorded only when sent, so a plain move's record is as it always was.
+        ...(req.forced ? { forced: true as const } : {}),
+      });
+      const answer = orderStatusChange(req);
+
+      // A story that follows its moved rows (statusChangeScenario.keep): each move stands — the order reads in its new
+      // status — and its history row (by ani, 61, the signed-in crew) joins the timeline with its forced mark.
+      if (statusChangeScenario.keep) {
+        for (const result of answer.results) {
+          if (!result.moved) continue;
+
+          const id = result.orderId.toString();
+          returnAcceptScenario.statusOf = { ...returnAcceptScenario.statusOf, [id]: req.to };
+          statusChangeScenario.logs = {
+            ...statusChangeScenario.logs,
+            [id]: [
+              ...(statusChangeScenario.logs[id] ?? []),
+              {
+                id: 900n + BigInt(statusChangeScenario.calls.length),
+                status: req.to,
+                from: 1,
+                actorId: 61n,
+                createdAtUnix: BigInt(Math.floor(Date.now() / 1000)),
+                forced: req.forced,
+              },
+            ],
+          };
+        }
+      }
+
+      return answer;
     },
 
     // The header above the table. Deliberately NOT narrowed by the STATUS: the counts are what you
@@ -1734,6 +2233,8 @@ export const transport = createRouterTransport(({ service }) => {
 
     orderStat: (req) => {
       orderStatScenario.calls += 1;
+      // The Tag filter it was asked with (orderTagScenario.ts) — the stat narrows by it as the list does.
+      orderTagScenario.statTagIds = [...(req.filter?.tagIds ?? [])];
       const rows = visibleOrders(req.teamId, req.filter);
 
       // Per status, as the server's census: the units over every order, and the margin's inputs over the
@@ -1806,15 +2307,40 @@ export const transport = createRouterTransport(({ service }) => {
     //
     // `readyCount` is the WHOLE filtered set's (#16), by the list's own rule — draftGaps, which the server's
     // readyDrafts mirrors in SQL — so a story with more drafts than a page still reads the backlog, not the page.
+    //
+    // THE SEARCH AND THE SHOP (the-drafts-list-searches-and-filters-by-shop), as the server answers them: the term trimmed,
+    // matched case-insensitively as a substring against the marketplace's order number, the buyer's name, phone and
+    // username, the resi AND the titles on the draft's lines — a draft matching on several lines is listed ONCE (it is the
+    // drafts that are filtered, never a join of their lines); the shop 0 = every shop. The total and `readyCount` are the
+    // filtered set's, so the summary cards follow the filters. Every request is recorded for the stories.
     orderDraftList: (req) => {
+      const asc = req.sort?.sortType === CommonSortType.ASC;
+      orderDraftListScenario.requests.push({
+        search: req.filter?.search,
+        shopId: req.filter?.shopId,
+        page: req.page?.page ?? 0,
+        oldest: asc,
+      });
+
+      const term = (req.filter?.search ?? "").trim().toLowerCase();
+      const shopId = req.filter?.shopId ?? 0n;
+      const matches = (d: (typeof orderDrafts)[number]) =>
+        [
+          d.externalId,
+          d.customerName,
+          d.customerPhone,
+          d.buyerUsername,
+          d.receiptCode ?? "",
+          ...(orderDraftItems[d.id.toString()] ?? []).map((item) => item.externalName),
+        ].some((field) => field.toLowerCase().includes(term));
+
       const set = orderDrafts
         .filter((d) => d.teamId === req.teamId)
         .filter((d) => !req.filter?.source || d.source === req.filter.source)
+        .filter((d) => shopId === 0n || d.shopId === shopId)
+        .filter((d) => term === "" || matches(d))
         .slice()
-        .sort((a, b) => {
-          const asc = req.sort?.sortType === CommonSortType.ASC;
-          return (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) * (asc ? 1 : -1);
-        });
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) * (asc ? 1 : -1));
 
       return {
         ...pagedColumnar("orderDraft", set, req.page),
@@ -1954,6 +2480,9 @@ export const transport = createRouterTransport(({ service }) => {
     // it treats as earnings. It picks ORDER_FEE alone: COD reimburses cash already handed to a
     // courier, so summing every source and calling it income counts money nobody earned.
     liabilityDaily: (req) => {
+      statementCalls.liability.push(req.groupBy);
+      statementAsks.liability.push({ groupBy: req.groupBy, from: req.filter?.from ?? "", to: req.filter?.to ?? "" });
+      refuseLongSpan(req.filter, req.groupBy);
       const days = periodDays(liabilityDays, req.teamId, req.filter);
       const bySource: Record<number, number> = {};
 
@@ -1974,7 +2503,14 @@ export const transport = createRouterTransport(({ service }) => {
         };
       });
 
-      return { days: perDay, totals: { net: sumMap(bySource), bySource } };
+      const buckets = intoBuckets(perDay, req.groupBy, (into, day) => {
+        into.entries += day.entries;
+        into.net += day.net;
+        into.bySource = { ...into.bySource };
+        addInto(into.bySource, day.bySource);
+      });
+
+      return { days: buckets, totals: { net: sumMap(bySource), bySource } };
     },
 
     // The DEBTOR's side of a limit — one CREDIT item per creditor asked about, keyed by creditor id. Every creditor is
@@ -2008,6 +2544,7 @@ export const transport = createRouterTransport(({ service }) => {
     // The period (the day it was recorded) and the SIDE — My payments / Their payments — are the server's too (backlog
     // #34): each tab its own page.
     liabilityPaymentList: (req) => {
+      applyPaymentScenario();
       liabilityListCalls.payments.push(req.filter);
       const side = req.filter?.side ?? LiabilityPaymentSide.UNSPECIFIED;
 
@@ -2153,12 +2690,58 @@ export const transport = createRouterTransport(({ service }) => {
 
       return { payment: row };
     },
+
+    // CANCEL — the PAYER takes its own pending claim back (a-pending-payment-is-cancelled-by-its-selling-team). As the
+    // server: another team's payment is NOT FOUND (the scope is the payer), anything but pending is refused, and IT POSTS
+    // NOTHING — only the claim's row changes, and the creditor's awaiting count drops it.
+    liabilityPaymentCancel: (req) => {
+      applyPaymentScenario();
+      const row = paymentsTable.find((p) => p.id === req.paymentId && p.payerTeamId === req.teamId);
+
+      if (!row) {
+        throw new ConnectError("payment not found", Code.NotFound);
+      }
+
+      if (row.status !== 1) {
+        throw new ConnectError(
+          "only a pending payment can be cancelled — once the team you paid accepts or rejects it, or it is cancelled already, it stays as it is",
+          Code.FailedPrecondition,
+        );
+      }
+
+      row.status = 5;
+
+      // The positions are signed from Gudang Pusat's (11) side: a claim TO it no longer waits on it.
+      const waiting = row.creditorTeamId === 11n ? positionsTable.find((p) => p.counterpartyId === row.payerTeamId) : undefined;
+      if (waiting && waiting.awaitingConfirmation > 0) {
+        waiting.awaitingConfirmation -= 1;
+      }
+
+      return { payment: row };
+    },
   });
 
   // UPLOADS — see `stubUploads()` above for the PUT in the middle. The e2e still exercise the real
   // storage path; this only lets a story (and the person reviewing it) actually attach a file.
   service(DocumentService, {
     requestUpload: (req) => {
+      // A story refusing the uploads (uploadScenario.ts) gets the server's words back, as a real refusal.
+      if (uploadScenario.refusal) {
+        throw new ConnectError(uploadScenario.refusal, Code.Unavailable);
+      }
+      // An app's file (document_service's APP_FILE): the root team's alone, up to 50 MiB — as the server refuses it.
+      if (req.resourceType === DocumentResourceType.APP_FILE) {
+        if (req.teamId !== 1n) throw new ConnectError("an app file is uploaded by the root team only", Code.PermissionDenied);
+        if (req.sizeBytes > 50n * 1024n * 1024n) throw new ConnectError("the file is larger than 50 MiB", Code.InvalidArgument);
+      }
+      // An app's icon (APP_ICON): the root team's alone, a PNG / JPEG / WebP of at most 1 MiB — as the server refuses it.
+      if (req.resourceType === DocumentResourceType.APP_ICON) {
+        if (req.teamId !== 1n) throw new ConnectError("an app icon is uploaded by the root team only", Code.PermissionDenied);
+        if (!["image/png", "image/jpeg", "image/webp"].includes(req.contentType)) {
+          throw new ConnectError("an app icon is a PNG, JPEG or WebP picture", Code.InvalidArgument);
+        }
+        if (req.sizeBytes > 1024n * 1024n) throw new ConnectError("the icon is larger than 1 MiB", Code.InvalidArgument);
+      }
       const token = `upload-${++uploadSeq}`;
       pendingUploads.set(token, {
         teamId: req.teamId,
@@ -2186,6 +2769,14 @@ export const transport = createRouterTransport(({ service }) => {
       const id = `stub-${req.uploadToken}`;
       uploadedDocs.set(id, pending.objectUrl);
       const publicUrl = PUBLIC_DOCUMENTS.has(pending.resourceType) ? pending.objectUrl : "";
+      // An app's file is what AppVersionCreate may name next (appStub.ts).
+      if (pending.resourceType === DocumentResourceType.APP_FILE) {
+        recordAppFile({ documentId: id, teamId: pending.teamId, filename: pending.filename, sizeBytes: pending.sizeBytes });
+      }
+      // An app's icon is what AppCreate / AppUpdate may name next — its public URL the picture's own bytes.
+      if (pending.resourceType === DocumentResourceType.APP_ICON) {
+        recordAppIcon({ documentId: id, teamId: pending.teamId, publicUrl });
+      }
 
       return {
         document: {
@@ -2218,7 +2809,10 @@ export const transport = createRouterTransport(({ service }) => {
     liabilityTermsList: (req) =>
       pagedColumnarBy(
         "terms",
-        termsTable.filter((x) => x.teamId === req.teamId),
+        [
+          ...termsTable.filter((x) => x.teamId === req.teamId),
+          ...(liabilityPairScenario.termsOf[req.teamId.toString()] ?? []),
+        ],
         (x) => x.counterpartyId,
         req.page,
       ),
@@ -2276,6 +2870,9 @@ export const transport = createRouterTransport(({ service }) => {
     // The half BOTH modes subtract. One expense record per kind per day, so a day's total and its
     // entry count are both derived from the fixture's map and cannot disagree with each other.
     expenseDaily: (req) => {
+      statementCalls.expense.push(req.groupBy);
+      statementAsks.expense.push({ groupBy: req.groupBy, from: req.filter?.from ?? "", to: req.filter?.to ?? "" });
+      refuseLongSpan(req.filter, req.groupBy);
       const wanted = req.filter?.kind ?? ExpenseKind.UNSPECIFIED;
       const byKindTotal: Record<number, number> = {};
 
@@ -2303,7 +2900,14 @@ export const transport = createRouterTransport(({ service }) => {
         })
         .filter((d) => d.entries > 0n);
 
-      return { days: perDay, totals: { total: sumMap(byKindTotal), byKind: byKindTotal } };
+      const buckets = intoBuckets(perDay, req.groupBy, (into, day) => {
+        into.entries += day.entries;
+        into.total += day.total;
+        into.byKind = { ...into.byKind };
+        addInto(into.byKind, day.byKind);
+      });
+
+      return { days: buckets, totals: { total: sumMap(byKindTotal), byKind: byKindTotal } };
     },
   });
 
@@ -2311,7 +2915,16 @@ export const transport = createRouterTransport(({ service }) => {
   // (src/pages/order-settlement/fixtures.ts), so a story asserts against the same numbers the
   // accepted design was reviewed with.
   service(SettlementService, {
+    // The list's page — the asking team's accounts, from the order fixtures (settlementListStub.ts), whose refs
+    // OrderRefsByIds answers above.
+    orderSettlementList: (req) => orderSettlementList(req),
     orderSettlementDetail: (req) => {
+      // WHO ASKED, AS WHICH TEAM — the root team's order page asks as the order's selling team (settlementScenario.ts).
+      settlementScenario.reads.push({ teamId: req.teamId, orderId: req.orderId });
+      if (settlementScenario.refuseRead) {
+        throw new ConnectError("this order's settlement belongs to another team", Code.PermissionDenied);
+      }
+
       // ⚠ THE TWO FIXTURE SETS WERE AUTHORED INDEPENDENTLY. The settlement prototype predates this
       // contract and numbers its orders 1-6; the order fixtures use 101+. Rather than renumber either
       // (both are reviewed artefacts), order 101 — the one written out in full — is bridged to the
@@ -2324,6 +2937,13 @@ export const transport = createRouterTransport(({ service }) => {
       // ⚠ ABSENT IS NOT EMPTY — the real service answers NotFound for an order never settled, and
       // the tab renders "not settled yet" rather than a zeroed panel.
       if (!found) throw new ConnectError("no settlement account", Code.NotFound);
+
+      // ⚠ THE ACCOUNT IS THE ORDER'S SELLING TEAM'S (settlement_detail.go `errWrongTeam`): asked as any other team — the
+      // root team's own id, a warehouse — the real service refuses it, and never answers NotFound.
+      const sellingTeam = orders.find((o) => o.id === req.orderId)?.teamId;
+      if (sellingTeam !== undefined && req.teamId !== sellingTeam) {
+        throw new ConnectError("this order's settlement belongs to another team", Code.PermissionDenied);
+      }
 
       return {
         settlement: {
@@ -2343,7 +2963,7 @@ export const transport = createRouterTransport(({ service }) => {
           sourceType: stubSourceType[e.sourceType],
           settlementType: stubSettlementType[e.settlementType],
           change: e.change,
-          balance: e.balance,
+          orderBalance: e.balance,
           occurredOn: e.occurredOn,
           postedOn: e.postedOn,
           reversesId: e.reversesId ? BigInt(e.reversesId) : 0n,
@@ -2355,8 +2975,8 @@ export const transport = createRouterTransport(({ service }) => {
     // Shop Entries — a shop's own rows (shopEntriesStub.ts).
     shopSettlementEntryList,
   });
-  // The ledger's one write — served for a shop entry's reversal only (shopEntriesStub.ts); any other post stays
-  // unanswered, as before.
+  // The ledger's one write — served for a shop entry (shopEntriesStub.ts): a row's reversal, or a row posted by hand
+  // from Tambah Entri; any order post stays unanswered, as before.
   service(SettlementWriteService, { settlementPost: shopEntrySettlementPost });
 
   // THE SETTLEMENT METRICS, folded from one ledger book (fixtures: settlementBook) by the service's own rules —
@@ -2372,7 +2992,7 @@ export const transport = createRouterTransport(({ service }) => {
 
   service(SettlementImporterService, {
     uploadedFileList: (req) => {
-      const rows = importsTable
+      const rows = importsNow()
         .filter((f) => f.teamId === req.teamId)
         .filter((f) => !req.filter?.shopId || f.shopId === req.filter.shopId)
         .filter((f) => !req.filter?.platform || f.platform === req.filter.platform)
@@ -2380,19 +3000,22 @@ export const transport = createRouterTransport(({ service }) => {
 
       return pagedColumnar("file", rows, req.page as PageReq);
     },
-    uploadedFileByIds: (req) =>
-      byIds(
+    uploadedFileByIds: async (req) => {
+      if (settlementImportScenario.fileHoldMs > 0) await sleep(settlementImportScenario.fileHoldMs);
+      return byIds(
         "file",
-        importsTable.filter((f) => f.teamId === req.teamId),
+        importsNow().filter((f) => f.teamId === req.teamId),
         req.filter?.ids ?? [],
-      ),
-    uploadedFileLineList: (req) => {
+      );
+    },
+    uploadedFileLineList: async (req) => {
+      if (settlementImportScenario.linesHoldMs > 0) await sleep(settlementImportScenario.linesHoldMs);
       const fileId = req.filter?.uploadedFileId ?? 0n;
-      const owned = importsTable.some((f) => f.id === fileId && f.teamId === req.teamId);
+      const owned = importsNow().some((f) => f.id === fileId && f.teamId === req.teamId);
       const outcomes = req.filter?.outcomes ?? [];
       const reasons = req.filter?.reasons ?? [];
       const rows = owned
-        ? importLinesTable
+        ? importLinesNow()
             .filter((l) => l.uploadedFileId === fileId)
             .filter((l) => outcomes.length === 0 || outcomes.includes(l.outcome))
             .filter((l) => reasons.length === 0 || reasons.includes(l.reason))

@@ -29,6 +29,10 @@ function rowToTeam(r: TeamRowItem): Team {
     description: r.description,
     deleted: r.deleted,
     imageUrl: r.imageUrl,
+    // THE TEAM MARKS (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — the
+    // row carries both, and the Teams page's badges and ⋯ items read them off the rebuilt Team.
+    priorityProduct: r.priorityProduct,
+    research: r.research,
   });
 }
 

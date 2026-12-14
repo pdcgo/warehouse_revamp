@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -19,10 +20,14 @@ import {
 } from "@chakra-ui/react";
 import { ArrowLeft, Plus, Save } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { productClient, rpcError } from "../../api/clients";
+import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
-import { useSaveProduct } from "../../features/products/queries";
+import { useScopedPath } from "../../features/team/RootTeamScope";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
+import { SAVE_PRODUCT, categoryDeletedOf, useSaveProduct } from "../../features/products/queries";
+import { useSeedOnce } from "../../lib/useSeedOnce";
+import { useProductRecord } from "./queries";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { productCodePart, productCodePrefix } from "./productCode";
 import { CategorySelect } from "../../components/pickers/CategorySelect";
@@ -51,11 +56,14 @@ export function ProductEditPage() {
   // route sebelumnya, kalau sebelumnya di detail maka ke situ, jika tidak ke list"*, `the-form-returns-where-it-was-opened`).
   // Opened from the product's own page, it goes back there; from anywhere else — the list, a pasted link — to the list,
   // and to the list AS IT WAS when that is where it came from, its filters and search kept.
+  // Under the root team's pick (`?team=`) every one of these paths carries it — the product's own page compared WITH the
+  // pick, as the page that opened the form wrote its address — and in any other team each is exactly as written.
   const location = useLocation();
+  const to = useScopedPath();
   const from = cameFrom(location);
-  const detail = editing ? `/products/${productId}` : undefined;
+  const detail = editing ? to(`/products/${productId}`) : undefined;
   const fromList = from !== undefined && (from === "/products" || from.startsWith("/products?"));
-  const backTo = from !== undefined && from === detail ? detail : fromList ? from : "/products";
+  const backTo = from !== undefined && from === detail ? detail : fromList ? from : to("/products");
   const { current } = useTeam();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -71,13 +79,16 @@ export function ProductEditPage() {
     }
   }, [editing, current?.teamType, navigate]);
 
-  const [loading, setLoading] = useState(editing);
   const saving = saveProduct.isPending;
   const [error, setError] = useState("");
   // THE PART THE SERVER REFUSED because the code it composes is already held — by any product, archived ones included —
   // kept as the value refused, so the error stands under the field until that value is changed, and returns if it is
   // typed back.
   const [takenPart, setTakenPart] = useState<string | null>(null);
+  // THE CATEGORY THE SERVER REFUSED because it was deleted since the form opened (a-category-holding-products-is-not-
+  // deleted, #318) — kept as the id refused, so the line stands under Kategori, and Save stays shut, until another
+  // category is picked. Said under its field, as a taken code is said under the code.
+  const [goneCategory, setGoneCategory] = useState<bigint | null>(null);
 
   // THE CODE IS COMPOSED ON WRITE (the-field-is-product-code-composed-on-write): the form types the TEAM'S PART, and the
   // team's code stands fixed in front of it. `codePart` is null until it is typed on an edit, so the part is read off the
@@ -106,44 +117,40 @@ export function ProductEditPage() {
   const [images, setImages] = useState<ProductImageValue[]>([]);
 
   // On edit, load the full product (including its ordered gallery) so the form is pre-filled and the
-  // page is deep-linkable.
-  useEffect(() => {
-    if (!editing || teamId === undefined) {
+  // page is deep-linkable. A query hook (#122), sitting still while the save runs; the form takes its answer ONCE per
+  // product and team, from the answer given since the page opened — a re-read never overwrites what is being typed.
+  const client = useQueryClient();
+  const record = useProductRecord({
+    teamId: editing ? teamId : undefined,
+    productId,
+    enabled: () => client.isMutating({ mutationKey: SAVE_PRODUCT }) === 0,
+  });
+  const seeded = useSeedOnce(`${teamId}:${productId}`, record.isFetchedAfterMount, () => {
+    if (record.isError) {
+      setError(rpcError(record.error));
       return;
     }
 
-    let cancelled = false;
+    const p = record.data;
+    if (!p) return;
 
-    void (async () => {
-      try {
-        const res = await productClient.productDetail({ teamId, productId: BigInt(productId) });
-        const p = res.product;
-
-        if (!cancelled && p) {
-          setStoredCode(p.productCode);
-          setName(p.name);
-          setDescription(p.description);
-          setCategoryId(p.categoryId);
-          setCrossMarkup(p.crossMarkupBps ? formatMarkupValue(p.crossMarkupBps) : "");
-          setMinimum(p.reservedStock ? String(p.reservedStock) : "");
-          setLockMode(lockModeOf(p));
-          setImages(p.images.map((im) => ({ url: im.url, thumbnailUrl: im.thumbnailUrl })));
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(rpcError(err));
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [editing, productId, teamId]);
+    setStoredCode(p.productCode);
+    setName(p.name);
+    setDescription(p.description);
+    setCategoryId(p.categoryId);
+    setCrossMarkup(p.crossMarkupBps ? formatMarkupValue(p.crossMarkupBps) : "");
+    setMinimum(p.reservedStock ? String(p.reservedStock) : "");
+    setLockMode(lockModeOf(p));
+    setImages(p.images.map((im) => ({ url: im.url, thumbnailUrl: im.thumbnailUrl })));
+  });
+  const loading = editing && !seeded;
+  // THE TAB NAMES THE PAGE AND ITS PRODUCT (the-browser-tab-names-the-page-and-its-record) — on an edit, the page's own
+  // heading from the first render and the product's name once its record has loaded (the name as stored, never the one
+  // being typed); the section alone while it loads, fails or is not found. A new product's form claims nothing.
+  usePageTitle({
+    heading: editing ? t("products.form.editTitle") : undefined,
+    record: editing && seeded && record.data && !record.isError ? record.data.name : undefined,
+  });
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -229,6 +236,13 @@ export function ProductEditPage() {
         setTakenPart(typedPart);
         return;
       }
+      // A CATEGORY DELETED SINCE THE FORM OPENED is said UNDER KATEGORI too — its own detail tells it apart from the other
+      // FailedPrecondition (a used product's code), which stays the sentence at the top.
+      const gone = categoryDeletedOf(err);
+      if (gone !== null) {
+        setGoneCategory(gone);
+        return;
+      }
       setError(rpcError(err));
     }
   }
@@ -259,6 +273,8 @@ export function ProductEditPage() {
 
   // The part the server refused, while it is still the one typed.
   const partTaken = takenPart !== null && part.trim() === takenPart;
+  // The category the server refused as deleted, while it is still the one picked.
+  const categoryGone = goneCategory !== null && categoryId === goneCategory;
 
   // Category is required; the code's part and the name too. The backend enforces all three regardless. Each thing that is
   // not there yet has a name, in the order the form asks for them, for the line by Save
@@ -268,6 +284,7 @@ export function ProductEditPage() {
     partTaken && "skuTaken",
     name.trim() === "" && "name",
     categoryId <= 0n && "category",
+    categoryGone && "categoryGone",
     crossMarkupBps === null && "markup",
     !lockUsable && "minimum",
   ].filter((m): m is string => m !== false);
@@ -404,7 +421,7 @@ export function ProductEditPage() {
                     />
                   </Field.Root>
 
-                  <Field.Root required>
+                  <Field.Root required invalid={categoryGone}>
                     <Field.Label>{t("products.field.category")}</Field.Label>
                     <CategorySelect
                       value={categoryId}
@@ -412,7 +429,11 @@ export function ProductEditPage() {
                       placeholder={t("products.form.categoryPlaceholder")}
                       leafOnly
                     />
-                    <Field.HelperText>{t("products.form.categoryHelp")}</Field.HelperText>
+                    {categoryGone ? (
+                      <Field.ErrorText data-testid="product-edit-category-gone">{t("products.form.categoryGone")}</Field.ErrorText>
+                    ) : (
+                      <Field.HelperText>{t("products.form.categoryHelp")}</Field.HelperText>
+                    )}
                   </Field.Root>
                 </Stack>
               </Card.Body>

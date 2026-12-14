@@ -365,6 +365,8 @@ type fakeBroker struct {
 	window time.Duration
 	err    error
 	seeks  []time.Time
+	// What CanSeek answers — nil: a broker that seeks; the emulator's refusal otherwise (backlog #341).
+	cannotSeek error
 }
 
 func (b *fakeBroker) ReplayWindow(context.Context) (time.Duration, error) {
@@ -375,6 +377,10 @@ func (b *fakeBroker) Seek(_ context.Context, to time.Time) error {
 	b.seeks = append(b.seeks, to)
 
 	return nil
+}
+
+func (b *fakeBroker) CanSeek(context.Context) error {
+	return b.cannotSeek
 }
 
 func jakartaDay(offsetDays int) string {

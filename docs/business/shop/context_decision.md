@@ -39,6 +39,8 @@ Where a [clarify](./context_clarify.md) question proposes to change one, the tab
 | [the-shop-gets-its-own-service](#the-shop-gets-its-own-service) | shops and shop access leave `selling_service` for `shop_service` — every other service calls it, and it calls only `user_service` | owner | ⚠ moving the shops that exist — a technical item |
 | [the-close-shop-prototype-is-accepted](#the-close-shop-prototype-is-accepted) | the Close Shop prototype is the design; closed shops show by a Status filter | owner, as recommended | — |
 | [report-filters-offer-closed-shops](#report-filters-offer-closed-shops) | report and list filters offer closed shops after the open ones, badged Closed | owner, as recommended | — |
+| [settlement-and-expense-ask-the-shop-first](#settlement-and-expense-ask-the-shop-first) | settlement and expense ask `ShopAccessCheck` for the team before opening a shop's account or storing an expense's shop; another team's or an unknown shop answers NotFound | owner, as recommended | — |
+| [a-shop-has-an-optional-url](#a-shop-has-an-optional-url) | a shop may carry its storefront's link, *URL Toko* — optional, http(s), not unique, not checked against the marketplace; on the form, the shop's page and a ↗ on each list row | owner | — |
 
 ## access-is-given-per-user-per-shop
 
@@ -212,6 +214,10 @@ erDiagram
 | `created_at` · `updated_at` | stamped by the service | ❌ |
 
 ⚠ **Under review** — nothing records who the shop is ON the platform: [Q5](./context_clarify.md#question).
+
+🔄 *(2026-12-01, owner *"B"*)* The record gains an optional `url` — the storefront's link: [a-shop-has-an-optional-url](#a-shop-has-an-optional-url).
+
+✅ Built 2026-12-01 (#206) — `url` is on the wire: `Shop.url`, written by ShopCreate / ShopUpdate ([a-shop-has-an-optional-url](#a-shop-has-an-optional-url)), `shops.url` from `00059_shop_url.sql`.
 
 ## superseded-every-shop-field-stays-editable
 
@@ -425,6 +431,8 @@ flowchart LR
 
 ⛔ **Under review** — [critique 6](./context_clarify.md#critique): one team can claim another team's shop account by
 posting to it first.
+
+⛔ **Superseded 2026-11-18** by the owner — [settlement-and-expense-ask-the-shop-first](#settlement-and-expense-ask-the-shop-first); the *under review* above is closed.
 
 ## the-shop-manages-its-access-list
 
@@ -984,3 +992,58 @@ flowchart LR
 **The verdict.** Every **filter** that picks a shop to read by — Orders, Returns, Order Settlement, Statement Imports, Analytic, Financial Accounts, and any later report — offers **closed shops too, after the open ones, badged *Closed***, so a closed shop's history stays reachable. Forms that **write** new selling still offer open shops only ([a-closed-shop-refuses-only-new-selling](#a-closed-shop-refuses-only-new-selling)). ⚠ Not built.
 
 ✅ Built 2026-11-06 — `ShopSelect asFilter` (closed shops after the open ones, badged; a picked closed shop keeps its badge in the field) on the Orders, Returns, Order Settlement, Statement Imports, Analytic and Financial Accounts filters; the order form and an account's shop link stay open-only.
+
+---
+
+## settlement-and-expense-ask-the-shop-first
+
+> Owner (Heri), in chat (2026-11-18): *"A"*, as recommended — to [critique 6](./context_clarify.md#critique): settlement and expense take a `shop_id` on trust, so team A can open team B's shop settlement account by posting to it first (then B's own posts answer `errWrongTeam`), and an expense stores any shop id. A: both ask `ShopAccessCheck` for the team before opening a shop's settlement account and before storing an expense's shop — another team's or an unknown shop answers NotFound; who in the team may post is unchanged (imports already need a grant, [a-write-needs-a-grant-or-a-manager](#a-write-needs-a-grant-or-a-manager)); B: A plus a grant or a manager for every manual settlement entry and expense naming a shop; C: left on trust.
+
+**The verdict.** Before `settlement_service` opens a shop's settlement account (a row with no order naming a shop) and before `expense_service` stores an expense's `shop_id`, each asks [`ShopAccessCheck`](#one-call-answers-the-shop-and-the-access) scoped to the caller's team ([every-shop-call-is-scoped-to-its-team](#every-shop-call-is-scoped-to-its-team)): a shop that is not the team's, or does not exist, answers **NotFound** and nothing is written. Who in the team may post or spend is unchanged. Supersedes [other-services-keep-a-shop-id-unchecked](#other-services-keep-a-shop-id-unchecked). *(Not asked — the build's: a closed shop still takes money rows, per [a-closed-shop-refuses-only-new-selling](#a-closed-shop-refuses-only-new-selling); an account another team already opened is not re-homed.)* ⛔ Not built — backlog #78.
+
+✅ Built 2026-11-18 — backlog #78. **Settlement:** every shop-addressed row (imported or by hand) asks `ShopAccessCheck` for the caller's team before its transaction (`settlement_v1/shop_primary.go` `askShop`, the existing `ShopPrimary` seam over the shop client); another team's or an unknown shop is NotFound *"shop #N is not one of this team's shops"*, no row and no account — NotFound also wins over `errWrongTeam` when the account already exists under another team (`post_entry.go`). A closed shop is answered and posts; an account opened under another team before the check stays where it is (its shop's own team still meets PermissionDenied, the opener adds nothing new). **Expense:** `ExpenseCreate` asks the shop for a non-zero `shop_id` after the ads-only rule and before the account (`expense_v1/shops.go` `Shops` seam, `cmd/app_development/expense_shops.go` adapter, wire); the same NotFound, nothing stored, a closed shop taken. Tests `post_entry_shop_scope_test.go` (the claim, unknown shop, another team's open account, own shop, not re-homed), `expense_create_shop_test.go`, and over the real `ShopAccessCheck` `cmd/app_development/settlement_shop_scope_test.go` + `expense_shops_test.go` (closed shop taken).
+
+---
+
+## a-shop-has-an-optional-url
+
+> Owner, in chat (2026-12-01): *"is shop have url shop ?"* — none today — then *"B"*: an optional URL on the shop, shown
+> on its page AND as a small link on each row of the shops list (my recommendation was A, the page only).
+
+**The verdict.** A shop may carry the link to its storefront on the marketplace. It is optional, and nothing else reads
+it: the import still trusts the picked shop ([the-picked-shop-is-trusted-no-platform-ref](#the-picked-shop-is-trusted-no-platform-ref) holds — a link is for a person to open the store, not an identity the system checks).
+
+```
+/shops
+Nama                Kode     Marketplace  CS utama
+Melati Official ↗   MEL-SHP  [Shopee]     (AR) Ani Rahayu      ← ↗ only when the shop has a URL; opens a new tab
+                                               @ani
+
+/shops/:id — Detail Toko
+Kode         MEL-SHP ⧉
+Marketplace  [Shopee]
+URL Toko     shopee.co.id/melati.official ↗ ⧉                ← none: —
+Deskripsi    —
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| the field | `url` on the shop — empty is none |
+| ⚠ *my spec* the rule | optional · up to 500 characters · trimmed · when given, an absolute `http://` or `https://` link with a host — anything else `InvalidArgument` |
+| ⚠ *my spec* not checked | not unique (two shops may share a link) · not matched to the marketplace's domain · not searched by the list's search |
+| create · edit | `ShopCreate` takes it; `ShopUpdate` writes it only when sent (*absent = leave alone*), sent empty clears it. A closed shop's edit stays refused ([a-closed-shop-locks-all-but-its-grants](#a-closed-shop-locks-all-but-its-grants)) |
+| the form | *URL Toko* after Marketplace, placeholder `https://shopee.co.id/nama-toko`, its error under it |
+| the shop's page | a *URL Toko* line in Detail Toko, between Marketplace and Deskripsi: the link without its `https://`, opening a new tab, and a copy button; none reads — |
+| the list *(owner, B)* | a small ↗ beside the shop's name, only when set; opens the store in a new tab without opening the shop's page; the same on a phone's block |
+| what is given up | nothing — a new optional field |
+
+**What it amends** — [a-shop-is-a-name-a-code-and-a-marketplace](#a-shop-is-a-name-a-code-and-a-marketplace) (the record gains `url`);
+[a-shops-page-is-two-panels-detail-and-access](../../technical/frontend/shops_decision.md#a-shops-page-is-two-panels-detail-and-access) (Detail Toko gains a line).
+
+**What it does NOT settle** — the link as the shop's identity on the platform (Q5's accepted gaps stay accepted).
+
+⛔ Not built. Today `Shop` (`proto/warehouse/selling/v1/selling.proto` ~62) has no link, and neither has the `shops` table.
+
+✅ Built 2026-12-01 (#206) — `Shop.url` and `ShopCreateRequest.url` / `ShopUpdateRequest.url` (`optional`: absent leaves it, `""` clears it), `max_len: 500` ([selling.proto](../../../proto/warehouse/selling/v1/selling.proto)); `selling_v1/shop_url.go` trims it and refuses anything but an absolute `http://` / `https://` link with a host, up to 500 characters — InvalidArgument; a closed shop's edit is still refused. `shops.url TEXT NOT NULL DEFAULT ''` (`00059_shop_url.sql`), no index, not unique, not searched. Every `Shop` answer carries it (ShopDetail, ShopList, ShopAccessCheck, each write's) through the one converter; `ShopByIds` answers `ShopBasic`, the basic fields only, and does not. Screens: the form's *URL Toko* after Marketplace (`shop-form-url`, its error `shop-form-url-error`, checked before sending; an edit sends it only when it changed), Detail Toko's *URL Toko* line (`shop-detail-url` — `shop-detail-url-link`, `shop-detail-url-copy`; none reads —), the list's ↗ (`shop-url-<code>`, a new tab, never opens the row; the phone's block too). Tests `shop_url_test.go`; stories `Pages/Shops/Shops/StoreLink`, `Pages/Shops/ShopDetail/Details` *URL Toko* · *No link*.

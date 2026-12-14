@@ -1,0 +1,28 @@
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m storybook (chromium) [49m[39m src/pages/restock-form/stories/Summary.stories.tsx[2m > [22mProducts fold
+[31m[1mAssertionError[22m: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/pages-inventory-restock-restockform-summary--the-summary-folds-its-products&addonPanel=storybook/interactions/panel[31m
+
+expected 'auto' to be 'hidden' // Object.is equality[39m
+
+Expected: [32m"hidden"[39m
+Received: [31m"auto"[39m
+
+[36m [2m❯[22m toBe src/pages/restock-form/stories/Summary.stories.tsx:[2m236:51[22m[39m
+    [90m234|[39m     [35mawait[39m userEvent[33m.[39m[34mclick[39m(toggle)[33m;[39m
+    [90m235|[39m     [35mconst[39m list [33m=[39m [35mawait[39m canvas[33m.[39m[34mfindByTestId[39m([32m"restock-summary-lines"[39m)[33m;[39m
+    [90m236|[39m     [35mawait[39m [34mexpect[39m([34mgetComputedStyle[39m(list)[33m.[39moverflowY)[33m.[39m[34mtoBe[39m([32m"hidden"[39m)[33m;[39m
+    [90m   |[39m                                                   [31m^[39m
+    [90m237|[39m     await waitFor(() => expect(getComputedStyle(list).overflowY).toBe(…
+    [90m238|[39m     [35mawait[39m [34mexpect[39m(list)[33m.[39m[34mtoBeVisible[39m()[33m;[39m
+[90m [2m❯[22m node_modules/.cache/storybook/10.5.8/3ed94d7925634326a1e29329addc33041c0fd5b90ab44ac7efb578dbec51c77a/sb-vitest/deps/@storybook_addon-vitest_internal_test-utils.js?v=fde5308a:[2m137:184[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m663 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (665)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4599 passed[39m[22m[90m (4600)[39m
+[2m   Start at [22m 14:06:03
+[2m   Duration [22m 397.91s[2m (transform 0ms, setup 777.74s, import 249.26s, tests 3492.84s, environment 0ms)[22m
+

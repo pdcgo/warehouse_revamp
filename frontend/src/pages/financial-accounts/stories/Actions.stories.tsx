@@ -1,16 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storybook/heldClock";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { financialAccountClient } from "../../../api/clients";
+import { escapeFrom, layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, loaded, openMenu, rp } from "./kit";
 
-// ACCOUNTS — the row's buttons and ⋯ — transfer, archive, operational, and who may move money. The page's stories are grouped by the part of the screen they are about
+// ACCOUNTS — the row's buttons and ⋯ — transfer, archive, and who may move money (no operational mark:
+// ./Operational.stories.tsx pins that it is gone). The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/Actions",
+  title: "Pages/Every Team/Accounts/List/Actions",
   ...ACCOUNTS_META,
 } satisfies Meta;
 
@@ -28,7 +32,7 @@ export const TheWarehouseAdminNeitherTransfersNorAddsCapital: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId("account-reconcile-button-1307", {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("account-reconcile-button-1307")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.queryByTestId("account-transfer-button-1307")).toBeNull();
 
     await userEvent.click(canvas.getByTestId("account-actions-1307"));
@@ -49,15 +53,18 @@ export const ArchiveOnlyAtZero: Story = {
     const archive = screen.getByTestId(`account-archive-${BCA_GAJI.id}`);
     await expect(archive).toHaveAttribute("data-disabled");
     await expect(archive).toHaveTextContent("only at zero");
-    await userEvent.keyboard("{Escape}");
+    await escapeFrom(archive);
+    await waitFor(() => expect(archive).not.toBeVisible());
 
     await userEvent.click(canvas.getByTestId(`account-transfer-button-${BCA_GAJI.id}`));
     const to = await screen.findByTestId("transfer-to");
     await waitFor(() => expect(to).toBeVisible());
+    await layerHears(to);
     await userEvent.click(to);
     const target = await screen.findByTestId(`transfer-to-option-${BCA_OPS.id}`);
     await waitFor(() => expect(target).toBeVisible());
-    await userEvent.click(target);
+    // The amount is typed once the picked list has handed the focus back to its trigger (pickOption, #408).
+    await pickOption(to, target);
     await userEvent.type(screen.getByTestId("transfer-amount"), "600000", { delay: 20 });
     await userEvent.click(screen.getByTestId("transfer-save"));
 
@@ -86,10 +93,11 @@ export const ATransferMovesBothBalancesNotTheTotal: Story = {
 
     const to = await screen.findByTestId("transfer-to");
     await waitFor(() => expect(to).toBeVisible());
+    await layerHears(to);
     await userEvent.click(to);
     const target = await screen.findByTestId(`transfer-to-option-${SHOPEEPAY.id}`);
     await waitFor(() => expect(target).toBeVisible());
-    await userEvent.click(target);
+    await pickOption(to, target);
     await userEvent.type(screen.getByTestId("transfer-amount"), "500000", { delay: 20 });
     await expect(screen.getByTestId("transfer-after")).toHaveTextContent(rp(10_943_500));
     await userEvent.click(screen.getByTestId("transfer-save"));
@@ -111,10 +119,11 @@ export const ATransferBelowZeroIsWarnedNotBlocked: Story = {
     await userEvent.click(canvas.getByTestId(`account-transfer-button-${BCA_GAJI.id}`));
     const to = await screen.findByTestId("transfer-to");
     await waitFor(() => expect(to).toBeVisible());
+    await layerHears(to);
     await userEvent.click(to);
     const target = await screen.findByTestId(`transfer-to-option-${BCA_OPS.id}`);
     await waitFor(() => expect(target).toBeVisible());
-    await userEvent.click(target);
+    await pickOption(to, target);
     await userEvent.type(screen.getByTestId("transfer-amount"), "1000000", { delay: 20 });
 
     await expect(screen.getByTestId("transfer-below-zero")).toBeVisible();
@@ -122,6 +131,45 @@ export const ATransferBelowZeroIsWarnedNotBlocked: Story = {
     await userEvent.click(screen.getByTestId("transfer-save"));
 
     await waitFor(() => expect(canvas.getByTestId(`account-balance-${BCA_GAJI.id}-below-zero`)).toBeVisible());
+  },
+};
+
+// JAKARTA'S DAY, WHATEVER THE VIEWER'S CLOCK SAYS (a-table-date-is-short-and-every-time-is-wib, #167): Transfer opens on —
+// and sends — the day the server files both legs under. Walked at two instants where a viewer's day is another one
+// (.storybook/heldClock.ts): at 00:30 WIB a UTC laptop is still on yesterday; at 23:30 WIB a Makassar one is on tomorrow,
+// which the server refuses as the future. In WIB the two never part — run it under STORIES_TZ=UTC and Asia/Makassar.
+export const ATransferOpensOnJakartasDay: Story = {
+  name: "A transfer on Jakarta's day",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sent = spyOn(financialAccountClient, "financialAccountTransfer");
+
+    try {
+      for (const [i, split] of SPLIT_DAYS.entries()) {
+        const restore = moveTheClock(split.at);
+        try {
+          await userEvent.click(canvas.getByTestId(`account-transfer-button-${BCA_OPS.id}`));
+          const to = await screen.findByTestId("transfer-to");
+          await waitFor(() => expect(to).toBeVisible());
+          await expect(screen.getByTestId("transfer-on")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
+          await layerHears(to);
+          await userEvent.click(to);
+          const target = await screen.findByTestId(`transfer-to-option-${SHOPEEPAY.id}`);
+          await waitFor(() => expect(target).toBeVisible());
+          await pickOption(to, target);
+          await userEvent.type(screen.getByTestId("transfer-amount"), "1000", { delay: 20 });
+          await userEvent.click(screen.getByTestId("transfer-save"));
+
+          await waitFor(() => expect(sent).toHaveBeenCalledTimes(i + 1));
+          await expect(sent.mock.calls[i]![0].occurredOn).toBe(split.jakartaDay);
+          await waitFor(() => expect(screen.queryByTestId("transfer")).toBeNull());
+        } finally {
+          restore();
+        }
+      }
+    } finally {
+      sent.mockRestore();
+    }
   },
 };
 
@@ -141,28 +189,6 @@ export const TransferAndReconcileSitOnTheRow: Story = {
     await expect(screen.getByTestId(`account-capital-${BCA_OPS.id}`)).toBeVisible();
     await expect(screen.queryByTestId(`account-transfer-${BCA_OPS.id}`)).toBeNull();
     await expect(screen.queryByTestId(`account-reconcile-${BCA_OPS.id}`)).toBeNull();
-  },
-};
-
-// operational-accounts-pay-for-operations: marking an account adds it to a restock's Paid from — and it asks
-// first (owner, `operational-asks-before-it-changes`), saying what the mark does.
-export const MarkAnAccountOperational: Story = {
-  name: "Mark operational",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.queryByTestId(`account-operational-${BCA_GAJI.id}`)).toBeNull();
-    await openMenu(canvas, BCA_GAJI.id);
-    await userEvent.click(screen.getByTestId(`account-mark-operational-${BCA_GAJI.id}`));
-
-    // Nothing changes until it is confirmed.
-    const confirm = await screen.findByTestId("confirm-action");
-    await waitFor(() => expect(confirm).toBeVisible());
-    await expect(canvas.queryByTestId(`account-operational-${BCA_GAJI.id}`)).toBeNull();
-    await expect(screen.getByText(/can then be picked to pay restocks and expenses/)).toBeVisible();
-    await userEvent.click(confirm);
-
-    await canvas.findByTestId(`account-operational-${BCA_GAJI.id}`);
   },
 };
 

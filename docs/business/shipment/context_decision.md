@@ -32,6 +32,11 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [an-attached-file-is-up-to-15-mb-and-two-checks-run-at-once](#an-attached-file-is-up-to-15-mb-and-two-checks-run-at-once) | no page limit; attachments up to 15 MB; two label checks at once, the next one is "no check" |
 | [the-label-check-stays-at-2-mb](#the-label-check-stays-at-2-mb) | the label check keeps reading files up to 2 MB; a 2–15 MB label still attaches, is not read, and the numbers are typed |
 | [the-channels-are-what-orders-ship-by](#the-channels-are-what-orders-ship-by) | eight more couriers are seeded — `spx`, `grabexpress`, `jntcargo`, `idexpress`, `lex`, `anteraja`, `gosend`, `pos`; the list is what orders actually ship by, and an aggregator (KiriminAja) is never a channel |
+| [an-orders-resi-links-to-the-couriers-tracking-page](#an-orders-resi-links-to-the-couriers-tracking-page) | for now an order's resi links to its courier's own tracking page; an aggregator showing the tracking on the order comes later |
+| [the-tracking-link-prototype-is-accepted](#the-tracking-link-prototype-is-accepted) | the resi tracking-link design is accepted, the list's ↗ included |
+| [a-tracking-link-must-carry-the-resi](#a-tracking-link-must-carry-the-resi) | a courier's tracking link must carry {resi}; one without it is refused |
+| [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship) | the later A arrives: Biteship reads a resi's tracking through `backend/pkgs/san_biteship`; shipment keeps the last answer; the order shows status + history beside the link — it reports, it moves no status |
+| [the-biteship-tracking-design-is-accepted](#the-biteship-tracking-design-is-accepted) | the #229 tracking screens are accepted as drawn: a status chip after the resi's ↗, the courier's trail on Pengiriman and under the warehouse's RESI, *Kode pelacakan* on Channel Pengiriman; the chip wraps on a narrow column |
 
 ---
 
@@ -110,6 +115,8 @@ flowchart LR
 
 **The verdict.** Tracking belongs to shipment, and is not designed in this pass. The question of whether
 tracking **moves** an order's status or only **reports** it waits with it.
+
+🔄 *(2026-12-02)* Tracking is designed now as a READ — [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship): it reports a resi's status and history; the order's status does not move from it. Whether it ever moves it stays open.
 
 ---
 
@@ -232,6 +239,10 @@ flowchart LR
   W -.->|"today"| S["order status shipped"]
 ```
 
+🔄 *(2026-11-20)* The owner's later word: his acceptance checklist ([inventory/order.md](../../acceptances/inventory/order.md) given 67, 2026-11-17) has the parcel's tracking **shown on the order**. Showing it is agreed; where the tracking comes from is still open, so it stays deferred (backlog *Later*).
+
+🔄 *(2026-11-20)* **Where the tracking comes from — settled for now.** Owner: *"later we add A, but now B"* → [an-orders-resi-links-to-the-couriers-tracking-page](#an-orders-resi-links-to-the-couriers-tracking-page): for now the order's resi links to the courier's own tracking page; an aggregator showing the tracking on the order comes later. The handover record itself stays deferred.
+
 ---
 
 ## the-channel-list-needs-no-login
@@ -303,6 +314,8 @@ flowchart LR
 **Why.** The third-party app maps onto our channels
 ([the-app-converts-the-courier-to-a-channel-id](#the-app-converts-the-courier-to-a-channel-id)); a renamed code
 breaks that mapping with no error on our side.
+
+🔄 *(2026-11-20)* The update RPC also edits the courier's **tracking link** (`tracking_url`) — editable like `name` and `desc`, as [the-tracking-link-prototype-is-accepted](#the-tracking-link-prototype-is-accepted) accepted (its README's build default: *"the link is editable like name and desc, so Update gains `tracking_url`"*). The `code` stays fixed.
 
 ---
 
@@ -644,6 +657,7 @@ flowchart LR
 | supersedes | the audit's page cap, not taken |
 | ✅ built *(2026-10-23)* | **15 MB:** `docstore.DefaultMaxSizeBytes = 15 << 20`, held by `RequestUpload` (declared size) and `ConfirmUpload` (the bytes that landed) — ⚠ ONE ceiling for every upload kind, so payment proofs, product images, profile pictures and order exports got 15 MB too ([rpc.md](../../services/document_service/rpc.md#two-phase-presigned-put-upload)); the order form's `MAX_BYTES` and its help text say 15 MB. Pinned by `confirm_upload_test.go` and `TestRequestUpload_TooLarge` (15 MB accepted, one byte more refused) and the `RefusesAFileOver15MB` story. **Two at once:** a buffered channel of 2 on shipment's `Service`, taken without waiting — a third `ReceiptCheck` is `ResourceExhausted` before the reader sees a byte, the slot is given back when `Extract` returns (a cancelled request keeps it until then), per API process. Pinned by `TestReceiptCheck_TwoChecksRunAtOnceAndTheThirdIsRefused` and the `ABusyCheckIsNoCheck` story (no notice, no toast). The 2 MB / 3 MB label caps are unchanged. Flow: [rpc.md](../../services/shipment_service/rpc.md#receiptcheck--read-an-uploaded-shipping-label) |
 | 🔄 settled *(2026-10-26)* | the label check's own size stays 2 MB — [the-label-check-stays-at-2-mb](#the-label-check-stays-at-2-mb) |
+| 🔄 *(2026-12-02)* | the ✅ row's *ONE ceiling for every upload kind* no longer holds for app files: the `app_file` type has its own **50 MB** (backlog #241); every other kind, the attachment included, keeps 15 MB — [root-publishes-apps-and-the-teams-download-them](../apps/context_decision.md#root-publishes-apps-and-the-teams-download-them) |
 
 ## the-label-check-stays-at-2-mb
 
@@ -721,3 +735,113 @@ flowchart LR
 **What it leaves** (HARD RULE 11): [context.md](./context.md) §Shipment Channel That Exists still lists three — yours to
 update, reported in the clarify's [the-channel-list-names-three](./context_clarify.md#the-channel-list-names-three).
 [the-three-channels-are-seeded](#the-three-channels-are-seeded) stays true of `00001`.
+
+---
+
+## an-orders-resi-links-to-the-couriers-tracking-page
+
+> Owner (Heri), in chat (2026-11-20): *"later we add A, but now B"* — **B for now, against my recommendation** (A was recommended) — to: *where should the order's tracking come from?* — A: a tracking aggregator (one paid API reading a resi across JNE, J&T, SiCepat, AnterAja and the others; the order shows the latest status and its history, refreshed on open and kept so repeat views cost no lookup; an account + API key from the owner); B: a link — the order shows its resi as a link to the courier's own tracking page (no cost, no account, the tracking itself not on the order); C: each courier's own API. The row it answers: [inventory/order.md](../../acceptances/inventory/order.md) given 67, *"parcel tracking shown on order"* ([the-handover-is-shipments-and-deferred](#the-handover-is-shipments-and-deferred) 🔄).
+
+**The verdict.** **Now:** an order's resi links to its courier's own tracking page — the app reads no tracking itself, so [tracking-is-deferred](#tracking-is-deferred)'s open point (does tracking move the order's status or only report it) stays open. **Later:** A — an aggregator shows the tracking on the order; it comes as its own slice, with its account and key from the owner, and replaces or sits beside the link then.
+
+**What it does NOT settle:** where each courier's link comes from (a link per [channel](#a-channel-is-a-courier), kept by root as [only-root-manages-channels](#only-root-manages-channels) says, is the build's default to show in the design accept), and which screens show it — both are drawn in the prototype first. ⛔ Not built.
+
+✅ **Built 2026-11-20** (backlog #103) — the **Now** verdict: an order's resi links to its courier's own tracking page, one link per channel kept by root (`ShipmentChannel.tracking_url`, shipment `00003`, no backfill — every courier starts with none); the app still reads no tracking itself, so [tracking-is-deferred](#tracking-is-deferred)'s open point stays open. The screens are [the-tracking-link-prototype-is-accepted](#the-tracking-link-prototype-is-accepted)'s. Flow: [rpc.md](../../services/shipment_service/rpc.md#shipmentchannelcreate--shipmentchannelupdate--the-tracking-link).
+
+🔄 *(2026-12-02)* **The Later: A arrives.** Owner: *"can in pkgs we have san_biteship, and implementing check tracking ?"* → [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship): the aggregator is Biteship; the link stays beside the tracking. ⛔ Not built — backlog #228, #229.
+
+---
+
+## the-tracking-link-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — the first question of the #103 prototype's accept (pictures `D:/hermes/profiles/revamp_dev/accepts/accept103/` 01–18, README there): *"Approve the design as drawn? **A** approve, including the ↗ in the seller's list — a seller can follow a parcel in one click, and the list still fits the screen; **B** approve, but without the ↗ in the list, so only the order pages get the link."* The message listed the screens: the seller's order page (↗ *Lacak di situs kurir* beside the resi, the copy button stays), the warehouse's order page (the resi now shown, with the link), the seller's list (a small ↗ in the Resi column), root's *Channel Pengiriman* (one optional tracking link per courier; a courier with none stays copy-only).
+
+**The verdict.** The tracking-link design ([an-orders-resi-links-to-the-couriers-tracking-page](#an-orders-resi-links-to-the-couriers-tracking-page)) is accepted as drawn, the seller's list ↗ included: root keeps one optional `https://` link per courier on *Channel Pengiriman* (`Link pelacakan`, `{resi}` where the number goes, URL-encoded); the ↗ *Lacak di situs kurir* opens it in a new tab beside the copyable resi on the seller's order page (Info and Pengiriman), on the warehouse's order page (which now shows the resi), and as an icon in the seller's list Resi cell; a courier with no link reads as today. The README's *build defaults* hold (every status; a deleted courier's link still opens; the pick page, the warehouse's queue, the print page, Find Parcel, the order form, restock / transfer / custom-shipment and return resis are left out).
+
+*(Asked next: whether a link with no `{resi}` — a courier whose page cannot open on the number — is refused as drawn or accepted with the resi copied on the click.)*
+
+⚠ Not built — go-live is backlog #103.
+
+🔄 *(2026-11-20)* The question asked next is answered: a link without `{resi}` is refused, as drawn — [a-tracking-link-must-carry-the-resi](#a-tracking-link-must-carry-the-resi).
+
+✅ **Built 2026-11-20** (backlog #103) — live as drawn: `tracking_url` on `ShipmentChannel` (read by List and ByIds, a deleted channel's included) and on `ShipmentChannelCreateRequest` / `ShipmentChannelUpdateRequest` (root only, `max_len` 500; Update writes it as sent, so an empty one clears it); the handler refuses a link that is not `https://`, holds no `{resi}` or is no address, each for its own reason (`shipment_v1/tracking_url.go`), and the table's CHECK holds the first two. Screens: *Channel Pengiriman*'s *Link pelacakan* column and optional field (hint, refusals on leaving the field, Simpan off until fixed); the ↗ *Lacak di situs kurir* (new tab, `noopener noreferrer`) beside the copyable resi on the seller's order page (Info reference + Pengiriman leg), on the warehouse's order page (its Info tab now shows the RESI, copyable), and as an icon in the seller's list Resi cell (its click does not open the order). The link is read from the session's courier catalogue, deleted couriers included — no request per row. The Storybook prototype (`trackingLinkPrototype.tsx`) is deleted; its stories are live (`Pages/Order/OrderDetailPage/Tracking link`, `Pages/Order/SellerOrderListPage/Tracking link`, `Pages/Shipment/ShipmentChannels/Tracking link`). Flow: [rpc.md](../../services/shipment_service/rpc.md#shipmentchannelcreate--shipmentchannelupdate--the-tracking-link).
+
+---
+
+## a-tracking-link-must-carry-the-resi
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, **against my recommendation (B)** — the second question of the #103 accept (mock `D:/hermes/profiles/revamp_dev/accepts/accept103/14_MOCK_q2_option_B_link_without_resi_desktop.png`, as drawn `11_proposed_channels_refuses_without_resi_desktop.png`): *"Some couriers' tracking pages may only work if you open the page and type or paste the resi yourself. What should happen when root saves such a link? **B** (recommended) accept it — the ↗ opens the courier's tracking page and copies the resi at the same time, so the person just pastes it; links that don't start with https:// are still refused; **A** (as drawn) refuse it — that courier gets no link, and its orders' resi stays copy-only."*
+
+**The verdict.** A courier's tracking link must carry `{resi}` where the number goes: *Channel Pengiriman* refuses a link without `{resi}` (*Link harus memuat {resi}, di tempat nomor resi*), as it refuses one that is not `https://`, and the server refuses both. A courier whose page cannot open on the number gets no link — its orders' resi stays copy-only, as today.
+
+⚠ Not built (backlog #103).
+
+✅ **Built 2026-11-20** (backlog #103) — refused on the form (*Link harus memuat {resi}, di tempat nomor resi*, Simpan off) and by the server (`InvalidArgument` *the tracking link must hold {resi} where the resi goes*, on create and update), and by the table's CHECK `shipment_channels_tracking_url_shape`. Pinned by `TestShipmentChannelTrackingLink_RefusesEachForItsOwnReason` and the `Refuses a link without {resi}` story.
+
+---
+
+## an-orders-tracking-is-read-through-biteship
+
+> Owner (Heri), in chat (2026-12-02, `revamp_dev` desktop chat): *"can in pkgs we have san_biteship, and implementing check tracking ?"* — his own instruction: the **Later: A** of [an-orders-resi-links-to-the-couriers-tracking-page](#an-orders-resi-links-to-the-couriers-tracking-page) (*"later we add A, but now B"*, 2026-11-20) arrives, with the aggregator named.
+
+**The verdict.** The tracking aggregator is **Biteship** — its public tracking (`GET /v1/trackings/:waybill_id/couriers/:courier_code`) reads any resi from any source, one paid lookup each (Rp10 a request on the free plan; a monthly quota on the paid ones). A new package `backend/pkgs/san_biteship` is the only code that talks to it. Shipment owns the read ([tracking-is-deferred](#tracking-is-deferred)) and keeps the last answer per courier + resi, so a repeat view costs no lookup; the order shows the latest status and its history, the #103 link staying beside it. Tracking **reports** only — the order's status never moves from it, so [tracking-is-deferred](#tracking-is-deferred)'s open point stays open.
+
+```mermaid
+flowchart LR
+  P["order page opens"] --> R["ShipmentTrackingGet: channel id + resi"]
+  R --> K{"kept copy under 30 min, or a final status?"}
+  K -->|"yes"| A["answer the kept copy - no lookup"]
+  K -->|"no"| B["san_biteship: GET /v1/trackings/resi/couriers/code"]
+  B --> S["keep it in shipment_trackings"] --> A2["answer: status + history"]
+```
+
+| point | ⚠ my spec |
+| --- | --- |
+| the package | `backend/pkgs/san_biteship`, inside this repo (a package of the root module, like `san_config`) — no own repo; `New(apiKey, opts…)` + `PublicTracking(ctx, waybill, courierCode)`; typed statuses; named errors (no key, refused key, resi not found, any other API error with its code and message); no retry, goroutine or timer — the caller decides; README, `doc.go`, a compiled `example_test.go`; tested against a fake server only — no test calls Biteship |
+| the key | `biteship.api_key` in the app config (config.yaml / env `BITESHIP_API_KEY`) and `biteship.base_url` (default `https://api.biteship.com`; a test or the e2e backend points it at a fake). Never committed — the repo is public. No key → the read answers *not configured*, makes no call, and nothing else changes |
+| which courier | a channel gains `biteship_courier_code` (`''` = Biteship cannot track it; that courier's orders keep the link only), seeded by a shipment migration: `jne`→jne, `jnt`→jnt, `sicepat`→sicepat, `anteraja`→anteraja, `idexpress`→idexpress, `pos`→pos, `jntcargo`→jntcargo, `gosend`→gojek, `grabexpress`→grab; `spx`, `lex` → `''` (not on Biteship's courier list). Root keeps it, like the tracking link ([only-root-manages-channels](#only-root-manages-channels)); its field on *Channel Pengiriman* comes with the screens |
+| the read | `ShipmentTrackingGet` (channel id + resi) on shipment → a state (*tracked*, *courier not trackable*, *not configured*, *resi not found yet*, *lookup failed*), the latest status, the history newest first (time, status, note), Biteship's courier link, and when it was read. Signed-in users only — a lookup costs money (the channel reads stay public) |
+| what is kept | one row per courier code + resi (trimmed, case kept) in a new `shipment_trackings`: the last answer and when it was read. A copy read in the last 30 minutes answers without a lookup; a final status (delivered, returned, cancelled, disposed) is never looked up again; a failed lookup answers the kept copy, if any, as *lookup failed*. No lock is held across the call — two opens at the same second may both pay; one row stays |
+| which records | orders only (the decision's scope). Restock, custom-shipment and return resis can call the same read later — not in this build |
+| the screens | the seller's and the warehouse's order pages, beside the resi and its ↗ link; *Channel Pengiriman*'s courier-code field. Drawn first — mock → the owner's accept → Storybook prototype → live |
+
+*(Not asked — the build's defaults)*: the 30-minute window, a 10 s timeout per lookup, Biteship's statuses read in Indonesian words on the screens.
+
+⛔ Not built — backlog #228 (the package + shipment's read), #229 (the screens).
+
+✅ **Built 2026-12-02** (backlog #228) — the package and shipment's read, no screen yet: `backend/pkgs/san_biteship` (`New` + `WithBaseURL` / `WithHTTPClient`, `PublicTracking` — one request, no retry; typed `Status` with `Final()`; `ErrNoAPIKey` / `ErrUnauthorized` / `ErrNotFound` / `*APIError`; tested against a fake server only); the config's `biteship.api_key` / `biteship.base_url` (env `BITESHIP_API_KEY` / `BITESHIP_BASE_URL`) in both servers — no key, no client, and the read answers *not configured*; `ShipmentChannel.biteship_courier_code` seeded by shipment `00004` as the *which courier* row says (deleted channels too), root only on create and update (absent leaves it, `""` clears it); `ShipmentTrackingGet` (`ShipmentTrackingService`, any signed-in user) answers *tracked*, *not trackable*, *not configured*, *not found* or *lookup failed*, keeping one row per courier code + resi in `shipment_trackings` (30 minutes, a final status for good, an upsert, no lock across the lookup). Where Biteship's docs are silent the build maps a not-found from its code `40003003` or HTTP 404. The screens are #229. Flow: [rpc.md](../../services/shipment_service/rpc.md#shipmenttrackingget--a-resis-tracking-through-biteship).
+
+🔄 *(2026-12-08)* The screens' mocks are accepted as drawn — [the-biteship-tracking-design-is-accepted](#the-biteship-tracking-design-is-accepted). ⛔ Screens not built — backlog #229.
+
+✅ **Screens built 2026-12-08** (backlog #229) — [the-biteship-tracking-design-is-accepted](#the-biteship-tracking-design-is-accepted) carries what was built.
+
+---
+
+## the-biteship-tracking-design-is-accepted
+
+> Owner (Heri), in chat (2026-12-08, `revamp_dev` desktop chat): *"A"*, as recommended — to the #229 mock accept (pictures `D:/hermes/profiles/revamp_dev/accepts/229/` 01–18, README there; asked first 2026-12-02 14:35, re-asked 2026-12-08): *"Do you accept this look? **A** (recommended): accept as drawn. I build the Storybook prototype next. On narrow screens (1181 px), the badge wraps under the resi. **B**: accept, but on narrow screens the badge shows only the status, and the time moves to a tooltip. **C**: change something."* The message listed: the seller's page (a status badge beside the resi, e.g. *Dalam perjalanan · 2 Des 10.14*, and the courier's real history under Pengiriman), the warehouse's page (the same badge beside RESI, the history as a new field under it), root's *Channel Pengiriman* (a new optional *Kode pelacakan*; empty = that courier is not tracked), and today's invented 4-row history removed.
+
+**The verdict.** The tracking screens of [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship) are accepted as drawn in `accepts/229` (README *Design as drawn*):
+
+| where | as drawn |
+| --- | --- |
+| the chip | the app's Badge, like the order status badge: `<latest status> · <time>` (id time format, `2 Des 10.14`); blue subtle in transit, green subtle when delivered; after the ↗ in the same wrapping row — the seller's Info reference and the warehouse's RESI; not repeated in the seller's Pengiriman leg |
+| narrow column | the chip **wraps** under the resi (1181 px, picture 01b) — the time is not dropped (B not taken); on a phone it takes its own line |
+| the trail | the leg's existing `Rail`, newest first, the newest dot in brand colour and its title bold, `time · note` under each; then one muted line *Dibaca HH.MM dari Biteship*; no refresh button |
+| the warehouse's page | a new field **JEJAK PENGIRIMAN** in the *Pelanggan & pengiriman* grid, pinned under RESI — no existing field moves; on a phone it follows ID PESANAN |
+| the states | *not trackable*: no chip, *Kurir ini tidak dilacak di aplikasi — buka ↗ di situs kurir* (the ↗ only when the courier has a link) · *not found*: no chip, *Resi belum terbaca di kurir — biasanya muncul beberapa jam setelah paket diserahkan* · *lookup failed* with a kept copy: the kept trail and chip, ⚠ *Gagal membaca data terbaru — menampilkan data HH.MM* in place of the *Dibaca* line · *not configured*: exactly today's screen |
+| the ⚠ marks | *Jejak pengiriman*'s *belum diimplementasi* mark and the page's *1 bagian layar ini belum diimplementasi* bar go (they stay only while not configured, as today) |
+| Channel Pengiriman | a **Kode pelacakan** column after *Link pelacakan* (mono, `—` when empty) and a fifth, optional field *Kode pelacakan (Biteship)* under *Link pelacakan*, hint *Kosong = pesanan kurir ini tidak dilacak di aplikasi*, no `*` |
+| today's invented trail | `pages/order-detail/shipmentMock.ts` (`mockOutboundTrail`) is deleted — every Dikirim order today shows a made-up history |
+
+| point | ⚠ my spec (not drawn — the build's defaults) |
+| --- | --- |
+| *lookup failed* with no kept copy | no chip; the trail area reads the *not found* line's place with *Gagal membaca data dari kurir — coba buka lagi nanti* |
+| returned / cancelled / disposed | a chip like the others: red subtle for returned, grey subtle for cancelled and disposed |
+| the courier's notes | shown as the courier wrote them (often English, upper case); the status word is Biteship's status in Indonesian (*picked* Diterima di gerai, *in_transit* Dalam perjalanan, *dropping_off* Dibawa kurir, *delivered* Terkirim, …) — Biteship has no *Tiba di kota tujuan*; such a row reads *Dalam perjalanan* with the courier's note |
+
+*(Asked later: the return resi — [the-return-leg-waits-for-tracking](../../technical/frontend/order_detail_decision.md#the-return-leg-waits-for-tracking) said it is asked again when tracking is designed.)*
+
+⛔ Not built — backlog #229 (Storybook prototype → live, no second accept).
+
+✅ **Built 2026-12-08** (backlog #229, e2e pending) — the screens as drawn, live (no prototype phase: #228's read was already served, so the Storybook stories ARE the prototype, on the real stub): `frontend/src/features/shipment/tracking.ts` (`useShipmentTracking` — read ONCE per page open, only when the order has a courier and a resi, at any status; `trackingReadOf` maps each answer) and `ShipmentTracking.tsx` (`TrackingChip`, `TrackingTrail`); the seller's Info reference gets the chip after the ↗ (`OrderReferences`), Pengiriman the trail (`ShipmentLeg`, chip not repeated); the warehouse's RESI the chip and *Jejak pengiriman* as a field appended last, pinned to RESI's column (`InfoPanel`); *Channel Pengiriman* the *Kode pelacakan* column after the link and the optional *Kode pelacakan (Biteship)* field (lower-cased as typed, refused unless `[a-z0-9_]`, the value shown always sent — emptied clears it); `pages/order-detail/shipmentMock.ts` deleted; the trail's ⚠ mark and the page's strip only while *not configured*. ⚠ my spec, not drawn: a *Dibaca* / *menampilkan data* time read before today carries its day (`2 Des 13.05` — a final status is kept for good); an order with no resi reads *Belum ada resi — jejak pengiriman terbaca setelah resi diisi* and makes no read; a read the seat may not make (PermissionDenied — the admin monitor; the RPC is not NO_SIDE_EFFECTS) reads as before tracking, without the ⚠; any other read error shows the *failed, nothing kept* line; *on_hold*, *rejected* and *courier_not_found* chips are blue like in transit; Biteship's own `link` is not drawn (the channel's ↗ stays the courier's page); while the read is on its way the trail's place shows two skeleton lines. Stories: *Features/Shipment/Tracking*, *Pages/Order/OrderDetailPage/Tracking*, *Pages/Shipment/ShipmentChannels/Tracking code*.

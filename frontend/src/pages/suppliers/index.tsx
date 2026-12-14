@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Flex, HStack, Heading, Icon, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, HStack, Heading, Stack, Table, Text } from "@chakra-ui/react";
 import { Factory, Pencil, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { canManageSuppliers } from "../../lib/roles";
 import { ChannelTypes } from "../../features/suppliers/ChannelTypes";
 import {
   type ManagedSupplier,
@@ -23,6 +24,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -42,15 +44,9 @@ import {
   SupplierFigureLines,
 } from "../../features/suppliers/SupplierFigures";
 import { useSupplierGoods } from "../../features/suppliers/goods";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { SUPPLIER_LIST_PENDING } from "../../features/suppliers/listPending";
 import { SupplierWarehouseFilter } from "../../features/suppliers/SupplierWarehouseFilter";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER (owner: *"hoverable"*, `a-supplier-row-lights-up`) — as the account's statement does:
-// set on every cell, by Chakra's `_hover`, which a story can drive with `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // SuppliersPage manages the CURRENT team's suppliers — the vendors it buys stock from
 // (docs/business/supplier, manage-and-discover-are-two-pages: this is the MANAGE page; searching every team's
@@ -63,7 +59,7 @@ const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 //
 //   Pemasok  [Toko Melati]                                   [+ Tambah Pemasok]
 //   Pemasok yang dikelola tim ini — …
-//   [⌕ Cari pemasok, alamat, atau toko] [Semua gudang ⌄]⚠ [Semua jenis toko ⌄] [Terjual ⌄]⚠ [Siap ⌄]⚠   Hapus filter
+//   [⌕ Cari pemasok, alamat, atau toko] [Semua gudang ⌄] [Semua jenis toko ⌄] [Terjual ⌄] [Siap ⌄]   Hapus filter
 //                                ← the shared FilterBar; each figure opens its own panel of range pills
 //   Pemasok ⇅   · Kontak   · Toko pemasok   · Terjual ⚠        · Siap ⚠          · [✎ Ubah] [🗑 Hapus]   ← A to Z first
 //   PT Sumber Makmur   0812-…   [Shopee ×2]     1.240              155
@@ -83,15 +79,19 @@ export function SuppliersPage() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const canManage = current?.teamType === TeamType.SELLING;
-  // canManage also decides what the list READS (the filters, the figures); the writes need canWrite as well.
-  const mayWrite = canManage && canWrite(current);
+  // canManage also decides what the list READS (the filters, the figures); the writes need canWrite as well, and a role
+  // the supplier writes take (canManageSuppliers — the CS reads the suppliers and keeps none, #159: the page offered it
+  // New Supplier, Edit and Delete, which SupplierCreate / Update / Delete refuse it).
+  const mayWrite = canManage && canWrite(current) && canManageSuppliers(current?.role);
 
   // THE FILTERS AND THE SORT LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a supplier,
   // opens the same narrowed list.
   const [q, setQ] = useUrlState("q", "", textCodec);
   const [channelType, setChannelType] = useUrlState("type", Marketplace.UNSPECIFIED, enumCodec(MARKETPLACES));
-  // The warehouse the supplier's restocks are received at — held on screen and thrown away (`dropped`): nothing narrows
-  // the list by it yet. 0n is any warehouse. The range pills narrow on the server (the-range-pills-are-a-fixed-set).
+  // The warehouse the supplier's goods were received at — the suppliers its page lists it for, narrowed on the server
+  // before the page (the-warehouse-filters-before-the-team); only the rows narrow, Terjual and Siap stay whole
+  // (the-warehouse-filter-narrows-only-the-rows). 0n is any warehouse. The range pills narrow on the server too
+  // (the-range-pills-are-a-fixed-set).
   const [warehouseId, setWarehouseId] = useUrlState("warehouse", 0n, idCodec);
   const [ranges, setRanges] = useUrlFigureRanges();
   // `null` = the list's own order, newest first — no heading stands for it.
@@ -99,22 +99,32 @@ export function SuppliersPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [editing, setEditing] = useState<ManagedSupplier | null>(null);
+  // The supplier whose Delete is being confirmed — the confirm is mounted once, beside the list, never inside a row.
+  const [deleting, setDeleting] = useState<ManagedSupplier | null>(null);
 
   // Typed, then settled — a word is one request to the server, not one per key.
   const term = useDebounced(q.trim());
-  // The dropped warehouse pick counts too, so Clear is there to take it back — though the rows do not move for it.
   const filtering =
     (q.trim() !== "" ? 1 : 0) +
     (warehouseId !== 0n ? 1 : 0) +
     (channelType !== Marketplace.UNSPECIFIED ? 1 : 0) +
     rangesOn(ranges);
   // What the rows on screen were asked with, which is what "nothing matches" is about.
-  const narrowed = term !== "" || channelType !== Marketplace.UNSPECIFIED || rangesOn(ranges) > 0;
+  const narrowed = term !== "" || channelType !== Marketplace.UNSPECIFIED || warehouseId !== 0n || rangesOn(ranges) > 0;
 
   const teamId = current?.teamId;
 
-  // The range pills only for a selling team, which is the only one shown them.
-  const query = useSuppliers({ teamId, q: term, channelType, sort, ranges: canManage ? ranges : undefined, page, pageSize });
+  // The range pills and the warehouse only for a selling team, which is the only one shown them.
+  const query = useSuppliers({
+    teamId,
+    q: term,
+    channelType,
+    sort,
+    ranges: canManage ? ranges : undefined,
+    warehouseId: canManage ? warehouseId : undefined,
+    page,
+    pageSize,
+  });
   const deleteSupplier = useDeleteSupplier();
 
   const suppliers = query.data?.suppliers ?? [];
@@ -162,37 +172,34 @@ export function SuppliersPage() {
     );
   }
 
-  // Edit and Delete, the same pair on a table row and on a phone block. Two actions stay inline — each a LABELLED button
-  // (owner: *"actionnya kasih label"*, `a-supplier-action-is-labelled`), as the accounts list's row buttons are.
-  function actions(supplier: ManagedSupplier) {
-    return (
-      <HStack justify="end" gap="1.5">
-        <Button
-          size="xs"
-          variant="outline"
-          data-testid={`edit-supplier-${supplier.id}`}
-          onClick={() => setEditing(supplier)}
-        >
-          <Icon as={Pencil} boxSize="4" />
-          {t("suppliers.editAction")}
-        </Button>
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208 — it moved
+  // a-supplier-action-is-labelled's two labelled buttons off the row): a supplier has no status step, so the row keeps no
+  // button. Ubah, then Hapus (risky: red, last, after a rule), each with its icon and its name, open from the row's ⋯ at
+  // its right end (a right-click is the browser's own) and from the block's ⋯ on a phone. None for a role that may
+  // not write — no menu, no ⋯.
+  //
+  //   ┌ Pemasok CV Cahaya Abadi ┐
+  //   │ ✎ Ubah                  │
+  //   │ ─────────────────────── │
+  //   │ 🗑 Hapus                 │
+  //   └─────────────────────────┘
+  function menuItems(supplier: ManagedSupplier): RowMenuItem[] {
+    if (!mayWrite) return [];
 
-        <ConfirmDialog
-          title={t("suppliers.deleteSupplier")}
-          // A soft delete (a-deleted-supplier-is-kept-for-its-figures): gone from this list and every picker, kept for past restocks and the figures.
-          message={t("suppliers.deleteConfirm", { name: supplier.name })}
-          confirmLabel={t("suppliers.delete")}
-          onConfirm={() => remove(supplier)}
-          trigger={
-            <Button size="xs" variant="outline" colorPalette="error" data-testid={`delete-supplier-${supplier.id}`}>
-              <Icon as={Trash2} boxSize="4" />
-              {t("suppliers.delete")}
-            </Button>
-          }
-        />
-      </HStack>
-    );
+    return [
+      { id: "edit", label: t("suppliers.editAction"), icon: Pencil, testId: `edit-supplier-${supplier.id}`, onSelect: () => setEditing(supplier) },
+      {
+        id: "delete",
+        label: t("suppliers.delete"),
+        icon: Trash2,
+        testId: `delete-supplier-${supplier.id}`,
+        danger: true,
+        onSelect: () => setDeleting(supplier),
+      },
+    ];
   }
+
+  const menuTitle = (supplier: ManagedSupplier) => t("suppliers.rowMenuTitle", { name: supplier.name });
 
   const open = (supplier: ManagedSupplier) => navigate(`/inventories/suppliers/${supplier.id}`);
 
@@ -249,7 +256,19 @@ export function SuppliersPage() {
               {...PRESSABLE}
               onClick={() => open(supplier)}
             >
-              <Text fontWeight="bold">{supplier.name}</Text>
+              {/* The name, and beside it the row's ⋯ — its menu as a bottom sheet (nothing for a role that may not write). */}
+              <Flex align="start" gap="2">
+                <Text fontWeight="bold" flex="1" minW="0">
+                  {supplier.name}
+                </Text>
+                <RowMenuButton
+                  title={menuTitle(supplier)}
+                  items={menuItems(supplier)}
+                  label={t("suppliers.table.actions")}
+                  testId={`supplier-actions-${supplier.id}`}
+                  menuTestId={`supplier-row-menu-${supplier.id}`}
+                />
+              </Flex>
               {/* A store-less supplier SAYS so, in words (owner: *"tidak ada toko tertaut tulis teks"*) — the line is
                   never skipped and never a bare dash. */}
               {supplier.channels.length > 0 ? (
@@ -262,12 +281,6 @@ export function SuppliersPage() {
               {/* Its sales and its ready stock, a line each with the last time it moved. A supplier none of whose goods
                   ever arrived has nothing to count, so no lines. */}
               <SupplierFigureLines figures={figuresOf(supplier)} marks={NO_FIGURE_MARKS} testId={`supplier-row-${supplier.id}-figures`} />
-              {/* The labelled buttons at the block's FOOT — beside the name they squeezed it into a narrow column. */}
-              {mayWrite && (
-                <Box pt="1" onClick={(e) => e.stopPropagation()}>
-                  {actions(supplier)}
-                </Box>
-              )}
             </Stack>
           ))}
         </Stack>
@@ -301,37 +314,31 @@ export function SuppliersPage() {
 
         <Table.Body>
           {suppliers.map((supplier) => (
-            <Table.Row
-              key={supplier.id.toString()}
-              data-testid={`supplier-row-${supplier.id}`}
-              cursor="pointer"
-              css={LIGHTS_UP}
-              onClick={() => open(supplier)}
-            >
-              <Table.Cell>
-                {/* Two lines, one context: the supplier, and where it is — as on Discover. */}
-                <Stack gap="0">
-                  <Text fontWeight="bold">{supplier.name}</Text>
-                  <Text fontSize="xs" color="fg.muted" lineClamp={1}>
-                    {supplier.address || "—"}
-                  </Text>
-                </Stack>
-              </Table.Cell>
-              <Table.Cell whiteSpace="nowrap" data-testid={`supplier-contact-${supplier.id}`}>
-                {supplier.contact || "—"}
-              </Table.Cell>
-              <Table.Cell>
-                <ChannelTypes channels={supplier.channels} />
-              </Table.Cell>
-              <SupplierFigureCells figures={figuresOf(supplier)} id={supplier.id} testIdPrefix="supplier" />
-
-              {mayWrite && (
-                // Stop the row's navigate from firing when a row action is used.
-                <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                  {actions(supplier)}
+            <RowMenu key={supplier.id.toString()} title={menuTitle(supplier)} items={menuItems(supplier)} testId={`supplier-row-menu-${supplier.id}`}>
+              <Table.Row data-testid={`supplier-row-${supplier.id}`} cursor="pointer" onClick={() => open(supplier)}>
+                <Table.Cell>
+                  {/* Two lines, one context: the supplier, and where it is — as on Discover. */}
+                  <Stack gap="0">
+                    <Text fontWeight="bold">{supplier.name}</Text>
+                    <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+                      {supplier.address || "—"}
+                    </Text>
+                  </Stack>
                 </Table.Cell>
-              )}
-            </Table.Row>
+                <Table.Cell whiteSpace="nowrap" data-testid={`supplier-contact-${supplier.id}`}>
+                  {supplier.contact || "—"}
+                </Table.Cell>
+                <Table.Cell>
+                  <ChannelTypes channels={supplier.channels} />
+                </Table.Cell>
+                <SupplierFigureCells figures={figuresOf(supplier)} id={supplier.id} testIdPrefix="supplier" />
+                {mayWrite && (
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("suppliers.table.actions")} testId={`supplier-actions-${supplier.id}`} />
+                  </Table.Cell>
+                )}
+              </Table.Row>
+            </RowMenu>
           ))}
         </Table.Body>
       </Table.Root>
@@ -356,9 +363,6 @@ export function SuppliersPage() {
         {mayWrite && <SupplierFormDialog compact={isMobile} />}
       </Flex>
 
-      {/* What is not real yet — only where the list is: a warehouse team has no suppliers to show figures for. */}
-      {canManage && <NotImplementedSummary list={SUPPLIER_LIST_PENDING} />}
-
       {!canManage && (
         <Text color="fg.muted" data-testid="suppliers-selling-only">
           {t("suppliers.sellingOnly")}
@@ -382,8 +386,8 @@ export function SuppliersPage() {
 
         {/* THE WAREHOUSE, FIRST AFTER THE SEARCH — where Discover's sits, left of its team (owner: *"di suppliers juga
             sama"*, `the-warehouse-filters-before-the-team`); this list has no team picker, since it is one team's. A
-            selling team's only; marked, not wired. */}
-        {canManage && <SupplierWarehouseFilter value={warehouseId} onChange={setWarehouseId} />}
+            selling team's only. A pick is a new question, so it starts again at page one. */}
+        {canManage && <SupplierWarehouseFilter value={warehouseId} onChange={(id) => refilter(() => setWarehouseId(id))} />}
 
         {/* "Which of ours sell on Shopee?" — seven types, static, a plain list. Empty = any type; its × clears it
             (every-filter-clears-from-its-own-x). */}
@@ -437,6 +441,21 @@ export function SuppliersPage() {
         }}
         testId="suppliers-pager"
       />
+
+      {/* DELETE confirms — a soft delete (a-deleted-supplier-is-kept-for-its-figures): gone from this list and every
+          picker, kept for past restocks and the figures. Opened from a row's menu, mounted here. */}
+      {deleting && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          title={t("suppliers.deleteSupplier")}
+          message={t("suppliers.deleteConfirm", { name: deleting.name })}
+          confirmLabel={t("suppliers.delete")}
+          onConfirm={() => remove(deleting)}
+        />
+      )}
 
       {/* One edit dialog, driven by the row's Edit action. Keyed so it re-initialises per supplier. */}
       {editing && (

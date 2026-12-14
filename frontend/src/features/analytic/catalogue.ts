@@ -12,6 +12,7 @@ import {
   OrderCancelMetricSchema,
   OrderCreatedMetricSchema,
   OrderLostCreatedMetricSchema,
+  OrderMovesMetricSchema,
   OrderReturnArrivedMetricSchema,
   OrderReturnCreatedMetricSchema,
   WarehouseFeeMetricSchema,
@@ -24,15 +25,24 @@ import {
   AccountChangeMetricSchema,
   AccountChangeTypeMetricSchema,
 } from "../../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
-import { InventoryLostMetricSchema } from "../../gen/warehouse/inventory/v1/inventory_analytic_pb";
+import {
+  InventoryLostMetricSchema,
+  InventoryReadyMetricSchema,
+  InventoryRestockMetricSchema,
+  InventoryReturnMetricSchema,
+  InventoryTransferMetricSchema,
+} from "../../gen/warehouse/inventory/v1/inventory_analytic_pb";
 import { AdsExpenseMetricSchema, ExpensesMetricSchema } from "../../gen/warehouse/expense/v1/expense_analytic_pb";
+import { EXPENSE_TYPES, type ExpenseTypeDef } from "../expense/expenseTypes";
 
 // THE METRIC CATALOGUE. Every metric is SERVED and read off its generated descriptor with `getOption` — its id, its
 // filters, its groups, its fields' kinds and which can sort — so the screen states nothing the proto already does: the
-// five order metrics (order_statistic_metric.md), Warehouse Fee (the-warehouse-fee-prototype-is-accepted), the two
-// settlement metrics (settlement-serves-its-headline-and-its-breakdown), the two Finance metrics, Lost stock and the two
-// expense metrics (the-expense-prototype-is-accepted). A new metric is drawn first as a PROTOTYPE (below), backed by
-// sample.ts, until its service ships (HARD RULE 6 — the screen was built first).
+// five order metrics (order_statistic_metric.md), Order status moves (the-order-status-moves-prototype-is-accepted),
+// Warehouse Fee (the-warehouse-fee-prototype-is-accepted), the two
+// settlement metrics (settlement-serves-its-headline-and-its-breakdown), the two Finance metrics, Lost stock, the two
+// expense metrics (the-expense-prototype-is-accepted) and the four inventory metrics beside Lost stock
+// (the-inventory-metrics-prototype-is-accepted). A new metric is drawn first as a PROTOTYPE (below), backed by sample.ts,
+// until its service ships (HARD RULE 6 — the screen was built first).
 //
 // Every entry obeys the decisions in rpc_provide_decision.md:
 //   a metric is ONE measure and names the groups it can be read by   the-table-picks-one-group
@@ -105,16 +115,28 @@ export type FilterType = "dateRange" | "shop" | "product" | "supplier" | "team" 
 export const FILTER_TYPES: FilterType[] = ["dateRange", "account", "shop", "team", "warehouse", "user", "product", "supplier"];
 
 /**
- * How a figure reads: a count, money that moved, money at a moment (a-position-is-its-own-stat-type), or a rate — 0 to 1,
- * shown as a percentage. The proto's FieldStatType, one for one: QTY, CURRENCY, POSITION, RATIO.
+ * How a figure reads: a count, money that moved, money at a moment (a-position-is-its-own-stat-type), a count at a
+ * moment — units on hand, units in transit (ready-stock-is-folded-in-the-stock-changes-own-step) — or a rate, 0 to 1,
+ * shown as a percentage. The proto's FieldStatType, one for one: QTY, CURRENCY, POSITION, QTY_POSITION, RATIO.
+ *
+ * A POSITION of either kind is never added up over time — a period's figure is its edge and the headline the window's,
+ * both served by the service; the screen only draws what it is given.
  */
-export type FieldKind = "count" | "money" | "position" | "ratio";
+export type FieldKind = "count" | "money" | "position" | "unitsPosition" | "ratio";
 
 export interface MetricField {
   /** The proto field name — also what a sort names (a-sort-field-is-its-proto-name). */
   name: string;
   kind: FieldKind;
   canSort: boolean;
+  /**
+   * A WAREHOUSE IS NOT GIVEN IT (a-warehouse-sees-no-seller-money): the contract declares a seller's money `optional` and
+   * leaves it UNSET for a warehouse caller — the order metrics' totals, Restock / Transfer / Returned stock's values
+   * (the-inventory-metrics-prototype-is-accepted). Ready stock's value is not optional: a warehouse reads it
+   * (a-warehouse-sees-ready-value-but-a-shelf-only-units). The answer stays the authority (answeredFields); this only
+   * lets a warehouse's screen leave the field out before the first answer, and never ask to sort by it.
+   */
+  warehouseHidden: boolean;
 }
 
 /** The menu's categories — the owner's tree in rpc_provide.md §Metric That Exist in Analytic (the-picker-follows-the-metric-tree). */
@@ -175,6 +197,7 @@ const known = <T,>(values: (T | undefined)[]): T[] => values.filter((v): v is T 
 function kindOf(statType: FieldStatType): FieldKind {
   if (statType === FieldStatType.CURRENCY) return "money";
   if (statType === FieldStatType.POSITION) return "position";
+  if (statType === FieldStatType.QTY_POSITION) return "unitsPosition";
   if (statType === FieldStatType.RATIO) return "ratio";
 
   return "count";
@@ -198,11 +221,16 @@ function servedMetric(schema: DescMessage, labelKey: string, service: string, ca
     supportedGroupBy: known(option.supportedGroupBy.map((g) => GROUP_OF[g])),
     fields: schema.fields
       .filter((f) => getOption(f, field_stat_type) !== FieldStatType.UNSPECIFIED)
-      .map((f) => ({
-        name: f.name,
-        kind: kindOf(getOption(f, field_stat_type)),
-        canSort: getOption(f, metric_sort).canSort,
-      })),
+      .map((f) => {
+        const kind = kindOf(getOption(f, field_stat_type));
+
+        return {
+          name: f.name,
+          kind,
+          canSort: getOption(f, metric_sort).canSort,
+          warehouseHidden: f.proto.proto3Optional && (kind === "money" || kind === "position"),
+        };
+      }),
     schema,
   };
 }
@@ -265,12 +293,76 @@ export const CHANGE_TYPE_FIELDS: string[] = FINANCE_METRICS[0]!.fields
 export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetricSchema, "inventoryLost", "inventory", "inventory");
 
 /**
+ * THE FOUR INVENTORY METRICS beside Lost stock, served by inventory_service (the-inventory-metrics-prototype-is-accepted),
+ * each with Lost stock's filters and groups (the-four-inventory-metrics-filter-like-lost-stock), in the tree's order:
+ *   Restock — from the raise to the count (the-restock-before-the-accept-prototype-is-accepted): units and value
+ *     ORDERED on the create day, each edit's difference on its day and a cancel taking it back on its; units and value
+ *     LOST ON THE WAY on the lost day, taken back the day a lost box is signed for; units and value accepted, broken and
+ *     missing at the door, and the courier's COD, on the accept day — under the warehouse the restock goes to.
+ *   Transfer — sent under the sender on the create day, received under the receiver on the accept day, in transit a
+ *     units and value POSITION under the receiver (a-transfer-counts-each-side-on-its-own-day).
+ *   Returned stock — back on the shelf, its value, broken (thrown away) and missing, on the return accept day.
+ *   Ready stock — units on hand and stock value at the end of each day: POSITIONS, the headline the window's last day.
+ * A warehouse reads units only on the first three (their values come back unset) — and Restock's COD, which it paid
+ * (the-warehouse-sees-the-cod-it-paid) — and Ready's value too (a-warehouse-sees-ready-value-but-a-shelf-only-units).
+ */
+export const INVENTORY_METRICS: MetricDef[] = [
+  servedMetric(InventoryRestockMetricSchema, "inventoryRestock", "inventory", "inventory"),
+  servedMetric(InventoryTransferMetricSchema, "inventoryTransfer", "inventory", "inventory"),
+  servedMetric(InventoryReturnMetricSchema, "inventoryReturn", "inventory", "inventory"),
+  servedMetric(InventoryReadyMetricSchema, "inventoryReady", "inventory", "inventory"),
+];
+
+/**
+ * THE THREE #99 SUMMARIES expense_service still serves on Expenses — money in, capital out (Prive), capital in (Setoran
+ * modal), each positive — which the screen does NOT offer (the-expense-metric-shows-each-type-not-the-three-summaries):
+ * the type fields and the total say the same money once, and Setoran modal would read twice in Indonesian. The proto
+ * keeps them, so nothing on the wire changes; the catalogue leaves them out, and with them every headline card, column,
+ * graph line and sort — a link sorted by one opens on the default sort (parseSort finds no such field). Finance's Account
+ * changes keeps its own `money_in`: another metric, another field.
+ */
+export const EXPENSE_SUMMARIES_NOT_SHOWN: string[] = ["money_in", "capital_out", "capital_in"];
+
+/** A type's field name — its words' key in snake case: `bankFee` → `bank_fee` (expense_analytic.proto, 8 + its number). */
+const typeFieldOf = (def: ExpenseTypeDef) => def.key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+/**
+ * EXPENSES' TYPE FIELDS — one per expense type, after the total, in BIAYA'S order — the picker's (EXPENSE_TYPES), each
+ * type under its group (backlog #107; expense-types-sit-under-groups): each the type's rows' net, signed by its
+ * direction as Biaya's month card shows it — money in (Piutang luar diterima, Setoran modal, Uang masuk lain) minus — so
+ * the type fields and the rows from before the types (in their group only) add up to `total`. The proto appends a new
+ * type's field at the END (8 + its number — the five of five-types-for-a-warehouses-costs are 27–31, backlog #175); the
+ * screen still places it under its group, as Biaya does.
+ */
+export const EXPENSE_TYPE_FIELDS: string[] = EXPENSE_TYPES.map(typeFieldOf);
+
+/** Expenses' fields as shown: the served ones but the three summaries, the type fields moved into Biaya's order. */
+function expensesShownFields(served: MetricDef["fields"]): MetricDef["fields"] {
+  const kept = served.filter((f) => !EXPENSE_SUMMARIES_NOT_SHOWN.includes(f.name));
+  const types = EXPENSE_TYPE_FIELDS.map((name) => kept.find((f) => f.name === name)).filter(
+    (f): f is MetricDef["fields"][number] => f !== undefined,
+  );
+
+  return [...kept.filter((f) => !EXPENSE_TYPE_FIELDS.includes(f.name)), ...types];
+}
+
+/**
+ * Expenses AS EXPENSE_SERVICE SERVES IT — every field of its message, the three summaries included. The screen never
+ * offers it (EXPENSE_METRICS[1] is); the Storybook stub answers the wire with it, as expense_service does.
+ */
+export const EXPENSES_AS_SERVED: MetricDef = servedMetric(ExpensesMetricSchema, "expenses", "expense", "expense");
+
+/**
  * THE EXPENSE METRICS, served by expense_service (the-expense-prototype-is-accepted) from its own records, written in the
  * expense's transaction (expense-figures-are-read-from-its-own-records):
  *   Ads expense — `metrics/ads`, `amount`: the typed ads; filters team, shop, user, date range; groups shop, seller,
  *     warehouse, created by, time (expense-has-ads-and-expenses).
- *   Expenses — `metrics/expenses`: one money field per TYPED kind (Ads, Payroll, Operational, Other) and their total; no
- *     Stock loss (stock-loss-stays-out-of-analytic-expenses); the same filters and groups without shop.
+ *   Expenses — `metrics/expenses`: one money field per TYPED kind (Ads, Payroll, Operational, Other — each group's
+ *     spending), the month total as Biaya's moves (spending − money in + Prive − Setoran modal) and ONE FIELD PER
+ *     EXPENSE TYPE (EXPENSE_TYPE_FIELDS — backlog #107, acceptance analytic/expense_metric.md givens 6–22), each
+ *     labelled with Biaya's own words for the type, in Biaya's order — 28 figures (23 until backlog #175's five types);
+ *     no Stock loss (stock-loss-stays-out-of-analytic-expenses); the same filters and groups without shop. The three #99 summaries its message also carries are not
+ *     offered (EXPENSE_SUMMARIES_NOT_SHOWN).
  * A correction counts on the day it is MADE and for the person who MADE it (an-expense-correction-counts-on-the-day-it-
  * is-made, an-expense-correction-counts-for-who-made-it); a selling team's expense sits under Seller, a warehouse team's
  * under Warehouse; every member reads its own team's, root every team's. Grouped by Seller or Warehouse the headline
@@ -278,13 +370,31 @@ export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetric
  */
 export const EXPENSE_METRICS: MetricDef[] = [
   servedMetric(AdsExpenseMetricSchema, "ads", "expense", "expense"),
-  servedMetric(ExpensesMetricSchema, "expenses", "expense", "expense"),
+  { ...EXPENSES_AS_SERVED, fields: expensesShownFields(EXPENSES_AS_SERVED.fields) },
 ];
+
+/**
+ * ORDER STATUS MOVES, served by selling_service (the-order-status-moves-prototype-is-accepted) — under Order, after the
+ * five: ONE metric with a count per status an order moved TO on its way out — Confirmed · Back to pending · Packed ·
+ * Handed over · Shipped · Problem · Completed — named by what happened to the order (the-order-metric-ids-name-what-moved:
+ * a resolve, problem → completed, is a Completed; a packed or processed order handed back is a Back to pending) — and
+ * Disputes resolved, the resolves alone, beside Completed (its 2026-11-20 line: a resolve counts in both). Each
+ * counts on the move's own day (a-fact-counts-on-the-day-it-happened), with the five's filters and groups
+ * (the-four-group-by-team-shop-warehouse-user-and-time), Created by the order's creator
+ * (a-metrics-user-is-the-orders-creator), a warehouse reading the orders it ships (a-warehouse-reads-the-orders-it-ships).
+ * Counts only, no money (lost-is-a-metric-and-completed-is-not, its 2026-11-18 line), so a warehouse reads every field.
+ */
+export const ORDER_MOVES_METRIC: MetricDef = servedMetric(OrderMovesMetricSchema, "ordersMoves", "selling", "order");
+
+/** Its eight counts, in the order an order moves — the proto's fields (Disputes resolved last, beside Completed). */
+export const ORDER_MOVE_FIELDS: string[] = ORDER_MOVES_METRIC.fields.map((f) => f.name);
 
 export const METRICS: MetricDef[] = [
   ...ORDER_METRICS,
+  ORDER_MOVES_METRIC,
   ...SETTLEMENT_METRICS,
   INVENTORY_LOST_METRIC,
+  ...INVENTORY_METRICS,
   EXPENSE_METRICS[0]!,
   WAREHOUSE_FEE_METRIC,
   EXPENSE_METRICS[1]!,
@@ -292,17 +402,27 @@ export const METRICS: MetricDef[] = [
 ];
 
 /**
- * The expense kinds a person TYPES, as Expenses' fields, in `ExpenseKind`'s order (ADS 1 … OTHER 4) — read off the
- * message: every field but the total. STOCK_LOSS (5) is not one of them: a loss is read as Lost stock and as Team
- * Balance, never here (stock-loss-stays-out-of-analytic-expenses).
+ * The expense kinds a person TYPES, as Expenses' fields, in `ExpenseKind`'s order (ADS 1 … OTHER 4) — each group's
+ * SPENDING. STOCK_LOSS (5) is not one of them: a loss is read as Lost stock and as Team Balance, never here
+ * (stock-loss-stays-out-of-analytic-expenses). Money in, Prive and Setoran modal are never in a group's spending — but in
+ * `total`, which moves as Biaya's *Total bulan ini*: Prive raises it, Setoran modal and money in lower it
+ * (the-expense-types-prototype-is-accepted; backlog #107), each read on screen through its TYPE field (the #99 summaries
+ * are not offered — EXPENSE_SUMMARIES_NOT_SHOWN). With only money-out rows, `total` is the four kinds' sum.
  */
-export const EXPENSE_KIND_FIELDS: string[] = EXPENSE_METRICS[1]!.fields.map((f) => f.name).filter((name) => name !== "total");
+export const EXPENSE_KIND_FIELDS: string[] = ["ads", "payroll", "operational", "other"];
+
+/** The expense type an Expenses field is, or undefined for a kind or the total. */
+export function expenseTypeOfField(name: string): ExpenseTypeDef | undefined {
+  return EXPENSE_TYPES.find((d) => typeFieldOf(d) === name);
+}
 
 /**
  * ⚠ PROTOTYPES — metrics drawn for the owner's design accept, in Storybook only. They never reach the live screen: only a
  * story turns them on (`showPrototypeMetrics`), and the live app never calls it. Each goes into METRICS once the owner
  * accepts it and decides what it counts — Warehouse Fee, then Finance's two metrics and Lost stock (all served
- * 2026-11-05), then Ads expense and Expenses (served 2026-11-06). Empty now; the mechanism stays for the next prototype.
+ * 2026-11-05), then Ads expense and Expenses (served 2026-11-06), then Restock, Transfer, Returned stock and Ready stock
+ * (served 2026-11-12), then Order status moves and Restock before the accept (both served 2026-11-19). None is drawn now;
+ * the mechanism stays for the next.
  */
 export const PROTOTYPE_METRICS: MetricDef[] = [];
 

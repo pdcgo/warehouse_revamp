@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import type { ElementType, ReactNode } from "react";
 import { Box, Button, Card, Field, Flex, Grid, HStack, Icon, Spacer, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
@@ -10,31 +11,14 @@ import { QuantityInput } from "../../../components/inputs/QuantityInput";
 import { toCount } from "../../../features/restock/counting";
 import { FLASH_ON_LANDING } from "../../../lib/useScrollSpy";
 import { formatRupiahNumber } from "../../../lib/money";
-import { RadioPills } from "../../../components/inputs/RadioPills";
 import { PhotoPick } from "../../../features/restock/PhotoPick";
-import type { BrokenTo, LineDraft, LineState } from "../draft";
-import { PcsMark } from "./PcsMark";
+import type { LineDraft, LineState } from "../draft";
+// Memoised (#421): the calendar is most of what a key in this card would draw (memoFields.ts).
+import { ExpiryField } from "./memoFields";
+import { PcsMark } from "../../../components/badges/PcsMark";
+import type { LineLayout } from "../../../features/inventory/countedLineLayout";
+import { LINE_GRID } from "../../../features/inventory/countedLineLayout";
 import { PlacementPanel } from "./PlacementPanel";
-
-/**
- * How a line's three parts sit, from the width of the COLUMN the cards are in — not the window's: beside the info column
- * a card is ~600px wide on a 1280px screen (the-accept-page-puts-the-box-left-and-the-info-right).
- */
-export type LineLayout = "three" | "two" | "stack";
-
-export function lineLayout(columnWidth: number): LineLayout {
-  // 52rem — what the three columns had at `xl` on a full-width page, the smallest they were ever drawn in.
-  if (columnWidth >= 832) return "three";
-  // 34rem — a count and a placement picker side by side, each still typeable.
-  if (columnWidth >= 544) return "two";
-  return "stack";
-}
-
-const GRID: Record<LineLayout, { columns: string; areas: string }> = {
-  three: { columns: "minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr)", areas: `"product count place"` },
-  two: { columns: "minmax(0, 1fr) minmax(0, 1fr)", areas: `"product product" "count place"` },
-  stack: { columns: "minmax(0, 1fr)", areas: `"product" "count" "place"` },
-};
 
 // ONE LINE OF THE BOX, in three columns (owner): WHAT IT IS · WHAT ARRIVED · WHERE IT GOES — the three questions asked at
 // the door, side by side, so a long delivery is scanned down one column at a time. Where the column is narrower, what it
@@ -53,10 +37,9 @@ export function LineCard({
   imageUrl,
   thumbnailUrl,
   recommendations,
-  brokenPhotoMark,
-  brokenRackMark,
   layout,
   update,
+  today,
 }: {
   item: RestockRequestItem;
   draft: LineDraft;
@@ -65,16 +48,20 @@ export function LineCard({
   imageUrl?: string;
   thumbnailUrl?: string;
   recommendations: ProductPlace[];
-  /** The page's mark on the broken photo — picked and not kept yet. */
-  brokenPhotoMark?: ReactNode;
-  /** The page's mark on "put on a rack" — chosen and not kept yet. */
-  brokenRackMark?: ReactNode;
   /** How the three parts sit — from the lines column's width (`lineLayout`). */
   layout: LineLayout;
   update: (fn: (d: LineDraft) => LineDraft) => void;
+  /**
+   * Today in Jakarta, `yyyy-mm-dd` — the page's, read on every render. The expiry reads the clock (how long is left),
+   * and it is memoised: a new day is what renders it again (memoFields.ts).
+   */
+  today: string;
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
+  // The same function while `update` is (the page makes one per line, once) — so the memoised expiry is skipped on a
+  // key in the count or a note (#421).
+  const onExpiry = useCallback((expiresOn: string) => update((d) => ({ ...d, expiresOn })), [update]);
 
   return (
     // A JUMP FROM THE READY LINE LANDS HERE AND BLINKS (the-ready-line-jumps-to-what-it-names) — clear of the sticky
@@ -87,7 +74,7 @@ export function LineCard({
       css={FLASH_ON_LANDING}
     >
       <Card.Body>
-        <Grid templateColumns={GRID[layout].columns} templateAreas={GRID[layout].areas} gap="card" alignItems="stretch">
+        <Grid templateColumns={LINE_GRID[layout].columns} templateAreas={LINE_GRID[layout].areas} gap="card" alignItems="stretch">
           {/* 1 — WHAT IT IS, AND WHAT IT CAME TO. Read-only: nothing in this column is typed. The name and SKU are the
               line's snapshot — what was ordered — and only the picture is looked up. NO SUPPLIER (owner: *"supplier tidak
               perlu"*, the-line-reads-ordered-then-what-it-came-to): where it was bought is the selling team's purchase. */}
@@ -233,9 +220,15 @@ export function LineCard({
                 </ErrorLine>
               )}
 
+              {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept): typed by the person
+                  counting, so under the counts, before the problem blocks. */}
+              <ExpiryField productId={pid} value={draft.expiresOn} onChange={onExpiry} today={today} />
+
               {/* BROKEN AND MISSING, EACH ITS OWN BLOCK (owner: *"pembagian rusak dan kurang perjelas, yang sekarang terasa
                   menyatu"*, the-broken-and-the-missing-are-blocks-of-their-own) — a tinted edge and a heading in its
-                  tone, so where the broken units' note, photo and rack end and the missing units' note begins is plain. */}
+                  tone, so where the broken units' note and photo end and the missing units' note begins is plain. The
+                  broken units are just broken: their count, note and photo — no rack, no placement
+                  (a-restocks-broken-units-are-just-broken-for-now). */}
               {st.broken > 0n && !st.brokenOver && (
                 <ProblemBlock
                   tone="error"
@@ -251,46 +244,15 @@ export function LineCard({
                     testId={`accept-broken-note-${pid}`}
                     onChange={(brokenNote) => update((d) => ({ ...d, brokenNote }))}
                   />
-                  {/* What the broken units look like (a-broken-product-carries-a-photo) — under its note, both optional. */}
+                  {/* What the broken units look like (a-broken-product-carries-a-photo) — under its note, both optional. Kept:
+                      uploaded under this warehouse as it is picked, and sent with the count on the line's broken row. */}
                   <PhotoPick
-                    file={draft.brokenPhoto}
+                    value={draft.brokenPhoto}
                     onChange={(brokenPhoto) => update((d) => ({ ...d, brokenPhoto }))}
+                    uploadTo={warehouseId}
                     alt={t("restock.accept.brokenPhoto.alt")}
-                    mark={brokenPhotoMark}
                     testId={`accept-broken-photo-${pid}`}
                   />
-                  {/* WHERE THEY GO (owner: *"ditaruh rak itu opsional, jadi ada 2 pilihan"*,
-                      a-broken-product-may-go-on-a-rack) — thrown away, as before, or onto a rack, which then needs one. */}
-                  <Stack gap="1.5" data-testid={`accept-broken-to-${pid}`}>
-                    <Text fontSize="xs" fontWeight="bold" color="fg.label">
-                      {t("restock.accept.brokenTo.label")}
-                    </Text>
-                    <RadioPills<BrokenTo>
-                      value={draft.brokenTo}
-                      onChange={(brokenTo) => update((d) => ({ ...d, brokenTo }))}
-                      ariaLabel={t("restock.accept.brokenTo.label")}
-                      options={[
-                        {
-                          value: "discard",
-                          label: t("restock.accept.brokenTo.discard"),
-                          testId: `accept-broken-to-discard-${pid}`,
-                        },
-                        {
-                          value: "rack",
-                          label: t("restock.accept.brokenTo.rack"),
-                          mark: brokenRackMark,
-                          testId: `accept-broken-to-rack-${pid}`,
-                        },
-                      ]}
-                    />
-                    {/* The rack itself is chosen in Taruh ke penempatan, as a row marked Rusak
-                        (the-broken-units-rack-is-a-marked-placement) — said here, so the choice does not look unanswered. */}
-                    {draft.brokenTo === "rack" && (
-                      <Text fontSize="xs" color="fg.muted" data-testid={`accept-broken-to-hint-${pid}`}>
-                        {t("restock.accept.brokenTo.pickInPutaway")}
-                      </Text>
-                    )}
-                  </Stack>
                 </ProblemBlock>
               )}
 
@@ -372,7 +334,6 @@ function Outcome({
 //   ▌ ⊠ Rusak  [1 pcs]                 ▌ ⊟ Kurang  [3 pcs]
 //   ▌ Catatan barang rusak (opsional)  ▌ Catatan barang kurang (opsional)
 //   ▌ [📷 Tambah Foto]                 ▌ [ … ]
-//   ▌ Barang rusak (• Dibuang) ( Rak )
 function ProblemBlock({
   tone,
   icon,

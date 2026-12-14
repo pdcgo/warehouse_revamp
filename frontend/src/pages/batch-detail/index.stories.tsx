@@ -1,65 +1,42 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
-import { asRole } from "../../../.storybook/sessionScenario";
-import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
-import { BatchDetailPage } from "./index";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { escapeFrom } from "../../components/chrome/layerStory";
+import { BATCH_DETAIL_META, loaded } from "./stories/kit";
 
-// ONE BATCH — Gudang Pusat's (11), read by its crew (batchStub.ts). 5031 is restock 503's Beras: 10 arrived, 2 broken,
-// 1 missing, 7 ready, put on A-01-1 (5) and B-02-1 (2), expiring in 20 days. 9101 is a return of Kopi. 5071 is Teh,
-// all used.
-
-function routes() {
-  return [
-    { path: "/inventories/batches/:batchId", element: <BatchDetailPage /> },
-    marker("/inventories/batches", "at-batch-list"),
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
-  ];
-}
-
-// Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-const At5031 = routedPage(routes(), "/inventories/batches/5031");
-const At9101 = routedPage(routes(), "/inventories/batches/9101");
-const At404 = routedPage(routes(), "/inventories/batches/4040");
-const FromTheList = routedPage(
-  [
-    { path: "/inventories/batches/:batchId", element: <BatchDetailPage /> },
-    { path: "/inventories/batches", element: <LocationProbe /> },
-  ],
-  { pathname: "/inventories/batches/5031", state: { from: "/inventories/batches?q=beras" } },
-);
+// BATCH DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under BatchDetail. The same title also
+// holds the folders below. Its rules are grouped by the part of the screen they are about, one file each in ./stories
+// (stories-are-grouped-by-the-part-of-the-screen):
+//
+//   Adjust     Sesuaikan from this batch — the batch and its racks given, the product's places read once
+//   Header     the title that sticks, the product as one card, back to the list, not found
+//   History    Riwayat — its filters, the kinds as badges, every rack named
+//   Info       Dari — a return and its order, a restock
+//   Placement  Penempatan — the racks named, the last count a badge, never counted
+//   Sections   one page of sections under a nav, how it arrives, its reads side by side
 
 const meta = {
-  title: "Pages/Inventory/Batches/BatchDetail",
-  component: At5031,
-  // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
-  parameters: { signedIn: true, dataRouter: true },
-  beforeEach: () => {
-    asTeam(11n)();
-    asRole(Role.WAREHOUSE_STAFF)();
-  },
+  title: "Pages/Warehouse/Inventories/Batches/Detail",
+  ...BATCH_DETAIL_META,
 } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function loaded(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("batch-detail-page", {}, { timeout: 4000 });
-  return canvas;
-}
-
 /**
  * THE SCREEN RULES (the-batches-follow-the-screen-rules) — the title is the batch's OWN number, where it came from and
  * that it expires soon beside it, Koreksi with its icon; the product and whose it is; the lifecycle as the card strip,
- * Tiba = Rusak + Hilang + Terpakai + Siap; the racks it was put on.
+ * Tiba = Rusak + Hilang + Terpakai + Siap; the racks it was put on. The browser tab names the batch by its number
+ * (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("batch-detail-name")).toHaveTextContent("Batch #5031");
+    await tabTitleIs("#5031 · PDC Warehouse");
     await expect(canvas.getByTestId("batch-detail-origin")).toHaveTextContent("Restock");
     await expect(canvas.getByTestId("batch-detail-expiring")).toBeVisible();
     // Where it came from is Info's *From*, as a way there, no resi (a-batch-opens-where-it-came-from).
@@ -72,6 +49,33 @@ export const Default: Story = {
     await expect(canvas.getByTestId("batch-detail-broken")).toHaveTextContent("2");
     await expect(canvas.getByTestId("batch-detail-lost")).toHaveTextContent("1");
     await expect(canvas.getByTestId("batch-detail-ready")).toHaveTextContent("7");
+
+    // SIAP LEADS, AND EVERY FIGURE SAYS WHAT IT COUNTS (ready-leads-and-each-figure-says-what-it-counts).
+    const cards = [...canvas.getByTestId("batch-detail-lifecycle").querySelectorAll<HTMLElement>('[data-testid$="-card"]')];
+    await expect(cards.map((el) => el.dataset.testid)).toEqual([
+      "batch-detail-ready-card",
+      "batch-detail-arrived-card",
+      "batch-detail-broken-card",
+      "batch-detail-lost-card",
+      "batch-detail-used-card",
+    ]);
+    // WHAT IT IS WORTH, UNDER THE COUNT (tiba-keeps-its-date-in-info) — the Rp the small line under each count, as it
+    // always was; Tiba's date is Info's *Arrived at* now, not after its Rp.
+    await expect(canvas.getByTestId("batch-detail-ready-amount")).toHaveTextContent(/^Rp/);
+    await expect(canvas.getByTestId("batch-detail-ready-amount").getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      canvas.getByTestId("batch-detail-ready-card-value").getBoundingClientRect().bottom - 1,
+    );
+    await expect(canvas.getByTestId("batch-detail-arrived-amount")).toHaveTextContent(/^Rp [\d.]+$/);
+    await expect(canvas.getByTestId("batch-detail-arrived-card")).not.toHaveTextContent(/\d{1,2} \w{3} \d{2}:\d{2}/);
+    await expect(canvas.getByTestId("batch-info-panel")).toHaveTextContent("Arrived at");
+    await expect(canvas.getByTestId("batch-detail-arrived-date")).toHaveTextContent(/\d{1,2} \w{3} \d{2}:\d{2}/);
+
+    // The owner's words for each (*"Siap, stok di rak, bisa untuk transaksi …"*), two lines where a fifth of the row cuts one.
+    await expect(canvas.getByTestId("batch-detail-ready-card-note")).toHaveTextContent("Stock on the shelf, available for transactions");
+    await expect(canvas.getByTestId("batch-detail-arrived-card-note")).toHaveTextContent("Stock received in this batch");
+    await expect(canvas.getByTestId("batch-detail-broken-card-note")).toHaveTextContent("Stock that was damaged");
+    await expect(canvas.getByTestId("batch-detail-lost-card-note")).toHaveTextContent("Stock that never arrived or was lost");
+    await expect(canvas.getByTestId("batch-detail-used-card-note")).toHaveTextContent(/^Stock already transacted$/);
 
     await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-41")).toHaveTextContent("A-01-1"));
     await expect(canvas.getByTestId("batch-detail-shelf-43")).toHaveTextContent("2");
@@ -96,143 +100,51 @@ export const Mobile: Story = {
 
     await expect(canvas.getByTestId("batch-detail-adjust")).toHaveAccessibleName("Adjust");
     await expect(canvas.getByTestId("batch-detail-adjust")).toHaveTextContent("");
-    await expect(canvas.getByTestId("section-nav-strip")).toBeVisible();
+    // Penempatan's last count is one word over its badge on a phone.
+    await expect(canvas.getByTestId("batch-detail-opname-header")).toHaveTextContent(/^Opname$/);
+
+    // RIWAYAT'S TWO FILTERS OPEN AS DRAWERS FROM THE BOTTOM on a phone (a-phone-filter-opens-from-the-bottom): Kegiatan is a
+    // button over a sheet, not a field to type into; the date's panel is a dialog at the screen's foot.
+    await expect(canvas.getByTestId("batch-detail-kind").tagName).toBe("BUTTON");
+    await userEvent.click(canvas.getByTestId("batch-detail-date"));
+    const datePanel = await screen.findByTestId("batch-detail-date-panel");
+    await waitFor(() => expect(datePanel).toBeVisible());
+    await expect(datePanel).toHaveAttribute("role", "dialog");
+    // Esc once the panel hears it (escapeFrom): pressed before its layer armed, the Esc went to the page and the panel
+    // stayed open — red under the batched late-frame probe (#409).
+    await escapeFrom(datePanel);
+    await waitFor(() => expect(screen.queryByTestId("batch-detail-date-panel")).toBeNull());
+
+    // RIWAYAT'S BLOCK LEADS WITH THE RACK (riwayat-on-a-phone-leads-with-the-rack) — its pill on top, the code bold and
+    // the name in it on a phone too (the-batch-pages-racks-are-pills), the kind's badge and the day under them.
+    const block = (
+      await within(canvas.getByTestId("batch-history-panel")).findAllByTestId(/^batch-detail-history-row-\d+$/, {}, { timeout: 4000 })
+    )[0]!;
+    const place = within(block).getByTestId(/-place$/);
+    const pill = within(place).getByTestId(/-rack$/);
+    await expect(pill).toHaveTextContent(/^[AB]-0\d-1Aisle [AB] bawah$/);
+    await expect(pill).toHaveAttribute("data-rack-code", expect.stringMatching(/^[AB]-0\d-1$/));
+    await expect(getComputedStyle(pill.querySelector("span") as HTMLElement).fontWeight).toBe("700");
+    // Penempatan's pills keep their names on a phone too.
+    await expect(canvas.getByTestId("batch-detail-shelf-rack-41-name")).toHaveTextContent("Aisle A bawah");
+    const kind = within(block).getByTestId(/-kind$/);
+    await expect(kind).toHaveTextContent("Received");
+    await expect(kind.getBoundingClientRect().top).toBeGreaterThan(place.getBoundingClientRect().bottom - 1);
+
+    // NO SECTION NAV ON A PHONE — neither chips nor the column; the title bar alone sticks, at the very top
+    // (the-phone-batch-page-has-no-section-chips).
+    await expect(canvas.queryByTestId("section-nav-strip")).toBeNull();
     await expect(canvas.queryByTestId("section-nav")).toBeNull();
-    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  },
-};
-
-// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER (a-batch-page-is-one-page-of-sections) — where it was put, the batch's own
-// record, what has happened to it; none behind a tab. Info holds the record the heading used to: where it came from, who
-// took it in, what a unit cost, when it expires.
-export const OnePageOfSections: Story = {
-  name: "One page of sections",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const nav = canvas.getByTestId("section-nav");
-
-    await expect([...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section)).toEqual([
-      "placements",
-      "info",
-      "history",
-    ]);
-    await expect(canvas.getByTestId("section-nav-placements")).toHaveAttribute("aria-current", "location");
-    for (const panel of ["placements", "info", "history"]) {
-      await expect(canvas.getByTestId(`batch-${panel}-panel`)).toBeInTheDocument();
-    }
-    await expect(canvas.queryByRole("tablist")).toBeNull();
-
-    const info = canvas.getByTestId("batch-info-panel");
-    for (const label of ["From", "Accepted by", "Unit cost", "Expiry"]) {
-      await expect(info).toHaveTextContent(label);
-    }
-    await expect(info).not.toHaveTextContent("batchDetail.");
-    await expect(within(info).getByTestId("batch-detail-unit-cost")).toHaveTextContent(/^Rp/);
-    // The expiry as the list says it — the day, and how long is left, amber within 30 days (an-expiry-says-how-long-is-left).
-    await expect(within(info).getByTestId("batch-detail-expiry-left")).toHaveAttribute("data-band", "soon");
-
-    // A nav click jumps there and lights it (a-nav-jump-blinks-where-it-lands).
-    await userEvent.click(canvas.getByTestId("section-nav-history"));
-    await waitFor(() => expect(canvas.getByTestId("section-nav-history")).toHaveAttribute("aria-current", "location"));
-  },
-};
-
-// THE HEADING STICKS ONCE IT HAS SCROLLED AWAY (the-title-row-is-the-sticky-bar) — hidden while it is on screen; after a
-// jump down the page, the number in small with the product under it, back, and Koreksi as its icon.
-export const TheTitleSticks: Story = {
-  name: "Title sticks",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
+    window.scrollTo(0, 600);
     const bar = canvas.getByTestId("batch-detail-name-bar");
+    await waitFor(() => expect(bar).toHaveAttribute("data-shown", "true"));
+    await expect(Math.round(bar.getBoundingClientRect().top)).toBe(0);
+    window.scrollTo(0, 0);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 
-    await expect(bar).not.toHaveAttribute("data-shown");
-    await userEvent.click(canvas.getByTestId("section-nav-history"));
-    await waitFor(() => expect(bar).toHaveAttribute("data-shown"));
-    await expect(bar).toHaveTextContent("Batch #5031");
-    await expect(bar).toHaveTextContent("Beras Pandan Wangi 5kg");
-    await expect(within(bar).getByTestId("batch-detail-sticky-back")).toBeVisible();
-    await expect(within(bar).getByTestId("batch-detail-adjust-sticky")).toBeVisible();
-  },
-};
-
-// WHAT A BATCH IS (a-batch-says-what-it-is) — the same answer as on the list, under the batch's own heading.
-export const WhatIsABatch: Story = {
-  name: "What is a batch",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.hover(canvas.getByTestId("batch-explainer-toggle"));
-    const panel = await screen.findByTestId("batch-explainer-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    await expect(panel).toHaveTextContent("value, not place");
-  },
-};
-
-// ITS HISTORY — the put-away on each rack, at the accept; the reworked ledger.
-export const History: Story = {
-  name: "History",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    // On the page — no tab to open first.
-    const table = await within(canvas.getByTestId("batch-history-panel")).findByTestId(
-      "batch-detail-history-table",
-      {},
-      { timeout: 4000 },
-    );
-    await expect(table).toHaveTextContent("A-01-1");
-    await expect(table).toHaveTextContent("B-02-1");
-  },
-};
-
-// A RETURN — its origin says so, and there is no restock to open.
-export const AReturn: Story = {
-  name: "A return",
-  render: () => <At9101 />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.getByTestId("batch-detail-origin")).toHaveTextContent("Return");
-    await expect(canvas.queryByTestId("batch-detail-order")).toBeNull();
-    // It cannot open its return yet — marked (a-batch-opens-where-it-came-from).
-    await expect(within(canvas.getByTestId("batch-detail-return")).getByTestId("not-implemented-returnLink")).toBeVisible();
-    await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
-    await expect(canvas.queryByTestId("batch-detail-expiring")).toBeNull();
-  },
-};
-
-// The restock it came from opens.
-export const OpensItsRestock: Story = {
-  name: "Opens its restock",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("batch-detail-order"));
-    await canvas.findByTestId("at-restock-detail");
-  },
-};
-
-// OPENED FROM THE LIST, BACK TO THE LIST (a-form-returns-where-it-was-opened) — with its filters.
-export const BackToTheList: Story = {
-  name: "Back to the list",
-  render: () => <FromTheList />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("batch-detail-back"));
-    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("?q=beras"));
-  },
-};
-
-// Another warehouse's batch, or one that does not exist, reads as not found — with the way back.
-export const NotFound: Story = {
-  name: "Not found",
-  render: () => <At404 />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expect(await canvas.findByTestId("batch-detail-error", {}, { timeout: 4000 })).toHaveTextContent("batch not found");
-    await userEvent.click(canvas.getByTestId("batch-detail-back"));
-    await canvas.findByTestId("at-batch-list");
+    // Info is the lowest priority, so on a narrow screen it is the LAST section, under Riwayat (info-batch-comes-last).
+    const history = canvas.getByTestId("batch-history-panel");
+    const info = canvas.getByTestId("batch-info-panel");
+    await expect(history.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
 };

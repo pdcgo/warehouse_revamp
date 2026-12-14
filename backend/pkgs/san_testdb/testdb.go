@@ -55,9 +55,10 @@ var seededFirst = []string{"team_service", "user_service", "inventory_service"}
 // silently. The e2e's copy of this list had the same bug and was fixed the same way (#78). A list that
 // must be updated by hand every time a service is born is a bug with a delay on it.
 //
-// region_service is migrated for its SCHEMA only — the 91.599-row seed is NOT loaded here. A test that
-// needs regions inserts the handful it actually asserts on; making every test database pay for the
-// whole country would be slow and would couple unit tests to upstream reference data.
+// region_service is migrated like every service — and its 00003 seeds the whole country, 91.599 rows
+// (the-regions-are-seeded-by-a-migration) — but a test database keeps NONE of them: emptySeededRegions empties the
+// table right after. A test that needs regions inserts the handful it actually asserts on; a test seeing the whole
+// country would collide with those inserts and couple unit tests to upstream reference data.
 func migrationServices(root string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "services"))
 	if err != nil {
@@ -279,10 +280,63 @@ func connect() (*gorm.DB, error) {
 		}
 	}
 
+	err = emptySeededRegions(raw)
+	if err != nil {
+		return nil, err
+	}
+
 	return gorm.Open(postgres.New(postgres.Config{Conn: raw}), &gorm.Config{
 		TranslateError: true,
 		Logger:         logger.Default.LogMode(logger.Silent),
 	})
+}
+
+// testDatabasePrefix is what every test database's name starts with — warehouse_test, warehouse_test_go, a worker's
+// warehouse_test_w1, the templates. `san db` refuses any other name for the same reason.
+const testDatabasePrefix = "warehouse_test"
+
+// emptySeededRegions takes out the regions a migration seeded (region_service's 00003 — the whole country), so a test
+// database holds only what each test inserts. It runs under the migration lock, once per test process: only a
+// migration or a load commits regions here (every test rolls back), so rows found now are the seed's. A table already
+// empty is left alone — the usual case, costing one indexed read.
+//
+// It refuses a database whose name does not say it is a test one: emptying regions where TEST_DATABASE_URL pointed
+// at the dev database by mistake would delete the owner's reference data.
+func emptySeededRegions(raw *sql.DB) error {
+	ctx := context.Background()
+
+	var seeded bool
+
+	err := raw.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM regions)`).Scan(&seeded)
+	if err != nil {
+		return errMigration{svc: "region_service", err: err}
+	}
+
+	if !seeded {
+		return nil
+	}
+
+	var name string
+
+	err = raw.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name)
+	if err != nil {
+		return err
+	}
+
+	if !strings.HasPrefix(name, testDatabasePrefix) {
+		return errors.New("san_testdb: " + name + " holds regions and is not a test database (" + testDatabasePrefix +
+			"…) — the test database's regions are emptied after migrating, so point TEST_DATABASE_URL at a test database")
+	}
+
+	// TRUNCATE, not DELETE: one step instead of a cascade per row of the self-FK. It waits for any test of another
+	// process still holding a transaction on regions, which is a wait, never a deadlock — the lock it waits behind is
+	// released by that test's rollback.
+	_, err = raw.ExecContext(ctx, `TRUNCATE regions`)
+	if err != nil {
+		return errMigration{svc: "region_service", err: err}
+	}
+
+	return nil
 }
 
 // DB returns a transaction-scoped *gorm.DB for one test. Rolled back automatically at test end.

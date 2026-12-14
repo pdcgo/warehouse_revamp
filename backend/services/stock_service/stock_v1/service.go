@@ -43,12 +43,11 @@ type TeamTypeReader interface {
 	IsWarehouse(ctx context.Context, teamID uint64) (bool, error)
 }
 
-// PayingAccount is what a restock needs to know about the account it names as having paid — the existing restock's rule
-// (dibayar-dari-rekening-operasional-tim): one of the team's ACTIVE OPERATIONAL financial accounts.
+// PayingAccount is what a restock needs to know about the account it names as having paid
+// (semua-rekening-aktif-tim-boleh-membayar): any ACTIVE financial account of the team.
 type PayingAccount struct {
-	Name        string
-	Active      bool
-	Operational bool
+	Name   string
+	Active bool
 }
 
 // PayingAccounts answers it from financial_account_service. `found` is false for an unknown account AND for another

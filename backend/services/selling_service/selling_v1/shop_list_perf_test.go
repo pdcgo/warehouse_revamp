@@ -107,6 +107,17 @@ func TestPerf_ShopListFilters(t *testing.T) {
 		"ShopList marketplace":           list(&sellingv1.ShopListFilter{Marketplace: marketplacev1.Marketplace_MARKETPLACE_SHOPEE}),
 		"ShopList primary cs":            list(&sellingv1.ShopListFilter{PrimaryUserId: 101}),
 		"ShopList no primary":            list(&sellingv1.ShopListFilter{NoPrimary: true}),
+		// The /shops tabs' counts (open-and-closed-shops-are-tabs): the one GROUP BY status beside the page.
+		"ShopList with status counts": func() error {
+			_, err := svc.ShopList(ctx, connect.NewRequest(&sellingv1.ShopListRequest{
+				TeamId:           2,
+				Filter:           &sellingv1.ShopListFilter{Marketplace: marketplacev1.Marketplace_MARKETPLACE_SHOPEE},
+				WithStatusCounts: true,
+				Page:             &commonv1.CommonPagination{Page: 1, Limit: 20},
+			}))
+
+			return err
+		},
 	}
 
 	for name, call := range calls {

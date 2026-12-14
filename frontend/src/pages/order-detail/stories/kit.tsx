@@ -58,7 +58,7 @@ export const Routed = (path: string) =>
       { path: "/orders/:orderId", element: <OrderDetailPage /> },
       marker("/orders", "at-order-list"),
       // The return accept page (the-return-accept-page-is-accepted) — the warehouse order detail is one of its ways in.
-      marker("/warehouse-orders/:orderId/accept-return", "at-return-accept"),
+      marker("/inventories/returns/:orderId/accept", "at-return-accept"),
     ],
     path,
   );

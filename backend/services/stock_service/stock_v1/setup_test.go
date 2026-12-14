@@ -67,7 +67,7 @@ func (f fakeTeams) IsWarehouse(_ context.Context, id uint64) (bool, error) {
 	return f[id], nil
 }
 
-// Account 1 may pay a restock; 2 is the team's but not operational; 3 is archived; any other id is unknown or another team's.
+// Accounts 1 and 2 may pay a restock; 3 is archived; any other id is unknown or another team's.
 type fakeAccounts map[uint64]stock_v1.PayingAccount
 
 func (f fakeAccounts) Account(_ context.Context, _, id uint64) (stock_v1.PayingAccount, bool, error) {
@@ -99,9 +99,9 @@ func setup(t *testing.T) (*stock_v1.Service, *gorm.DB) {
 		fakeProducts{701: seller, 702: seller, 703: otherSeller},
 		fakeTeams{warehouse: true, otherWh: true},
 		fakeAccounts{
-			1: {Name: "Kas", Active: true, Operational: true},
+			1: {Name: "Kas", Active: true},
 			2: {Name: "Tabungan", Active: true},
-			3: {Name: "Lama", Operational: true},
+			3: {Name: "Lama"},
 		},
 		fakeStores{51: 31, 52: 32},
 	)

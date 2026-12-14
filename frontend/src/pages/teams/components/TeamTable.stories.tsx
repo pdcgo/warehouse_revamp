@@ -14,7 +14,7 @@ import { TeamTable } from "./TeamTable";
 // without one.
 
 const meta = {
-  title: "Pages/Teams/TeamTable",
+  title: "Pages/Root/Teams/List/TeamTable",
   component: TeamTable,
   args: { teamType: TeamType.SELLING },
   parameters: {
@@ -32,7 +32,7 @@ export const MarksTeamsWithNoReturnWarehouse: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("team-no-return-SL-02")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("team-no-return-SL-02")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("team-no-return-SL-03")).toHaveTextContent("No return warehouse");
 
     await expect(canvas.getByTestId("team-row-SL-01")).toBeVisible();

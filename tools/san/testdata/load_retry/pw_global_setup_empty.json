@@ -1,0 +1,83 @@
+{
+  "config": {
+    "argv": [
+      "/usr/bin/node",
+      "/work/.san/frozen/copy/frontend/node_modules/@playwright/test/cli.js",
+      "test",
+      "analytic/expense_metric_selling_wants_to_see_a_correction_on_its_day.spec.ts",
+      "analytic/inventory_metric_wants_to_see_each_stock_count.spec.ts",
+      "app/app_detail_page_wants_to_read_and_manage.spec.ts",
+      "app/profile_wants_to_edit.spec.ts",
+      "app/shop_selling_wants_to_link_its_storefront.spec.ts",
+      "app/shop_selling_wants_to_open_its_activity.spec.ts",
+      "--reporter=line,json,blob"
+    ],
+    "configFile": "/work/.san/frozen/copy/frontend/playwright.config.ts",
+    "rootDir": "/work/.san/frozen/copy/frontend/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "/work/.san/frozen/copy/frontend/e2e/global-setup.ts",
+    "globalTeardown": "/work/.san/frozen/copy/frontend/e2e/global-teardown.ts",
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {},
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/work/.san/frozen/copy/frontend/test-results/w4",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/work/.san/frozen/copy/frontend/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "line"
+      ],
+      [
+        "json"
+      ],
+      [
+        "blob"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [],
+  "errors": [
+    {
+      "message": "Error: e2e/global-setup.ts: file must export a single function.",
+      "stack": "Error: e2e/global-setup.ts: file must export a single function."
+    }
+  ],
+  "stats": {
+    "startTime": "2026-12-04T15:07:34.345Z",
+    "duration": 2327.059,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

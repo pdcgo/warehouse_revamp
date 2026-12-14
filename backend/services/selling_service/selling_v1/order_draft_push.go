@@ -9,7 +9,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	marketplacev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_marketplace"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
@@ -147,8 +149,16 @@ func createDraft(
 		// As the app read them off the storefront; 0 = it could not see one.
 		PlatformCreatedAt:        timeOrNil(msg.GetPlatformCreatedAtUnix()),
 		PlatformShipmentDeadline: timeOrNil(msg.GetPlatformShipmentDeadlineUnix()),
-		Items:                    draftItemModels(msg.GetItems()),
+		// The resi as the app read it, trimmed (the order's rule); unset = none yet.
+		ReceiptCode: strings.TrimSpace(msg.GetReceiptCode()),
+		// The marketplace the app read it on (an-extension-draft-carries-its-marketplace); UNSPECIFIED = '' = none.
+		Marketplace: san_marketplace.ToText(msg.GetMarketplace()),
+		Items:       draftItemModels(msg.GetItems()),
 	}
+
+	// The label file the side panel uploaded (the-panel-uploads-the-label-file); unset = none yet. Through the one
+	// helper the merge and the edit use, so an empty document id carries no labels here either.
+	draft.ReceiptDocumentID, draft.ReceiptFilename, draft.ReceiptMimeType = draftReceiptOf(msg.GetReceipt())
 
 	err := tx.Create(draft).Error
 	if err != nil {
@@ -249,6 +259,28 @@ func mergeDraft(
 	if !touched[draftFieldPlatformShipmentDeadline] {
 		draft.PlatformShipmentDeadline = timeOrNil(msg.GetPlatformShipmentDeadlineUnix())
 		updates["platform_shipment_deadline"] = draft.PlatformShipmentDeadline
+	}
+
+	// The resi goes by PRESENCE, unlike the fields above: unset leaves it — an app that read no resi this time never
+	// wipes one it sent before —, set writes it trimmed ("" clears), unless a person has corrected it (touched).
+	if msg.ReceiptCode != nil && !touched[draftFieldReceiptCode] {
+		draft.ReceiptCode = strings.TrimSpace(msg.GetReceiptCode())
+		updates["receipt_code"] = draft.ReceiptCode
+	}
+
+	// The label file follows the resi's rules (the-panel-uploads-the-label-file): unset leaves the draft's file — a push
+	// that sends none never wipes one —, set writes it (an empty document id removes it), unless a person attached,
+	// replaced or removed it (touched).
+	if msg.Receipt != nil && !touched[draftFieldReceipt] {
+		setDraftReceipt(draft, msg.GetReceipt(), updates)
+	}
+
+	// The marketplace the app read the order on (an-extension-draft-carries-its-marketplace) goes by the resi's presence
+	// rule, its UNSPECIFIED being the unset: not sent keeps the draft's, sent writes it. ⚠ No touched check, and none
+	// to make: it is the tab's fact, never a person's edit — OrderDraftUpdate does not take it.
+	if msg.GetMarketplace() != marketplacev1.Marketplace_MARKETPLACE_UNSPECIFIED {
+		draft.Marketplace = san_marketplace.ToText(msg.GetMarketplace())
+		updates["marketplace"] = draft.Marketplace
 	}
 
 	err = tx.

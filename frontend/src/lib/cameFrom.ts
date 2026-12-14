@@ -1,5 +1,7 @@
 import type { Location } from "react-router-dom";
 
+import { addressNow } from "./urlState";
+
 // WHERE A PAGE WAS OPENED FROM, carried in the navigation's `state` by the screen that opened it — so a form can go back
 // to the screen somebody actually came from (owner, on the product form: *"kembalinya bisa ga baca route sebelumnya,
 // kalau sebelumnya di detail maka ke situ, jika tidak ke list"*).
@@ -8,9 +10,14 @@ import type { Location } from "react-router-dom";
 // page opened from a pasted link has no "before" at all. The state travels only with an in-app navigation, so a deep
 // link simply has none and the page falls back to its own default.
 
-/** The navigation state that records the current screen — the path AND its query, so a filtered list comes back filtered. */
-export function fromHere(location: Pick<Location, "pathname" | "search">): { from: string } {
-  return { from: location.pathname + location.search };
+/**
+ * The navigation state that records the current screen — the path AND its query, so a filtered list comes back filtered.
+ * The query as the list last wrote it (`addressNow`): a tab clicked just before is in it even while the router is still
+ * committing that write (#265).
+ */
+export function fromHere(location: Pick<Location, "pathname" | "search"> & Partial<Pick<Location, "key">>): { from: string } {
+  const here = addressNow(location);
+  return { from: here.pathname + here.search };
 }
 
 /** The screen this page was opened from, or undefined when it was reached any other way. */

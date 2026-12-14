@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
-import { Badge, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Clock } from "lucide-react";
 
 import { ShopItem } from "../../components/entity/ShopItem";
-import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
+import { BrandLogo } from "../../components/badges/BrandLogo";
+import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
 import { OrderCourierBadge } from "./OrderCourierBadge";
 import { TeamItem } from "../../components/entity/TeamItem";
 import { RootTeamBadge } from "../../components/entity/ActorName";
 import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { formatUnixDateTime, formatUnixDateTimeShort, formatUnixRelative } from "../../lib/datetime";
+import {
+  formatUnixDateTime,
+  formatUnixDateTimeShort,
+  formatUnixDateTimeShortHover,
+  formatUnixRelative,
+} from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import {
   formatMarginPct,
@@ -21,6 +27,7 @@ import {
 import type { Urgency } from "./deadline";
 import { deadlineUrgency, hoursFromNow } from "./deadline";
 import { CopyText } from "../../components/chrome/CopyText";
+import { TrackingLink, useTrackingHref } from "../shipment/CourierTrackingLink";
 
 // THE CELLS THE ORDER TABLE HAS NO SHARED COMPONENT FOR.
 //
@@ -56,12 +63,23 @@ function Under({ children, testId, title }: { children: ReactNode; testId?: stri
 }
 
 /** An em-dash for a one-line cell with nothing in it. */
-function Nothing({ testId }: { testId?: string }) {
+/** A cell with nothing to say — the table's one "—", muted. */
+export function Nothing({ testId }: { testId?: string }) {
   return (
     <Text color="fg.subtle" data-testid={testId}>
       —
     </Text>
   );
+}
+
+/**
+ * AN ORDER WITH NO MARKETPLACE REFERENCE, as this list's row reads it — the em-dash, never a blank and never our own id:
+ * only an order placed before the ref was required has none (an-order-ref-is-required-by-the-rpc). Exported for the
+ * other lists that name an order by its ref — the settlement list (the-settlement-list-reads-each-orders-ref-and-shop) —
+ * so such an order reads the same on each.
+ */
+export function OrderRefNone() {
+  return <Nothing testId="order-ref-none" />;
 }
 
 /**
@@ -90,7 +108,7 @@ export function OrderRefCell({
   return (
     <Stack gap="0.5" minW="0" align="start">
       {value === "" ? (
-        <Nothing testId="order-ref-none" />
+        <OrderRefNone />
       ) : (
         <CopyText value={value} testId="order-ref" />
       )}
@@ -109,12 +127,27 @@ export function OrderRefCell({
  *
  * ⚠ COPYABLE, and the reason is the strongest of any field here: this is what a buyer chasing a parcel
  * quotes, and retyping thirteen characters is how the wrong parcel gets chased.
+ *
+ * THE COURIER'S TRACKING PAGE (the-tracking-link-prototype-is-accepted, the seller's list ↗ included): with the order's
+ * `channelId`, a ↗ after the copy action on the SAME line (one-context-per-column-and-never-three-lines) when the
+ * courier has a link — read from the shared courier catalogue, so a row costs no request. Its click opens the courier's
+ * page in a new tab and never the row's order. A courier with no link: the copyable resi alone, as before.
  */
-export function ReceiptCell({ code }: { code?: string }) {
+export function ReceiptCell({ code, channelId }: { code?: string; channelId?: bigint }) {
   const value = (code ?? "").trim();
+  const trackingHref = useTrackingHref(channelId, value);
 
   if (value === "") {
     return <Nothing testId="order-receipt-none" />;
+  }
+
+  if (trackingHref) {
+    return (
+      <Flex align="center" gap="1.5" wrap="nowrap">
+        <CopyText value={value} mono testId="order-receipt" />
+        <TrackingLink href={trackingHref} testId="order-receipt-track" />
+      </Flex>
+    );
   }
 
   return <CopyText value={value} mono testId="order-receipt" />;
@@ -131,18 +164,24 @@ export function ReceiptCell({ code }: { code?: string }) {
 export function OwnerCell({
   shop,
   team,
+  shopAction,
 }: {
   /** Resolved shop, for a selling team's list. `undefined` when the reader is not one. */
   shop?: { name?: string; marketplace?: Marketplace; shopId?: bigint };
   /** Resolved team, for every other reader. */
   team?: { teamName?: string; teamType?: TeamType; teamId?: bigint };
+  /**
+   * A small action on the shop's badge line (ShopItem `badgeAction`) — the seller's Pesanan row's ✎
+   * (an-orders-shop-is-fixed-from-the-list-row). Unset — every other caller, the drafts list included — the cell is as before.
+   */
+  shopAction?: ReactNode;
 }) {
   if (team) {
     return <TeamItem team={team} />;
   }
 
   if (shop) {
-    return <ShopItem shop={shop} />;
+    return <ShopItem shop={shop} badgeAction={shopAction} />;
   }
 
   return <Nothing testId="order-owner-none" />;
@@ -181,7 +220,7 @@ export function CreatedCell({
 
   return (
     <Stack gap="0.5" minW="0">
-      <Text whiteSpace="nowrap" data-testid="order-placed-at">
+      <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid="order-placed-at">
         {formatUnixDateTimeShort(unix)}
       </Text>
 
@@ -217,7 +256,7 @@ export function MpDateCell({ unix, deadline }: { unix?: bigint; deadline?: bigin
   return (
     <Stack gap="0.5" minW="0" align="start">
       {has ? (
-        <Text whiteSpace="nowrap" data-testid="order-placed-mp">
+        <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid="order-placed-mp">
           {formatUnixDateTimeShort(unix)}
         </Text>
       ) : (
@@ -241,7 +280,7 @@ export function DateCell({ unix, testId }: { unix?: bigint; testId?: string }) {
   }
 
   return (
-    <Text whiteSpace="nowrap" data-testid={testId}>
+    <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
       {formatUnixDateTimeShort(unix)}
     </Text>
   );
@@ -416,8 +455,10 @@ export function PersonTeamCell({ person, team, mark }: { person: string; team: s
 }
 
 /**
- * THE STOREFRONT AND ITS NAME FOR THE ORDER — `[Shopee] Melati Official` over the order id the
- * marketplace prints on the label, which is what a packer matches the parcel against (copyable).
+ * THE STOREFRONT AND ITS NAME FOR THE ORDER — the marketplace's logo and the shop's name, `(S) Melati Official`, over the
+ * order id the marketplace prints on the label, which is what a packer matches the parcel against (copyable). No
+ * marketplace NAME (owner: *"toko cuma perlu gambar dan nama toko, nama marketplace di tabel tidak perlu"*,
+ * a-shop-cell-is-its-logo-and-its-name) — the logo says it; hovering it says the name.
  */
 export function ShopRefCell({
   shop,
@@ -435,7 +476,9 @@ export function ShopRefCell({
       <Flex align="center" gap="1.5" minW="0">
         {shop ? (
           <>
-            <MarketplaceBadge marketplace={shop.marketplace} size="sm" />
+            <Box as="span" display="inline-flex" flexShrink={0} title={marketplaceLabel(shop.marketplace)}>
+              <BrandLogo marketplace={shop.marketplace} />
+            </Box>
             <Text lineClamp={1} data-testid="order-shop-name">
               {shop.name}
             </Text>
@@ -445,7 +488,7 @@ export function ShopRefCell({
         )}
         {mark}
       </Flex>
-      {ref === "" ? <Nothing testId="order-ref-none" /> : <CopyText value={ref} fontSize="xs" testId="order-ref" />}
+      {ref === "" ? <OrderRefNone /> : <CopyText value={ref} fontSize="xs" testId="order-ref" />}
     </Stack>
   );
 }
@@ -491,7 +534,7 @@ export function DateAgoCell({
   return (
     <Stack gap="0.5" minW="0" align="start">
       <Flex align="center" gap="1">
-        <Text whiteSpace="nowrap" data-testid={testId}>
+        <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
           {formatUnixDateTimeShort(unix)}
         </Text>
         {mark}

@@ -33,6 +33,10 @@ type entry struct {
 	isOverride       bool
 	groupID          uint64
 	counterAccountID uint64
+	// The expense a row of the expense listener was posted from; 0 for every other row.
+	expenseID uint64
+	// The settlement row's source a withdrawal was posted from (settlementSourceText); '' for every other row.
+	settlementSource string
 }
 
 // lockAccounts loads the team's accounts FOR UPDATE, in id order. Another team's account, or one that does
@@ -102,6 +106,8 @@ func post(tx *gorm.DB, account *m.FinancialAccount, e entry) (m.FinancialAccount
 		OccurredAt:       e.occurredAt,
 		GroupID:          e.groupID,
 		CounterAccountID: e.counterAccountID,
+		ExpenseID:        e.expenseID,
+		SettlementSource: e.settlementSource,
 	}
 
 	err := tx.Create(&row).Error
@@ -244,32 +250,19 @@ func transferLegs(
 	return []m.FinancialAccountLog{out, in}, nil
 }
 
-// extrasOf loads what a page of accounts does not hold itself — the operational marks and the shops — in two
-// queries for the whole page, never one per account.
+// extrasOf loads what a page of accounts does not hold itself — the shops each is linked to — in one query for
+// the whole page, never one per account.
 func extrasOf(db *gorm.DB, ids []uint64) (map[uint64]accountExtras, error) {
 	out := make(map[uint64]accountExtras, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
 
-	marked := []uint64{}
-
-	err := db.Model(&m.OperationalAccount{}).Where("account_id IN ?", ids).Pluck("account_id", &marked).Error
-	if err != nil {
-		return nil, dbError(err)
-	}
-
 	links := []m.ShopAccount{}
 
-	err = db.Where("account_id IN ?", ids).Order("shop_id").Find(&links).Error
+	err := db.Where("account_id IN ?", ids).Order("shop_id").Find(&links).Error
 	if err != nil {
 		return nil, dbError(err)
-	}
-
-	for _, id := range marked {
-		extra := out[id]
-		extra.operational = true
-		out[id] = extra
 	}
 
 	for _, link := range links {

@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package warehouse.product.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1";
+
+// THE PRODUCT'S HISTORY (backlog #149, #141 P2a; #179) — the lines its page's Riwayat Produk card draws
+// (the-team-code-and-product-tags-prototype-is-accepted: "the old → new code line as its own Riwayat Produk card … who,
+// when"). Two kinds: the team code edit recomposed its code (a-team-code-change-recomposes-its-product-codes) —
+// ABC-SHOE-42 → XYZ-SHOE-42, by whom and when; and Root or the Administrator edited the product from outside its team
+// (a-root-edit-of-a-product-writes-a-riwayat-line) — each field the edit changed, old → new. The team's own edits write
+// no line.
+
+enum ProductLogKind {
+  PRODUCT_LOG_KIND_UNSPECIFIED = 0;
+  // The product took a new code because its team's code changed — `old_code` → `new_code`.
+  PRODUCT_LOG_KIND_CODE_CHANGED = 1;
+  // Root or the Administrator edited the product of a team they hold no role in — ProductUpdate as an override
+  // (a-root-edit-of-a-product-writes-a-riwayat-line, an-override-is-stamped-in-every-service): `changes` lists each
+  // field the edit changed, `old_code` / `new_code` are empty, `is_override` is true. Written only when something
+  // changed; the team's own edits write no line (the decision's option B, not chosen).
+  PRODUCT_LOG_KIND_UPDATED = 2;
+}
+
+// A field of the product an edit can change — ProductUpdate's fields, each named on the screen.
+enum ProductLogField {
+  PRODUCT_LOG_FIELD_UNSPECIFIED = 0;
+  // A correction of the team's part of the code — old → new code, whole, as stored.
+  PRODUCT_LOG_FIELD_PRODUCT_CODE = 1;
+  // The name — old → new, as saved.
+  PRODUCT_LOG_FIELD_NAME = 2;
+  // The description — NAMED ONLY (no old → new): up to 1 000 characters, no short text value for a line.
+  PRODUCT_LOG_FIELD_DESCRIPTION = 3;
+  // The category — old → new category ids in decimal; the screen names them from the category tree.
+  PRODUCT_LOG_FIELD_CATEGORY = 4;
+  // The pictures — NAMED ONLY (no old → new): a gallery has no short text value.
+  PRODUCT_LOG_FIELD_IMAGES = 5;
+  // The cross markup — old → new basis points in decimal ("1250" = 12.5%).
+  PRODUCT_LOG_FIELD_CROSS_MARKUP = 6;
+  // The lock for other teams — old → new "true" / "false".
+  PRODUCT_LOG_FIELD_CROSS_LOCKED = 7;
+  // The lock's minimum stock (the hold-back, one-lock-three-ways) — old → new units in decimal.
+  PRODUCT_LOG_FIELD_RESERVED_STOCK = 8;
+  // The product's own Riset switch (a-research-team-marks-its-research-products) — old → new "true" / "false", as
+  // stored (ProductUpdateRequest.research).
+  PRODUCT_LOG_FIELD_RESEARCH = 9;
+}
+
+// One field an `updated` line changed.
+message ProductLogChange {
+  ProductLogField field = 1;
+  // The value before and after, as stored (see each field) — both empty for a field named only (description, images).
+  string old_value = 2;
+  string new_value = 3;
+}
+
+// One line of a product's history.
+message ProductLog {
+  uint64 id = 1;
+  uint64 product_id = 2;
+  ProductLogKind kind = 3;
+  // The code it carried before, and the code it took — whole, as stored (`<team_code>-<the team's part>`).
+  string old_code = 4;
+  string new_code = 5;
+  // The opaque user_service id of whoever changed the team code — or saved the edit; resolved to a name at read time,
+  // never snapshotted.
+  uint64 actor_id = 6;
+  // THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code, or edited the product, of a team they
+  // hold no role in (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside
+  // the person. Always true on an `updated` line.
+  bool is_override = 7;
+  int64 created_at_unix = 8;
+  // An `updated` line's changed fields, in the form's order (code, name, description, category, pictures, markup, lock,
+  // minimum stock, then the Riset switch) — never empty there; empty on a `code_changed` line.
+  repeated ProductLogChange changes = 9;
+}
+
+// A product's history, newest first, paged (HARD RULE 9: it grows with every code change and every Root edit). Read by
+// the team that OWNS the product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product
+// page draws no history) and never another team (Discover draws none). A product that is not the team's — or does not
+// exist — is NotFound. The team reads Root's edit lines too: that is the point of them (an override is seen).
+message ProductLogListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The product, archived or not — the team's own.
+  uint64 product_id = 2 [(buf.validate.field).uint64.gt = 0];
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message ProductLogListResponse {
+  repeated ProductLog logs = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// THE CODES THAT STILL FIND A PRODUCT (backlog #152, #141 P4) — a-team-code-change-recomposes-its-product-codes, its 🔄 *an
+// old sticker scanned before the reprint* (owner Q1 "A"): a product's FORMER codes still find it. For each known product:
+// the code it carries now and every code it carried before (the `old_code` of its `code_changed` history lines). The pick
+// pages' item scan reads them ONCE per page — the order's or the parcel's products — so a unit still wearing the old
+// sticker counts on a new order, and the new sticker counts on an order placed before the change (its line keeps the old
+// code: 🔄 *past lines keep their code*). Never a read per scan.
+//
+// Each side reads only its own, as ProductTagsByIds does: the scoped team's OWN products and, for a WAREHOUSE, the products
+// it has held — a batch there, ever, at 0 too (a-warehouses-products-is-what-it-holds; inventory knows it, asked
+// in-process). Any other id — another team's product, an unknown id — is ABSENT, never refused, so one id the caller may
+// not see never blanks the rest. A READ.
+message ProductCodesByIdsRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The caller supplies the set, so the answer can never exceed it (ProductByIds' cap).
+  repeated uint64 product_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+}
+
+// One product's codes.
+message ProductCodes {
+  // The code it carries now, as stored (Product.product_code).
+  string product_code = 1;
+  // Every code it carried before, newest first, each once (compared case-insensitively) and never its code now — empty
+  // when its code never changed.
+  repeated string former_codes = 2;
+}
+
+message ProductCodesByIdsResponse {
+  // Keyed by product id: every id the caller may read; the rest absent.
+  map<uint64, ProductCodes> items = 1;
+}

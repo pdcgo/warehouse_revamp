@@ -5,22 +5,19 @@ import { ScrollText } from "lucide-react";
 
 import type { FinancialAccountLog } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { BalanceText, ChangeText, ChangeTypeBadge } from "../../../features/financialAccount/badges";
-import { BY_HAND } from "../../../features/financialAccount/vocab";
 import { useIsMobile } from "../../../layouts/shell";
 import { formatUnixDate } from "../../../lib/datetime";
 import { AccountLogDetailDialog } from "./AccountLogDetailDialog";
 import { EmptyHint } from "../../../components/feedback/EmptyHint";
-import { ActorName } from "../../../components/entity/ActorName";
-
-// A ROW LIGHTS UP UNDER THE POINTER (owner: *"hoverable juga"*, `a-statement-row-lights-up`) — as the report's table
-// does: set on every cell, by Chakra's `_hover`, which a story can drive with `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
+import { LogWay } from "./LogWay";
 
 // The account's statement — newest first, in the order `balance_after` runs (the-log-says-balance-after).
 //
-// Each row says WHY in words (the-description-names-the-cause), and WHICH WAY it came in: a row a listener
-// posted cannot be corrected here by hand — its cause is somewhere else — so the screen says so rather than
-// leaving somebody to look for an edit button (one-way-in-per-type).
+// Each row says WHY in words (the-description-names-the-cause), and HOW it came in: in bold *Manual* or *Otomatis*,
+// then for an automatic row where from (*Ekstensi Chrome*, *Impor file*), then who
+// (a-statement-row-says-how-it-came-where-from-and-who) — a row a listener posted cannot be corrected here by hand, its
+// cause is somewhere else, so the screen says so rather than leaving somebody to look for an edit button
+// (one-way-in-per-type).
 //
 // The date is the day the money MOVED (occurred_at), not the day it was typed. When the two differ the row
 // says when it was recorded, because a row dated last week that appeared today explains a balance that
@@ -77,7 +74,7 @@ export function AccountLogTable({
                 cursor="pointer"
                 tabIndex={0}
                 aria-haspopup="dialog"
-                css={{ ...LIGHTS_UP, _active: { "& > td": { bg: "bg.muted" } } }}
+                css={{ _active: { "& > td": { bg: "bg.muted" } } }}
                 onClick={() => setOpened(log)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -126,10 +123,9 @@ export function AccountLogTable({
           {logs.map((log) => {
             const occurred = log.occurredAt ? formatUnixDate(log.occurredAt.seconds) : "—";
             const recorded = log.createdAt ? formatUnixDate(log.createdAt.seconds) : occurred;
-            const byHand = BY_HAND.has(log.changeType);
 
             return (
-              <Table.Row key={log.id.toString()} css={LIGHTS_UP} data-testid={`account-log-row-${log.id}`}>
+              <Table.Row key={log.id.toString()} data-testid={`account-log-row-${log.id}`}>
                 <Table.Cell whiteSpace="nowrap">
                   <Text fontSize="sm">{occurred}</Text>
                   {recorded !== occurred && (
@@ -145,17 +141,9 @@ export function AccountLogTable({
                   <Stack gap="0">
                     <Text fontSize="sm">{describe(log.description)}</Text>
                     <Text fontSize="xs" color="fg.muted" data-testid={`account-log-way-${log.id}`}>
-                      {/* A hand row Root or the System Administrator made from outside the team carries the "by Root
-                          team" badge beside the person (an-override-shows-a-platform-badge). */}
-                      {byHand ? (
-                        <ActorName
-                          name={t("financialAccounts.log.byHand", { name: actorName(log.actorId) })}
-                          isOverride={log.isOverride}
-                          size="xs"
-                        />
-                      ) : (
-                        t("financialAccounts.log.automatic")
-                      )}
+                      {/* How it came in bold, where from, who — with the "by Root team" badge beside a person Root or
+                          the System Administrator acted as from outside the team (an-override-shows-a-platform-badge). */}
+                      <LogWay log={log} actorName={actorName} />
                     </Text>
                   </Stack>
                 </Table.Cell>

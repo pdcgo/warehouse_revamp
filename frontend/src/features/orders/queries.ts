@@ -48,6 +48,16 @@ export interface OrderFilters {
    * preview of the order list sets it until its design is accepted.
    */
   settlementNotOpened?: boolean;
+  /**
+   * PERLU CETAK ULANG — only the orders marked Cetak ulang label (`OrderListFilter.reprint_label`,
+   * the-reprint-label-prototype-is-accepted): the warehouse list's filter. Absent or false = no filter.
+   */
+  reprintLabel?: boolean;
+  /**
+   * Only orders carrying ANY of these order tags (`OrderListFilter.tag_ids`, the-order-tags-prototype-is-accepted) — both
+   * lists' Tag filter. Absent or empty = any tag or none.
+   */
+  tagIds?: bigint[];
 }
 
 export const NO_ORDER_FILTERS: OrderFilters = {
@@ -71,6 +81,8 @@ const filterKey = (f: OrderFilters) => ({
   warehouseId: (f.warehouseId ?? 0n).toString(),
   dateField: f.dateField ?? OrderDateField.UNSPECIFIED,
   settlementNotOpened: f.settlementNotOpened ?? false,
+  reprintLabel: f.reprintLabel ?? false,
+  tagIds: (f.tagIds ?? []).join(","),
 });
 
 const filterMsg = (f: OrderFilters) => orderListFilterMsg(f);
@@ -88,6 +100,8 @@ export const orderListFilterMsg = (f: OrderFilters) => ({
   warehouseId: f.warehouseId ?? 0n,
   dateField: f.dateField ?? OrderDateField.UNSPECIFIED,
   settlementNotOpened: f.settlementNotOpened ?? false,
+  reprintLabel: f.reprintLabel ?? false,
+  tagIds: f.tagIds ?? [],
 });
 
 export function useOrders(args: {
@@ -181,6 +195,21 @@ export function useOrderCreators(args: { teamId: bigint | undefined; enabled?: b
   });
 }
 
+// The same people as IDS, in the list service's order (#133) — for the order list, which names them in its ONE read of
+// the screen's people together with its rows' typists (useScreenPeople). `useOrderCreators` above stays for a screen that
+// names nobody else (the analytic composer).
+export function useOrderCreatorIds(args: { teamId: bigint | undefined }) {
+  const { teamId } = args;
+
+  return useQuery({
+    queryKey: key.orders(teamId, { creatorIds: 1 }),
+    ...referenceQuery,
+    enabled: teamId !== undefined,
+    queryFn: async () =>
+      (await orderClient.orderCreatorList({ teamId: teamId!, page: { page: 1, limit: WHO_FILTER_SIZE } })).ids,
+  });
+}
+
 export function useOrder(args: { teamId: bigint | undefined; orderId: bigint }) {
   const { teamId, orderId } = args;
 
@@ -253,12 +282,24 @@ export function useUpdateOrderReceipt() {
   });
 }
 
+// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day) — to another shop of the same team and
+// marketplace the person may write. It moves no status and no stock; settlement moves the order's account from the
+// event, after this answers, so only the order domain goes stale here.
+export function useUpdateOrderShop() {
+  const invalidate = useInvalidateOrders();
+
+  return useMutation({
+    mutationFn: (vars: Parameters<typeof orderClient.orderShopUpdate>[0]) => orderClient.orderShopUpdate(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
 // ONE MOVE FOR MANY ORDERS (one-status-change-for-every-plain-move) — the warehouse's confirm, pick, hand
 // back and handover, and customer service's shipped, completed, problem, lost and forced return. Cancel
 // keeps `useCancelOrder`: it does more than move a status.
 //
 // ⚠ IT RESOLVES EVEN WHEN SOME ORDERS WERE REFUSED. Each order has its own result — a handover scan of
-// 30 where 2 were never picked moves the 28 — so the caller reads `results` and says what did not move.
+// 30 where 2 were never packed moves the 28 — so the caller reads `results` and says what did not move.
 // Only a failed CALL (no team, the network) rejects.
 //
 // ⚠ IT INVALIDATES STOCK TOO. No move here takes stock off a shelf today (the take happens at create),

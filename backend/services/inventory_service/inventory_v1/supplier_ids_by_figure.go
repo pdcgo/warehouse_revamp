@@ -14,7 +14,7 @@ type SupplierFigure int
 
 const (
 	// SupplierFigureSold is Terjual — every unit an order took from the supplier's batches, all time, a cancel counted
-	// back (SupplierGoods' `sold_units`).
+	// back (SupplierGoods' `sold_units`, read from the same running sold totals).
 	SupplierFigureSold SupplierFigure = iota + 1
 	// SupplierFigureReady is Siap — the units on a shelf in the supplier's batches (SupplierGoods' `ready_units`).
 	SupplierFigureReady
@@ -28,25 +28,31 @@ const (
 // returned for a band from 0. The caller asks for the complement instead — the ids at or above the band's top — and
 // keeps everyone else.
 //
-// ONE statement. Sold sums every `order` row of `batch_logs` (the same netting SupplierGoods does, in one pass for all
-// suppliers); Ready sums the batches still holding stock.
+// ONE statement. Sold sums the supplier's RUNNING SOLD TOTALS, `inventory_supplier_sold_totals`
+// (a-supplier-keeps-running-sold-totals, which the-terjual-band-reads-the-daily-sold-fold waited for): every take and
+// every rollback adds its units to its keys' rows in its own stock transaction, so Σ sold_units per supplier is the
+// ledger's Terjual exactly — a cancelled order nets to 0 — read from rows that grow with the supplier's store × product
+// × warehouse keys, not with orders or sale-days (the equality tests keep the old fold query and the ledger query
+// before it verbatim). Over every warehouse: the band tests the supplier's whole figure, even under the list's Gudang
+// filter (the-warehouse-filter-narrows-only-the-rows). Ready sums the batches still holding stock.
 func (s *Service) SupplierIDsByFigure(ctx context.Context, figure SupplierFigure, lo, hi int64) ([]uint64, error) {
 	db := s.db.WithContext(ctx)
 
 	var (
-		query *gorm.DB
-		sum   string
+		query    *gorm.DB
+		sum      string
+		supplier string
 	)
 
 	switch figure {
 	case SupplierFigureSold:
-		sum = "-SUM(l.change_count)"
+		sum = "SUM(t.sold_units)"
+		supplier = "t.supplier_id"
 		query = db.
-			Table(inventory_service_models.BatchLog{}.TableName()+" AS l").
-			Joins("JOIN batches b ON b.id = l.batch_id").
-			Where("l.change_type = ?", string(inventory_service_models.TxOrder))
+			Table(inventory_service_models.SupplierSoldTotal{}.TableName() + " AS t")
 	case SupplierFigureReady:
 		sum = "SUM(b.stock_count)"
+		supplier = "b.supplier_id"
 		query = db.
 			Table(inventory_service_models.Batch{}.TableName() + " AS b").
 			Where("b.stock_count > 0")
@@ -55,9 +61,9 @@ func (s *Service) SupplierIDsByFigure(ctx context.Context, figure SupplierFigure
 	}
 
 	query = query.
-		Select("b.supplier_id").
-		Where("b.supplier_id <> 0").
-		Group("b.supplier_id").
+		Select(supplier).
+		Where(supplier+" <> 0").
+		Group(supplier).
 		Having(sum+" >= ?", lo)
 
 	if hi > 0 {
@@ -67,8 +73,8 @@ func (s *Service) SupplierIDsByFigure(ctx context.Context, figure SupplierFigure
 	var ids []uint64
 
 	err := query.
-		Order("b.supplier_id").
-		Pluck("b.supplier_id", &ids).
+		Order(supplier).
+		Pluck(supplier, &ids).
 		Error
 	if err != nil {
 		return nil, fmt.Errorf("supplier ids by figure: %w", err)

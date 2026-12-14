@@ -19,7 +19,13 @@ func InitializeApp() (*App, error) {
 		NewCache,
 		NewSigner,
 		NewRoleResolver,
+		// The trace propagator and, with `tracing.otlp_endpoint`, the exporter — before the mux, which takes its
+		// interceptor (a-trace-runs-from-the-click-to-the-listener).
+		NewTracing,
 
+		// Biteship's tracking client, from the config's `biteship` (nil with no key) — see shipment_v1/tracker.go.
+		wire.FieldsOf(new(*Config), "Biteship"),
+		shipment_v1.NewTracker,
 		shipment_v1.NewService,
 
 		NewServeMux,

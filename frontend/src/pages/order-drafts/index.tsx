@@ -9,16 +9,17 @@ import {
   Flex,
   Heading,
   Icon,
-  IconButton,
-  Menu,
-  Portal,
   Stack,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Eye, FilePen, MoreHorizontal, Trash2 } from "lucide-react";
+import { FilePen, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { ShopSelect } from "../../components/pickers/ShopSelect";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { Pagination } from "../../components/chrome/Pagination";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -31,7 +32,7 @@ import {
   useOldestOrderDraft,
   useOrderDrafts,
 } from "../../features/orderDrafts/queries";
-import { CreatedCell, DateCell, OrderRefCell, OwnerCell } from "../../features/orders/OrderRowCells";
+import { CreatedCell, DateCell, OrderRefCell, OwnerCell, ReceiptCell } from "../../features/orders/OrderRowCells";
 import { useShopOptions } from "../../features/shops/queries";
 import { useActors } from "../../features/users/queries";
 import { DraftSummary } from "./components/DraftSummary";
@@ -40,6 +41,8 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { personName } from "../../lib/users";
+import { idCodec, textCodec, useUrlState } from "../../lib/urlState";
+import { useDebounced } from "../../lib/useDebounced";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -49,8 +52,9 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // A LIST OF ITS OWN (owner: *"draft perlu dipisahkan dari list pesanan, dia jadi list sendiri"*,
 // `the-drafts-are-a-list-of-their-own`) — its own title, reached from the menu (Pesanan ▸ Daftar · Draf), no longer a
 // tab of the order list. The ROW keeps the order list's grammar (`the-draft-list-is-the-drafts-tab` decided it): the
-// reference with a second line under it, the shop, when it was written and by whom, a kebab. Only the columns a draft
-// can honestly fill — no status, resi, marketplace date, cost or marketplace total — so nothing on the row is invented.
+// reference with a second line under it, the resi, the shop, when it was written and by whom, a kebab. Only the columns a
+// draft can honestly fill — no status, marketplace date, cost or marketplace total — so nothing on the row is invented.
+// The resi joined them once the draft stored it (`order_drafts.receipt_code`, backlog #300 → #304).
 //
 // A row opens the draft IN THE ORDER FORM (`the-draft-opens-in-the-order-form`). The one thing the order table does
 // not have: selection and bulk delete. Nothing expires, and an app pushing continuously fills this list far faster than
@@ -72,8 +76,28 @@ export function OrderDraftsPage() {
 
   const teamId = current?.teamId;
 
-  const query = useOrderDrafts({ teamId, page, pageSize });
-  const oldest = useOldestOrderDraft(teamId);
+  // A warehouse never has a draft — no summary, no marks and no filter bar for it, only the (empty) list.
+  const warehouse = current?.teamType === TeamType.WAREHOUSE;
+
+  // THE SEARCH AND THE SHOP (the-drafts-list-searches-and-filters-by-shop) — the order list's own two controls, kept in
+  // the address under its parameter names (`q`, `shop`; a-lists-filters-live-in-the-url), so a refresh or Back from a
+  // draft opens the same narrowed list. Both REACH THE SERVER: the list is paginated, and a client-side filter would narrow
+  // the loaded page only while the pager and the summary still counted the whole set.
+  const [search, setSearch] = useUrlState("q", "", textCodec);
+  const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
+  // A warehouse gets no bar, so nothing in its address may narrow what it is shown unseen.
+  const filterable = !!current && !warehouse;
+  // Typing waits as it does on the order list — one read once the typing stops, not one per letter.
+  const debouncedSearch = useDebounced(search.trim());
+  const filters = {
+    search: filterable ? debouncedSearch : "",
+    shopId: filterable ? shopId : 0n,
+  };
+
+  // The summary cards follow the filters as the order list's do: the total and the ready count come off the filtered
+  // list itself, and the oldest is the oldest of the filtered set.
+  const query = useOrderDrafts({ teamId, page, pageSize, ...filters });
+  const oldest = useOldestOrderDraft(teamId, filters);
   const remove = useDeleteOrderDrafts();
 
   const drafts = query.data?.drafts ?? [];
@@ -81,14 +105,35 @@ export function OrderDraftsPage() {
   const loading = query.isPending;
   const error = query.isError ? rpcError(query.error) : "";
 
+  // Any filter change restarts at page 1: the page number belongs to the old result set, and page 4 of a narrower one is
+  // usually empty — which reads as "nothing matched" when plenty did.
+  function refilter(apply: () => void) {
+    apply();
+    setPage(1);
+  }
+
+  // How many controls narrow the list — read off the live controls, so the bar's Clear appears the moment somebody types
+  // instead of after the debounce; the phone's Filter button counts the same.
+  const filterCount = [search.trim() !== "", shopId > 0n].filter(Boolean).length;
+
+  function clearFilters() {
+    refilter(() => {
+      setSearch("");
+      setShopId(0n);
+    });
+  }
+
   // The shop a draft was pushed for, and the person who wrote it — both real fields, both resolved in
   // one batched read each, like the order list does for its rows.
-  const shopOptions = useShopOptions({ teamId: teamId ?? 0n });
-  const shopOf = (id: bigint) => shopOptions.data?.find((shop) => shop.id === id);
+  //
+  // The shop names come off the SAME two reads the bar's shop picker makes (its open shops, then its closed ones — every
+  // shop of the team between them, ShopSelect `asFilter`), so the filter adds the screen one read, not two
+  // (a-slice-fixes-the-speed-regression-it-caused). A warehouse has neither a bar nor a draft to name: no read.
+  const openShops = useShopOptions({ teamId: teamId ?? 0n, status: "open", enabled: filterable });
+  const closedShops = useShopOptions({ teamId: teamId ?? 0n, status: "closed", enabled: filterable });
+  const shopOf = (id: bigint) =>
+    openShops.data?.find((shop) => shop.id === id) ?? closedShops.data?.find((shop) => shop.id === id);
   const actors = useActors(drafts.map((d) => d.authorUserId));
-
-  // A warehouse never has a draft — no summary or marks for it, only the (empty) list.
-  const warehouse = current?.teamType === TeamType.WAREHOUSE;
 
   // The selection is held as ids rather than as a per-row flag so it survives a refetch — a delete
   // that reorders the page must not silently transfer a tick from one draft to another.
@@ -215,9 +260,37 @@ export function OrderDraftsPage() {
         )}
       </Flex>
 
-      {/* Under the title, as the order list keeps its summary — and, like it, controlling nothing. */}
+      {/* Under the title, as the order list keeps its summary — and, like it, controlling nothing. The cards come FIRST,
+          the filter bar after them (owner, 2026-12-12: "change filter group after stat"). */}
       {!warehouse && !loading && (
         <DraftSummary total={totalItems} oldest={oldest.data} ready={query.data?.readyCount ?? 0} />
+      )}
+
+      {/* THE ORDER LIST'S FILTER BAR (the-drafts-list-searches-and-filters-by-shop) — its search box first, then its shop
+          picker, both reused, never copied. Below the summary cards (the owner's order, 2026-12-12), right above the rows
+          it narrows; the cards follow it all the same. A warehouse never has a draft, so it gets no bar. On a phone the
+          search stays in the row and the shop moves into the bar's sheet behind Filter. */}
+      {filterable && (
+        <FilterBar active={filterCount > 0} count={filterCount} testId="order-drafts-filters" onClear={clearFilters}>
+          <FilterSearch
+            value={search}
+            onChange={(value) => refilter(() => setSearch(value))}
+            placeholder={t("orderDrafts.searchPlaceholder")}
+            testId="order-drafts-search"
+          />
+
+          {/* The team's shops, all by default — closed ones too, after the open, badged (report-filters-offer-closed-shops):
+              a closed shop's drafts are still the team's to finish or clear. */}
+          <FilterField testId="order-drafts-shop-filter">
+            <ShopSelect
+              asFilter
+              teamId={current.teamId}
+              value={shopId > 0n ? shopId : undefined}
+              placeholder={t("orders.shopAll")}
+              onChange={(id) => refilter(() => setShopId(id))}
+            />
+          </FilterField>
+        </FilterBar>
       )}
 
       {error && (
@@ -252,11 +325,14 @@ export function OrderDraftsPage() {
                     )}
                   </Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.reference")}</Table.ColumnHeader>
+                  {/* Where the order list has it — right after the reference (the-draft-list-is-the-drafts-tab). */}
+                  <Table.ColumnHeader>{t("orders.receiptColumn")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orders.shop")}</Table.ColumnHeader>
                   {/* "Dibuat", not the order list's "Dipesan" — nobody has ordered anything yet. */}
                   <Table.ColumnHeader>{t("orderDrafts.created")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.updated")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.lines")}</Table.ColumnHeader>
+                  {/* No row has a button (#208): the column holds each row's ⋯, the one way into its menu. */}
                   <Table.ColumnHeader textAlign="end">{t("orders.actions")}</Table.ColumnHeader>
                 </Table.Row>
               </Table.Header>
@@ -265,12 +341,28 @@ export function OrderDraftsPage() {
                 {drafts.map((d) => {
                   const gaps = draftGaps(d);
                   const author = personName(actors.data?.get(d.authorUserId.toString()));
+                  // THE ROW'S MENU (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click):
+                  // no button — a draft has no status steps — and *Lihat Detail* left it, since the row's click opens the
+                  // draft. What remains is *Hapus Draf Pesanan*, risky, red; it asks first in the page's own dialog. The
+                  // row's ⋯ opens it (a dropdown on a desktop, a sheet on a phone); a right-click opens nothing of ours.
+                  const menuTitle = t("orderDrafts.rowMenuTitle", { ref: d.externalId || `#${d.id}` });
+                  const menuItems: RowMenuItem[] = writable
+                    ? [
+                        {
+                          id: "delete",
+                          label: t("orderDrafts.deleteOneTitle"),
+                          icon: Trash2,
+                          danger: true,
+                          testId: `draft-delete-${d.id}`,
+                          onSelect: () => setDeleting(d),
+                        },
+                      ]
+                    : [];
 
-                  return (
+                  const row = (
                     <Table.Row
                       key={d.id.toString()}
                       cursor={writable ? "pointer" : undefined}
-                      _hover={{ bg: "bg.muted" }}
                       data-testid={`draft-row-${d.id}`}
                       onClick={writable ? () => navigate(`/orders/new?draft=${d.id}`) : undefined}
                     >
@@ -317,6 +409,13 @@ export function OrderDraftsPage() {
                         />
                       </Table.Cell>
 
+                      {/* THE DRAFT'S RESI (`receipt_code`, backlog #300 → #304) — the order list's own cell: copyable, the
+                          courier's ↗ beside it when its courier has a tracking page, "—" when the draft has none. Both the
+                          copy and the ↗ stop the row's click, so neither opens the draft. */}
+                      <Table.Cell data-testid={`draft-receipt-${d.id}`}>
+                        <ReceiptCell code={d.receiptCode} channelId={d.shipmentChannelId} />
+                      </Table.Cell>
+
                       <Table.Cell>
                         <OwnerCell shop={d.shopId > 0n ? shopOf(d.shopId) : undefined} />
                       </Table.Cell>
@@ -342,47 +441,28 @@ export function OrderDraftsPage() {
                         <Text data-testid={`draft-lines-${d.id}`}>{d.itemCount}</Text>
                       </Table.Cell>
 
-                      <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                        {writable && (
-                        <Menu.Root>
-                          <Menu.Trigger asChild>
-                            <IconButton
-                              size="xs"
-                              variant="ghost"
-                              aria-label={t("orders.actions")}
-                              data-testid={`draft-actions-${d.id}`}
-                            >
-                              <Icon as={MoreHorizontal} boxSize="4" />
-                            </IconButton>
-                          </Menu.Trigger>
-
-                          <Portal>
-                            <Menu.Positioner>
-                              <Menu.Content>
-                                <Menu.Item
-                                  value="open"
-                                  data-testid={`draft-open-${d.id}`}
-                                  onClick={() => navigate(`/orders/new?draft=${d.id}`)}
-                                >
-                                  <Icon as={Eye} boxSize="4" />
-                                  {t("orders.viewDetail")}
-                                </Menu.Item>
-                                <Menu.Item
-                                  value="delete"
-                                  color="fg.error"
-                                  data-testid={`draft-delete-${d.id}`}
-                                  onClick={() => setDeleting(d)}
-                                >
-                                  <Icon as={Trash2} boxSize="4" />
-                                  {t("orderDrafts.deleteOneTitle")}
-                                </Menu.Item>
-                              </Menu.Content>
-                            </Menu.Positioner>
-                          </Portal>
-                        </Menu.Root>
+                      <Table.Cell textAlign="end">
+                        {isMobile ? (
+                          <RowMenuButton
+                            title={menuTitle}
+                            items={menuItems}
+                            label={t("orders.actions")}
+                            testId={`draft-actions-${d.id}`}
+                            menuTestId={`draft-menu-${d.id}`}
+                          />
+                        ) : (
+                          <RowMenuDots label={t("orders.actions")} testId={`draft-actions-${d.id}`} />
                         )}
                       </Table.Cell>
                     </Table.Row>
+                  );
+
+                  return isMobile ? (
+                    row
+                  ) : (
+                    <RowMenu key={d.id.toString()} title={menuTitle} items={menuItems} testId={`draft-menu-${d.id}`}>
+                      {row}
+                    </RowMenu>
                   );
                 })}
               </Table.Body>
@@ -393,12 +473,29 @@ export function OrderDraftsPage() {
       )}
 
       {!loading && drafts.length === 0 && !error && (
-        <EmptyHint
-          icon={FilePen}
-          title={t("orderDrafts.noDrafts")}
-          description={t("orderDrafts.noDraftsHint")}
-          testId="order-drafts-empty"
-        />
+        // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — nothing matches: the list's no-match state, whose
+        // Clear Filters empties both controls and goes back to page 1; no filter at all: where drafts come from, as before.
+        // Which of the two is decided by the answer on screen, not by the box (see `filtered` in useOrderDrafts).
+        query.data?.filtered ? (
+          <EmptyHint
+            icon={SearchX}
+            title={t("orderDrafts.noDraftsMatching")}
+            description={t("emptyHint.noMatch")}
+            action={
+              <Button variant="outline" colorPalette="gray" data-testid="order-drafts-clear-filters" onClick={clearFilters}>
+                {t("common.clearFilters")}
+              </Button>
+            }
+            testId="order-drafts-empty"
+          />
+        ) : (
+          <EmptyHint
+            icon={FilePen}
+            title={t("orderDrafts.noDrafts")}
+            description={t("orderDrafts.noDraftsHint")}
+            testId="order-drafts-empty"
+          />
+        )
       )}
 
       {!loading && (

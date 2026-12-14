@@ -2,30 +2,26 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Badge,
-  Card,
   Flex,
   HStack,
   Heading,
-  Icon,
-  IconButton,
   Input,
-  Menu,
-  Portal,
-  SimpleGrid,
   Spacer,
   Spinner,
   Stack,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Ban, MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { Ban, SlidersHorizontal } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import type { ExpenseRecord } from "../../gen/warehouse/expense/v1/expense_pb";
-import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
+import { ExpenseKind, ExpenseType } from "../../gen/warehouse/expense/v1/expense_pb";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
-import { COST_FILTER_KINDS, ExpenseKindSelect, expenseKindLabel } from "../../components/pickers/ExpenseKindSelect";
+import { COST_FILTER_KINDS } from "../../components/pickers/ExpenseKindSelect";
 import { Pagination } from "../../components/chrome/Pagination";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { toaster } from "../../components/feedback/Toaster";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
@@ -42,6 +38,15 @@ import { AdjustExpenseDialog } from "./components/AdjustExpenseDialog";
 import { RecordExpenseDialog } from "./components/RecordExpenseDialog";
 import { useExpenseAccountNames } from "./components/accountName";
 import { useAdjustExpense, useExpenses } from "./queries";
+import { EXPENSE_TYPES, fullTypeLabel, recordableTypes, typeDef } from "../../features/expense/expenseTypes";
+import {
+  ExpenseKindText,
+  ExpenseOriginLine,
+  ExpenseTypeFilter,
+  ExpenseTypeMarks,
+  ExpenseTypeTotals,
+  amountTone,
+} from "./components/ExpenseTypeParts";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -51,6 +56,8 @@ const MONTH_CODEC: UrlCodec<string> = {
   decode: (raw) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : undefined),
 };
 const KIND_CODEC = enumCodec(COST_FILTER_KINDS);
+// ONE TYPE of the group (expense-types-sit-under-groups) — `?type=`, beside `?kind=`.
+const TYPE_CODEC = enumCodec(EXPENSE_TYPES.map((d) => d.id));
 
 
 // ExpensesPage lists what a team spent in a month (#170) — the money no order caused.
@@ -70,6 +77,8 @@ export function ExpensesPage() {
   // month is the default, so it is left out: a bare link means "this month" whenever it is opened.
   const [month, setMonth] = useUrlState("month", thisMonth(), MONTH_CODEC);
   const [kind, setKind] = useUrlState<ExpenseKind>("kind", ExpenseKind.UNSPECIFIED, KIND_CODEC);
+  // The filter's one type — picking one also sets its group, so an old `?kind=` link still opens the whole group.
+  const [type, setType] = useUrlState<ExpenseType>("type", ExpenseType.UNSPECIFIED, TYPE_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [adjusting, setAdjusting] = useState<ExpenseRecord | null>(null);
@@ -78,13 +87,19 @@ export function ExpensesPage() {
   const [cancelling, setCancelling] = useState<ExpenseRecord | null>(null);
 
   const teamId = current?.teamId;
+  // A WAREHOUSE's Biaya (a-warehouse-records-its-expenses) and the ROOT team's (the-root-team-manages-its-own-and-every-
+  // teams-money, its own money): the same screen — its Record offers Gaji, Operasional and Lainnya only; a warehouse's
+  // automatic stock-loss rows list as inventory posts them. Iklan and the capital pair are a selling team's alone.
+  // What this team may use — the record dialog's picker, the filter and the month card all read it, so a warehouse's or
+  // the root team's Biaya draws no Iklan group and no Modal at Rp 0 (a group or a line it can never use).
+  const teamTypes = recordableTypes(current?.teamType);
 
   // WHO MAY MOVE A COST — expense.proto's ExpenseCreate/ExpenseAdjust policy, and not a monitor. canWrite first: a
   // monitor's role is the screen role, which alone would offer the Owner's writes. Customer service is in no expense
   // policy at all, so it is offered neither Record nor a row's actions (the server would refuse every one).
   const mayMove = canWrite(current) && canMoveExpenses(current?.role);
 
-  const query = useExpenses({ teamId, month, kind, page, pageSize });
+  const query = useExpenses({ teamId, month, kind, type, page, pageSize });
   const adjustExpense = useAdjustExpense();
 
   const expenses = query.data?.expenses ?? [];
@@ -96,7 +111,8 @@ export function ExpensesPage() {
     teamId,
     expenses.map((e) => e.financeAccountId),
   );
-  // The shop a row names — an Ads expense's, or an older row's from before a shop was for ads only.
+  // The shop a row names — an Ads expense's, or an older row's from before a shop was for ads only. An ads expense for
+  // no single shop names none, and reads *Tanpa toko* (an-expense-names-a-shop-only-for-ads, its 🔄 of 2026-11-30).
   const shopNames = useShopsByIds({ shopIds: expenses.map((e) => e.shopId) }).data;
   // WHO RECORDED IT (an-override-shows-a-platform-badge: a record that named nobody gains the name, and the badge on an
   // override — the-override-badge-is-accepted-as-by-root-team: a Recorded by column, a line on phones). One UserByIDs
@@ -151,47 +167,37 @@ export function ExpensesPage() {
   // offers the figure the server holds.
   const cancelRow = cancelling ? (expenses.find((e) => e.id === cancelling.id) ?? cancelling) : null;
 
-  // A row's two actions behind one overflow menu, each with a leading icon — the same menu on both drawings. Batalkan is
-  // not offered once the expense counts for nothing: there is nothing left to cancel.
-  function rowActions(cost: ExpenseRecord) {
-    return (
-      <Menu.Root>
-        <Menu.Trigger asChild>
-          <IconButton
-            size={isMobile ? "sm" : "xs"}
-            variant="ghost"
-            aria-label={t("expenses.table.actions")}
-            data-testid={`expense-actions-${cost.id}`}
-          >
-            <Icon as={MoreHorizontal} boxSize="4" />
-          </IconButton>
-        </Menu.Trigger>
-        <Portal>
-          <Menu.Positioner>
-            <Menu.Content>
-              <Menu.Item value="adjust" data-testid={`expense-adjust-${cost.id}`} onClick={() => setAdjusting(cost)}>
-                <Icon as={SlidersHorizontal} boxSize="4" />
-                {t("expenses.adjust")}
-              </Menu.Item>
+  // A ROW'S TWO ACTIONS, each with a leading icon — the same items on both drawings: the row's ⋯ (a right-click opens nothing)
+  // on a desktop, the block's ⋯ (a bottom sheet) on a phone (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-
+  // rest-open-on-right-click: an expense has no status steps, so no button). Batalkan is not offered once the expense
+  // counts for nothing: there is nothing left to cancel. An adjustment, an automatic row or a reader who may not move
+  // money has none — no menu at all. Both dialogs are the page's own, below — beside the rows.
+  function rowItems(cost: ExpenseRecord): RowMenuItem[] {
+    if (cost.adjustsExpenseId !== 0n || isAutomatic(cost) || !mayMove) return [];
 
-              {/* Cancelling moves a profit figure, so it confirms first — in the page's dialog, below. */}
-              {cost.netAmount > 0n && (
-                <Menu.Item
-                  value="cancel"
-                  color="error.fg"
-                  data-testid={`expense-cancel-${cost.id}`}
-                  onClick={() => setCancelling(cost)}
-                >
-                  <Icon as={Ban} boxSize="4" />
-                  {t("expenses.cancel")}
-                </Menu.Item>
-              )}
-            </Menu.Content>
-          </Menu.Positioner>
-        </Portal>
-      </Menu.Root>
-    );
+    const adjust: RowMenuItem = {
+      id: "adjust",
+      label: t("expenses.adjust"),
+      icon: SlidersHorizontal,
+      testId: `expense-adjust-${cost.id}`,
+      onSelect: () => setAdjusting(cost),
+    };
+    // Cancelling moves a profit figure, so it confirms first — in the page's dialog, below.
+    const cancel: RowMenuItem = {
+      id: "cancel",
+      label: t("expenses.cancel"),
+      icon: Ban,
+      danger: true,
+      testId: `expense-cancel-${cost.id}`,
+      onSelect: () => setCancelling(cost),
+    };
+
+    return cost.netAmount > 0n ? [adjust, cancel] : [adjust];
   }
+
+  // The menu's first line names the row — its kind and its day (*Operasional · 3 Des*), as text: the row's own kind cell
+  // keeps its test id to itself.
+  const rowTitle = (cost: ExpenseRecord) => `${fullTypeLabel(t, cost.kind, typeDef(cost.type))} · ${formatDayShort(cost.occurredAt)}`;
 
   // What a row's amount reads — an adjustment signed, an expense its typed amount and, only when a correction moved it,
   // what it counts for now (the figure the totals hold), so an untouched expense stays one line.
@@ -234,8 +240,13 @@ export function ExpensesPage() {
     );
   }
 
+  // A row shows a shop line when it names one, or when it is the marketplace's ads (the one type that may) naming none.
+  const showsShop = (cost: ExpenseRecord) => cost.shopId !== 0n || typeDef(cost.type)?.namesShop === true;
   const shopOf = (cost: ExpenseRecord) =>
-    cost.shopId === 0n ? "" : (shopNames?.get(cost.shopId.toString())?.name ?? "…");
+    cost.shopId === 0n ? t("expenses.noShop") : (shopNames?.get(cost.shopId.toString())?.name ?? "…");
+  // STOCK WRITTEN OFF is inventory's row, never typed on Biaya (restock-is-never-typed-by-hand): it lists as it posts and
+  // carries no Adjust / Cancel — a correction belongs to the stock, not to this screen.
+  const isAutomatic = (cost: ExpenseRecord) => cost.kind === ExpenseKind.STOCK_LOSS;
 
   // Where a cancel's money goes back to — said in its confirm (a-correction-follows-the-expenses-account).
   function cancelMessage(cost: ExpenseRecord) {
@@ -270,13 +281,15 @@ export function ExpensesPage() {
     />
   );
 
+  // THE FILTER — a group, or one type of it (expense-types-sit-under-groups); both in the URL.
   const kindFilter = (
-    <ExpenseKindSelect
-      filter
-      testId="expenses-kind-filter"
-      value={kind}
-      onChange={(k) => {
+    <ExpenseTypeFilter
+      kind={kind}
+      type={type}
+      types={teamTypes}
+      onChange={(k, ty) => {
         setKind(k);
+        setType(ty);
         setPage(1);
       }}
     />
@@ -304,7 +317,10 @@ export function ExpensesPage() {
             >
               <Stack gap="0.5" flex="1" minW="0">
                 <HStack gap="2" wrap="wrap">
-                  <Text fontWeight="medium">{expenseKindLabel(t, cost.kind)}</Text>
+                  <Text fontWeight="medium">
+                    <ExpenseKindText cost={cost} />
+                  </Text>
+                  <ExpenseTypeMarks cost={cost} />
                   {isAdjustment && adjustmentBadge(cost)}
                 </HStack>
                 {/* The day, then the account that paid — one muted line. */}
@@ -315,8 +331,14 @@ export function ExpensesPage() {
                   {" · "}
                   {accountOf(cost)}
                 </Text>
-                {cost.shopId !== 0n && (
-                  <Text fontSize="sm" color="fg.muted" truncate data-testid={`expense-shop-${cost.id}`}>
+                {showsShop(cost) && (
+                  <Text
+                    fontSize="sm"
+                    color="fg.muted"
+                    truncate
+                    data-testid={`expense-shop-${cost.id}`}
+                    data-shop-id={cost.shopId.toString()}
+                  >
                     {shopOf(cost)}
                   </Text>
                 )}
@@ -325,6 +347,7 @@ export function ExpensesPage() {
                     {cost.note}
                   </Text>
                 )}
+                <ExpenseOriginLine cost={cost} />
                 <Text fontSize="xs" color="fg.muted" data-testid={`expense-by-${cost.id}`}>
                   <ActorName
                     name={t("expenses.recordedBy", { name: creatorOf(cost) })}
@@ -334,14 +357,20 @@ export function ExpensesPage() {
                 </Text>
               </Stack>
 
-              <Stack gap="0" align="end" flexShrink={0}>
+              <Stack gap="0" align="end" flexShrink={0} color={amountTone(cost)}>
                 {amountOf(cost, isAdjustment)}
               </Stack>
 
               {mayMove && (
                 // The same width on every block, so the amounts line up down the list whether or not a row has a ⋯.
                 <Flex w="8" flexShrink={0} justify="end" mt="-1" me="-1">
-                  {!isAdjustment && rowActions(cost)}
+                  <RowMenuButton
+                    title={rowTitle(cost)}
+                    items={rowItems(cost)}
+                    label={t("expenses.table.actions")}
+                    testId={`expense-actions-${cost.id}`}
+                    menuTestId={`expense-menu-${cost.id}`}
+                  />
                 </Flex>
               )}
             </HStack>
@@ -372,8 +401,8 @@ export function ExpensesPage() {
             const isAdjustment = cost.adjustsExpenseId !== 0n;
 
             return (
+              <RowMenu key={String(cost.id)} title={rowTitle(cost)} items={rowItems(cost)} testId={`expense-menu-${cost.id}`}>
               <Table.Row
-                key={String(cost.id)}
                 data-testid={`expense-row-${cost.id}`}
                 color={isAdjustment ? "fg.muted" : undefined}
               >
@@ -383,27 +412,39 @@ export function ExpensesPage() {
                 </Table.Cell>
                 <Table.Cell>
                   <HStack gap="2" wrap="wrap">
-                    {expenseKindLabel(t, cost.kind)}
+                    <ExpenseKindText cost={cost} />
+                    <ExpenseTypeMarks cost={cost} />
                     {isAdjustment && adjustmentBadge(cost)}
                   </HStack>
-                  {/* The shop under the kind — an Ads expense's, or an older row's. */}
-                  {cost.shopId !== 0n && (
-                    <Text fontSize="xs" color="fg.muted" truncate data-testid={`expense-shop-${cost.id}`}>
+                  {/* The shop under the kind — an Ads expense's (*Tanpa toko* when it names none), or an older row's. */}
+                  {showsShop(cost) && (
+                    <Text
+                      fontSize="xs"
+                      color="fg.muted"
+                      truncate
+                      data-testid={`expense-shop-${cost.id}`}
+                      data-shop-id={cost.shopId.toString()}
+                    >
                       {shopOf(cost)}
                     </Text>
                   )}
+                  <ExpenseOriginLine cost={cost} />
                 </Table.Cell>
                 <Table.Cell whiteSpace="nowrap">{accountOf(cost)}</Table.Cell>
                 <Table.Cell>{cost.note}</Table.Cell>
                 <Table.Cell data-testid={`expense-by-${cost.id}`}>
                   <ActorName name={creatorOf(cost)} isOverride={cost.isOverride} />
                 </Table.Cell>
-                <Table.Cell textAlign="end">{amountOf(cost, isAdjustment)}</Table.Cell>
+                <Table.Cell textAlign="end" color={amountTone(cost)}>
+                  {amountOf(cost, isAdjustment)}
+                </Table.Cell>
 
-                <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                  {!isAdjustment && mayMove && rowActions(cost)}
+                {/* The row's ⋯ — nothing on a row with nothing to offer; it stops its own clicks. */}
+                <Table.Cell textAlign="end">
+                  <RowMenuDots label={t("expenses.table.actions")} testId={`expense-actions-${cost.id}`} />
                 </Table.Cell>
               </Table.Row>
+              </RowMenu>
             );
           })}
         </Table.Body>
@@ -425,7 +466,7 @@ export function ExpensesPage() {
               {current.teamName}
             </Badge>
           </HStack>
-          {mayMove && <RecordExpenseDialog teamId={current.teamId} compact />}
+          {mayMove && <RecordExpenseDialog teamId={current.teamId} compact teamType={current.teamType} />}
         </Flex>
       ) : (
         <Flex align="center" gap="card" wrap="wrap">
@@ -433,69 +474,15 @@ export function ExpensesPage() {
           <Badge colorPalette="brand">{current.teamName}</Badge>
           <Spacer />
           {monthInput}
-          {mayMove && <RecordExpenseDialog teamId={current.teamId} />}
+          {mayMove && <RecordExpenseDialog teamId={current.teamId} teamType={current.teamType} />}
         </Flex>
       )}
 
       {/* The summary — per kind and in total, for the WHOLE month rather than the page below. The
           server computes them (#168) precisely so this cannot drift into a page-derived figure. */}
-      {!loading && totals && (
-        <Card.Root data-testid="expenses-totals" size={isMobile ? "sm" : undefined}>
-          <Card.Body>
-            {isMobile ? (
-              // COMPACT ON A PHONE: the month's total on its own line, the three kinds under it, three to a row.
-              <Stack gap="2">
-                <Flex align="baseline" gap="2">
-                  <Text fontSize="sm" color="fg.muted">
-                    {t("expenses.total")}
-                  </Text>
-                  <Spacer />
-                  <Text fontWeight="bold" whiteSpace="nowrap" data-testid="expenses-total">
-                    {formatRupiah(totals.total)}
-                  </Text>
-                </Flex>
-                <SimpleGrid columns={3} gap="2">
-                  {[ExpenseKind.ADS, ExpenseKind.PAYROLL, ExpenseKind.OPERATIONAL].map((k) => (
-                    <Stack key={k} gap="0" minW="0">
-                      <Text fontSize="xs" color="fg.muted" truncate>
-                        {expenseKindLabel(t, k)}
-                      </Text>
-                      <Text fontSize="sm" whiteSpace="nowrap" data-testid={`expenses-total-kind-${k}`}>
-                        {formatRupiah(totals.byKind[k] ?? 0n)}
-                      </Text>
-                    </Stack>
-                  ))}
-                </SimpleGrid>
-              </Stack>
-            ) : (
-              <SimpleGrid columns={4} gap="card">
-                {[ExpenseKind.ADS, ExpenseKind.PAYROLL, ExpenseKind.OPERATIONAL].map((k) => (
-                  <Stack key={k} gap="0">
-                    <Text fontSize="xs" color="fg.muted">
-                      {expenseKindLabel(t, k)}
-                    </Text>
-                    <Text fontWeight="medium" data-testid={`expenses-total-kind-${k}`}>
-                      {/* A kind with nothing this month is ABSENT from the map (#168), which reads as
-                          0 here — the only place absent and zero are allowed to look the same, because
-                          on a summary card they mean the same thing. */}
-                      {formatRupiah(totals.byKind[k] ?? 0n)}
-                    </Text>
-                  </Stack>
-                ))}
-
-                <Stack gap="0">
-                  <Text fontSize="xs" color="fg.muted">
-                    {t("expenses.total")}
-                  </Text>
-                  <Text fontWeight="medium" data-testid="expenses-total">
-                    {formatRupiah(totals.total)}
-                  </Text>
-                </Stack>
-              </SimpleGrid>
-            )}
-          </Card.Body>
-        </Card.Root>
-      )}
+      {/* THE MONTH CARD (the-expense-types-prototype-is-accepted): Biaya · Uang masuk · Modal · Total bulan ini, then
+          each group with its types — the server's figures, signed by the type's direction. */}
+      {!loading && totals && <ExpenseTypeTotals totals={totals} isMobile={isMobile} types={teamTypes} />}
 
       <Flex gap={isMobile ? "2" : "card"} wrap={isMobile ? "nowrap" : "wrap"}>
         {isMobile && monthInput}

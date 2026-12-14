@@ -1,197 +1,72 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
-import { settlementImportLines, settlementImports, shops, teams } from "../../../.storybook/fixtures";
-import {
-  UploadedFileLineOutcome,
-  UploadedFileLineReason,
-} from "../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
-import { SettlementImportDetailPage } from "./index";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { IMPORT_DETAIL_META, fitsTheScreen, heldLines, loaded, rowsShown, shopeeDone, shopOf } from "./stories/kit";
 
-// ⚠ PROTOTYPE for design_accept — docs/business/settlement/settlement_importer_decision.md.
+// One imported statement: what it posted, and each of its rows with what became of it
+// (docs/business/settlement/settlement_importer_decision.md). The screen as it is, on a desktop and on a phone: Default
+// and Mobile sit FIRST, straight under ImportDetail (every-page-has-a-mobile-story); the same title also holds the
+// folders below. Its rules are grouped by the part of the screen they are about, one file each in ./stories
+// (stories-are-grouped-by-the-part-of-the-screen), sharing ./stories/kit.tsx:
 //
-// One imported statement: what it posted, and the rows worth a look — held, skipped, or posted to the
-// shop because their order was not found. The tallies on the page and the rows under each view come from
-// the same fixture book, so a story checks one against the other.
-
-const TEAM = teams.find((t) => t.id === 12n)!; // Toko Melati
-const [shopeeDone, , interrupted, failed] = settlementImports;
-const shopOf = (id: bigint) => shops.find((s) => s.id === id)!;
-const linesOf = (fileId: bigint, pick: (l: (typeof settlementImportLines)[number]) => boolean) =>
-  settlementImportLines.filter((l) => l.uploadedFileId === fileId).filter(pick);
-
-// Built ONCE per starting URL, at module scope (see pageStory.tsx).
-const routes = [
-  { path: "/settlement/imports/:fileId", element: <SettlementImportDetailPage /> },
-  marker("/settlement/imports", "at-imports"),
-];
-const AtShopeeDone = routedPage(routes, `/settlement/imports/${shopeeDone!.id}`);
-const AtInterrupted = routedPage(routes, `/settlement/imports/${interrupted!.id}`);
-const AtFailed = routedPage(routes, `/settlement/imports/${failed!.id}`);
-const AtUnknown = routedPage(routes, "/settlement/imports/999");
+//   File       the file itself — its shop, range, by-line, tally, the original, an interrupted or failed file
+//   States     the plain looks other than Default, and the first loads
+//   Rows       a desktop row per statement line, tab by tab; the pager, the empty hint, a tab waiting for its own rows
+//   Phone      the page on a phone — the title row, the sliding tabs, each tab's note, 320px, Indonesian
+//   PhoneRows  the rows on a phone, a block each — tab by tab, the pages, loading, empty
 
 const meta = {
-  title: "Pages/Settlement/ImportDetail",
-  component: SettlementImportDetailPage,
-  parameters: { signedIn: true, dataRouter: true },
-  beforeEach: asTeam(TEAM.id),
-  render: () => <AtShopeeDone />,
-} satisfies Meta<typeof SettlementImportDetailPage>;
+  title: "Pages/Selling/Settlement/Imports/Detail",
+  ...IMPORT_DETAIL_META,
+} satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function loaded(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByTestId("import-detail-shop")).toBeInTheDocument(), { timeout: 3000 });
-  return canvas;
-}
+// The browser tab names the file by its shop, as its title does (the-browser-tab-names-the-page-and-its-record).
+export const Default: Story = {
+  decorators: [inTabTitleFrame],
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await tabTitleIs(`${shopOf(shopeeDone!.shopId).name} · PDC Warehouse`);
+  },
+};
 
-// ── The states worth looking at ─────────────────────────────────────────────────────────────────
-
-export const Default: Story = {};
-
-export const Interrupted: Story = { render: () => <AtInterrupted /> };
-
-export const Failed: Story = { render: () => <AtFailed /> };
-
-// ── The rules worth failing on ──────────────────────────────────────────────────────────────────
-
-// The header is the file: its shop, its own range, and what became of its rows.
-export const TheFileAndItsTally: Story = {
+// A PHONE READS THE FILE AS ACCEPTED (the-import-detail-phone-prototype-is-accepted), at the 390px it was accepted at:
+// the title row with Download as its icon, the tally, the tabs on one row, and Held's rows as blocks (no table), the
+// growing pager under them — centred, no page size; nothing runs past the screen's edge.
+export const Mobile: Story = {
+  name: "Mobile",
+  globals: { viewport: { value: "phone390" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await expect(window.innerWidth).toBe(390);
 
-    // The shop's name arrives with the shop list, a beat after the file.
-    await waitFor(() =>
-      expect(canvas.getByTestId("import-detail-shop")).toHaveTextContent(shopOf(shopeeDone!.shopId).name),
-    );
-    await expect(canvas.getByTestId("import-detail-period")).toHaveTextContent(
-      `${shopeeDone!.periodFrom} – ${shopeeDone!.periodTo}`,
-    );
+    await expect(canvas.getByTestId("import-detail-header")).toHaveAttribute("data-layout", "phone");
+    // One header action → its icon, named by its label, on the title's row (no labelled button of its own row).
+    const download = canvas.getByTestId("download-original");
+    await expect(download).toHaveAccessibleName("Download original");
+    await expect(download).not.toHaveTextContent("Download original");
+    const shop = canvas.getByTestId("import-detail-shop").getBoundingClientRect();
+    await expect(download.getBoundingClientRect().top).toBeLessThan(shop.bottom);
+
     await expect(canvas.getByTestId("tally-posted-value")).toHaveTextContent(String(shopeeDone!.tally.posted));
     await expect(canvas.getByTestId("tally-held-value")).toHaveTextContent(String(shopeeDone!.tally.held));
-  },
-};
 
-// HELD rows come first: they are the ones a person can do something about — and the page says what.
-export const HeldRowsSayWhyAndWhatToDo: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const held = linesOf(shopeeDone!.id, (l) => l.outcome === UploadedFileLineOutcome.HELD);
+    const list = await canvas.findByTestId("lines-table");
+    await expect(list).toHaveAttribute("data-layout", "phone");
+    await expect(list.tagName).not.toBe("TABLE");
+    await expect(canvasElement.querySelector("table")).toBeNull();
+    for (const line of heldLines()) await expect(within(list).getByTestId(`line-row-${line.id}`)).toBeVisible();
+    await expect(rowsShown(canvasElement)).toHaveLength(heldLines().length);
 
-    for (const line of held) {
-      await canvas.findByTestId(`line-row-${line.id}`);
-    }
-    await expect(canvas.getByTestId(`line-reason-${held[0]!.id}`)).toHaveTextContent("nobody has mapped");
-    await expect(canvas.getByTestId(`line-reason-${held[1]!.id}`)).toHaveTextContent("Refused by settlement");
-    await expect(canvas.getByTestId("lines-note")).toHaveTextContent("upload the same file again");
-  },
-};
-
-// only-a-successful-withdrawal-is-recorded: a failed withdrawal and its refund are skipped, and say so.
-export const SkippedRowsSayWhy: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("lines-tab-skipped"));
-
-    for (const line of linesOf(shopeeDone!.id, (l) => l.outcome === UploadedFileLineOutcome.SKIPPED)) {
-      const reason = await canvas.findByTestId(`line-reason-${line.id}`);
-      await expect(reason).toHaveTextContent("did not succeed");
-    }
-  },
-};
-
-// an-unmatched-ref-posts-to-the-shop: a row whose order was not found went to the shop — and the page
-// says an order entered later will not receive it.
-export const RowsPostedToTheShop: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("lines-tab-toShop"));
-
-    for (const line of linesOf(shopeeDone!.id, (l) => l.reason === UploadedFileLineReason.NO_ORDER)) {
-      const reason = await canvas.findByTestId(`line-reason-${line.id}`);
-      await expect(reason).toHaveTextContent("No order with this ref");
-    }
-    await expect(canvas.getByTestId("lines-note")).toHaveTextContent("does not receive them");
-  },
-};
-
-// two-live-orders-on-a-ref-post-to-the-shop: a ref on two live orders went to the shop too — the row says so, and
-// names every order it found, each a link to that order, so a person can place the money.
-export const ARefOnSeveralOrdersNamesThem: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("lines-tab-toShop"));
-
-    const [line] = linesOf(shopeeDone!.id, (l) => l.reason === UploadedFileLineReason.SEVERAL_ORDERS);
-    await expect(await canvas.findByTestId(`line-reason-${line!.id}`)).toHaveTextContent("several live orders");
-
-    for (const orderId of line!.foundOrderIds!) {
-      const link = canvas.getByTestId(`line-found-order-${line!.id}-${orderId}`);
-      await expect(link).toHaveTextContent(`#${orderId}`);
-      await expect(link).toHaveAttribute("href", `/orders/${orderId}`);
-    }
-
-    // The tab counts it among the rows posted to the shop.
-    await expect(canvas.getByTestId("lines-tab-toShop")).toHaveTextContent(String(shopeeDone!.tally.postedToShop));
-  },
-};
-
-// The original is one click away, through a signed URL minted when asked.
-export const TheOriginalDownloads: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const open = spyOn(window, "open").mockReturnValue(null);
-
-    await userEvent.click(canvas.getByTestId("download-original"));
-
-    await waitFor(() =>
-      expect(open).toHaveBeenCalledWith(
-        `https://example.invalid/proof/${shopeeDone!.documentId}`,
-        "_blank",
-        "noopener,noreferrer",
-      ),
-    );
-    open.mockRestore();
-  },
-};
-
-// an-upload-is-never-reverted · the-row-key-is-the-only-dedupe: nothing here undoes an import, and there
-// is no Reprocess — the same file again is the retry.
-export const NothingUndoesAnImport: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.queryByRole("button", { name: /revert|reprocess|undo|delete/i })).toBeNull();
-  },
-};
-
-export const AnInterruptedFileSaysHowToFinishIt: Story = {
-  render: () => <AtInterrupted />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("import-detail-interrupted")).toHaveTextContent("Upload the same file again");
-  },
-};
-
-export const AFailedFileShowsWhy: Story = {
-  render: () => <AtFailed />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("import-detail-failure")).toHaveTextContent("belong to Melati Store");
-  },
-};
-
-// Another team's file — or one that does not exist — is simply not found.
-export const AnUnknownFileIsNotFound: Story = {
-  render: () => <AtUnknown />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId("import-detail-not-found", {}, { timeout: 3000 })).toBeInTheDocument();
+    // The pager is always on screen, centred, with no page size (GrowingPager on a phone); the old Pagination is gone.
+    const pager = canvas.getByTestId("lines-pager");
+    await expect(pager).toBeVisible();
+    await expect(getComputedStyle(pager).justifyContent).toBe("center");
+    await expect(canvas.queryByTestId("lines-pager-size")).toBeNull();
+    await expect(canvas.queryByTestId("page-next")).toBeNull();
+    await fitsTheScreen(canvasElement);
   },
 };

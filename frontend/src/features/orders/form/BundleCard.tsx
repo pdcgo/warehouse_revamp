@@ -25,8 +25,8 @@ import type { BundleDraft, PickedBundle, SlotDraft } from "./bundles";
 import { slotCap, slotFilled } from "./bundles";
 import { BundlePicker } from "./BundlePicker";
 import { coverFor } from "./mockImages";
-import { ImagePreview } from "./ImagePreview";
-import type { PreviewTarget } from "./ImagePreview";
+import { ImagePreview } from "../../../components/feedback/ImagePreview";
+import type { PreviewTarget } from "../../../components/feedback/ImagePreview";
 
 // BUNDLES, AND THE SLOTS THAT CAN BE FILLED WITH SOMETHING ELSE.
 //
@@ -205,8 +205,8 @@ export function SlotBox({
   const cap = slotCap(slot, bundle.quantity);
   const filled = slotFilled(slot);
   // THREE readings, not two: under the ceiling is an INCOMPLETE bundle (the customer paid for a full
-  // one), over it is more goods than the bundle says. Both are worth seeing; neither blocks here,
-  // because nothing on this screen is submitted.
+  // one), over it is more goods than the bundle says. Both are worth seeing here, and Create waits for
+  // both (the page's `unfilledSlots`, #268) — the line under it says so.
   const short = filled < cap;
   const over = filled > cap;
 

@@ -19,21 +19,27 @@ import (
 )
 
 type Service struct {
-	db *gorm.DB
+	db       *gorm.DB
+	products FiledProducts
 }
 
 // compile-time proof Service satisfies the generated handler interface.
 var _ categoryv1connect.CategoryServiceHandler = (*Service)(nil)
 
-func NewService(db *gorm.DB) *Service {
-	return &Service{db: db}
+// NewService takes the FILED-PRODUCTS reader — product_service, joined at the composition root — which CategoryDelete
+// asks before it deletes anything (a-category-holding-products-is-not-deleted). A nil reader refuses every delete; every
+// other RPC still answers.
+func NewService(db *gorm.DB, products FiledProducts) *Service {
+	return &Service{db: db, products: products}
 }
 
 var (
 	errCategoryMissing = errors.New("category not found")
 	errParentMissing   = errors.New("parent category not found")
+	errParentDeleted   = errors.New("the parent category was deleted — pick another")
 	errSelfParent      = errors.New("a category cannot be its own parent")
 	errHasChildren     = errors.New("cannot delete a category that has sub-categories")
+	errHasProducts     = errors.New("cannot delete a category that still holds products")
 )
 
 func notFound() error {

@@ -1,14 +1,21 @@
 import { Suspense, lazy } from "react";
 import type { ReactElement } from "react";
 import { Center, Spinner } from "@chakra-ui/react";
-import { createBrowserRouter, redirect } from "react-router-dom";
+import { Navigate, createBrowserRouter, redirect, useLocation } from "react-router-dom";
+import type { LoaderFunctionArgs } from "react-router-dom";
 import { AuthGate, ProtectedRoute } from "./features/auth/AuthGate";
 import { LoginPage } from "./pages/login/index";
 import { Layout } from "./layouts/Layout";
+import { PageTitleFrame } from "./layouts/PageTitleProvider";
 import { TeamProvider, useTeam } from "./features/team/TeamContext";
 import { WriteRoute } from "./features/team/WriteRoute";
+import { ByTeamType } from "./features/team/ByTeamType";
+import { RootTeamScope } from "./features/team/RootTeamScope";
+import { ROOT_PRODUCTS_SCOPE } from "./features/products/rootTeamProducts";
+import { ROOT_MONEY_SCOPE } from "./features/financialAccount/rootTeamMoney";
 import { TeamType } from "./gen/warehouse/team/v1/team_pb";
 import { labelsPath } from "./features/restock/labelsPath";
+import { TRANSFER_PATH } from "./features/warehouseTransfer/summary";
 
 // The app SHELL (auth gate, protected route, team provider, layout) and the LOGIN page load eagerly —
 // they are on the critical path to the first paint. Every PAGE behind the layout is code-split with
@@ -104,11 +111,9 @@ const InventoryPage = lazy(() =>
 const StockForward = lazy(() =>
   import("./pages/inventory/StockForward").then((m) => ({ default: m.StockForward })),
 );
+// Inventaris › Retur — the warehouse's real list of returns (the-retur-list-prototype-is-accepted).
 const ReturnsPage = lazy(() =>
   import("./pages/returns").then((m) => ({ default: m.ReturnsPage })),
-);
-const ReturnDetailPage = lazy(() =>
-  import("./pages/return-detail").then((m) => ({ default: m.ReturnDetailPage })),
 );
 // The stock count's sessions (docs/business/inventory/opname.md) — they replaced the one-rack count page.
 const OpnameSessionsPage = lazy(() =>
@@ -167,6 +172,10 @@ const RestockAcceptPage = lazy(() =>
 const RestockLabelsPage = lazy(() =>
   import("./pages/restock-labels").then((m) => ({ default: m.RestockLabelsPage })),
 );
+// Cetak Ulang Kode — a warehouse's reprint of the products whose code changed (backlog #151), opened from its Products.
+const ProductReprintLabelsPage = lazy(() =>
+  import("./pages/product-reprint-labels").then((m) => ({ default: m.ProductReprintLabelsPage })),
+);
 const ExpensesPage = lazy(() =>
   import("./pages/expenses").then((m) => ({ default: m.ExpensesPage })),
 );
@@ -176,8 +185,14 @@ const DailyStatementPage = lazy(() =>
 const PickQueuePage = lazy(() =>
   import("./pages/pick-queue").then((m) => ({ default: m.PickQueuePage })),
 );
-const PickOrderPage = lazy(() =>
-  import("./pages/pick-order").then((m) => ({ default: m.PickOrderPage })),
+const WarehouseOrderPickPage = lazy(() =>
+  import("./pages/warehouse-order-pick").then((m) => ({ default: m.WarehouseOrderPickPage })),
+);
+const WarehouseOrderDetailPage = lazy(() =>
+  import("./pages/warehouse-order-detail").then((m) => ({ default: m.WarehouseOrderDetailPage })),
+);
+const PrintReceiptsPage = lazy(() =>
+  import("./pages/print-receipts").then((m) => ({ default: m.PrintReceiptsPage })),
 );
 const OrderReturnAcceptPage = lazy(() =>
   import("./pages/order-return-accept").then((m) => ({ default: m.OrderReturnAcceptPage })),
@@ -224,6 +239,31 @@ const WarehouseTransferWarehouseDetailPage = lazy(() =>
 const WarehouseTransferAcceptPage = lazy(() =>
   import("./pages/warehouse-transfer-accept").then((m) => ({ default: m.WarehouseTransferAcceptPage })),
 );
+// Custom shipments — *Kirim Paket* (docs/business/custom_shipments, backlog #88): a parcel that is not an order, served by
+// inventory_service's CustomShipmentService.
+const CustomShipmentSellingPage = lazy(() =>
+  import("./pages/custom-shipments").then((m) => ({ default: m.CustomShipmentSellingPage })),
+);
+const CustomShipmentWarehousePage = lazy(() =>
+  import("./pages/custom-shipments").then((m) => ({ default: m.CustomShipmentWarehousePage })),
+);
+const CustomShipmentFormPage = lazy(() =>
+  import("./pages/custom-shipment-form").then((m) => ({ default: m.CustomShipmentFormPage })),
+);
+const CustomShipmentDetailPage = lazy(() =>
+  import("./pages/custom-shipment-detail").then((m) => ({ default: m.CustomShipmentDetailPage })),
+);
+const CustomShipmentPickPage = lazy(() =>
+  import("./pages/custom-shipment-pick").then((m) => ({ default: m.CustomShipmentPickPage })),
+);
+// Restock resolutions (backlog #101, the-restock-resolutions-prototype-is-accepted): the supplier's reshipping — recorded
+// from the restock's *Catat Resolusi → Kirim Ulang* — and its inbound parcel, read by either side.
+const RestockReshippingFormPage = lazy(() =>
+  import("./pages/restock-reshipping-form").then((m) => ({ default: m.RestockReshippingFormPage })),
+);
+const CustomShipmentInboundPage = lazy(() =>
+  import("./pages/custom-shipment-inbound").then((m) => ({ default: m.CustomShipmentInboundPage })),
+);
 const UsersPage = lazy(() => import("./pages/users").then((m) => ({ default: m.UsersPage })));
 const UserDetailPage = lazy(() =>
   import("./pages/user-detail").then((m) => ({ default: m.UserDetailPage })),
@@ -234,6 +274,18 @@ const SettingsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import("./pages/profile").then((m) => ({ default: m.ProfilePage })),
 );
+// Where a push's tap lands (the-notifications-are-pushed-through-fcm): the push's team, the item read, its record.
+const NotificationOpenPage = lazy(() =>
+  import("./pages/notification-open").then((m) => ({ default: m.NotificationOpenPage })),
+);
+// Notifikasi — the team's notifications, from the menu's item (notifications-open-from-a-menu-item-and-their-page).
+const NotificationsPage = lazy(() =>
+  import("./pages/notifications").then((m) => ({ default: m.NotificationsPage })),
+);
+// Aplikasi — the apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them).
+const AppsPage = lazy(() => import("./pages/apps").then((m) => ({ default: m.AppsPage })));
+// An app's page (apps-get-a-detail-page-an-icon-and-a-markdown-guide) — its guide, newest version and history.
+const AppPage = lazy(() => import("./pages/apps/detail").then((m) => ({ default: m.AppPage })));
 // Where an AI agent's OAuth login lands (our-server-hosts-the-mcp). Code-split like every page: almost nobody opens it,
 // and never twice a day.
 const ConnectAgentPage = lazy(() =>
@@ -242,19 +294,22 @@ const ConnectAgentPage = lazy(() =>
 
 // THE CONNECT PAGE'S FRAME: signed in, OUTSIDE the shell. It needs an identity — the agent's credential is minted for a
 // person — but no sidebar and no current team: the page loads the person's teams itself, and the team it connects is
-// picked on it. Its own Suspense boundary, since the shell's (around Layout's <Outlet/>) is not above it.
+// picked on it. Its own Suspense boundary, since the shell's (around Layout's <Outlet/>) is not above it — and its own
+// frame for the tab's title, the shell's being not above it either (the-browser-tab-names-the-page-and-its-record).
 function ConnectAgentRoute() {
   return (
     <ProtectedRoute>
-      <Suspense
-        fallback={
-          <Center minH="100dvh">
-            <Spinner size="lg" colorPalette="brand" />
-          </Center>
-        }
-      >
-        <ConnectAgentPage />
-      </Suspense>
+      <PageTitleFrame>
+        <Suspense
+          fallback={
+            <Center minH="100dvh">
+              <Spinner size="lg" colorPalette="brand" />
+            </Center>
+          }
+        >
+          <ConnectAgentPage />
+        </Suspense>
+      </PageTitleFrame>
     </ProtectedRoute>
   );
 }
@@ -291,13 +346,16 @@ function AppShell() {
 //
 // Anything that is not a warehouse — selling, and root/admin looking on — gets the buying view: it
 // is the side that ORIGINATES a restock, and root creates them (the e2e does exactly this).
+//
+// Chosen only once the team is settled (ByTeamType, #351): before it the buying view mounted for a beat under a
+// warehouse and asked its warehouse lens's TeamList. Its stories mount the same two pages through ByTeamType
+// (pages/restock-warehouse/stories/TeamKnownLate.stories.tsx).
 function RestockRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? <RestockWarehousePage /> : <RestockSellingPage />;
+  return <ByTeamType warehouse={<RestockWarehousePage />} other={<RestockSellingPage />} />;
 }
 
-// …and so is /inventories/restock/:requestId, on the same rule and for the same reason.
+// …and so is /inventories/restock/:requestId, on the same rule and for the same reason — the team settled first too:
+// before it both detail pages said "pick a team" for a beat (pages/restock-warehouse-detail/stories/TeamKnownLate.stories.tsx).
 //
 // The list and the detail split together on purpose. Splitting only the list would have left every
 // row opening back into the one page that tries to serve both sides — which is where the awkward
@@ -305,47 +363,78 @@ function RestockRoute() {
 // never resolve, a Cancel button hidden from half its readers. Choosing the page by team type
 // deletes all of it, because each page is only ever read by one side.
 function RestockDetailRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? (
-    <RestockWarehouseDetailPage />
-  ) : (
-    <RestockSellingDetailPage />
-  );
+  return <ByTeamType warehouse={<RestockWarehouseDetailPage />} other={<RestockSellingDetailPage />} />;
 }
 
 // /stock/restock and /stock/restock/:txId — stock_thoni's two sides behind one path each, on RestockRoute's rule.
 function StockRestockRoute() {
-  const { current } = useTeam();
-  return current?.teamType === TeamType.WAREHOUSE ? <StockRestockWarehousePage /> : <StockRestockSellingPage />;
+  return <ByTeamType warehouse={<StockRestockWarehousePage />} other={<StockRestockSellingPage />} />;
 }
 
 function StockRestockDetailRoute() {
-  const { current } = useTeam();
-  return current?.teamType === TeamType.WAREHOUSE ? (
-    <StockRestockWarehouseDetailPage />
-  ) : (
-    <StockRestockSellingDetailPage />
-  );
+  return <ByTeamType warehouse={<StockRestockWarehouseDetailPage />} other={<StockRestockSellingDetailPage />} />;
 }
 
 // /inventories/transfer is TWO screens behind ONE path, on restock's rule and for the same reason (RestockRoute above):
 // the selling team that owns the goods reads its own transfers; a warehouse reads its queue of outgoing and incoming
-// ones — two different jobs (the-team-opens-the-sender-ships-the-receiver-accepts).
+// ones — two different jobs (the-team-opens-the-sender-ships-the-receiver-accepts), two tabs of one menu line, the tab
+// in the address as `?direction=incoming` (the-warehouses-transfers-are-one-line-with-two-tabs).
+//
+// Chosen only once the team is settled (ByTeamType, #352), as restock's: before it the selling list mounted for a beat
+// under a warehouse and said "pick a team" (pages/warehouse-transfer-warehouse/stories/TeamKnownLate.stories.tsx).
 function WarehouseTransferRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? <WarehouseTransferWarehousePage /> : <WarehouseTransferSellingPage />;
+  return <ByTeamType warehouse={<WarehouseTransferWarehousePage />} other={<WarehouseTransferSellingPage />} />;
 }
 
 function WarehouseTransferDetailRoute() {
-  const { current } = useTeam();
+  return <ByTeamType warehouse={<WarehouseTransferWarehouseDetailPage />} other={<WarehouseTransferSellingDetailPage />} />;
+}
 
-  return current?.teamType === TeamType.WAREHOUSE ? (
-    <WarehouseTransferWarehouseDetailPage />
-  ) : (
-    <WarehouseTransferSellingDetailPage />
-  );
+// /inventories/custom-shipments is TWO screens behind ONE path, as the transfer's (above): the selling team reads and
+// asks for its own parcels (the-selling-team-asks-the-warehouse-ships); a warehouse reads the queue it picks, packs and
+// hands over from. One parcel: the team's detail, or the warehouse's pick page — by team type.
+//
+// Both chosen only once the team is settled (ByTeamType, #352), as restock's: before it the selling side mounted for a
+// beat under a warehouse and said its "created by a selling team" line
+// (pages/custom-shipments/stories/TeamKnownLate.stories.tsx, pages/custom-shipment-pick/stories/TeamKnownLate.stories.tsx).
+function CustomShipmentRoute() {
+  return <ByTeamType warehouse={<CustomShipmentWarehousePage />} other={<CustomShipmentSellingPage />} />;
+}
+
+function CustomShipmentDetailRoute() {
+  return <ByTeamType warehouse={<CustomShipmentPickPage />} other={<CustomShipmentDetailPage />} />;
+}
+
+// WHERE THE SCREENS LIVED FROM 12-05 TO 12-11 (the-routes-are-back-under-inventories): while the menu was Barang Masuk,
+// Barang Keluar and Penyesuaian & Audit, every path started with its group's (/inbound, /outbound, /adjustment,
+// /suppliers). The paths went back with the menu; an address of those days — a bookmark, a link in a message, the
+// history — lands on the same screen at its path now, its tail and search kept. A loader redirect, so nothing of the old
+// address ever renders.
+function movedTo(from: string, to: string) {
+  return ({ request }: LoaderFunctionArgs) => {
+    const url = new URL(request.url);
+
+    return redirect(`${to}${url.pathname.slice(from.length)}${url.search}`);
+  };
+}
+
+// /inbound/transfer was a selling team's transfers AND a warehouse's incoming ones, so where it lands depends on the
+// team, which only TeamProvider knows — an element, not a loader: a warehouse to its Masuk tab, anyone else to its list.
+function MovedInboundTransfers() {
+  const { current, ready } = useTeam();
+  const { search } = useLocation();
+
+  if (!ready) {
+    return null;
+  }
+
+  const params = new URLSearchParams(search);
+  if (current?.teamType === TeamType.WAREHOUSE) {
+    params.set("direction", "incoming");
+  }
+  const rest = params.toString();
+
+  return <Navigate to={`${TRANSFER_PATH}${rest ? `?${rest}` : ""}`} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -353,7 +442,10 @@ export const router = createBrowserRouter([
     path: "/login",
     element: (
       <AuthGate>
-        <LoginPage />
+        {/* Outside the shell, so its own frame for the tab's title (the-browser-tab-names-the-page-and-its-record). */}
+        <PageTitleFrame>
+          <LoginPage />
+        </PageTitleFrame>
       </AuthGate>
     ),
   },
@@ -385,28 +477,40 @@ export const router = createBrowserRouter([
       { path: "categories", element: <CategoriesPage /> },
       // The courier catalogue — shipment_service (docs/business/shipment). Root only, from the nav.
       { path: "shipping", element: <ShipmentChannelsPage /> },
-      { path: "products", element: <ProductsPage /> },
-      // The archive, a page of its own (the-archive-is-a-page-of-its-own) — reached from the list's Arsip button.
-      { path: "products/archived", element: <ProductsPage archived /> },
+      // A TEAM'S PRODUCTS — its list, its archive, a product's page, the form. Under the ROOT team they are the scope of
+      // a picked selling team (RootTeamScope, the-root-team-picks-a-selling-team-to-manage-its-products): the picker over
+      // the picked team's own screens, the pick in the address (`?team=12`); in every other team, the screens alone.
+      {
+        element: <RootTeamScope spec={ROOT_PRODUCTS_SCOPE} />,
+        children: [
+          { path: "products", element: <ProductsPage /> },
+          // The archive, a page of its own (the-archive-is-a-page-of-its-own) — reached from the list's Arsip button.
+          { path: "products/archived", element: <ProductsPage archived /> },
+          { path: "products/new", element: write(<ProductEditPage />) },
+          // `products/:productId` ranks below every static `products/…` segment beside it (discover, bundles,
+          // reprint-labels) — the router ranks the routes flattened, so this layout changes no match.
+          { path: "products/:productId", element: <ProductDetailPage /> },
+          { path: "products/:productId/edit", element: write(<ProductEditPage />) },
+        ],
+      },
       { path: "products/discover", element: <DiscoverProductsPage /> },
       { path: "products/discover/:productId", element: <DiscoverProductDetailPage /> },
-      { path: "products/new", element: write(<ProductEditPage />) },
       // A selling team's bundles (docs/business/product/product_bundle.md). The
       // static segment outranks `products/:productId`, so "bundles" is never read as a product id.
       { path: "products/bundles", element: <BundlesPage /> },
       { path: "products/bundles/new", element: write(<BundleEditPage />) },
       { path: "products/bundles/:bundleId", element: <BundleDetailPage /> },
       { path: "products/bundles/:bundleId/edit", element: write(<BundleEditPage />) },
-      { path: "products/:productId", element: <ProductDetailPage /> },
-      { path: "products/:productId/edit", element: write(<ProductEditPage />) },
+      // A warehouse's reprint of changed codes (backlog #151) — read by a monitor too, so no write() gate: Cetak is the
+      // page's own, for the warehouse's people. The static segment outranks `products/:productId`.
+      { path: "products/reprint-labels", element: <ProductReprintLabelsPage /> },
       { path: "shops", element: <ShopsPage /> },
       { path: "shops/:shopId", element: <ShopDetailPage /> },
-      { path: "orders", element: <OrdersPage /> },
-      // What the team spent that no order caused (#170).
-      { path: "expenses", element: <ExpensesPage /> },
+      // What the team spent that no order caused (#170) — `/expenses`, in the money scope below beside the accounts.
       // ⚠ /revenue and /profit are GONE with `revenue_service`, and there is deliberately no redirect:
       // both were made entirely of its expected margin, so there is nowhere truthful to send a reader.
       { path: "statement", element: <DailyStatementPage /> },
+      { path: "orders", element: <OrdersPage /> },
       { path: "orders/new", element: write(<OrderCreatePage />) },
       { path: "orders/:orderId", element: <OrderDetailPage /> },
       // The WAREHOUSE's orders (#151) — the ones shipping FROM this building, and the screen where the
@@ -417,13 +521,36 @@ export const router = createBrowserRouter([
       // /orders has shops, money and a New Order button that a warehouse team has none of. The detail
       // route /orders/:orderId above is shared: the crew that shipped an order can open and read it.
       { path: "warehouse-orders", element: <PickQueuePage /> },
-      { path: "warehouse-orders/:orderId", element: <PickOrderPage /> },
-      // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
-      // sound units — a write, so a read-only role is turned away at the door.
-      { path: "warehouse-orders/:orderId/accept-return", element: write(<OrderReturnAcceptPage />) },
-      // Where these two used to live. A crew member with the old URL open — or bookmarked, or in
-      // history — gets the screen rather than React Router's "Unexpected Application Error!", which
-      // is what a removed route renders and reads as the app being broken.
+      // THE PICK PAGE, ONE FOR ANY NUMBER OF ORDERS (the-pick-page-takes-any-number-of-orders): their products in one walk,
+      // the progress of the scan, what has to be taken, and the orders it is for; Set Picked moves them all at once. Opened
+      // by the list's and a row's Ambil Pesanan and the order's page with `?ids=…` — every warehouse role
+      // reaches it, and only a writer scans. A static segment, so it ranks above `:orderId`.
+      { path: "warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+      // Where the bulk pick list lived, before it and the one order's pick page became one page — the same orders land.
+      {
+        path: "warehouse-orders/bulk-pick",
+        loader: ({ request }) => redirect(`/warehouse-orders/pick${new URL(request.url).search}`),
+      },
+      // CETAK RESI (the-print-page-and-the-courier-count-prototype-is-accepted): the chosen orders' labels as one PDF, then
+      // the Perlu konfirmasi ones confirmed — opened by the bar's Cetak Resi and a row's Print Label with `?ids=…`. Every
+      // warehouse role reaches it: printing is a read, and a monitor's page moves nothing. A static segment, above `:orderId`.
+      { path: "warehouse-orders/print", element: <PrintReceiptsPage /> },
+      // ONE ORDER'S PICK — the same pick page, for the order in the address: what Scan Label opens
+      // (scan-label-opens-the-pick-page), and where every older link to an order's pick page still lands.
+      { path: "warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
+      // THE ORDER'S PAGE, as the building reads it (the-warehouse-order-has-its-own-page): its lines and racks, notes,
+      // timeline, shipping and record — no money. A read, so every warehouse role reaches it; a row of the list opens it.
+      { path: "warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+      // Where Accept Return lived while the order list handled returns — it is Retur's page now
+      // (returns-are-handled-by-retur-not-the-order-list), the search kept.
+      {
+        path: "warehouse-orders/:orderId/accept-return",
+        loader: ({ params, request }) =>
+          redirect(`/inventories/returns/${params.orderId ?? ""}/accept${new URL(request.url).search}`),
+      },
+      // Where the warehouse's orders lived before they were orders (Inventories ▸ Picking). A crew member with the old URL
+      // open — or bookmarked, or in history — gets the screen rather than React Router's "Unexpected Application Error!",
+      // which is what a removed route renders and reads as the app being broken.
       //
       // A LOADER redirect, not a <Navigate> element: this is a data router, so the redirect happens
       // before anything mounts and never flashes a frame of the wrong page.
@@ -458,10 +585,21 @@ export const router = createBrowserRouter([
       { path: "settlement/shop-entries", element: <SettlementShopEntriesPage /> },
       { path: "settlement/imports", element: <SettlementImportsPage /> },
       { path: "settlement/imports/:fileId", element: <SettlementImportDetailPage /> },
-      // ⚠ "report" is a static segment, so it outranks :accountId — an account is never read as "report".
-      { path: "financial-accounts", element: <FinancialAccountsPage /> },
-      { path: "financial-accounts/report", element: <FinancialAccountReportPage /> },
-      { path: "financial-accounts/:accountId", element: <FinancialAccountDetailPage /> },
+      // A TEAM'S MONEY — its accounts, the account report, an account's page, and Biaya. Under the ROOT team they are its
+      // own by default, or the scope of a picked selling team or warehouse (RootTeamScope, #177,
+      // the-root-team-manages-its-own-and-every-teams-money): the picker over the screens, the pick in the address
+      // (`?team=12`); in every other team, the screens alone. One layout over all four, so moving between them keeps the
+      // picked team's context.
+      {
+        element: <RootTeamScope spec={ROOT_MONEY_SCOPE} />,
+        children: [
+          // ⚠ "report" is a static segment, so it outranks :accountId — an account is never read as "report".
+          { path: "financial-accounts", element: <FinancialAccountsPage /> },
+          { path: "financial-accounts/report", element: <FinancialAccountReportPage /> },
+          { path: "financial-accounts/:accountId", element: <FinancialAccountDetailPage /> },
+          { path: "expenses", element: <ExpensesPage /> },
+        ],
+      },
       // ⚠ BEFORE the :counterpartyId route. React Router ranks a static segment above a dynamic
       // one so the order is not load-bearing today — but reading it in this order is, because
       // "terms" would otherwise look like a counterparty id to anyone scanning the file.
@@ -470,8 +608,8 @@ export const router = createBrowserRouter([
       // Root and the admin team's Inventory: what a picked warehouse holds. A warehouse reads the same list as its own
       // Products (a-warehouses-products-is-what-it-holds).
       { path: "inventory", element: <InventoryPage /> },
-      // The Inventories sub-menu (#95). Restock IS the request flow (#105/#122), and it is now TWO
-      // screens behind ONE path — see RestockRoute.
+      // The Inventories sub-menu (#95) — every screen of it under /inventories (the-routes-are-back-under-inventories).
+      // Restock IS the request flow (#105/#122), and it is TWO screens behind ONE path — see RestockRoute.
       { path: "inventories/restock", element: <RestockRoute /> },
       // `new` is static and `:requestId` is dynamic, so React Router ranks `new` first regardless of
       // the order here — /inventories/restock/new stays the create form, not a detail of id "new".
@@ -483,6 +621,8 @@ export const router = createBrowserRouter([
       { path: "inventories/restock/new", element: write(<RestockFormPage key="create" />) },
       { path: "inventories/restock/:requestId", element: <RestockDetailRoute /> },
       { path: "inventories/restock/:requestId/edit", element: write(<RestockFormPage key="edit" />) },
+      // #101 — the selling team's *Kirim Ulang* (the page itself answers another team type with one line).
+      { path: "inventories/restock/:requestId/reshipping", element: write(<RestockReshippingFormPage />) },
       // The warehouse ACCEPTS a delivery here (#157) — a page, not a dialog.
       { path: "inventories/restock/:requestId/accept", element: write(<RestockAcceptPage />) },
       // THE LABELS HAVE ONE ADDRESS (owner: *"pakai 1 alamat saja"*, the-labels-have-one-address) — one restock or
@@ -502,8 +642,6 @@ export const router = createBrowserRouter([
         path: "inventories/restock/:requestId/receipt",
         loader: ({ params }) => redirect(`/inventories/restock/${params.requestId ?? ""}`),
       },
-      // A selling team moving its own stock between warehouses — one path, two screens (WarehouseTransferRoute).
-      // `new` is static, so it ranks above :transferId whatever the order here. Create only: lines are never edited.
       // stock_thoni — see StockRestockRoute. `new` is static, so it ranks above `:txId`.
       { path: "stock/restock", element: <StockRestockRoute /> },
       { path: "stock/restock/new", element: write(<StockRestockCreatePage />) },
@@ -511,21 +649,34 @@ export const router = createBrowserRouter([
       { path: "stock/restock/:txId/placement", element: write(<StockRestockPlacementPage />) },
       { path: "stock/racks", element: <StockRacksPage /> },
       { path: "stock/products", element: <StockProductsPage /> },
+      // A selling team's transfers and a warehouse's two tabs — one path, two screens (WarehouseTransferRoute). `new` is
+      // static, so it ranks above :transferId whatever the order here. Create only: lines are never edited.
       { path: "inventories/transfer", element: <WarehouseTransferRoute /> },
       { path: "inventories/transfer/new", element: write(<WarehouseTransferFormPage />) },
       { path: "inventories/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },
       // Warehouse B counts the box in — a page, not a dialog.
       { path: "inventories/transfer/:transferId/accept", element: write(<WarehouseTransferAcceptPage />) },
+      // Custom shipments — one path, two screens (CustomShipmentRoute). `new` is static, so it ranks above :shipmentId.
+      { path: "inventories/custom-shipments", element: <CustomShipmentRoute /> },
+      { path: "inventories/custom-shipments/new", element: write(<CustomShipmentFormPage />) },
+      { path: "inventories/custom-shipments/:shipmentId", element: <CustomShipmentDetailRoute /> },
+      // #101 — an inbound reshipping parcel, one page for both sides (its acts by the reader's side).
+      { path: "inventories/custom-shipments/in/:parcelId", element: <CustomShipmentInboundPage /> },
       // The old Stock address FORWARDS — a warehouse to its Products, anyone else to /inventory (StockForward). Not a
       // loader redirect: where it goes depends on the current team, which only TeamProvider knows.
       { path: "inventories/stock", element: <StockForward /> },
       // What a WAREHOUSE sees when it opens a product it handles (#158) — the stock, not the
       // catalogue entry it does not own.
       { path: "inventories/products/:productId", element: <WarehouseProductPage /> },
+      // RETUR — every return of the warehouse is handled here, not on the order list
+      // (returns-are-handled-by-retur-not-the-order-list): the list, Terima Retur, and the accept page.
       { path: "inventories/returns", element: <ReturnsPage /> },
-      // One return's receive & inspect record (#163) — reached by clicking a row; a PAGE, not a
-      // dialog (CLAUDE.md).
-      { path: "inventories/returns/:returnId", element: <ReturnDetailPage /> },
+      // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
+      // sound units — a write, so a read-only role is turned away at the door.
+      { path: "inventories/returns/:orderId/accept", element: write(<OrderReturnAcceptPage />) },
+      // A RETURN'S OWN ADDRESS (a-return-has-its-own-address) — the warehouse's order page as the return's, Retur leading;
+      // what a Retur row opens. Not a return → its order page.
+      { path: "inventories/returns/:orderId", element: <WarehouseOrderDetailPage as="return" /> },
       // Where the retired one-rack count lived: an old link or bookmark lands on the counts — a loader redirect, as above.
       { path: "inventories/opname", loader: () => redirect("/inventories/opname/sessions") },
       // Under /inventories/opname/sessions — where the menu's Opname points — so it stays lit on every count screen
@@ -534,8 +685,6 @@ export const router = createBrowserRouter([
       { path: "inventories/opname/sessions/:sessionId", element: <OpnameSessionDetailPage /> },
       { path: "inventories/opname/sessions/:sessionId/count", element: write(<OpnameCountPage />) },
       { path: "inventories/opname/sessions/:sessionId/finalize", element: write(<OpnameFinalizePage />) },
-      // A prototype until design_accept: the server answers Unimplemented. Its menu entry — Inventories, beside the
-      // stock counts — comes with the backend step.
       { path: "inventories/found-stock", element: <FoundRequestsPage /> },
       { path: "inventories/suppliers", element: <SuppliersPage /> },
       { path: "inventories/suppliers/:supplierId", element: <SupplierDetailPage /> },
@@ -546,6 +695,29 @@ export const router = createBrowserRouter([
       // Suppliers ranked by what was restocked from them (the-figures-are-a-statistics-tab-and-a-supplier-report).
       // "report" is static too, so it outranks :supplierId the same way.
       { path: "inventories/suppliers/report", element: <SupplierReportPage /> },
+      // ── WHERE THE SCREENS LIVED FROM 12-05 TO 12-11 (the-routes-are-back-under-inventories) ──
+      // Every address of those days lands on the same screen at its path now, its tail and search kept (movedTo). A more
+      // specific old address outranks its prefix's splat.
+      { path: "inbound/restock/*", loader: movedTo("/inbound/restock", "/inventories/restock") },
+      // A selling team's transfers or a warehouse's Masuk tab — by the team (MovedInboundTransfers).
+      { path: "inbound/transfer", element: <MovedInboundTransfers /> },
+      { path: "inbound/transfer/*", loader: movedTo("/inbound/transfer", "/inventories/transfer") },
+      { path: "inbound/returns/*", loader: movedTo("/inbound/returns", "/inventories/returns") },
+      { path: "outbound/transfer/*", loader: movedTo("/outbound/transfer", "/inventories/transfer") },
+      { path: "outbound/custom-shipments/*", loader: movedTo("/outbound/custom-shipments", "/inventories/custom-shipments") },
+      { path: "outbound/orders/*", loader: movedTo("/outbound/orders", "/orders") },
+      { path: "outbound/order-drafts/*", loader: movedTo("/outbound/order-drafts", "/order-drafts") },
+      { path: "outbound/warehouse-orders/*", loader: movedTo("/outbound/warehouse-orders", "/warehouse-orders") },
+      { path: "adjustment/opname/*", loader: movedTo("/adjustment/opname", "/inventories/opname") },
+      { path: "adjustment/found-stock", loader: movedTo("/adjustment/found-stock", "/inventories/found-stock") },
+      { path: "suppliers/*", loader: movedTo("/suppliers", "/inventories/suppliers") },
+      // A warehouse's Produk was /inventories/products then — it is /products again, as every team's. Only the list moved:
+      // a product's own page, /inventories/products/:productId, stayed where it is.
+      { path: "inventories/products", loader: movedTo("/inventories/products", "/products") },
+      {
+        path: "inventories/products/reprint-labels",
+        loader: movedTo("/inventories/products/reprint-labels", "/products/reprint-labels"),
+      },
       // The analytic composer — its first served metrics are the order metrics (the-analytic-screen-is-accepted).
       { path: "analytic", element: <AnalyticPage /> },
       // Racks are the warehouse's own shelves (#129), and this IS the placement list
@@ -562,6 +734,10 @@ export const router = createBrowserRouter([
       { path: "users/:userId", element: <UserDetailPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "profile", element: <ProfilePage /> },
+      { path: "notifications", element: <NotificationsPage /> },
+      { path: "notifications/open", element: <NotificationOpenPage /> },
+      { path: "apps", element: <AppsPage /> },
+      { path: "apps/:appId", element: <AppPage /> },
     ],
   },
 ]);

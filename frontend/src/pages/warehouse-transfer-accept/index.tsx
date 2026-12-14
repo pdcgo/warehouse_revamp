@@ -8,10 +8,11 @@ import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useAcceptWarehouseTransfer, useWarehouseTransfer } from "../../features/warehouseTransfer/queries";
-import { directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_PATH, directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { CountLineCard } from "./components/CountLineCard";
 import { type LineCount, emptyCount, goodOf, isCounted, problemOf, toCount } from "./count";
 
@@ -43,7 +44,22 @@ export function WarehouseTransferAcceptPage() {
     if (transfer && lines.length === 0) setLines(transfer.items.map(emptyCount));
   }, [transfer, lines.length]);
 
-  const toDetail = () => navigate(`/inventories/transfer/${id}`);
+  const toDetail = () => navigate(`${TRANSFER_PATH}/${id}`);
+
+  // What this page counts: a transfer coming HERE, shipped or arrived — anything else is refused below, with no transfer
+  // drawn.
+  const acceptable =
+    transfer !== null &&
+    teamId !== undefined &&
+    directionFor(transfer, teamId) === "incoming" &&
+    (transfer.status === S.SHIPPED || transfer.status === S.ARRIVED);
+  // THE TAB NAMES THE TRANSFER (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then the
+  // transfer's number as that heading reads it, once loaded and acceptable here; the heading alone while it loads, and
+  // when it is refused.
+  usePageTitle({
+    heading: t("warehouseTransfer.accept.heading"),
+    record: transfer && acceptable ? `#${transfer.id.toString()}` : undefined,
+  });
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;
@@ -52,11 +68,6 @@ export function WarehouseTransferAcceptPage() {
   if (query.isPending && id !== 0n) {
     return <Spinner colorPalette="brand" />;
   }
-
-  const acceptable =
-    transfer !== null &&
-    directionFor(transfer, teamId) === "incoming" &&
-    (transfer.status === S.SHIPPED || transfer.status === S.ARRIVED);
 
   if (!transfer || !acceptable) {
     return (
@@ -78,10 +89,8 @@ export function WarehouseTransferAcceptPage() {
   const arrived = lines.reduce((sum, line) => sum + toCount(line.arrived), 0n);
   const good = lines.reduce((sum, line) => sum + (isCounted(line) ? goodOf(line) : 0n), 0n);
   const uncounted = lines.filter((line) => !isCounted(line)).length;
-  const blocked =
-    lines.length === 0 ||
-    lines.some((line) => problemOf(itemOf(line), line) !== null) ||
-    (chargeValue > 0 && chargeNote.trim() === "");
+  // What the courier's charge was for is optional (the-couriers-charge-note-is-optional): it never blocks the accept.
+  const blocked = lines.length === 0 || lines.some((line) => problemOf(itemOf(line), line) !== null);
 
   async function confirm() {
     try {
@@ -129,7 +138,8 @@ export function WarehouseTransferAcceptPage() {
         />
       ))}
 
-      {/* THE COURIER'S CHARGE AT THE DOOR — B pays it, the team owes it back. A note says what it was for. */}
+      {/* THE COURIER'S CHARGE AT THE DOOR — B pays it, the team owes it back. A note may say what it was for — optional
+          (the-couriers-charge-note-is-optional). */}
       <Card.Root data-testid="accept-charge">
         <Card.Header>
           <Card.Title>{t("warehouseTransfer.accept.charge")}</Card.Title>
@@ -141,11 +151,8 @@ export function WarehouseTransferAcceptPage() {
               <Field.Label>{t("warehouseTransfer.accept.chargeAmount")}</Field.Label>
               <CurrencyInput value={charge} onChange={setCharge} data-testid="accept-charge-amount" />
             </Field.Root>
-            <Field.Root required={chargeValue > 0} invalid={chargeValue > 0 && chargeNote.trim() === ""}>
-              <Field.Label>
-                {t("warehouseTransfer.accept.chargeNote")}
-                <Field.RequiredIndicator />
-              </Field.Label>
+            <Field.Root>
+              <Field.Label>{t("warehouseTransfer.accept.chargeNote")}</Field.Label>
               <Input
                 value={chargeNote}
                 maxLength={200}

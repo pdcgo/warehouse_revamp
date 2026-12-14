@@ -72,6 +72,10 @@ func (s *Service) postWithdrawal(ctx context.Context, event *eventsv1.Event, pos
 			// stamped that person's row an override (an-override-is-stamped-in-every-service).
 			actorID:    posted.GetActorId(),
 			isOverride: posted.GetActorIsOverride(),
+			// HOW IT CAME (a-statement-row-says-how-it-came-where-from-and-who): typed on Entri Toko (manual), an uploaded
+			// statement file (importer), the Chrome extension's sync (extension) — the statement says so, and names where
+			// an automatic one came from.
+			settlementSource: settlementSourceText(posted.GetSourceType()),
 		})
 
 		return err

@@ -16,7 +16,7 @@ import { worked, awaiting } from "./fixtures";
 // ⚠ EVERY STORY GETS A `totalBeli` BY DEFAULT (owner) — 80.000, what the order cost us all in — so the
 // settlement tab shows both margins as the real order detail does. `WithoutTotalBeli` leaves it out.
 const meta = {
-  title: "Pages/Order Settlement/On Order Detail",
+  title: "Pages/Selling/Settlement/On Order Detail",
   component: OrderDetailPreview,
   args: { totalBeli: 80_000 },
 } satisfies Meta<typeof OrderDetailPreview>;

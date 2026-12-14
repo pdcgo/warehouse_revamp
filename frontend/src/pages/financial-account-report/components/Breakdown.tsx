@@ -14,9 +14,6 @@ import type { Mover } from "./MoversDialog";
 import { SignedAmount } from "./ReportSummary";
 import { EmptyHint } from "../../../components/feedback/EmptyHint";
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // Every money column one fixed width, gathered at the right — a row's figures read as one
 // (the-rincian-view-is-a-grid-with-tight-figures).
 const FIGURE_W = "9.5rem";
@@ -296,7 +293,6 @@ function WhereTheMoneyIs({ byAccount, byProvider }: { byAccount: Mover[]; byProv
             <Table.Row
               key={a.id}
               cursor={a.to ? "pointer" : undefined}
-              css={a.to ? LIGHTS_UP : undefined}
               onClick={opens(a)}
               data-testid={`breakdown-row-${a.id}`}
             >
@@ -309,7 +305,6 @@ function WhereTheMoneyIs({ byAccount, byProvider }: { byAccount: Mover[]; byProv
           <Table.Row
             key={a.id}
             cursor={a.to ? "pointer" : undefined}
-            css={a.to ? LIGHTS_UP : undefined}
             onClick={opens(a)}
             data-testid={`breakdown-row-${a.id}`}
           >
@@ -317,6 +312,10 @@ function WhereTheMoneyIs({ byAccount, byProvider }: { byAccount: Mover[]; byProv
             {figures(a)}
           </Table.Row>
         ))}
+      </Table.Body>
+      {/* THE TOTAL IS THE FOOTER — a total row keeps its own look, so it is never banded
+          (a-statistic-table-is-banded-and-its-headings-bold). */}
+      <Table.Footer>
         <Table.Row data-testid="breakdown-total-where">
           <Table.Cell>
             <Text fontSize="sm" fontWeight="bold">
@@ -325,7 +324,7 @@ function WhereTheMoneyIs({ byAccount, byProvider }: { byAccount: Mover[]; byProv
           </Table.Cell>
           {figures(total, true)}
         </Table.Row>
-      </Table.Body>
+      </Table.Footer>
     </Table.Root>
   );
 }

@@ -70,9 +70,13 @@ type RegionServiceClient interface {
 	RegionResolve(context.Context, *connect.Request[v1.RegionResolveRequest]) (*connect.Response[v1.RegionResolveResponse], error)
 	// FOUR NAMES IN, THE ONE PLACE THEY NAME OUT — or none (the-cs-edits-the-whole-address-before-create, *Pre-filled when
 	// certain*). A draft's address arrives as plain names (an-address-is-plain-names), and the order form's picker works by
-	// code; when the four names match EXACTLY ONE desa, its ancestry is the pre-fill. Exact on all four levels after
+	// code; when the four names match EXACTLY ONE desa, its ancestry is the pre-fill. Exact on every level asked after
 	// normalising case, spacing and the kabupaten level's Kabupaten / Kab. / Kota prefix — never a fuzzy guess: a wrong
 	// pre-fill would look like a person's pick. Several matches or none answer no match, and the person picks.
+	// A BLANK DESA asks three levels (*A draft with no desa pre-fills its three certain levels* — a Shopee address has
+	// none): the ONE kecamatan provinsi + kabupaten + kecamatan name, its ancestry stopping there (no desa, no kode pos) —
+	// unless the request's kode pos names exactly one desa of THAT kecamatan, which is then the answer, as four names
+	// would give it (*The kode pos picks the desa when it names exactly one in the matched kecamatan*).
 	RegionMatch(context.Context, *connect.Request[v1.RegionMatchRequest]) (*connect.Response[v1.RegionMatchResponse], error)
 }
 
@@ -174,9 +178,13 @@ type RegionServiceHandler interface {
 	RegionResolve(context.Context, *connect.Request[v1.RegionResolveRequest]) (*connect.Response[v1.RegionResolveResponse], error)
 	// FOUR NAMES IN, THE ONE PLACE THEY NAME OUT — or none (the-cs-edits-the-whole-address-before-create, *Pre-filled when
 	// certain*). A draft's address arrives as plain names (an-address-is-plain-names), and the order form's picker works by
-	// code; when the four names match EXACTLY ONE desa, its ancestry is the pre-fill. Exact on all four levels after
+	// code; when the four names match EXACTLY ONE desa, its ancestry is the pre-fill. Exact on every level asked after
 	// normalising case, spacing and the kabupaten level's Kabupaten / Kab. / Kota prefix — never a fuzzy guess: a wrong
 	// pre-fill would look like a person's pick. Several matches or none answer no match, and the person picks.
+	// A BLANK DESA asks three levels (*A draft with no desa pre-fills its three certain levels* — a Shopee address has
+	// none): the ONE kecamatan provinsi + kabupaten + kecamatan name, its ancestry stopping there (no desa, no kode pos) —
+	// unless the request's kode pos names exactly one desa of THAT kecamatan, which is then the answer, as four names
+	// would give it (*The kode pos picks the desa when it names exactly one in the matched kecamatan*).
 	RegionMatch(context.Context, *connect.Request[v1.RegionMatchRequest]) (*connect.Response[v1.RegionMatchResponse], error)
 }
 

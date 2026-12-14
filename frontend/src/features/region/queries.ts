@@ -79,6 +79,35 @@ export function useDesaOfKecamatans(args: { codes: string[]; limit: number }) {
   });
 }
 
+// ONE RUNG OF THE ADDRESS CASCADE — a region's children by parent_code (empty = the 38 provinsi), one page: a level is
+// dozens of rows, never the whole tree (AddressPicker's LevelSelect, #122). Global reference data on `referenceQuery`
+// like the searches above: the same provinsi list is asked by every address field on every screen, and it is the same
+// for everyone — so a second field, a dialog opened again or the next order draws it from the cache.
+export function useRegionChildren(args: { parentCode: string; limit: number; enabled: boolean }) {
+  const { parentCode, limit, enabled } = args;
+
+  return useQuery({
+    queryKey: key.regions({ childrenOf: parentCode, limit }),
+    ...referenceQuery,
+    enabled,
+    queryFn: async () => (await regionClient.regionList({ parentCode, page: { page: 1, limit } })).regions,
+  });
+}
+
+// A SAVED ADDRESS'S NAMES, from its deepest code (RegionResolve) — the ancestry a consumer that stored codes only needs
+// to label the cascade (AddressPicker's hydration, #122). Reference data like the rest: a code names the same place for
+// everyone.
+export function useRegionResolve(args: { code: string; enabled: boolean }) {
+  const { code, enabled } = args;
+
+  return useQuery({
+    queryKey: key.regions({ resolve: code }),
+    ...referenceQuery,
+    enabled: enabled && code !== "",
+    queryFn: async () => (await regionClient.regionResolve({ code })).ancestry ?? null,
+  });
+}
+
 export function useRegionByKodePos(args: { kodePos: string; limit: number; minChars: number }) {
   const { kodePos, limit, minChars } = args;
 
@@ -90,6 +119,41 @@ export function useRegionByKodePos(args: { kodePos: string; limit: number; minCh
       const res = await regionClient.regionSearchByKodePos({ kodePos, limit });
 
       return res.results;
+    },
+  });
+}
+
+// FOUR NAMES IN, THE ONE PLACE THEY NAME OUT — region_service's RegionMatch (the-cs-edits-the-whole-address-before-create,
+// *Pre-filled when certain*), the rule OrderDraftDetail's `region_match` answers the order form with. San Warehouse
+// Extension's buyer dialog (the-panel-fills-in-the-buyer-by-hand) asks it for the address the panel READ off the
+// marketplace, so its picker opens where the finalize page would. Only with three levels named (a kabupaten alone is too
+// wide an area — the proto refuses fewer); the one place, or null when none or several match. Reference data: the same
+// names name the same place for everyone.
+export function useRegionMatch(args: {
+  provinsi: string;
+  kabupaten: string;
+  kecamatan: string;
+  desa: string;
+  kodePos: string;
+  enabled: boolean;
+}) {
+  const { provinsi, kabupaten, kecamatan, desa, kodePos, enabled } = args;
+  const named = provinsi.trim() !== "" && kabupaten.trim() !== "" && kecamatan.trim() !== "";
+
+  return useQuery({
+    queryKey: key.regions({ match: [provinsi, kabupaten, kecamatan, desa, kodePos].join("|") }),
+    ...referenceQuery,
+    enabled: enabled && named,
+    queryFn: async () => {
+      const res = await regionClient.regionMatch({
+        provinsiName: provinsi,
+        kabupatenName: kabupaten,
+        kecamatanName: kecamatan,
+        desaName: desa,
+        kodePos,
+      });
+
+      return res.match ?? null;
     },
   });
 }

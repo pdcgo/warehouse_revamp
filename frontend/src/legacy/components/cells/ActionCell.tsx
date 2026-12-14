@@ -3,6 +3,7 @@ import { HStack, Icon, IconButton, Menu, Portal } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 import { Tooltip } from "../feedback/Tooltip";
 import { palette, type Tone } from "../tone";
+import { useClosingMenuLetsGoOfTheFocus } from "../../../components/chrome/RowMenu";
 
 export interface ActionCellItem {
   title: string;
@@ -40,6 +41,9 @@ export interface ActionCellProps {
 export function ActionCell({ items }: ActionCellProps) {
   const shown = items.filter((i) => !i.hidden);
 
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   if (shown.length === 0) return null;
 
   if (shown.length <= INLINE_LIMIT) {
@@ -71,7 +75,7 @@ export function ActionCell({ items }: ActionCellProps) {
 
   return (
     <HStack justify="flex-end" data-testid="action-cell" data-mode="menu">
-      <Menu.Root>
+      <Menu.Root onOpenChange={letGo.onOpenChange}>
         <Menu.Trigger asChild>
           <IconButton
             size="xs"
@@ -86,7 +90,7 @@ export function ActionCell({ items }: ActionCellProps) {
 
         <Portal>
           <Menu.Positioner>
-            <Menu.Content>
+            <Menu.Content ref={letGo.contentRef}>
               {shown.map((item) => (
                 <Menu.Item
                   key={item.title}

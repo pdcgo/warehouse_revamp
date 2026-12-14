@@ -33,6 +33,13 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [superseded-stock-opens-a-warehouses-inventories](#superseded-stock-opens-a-warehouses-inventories) | ⛔ WITHDRAWN the same night — **Stock** was to be the first item of a warehouse's Inventories group, before Restock, for its Owner, Admin and Staff |
 | [a-warehouses-products-is-what-it-holds](#a-warehouses-products-is-what-it-holds) | a warehouse's **Products** menu IS the list of what it holds — the Stock screen's list, a row opening the warehouse product page; no separate Stock item, the old address forwards there |
 | [warehouse-product-list-is-deleted](#warehouse-product-list-is-deleted) | the unused WarehouseProductList RPC is deleted | owner, as recommended | — |
+| [the-correct-price-prototype-is-accepted](#the-correct-price-prototype-is-accepted) | Koreksi Harga sits on the product page's Batch rows; the warehouse sees it in the batch history | owner, as recommended | — |
+| [a-corrected-price-is-above-zero](#a-corrected-price-is-above-zero) | a batch's price may be corrected only to more than Rp 0 | owner | — |
+| [the-warehouse-link-names-its-owner-team](#the-warehouse-link-names-its-owner-team) | `warehouse_products` gets `owner_team_id` — the product's owner, written by every upsert |
+| [the-warehouse-types-the-expiry-at-the-accept](#the-warehouse-types-the-expiry-at-the-accept) | a batch's expiry is typed by the receiving warehouse at the restock accept — optional, one date per product line, the soonest printed date |
+| [the-expiry-report-is-the-batch-list](#the-expiry-report-is-the-batch-list) | the expiry report is the warehouse Batch list's Kedaluwarsa ≤ 30 hari, its rows naming the product's racks; the owning team reads expiry on its product page — no new screen |
+| [a-restocks-broken-units-are-just-broken-for-now](#a-restocks-broken-units-are-just-broken-for-now) | a restock's broken units are recorded as broken only — no rack, no placement, no tracking (for now); the screens' rack choice is withdrawn |
+| ~~[superseded-a-price-may-be-corrected-to-zero](#superseded-a-price-may-be-corrected-to-zero)~~ ⛔ withdrawn | a batch's price may be corrected down to Rp 0, never below | owner, as recommended | — |
 
 ---
 
@@ -315,6 +322,8 @@ flowchart LR
 🔄 *(2026-10-16)* **Its open point is settled** — a revaluation is for a typo or a markdown; a late cost is an expense, never
 a revaluation: [a-late-cost-is-an-expense-not-a-revaluation](#a-late-cost-is-an-expense-not-a-revaluation).
 
+✅ Built 2026-11-12 — `InventoryService.BatchRevalue` (`inventory_v1/batch_revalue.go` → `inventory_mutations.PostRevaluation` → `inventory_ledgers.Revalue`): the scoped team's selling Owner or Admin, plus Root and the Administrator stamped `is_override`; another team's batch is NotFound; the reason is required (trimmed, ≤ 200) and written to the transaction, `batch_logs` and `batch_price_logs`; the warehouse reads it as **Harga dikoreksi** (`MOVEMENT_KIND_REVALUATION`) in the batch's Riwayat.
+
 ---
 
 ## batches-lock-before-shelves-by-id
@@ -438,6 +447,10 @@ flowchart LR
 | the batch ledger | the unit leaves its batch — [broken-takes-its-batch-before-lost](./opname_decision.md#broken-takes-its-batch-before-lost) |
 | the money | a `broken` problem row, `claimable_stock_count` 0 — the warehouse pays the team |
 | found again | never — only a lost unit is claimed back ([a-surplus-claims-a-lost-unit-first](./opname_decision.md#a-surplus-claims-a-lost-unit-first)) |
+
+🔄 *(2026-11-18)* Confirmed for a restock's accept too: [a-restocks-broken-units-are-just-broken-for-now](#a-restocks-broken-units-are-just-broken-for-now) — no rack, no placement; the screens' rack choice ([a-broken-product-may-go-on-a-rack](../../technical/frontend/restock_decision.md#a-broken-product-may-go-on-a-rack)) is withdrawn.
+
+🔄 *(2026-11-18)* **A restock's broken units may go back to the supplier.** The owner's later word, his draft [custom_shipments/context.md](../custom_shipments/context.md) (*"Reshipping Restock back to supplier if a problem happen"*), recorded as [a-custom-shipment-is-a-parcel-that-is-not-an-order](../custom_shipments/context_decision.md#a-custom-shipment-is-a-parcel-that-is-not-an-order): a problem restock's broken units can be sent back to its supplier as a custom shipment (a reship). Units not sent back stay as this rule and [a-restocks-broken-units-are-just-broken-for-now](#a-restocks-broken-units-are-just-broken-for-now) say — broken, on no rack.
 
 ## the-two-inventory-designs-live-on-separate-branches
 
@@ -742,6 +755,10 @@ flowchart LR
 
 **What it does NOT settle:** where the report lives and its window — no report is designed yet.
 
+✅ Built 2026-11-15 — *with units left*: the warehouse Batch list's *Kedaluwarsa ≤ 30 hari* filter and the strip's expiring count now count only batches with units left (`stock_count > 0`, read through the partial index `batches_expiry_idx`); the list still shows emptied batches otherwise (`inventory_v1/batch_list.go`).
+
+✅ Built 2026-11-15 — *the report*: where it lives is [the-expiry-report-is-the-batch-list](#the-expiry-report-is-the-batch-list) (the Batch list's *Kedaluwarsa ≤ 30 hari*, its rows naming the product's racks; the owning team's product page reads each batch's expiry), and its dates are typed at the restock accept ([the-warehouse-types-the-expiry-at-the-accept](#the-warehouse-types-the-expiry-at-the-accept)) — so the report is no longer always empty.
+
 ## order-returns-calls-are-return-mds-brief
 
 > Owner, in chat (2026-10-16): *"yes"* — answering [context_clarify Q16](./context_clarify.md#question), *is
@@ -897,3 +914,127 @@ owner and 12 on hand, a row opens its page, and the old address forwards.
 **The verdict.** `InventoryService.WarehouseProductList` (the warehouse's *asked-to-hold* arrangement list, #142), its request, response and `WarehouseProductListDataType`, its handler (`inventory_v1/warehouse_product.go`'s list) and its test are **deleted**; the RPC's name and its messages' field numbers are **reserved** in the proto, so they are never reused. The arrangement rows themselves, and every reader that still uses them, are unchanged. ⚠ Not done yet.
 
 ✅ **Built 2026-11-11.** The rpc is gone from `InventoryService`; `WarehouseProductListRequest` and `WarehouseProductListResponse` stay in `inventory.proto` only as empty tombstones — protobuf cannot reserve a method or message name, so the names stay taken and every field number and name they had is `reserved` (1–3); `WarehouseProductListDataType` and `WarehouseProductListResponseItem` are deleted. The handler and its slice builder are gone (`inventory_v1/warehouse_product.go` keeps only the link writers); its test file now pins the `warehouse_products` arrangement a restock writes (`TestWarehouseProductLink_*`), which `ProductHistory` still reads. No perf audit existed for it. Docs: [rpc.md](../../services/inventory_service/rpc.md).
+
+---
+
+## the-correct-price-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to the Storybook prototype of [the-owning-team-revalues-with-a-reason](#the-owning-team-revalues-with-a-reason) and [revaluation-and-opname-are-transaction-types](./transaction_decision.md#revaluation-and-opname-are-transaction-types) (`features/inventory/CorrectPrice.stories.tsx`, eight screenshots, desktop and phone), built from [batch.md](./batch.md)'s *Change Price Flow Example*.
+
+**The verdict.** Accepted as shown.
+
+| | |
+| --- | --- |
+| where | the owning team's **product page, Batch section**: a **Koreksi Harga** button on each batch row (a column on desktop, the foot of each block on phones) — the batch detail page is the warehouse's, so the owning team never reaches it |
+| who | the owning team's Owner and Admin, and Root / the System Administrator (stamped *oleh tim Root*); never the warehouse, CS or a monitor |
+| the warehouse | no button; sees **Harga dikoreksi** in the batch's Riwayat and *dikoreksi dari Rp …* under its unit price |
+| the form | current price, new price, a **required reason** (≤ 200), the hint that a late cost is an expense ([a-late-cost-is-an-expense-not-a-revaluation](#a-late-cost-is-an-expense-not-a-revaluation)), a **Yang berubah** panel — units unchanged, value before → after, the difference = units left × price change |
+| saving | a confirm step first (a correction is never rolled back); a bottom sheet on phones |
+| refused | the same price; an empty reason; a batch with **no units left** |
+| the history | *Harga dikoreksi · old → new*, the reason, who, the badge when Root did it |
+| not changed | anything already gone from the batch — sold, lost, moved, transferred — keeps the price it left at |
+
+The floor (whether **Rp 0** is allowed) is asked separately. ⚠ Not built.
+
+✅ Built 2026-11-12 — live on the product page's Batch section (a column on desktop, the block's foot on phones) and, for Root and the Administrator only, the warehouse's batch page; the form, the confirm and the phone sheet as accepted; refused with the reason in the form: the same price, an empty reason, no units left, and a form whose price changed since it opened (`expected_price_unit`, judged under the batch's lock); the history row in Stock history and Riwayat; *dikoreksi dari Rp …* under the batch page's unit price; Tiba / Rusak / Hilang / Terpakai read at the price they left at (`BatchDetail`). e2e: `the_owner_corrects_a_batch_price.spec.ts`.
+
+---
+
+## superseded-a-price-may-be-corrected-to-zero
+
+> ⛔ **WITHDRAWN** *(2026-11-12, moments later, before it was built)*: the owner — *"sorry i change my mind, B"* — chose above Rp 0 only: [a-corrected-price-is-above-zero](#a-corrected-price-is-above-zero).
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to: can a batch's price be corrected to **Rp 0**? A restock line may already be Rp 0 (a free sample), so a free item typed with a price may need fixing.
+
+**The verdict.** The new unit price of a [Koreksi Harga](#the-correct-price-prototype-is-accepted) may be **Rp 0 or more**; a price below zero is refused. A unit later lost from a Rp 0 batch is owed at Rp 0 — the owning team's own choice when it corrected the price. ⚠ Not built.
+
+---
+
+## a-corrected-price-is-above-zero
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, then *"sorry i change my mind, B"* — to: can a batch's price be corrected to **Rp 0**? (A: allow Rp 0, refuse below; B: above Rp 0 only, as the prototype does.) Withdraws [superseded-a-price-may-be-corrected-to-zero](#superseded-a-price-may-be-corrected-to-zero).
+
+**The verdict.** The new unit price of a [Koreksi Harga](#the-correct-price-prototype-is-accepted) must be **more than Rp 0**; Rp 0 and below are refused, as the accepted prototype already does. A free item typed with a price is not zeroed by a correction. ⚠ Not built.
+
+✅ Built 2026-11-12 — the form refuses Rp 0 and below; the server too (`BatchRevalueRequest.new_price_unit` `gt: 0`, and `BatchRevalue` before any lock: InvalidArgument).
+
+---
+
+## the-warehouse-link-names-its-owner-team
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to the open contradiction *the-link-names-its-team-two-ways*
+> (since 2026-10-16): [context.md](./context.md) §Table that must we have for linking products names the team `team_id`;
+> the [technical stock design](../../technical/stock/design.md) names it `owner_team_id` — *"this owner team of the product,
+> (its selling team)"*. The table (inventory `00011`) has no team column; nothing reads one today. A: `owner_team_id`,
+> added now and written by all four upserts; B: no column until a screen needs one; C: `team_id`.
+
+**The verdict.** `warehouse_products` gains **`owner_team_id`** — the team that owns the product (its selling team) —
+and every write of the link names it.
+
+| | |
+| --- | --- |
+| the name | `owner_team_id`, as the stock design and the transaction line ([an-order-transaction-is-the-ordering-teams](./transaction_decision.md#an-order-transaction-is-the-ordering-teams)) — a bare `team_id` beside a product reads as the ordering team; context.md's `team_id` means the same column |
+| the key | `UNIQUE (warehouse_id, product_id)` stays — a product has one owner, so the column never splits a row |
+| the writers | restock create and update, transfer create (the receiver's link), an order return — each already holds the owner |
+| existing rows | filled from inventory's own tables in the migration ([revamp-has-no-real-orders-yet](../order/context_decision.md#revamp-has-no-real-orders-yet)), then `NOT NULL` |
+| readers | none yet — no screen changes |
+
+✅ Built 2026-11-15 — inventory `00047` adds `owner_team_id` filled from inventory's own rows naming the product (batches, restock and transfer lines, stock lines — they must name one team: the migration refuses a link with two or none; dev: 13 of 13 filled), then `NOT NULL`; restock create and update write the restock's team, transfer create the transfer's, an order return the selling team its batches are minted for; a link already stored under another team is kept and reported, never overwritten.
+
+---
+
+## the-warehouse-types-the-expiry-at-the-accept
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to: [expiry-is-a-report](#expiry-is-a-report) decides what
+> the report shows (batches with units left whose `expired_at` falls within a window, with their racks) but not who types
+> the date, and nothing does today — the restock accept mints its batches without one, so the report is always empty.
+> A: the receiving warehouse at the restock accept, optional, one date per product line; B: the selling team on the
+> restock line; C: the owning team afterwards, on its product page's batch rows.
+
+**The verdict.** The **receiving warehouse** types a batch's expiry **at the restock accept** — the person counting the
+box reads it off the box.
+
+| | |
+| --- | --- |
+| optional | a line with no date accepts as today; the batch's `expired_at` stays empty |
+| one date per line | the product line's date goes on the batch the accept mints for it; a box mixing several printed dates takes the **soonest** |
+| a day | the date alone, Jakarta's ([an-expiry-says-how-long-is-left](../../technical/frontend/batches_decision.md#an-expiry-says-how-long-is-left)) |
+| carried forward | a transfer, a return and a received-count correction already copy the source batch's expiry — unchanged |
+| not here | the selling team does not type it on the restock line; the owning team does not correct it afterwards (not decided — a later ask if needed) |
+| design | a new input on the accepted restock accept screen — a Storybook prototype and the owner's accept before it is wired |
+
+✅ Built 2026-11-15 — the accept line's optional `expires_on` (a Jakarta day, proto `RestockRequestReceivedLine`) goes on the batch the line mints as that day's Jakarta midnight (`PostRestock` → `Mint.ExpiredAt`); none → empty as before; a line with no good unit mints no batch, so its date is stored nowhere (the screen does not send it); a past day is accepted, a day not on the calendar refused. The accept screen's *Tanggal kedaluwarsa (opsional)* in each line's *Yang tiba* sends it, the confirm lists each line's date or —. Transfers and returns carry it on unchanged. Tests `restock_request_accept_expiry_test.go`, stories `RestockAccept/Expiry`, e2e `the_expiry_is_read_off_the_box.spec.ts`.
+
+---
+
+## the-expiry-report-is-the-batch-list
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to: [expiry-is-a-report](#expiry-is-a-report) left open
+> *where the report lives* (its window is the accepted amber window, 30 days —
+> [an-expiry-says-how-long-is-left](../../technical/frontend/batches_decision.md#an-expiry-says-how-long-is-left)).
+> A: no new screen — the Batch list's *Kedaluwarsa ≤ 30 hari* is the report, its rows gain the racks, and the owning
+> team reads expiry on its product page's Batch section; B: a new Analytic metric *Expiring stock*; C: both.
+
+**The verdict.** **No new screen.** The report is where the batches already are:
+
+| who | where | what |
+| --- | --- | --- |
+| the warehouse crew | the warehouse **Batch list**, filtered *Kedaluwarsa ≤ 30 hari* (and its strip's count) | batches with units left expiring within 30 days — each row naming **the racks its product sits on** in that warehouse, as `expiry-is-a-report` asks |
+| the owning team | its **product page's Batch section** | each batch's expiry, read as the batch screens read it (*20 hari lagi*, amber within 30 days, red once past) — the team that marks them down |
+
+| | |
+| --- | --- |
+| the racks | where the product sits now (`product_placements` in that warehouse) — a rack counts per product, never per batch, so a row names the product's racks, not the batch's |
+| the window | 30 days, the amber window; the Batch list's expiry date range stays for any other window |
+| no metric | no Analytic *Expiring stock* — a later ask if someone wants it |
+| design | the rack line on the batch rows and the expiry on the product page are visible changes — a Storybook prototype and the owner's accept first |
+
+✅ Built 2026-11-15 — the warehouse Batch list's rows carry the racks their product sits on in that warehouse (`StockBatch.rack_codes`, `product_placements` with units on them, one statement per page): the *Rak* column (two codes then *+n*, all on hover) and a phone line *Rak …*, on every row; an emptied batch reads —. The owning team's product page Batch section shows *Kedaluwarsa* after *Tiba* (`OwnerBatchList`'s `expires_on_unix`), on a phone on the arrival line. No metric. Tests `batch_list_racks_test.go`, perf `TestPerf_BatchList_Racks` ([rpc.md](../../services/inventory_service/rpc.md#batchlist--each-row-names-its-products-racks-2026-11-15)), e2e `the_expiry_is_read_off_the_box.spec.ts`.
+
+---
+
+## a-restocks-broken-units-are-just-broken-for-now
+
+> Owner (Heri), in chat (2026-11-18): *"for now, broken is enough to be broken, no need placement where the broken good tracked and moved to rack"* — after the agent had started building the screens' *Ditaruh di rak* choice ([a-broken-product-may-go-on-a-rack](../../technical/frontend/restock_decision.md#a-broken-product-may-go-on-a-rack), [the-broken-units-rack-is-a-marked-placement](../../technical/frontend/restock_decision.md#the-broken-units-rack-is-a-marked-placement), Frada's entries of 2026-11-05/06, built from the `thoni` branch's design) against my recommendation to keep the rack as *where the broken units lie*.
+
+**The verdict.** A restock's broken units are recorded as **broken** — the problem row, its count, note and photo — and nothing more: no rack, no placement, no tracking of where they lie or of their moves. [a-broken-unit-is-thrown-away](#a-broken-unit-is-thrown-away) holds at the restock's accept as everywhere. *For now* — the rack can be asked again later. *(Not asked — follows from the verdict: the accept page's *Dibuang / Ditaruh di rak* choice and its Rusak placement row, which nothing keeps, are removed, and the warehouse detail page's sample *Rusak N → rack* line goes — backlog #77.)*

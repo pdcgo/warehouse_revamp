@@ -66,4 +66,41 @@ describe("addressOf", () => {
 
     expect(Object.values(got).every((v) => v === "")).toBe(true);
   });
+
+  // A DRAFT WITH NO DESA PRE-FILLS ITS THREE CERTAIN LEVELS: a Shopee draft reads no desa, and the server's match stops
+  // at the one kecamatan (no desa, no kode pos). The form opens with the three picked and the desa EMPTY — never a desa
+  // it chose for the person — with the draft's own postcode and street.
+  it("pre-fills three levels from a match with no desa, leaving the desa to pick", () => {
+    const shopee = create(OrderAddressSchema, {
+      provinsiName: "JAWA BARAT",
+      kabupatenName: "KAB. BOGOR",
+      kecamatanName: "CIBINONG",
+      kodePos: "16917",
+      addressLine: "Jl. Raya 2",
+    });
+    const kecamatan = create(OrderAddressSchema, {
+      provinsiCode: "32",
+      provinsiName: "Jawa Barat",
+      kabupatenCode: "32.01",
+      kabupatenName: "Kabupaten Bogor",
+      kecamatanCode: "32.01.01",
+      kecamatanName: "Cibinong",
+    });
+
+    const got = addressOf({ address: shopee, regionMatch: kecamatan });
+
+    expect([got.provinsiCode, got.kabupatenCode, got.kecamatanCode]).toEqual(["32", "32.01", "32.01.01"]);
+    expect([got.provinsiName, got.kabupatenName, got.kecamatanName]).toEqual(["Jawa Barat", "Kabupaten Bogor", "Cibinong"]);
+    expect([got.desaCode, got.desaName]).toEqual(["", ""]);
+    expect(got.kodePos).toBe("16917");
+    expect(got.addressLine).toBe("Jl. Raya 2");
+  });
+
+  it("keeps the postcode empty when neither the draft nor a three-level match has one", () => {
+    const kecamatan = create(OrderAddressSchema, { provinsiCode: "32", kabupatenCode: "32.01", kecamatanCode: "32.01.01" });
+
+    const got = addressOf({ address: create(OrderAddressSchema, { kecamatanName: "Cibinong" }), regionMatch: kecamatan });
+
+    expect([got.kecamatanCode, got.desaCode, got.kodePos]).toEqual(["32.01.01", "", ""]);
+  });
 });

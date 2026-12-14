@@ -27,7 +27,7 @@ const OrdersAndFeeForSatria = at(`?g=daily&m=${CREATED},${FEE}&shop=13&r=2026-10
 const FeeByShop = at(`?g=shop&m=${FEE}&${OCTOBER}&s=${FEE}:amount:desc`);
 
 const meta = {
-  title: "Pages/Analytic/Warehouse Fee",
+  title: "Pages/Every Team/Analytic/Warehouse Fee",
   component: FeeByWarehouse,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: asTeam(12n),
@@ -65,7 +65,9 @@ export const WarehouseFeeIsUnderExpense: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("analytic-chip-metrics-warehouse_fee")).toBeVisible());
     await waitFor(() => expect(canvas.getByTestId("analytic-sort-transaction_count")).toBeVisible());
-    await expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Fee amount");
+    // Under the metric's name *Warehouse fee*, its fields drop the word: *Transactions*, *Amount*.
+    await expect(canvas.getByTestId("analytic-sort-amount")).toHaveTextContent("Amount");
+    await expect(canvas.getByTestId("analytic-head-metric-metrics-warehouse_fee")).toHaveTextContent("Warehouse fee");
   },
 };
 

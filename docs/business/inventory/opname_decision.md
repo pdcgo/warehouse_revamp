@@ -672,6 +672,8 @@ flowchart LR
 | a blocked action | names the session, who started it and when |
 | who cancels | the warehouse admin — whoever may open a session ([an-opname-is-a-locked-session](#an-opname-is-a-locked-session)) |
 
+✅ Built 2026-11-19 — a blocked action names the PERSON who started the count, not a user id (backlog #90): *count #12, started by Ani at 2026-11-13 17:00 WIB* — a refused move, sample, adjustment, put-away, return, take, cancel, rack delete and second count alike. The name is read after the refusal through the user read the restock export names people with; when it cannot be read the refusal names the user id as before. The when keeps its format (date, time, WIB). Test `count_lock_names_test.go` (inventory rpc.md, *The lock*).
+
 ## superseded-a-lock-stops-units-moving-not-sales
 
 > ⛔ **SUPERSEDED in its sales half (2026-11-03)** by [a-lock-stops-sales-and-cancels-too](#a-lock-stops-sales-and-cancels-too): an order's take and its
@@ -1859,6 +1861,8 @@ and its cancel are refused on a counted rack exactly like an order's, since they
 point 22. ⛔ Not built. Left of *does NOT settle*: the undo of a failed order create.
 
 ✅ **Built 2026-11-03** (verified in code 2026-11-05) — the transfer half settled above: `PostTransferOut` shares the take's `LockedRacks.Free`, `WarehouseTransferCancel` goes through `ReversePlacementLogs`' `RefuseCounted`, and B's put-away is refused on a counted rack (`PutOnPlacements`); test `count_lock_test.go` `TestCountLock_ATransferAndItsCancelWaitForTheCount`.
+
+🔄 *(2026-11-16, re-audit)* **Built** — the undo of a failed order create, left *still open* and *⛔ Not built* above, was settled by [a-cancel-still-meets-the-count-first](../order/context_decision.md#a-cancel-still-meets-the-count-first) (it waits for the count) and is built: selling's `compensateTake` (`selling_service/selling_v1/order_take_compensation.go`, called from `order_place.go`) releases the take by its key and always publishes `InventoryTxCancel`; its listener (`inventory_service/inventory_v1/inventory_tx_cancel_listener.go`) answers a counted rack with an error, so the broker redelivers until the count ends (`TestInventoryTxCancel_ACountLockIsAnErrorUntilTheCountEnds`); the *still open* / *not built* lines above are history.
 
 ---
 

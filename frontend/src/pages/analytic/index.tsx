@@ -1,13 +1,15 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Box, Flex, HStack, Heading, Icon, Stack, Tabs, Tag, Text } from "@chakra-ui/react";
-import { ChartLine, Info, Table2 } from "lucide-react";
+import { Box, Button, Flex, HStack, Heading, Icon, Stack, Tabs, Tag, Text } from "@chakra-ui/react";
+import { ChartLine, Download, Info, RotateCcw, Table2 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { listQuery } from "../../api/queryClient";
+import { key, listQueryWhile } from "../../api/queryClient";
 import { FilterBar, FilterField } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { DateRangePicker } from "../../components/datetime/DateRangePicker";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -25,7 +27,15 @@ import {
   tableGroups,
 } from "../../features/analytic/catalogue";
 import { useAnalyticPeople } from "../../features/analytic/people";
-import { EMPTY_REPORT, type ReportSort, answeredFields, loadReport } from "../../features/analytic/provider";
+import {
+  forgetReport,
+  isTeamDefault,
+  openingParams,
+  rememberReport,
+  rememberedKey,
+  teamDefaultParams,
+} from "../../features/analytic/remembered";
+import { EMPTY_REPORT, type ReportKey, type ReportSort, answeredFields, loadReport } from "../../features/analytic/provider";
 import {
   DEFAULT_RANGE,
   PAGE_SIZES,
@@ -37,16 +47,19 @@ import {
 } from "../../features/analytic/url";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { useTeam } from "../../features/team/TeamContext";
+import { useAuth } from "../../features/auth/AuthContext";
 import { AccountsFilter } from "../../features/financialAccount/AccountsFilter";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
 import { EntityFilter, type EntityFilterKind } from "./components/EntityFilter";
+import { ExportProgress } from "./components/ExportProgress";
 import { CATEGORY_ICON, MetricPicker } from "./components/MetricPicker";
 import { PlainSelect } from "./components/PlainSelect";
 import { ReportGraphs } from "./components/ReportGraphs";
 import { ReportHeadline } from "./components/ReportHeadline";
 import { ReportTable } from "./components/ReportTable";
-import { fieldLabel, keyLabel, useKeyNames } from "./format";
+import { fieldLabel, keyLabel, useKeyNames, useKeyNamesAhead } from "./format";
+import { useReportExport } from "./useReportExport";
 import { MAX_PERIOD_DAYS, spanDays } from "../../lib/period";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 
@@ -78,21 +91,42 @@ function sortValue(sort: ReportSort | null): string {
 // 2026-11-06 — so the screen carries no pending mark any more. A new metric is drawn as a Storybook prototype first.
 //
 // The whole state lives in the URL (the-report-lives-in-the-url), so a second tab is the compare view
-// (compare-in-another-tab-for-now).
+// (compare-in-another-tab-for-now). A BARE link — the menu's entry — opens the person's remembered report, else the
+// team's default (analytic-opens-on-the-teams-default-report, the-last-report-is-remembered-on-the-device).
 export function AnalyticPage() {
   const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
   const { current } = useTeam();
   const teamId = current?.teamId;
   const [params, setParams] = useSearchParams();
-  const state = parseReportState(params);
+  const { identity } = useAuth();
+  const teamType = current?.teamType;
+  // A BARE LINK OPENS THE REMEMBERED REPORT, ELSE THE TEAM'S DEFAULT — read in this render, so the empty hint never
+  // flashes first, then written into the link (replace), so Open in new tab and a sent link carry it. Not before the
+  // person and the team are known: together they say WHICH report is remembered (one per person per team).
+  const memoKey = identity && teamId !== undefined ? rememberedKey(identity.identityId, teamId) : undefined;
+  const opening = memoKey ? openingParams(params, memoKey, teamType)?.toString() : undefined;
+  const reportParams = opening !== undefined ? new URLSearchParams(opening) : params;
+  useEffect(() => {
+    if (opening !== undefined) setParams(new URLSearchParams(opening), { replace: true });
+  }, [opening, setParams]);
+  const state = parseReportState(reportParams);
 
   const defs = defsOf(state.metricIds);
   const shared: FilterType[] = defs.length > 0 ? sharedFilters(defs) : ["dateRange"];
   // WHO THE "CREATED BY" FILTER OFFERS — the people on the chosen metrics' own rows, each service answering for its own
   // (a-who-filter-lists-the-people-on-its-rows), never the system-wide user search. Asked only while the filter shows.
   const people = useAnalyticPeople(teamId, shared.includes("user") ? defs : NO_METRICS);
-  const sort = state.sort ?? defaultSort(state.groupBy, state.metricIds);
+  // A WAREHOUSE IS NEVER GIVEN A SELLER'S MONEY (a-warehouse-sees-no-seller-money) — Restock, Transfer and Returned
+  // stock's values, the order totals — and the service refuses to rank by a field it does not give. A link sorted by one
+  // (sent by the seller) opens on the default sort instead of an error: a link carries the report, never access.
+  const readerIsWarehouse = current?.teamType === TeamType.WAREHOUSE;
+  const linked = state.sort;
+  const sortHidden =
+    readerIsWarehouse &&
+    linked?.by === "field" &&
+    metricById(linked.metricId)?.fields.some((f) => f.name === linked.field && f.warehouseHidden) === true;
+  const sort = (sortHidden ? null : linked) ?? defaultSort(state.groupBy, state.metricIds, readerIsWarehouse);
   const { from, to } = jakartaWindowOf(state.range);
   // A YEAR AT MOST (a-metric-reads-at-most-a-year) — the server refuses a longer range, so it is not sent, and the line
   // under the picker says why rather than showing a refusal.
@@ -114,26 +148,53 @@ export function AnalyticPage() {
 
   // THE REPORT — asked of every service that serves a chosen metric. `listQuery`: a page, a sort or a filter REFINES the
   // same table, so the previous rows stay on screen behind the overlay while the next ones load (HARD RULE 10).
+  // ⚠ Not while the range is refused (`listQueryWhile(valid)`, backlog #130): over a year nothing is sent, and the last
+  // window's headline, rows and as-of kept under it would read as that window's — the report is not loaded.
+  //
+  // THE ROWS' NAMES ARE ASKED THE MOMENT THE SEARCH ANSWERS (#134, the-speed-audits-old-findings-are-fixed-smallest-first):
+  // they need only the page's keys, which the search gives — not the figures for those keys, which come after it. Heard
+  // through `onKeys` and asked by useKeyNamesAhead beside the figures; they used to wait for the whole report (the speed
+  // audit's MetricSearch → MetricData → ShopByIds).
+  const [searched, setSearched] = useState<{ group: TableGroup; keys: ReportKey[] } | null>(null);
   const query = useQuery({
-    ...listQuery,
+    ...listQueryWhile(valid),
     // The URL is the state: one string covers every input, and `from`/`to` move with the clock on a relative range.
-    queryKey: ["analytic", "report", String(teamId ?? 0n), params.toString(), from, to],
+    queryKey: key.analytic(teamId, { report: reportParams.toString(), from, to }),
     enabled: valid && sort !== null && teamId !== undefined,
     queryFn: () =>
       loadReport(
         { groupBy: state.groupBy, metricIds: state.metricIds, filters, sort: sort!, page: state.page, pageSize: state.pageSize },
         teamId!,
+        (keys) => setSearched({ group: state.groupBy, keys }),
       ),
   });
+  useKeyNamesAhead(searched?.group, searched?.keys ?? [], teamId);
   const report = query.data ?? EMPTY_REPORT;
+  // THE ROWS' OWN GROUP (#43). While a new group loads, the last answer stays on screen behind the overlay (HARD RULE 10)
+  // — its keys are the OLD group's: warehouse ids under a page that already says Monthly. They are named and drawn by
+  // the group they are keys of, never formatted by the new one (an id is not a date).
+  const rowsGroup = report.groupBy ?? state.groupBy;
 
   // A column the service left unset is not the reader's to see — a warehouse reads no seller money
   // (a-warehouse-sees-no-seller-money) — so it goes, rather than reading 0.
-  const shown = answeredFields(defs, report);
-  const names = useKeyNames(state.groupBy, report.keys, teamId);
+  const shown = answeredFields(defs, report, readerIsWarehouse);
+  const names = useKeyNames(rowsGroup, report.keys, teamId);
 
-  const commit = (next: Partial<ReportState>, restart = true) =>
-    setParams(formatReportState({ ...state, ...next, ...(restart ? { page: 1 } : {}) }), { replace: true });
+  // Every change the person makes goes into the link — and is REMEMBERED on this device, unless it made the report the
+  // team's default again (the-last-report-is-remembered-on-the-device). A page turn alone is not remembered.
+  const commit = (next: Partial<ReportState>, restart = true) => {
+    const changed = { ...state, ...next, ...(restart ? { page: 1 } : {}) };
+    setParams(formatReportState(changed), { replace: true });
+    const pageOnly = Object.keys(next).every((k) => k === "page");
+    if (memoKey && !pageOnly) rememberReport(memoKey, changed, teamType);
+  };
+
+  // RESET TO DEFAULT — the team's default back, the remembered report forgotten. Root and the admin team have no
+  // default: the empty report.
+  const resetView = () => {
+    if (memoKey) forgetReport(memoKey);
+    setParams(teamDefaultParams(teamType), { replace: true });
+  };
 
   const metricLabel = (def: MetricDef) => t(`analytic.metric.${def.labelKey}`);
   const filterLabel = (f: FilterType) => t(`analytic.filter.${f}`);
@@ -272,16 +333,47 @@ export function AnalyticPage() {
 
   const ranker = sort?.by === "field" ? metricById(sort.metricId) : undefined;
 
+  // EKSPOR — THE WHOLE REPORT AS AN EXCEL FILE, MADE IN THE BROWSER (the-analytic-report-downloads-as-excel): every page
+  // of the report as composed — group, metrics, filters, sort — read with the table's own reads, then one .xlsx. It only
+  // READS, so a team the admin monitors keeps it (monitoring-keeps-what-only-reads). Off while there is no report to read:
+  // no metric, a refused range.
+  const exporter = useReportExport();
+  const canExport = valid && sort !== null && teamId !== undefined && defs.length > 0;
+  const runExport = () => {
+    if (!canExport) return;
+    void exporter.start({ groupBy: state.groupBy, metricIds: state.metricIds, filters, sort, teamId, readerIsWarehouse });
+  };
+
   return (
     <Stack gap="section" data-testid="analytic-page">
-      <Stack gap="1">
-        <HStack gap="2">
-          <Heading size="md">{t("analytic.title")}</Heading>
-        </HStack>
-        <Text fontSize="sm" color="fg.muted">
-          {t("analytic.subtitle")}
-        </Text>
-      </Stack>
+      {/* THE TITLE, ITS ACTION ON THE SAME ROW (export-is-a-header-action) — HeaderActions, one list for both shells: a
+          labelled button on a desktop, its icon on a phone. */}
+      <Flex gap="3" align="start" justify="space-between" wrap={isMobile ? "nowrap" : "wrap"}>
+        <Stack gap="1" flex="1" minW="0">
+          <HStack gap="2">
+            <Heading size="md">{t("analytic.title")}</Heading>
+          </HStack>
+          <Text fontSize="sm" color="fg.muted">
+            {t("analytic.subtitle")}
+          </Text>
+        </Stack>
+        <HeaderActions
+          menuLabel={t("common.actions")}
+          actions={[
+            {
+              id: "export",
+              label: t("analytic.export.action"),
+              icon: Download,
+              testId: "analytic-export",
+              disabled: !canExport,
+              loading: exporter.running,
+              onClick: runExport,
+            },
+          ]}
+        />
+      </Flex>
+
+      {exporter.progress && <ExportProgress progress={exporter.progress} onCancel={exporter.cancel} />}
 
       {/* THE TABLE'S SHAPE — what a row is, and what the columns are. The group is chosen once, for the whole table
           (the-table-picks-one-group); each metric on it is a chip that takes its columns away. */}
@@ -316,6 +408,12 @@ export function AnalyticPage() {
           </Tag.Root>
         ))}
         <MetricPicker groupBy={state.groupBy} selected={state.metricIds} onToggle={toggleMetric} />
+        {memoKey && !isTeamDefault(state, teamType) && (
+          <Button variant="ghost" colorPalette="gray" size="sm" ms="auto" onClick={resetView} data-testid="analytic-reset">
+            <Icon as={RotateCcw} boxSize="4" />
+            {t("analytic.resetView")}
+          </Button>
+        )}
       </Flex>
 
       {/* THE FILTERS EVERY METRIC ON THE TABLE SHARES — the date range always; a shop, a product, a supplier only while every
@@ -424,23 +522,23 @@ export function AnalyticPage() {
               )}
               <Tabs.Content value="table" p="0">
                 <ReportTable
-                  groupBy={state.groupBy}
+                  groupBy={rowsGroup}
                   keys={report.keys}
                   defs={shown}
                   cells={report.cells}
                   sort={sort}
                   onSortChange={(next) => commit({ sort: next })}
-                  labelOf={(key) => keyLabel(state.groupBy, key, t, i18n.language, names)}
+                  labelOf={(key) => keyLabel(rowsGroup, key, t, i18n.language, names)}
                 />
               </Tabs.Content>
               {/* THE TABLE AS GRAPHS — one per kind of number, drawn from the same cells (the-graph-draws-the-table). */}
               <Tabs.Content value="graph" p="0">
                 <ReportGraphs
-                  groupBy={state.groupBy}
+                  groupBy={rowsGroup}
                   keys={report.keys}
                   defs={shown}
                   cells={report.cells}
-                  labelOf={(key) => keyLabel(state.groupBy, key, t, i18n.language, names)}
+                  labelOf={(key) => keyLabel(rowsGroup, key, t, i18n.language, names)}
                 />
               </Tabs.Content>
               {/* AS OF WHEN the figures are (a-money-metric-says-as-of-when) — the oldest of the services read. */}

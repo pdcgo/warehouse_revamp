@@ -3,6 +3,9 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
+	shipment_v1 "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
 )
 
 // On a laptop the dev defaults are the point: `go run ./backend/cmd/shipment_service` must start with no setup.
@@ -78,5 +81,76 @@ func TestPortWinsOverAddr(t *testing.T) {
 
 	if cfg.Addr != ":8080" {
 		t.Fatalf("Addr = %q, want :8080", cfg.Addr)
+	}
+}
+
+// Biteship's key and base arrive from the environment into the nested `biteship` settings (san_config walks nested
+// structs), and the tracker is built from them; with neither set there is no key and no tracker
+// (an-orders-tracking-is-read-through-biteship). The key here is a fake — never a real one in the repo.
+func TestBiteshipComesFromTheEnvironment(t *testing.T) {
+	t.Setenv("K_SERVICE", "")
+	t.Setenv("BITESHIP_API_KEY", "biteship_test.fake-for-config")
+	t.Setenv("BITESHIP_BASE_URL", "http://localhost:9999")
+
+	cfg, err := NewConfig()
+	if err != nil {
+		t.Fatalf("NewConfig: %v", err)
+	}
+
+	if cfg.Biteship.APIKey != "biteship_test.fake-for-config" || cfg.Biteship.BaseURL != "http://localhost:9999" {
+		t.Fatalf("Biteship = %+v", cfg.Biteship)
+	}
+
+	if shipment_v1.NewTracker(cfg.Biteship) == nil {
+		t.Fatal("a configured key made no tracker")
+	}
+
+	t.Setenv("BITESHIP_API_KEY", "")
+
+	cfg, err = NewConfig()
+	if err != nil {
+		t.Fatalf("NewConfig: %v", err)
+	}
+
+	if shipment_v1.NewTracker(cfg.Biteship) != nil {
+		t.Fatal("an empty key made a tracker")
+	}
+}
+
+// What `san deploy` sets (its traceEnv) lands in the nested `tracing` settings, so the deployed revision sends its
+// spans to Google Cloud Trace signed as its own service account; with none of it set, tracing stays off.
+func TestTheDeploysTraceSettingsComeFromTheEnvironment(t *testing.T) {
+	t.Setenv("K_SERVICE", "")
+	t.Setenv("OTLP_ENDPOINT", san_tracing.GoogleTelemetryEndpoint)
+	t.Setenv("OTLP_CREDENTIALS", san_tracing.CredentialsGoogle)
+	t.Setenv("TRACE_PROJECT_ID", "deploy-project")
+
+	cfg, err := NewConfig()
+	if err != nil {
+		t.Fatalf("NewConfig: %v", err)
+	}
+
+	want := san_tracing.Configuration{
+		OtlpEndpoint: san_tracing.GoogleTelemetryEndpoint,
+		SampleRatio:  san_tracing.DefaultSampleRatio,
+		ServiceName:  "shipment_service",
+		Credentials:  san_tracing.CredentialsGoogle,
+		ProjectID:    "deploy-project",
+	}
+	if cfg.Tracing != want {
+		t.Fatalf("Tracing = %+v, want %+v", cfg.Tracing, want)
+	}
+
+	t.Setenv("OTLP_ENDPOINT", "")
+	t.Setenv("OTLP_CREDENTIALS", "")
+	t.Setenv("TRACE_PROJECT_ID", "")
+
+	cfg, err = NewConfig()
+	if err != nil {
+		t.Fatalf("NewConfig: %v", err)
+	}
+
+	if cfg.Tracing.OtlpEndpoint != "" || cfg.Tracing.Credentials != "" {
+		t.Fatalf("with nothing set, tracing must stay off: %+v", cfg.Tracing)
 	}
 }

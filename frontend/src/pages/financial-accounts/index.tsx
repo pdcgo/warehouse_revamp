@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -22,7 +23,7 @@ import { SortableHeader, type SortState } from "../../components/chrome/Sortable
 import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { FinancialAccountStatus, FinancialAccountType } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
-import { AccountActions } from "../../features/financialAccount/AccountActions";
+import { AccountRowMenu } from "../../features/financialAccount/AccountActions";
 import { AccountLinks } from "../../features/financialAccount/AccountLinks";
 import { AccountFormDialog } from "../../features/financialAccount/AccountFormDialog";
 import { BalanceText, ProviderBadge } from "../../features/financialAccount/badges";
@@ -30,11 +31,11 @@ import { useAccountBalances, useFinancialAccounts, useTypeTotals } from "../../f
 import { TYPE_KEY, accountName, isUnknown } from "../../features/financialAccount/vocab";
 import { useShopOptions } from "../../features/shops/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useIsMobile } from "../../layouts/shell";
 import { formatUnixRelative } from "../../lib/datetime";
 import { canMoveAccountMoney, canTransferMoney } from "../../lib/roles";
 import {
-  boolCodec,
   enumCodec,
   idCodec,
   nullableCodec,
@@ -44,7 +45,6 @@ import {
   useUrlState,
 } from "../../lib/urlState";
 import { AccountBlock } from "./components/AccountBlock";
-import { AccountOptionsFilter } from "./components/AccountOptionsFilter";
 import { type AccountSortKey, AccountSortSelect } from "./components/AccountSortSelect";
 import { AccountTypeTabs } from "./components/AccountTypeTabs";
 import { TypeTotals } from "./components/TypeTotals";
@@ -92,6 +92,8 @@ export function FinancialAccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { current } = useTeam();
+  // The root team's pick rides every link to the report and an account's page (#177) — nothing elsewhere.
+  const scoped = useScopedPath();
 
   // `?view=archived` — the same route, so the back button returns to the active list.
   const [params, setParams] = useSearchParams();
@@ -102,7 +104,6 @@ export function FinancialAccountsPage() {
   const [q, setQ] = useUrlState("q", "", textCodec);
   const [type, setType] = useUrlState<FinancialAccountType | undefined>("type", undefined, TYPE_CODEC);
   const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
-  const [operationalOnly, setOperationalOnly] = useUrlState("operational", false, boolCodec);
   const [sort, setSort] = useUrlState<SortState<AccountSortKey> | null>("sort", null, SORT_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -110,7 +111,7 @@ export function FinancialAccountsPage() {
 
   const teamId = current?.teamId;
   // The archive view is the same question asked of the archived ALONE — the server lists, counts and pages them
-  // (the-archive-is-its-own-view). The operational filter has no say there: an archived account is never operational.
+  // (the-archive-is-its-own-view).
   const list = useFinancialAccounts({
     teamId,
     q,
@@ -118,7 +119,6 @@ export function FinancialAccountsPage() {
     archivedOnly: archivedView,
     types: type === undefined ? [] : [type],
     shopId,
-    operationalOnly: archivedView ? false : operationalOnly,
     sort,
     page,
     pageSize,
@@ -156,7 +156,7 @@ export function FinancialAccountsPage() {
     apply();
   };
   // The type is a TAB, not a filter (`the-accounts-type-is-a-tab-row`) — Clear leaves it where it is.
-  const filtering = [q.trim() !== "", shopId > 0n, !archivedView && operationalOnly].filter(Boolean).length;
+  const filtering = [q.trim() !== "", shopId > 0n].filter(Boolean).length;
   const sortBy = (next: SortState<AccountSortKey> | null) => refilter(() => setSort(next));
   // Into the archive and back: the same screen, a new question — page 1, every type.
   //
@@ -205,7 +205,7 @@ export function FinancialAccountsPage() {
               archivedView
                 ? [{ id: "back", label: t("financialAccounts.archivedView.back"), icon: ArrowLeft, testId: "back-to-active-accounts", onClick: () => showArchived(false) }]
                 : [
-                    { id: "report", label: t("financialAccounts.openReport"), icon: ChartColumn, testId: "open-account-report", onClick: () => navigate("/financial-accounts/report") },
+                    { id: "report", label: t("financialAccounts.openReport"), icon: ChartColumn, testId: "open-account-report", onClick: () => navigate(scoped("/financial-accounts/report")) },
                     { id: "archive", label: t("financialAccounts.archivedView.open"), icon: Archive, testId: "open-archived-accounts", onClick: () => showArchived(true) },
                     canMove && { id: "create", label: t("financialAccounts.newAccount"), icon: Plus, primary: true, testId: "open-create-account", onClick: () => setCreating(true) },
                   ]
@@ -222,7 +222,7 @@ export function FinancialAccountsPage() {
             <>
               {/* ⚠ `openReport`, NOT `report`: `financialAccounts.report` is the report page's whole namespace, an
                   object — i18next renders "returned an object instead of string" where the word should be. */}
-              <Button size="xs" variant="outline" data-testid="open-account-report" onClick={() => navigate("/financial-accounts/report")}>
+              <Button size="xs" variant="outline" data-testid="open-account-report" onClick={() => navigate(scoped("/financial-accounts/report"))}>
                 <Icon as={ChartColumn} boxSize="4" />
                 {t("financialAccounts.openReport")}
               </Button>
@@ -256,7 +256,6 @@ export function FinancialAccountsPage() {
           refilter(() => {
             setQ("");
             setShopId(0n);
-            setOperationalOnly(false);
           })
         }
       >
@@ -283,16 +282,8 @@ export function FinancialAccountsPage() {
           </FilterField>
         )}
 
-        {/* The Filter panel — Operational only, the active list's (`operational-and-archived-share-one-filter-panel`). */}
-        {!archivedView && (
-          <FilterField w="auto">
-            <AccountOptionsFilter
-              operationalOnly={operationalOnly}
-              onOperationalOnlyChange={(next) => refilter(() => setOperationalOnly(next))}
-            />
-          </FilterField>
-        )}
-
+        {/* No Filter panel: it held Operational only, and any active account pays now (any-active-account-pays) — the
+            archived switch had already left it for a view of its own (the-archive-is-its-own-view). */}
         {isMobile && (
           <FilterField testId="account-sort-field">
             <AccountSortSelect value={sort} onChange={sortBy} />
@@ -339,14 +330,14 @@ export function FinancialAccountsPage() {
                     canTransfer={canTransferMoney(current.role)}
                     shopNames={account.shopIds.map(shopName)}
                     shopOf={shopOf}
-                    onOpen={() => navigate(`/financial-accounts/${account.id}`)}
+                    onOpen={() => navigate(scoped(`/financial-accounts/${account.id}`))}
                   />
                 );
               })}
             </Stack>
           ) : (
             <Table.ScrollArea>
-              <Table.Root size="sm" interactive data-testid="financial-accounts-table">
+              <Table.Root size="sm" data-testid="financial-accounts-table">
                 <Table.Header>
                   <Table.Row>
                     {/* THE SORT IS IN THE HEADINGS (owner, `the-accounts-table-sorts-from-its-headings`) — the two the
@@ -384,12 +375,14 @@ export function FinancialAccountsPage() {
                     // An unknown account is shown by its shop's name (`the-unknown-account-reads-lainnya`).
                     const shown = { ...account, name: accountName(account, nameOf) };
 
-                    return (
+                    // The row, given its last cell: the frequent pair as buttons and the ⋯ with the rest
+                    // (`AccountRowMenu`, #216 — a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+                    const row = (actions?: ReactNode) => (
                       <Table.Row
                         key={id}
                         cursor="pointer"
                         data-testid={`account-row-${id}`}
-                        onClick={() => navigate(`/financial-accounts/${id}`)}
+                        onClick={() => navigate(scoped(`/financial-accounts/${id}`))}
                       >
                         <Table.Cell>
                           <Stack gap="0">
@@ -454,19 +447,24 @@ export function FinancialAccountsPage() {
                         <Table.Cell>
                           <AccountLinks account={shown} shopOf={shopOf} />
                         </Table.Cell>
-                        {canMove && (
-                          <Table.Cell textAlign="end">
-                            <AccountActions
-                              teamId={teamId}
-                              account={shown}
-                              balance={b?.balance}
-                              shopNames={account.shopIds.map(shopName)}
-                              canTransfer={canTransferMoney(current.role)}
-                              buttons
-                            />
-                          </Table.Cell>
-                        )}
+                        {canMove && <Table.Cell textAlign="end">{actions}</Table.Cell>}
                       </Table.Row>
+                    );
+
+                    // A monitor's row only reads: no Aksi column, no buttons, no ⋯.
+                    if (!canMove) return row();
+
+                    return (
+                      <AccountRowMenu
+                        key={id}
+                        teamId={teamId}
+                        account={shown}
+                        balance={b?.balance}
+                        shopNames={account.shopIds.map(shopName)}
+                        canTransfer={canTransferMoney(current.role)}
+                      >
+                        {row}
+                      </AccountRowMenu>
                     );
                   })}
                 </Table.Body>
@@ -494,7 +492,7 @@ export function FinancialAccountsPage() {
         page={page}
         onPageChange={setPage}
         hasNext={archivedView ? page * pageSize < totalItems : list.isPlaceholderData ? undefined : page * pageSize < totalItems}
-        resetKey={[archivedView, q, shopId, operationalOnly, type, sort?.by, sort?.dir, pageSize].join("|")}
+        resetKey={[archivedView, q, shopId, type, sort?.by, sort?.dir, pageSize].join("|")}
         pageSize={pageSize}
         pageSizeOptions={PAGE_SIZE_OPTIONS}
         onPageSizeChange={(n) => {

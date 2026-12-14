@@ -17,13 +17,14 @@ that moves only with a log row ([context_decision.md](../../business/financial_a
 | | `FinancialAccountUpdate` · `Archive` · `Restore` | name, holder, description · out of the pickers only at zero · back |
 | | `FinancialAccountIdentify` | an `unknown` account filled in, or moved into a registered one |
 | | `FinancialAccountTransfer` · `Capital` · `Reconcile` | the hand rows — two legs · the owner's money · the bank's figure in, the difference posted |
-| | `FinancialAccountShopSet` · `OperationalSet` | which account a shop withdraws into · which accounts pay for operations |
+| | `FinancialAccountShopSet` | which account a shop withdraws into · `FinancialAccountOperationalSet` (the operational mark) is DELETED — any active account pays ([any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays)); #248 reserved its name and messages, the account's `operational` field and the list's `operational_only`, and dropped `operational_accounts` (`00007`) |
 | `FinancialAccountAnalyticService` | `MetricSearch` · `MetricData` | the Finance metrics `metrics/financial_accounts` and `metrics/financial_accounts/types` — the analytic pattern, read from one row per account per day, a balance as one running sum ([below](#the-finance-metrics--metricsearch--metricdata)). The three old reads `AnalyticTimeSearch` / `AnalyticGroupSearch` / `AnalyticGroupMetric` were removed 2026-11-05 ([the-pattern-replaces-the-shipped-analytics](../../business/analytic/rpc_provide_decision.md#the-pattern-replaces-the-shipped-analytics)) |
 | | `FinancialAccountReportExport` | the account report's view as a file — Periode (every period at the grain) or Rincian (one sheet per breakdown) ([below](#the-report-as-a-file--financialaccountreportexport)) |
 | *(push route)* | `/event/financial-account-withdrawal/push` | settlement's `withdrawal` rows into the shop's account |
 | *(push route)* | `/event/financial-account-team-payment/push` | liability's accepted team payments — out of the payer's account, into the creditor's |
 | *(push routes)* | `/event/financial-account-restock-{created,updated,cancelled}/push` | inventory's restock payments — out at create, the difference or the move on an edit, the refund on a cancel |
 | *(push routes)* | `/event/financial-account-warehouse-transfer-{created,updated,cancelled}/push` | a warehouse transfer's shipping cost as `expense` — out at create, the difference or the move on an edit, the refund on a cancel |
+| *(publishes)* | `FinancialAccountCapitalRecorded` | after `FinancialAccountCapital` commits — a selling team's Setor / Tarik Modal shows on Biaya ([below](#financialaccountcapital--the-second-door-to-biaya)) |
 
 Every member of the team **sees**; admin and up **moves** the money
 ([seeing-is-team-wide-moving-is-admin-and-up](../../business/financial_account/context_decision.md#seeing-is-team-wide-moving-is-admin-and-up)) —
@@ -212,7 +213,7 @@ sequenceDiagram
     else no link yet
         L->>DB: create an unknown account and link it — unique shop_id
     end
-    L->>DB: post — the sign turned, on the day the money moved
+    L->>DB: post — the sign turned, on the day the money moved, with the settlement row's person and its source
     L-->>B: 200 acks · any error NACKs and Pub/Sub redelivers
 ```
 
@@ -222,6 +223,13 @@ sequenceDiagram
 | a new shop's first withdrawals at once | one creates the unknown account; the others hit the unique `shop_id`, roll back with their claim, and are redelivered into it |
 | a move-in commits while a withdrawal waits on the old account | the re-check under the lock sees the new link and fails; the redelivery posts into the real account |
 | an archived account the shop still names | posts — refusing would dead-letter money that moved |
+
+The row keeps how the settlement row came — `source_type` in settlement's own words in `settlement_source` (`manual`
+typed on Entri Toko, `importer` an uploaded file, `extension` the Chrome extension's sync), read off the enum's name so
+a later app needs no change here — and `FinancialAccountLogList` returns it as `settlement_source`: the statement's
+*Manual* / *Otomatis · Ekstensi Chrome* / *Otomatis · Impor file*
+([a-statement-row-says-how-it-came-where-from-and-who](../../business/financial_account/context_decision.md#a-statement-row-says-how-it-came-where-from-and-who)).
+An event with no source, and every other row, keep it empty.
 
 The description names the shop by id (`Withdrawal from shop #21`) — a listener hears an event, not a person,
 so it has no caller to ask the shop's service with. The screens put the shop's name in.
@@ -274,6 +282,9 @@ has no caller to ask the team's service with.
 ([restock-is-never-typed-by-hand](../../business/financial_account/context_decision.md#restock-is-never-typed-by-hand)).
 [restock_payment_listener.go](../../../backend/services/financial_account_service/financial_account_v1/restock_payment_listener.go),
 three subscriptions to one handler: `financial-account-restock-created|updated|cancelled`. Built 2026-11-04.
+🔄 *(2026-11-20, backlog #101)* a fourth, `financial-account-restock-refunded` — a restock REFUND resolution
+([a-restock-problem-is-settled-by-resolution-rows](../../business/inventory/restock_decision.md#a-restock-problem-is-settled-by-resolution-rows),
+🔄 A: the refund names its account) comes back INTO the account it names on the cancel's path (`postRestockRefunded`).
 
 ```mermaid
 sequenceDiagram
@@ -295,6 +306,7 @@ sequenceDiagram
 | `RestockUpdated`, another account | `+old_amount` back on the old account, `−new_amount` on the new — one group |
 | `RestockCancelled`, money returned | `+amount` on the account that paid · *"Restock #N cancelled — money returned"* |
 | `RestockCancelled`, not returned | nothing |
+| `RestockRefunded` (backlog #101) | `+amount` on the account the REFUND row names, dated `refunded_at_unix` · *"Restock #N refund"* · one row per refund (`restock-refunded:<resolution id>`), a redelivery posts once; 0 claims only; no account → an error (dead letter) |
 
 | case | what happens |
 | --- | --- |
@@ -306,6 +318,45 @@ sequenceDiagram
 | ⚠ my spec — old account 0 (a restock raised before *Paid from*) | an edit posts only the difference into the new account — the old payment predates the ledger; a refunded cancel with no account posts nothing (acked, logged) |
 | an archived account | posts — refusing would dead-letter money that moved |
 | a move X → Y beside a hand transfer Y → X | no deadlock — both lock the pair in id order ([lock order](../../../audits/services/financial_account_service/concurrency/lock-order.md)) |
+
+## FinancialAccountCapital — the second door to Biaya
+
+[capital-joins-the-types](../../business/financial_account/context_decision.md#capital-joins-the-types),
+[prive-and-deposit-on-pengeluaran-are-the-accounts-capital](../../business/financial_account/context_decision.md#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)
+— one act, one record, two doors. Setor / Tarik Modal on the account page posts its ONE by-hand `capital` row at once,
+exactly as before (the roles, the refusals, the balance, *manual · who* in the history), and AFTER the commit tells the
+broker: `FinancialAccountCapitalRecorded` (event 700, topic `financial-account-capital-recorded`,
+[capital_recorded.go](../../../backend/services/financial_account_service/financial_account_v1/capital_recorded.go)).
+This service knows no team types, so every team's act is told; expense_service records a SELLING team's as Biaya's
+Setoran modal / Prive and drops a warehouse team's ([expense_service's capital listener](../expense_service/rpc.md#the-capital-listener--the-account-pages-setor--tarik-modal-on-biaya)).
+Nothing comes back: the Biaya row posts no second capital row. Built 2026-11-20 (#99 P2).
+
+```mermaid
+sequenceDiagram
+    participant P as the owner, on the account page
+    participant FA as FinancialAccountCapital
+    participant DB as one transaction
+    participant B as Pub/Sub
+    participant E as expense_service
+    P->>FA: Setor Modal 1.000.000 on BCA Operasional
+    FA->>DB: lock the account, post ONE capital row (by hand, expense_id 0)
+    DB-->>FA: committed — the balance moved
+    FA-->>P: the row, at once
+    FA->>B: FinancialAccountCapitalRecorded (log id, team, account, signed change, day, note, who)
+    B->>E: push, expense-financial-account-capital-recorded
+    E->>E: a selling team's becomes one Setoran modal on Biaya — a warehouse team's is dropped
+```
+
+| case | what happens |
+| --- | --- |
+| the message | built from the posted row (`capitalRecordedEvent`): `log_id`, team, account, the signed `change`, the Jakarta day, the note read back out of *Capital in — note* (`capitalNote`), who and the override mark, its time. `event_id` = `financial-account-capital:<log_id>` |
+| a refused act (archived, unknown account, no direction) | nothing posts, nothing is told |
+| a failed publish | logged, never returned — the money moved; Biaya is short the act until `san expense import-capital` runs (it brings in every by-hand capital row not yet there) |
+| the old rows | `HandCapitalEvents(db, afterID, limit)` — every by-hand capital row (`change_type = capital AND expense_id = 0`, never one the expense listener posted), oldest first, as the same message; read by `san expense import-capital` ([docs/tools/san.md](../../tools/san.md#expense-import-capital)) |
+| `NewService` | gains its 4th dep, the `event_source.EventSender` (nil = `EmptySender`) |
+| performance | one publish after the commit; the transaction is unchanged |
+
+---
 
 ## The expense-payment listener
 
@@ -327,7 +378,7 @@ sequenceDiagram
     L->>L: account 0, a STOCK_LOSS or an amount of 0 means claim only
     L->>DB: CLAIM the event id — a redelivery stops here
     L->>DB: lock the account FOR UPDATE — the expense team's
-    L->>DB: post one row, ads_expense for ADS, expense for the rest, on the expense's day
+    L->>DB: post one row by the expense's TYPE, on the expense's day, naming the expense (expense_id)
     L-->>B: 200 acks, and any error NACKs and Pub/Sub redelivers
 ```
 
@@ -345,7 +396,9 @@ sequenceDiagram
 | an account missing, or not the expense team's | an error, never filed elsewhere — a dead letter, and the claim rolls back with it |
 | an archived account | posts — an expense recorded while it was active may be corrected after |
 | the override | `actor_is_override` is stamped on the row, beside the actor |
-| the daily report | `foldDay` writes the `expense` / `ads_expense` column in the same transaction, so the overview, the report and the analytics pick it up with no other change |
+| the daily report | `foldDay` writes the `expense` / `ads_expense` / `capital` / `money_in` column in the same transaction, so the overview, the report and the analytics pick it up with no other change |
+| the type (#99 P1, 2026-11-20) | `expenseChangeOf(kind, type)`: the Iklan group → `ads_expense`; Prive → `capital` −amount, Setoran modal → `capital` +amount ([prive-and-deposit-on-pengeluaran-are-the-accounts-capital](../../business/financial_account/context_decision.md#prive-and-deposit-on-pengeluaran-are-the-accounts-capital)); Piutang luar diterima, Uang masuk lain → `money_in` +amount INTO the account ([money-in-on-biaya-is-its-own-change-type](../../business/financial_account/context_decision.md#money-in-on-biaya-is-its-own-change-type)); every other type, and a row from before the types (`type` 0, by its kind) → `expense` / `ads_expense` as before. A correction posts the same change type, signed the other way for a money-in or Setoran modal row |
+| `expense_id` | every row this listener posts carries the expense's id (`financial_account_logs.expense_id`, 00004) — the account history's *dari Biaya #N* on a capital row; 0 on every other row |
 
 A warehouse transfer's shipping is ALSO `expense`, from inventory's events — see the next section.
 
@@ -399,6 +452,54 @@ sequenceDiagram
 | shipping and its moves beside hand transfers on the same accounts | no deadlock — both lock in id order ([lock order](../../../audits/services/financial_account_service/concurrency/lock-order.md)) |
 | the daily report | `foldDay` writes the `expense` column, so the overview, the report and the analytics count it as an expense with no other change |
 | *Warehouse Transfer Accepted* | not this listener's — balance's courier charge; the event_type filters keep it out |
+
+## The custom-shipment courier listener
+
+[the-courier-is-paid-by-the-team-or-by-the-warehouse](../../business/custom_shipments/context_decision.md#the-courier-is-paid-by-the-team-or-by-the-warehouse)
+— *Kami bayar*: the selling team pays a custom shipment's courier from one of its own accounts, *as a warehouse
+transfer's shipping* ([a-transfers-shipping-posts-as-an-expense](../../business/financial_account/context_decision.md#a-transfers-shipping-posts-as-an-expense)).
+Inventory publishes the parcel's cost after each commit, and this posts it on the team's account as **`expense`** rows,
+the transfer-shipping listener's twin: no expense record, so the Expenses screen never lists it; each row names its parcel.
+[custom_shipment_shipping_listener.go](../../../backend/services/financial_account_service/financial_account_v1/custom_shipment_shipping_listener.go),
+three subscriptions to one handler: `financial-account-custom-shipment-created|cost-updated|cancelled`, through the same
+`postPaymentLegs`. A *Gudang bayar* parcel is never this listener's: the warehouse pays and is owed it back through Team
+Balance (liability's `custom_shipment_fee`, from the handover). Built 2026-11-19 (backlog #88 P4).
+
+```mermaid
+sequenceDiagram
+    participant B as Pub/Sub
+    participant L as the listener
+    participant DB as one transaction
+    B->>L: CustomShipmentCreated, CostUpdated or Cancelled
+    L->>L: a warehouse payer or nothing to post means claim only
+    L->>DB: CLAIM the event id — a redelivery stops here
+    L->>DB: lock the one or two accounts FOR UPDATE, in id order, ONE statement — each the selling team's
+    L->>DB: post expense rows — two legs of a move share a group and name each other
+    L-->>B: 200 acks, and any error NACKs and Pub/Sub redelivers
+```
+
+| event | posts |
+| --- | --- |
+| `CustomShipmentCreated`, team payer | `−amount` on `finance_account_id`, dated `created_at_unix` · *"Custom shipment #N shipping"* · nothing for 0 (the cost is optional at create) |
+| `CustomShipmentCostUpdated`, same account (event id keyed by the cost revision) | `−(new − old)` — a lower cost comes back in · *"… shipping edited"* |
+| `CustomShipmentCostUpdated`, old account 0 | the cost was 0 until this edit: `−new` on the new account |
+| `CustomShipmentCostUpdated`, another account | `+old_amount` back on the old account, `−new_amount` on the new — one group · *"… moved to / from another account"*. A cost cleared to 0 is the old account's refund alone |
+| `CustomShipmentCancelled`, team payer | `+amount` on the account that paid · *"Custom shipment #N shipping cancelled — money returned"* — nothing for 0 |
+| a WAREHOUSE payer's Created or Cancelled | nothing, claimed — even if the event carried an account and a cost (logged): a *Gudang bayar* courier never leaves the team's account |
+
+| case | what happens |
+| --- | --- |
+| the same event twice, even at once | posted once — the claim is the write (`TestCustomShipmentShipping_ARedeliveryPostsOnce`, `TestRace_CustomShipmentShipping_OneEventFourDeliveries`) |
+| out of order | the same end balance — every event carries its own delta |
+| an account missing, or not the selling team's (the warehouse's own included) | an error, never filed elsewhere — a dead letter, and the claim rolls back with it |
+| no account on a cost above 0 (create or edit) | an error — inventory requires one; the listener does not trust that |
+| a cancel with an amount and no account | nothing posts (acked, logged), as the transfer's |
+| an archived account | posts — refusing would dead-letter money that moved |
+| custom shipment 603 beside warehouse transfer 603 | two rows — the event ids are each source's own |
+| beside transfer shipping and hand transfers on the same accounts | no deadlock — both lock in id order ([lock order](../../../audits/services/financial_account_service/concurrency/lock-order.md)) |
+| the daily report | the `expense` column, as the transfer's — no new change type, no migration |
+| *Custom Shipment Handed Over* | not this listener's — balance's courier charge; the event_type filters keep it out |
+| performance | no new query: `postPaymentLegs` as the transfer's (perf `transfer_shipping_listener_perf_test.go`, 7 statements ≈2.3 ms) |
 
 ---
 

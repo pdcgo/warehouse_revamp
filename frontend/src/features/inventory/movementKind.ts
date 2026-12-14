@@ -25,6 +25,17 @@ export function kindLabel(t: ReturnType<typeof useTranslation>["t"], kind: Movem
       return t("warehouseProduct.kind.return");
     case MovementKind.SAMPLE:
       return t("warehouseProduct.kind.sample");
+    // An order's take put back, a broken unit, a found unit — each said by its own word (#143, docs/acceptances/
+    // inventory/transaction.md givens 2–3). They read Returned and Counted before.
+    case MovementKind.CANCEL:
+      return t("warehouseProduct.kind.cancel");
+    case MovementKind.BROKEN:
+      return t("warehouseProduct.kind.broken");
+    case MovementKind.FOUND:
+      return t("warehouseProduct.kind.found");
+    // A price correction moved no unit — said as one on every screen (the-correct-price-prototype-is-accepted).
+    case MovementKind.REVALUATION:
+      return t("correctPrice.history.kind");
     default:
       return t("warehouseProduct.kind.unknown");
   }
@@ -46,14 +57,48 @@ export function transactionLabel(t: ReturnType<typeof useTranslation>["t"], kind
       return t("inventory.transaction.transferOut");
     case MovementKind.ADJUST:
       return t("inventory.transaction.adjustment");
+    // The kinds #143 split out keep the product pages' words (the-product-history-names-the-transaction names no word
+    // of their own for them): a cancel is still Retur there, a broken or a found unit still Penyesuaian.
+    case MovementKind.BROKEN:
+    case MovementKind.FOUND:
+      return t("inventory.transaction.adjustment");
     case MovementKind.RETURN:
+    case MovementKind.CANCEL:
       return t("inventory.transaction.return");
     case MovementKind.MOVE:
       return t("inventory.transaction.move");
     case MovementKind.SAMPLE:
       return t("inventory.transaction.sample");
+    case MovementKind.REVALUATION:
+      return t("correctPrice.history.kind");
     default:
       return t("warehouseProduct.kind.unknown");
+  }
+}
+
+// THE KIND'S COLOUR, for a ledger that shows it as a badge (owner, on a batch's Riwayat: *"kegiatan pakai badge"*,
+// a-movement-kind-is-a-badge). A kind is a CATEGORY, not good or bad, so a hue — and the hues group the kinds by which way
+// the units went, so a page of them reads at a glance: IN green, OUT orange, a move between racks blue, a correction grey.
+export function kindPalette(kind: MovementKind): "green" | "orange" | "blue" | "gray" {
+  switch (kind) {
+    case MovementKind.RECEIVE:
+    case MovementKind.TRANSFER_IN:
+    case MovementKind.RETURN:
+    // #143's split kinds sort by the same rule: an order's take put back and a found unit come IN, a broken unit goes
+    // OUT of Siap.
+    case MovementKind.CANCEL:
+    case MovementKind.FOUND:
+      return "green";
+    case MovementKind.PICK:
+    case MovementKind.TRANSFER_OUT:
+    case MovementKind.SAMPLE:
+    case MovementKind.BROKEN:
+      return "orange";
+    case MovementKind.MOVE:
+      return "blue";
+    default:
+      // ADJUST and REVALUATION — a count or a price put right, which way it went is its number's.
+      return "gray";
   }
 }
 

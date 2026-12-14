@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FileUpload, Flex, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { FileText, ImageIcon, Paperclip, X } from "lucide-react";
-import { documentClient, rpcError } from "../../api/clients";
+import { rpcError } from "../../api/clients";
+import { useDocumentUpload } from "../../features/documents/useDocumentUpload";
 import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
 import { toaster } from "../feedback/Toaster";
 
@@ -59,6 +60,7 @@ export function useReceiptUpload({
   teamId,
   onChange,
   onFile,
+  failedTitle,
 }: {
   teamId: bigint;
   onChange: (receipt: ReceiptValue) => void;
@@ -67,8 +69,15 @@ export function useReceiptUpload({
    * check reads these bytes BESIDE the upload (receipt-check-takes-the-file-bytes), never the stored copy.
    */
   onFile?: (file: File | null) => void;
+  /**
+   * The failure toast's title — the receipt's by default. Another file sent the same way (a photo taken at a restock's
+   * door, features/restock/PhotoPick) says what IT is.
+   */
+  failedTitle?: string;
 }) {
   const { t } = useTranslation();
+  // The three upload calls — every document's one hook (#244).
+  const { upload: uploadDocument } = useDocumentUpload({ teamId, resourceType: DocumentResourceType.ORDER_RECEIPT });
   const [busy, setBusy] = useState(false);
   // Remounting the picker after every commit resets its internal file list, which otherwise
   // accumulates across picks and would make the next pick's acceptedFiles a stale sum (the same
@@ -97,44 +106,19 @@ export function useReceiptUpload({
     onFile?.(file);
 
     try {
-      // 1. Ask where to put the bytes. A receipt is PRIVATE, so no public URL comes back — the id is
-      //    what the order stores.
-      const req = await documentClient.requestUpload({
-        teamId,
-        resourceType: DocumentResourceType.ORDER_RECEIPT,
-        contentType: file.type,
-        sizeBytes: BigInt(file.size),
-        filename: file.name,
-      });
-
-      // 2. PUT the file straight to storage, echoing the signed headers verbatim.
-      const res = await fetch(req.uploadUrl, {
-        method: req.method,
-        headers: req.headers,
-        body: file,
-      });
-
-      if (!res.ok) {
-        throw new Error(`Upload failed (${res.status} ${res.statusText})`);
-      }
-
-      // 3. Confirm — promotes the pending row into a real Document.
-      const conf = await documentClient.confirmUpload({ uploadToken: req.uploadToken });
-      const doc = conf.document;
-
-      if (!doc) {
-        throw new Error("Upload confirmed without a document");
-      }
+      // RequestUpload → PUT → ConfirmUpload (useDocumentUpload). A receipt is PRIVATE, so no public URL comes back — the
+      // id is what the order stores.
+      const doc = await uploadDocument(file);
 
       onChange({
         documentId: doc.id,
-        filename: doc.filename || file.name,
+        filename: doc.filename,
         mimeType: doc.mimeType || file.type,
       });
     } catch (err) {
       // A file that never arrived is not one to read numbers from.
       onFile?.(null);
-      toaster.create({ type: "error", title: t("orders.receiptFailed"), description: rpcError(err) });
+      toaster.create({ type: "error", title: failedTitle ?? t("orders.receiptFailed"), description: rpcError(err) });
     } finally {
       setBusy(false);
       uploadingRef.current = false;

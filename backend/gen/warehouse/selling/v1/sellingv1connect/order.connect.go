@@ -59,6 +59,9 @@ const (
 	// OrderServiceOrderReceiptUpdateProcedure is the fully-qualified name of the OrderService's
 	// OrderReceiptUpdate RPC.
 	OrderServiceOrderReceiptUpdateProcedure = "/warehouse.selling.v1.OrderService/OrderReceiptUpdate"
+	// OrderServiceOrderShopUpdateProcedure is the fully-qualified name of the OrderService's
+	// OrderShopUpdate RPC.
+	OrderServiceOrderShopUpdateProcedure = "/warehouse.selling.v1.OrderService/OrderShopUpdate"
 	// OrderServiceShopeeOrderImportProcedure is the fully-qualified name of the OrderService's
 	// ShopeeOrderImport RPC.
 	OrderServiceShopeeOrderImportProcedure = "/warehouse.selling.v1.OrderService/ShopeeOrderImport"
@@ -82,6 +85,45 @@ const (
 	// OrderServiceOrderLabelsProcedure is the fully-qualified name of the OrderService's OrderLabels
 	// RPC.
 	OrderServiceOrderLabelsProcedure = "/warehouse.selling.v1.OrderService/OrderLabels"
+	// OrderServiceOrderPickLinesProcedure is the fully-qualified name of the OrderService's
+	// OrderPickLines RPC.
+	OrderServiceOrderPickLinesProcedure = "/warehouse.selling.v1.OrderService/OrderPickLines"
+	// OrderServiceOrderPrintByIdsProcedure is the fully-qualified name of the OrderService's
+	// OrderPrintByIds RPC.
+	OrderServiceOrderPrintByIdsProcedure = "/warehouse.selling.v1.OrderService/OrderPrintByIds"
+	// OrderServiceOrderRefsByIdsProcedure is the fully-qualified name of the OrderService's
+	// OrderRefsByIds RPC.
+	OrderServiceOrderRefsByIdsProcedure = "/warehouse.selling.v1.OrderService/OrderRefsByIds"
+	// OrderServiceOrderTagListProcedure is the fully-qualified name of the OrderService's OrderTagList
+	// RPC.
+	OrderServiceOrderTagListProcedure = "/warehouse.selling.v1.OrderService/OrderTagList"
+	// OrderServiceOrderTagManageListProcedure is the fully-qualified name of the OrderService's
+	// OrderTagManageList RPC.
+	OrderServiceOrderTagManageListProcedure = "/warehouse.selling.v1.OrderService/OrderTagManageList"
+	// OrderServiceOrderTagCreateProcedure is the fully-qualified name of the OrderService's
+	// OrderTagCreate RPC.
+	OrderServiceOrderTagCreateProcedure = "/warehouse.selling.v1.OrderService/OrderTagCreate"
+	// OrderServiceOrderTagSystemCreateProcedure is the fully-qualified name of the OrderService's
+	// OrderTagSystemCreate RPC.
+	OrderServiceOrderTagSystemCreateProcedure = "/warehouse.selling.v1.OrderService/OrderTagSystemCreate"
+	// OrderServiceOrderTagRenameProcedure is the fully-qualified name of the OrderService's
+	// OrderTagRename RPC.
+	OrderServiceOrderTagRenameProcedure = "/warehouse.selling.v1.OrderService/OrderTagRename"
+	// OrderServiceOrderTagDeleteProcedure is the fully-qualified name of the OrderService's
+	// OrderTagDelete RPC.
+	OrderServiceOrderTagDeleteProcedure = "/warehouse.selling.v1.OrderService/OrderTagDelete"
+	// OrderServiceOrderTagAddProcedure is the fully-qualified name of the OrderService's OrderTagAdd
+	// RPC.
+	OrderServiceOrderTagAddProcedure = "/warehouse.selling.v1.OrderService/OrderTagAdd"
+	// OrderServiceOrderTagRemoveProcedure is the fully-qualified name of the OrderService's
+	// OrderTagRemove RPC.
+	OrderServiceOrderTagRemoveProcedure = "/warehouse.selling.v1.OrderService/OrderTagRemove"
+	// OrderServiceOrderSystemTagAddProcedure is the fully-qualified name of the OrderService's
+	// OrderSystemTagAdd RPC.
+	OrderServiceOrderSystemTagAddProcedure = "/warehouse.selling.v1.OrderService/OrderSystemTagAdd"
+	// OrderServiceOrderSystemTagRemoveProcedure is the fully-qualified name of the OrderService's
+	// OrderSystemTagRemove RPC.
+	OrderServiceOrderSystemTagRemoveProcedure = "/warehouse.selling.v1.OrderService/OrderSystemTagRemove"
 )
 
 // OrderServiceClient is a client for the warehouse.selling.v1.OrderService service.
@@ -90,15 +132,15 @@ type OrderServiceClient interface {
 	OrderList(context.Context, *connect.Request[v1.OrderListRequest]) (*connect.Response[v1.OrderListResponse], error)
 	OrderDetail(context.Context, *connect.Request[v1.OrderDetailRequest]) (*connect.Response[v1.OrderDetailResponse], error)
 	// Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-	// warehouse hands a processed or picked order back to PENDING first. It returns the stock, publishes
+	// warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
 	// OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
 	OrderCancel(context.Context, *connect.Request[v1.OrderCancelRequest]) (*connect.Response[v1.OrderCancelResponse], error)
 	// EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-	// confirm, pick, hand back and handover, and customer service's shipped, completed, problem, lost and
+	// confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
 	// forced return. The server holds the table of who may make which move. Many orders at once — a
 	// handover scan of 30 parcels is one call, with a result per order.
 	//
-	//	pending → processed → picked → shipping → shipped → completed
+	//	pending → processed → packed → shipping → shipped → completed
 	//	shipping / shipped / problem / completed → return · shipped / problem / return → lost
 	//
 	// Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -124,9 +166,17 @@ type OrderServiceClient interface {
 	// Never edited and never deleted — a correction is a new note.
 	OrderNoteCreate(context.Context, *connect.Request[v1.OrderNoteCreateRequest]) (*connect.Response[v1.OrderNoteCreateResponse], error)
 	// EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-	// file, or both, while the parcel is still in the building — pending, processed, picked. From shipping on the
+	// file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
 	// courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
 	OrderReceiptUpdate(context.Context, *connect.Request[v1.OrderReceiptUpdateRequest]) (*connect.Response[v1.OrderReceiptUpdateResponse], error)
+	// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under
+	// the wrong shop to another shop of the SAME team and marketplace (a-shops-marketplace-and-team-are-fixed) that the
+	// caller may write (a-write-needs-a-grant-or-a-manager), in EVERY status — pending through lost, a cancelled order
+	// included (the owner's "C", 2026-12-01); no status is refused. A note row names the
+	// old and the new shop; OrderShopChanged moves the order's settlement account to the new shop, so that shop's
+	// statement imports, and the order metrics count the move on the day of the fix — the old shop −1, the new +1 — never
+	// re-filing a past day.
+	OrderShopUpdate(context.Context, *connect.Request[v1.OrderShopUpdateRequest]) (*connect.Response[v1.OrderShopUpdateResponse], error)
 	// THE ORDER IMPORT (the-import-moves-only-after-handover, the-order-import-is-one-rpc-per-platform): one shop's order
 	// export from the platform moves each order it names along customer service's moves after handover, and every other
 	// order is listed with its reason. One RPC per platform, each a stream of leveled log lines.
@@ -171,6 +221,45 @@ type OrderServiceClient interface {
 	// ids — a PDF label adds its pages, a label photo one page — stored as a private ORDER_LABELS document of the
 	// warehouse, and the link is that file. A label that cannot be read is refused for its order, and the rest merge.
 	OrderLabels(context.Context, *connect.Request[v1.OrderLabelsRequest]) (*connect.Response[v1.OrderLabelsResponse], error)
+	// THE ORDERS' LINES FOR THE BULK PICK LIST (the-bulk-pick-list-prototype-is-accepted): up to 50 orders that ship from
+	// the caller's warehouse, each with what its parcel carries (shop, ref, courier, resi), its take's inventory
+	// transaction (the-placement-page-reads-racks-by-transaction-id) and its lines — product and quantity, never money.
+	// OrderList answers a summary with no lines and OrderDetail one order, so the list's ticked orders are read here at
+	// once instead of one OrderDetail each.
+	OrderPickLines(context.Context, *connect.Request[v1.OrderPickLinesRequest]) (*connect.Response[v1.OrderPickLinesResponse], error)
+	// THE PRINT PAGE'S ORDERS (the-print-page-and-the-courier-count-prototype-is-accepted): up to 50 orders that ship from
+	// the caller's warehouse, each with what its line on the print page shows — its step, shop, ref, courier and resi — and
+	// whether a label file is attached, so an order with none is named BEFORE the print. OrderList has no ids and OrderDetail
+	// reads one order; OrderPickLines carries no label. So the chosen orders are read here at once instead of one
+	// OrderDetail each.
+	OrderPrintByIds(context.Context, *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error)
+	// THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop): the marketplace reference of each
+	// order on one page of the settlement list, in ONE call per page. Selling owns the ref; settlement never stores a copy,
+	// so the list always reads its current value. Asked by the same roles as OrderSettlementList, for the caller's own
+	// orders only.
+	OrderRefsByIds(context.Context, *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error)
+	// ── ORDER TAGS (backlog #100, orders-have-their-own-tag-list; messages in order_tag.proto) ─────────────────────────
+	//
+	// The orders' OWN tag list — apart from the restocks' — one for every team, system and custom tags.
+	//
+	// The orders' list, every team's — the lists' Tag filter and the order pages' add box.
+	OrderTagList(context.Context, *connect.Request[v1.OrderTagListRequest]) (*connect.Response[v1.OrderTagListResponse], error)
+	// The admins' Kelola tag pesanan: each tag with how many orders carry it.
+	OrderTagManageList(context.Context, *connect.Request[v1.OrderTagManageListRequest]) (*connect.Response[v1.OrderTagManageListResponse], error)
+	// A custom tag; a name already on the orders' list answers that tag, never a twin.
+	OrderTagCreate(context.Context, *connect.Request[v1.OrderTagCreateRequest]) (*connect.Response[v1.OrderTagCreateResponse], error)
+	// A system tag, by an admin; the same one-name-one-tag answer.
+	OrderTagSystemCreate(context.Context, *connect.Request[v1.OrderTagSystemCreateRequest]) (*connect.Response[v1.OrderTagSystemCreateResponse], error)
+	// Rename, the admins' alone.
+	OrderTagRename(context.Context, *connect.Request[v1.OrderTagRenameRequest]) (*connect.Response[v1.OrderTagRenameResponse], error)
+	// Delete, the admins' alone — off every order too.
+	OrderTagDelete(context.Context, *connect.Request[v1.OrderTagDeleteRequest]) (*connect.Response[v1.OrderTagDeleteResponse], error)
+	// A custom tag on / off an order — either side, every role but a monitor, every status.
+	OrderTagAdd(context.Context, *connect.Request[v1.OrderTagAddRequest]) (*connect.Response[v1.OrderTagAddResponse], error)
+	OrderTagRemove(context.Context, *connect.Request[v1.OrderTagRemoveRequest]) (*connect.Response[v1.OrderTagRemoveResponse], error)
+	// An admin's system tag on / off an order.
+	OrderSystemTagAdd(context.Context, *connect.Request[v1.OrderSystemTagAddRequest]) (*connect.Response[v1.OrderSystemTagAddResponse], error)
+	OrderSystemTagRemove(context.Context, *connect.Request[v1.OrderSystemTagRemoveRequest]) (*connect.Response[v1.OrderSystemTagRemoveResponse], error)
 }
 
 // NewOrderServiceClient constructs a client for the warehouse.selling.v1.OrderService service. By
@@ -240,6 +329,12 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(orderServiceMethods.ByName("OrderReceiptUpdate")),
 			connect.WithClientOptions(opts...),
 		),
+		orderShopUpdate: connect.NewClient[v1.OrderShopUpdateRequest, v1.OrderShopUpdateResponse](
+			httpClient,
+			baseURL+OrderServiceOrderShopUpdateProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderShopUpdate")),
+			connect.WithClientOptions(opts...),
+		),
 		shopeeOrderImport: connect.NewClient[v1.ShopeeOrderImportRequest, v1.ShopeeOrderImportResponse](
 			httpClient,
 			baseURL+OrderServiceShopeeOrderImportProcedure,
@@ -294,6 +389,89 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		orderPickLines: connect.NewClient[v1.OrderPickLinesRequest, v1.OrderPickLinesResponse](
+			httpClient,
+			baseURL+OrderServiceOrderPickLinesProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderPickLines")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		orderPrintByIds: connect.NewClient[v1.OrderPrintByIdsRequest, v1.OrderPrintByIdsResponse](
+			httpClient,
+			baseURL+OrderServiceOrderPrintByIdsProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderPrintByIds")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		orderRefsByIds: connect.NewClient[v1.OrderRefsByIdsRequest, v1.OrderRefsByIdsResponse](
+			httpClient,
+			baseURL+OrderServiceOrderRefsByIdsProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderRefsByIds")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagList: connect.NewClient[v1.OrderTagListRequest, v1.OrderTagListResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagListProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagManageList: connect.NewClient[v1.OrderTagManageListRequest, v1.OrderTagManageListResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagManageListProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagManageList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagCreate: connect.NewClient[v1.OrderTagCreateRequest, v1.OrderTagCreateResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagCreateProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagSystemCreate: connect.NewClient[v1.OrderTagSystemCreateRequest, v1.OrderTagSystemCreateResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagSystemCreateProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagSystemCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagRename: connect.NewClient[v1.OrderTagRenameRequest, v1.OrderTagRenameResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagRenameProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagRename")),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagDelete: connect.NewClient[v1.OrderTagDeleteRequest, v1.OrderTagDeleteResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagDeleteProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagDelete")),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagAdd: connect.NewClient[v1.OrderTagAddRequest, v1.OrderTagAddResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagAddProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		orderTagRemove: connect.NewClient[v1.OrderTagRemoveRequest, v1.OrderTagRemoveResponse](
+			httpClient,
+			baseURL+OrderServiceOrderTagRemoveProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderTagRemove")),
+			connect.WithClientOptions(opts...),
+		),
+		orderSystemTagAdd: connect.NewClient[v1.OrderSystemTagAddRequest, v1.OrderSystemTagAddResponse](
+			httpClient,
+			baseURL+OrderServiceOrderSystemTagAddProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderSystemTagAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		orderSystemTagRemove: connect.NewClient[v1.OrderSystemTagRemoveRequest, v1.OrderSystemTagRemoveResponse](
+			httpClient,
+			baseURL+OrderServiceOrderSystemTagRemoveProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderSystemTagRemove")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -308,6 +486,7 @@ type orderServiceClient struct {
 	orderReturnAccept         *connect.Client[v1.OrderReturnAcceptRequest, v1.OrderReturnAcceptResponse]
 	orderNoteCreate           *connect.Client[v1.OrderNoteCreateRequest, v1.OrderNoteCreateResponse]
 	orderReceiptUpdate        *connect.Client[v1.OrderReceiptUpdateRequest, v1.OrderReceiptUpdateResponse]
+	orderShopUpdate           *connect.Client[v1.OrderShopUpdateRequest, v1.OrderShopUpdateResponse]
 	shopeeOrderImport         *connect.Client[v1.ShopeeOrderImportRequest, v1.ShopeeOrderImportResponse]
 	tiktokOrderImport         *connect.Client[v1.TiktokOrderImportRequest, v1.TiktokOrderImportResponse]
 	orderProductActivityByIds *connect.Client[v1.OrderProductActivityByIdsRequest, v1.OrderProductActivityByIdsResponse]
@@ -316,6 +495,19 @@ type orderServiceClient struct {
 	orderByExternalRefs       *connect.Client[v1.OrderByExternalRefsRequest, v1.OrderByExternalRefsResponse]
 	orderCreatorList          *connect.Client[v1.OrderCreatorListRequest, v1.OrderCreatorListResponse]
 	orderLabels               *connect.Client[v1.OrderLabelsRequest, v1.OrderLabelsResponse]
+	orderPickLines            *connect.Client[v1.OrderPickLinesRequest, v1.OrderPickLinesResponse]
+	orderPrintByIds           *connect.Client[v1.OrderPrintByIdsRequest, v1.OrderPrintByIdsResponse]
+	orderRefsByIds            *connect.Client[v1.OrderRefsByIdsRequest, v1.OrderRefsByIdsResponse]
+	orderTagList              *connect.Client[v1.OrderTagListRequest, v1.OrderTagListResponse]
+	orderTagManageList        *connect.Client[v1.OrderTagManageListRequest, v1.OrderTagManageListResponse]
+	orderTagCreate            *connect.Client[v1.OrderTagCreateRequest, v1.OrderTagCreateResponse]
+	orderTagSystemCreate      *connect.Client[v1.OrderTagSystemCreateRequest, v1.OrderTagSystemCreateResponse]
+	orderTagRename            *connect.Client[v1.OrderTagRenameRequest, v1.OrderTagRenameResponse]
+	orderTagDelete            *connect.Client[v1.OrderTagDeleteRequest, v1.OrderTagDeleteResponse]
+	orderTagAdd               *connect.Client[v1.OrderTagAddRequest, v1.OrderTagAddResponse]
+	orderTagRemove            *connect.Client[v1.OrderTagRemoveRequest, v1.OrderTagRemoveResponse]
+	orderSystemTagAdd         *connect.Client[v1.OrderSystemTagAddRequest, v1.OrderSystemTagAddResponse]
+	orderSystemTagRemove      *connect.Client[v1.OrderSystemTagRemoveRequest, v1.OrderSystemTagRemoveResponse]
 }
 
 // OrderCreate calls warehouse.selling.v1.OrderService.OrderCreate.
@@ -363,6 +555,11 @@ func (c *orderServiceClient) OrderReceiptUpdate(ctx context.Context, req *connec
 	return c.orderReceiptUpdate.CallUnary(ctx, req)
 }
 
+// OrderShopUpdate calls warehouse.selling.v1.OrderService.OrderShopUpdate.
+func (c *orderServiceClient) OrderShopUpdate(ctx context.Context, req *connect.Request[v1.OrderShopUpdateRequest]) (*connect.Response[v1.OrderShopUpdateResponse], error) {
+	return c.orderShopUpdate.CallUnary(ctx, req)
+}
+
 // ShopeeOrderImport calls warehouse.selling.v1.OrderService.ShopeeOrderImport.
 func (c *orderServiceClient) ShopeeOrderImport(ctx context.Context, req *connect.Request[v1.ShopeeOrderImportRequest]) (*connect.ServerStreamForClient[v1.ShopeeOrderImportResponse], error) {
 	return c.shopeeOrderImport.CallServerStream(ctx, req)
@@ -403,21 +600,86 @@ func (c *orderServiceClient) OrderLabels(ctx context.Context, req *connect.Reque
 	return c.orderLabels.CallUnary(ctx, req)
 }
 
+// OrderPickLines calls warehouse.selling.v1.OrderService.OrderPickLines.
+func (c *orderServiceClient) OrderPickLines(ctx context.Context, req *connect.Request[v1.OrderPickLinesRequest]) (*connect.Response[v1.OrderPickLinesResponse], error) {
+	return c.orderPickLines.CallUnary(ctx, req)
+}
+
+// OrderPrintByIds calls warehouse.selling.v1.OrderService.OrderPrintByIds.
+func (c *orderServiceClient) OrderPrintByIds(ctx context.Context, req *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error) {
+	return c.orderPrintByIds.CallUnary(ctx, req)
+}
+
+// OrderRefsByIds calls warehouse.selling.v1.OrderService.OrderRefsByIds.
+func (c *orderServiceClient) OrderRefsByIds(ctx context.Context, req *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error) {
+	return c.orderRefsByIds.CallUnary(ctx, req)
+}
+
+// OrderTagList calls warehouse.selling.v1.OrderService.OrderTagList.
+func (c *orderServiceClient) OrderTagList(ctx context.Context, req *connect.Request[v1.OrderTagListRequest]) (*connect.Response[v1.OrderTagListResponse], error) {
+	return c.orderTagList.CallUnary(ctx, req)
+}
+
+// OrderTagManageList calls warehouse.selling.v1.OrderService.OrderTagManageList.
+func (c *orderServiceClient) OrderTagManageList(ctx context.Context, req *connect.Request[v1.OrderTagManageListRequest]) (*connect.Response[v1.OrderTagManageListResponse], error) {
+	return c.orderTagManageList.CallUnary(ctx, req)
+}
+
+// OrderTagCreate calls warehouse.selling.v1.OrderService.OrderTagCreate.
+func (c *orderServiceClient) OrderTagCreate(ctx context.Context, req *connect.Request[v1.OrderTagCreateRequest]) (*connect.Response[v1.OrderTagCreateResponse], error) {
+	return c.orderTagCreate.CallUnary(ctx, req)
+}
+
+// OrderTagSystemCreate calls warehouse.selling.v1.OrderService.OrderTagSystemCreate.
+func (c *orderServiceClient) OrderTagSystemCreate(ctx context.Context, req *connect.Request[v1.OrderTagSystemCreateRequest]) (*connect.Response[v1.OrderTagSystemCreateResponse], error) {
+	return c.orderTagSystemCreate.CallUnary(ctx, req)
+}
+
+// OrderTagRename calls warehouse.selling.v1.OrderService.OrderTagRename.
+func (c *orderServiceClient) OrderTagRename(ctx context.Context, req *connect.Request[v1.OrderTagRenameRequest]) (*connect.Response[v1.OrderTagRenameResponse], error) {
+	return c.orderTagRename.CallUnary(ctx, req)
+}
+
+// OrderTagDelete calls warehouse.selling.v1.OrderService.OrderTagDelete.
+func (c *orderServiceClient) OrderTagDelete(ctx context.Context, req *connect.Request[v1.OrderTagDeleteRequest]) (*connect.Response[v1.OrderTagDeleteResponse], error) {
+	return c.orderTagDelete.CallUnary(ctx, req)
+}
+
+// OrderTagAdd calls warehouse.selling.v1.OrderService.OrderTagAdd.
+func (c *orderServiceClient) OrderTagAdd(ctx context.Context, req *connect.Request[v1.OrderTagAddRequest]) (*connect.Response[v1.OrderTagAddResponse], error) {
+	return c.orderTagAdd.CallUnary(ctx, req)
+}
+
+// OrderTagRemove calls warehouse.selling.v1.OrderService.OrderTagRemove.
+func (c *orderServiceClient) OrderTagRemove(ctx context.Context, req *connect.Request[v1.OrderTagRemoveRequest]) (*connect.Response[v1.OrderTagRemoveResponse], error) {
+	return c.orderTagRemove.CallUnary(ctx, req)
+}
+
+// OrderSystemTagAdd calls warehouse.selling.v1.OrderService.OrderSystemTagAdd.
+func (c *orderServiceClient) OrderSystemTagAdd(ctx context.Context, req *connect.Request[v1.OrderSystemTagAddRequest]) (*connect.Response[v1.OrderSystemTagAddResponse], error) {
+	return c.orderSystemTagAdd.CallUnary(ctx, req)
+}
+
+// OrderSystemTagRemove calls warehouse.selling.v1.OrderService.OrderSystemTagRemove.
+func (c *orderServiceClient) OrderSystemTagRemove(ctx context.Context, req *connect.Request[v1.OrderSystemTagRemoveRequest]) (*connect.Response[v1.OrderSystemTagRemoveResponse], error) {
+	return c.orderSystemTagRemove.CallUnary(ctx, req)
+}
+
 // OrderServiceHandler is an implementation of the warehouse.selling.v1.OrderService service.
 type OrderServiceHandler interface {
 	OrderCreate(context.Context, *connect.Request[v1.OrderCreateRequest]) (*connect.Response[v1.OrderCreateResponse], error)
 	OrderList(context.Context, *connect.Request[v1.OrderListRequest]) (*connect.Response[v1.OrderListResponse], error)
 	OrderDetail(context.Context, *connect.Request[v1.OrderDetailRequest]) (*connect.Response[v1.OrderDetailResponse], error)
 	// Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-	// warehouse hands a processed or picked order back to PENDING first. It returns the stock, publishes
+	// warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
 	// OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
 	OrderCancel(context.Context, *connect.Request[v1.OrderCancelRequest]) (*connect.Response[v1.OrderCancelResponse], error)
 	// EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-	// confirm, pick, hand back and handover, and customer service's shipped, completed, problem, lost and
+	// confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
 	// forced return. The server holds the table of who may make which move. Many orders at once — a
 	// handover scan of 30 parcels is one call, with a result per order.
 	//
-	//	pending → processed → picked → shipping → shipped → completed
+	//	pending → processed → packed → shipping → shipped → completed
 	//	shipping / shipped / problem / completed → return · shipped / problem / return → lost
 	//
 	// Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -443,9 +705,17 @@ type OrderServiceHandler interface {
 	// Never edited and never deleted — a correction is a new note.
 	OrderNoteCreate(context.Context, *connect.Request[v1.OrderNoteCreateRequest]) (*connect.Response[v1.OrderNoteCreateResponse], error)
 	// EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-	// file, or both, while the parcel is still in the building — pending, processed, picked. From shipping on the
+	// file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
 	// courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
 	OrderReceiptUpdate(context.Context, *connect.Request[v1.OrderReceiptUpdateRequest]) (*connect.Response[v1.OrderReceiptUpdateResponse], error)
+	// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under
+	// the wrong shop to another shop of the SAME team and marketplace (a-shops-marketplace-and-team-are-fixed) that the
+	// caller may write (a-write-needs-a-grant-or-a-manager), in EVERY status — pending through lost, a cancelled order
+	// included (the owner's "C", 2026-12-01); no status is refused. A note row names the
+	// old and the new shop; OrderShopChanged moves the order's settlement account to the new shop, so that shop's
+	// statement imports, and the order metrics count the move on the day of the fix — the old shop −1, the new +1 — never
+	// re-filing a past day.
+	OrderShopUpdate(context.Context, *connect.Request[v1.OrderShopUpdateRequest]) (*connect.Response[v1.OrderShopUpdateResponse], error)
 	// THE ORDER IMPORT (the-import-moves-only-after-handover, the-order-import-is-one-rpc-per-platform): one shop's order
 	// export from the platform moves each order it names along customer service's moves after handover, and every other
 	// order is listed with its reason. One RPC per platform, each a stream of leveled log lines.
@@ -490,6 +760,45 @@ type OrderServiceHandler interface {
 	// ids — a PDF label adds its pages, a label photo one page — stored as a private ORDER_LABELS document of the
 	// warehouse, and the link is that file. A label that cannot be read is refused for its order, and the rest merge.
 	OrderLabels(context.Context, *connect.Request[v1.OrderLabelsRequest]) (*connect.Response[v1.OrderLabelsResponse], error)
+	// THE ORDERS' LINES FOR THE BULK PICK LIST (the-bulk-pick-list-prototype-is-accepted): up to 50 orders that ship from
+	// the caller's warehouse, each with what its parcel carries (shop, ref, courier, resi), its take's inventory
+	// transaction (the-placement-page-reads-racks-by-transaction-id) and its lines — product and quantity, never money.
+	// OrderList answers a summary with no lines and OrderDetail one order, so the list's ticked orders are read here at
+	// once instead of one OrderDetail each.
+	OrderPickLines(context.Context, *connect.Request[v1.OrderPickLinesRequest]) (*connect.Response[v1.OrderPickLinesResponse], error)
+	// THE PRINT PAGE'S ORDERS (the-print-page-and-the-courier-count-prototype-is-accepted): up to 50 orders that ship from
+	// the caller's warehouse, each with what its line on the print page shows — its step, shop, ref, courier and resi — and
+	// whether a label file is attached, so an order with none is named BEFORE the print. OrderList has no ids and OrderDetail
+	// reads one order; OrderPickLines carries no label. So the chosen orders are read here at once instead of one
+	// OrderDetail each.
+	OrderPrintByIds(context.Context, *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error)
+	// THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop): the marketplace reference of each
+	// order on one page of the settlement list, in ONE call per page. Selling owns the ref; settlement never stores a copy,
+	// so the list always reads its current value. Asked by the same roles as OrderSettlementList, for the caller's own
+	// orders only.
+	OrderRefsByIds(context.Context, *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error)
+	// ── ORDER TAGS (backlog #100, orders-have-their-own-tag-list; messages in order_tag.proto) ─────────────────────────
+	//
+	// The orders' OWN tag list — apart from the restocks' — one for every team, system and custom tags.
+	//
+	// The orders' list, every team's — the lists' Tag filter and the order pages' add box.
+	OrderTagList(context.Context, *connect.Request[v1.OrderTagListRequest]) (*connect.Response[v1.OrderTagListResponse], error)
+	// The admins' Kelola tag pesanan: each tag with how many orders carry it.
+	OrderTagManageList(context.Context, *connect.Request[v1.OrderTagManageListRequest]) (*connect.Response[v1.OrderTagManageListResponse], error)
+	// A custom tag; a name already on the orders' list answers that tag, never a twin.
+	OrderTagCreate(context.Context, *connect.Request[v1.OrderTagCreateRequest]) (*connect.Response[v1.OrderTagCreateResponse], error)
+	// A system tag, by an admin; the same one-name-one-tag answer.
+	OrderTagSystemCreate(context.Context, *connect.Request[v1.OrderTagSystemCreateRequest]) (*connect.Response[v1.OrderTagSystemCreateResponse], error)
+	// Rename, the admins' alone.
+	OrderTagRename(context.Context, *connect.Request[v1.OrderTagRenameRequest]) (*connect.Response[v1.OrderTagRenameResponse], error)
+	// Delete, the admins' alone — off every order too.
+	OrderTagDelete(context.Context, *connect.Request[v1.OrderTagDeleteRequest]) (*connect.Response[v1.OrderTagDeleteResponse], error)
+	// A custom tag on / off an order — either side, every role but a monitor, every status.
+	OrderTagAdd(context.Context, *connect.Request[v1.OrderTagAddRequest]) (*connect.Response[v1.OrderTagAddResponse], error)
+	OrderTagRemove(context.Context, *connect.Request[v1.OrderTagRemoveRequest]) (*connect.Response[v1.OrderTagRemoveResponse], error)
+	// An admin's system tag on / off an order.
+	OrderSystemTagAdd(context.Context, *connect.Request[v1.OrderSystemTagAddRequest]) (*connect.Response[v1.OrderSystemTagAddResponse], error)
+	OrderSystemTagRemove(context.Context, *connect.Request[v1.OrderSystemTagRemoveRequest]) (*connect.Response[v1.OrderSystemTagRemoveResponse], error)
 }
 
 // NewOrderServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -555,6 +864,12 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(orderServiceMethods.ByName("OrderReceiptUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderServiceOrderShopUpdateHandler := connect.NewUnaryHandler(
+		OrderServiceOrderShopUpdateProcedure,
+		svc.OrderShopUpdate,
+		connect.WithSchema(orderServiceMethods.ByName("OrderShopUpdate")),
+		connect.WithHandlerOptions(opts...),
+	)
 	orderServiceShopeeOrderImportHandler := connect.NewServerStreamHandler(
 		OrderServiceShopeeOrderImportProcedure,
 		svc.ShopeeOrderImport,
@@ -609,6 +924,89 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderServiceOrderPickLinesHandler := connect.NewUnaryHandler(
+		OrderServiceOrderPickLinesProcedure,
+		svc.OrderPickLines,
+		connect.WithSchema(orderServiceMethods.ByName("OrderPickLines")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderPrintByIdsHandler := connect.NewUnaryHandler(
+		OrderServiceOrderPrintByIdsProcedure,
+		svc.OrderPrintByIds,
+		connect.WithSchema(orderServiceMethods.ByName("OrderPrintByIds")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderRefsByIdsHandler := connect.NewUnaryHandler(
+		OrderServiceOrderRefsByIdsProcedure,
+		svc.OrderRefsByIds,
+		connect.WithSchema(orderServiceMethods.ByName("OrderRefsByIds")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagListHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagListProcedure,
+		svc.OrderTagList,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagManageListHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagManageListProcedure,
+		svc.OrderTagManageList,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagManageList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagCreateHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagCreateProcedure,
+		svc.OrderTagCreate,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagSystemCreateHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagSystemCreateProcedure,
+		svc.OrderTagSystemCreate,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagSystemCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagRenameHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagRenameProcedure,
+		svc.OrderTagRename,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagRename")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagDeleteHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagDeleteProcedure,
+		svc.OrderTagDelete,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagDelete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagAddHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagAddProcedure,
+		svc.OrderTagAdd,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderTagRemoveHandler := connect.NewUnaryHandler(
+		OrderServiceOrderTagRemoveProcedure,
+		svc.OrderTagRemove,
+		connect.WithSchema(orderServiceMethods.ByName("OrderTagRemove")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderSystemTagAddHandler := connect.NewUnaryHandler(
+		OrderServiceOrderSystemTagAddProcedure,
+		svc.OrderSystemTagAdd,
+		connect.WithSchema(orderServiceMethods.ByName("OrderSystemTagAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderServiceOrderSystemTagRemoveHandler := connect.NewUnaryHandler(
+		OrderServiceOrderSystemTagRemoveProcedure,
+		svc.OrderSystemTagRemove,
+		connect.WithSchema(orderServiceMethods.ByName("OrderSystemTagRemove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.selling.v1.OrderService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderServiceOrderCreateProcedure:
@@ -629,6 +1027,8 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 			orderServiceOrderNoteCreateHandler.ServeHTTP(w, r)
 		case OrderServiceOrderReceiptUpdateProcedure:
 			orderServiceOrderReceiptUpdateHandler.ServeHTTP(w, r)
+		case OrderServiceOrderShopUpdateProcedure:
+			orderServiceOrderShopUpdateHandler.ServeHTTP(w, r)
 		case OrderServiceShopeeOrderImportProcedure:
 			orderServiceShopeeOrderImportHandler.ServeHTTP(w, r)
 		case OrderServiceTiktokOrderImportProcedure:
@@ -645,6 +1045,32 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 			orderServiceOrderCreatorListHandler.ServeHTTP(w, r)
 		case OrderServiceOrderLabelsProcedure:
 			orderServiceOrderLabelsHandler.ServeHTTP(w, r)
+		case OrderServiceOrderPickLinesProcedure:
+			orderServiceOrderPickLinesHandler.ServeHTTP(w, r)
+		case OrderServiceOrderPrintByIdsProcedure:
+			orderServiceOrderPrintByIdsHandler.ServeHTTP(w, r)
+		case OrderServiceOrderRefsByIdsProcedure:
+			orderServiceOrderRefsByIdsHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagListProcedure:
+			orderServiceOrderTagListHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagManageListProcedure:
+			orderServiceOrderTagManageListHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagCreateProcedure:
+			orderServiceOrderTagCreateHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagSystemCreateProcedure:
+			orderServiceOrderTagSystemCreateHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagRenameProcedure:
+			orderServiceOrderTagRenameHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagDeleteProcedure:
+			orderServiceOrderTagDeleteHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagAddProcedure:
+			orderServiceOrderTagAddHandler.ServeHTTP(w, r)
+		case OrderServiceOrderTagRemoveProcedure:
+			orderServiceOrderTagRemoveHandler.ServeHTTP(w, r)
+		case OrderServiceOrderSystemTagAddProcedure:
+			orderServiceOrderSystemTagAddHandler.ServeHTTP(w, r)
+		case OrderServiceOrderSystemTagRemoveProcedure:
+			orderServiceOrderSystemTagRemoveHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -690,6 +1116,10 @@ func (UnimplementedOrderServiceHandler) OrderReceiptUpdate(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderReceiptUpdate is not implemented"))
 }
 
+func (UnimplementedOrderServiceHandler) OrderShopUpdate(context.Context, *connect.Request[v1.OrderShopUpdateRequest]) (*connect.Response[v1.OrderShopUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderShopUpdate is not implemented"))
+}
+
 func (UnimplementedOrderServiceHandler) ShopeeOrderImport(context.Context, *connect.Request[v1.ShopeeOrderImportRequest], *connect.ServerStream[v1.ShopeeOrderImportResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.ShopeeOrderImport is not implemented"))
 }
@@ -720,4 +1150,56 @@ func (UnimplementedOrderServiceHandler) OrderCreatorList(context.Context, *conne
 
 func (UnimplementedOrderServiceHandler) OrderLabels(context.Context, *connect.Request[v1.OrderLabelsRequest]) (*connect.Response[v1.OrderLabelsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderLabels is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderPickLines(context.Context, *connect.Request[v1.OrderPickLinesRequest]) (*connect.Response[v1.OrderPickLinesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderPickLines is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderPrintByIds(context.Context, *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderPrintByIds is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderRefsByIds(context.Context, *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderRefsByIds is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagList(context.Context, *connect.Request[v1.OrderTagListRequest]) (*connect.Response[v1.OrderTagListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagList is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagManageList(context.Context, *connect.Request[v1.OrderTagManageListRequest]) (*connect.Response[v1.OrderTagManageListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagManageList is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagCreate(context.Context, *connect.Request[v1.OrderTagCreateRequest]) (*connect.Response[v1.OrderTagCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagCreate is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagSystemCreate(context.Context, *connect.Request[v1.OrderTagSystemCreateRequest]) (*connect.Response[v1.OrderTagSystemCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagSystemCreate is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagRename(context.Context, *connect.Request[v1.OrderTagRenameRequest]) (*connect.Response[v1.OrderTagRenameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagRename is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagDelete(context.Context, *connect.Request[v1.OrderTagDeleteRequest]) (*connect.Response[v1.OrderTagDeleteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagDelete is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagAdd(context.Context, *connect.Request[v1.OrderTagAddRequest]) (*connect.Response[v1.OrderTagAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagAdd is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderTagRemove(context.Context, *connect.Request[v1.OrderTagRemoveRequest]) (*connect.Response[v1.OrderTagRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderTagRemove is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderSystemTagAdd(context.Context, *connect.Request[v1.OrderSystemTagAddRequest]) (*connect.Response[v1.OrderSystemTagAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderSystemTagAdd is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderSystemTagRemove(context.Context, *connect.Request[v1.OrderSystemTagRemoveRequest]) (*connect.Response[v1.OrderSystemTagRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderSystemTagRemove is not implemented"))
 }

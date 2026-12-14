@@ -1,5 +1,37 @@
 # Development state — inventory / warehouse_transfer
 
+✅ **2026-11-14: the transfer lists read as blocks on a phone** — uncommitted
+([the-transfer-lists-read-as-blocks-on-a-phone](../../business/inventory/warehouse_transfer_decision.md#the-transfer-lists-read-as-blocks-on-a-phone)).
+Both lists (`pages/warehouse-transfer-selling`, `-warehouse`) read `useIsMobile()` — the prototype gate
+`features/warehouseTransfer/phonePrototype.tsx` is deleted. Below `md`: the page title (the selling list's New Transfer as
+its ＋), the eight tabs on one sliding row that never shrink, one block per transfer (`components/SellingTransferBlock`,
+`components/WarehouseTransferBlock` — the warehouse block's next act is the desktop row's own `WarehouseTransferActions`,
+so it runs the same dialog and write; its parcel line shows a tracking number with no courier too). Both shells: the
+empty-list hint where the rows would be (nothing matches — on All too — says so with *Clear Filters*; an empty tab names
+its status; nothing yet says where transfers come from) and the growing pager (per-page on a desktop, centred without it
+on a phone). The warehouse DESKTOP owner cell names who opened it, small under the team (TeamItem `xs` + *by <name>* +
+the Root badge), as the restock inbound row does. No backend: the list already carried `created_by_user_id` and
+`created_by_is_override` (2026-11-12). An override by-line wraps instead of clamping, so the badge stays whole with long
+names at 320 px. Stories: each page's `index.stories.tsx` (Default, Mobile at 390) + `stories/{Rows,Filters,Phone}.stories.tsx`
+(kit in `stories/kit.tsx`; phone checks shared in `features/warehouseTransfer/storyPhone.ts`) — 52 tests, no
+`layout: "padded"`; e2e `transfers.spec.ts` *on a phone the lists read as blocks, and A processes one from its block*.
+
+🔨 **2026-11-13: Koreksi Jumlah Terima — the screens** — uncommitted. *Correct Received Count* on warehouse B's
+transfer page (B's Owner / Admin, Root; accepted only; in the ⋯ menu on a phone) opens the same form
+(`useCorrectTransferReceivedCount`); the lines read *corrected from N* and *N (correction)*, the selling team's history
+row its money, B's batch history the correction — see [restock.md](restock.md). Stories in
+`features/receivedCount/ReceivedCount.stories.tsx`, e2e `the_received_count_is_corrected.spec.ts`.
+
+🔨 **2026-11-13: Koreksi Jumlah Terima — the backend** — uncommitted.
+`WarehouseTransferService.WarehouseTransferReceivedCountCorrect` (`inventory_v1/warehouse_transfer_received_count_correct.go`)
+— warehouse B's Owner / Admin (Root, the Administrator stamped), the restock's rules with what was SENT as the ceiling;
+the units move in the line's layers' batches at B as if typed right at the accept (out: the newest good layers first; in:
+the next layers, a layer with no batch at B minted at its price), one `warehouse_transfer_count_corrections` row per
+batch moved (00043), `transfer_correction` rows, the line's `arrived_count`, and the Transfer metric's received on the
+correction's day, signed. No event, no Team Balance. The detail carries the same correction fields as the restock's.
+Tests `warehouse_transfer_received_count_correct_test.go` (7) and the race / perf files —
+[rpc.md](../../services/inventory_service/rpc.md#koreksi-jumlah-terima--restockreceivedcountcorrect--warehousetransferreceivedcountcorrect-backend-built-2026-11-13).
+
 ✅ **2026-11-05: the shipping's account is server-checked** — uncommitted. `WarehouseTransferCreate` and
 `WarehouseTransferUpdate` refuse an account that is not one of the paying team's ACTIVE accounts — operational or not
 ([a-transfers-shipping-is-paid-from-any-active-account](../../business/inventory/warehouse_transfer_decision.md#a-transfers-shipping-is-paid-from-any-active-account),
@@ -16,7 +48,7 @@ perf `cmd/app_development/transfer_accounts_perf_test.go` (Create +3 reads; [Upd
 `TransferForm › A Refused Paying Account Is Said` and `SellingTransferActions › A Refused Paying Account Is Said` archive
 the picked account mid-flight.
 
-✅ **2026-11-05: the first e2e** — `frontend/e2e/transfers.spec.ts` (6 serial tests, sorts after `orders.spec` and
+✅ **2026-11-05: the first e2e** — `frontend/e2e/inventory/transfer_wants_to_move_stock.spec.ts` (6 serial tests, sorts after `orders.spec` and
 `statement.spec`), uncommitted. Root's team 1 opens a transfer A → B on the form (`/inventories/transfer/new`) with a
 Rp 20.000 shipping cost paid from an operational account; A processes and ships it from the detail page's actions; B
 counts it in on the accept page (rack + a Rp 15.000 courier's charge with its note). Asserts: A's rack 10 → 6 at ship and
@@ -73,7 +105,7 @@ stateDiagram-v2
 | product facts | `ProductFact` gained `SKU`, `Name` (the line's snapshot); the composition root's reader fills them |
 | frontend: features | `features/warehouseTransfer/`: `queries.ts` (list, detail, 8 mutations — Create/Cancel/Accept also invalidate stock), `adapt.ts`, `statusTabs.ts`, `summary.ts` (units, broken/missing, direction, `parseTransferId`), `SellingTransferActions` (Edit Cost · Cancel · Mark Lost + dialogs), `WarehouseTransferActions` (Process · Ship · Sign · Accept by side + dialogs), `TransferTimeline`, `TransferItemsCell`, `TransferDetailCards` (route, parcel, lines) — each with a story; `storyTransfer.ts` (stories only) |
 | frontend: components | `badges/WarehouseTransferStatusBadge` (+ story) |
-| frontend: pages | `warehouse-transfer-selling`, `-form`, `-selling-detail`, `-warehouse` (Outgoing/Incoming segment), `-warehouse-detail` (A's pick list), `-accept` (+ `count.ts`, `components/CountLineCard`) — each with `pending.ts` and `index.stories.tsx` |
+| frontend: pages | `warehouse-transfer-selling`, `-form`, `-selling-detail`, `-warehouse` (Outgoing/Incoming segment), `-warehouse-detail` (A's pick list), `-accept` (+ `count.ts`, `components/CountLineCard`) — each with `pending.ts` and `index.stories.tsx`; the two lists draw a block per transfer on a phone (`components/*TransferBlock.tsx`) and split their stories by part (`stories/`) |
 | routing | `/inventories/transfer` (+ `/new`, `/:transferId`, `/:transferId/accept`) — list and detail pick the selling or warehouse page by team type, like restock; nav entry *Transfers* in `inventoriesFor` for both team types |
 | Storybook | `.storybook/warehouseTransferFixtures.ts` (601–609) · `.storybook/warehouseTransferStub.ts` plays the rules · registered in `stubTransport.ts` |
 | docs | `docs/services/inventory_service/rpc.md` § Warehouse transfers — built, the create and accept flows as written, the build's choices |
@@ -109,14 +141,24 @@ stateDiagram-v2
    rack's history (`transfer_in` / `transfer_out`); the contract's money is `double` with the frontend;
    `InventoryService.StockTransfer` is gone from the contract.
 3. **The in-transit figure** on the team's stock screen (`the-transfer-is-where-goods-in-transit-are`): Σ of its
-   transfers' lines in `created`…`lost`, not built anywhere yet.
+   transfers' lines in `created`…`lost`. ✅ **Backend built 2026-11-15** — `OwnerStockItem.in_transit_qty/value` and
+   `OwnerStockPreview.in_transit_qty/value` (`OwnerStockByIds` one statement per page, `OwnerStockStat`), lost included,
+   cancel/accepted not, under the RECEIVING warehouse with the lens, equal to the Transfer metric's in transit; inventory
+   `00045` partial index `warehouse_transfers_in_transit_idx` (tests `owner_stock_test.go` `TestOwnerStockInTransit_*`,
+   probe `TestPerf_OwnerStockInTransit`, [rpc.md](../../services/inventory_service/rpc.md#in-transit)). ✅ **Screens
+   built 2026-11-15** ([in-transit-is-its-own-figure-beside-siap-and-dikirim](../../technical/frontend/products_decision.md#in-transit-is-its-own-figure-beside-siap-and-dikirim),
+   [the-in-transit-column-shows-while-any-is-in-transit](../../technical/frontend/products_decision.md#the-in-transit-column-shows-while-any-is-in-transit)):
+   the product list's *Dalam transfer* column (only while the strip's figure for the team + lens is above zero), the
+   phone block's fact, the stat tile and the product page's highlight + Per Gudang Overview row (always, 0 pcs
+   included) — see [product/context.md](../product/context.md#2026-11-15--goods-in-transit-on-the-product-screens);
+   e2e `the_goods_in_transit.spec.ts`.
 4. ✅ **The count lock** *(built 2026-11-03)*: a rack being counted refuses B's put-away (`PutOnPlacements` → `RefuseCounted`)
    ([a-lock-stops-sales-and-cancels-too](../../business/inventory/opname_decision.md#a-lock-stops-sales-and-cancels-too)).
 5. ✅ `audit-rpc-performance` on create and accept — fixed 2026-10-17, 19 and 23 statements whatever the lines (stage 5).
 
 ## Elsewhere
 
-- The list pages have no phone arrangement yet (one block per row, FilterBar sheet) — the same gap as restock's lists.
+- ✅ The list pages read as blocks on a phone since 2026-11-14 (see the top of this file).
 - The stub picks every line from A's FIRST rack (it knows no rack counts) and prices new lines from a fixed table; the
   fixtures show the real split (601's Beras over two racks).
 - `pickTeamIn` in the form story exists because `TeamSelect` remounts when its list lands: a story with two TeamSelects

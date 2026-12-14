@@ -130,6 +130,61 @@ sequenceDiagram
 ⚠ **The route is an open webhook**, as the restock's is: restrict `/event/liability-warehouse-transfer-accepted/push` at
 the ingress to Pub/Sub's push.
 
+## The courier at a custom shipment's handover — `ChargeCustomShipmentCourier`
+
+The restock's twin at a **custom shipment**'s handover, for a *Gudang bayar* parcel
+([the-courier-is-paid-by-the-team-or-by-the-warehouse](../../business/custom_shipments/context_decision.md#the-courier-is-paid-by-the-team-or-by-the-warehouse),
+*as a restock's courier charge*; its own type per
+[a-transfer-charge-is-a-transfer-fee](../../business/balance/context_decision.md#a-transfer-charge-is-a-transfer-fee)):
+the warehouse pays the courier on the spot, types the real cost at the handover (0 allowed), and liability posts the
+debt when *Custom Shipment Handed Over* arrives. A *Kami bayar* parcel's courier is an expense on the team's own account
+(financial_account's custom-shipment listener) and never reaches Team Balance. Built 2026-11-19 (backlog #88 P4).
+
+```mermaid
+sequenceDiagram
+    participant W as the warehouse
+    participant I as inventory_service
+    participant PS as Pub/Sub
+    participant S as liability_service
+
+    W->>I: CustomShipmentHandover - picked to handed over, the courier cost when the warehouse pays
+    I->>PS: Custom Shipment Handed Over - after every handover, payer and warehouse_cost
+    PS->>S: push to /event/liability-custom-shipment-handed-over/push
+    S->>S: a TEAM payer posts nothing - acked
+    S->>S: ChargeCustomShipmentCourier - custom_shipment_fee keyed by the parcel, two legs
+```
+
+| | |
+| --- | --- |
+| who owes whom | the parcel's selling team (`team_id`) owes the warehouse it shipped from (`warehouse_id`) |
+| the source | **`custom_shipment_fee`** (`LIABILITY_SOURCE_TYPE_CUSTOM_SHIPMENT_FEE = 11`, the business word per the-ledger-speaks-the-business-words), `source_id` = the custom shipment — never `incidental_fee` nor `transfer_fee`: parcel 41 beside restock 41 or transfer 41 for the same pair would be swallowed as a redelivery. Proved by `TestChargeCustomShipmentCourier_DoesNotCollideWithARestockOrATransferOfTheSameNumber` |
+| only *Gudang bayar* | the push handler posts only `payer = WAREHOUSE`; a TEAM (or unknown) payer's handover posts nothing even if it carried a cost — the team's courier money never lands in the warehouse's books (`TestPushHandler_ATeamPaidHandoverPostsNothingInTheWarehousesBooks`, the-custom-shipments-prototype-is-accepted) |
+| the amount | `warehouse_cost`, a double as inventory stores it, posted exact (the-backend-never-rounds-money) |
+| 0 | posts nothing, acked — the warehouse may type 0 |
+| to oneself | nothing — skipped before `PostEntry`, as the transfer's |
+| a redelivery | posts nothing new — `ErrAlreadyPosted` is the normal answer; 8 deliveries at once post once, and beside a restock's and a transfer's charge of the same number all three post with no deadlock (`custom_shipment_courier_charge_race_test.go`) |
+| actor | the event's `actor_id` (who handed it over) and `actor_is_override`, stamped on both legs |
+| the screens | the history reads it as `CUSTOM_SHIPMENT_FEE` with the parcel's id; `LiabilityDaily`'s `by_source` carries it under key 11 — the daily statement's one courier column adds it to the restock's, the return's and the transfer's (frontend, backlog #88 P5) |
+| no reversal | a parcel is never cancelled after the pick (a-custom-shipment-is-cancelled-only-while-requested), so a handed-over charge is never reversed |
+
+⚠ **The route is an open webhook**, as the others are: restrict `/event/liability-custom-shipment-handed-over/push` at
+the ingress to Pub/Sub's push.
+
+### An inbound parcel's door charge, at its Terima (backlog #101, built 2026-11-20)
+
+A supplier's RESHIPPING comes in as an INBOUND custom shipment
+([a-suppliers-reshipping-comes-in-as-a-custom-shipment](../../business/custom_shipments/context_decision.md#a-suppliers-reshipping-comes-in-as-a-custom-shipment),
+🔄 A: the restock's door charge, [the-courier-charge-is-noted-at-tiba-and-final-at-terima](../../business/inventory/restock_decision.md#the-courier-charge-is-noted-at-tiba-and-final-at-terima)):
+the warehouse pays the courier at the door, notes the charge at Tiba (no money), and Terima's figure is final. Inventory
+publishes *Custom Shipment Received* (414, `custom-shipment-received:<id>`) after the count; the push handler's
+`Event_CustomShipmentReceived` case calls the SAME `ChargeCustomShipmentCourier` with `door_charge` — a
+`custom_shipment_fee` keyed by the parcel, the selling team (`team_id`) owing the warehouse it came to
+(`warehouse_id`), the actor who counted it in. 0 posts nothing; a redelivery posts once. No collision with a
+handover's fee: an inbound parcel is never handed over, and parcel ids are one sequence. Subscription
+`liability-custom-shipment-received` (`CustomShipmentReceivedSubscription`, declared in `tools/san/pubsub.go`),
+proved through the real mux by `TestRegister_AnInboundParcelsDoorChargeReachesTheLedger` and end to end in
+`backend/cmd/app_development/restock_resolutions_test.go`. ⚠ The route is an open webhook too.
+
 ## How the two services are joined
 
 `inventory_service` declares `LiabilityPoster` in its own terms and imports nothing from liability; the adapter lives in
@@ -327,13 +382,30 @@ No page cursor, and that does not breach HARD RULE 9 — the rule guards a `repe
 | | |
 | --- | --- |
 | Both bounds **required** | an open end is the unbounded read the rule is about |
-| Span **capped at 366 days** | `InvalidArgument` beyond it — refused, never clamped |
-| Result | a ten-year-old ledger and a one-year-old ledger return the same 366 rows |
+| Span **capped per grain** | 366 days · 60 months · 20 years (`san_period`, both ends counted) — `InvalidArgument` beyond it, refused, never clamped |
+| Result | a ten-year-old ledger and a one-year-old ledger return the same 366 day rows at most |
 
-The cap must equal revenue's and expense's. All three are read side by side, and a cap that differed would
-let the statement load part of a period and still look complete. It lives in **four** places:
-`maxPeriodDays` in liability, revenue and expense, and `MAX_PERIOD_DAYS` in
-[frontend/src/lib/period.ts](../../../frontend/src/lib/period.ts).
+The cap must equal ExpenseDaily's. Both are read side by side, and a cap that differed would let the statement load part
+of a period and still look complete. It lives in **one** place on the server — `backend/pkgs/san_period`
+(`Grain.MaxBuckets`), which both handlers call — and the daily statement bounds every grain by `MAX_PERIOD_DAYS` in
+[frontend/src/lib/period.ts](../../../frontend/src/lib/period.ts) (its windows are unchanged).
+
+### The grain is grouped on the server
+
+[periods-are-grouped-on-the-server](../../business/settlement/context_decision.md#periods-are-grouped-on-the-server):
+`LiabilityDailyRequest.group_by` (`analytic_base.v1.GroupType` — DAILY, MONTHLY or YEARLY; unset reads DAILY) picks the
+grain, and the ONE grouped query groups by the bucket of the **Jakarta** day —
+`date_trunc('month' | 'year', ((created_at AT TIME ZONE 'Asia/Jakarta')::date)::timestamp)::date`
+(`san_period.Grain.Bucket`). Each item's `date` is the bucket's first calendar day (`2026-08-01`, `2026-01-01`); a leg
+owed at 00:30 WIB on 1 January (17:30 UTC on 31 December) lands in January and in that year. A month is exactly the sum
+of its day rows (legs, net, every source); the browser never adds days into months. The grouped rows are sorted in Go,
+not by an `ORDER BY` — with one, Postgres grouped three years of a busy warehouse's legs by sorting them all and spilled
+the sort to disk (`external merge`, 0.47–1.8 s cold); without it, it hashes them into the handful of buckets (≈ 72 ms).
+
+Pinned by `TestLiabilityDaily_AMonthsAndAYearsRowAreTheSumOfTheirJakartaDays` (30 Dec → 1 Feb, legs at 23:59 WIB on
+31 December, 00:00 and 00:30 WIB on 1 January, 23:30 WIB on 31 January and 06:00 WIB on 1 February — the UTC calendar
+would put three of them in the other bucket — a fee and its reversal in January; months and years equal the day rows
+summed, the footer equal at every grain) and `TestLiabilityDaily_TheSpanFollowsTheGrain`.
 
 ### Sparse series, one calendar
 
@@ -366,12 +438,18 @@ Pinned by `TestLiabilityDaily_AnAmountOwedBefore0700WIBLandsOnItsJakartaDay` (00
 23:59 WIB the evening before does not) and `TestLiabilityDaily_TheLastDayOfThePeriodCountsInFull` (23:30 WIB counts,
 00:05 WIB the next day does not — though both are the same UTC day).
 
-**Performance** (`TestPerf_LiabilityDaily`, `-tags perfaudit`, 2026-11-05): one query; 50 000 legs for the team among
-500 000 — a 31-day period **10.7 ms** median, a 366-day period **30 ms**. The plan is the one the UTC grouping had (a
-bitmap scan of `liability_logs_pair_idx` on its `team_id` prefix, then the `created_at` filter; the probe EXPLAINs both
-groupings side by side: 9.7 vs 9.2 ms, 28.5 vs 21.7 ms) — the change moved the group key, not the access path. Not
-heavy, so no audit file. The `created_at` filter removes 46 125 of the team's rows on the 31-day period: an index on
-`(team_id, created_at)` would narrow it, the owner's call if a team's ledger grows far past this.
+**Performance** (`TestPerf_LiabilityDaily`, `-tags perfaudit`, 2026-11-15): one query at every grain; a busy warehouse's
+100 000 legs over three years among 575 000, interleaved — a month daily **2.1 ms**, a year daily **21.9 ms**, the year
+monthly **23.3 ms** (12 rows), three years yearly **71.8 ms** (3 rows). Index `liability_logs_team_created_idx (team_id,
+created_at)` (liability `00015`, a pure index — [a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+before it the read seq-scanned or walked the team's whole history through `liability_logs_pair_idx` — a month daily 22.6 →
+2.5 ms (generic plan 152 → 2.6 ms), a year daily 37 → 23.5 ms, a year monthly 38 → 24 ms, three years unchanged.
+Before/after on one seed (HEAD's handler without the index vs this one with it): Harian a month 21.6 → 2.4 ms, a year
+37.4 → 20.9 ms; Bulanan 37.2 ms for 365 day rows the browser added up → 21.9 ms for 12 rows; Tahunan over three years
+112 ms as three one-year daily reads (1 096 rows) → 64 ms in one. Months equal the day rows summed (largest difference 0).
+The three-year read passes 50 ms — every leg of the team is read and hashed — so it has an audit file:
+[LiabilityDaily.md](../../../audits/services/liability_service/performances/LiabilityDaily.md). (2026-11-05, the Jakarta
+day: 10.7 ms / 30 ms at 50 000 legs, the plan unchanged from the UTC grouping.)
 
 ### The totals are built in the fold, not by a second query
 
@@ -660,7 +738,12 @@ sequenceDiagram
 
     C->>C: open the proof and check it manually
 
-    alt the money is there
+    alt the payer takes it back first
+        P->>S: LiabilityPaymentCancel — a selling payer's owner or admin
+        Note over S: lock FOR UPDATE, demand status = recorded
+        Note over S: status = cancelled. NOTHING is posted.
+        S-->>C: gone from the badge and the awaiting list, kept in the history
+    else the money is there
         C->>S: LiabilityPaymentConfirm — Received into
         Note over S: lock FOR UPDATE, demand status = recorded
         S->>S: status = confirmed AND PostEntry — one transaction
@@ -672,7 +755,7 @@ sequenceDiagram
         S-->>P: the payer reads the reason and re-records
     end
 
-    Note over S: confirmed and rejected are both FINAL — nothing leaves either
+    Note over S: confirmed, rejected and cancelled are all FINAL — nothing leaves any
 ```
 
 ### An accepted payment is FINAL
@@ -685,6 +768,7 @@ decision, was never called by any screen, and was removed.
 | | refuses | posts | after it |
 | --- | --- | --- | --- |
 | `Reject` | a **claim** | **nothing** | final — the payer re-records if they still mean to pay |
+| `Cancel` | the payer's **own claim**, before anyone decided | **nothing** | final — the payer records a new one to pay again |
 | `Confirm` | — | the **settling entry** | final — the check happens BEFORE accepting, never after |
 
 - **The status needed no migration** — the column is `TEXT`, for the same reason
@@ -790,6 +874,7 @@ sequenceDiagram
 | `Record` | the **payer** — and the pair's **debtor** | you may only assert a movement of your own money, and only toward a team you owe |
 | `Confirm` | the **creditor** | a payer who could confirm their own payment could write off any debt |
 | `Reject` | the **creditor** | only the team that was supposedly paid can say the money did not arrive |
+| `Cancel` | the **payer** — a **selling** team | only the team that made the claim takes it back, and never a warehouse payer |
 
 The scope is in the `WHERE` of the lookup, not a check after loading, so somebody else's payment
 reads as **NOT FOUND** rather than forbidden — a caller must not be able to probe payment ids to
@@ -828,7 +913,51 @@ the count inside the query it already makes, so the badge and the rows cannot di
 
 It means `recorded` payments where **this team is the creditor** — never the ones it recorded itself,
 which are waiting on somebody else. Counting both sides would show every payer a permanent
-notification for work that is not theirs.
+notification for work that is not theirs. A `cancelled` payment is not `recorded`, so a payer's cancel takes it out of
+the badge, the inbox and the pair list's *awaiting* filter with no change to any of the three reads.
+
+### The payer takes a pending claim back — `LiabilityPaymentCancel` (built 2026-11-18)
+
+[a-pending-payment-is-cancelled-by-its-selling-team](../../business/balance/context_decision.md#a-pending-payment-is-cancelled-by-its-selling-team):
+the paying **selling** team's owner or admin cancels its own payment while it is still pending. An arm *before* the
+accept, so [an-accepted-payment-is-final](../../business/balance/context_decision.md#an-accepted-payment-is-final)
+is untouched.
+
+```mermaid
+sequenceDiagram
+    participant P as Payer — a selling team
+    participant S as liability_service
+    participant T as team_service
+    P->>S: LiabilityPaymentCancel — team_id = the payer, payment_id
+    S->>T: TeamFacts(payer) — in process, BEFORE the transaction
+    alt not a selling team, or unknown
+        S-->>P: PermissionDenied
+    else a selling team
+        S->>S: tx — SELECT the payment WHERE id AND payer_team_id FOR UPDATE
+        alt no such payment of this payer
+            S-->>P: NotFound
+        else not recorded — accepted, rejected or cancelled already
+            S-->>P: FailedPrecondition
+        else recorded
+            S->>S: status = cancelled, updated_at — nothing else
+            S-->>P: the payment, cancelled
+        end
+    end
+```
+
+| | |
+| --- | --- |
+| who | `request_policy` Root, Administrator, Selling Owner, Selling Admin — the CS and every warehouse role are refused before the handler, and the admin team's monitor and an agent too (a write, not `NO_SIDE_EFFECTS`). Root or the Administrator acting inside a **warehouse** pass the policy, so the handler asks the payer's type of team_service (`TeamNamer.TeamFacts`) and refuses anything but a selling team, failing closed |
+| scope | the **payer** in the lookup's `WHERE` — the creditor's or a stranger's attempt is `NotFound` |
+| only pending | `recorded` → `cancelled`; an accepted, rejected or cancelled payment is `FailedPrecondition` and stays as it is |
+| posts | **nothing** — no ledger row, no `LiabilityPaymentAccepted`, so the accounts never move. A pending claim posted nothing to undo |
+| what it keeps | the proof rows and their shares (a share is permanent — [a-payment-must-carry-proof](../../business/balance/context_decision.md#a-payment-must-carry-proof)), `confirmed_by` / `confirmed_at` empty, `reason` empty. Like reject it stamps no actor; the row stays in both teams' history |
+| the request | a creditor's open payment request, cleared when the claim was recorded, is not brought back — as after a reject |
+| paying again | a new `Record`, unchanged — nothing about a cancelled claim blocks it |
+| the lock | the row `FOR UPDATE`, as confirm and reject: a cancel racing an accept must not mark a posted payment withdrawn. `payment_cancel_race_test.go` (`-tags raceaudit`): cancel vs confirm and cancel vs reject, 8 callers each — exactly one wins and the status, ledger and balance agree — and `TestInterleave_CancelWaitsForAnAcceptAndRefuses` (the cancel waits on the held row, re-reads, refuses) |
+| schema | none — `status` is `TEXT` with no CHECK; `cancelled` maps to `LIABILITY_PAYMENT_STATUS_CANCELLED = 5` |
+| cost | one in-process team read and one PK lookup — not heavy, no audit file |
+| the screen | the pair detail's **My payments**: a pending row this selling team paid offers **Cancel** (*Batalkan*) to its Owner and Admin, through a confirmation; a cancelled row reads **Cancelled** in the rejected badge's tone. Hidden for the CS, a warehouse team, and a monitor |
 
 ### Asking to be paid — `LiabilityPaymentRequestSend`
 
@@ -853,7 +982,7 @@ sequenceDiagram
 | who | the creditor team's owner and admin, warehouse or selling — the request's `team_id` is the creditor |
 | amount | the creditor's balance on the pair at that moment; a live figure is the position itself |
 | again | replaces the request — amount, sender and time |
-| cleared | by the debtor recording a payment to that creditor, whatever its amount; rejecting it later does not bring the request back |
+| cleared | by the debtor recording a payment to that creditor, whatever its amount; rejecting or cancelling it later does not bring the request back |
 | shown | `LiabilityPosition.payment_request`, on both teams' rows of the pair |
 
 ## The fifth obligation — stock the warehouse broke or lost (`STOCK_DAMAGE`)

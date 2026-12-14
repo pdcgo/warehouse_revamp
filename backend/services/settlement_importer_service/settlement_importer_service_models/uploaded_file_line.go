@@ -26,6 +26,10 @@ type UploadedFileLine struct {
 	// Rupiah, a double since 00004 — whole: a fractional line is held with 0 here.
 	Change     float64
 	OccurredOn *time.Time `gorm:"type:date"`
+	// The moment itself — the statement's "Tanggal Transaksi", a wallet transaction's create_time (00006). The two
+	// sources' date line compares it (the-extension-syncs-shopee-wallet-transactions). A line written before 00006
+	// carries the END of its Jakarta day, 23:59:59 — the latest it can have been.
+	OccurredAt *time.Time
 
 	// 0 = the shop.
 	OrderID uint64

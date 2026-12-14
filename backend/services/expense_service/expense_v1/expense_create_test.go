@@ -56,7 +56,7 @@ func TestCostCreate_RefusesADateThatIsNotADay(t *testing.T) {
 
 	for _, bad := range []string{"2026-02-31", "2026-13-01", "not-a-date"} {
 		_, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_ADS, Amount: 1000, OccurredAt: bad,
+			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_ADS, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_ADS), Amount: 1000, OccurredAt: bad,
 			ShopId: adsShop, FinanceAccountId: payingAccount,
 		}))
 		if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
@@ -65,8 +65,10 @@ func TestCostCreate_RefusesADateThatIsNotADay(t *testing.T) {
 	}
 }
 
-// an-expense-names-a-shop-only-for-ads — an ADS expense names the shop the ads ran for, and must; every other kind names
-// none. InvalidArgument either way, with the screen's own words. (It reverses the 2026-07-21 "optional on every kind".)
+// an-expense-names-a-shop-only-for-ads — an ADS expense MAY name the shop the ads ran for (its 🔄 of 2026-11-30: with
+// none it is recorded with shop 0, ads for no single shop); every other kind names none — InvalidArgument, with the
+// screen's own words. (It reversed the 2026-07-21 "optional on every kind", and that reversal stands for every kind
+// but the ads.)
 func TestExpenseCreate_OnlyAdsNamesAShop(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -74,7 +76,7 @@ func TestExpenseCreate_OnlyAdsNamesAShop(t *testing.T) {
 
 	create := func(kind expensev1.ExpenseKind, shop uint64) (*expensev1.ExpenseRecord, error) {
 		res, err := svc.ExpenseCreate(ctx, connect.NewRequest(&expensev1.ExpenseCreateRequest{
-			TeamId: teamA, Kind: kind, Amount: 800_000, OccurredAt: "2026-07-05", ShopId: shop,
+			TeamId: teamA, Kind: kind, Type: typeFor(kind), Amount: 800_000, OccurredAt: "2026-07-05", ShopId: shop,
 			FinanceAccountId: payingAccount,
 		}))
 		if err != nil {
@@ -84,9 +86,9 @@ func TestExpenseCreate_OnlyAdsNamesAShop(t *testing.T) {
 		return res.Msg.GetExpense(), nil
 	}
 
-	_, err := create(expensev1.ExpenseKind_EXPENSE_KIND_ADS, 0)
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "an ads expense names its shop") {
-		t.Fatalf("ads with no shop = %v, want InvalidArgument \"an ads expense names its shop\"", err)
+	noShop, err := create(expensev1.ExpenseKind_EXPENSE_KIND_ADS, 0)
+	if err != nil || noShop.GetShopId() != 0 || noShop.GetKind() != expensev1.ExpenseKind_EXPENSE_KIND_ADS {
+		t.Fatalf("ads with no shop = %v, %v — want recorded, an ads expense with shop 0", noShop, err)
 	}
 
 	for _, kind := range []expensev1.ExpenseKind{
@@ -128,15 +130,15 @@ func TestExpenseCreate_StoresTheAccountThatPaid(t *testing.T) {
 
 	// No account: the handler does not trust a caller that skipped the validation interceptor.
 	_, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Amount: 1000, OccurredAt: "2026-07-05",
+		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL), Amount: 1000, OccurredAt: "2026-07-05",
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("no account = %v, want InvalidArgument", err)
 	}
 }
 
-// The account must be one of the TEAM'S ACTIVE OPERATIONAL accounts — another team's, an archived one, one not marked
-// operational and one that never existed are FailedPrecondition, naming it so the person knows which pick to change.
+// The account must be one of the TEAM'S ACTIVE accounts (any-active-account-pays) — another team's, an archived one, an
+// `unknown` one and one that never existed are FailedPrecondition, naming it so the person knows which pick to change.
 // Nothing is stored.
 func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 	db := san_testdb.DB(t)
@@ -150,13 +152,13 @@ func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 	}{
 		{"another team's", otherTeamsAccount, "account #10"},
 		{"archived", archivedAccount, "Mandiri Lama is archived"},
-		{"not operational", plainAccount, "Tabungan Pemilik is not one of the team's active operational accounts"},
-		{"unknown", 999, "account #999"},
+		{"unknown (Lainnya)", unknownAccount, "Lainnya Toko Melati has no bank named yet — it is not one of the team's active accounts"},
+		{"never existed", 999, "account #999 is not one of the team's active accounts"},
 	}
 
 	for _, tc := range cases {
 		_, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Amount: 1000, OccurredAt: "2026-07-05",
+			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL), Amount: 1000, OccurredAt: "2026-07-05",
 			FinanceAccountId: tc.account,
 		}))
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), tc.says) {
@@ -176,16 +178,46 @@ func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 	}
 }
 
+// any-active-account-pays: an active account nobody marked pays every type a person records — an ordinary cost, an ads
+// charge, money in and capital alike — and the stored row names it. The mark is not asked.
+func TestExpenseCreate_AnyActiveAccountPays(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	for _, tc := range []struct {
+		typ  expensev1.ExpenseType
+		shop uint64
+	}{
+		{expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY, 0},
+		{expensev1.ExpenseType_EXPENSE_TYPE_BASIC_SALARY, 0},
+		{expensev1.ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE, adsShop},
+		{expensev1.ExpenseType_EXPENSE_TYPE_OTHER_OUT, 0},
+		{expensev1.ExpenseType_EXPENSE_TYPE_PRIVE, 0},
+	} {
+		res, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
+			TeamId: teamA, Type: tc.typ, Amount: 1000, OccurredAt: "2026-07-05", ShopId: tc.shop,
+			FinanceAccountId: plainAccount,
+		}))
+		if err != nil {
+			t.Fatalf("%v from an active, unmarked account: %v — want it recorded", tc.typ, err)
+		}
+
+		if got := res.Msg.GetExpense().GetFinanceAccountId(); got != plainAccount {
+			t.Fatalf("%v stored account %d, want %d", tc.typ, got, plainAccount)
+		}
+	}
+}
+
 // STOCK_LOSS is outside the rule: inventory records it by an internal call with no validation interceptor, it moves no
 // cash, and it is stored with NO account — whatever was sent — and never asks financial_account.
 func TestExpenseCreate_StockLossNamesNoAccount(t *testing.T) {
 	db := san_testdb.DB(t)
 	// No account service at all: every account would be refused, so the write proves it never asked.
-	svc := expense_v1.NewService(db, nil, nil, nil)
+	svc := expense_v1.NewService(db, nil, nil, nil, nil)
 
 	for _, sentAccount := range []uint64{0, payingAccount} {
 		res, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS, Amount: 30_000, OccurredAt: "2026-07-05",
+			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS), Amount: 30_000, OccurredAt: "2026-07-05",
 			FinanceAccountId: sentAccount,
 		}))
 		if err != nil {
@@ -217,7 +249,7 @@ func TestExpenseCreate_StockLossIsRefusedThroughTheAPI(t *testing.T) {
 
 	for _, sentAccount := range []uint64{0, payingAccount} {
 		_, err := client.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS, Amount: 30_000, OccurredAt: "2026-07-05",
+			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS), Amount: 30_000, OccurredAt: "2026-07-05",
 			FinanceAccountId: sentAccount,
 		}))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -242,7 +274,7 @@ func TestExpenseCreate_StockLossIsRefusedThroughTheAPI(t *testing.T) {
 
 	// A kind a person does type passes the same interceptor.
 	_, err = client.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Amount: 30_000, OccurredAt: "2026-07-05",
+		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL), Amount: 30_000, OccurredAt: "2026-07-05",
 		FinanceAccountId: payingAccount,
 	}))
 	if err != nil {
@@ -279,7 +311,7 @@ func TestExpenseCreate_AFractionalAmountIsStoredExact(t *testing.T) {
 	}
 
 	_, err = svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL, Amount: 0.00001, OccurredAt: "2026-06-30",
+		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL), Amount: 0.00001, OccurredAt: "2026-06-30",
 		FinanceAccountId: payingAccount,
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -312,7 +344,7 @@ func TestExpenseCreate_FoldsItsAnalyticRow(t *testing.T) {
 
 	for _, amount := range []float64{150_000.25, 49_999.75} {
 		_, err := svc.ExpenseCreate(budi, connect.NewRequest(&expensev1.ExpenseCreateRequest{
-			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_ADS, Amount: amount, OccurredAt: "2026-10-14",
+			TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_ADS, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_ADS), Amount: amount, OccurredAt: "2026-10-14",
 			ShopId: adsShop, FinanceAccountId: payingAccount,
 		}))
 		if err != nil {
@@ -321,7 +353,7 @@ func TestExpenseCreate_FoldsItsAnalyticRow(t *testing.T) {
 	}
 
 	_, err := svc.ExpenseCreate(asCaller(1, warehouseTeam, role_basev1.Role_ROLE_UNSPECIFIED), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-		TeamId: warehouseTeam, Kind: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL, Amount: 3_000_000, OccurredAt: "2026-10-01",
+		TeamId: warehouseTeam, Kind: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL), Amount: 3_000_000, OccurredAt: "2026-10-01",
 		FinanceAccountId: payingAccount,
 	}))
 	if err != nil {
@@ -358,7 +390,7 @@ func TestExpenseCreate_AFailedFoldKeepsNoExpense(t *testing.T) {
 	}
 
 	_, err = svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
-		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Amount: 5_000_000, OccurredAt: "2026-10-31",
+		TeamId: teamA, Kind: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL, Type: typeFor(expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL), Amount: 5_000_000, OccurredAt: "2026-10-31",
 		FinanceAccountId: payingAccount,
 	}))
 	if connect.CodeOf(err) != connect.CodeInternal {

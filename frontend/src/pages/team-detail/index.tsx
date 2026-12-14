@@ -5,6 +5,7 @@ import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamDetailCommon } from "./components/TeamDetailCommon";
 import { useTeamDetail } from "../../features/teams/queries";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { WarehouseInfoSection } from "./components/WarehouseInfoSection";
 import { ShopsSection } from "./components/ShopsSection";
 
@@ -39,6 +40,11 @@ export function TeamDetailPage({ backTo = "/teams" }: { backTo?: string }) {
 
   // A malformed id never reaches the server, so its message comes from here.
   const error = teamId === 0n ? "Invalid team id." : query.isError ? rpcError(query.error) : "";
+
+  // THE TAB NAMES THE TEAM OPENED HERE (the-browser-tab-names-the-page-and-its-record) — its name, as its page draws
+  // it, once loaded; the section alone while it loads, fails or is not found. Only this /teams/:teamId record, never
+  // the current team's name.
+  usePageTitle({ record: team && !error ? team.name : undefined });
 
   if (loading) {
     return <Spinner colorPalette="brand" />;

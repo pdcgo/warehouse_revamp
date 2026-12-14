@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { warehouseFeeOf } from "../../../../.storybook/warehouseFeeStub";
+import { toastSays } from "../../../components/feedback/toastStory";
+import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { WarehouseFeeCard } from "./WarehouseFeeCard";
 
 // THE WAREHOUSE FEE CARD on Settings (warehouse-prices-balance-records) — one rate per warehouse:
@@ -13,9 +15,11 @@ const PUSAT = 11n;
 const CABANG = 14n;
 
 const meta = {
-  title: "Pages/Settings/WarehouseFeeCard",
+  title: "Pages/Every Team/Settings/WarehouseFeeCard",
   component: WarehouseFeeCard,
   args: { teamId: PUSAT, canEdit: true },
+  // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).
+  beforeEach: () => localStorage.removeItem(SETTINGS_FOLDED_KEY),
 } satisfies Meta<typeof WarehouseFeeCard>;
 
 export default meta;
@@ -42,7 +46,7 @@ export const NotSet: Story = {
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
 
-    await expect(await card.findByTestId("warehouse-fee-not-set")).toBeVisible();
+    await waitFor(() => expect(card.getByTestId("warehouse-fee-not-set")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-warehouse-fee")).toBeDisabled();
   },
 };
@@ -70,7 +74,7 @@ export const ACapOfZeroIsRefused: Story = {
     await userEvent.clear(cap);
     await userEvent.type(cap, "0", { delay: 30 });
 
-    await expect(await card.findByText("A cap of 0 would charge nothing — leave it empty for no cap.")).toBeVisible();
+    await waitFor(() => expect(card.getByText("A cap of 0 would charge nothing — leave it empty for no cap.")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-warehouse-fee")).toBeDisabled();
   },
 };
@@ -85,7 +89,7 @@ export const AFloorAboveTheCapIsRefused: Story = {
     await userEvent.clear(floor);
     await userEvent.type(floor, "30000", { delay: 30 });
 
-    await expect(await card.findByText("The floor cannot be above the cap. Equal is a flat fee.")).toBeVisible();
+    await waitFor(() => expect(card.getByText("The floor cannot be above the cap. Equal is a flat fee.")).toBeVisible(), { timeout: 5000 });
     await expect(card.getByTestId("save-warehouse-fee")).toBeDisabled();
   },
 };
@@ -104,7 +108,7 @@ export const SavesARateWithNoCap: Story = {
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
 
-    await expect(await screen.findByText("Warehouse fee saved")).toBeInTheDocument();
+    await toastSays("Warehouse fee saved");
 
     const row = warehouseFeeOf(CABANG)!;
     await expect(row.feePercent).toBe(2.5);

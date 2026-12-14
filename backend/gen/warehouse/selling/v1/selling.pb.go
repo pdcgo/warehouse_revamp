@@ -342,7 +342,10 @@ type Shop struct {
 	// (a-closed-shop-locks-all-but-its-grants).
 	Status ShopStatus `protobuf:"varint,9,opt,name=status,proto3,enum=warehouse.selling.v1.ShopStatus" json:"status,omitempty"`
 	// When it closed, unix seconds — 0 for an open shop.
-	ClosedAtUnix  int64 `protobuf:"varint,10,opt,name=closed_at_unix,json=closedAtUnix,proto3" json:"closed_at_unix,omitempty"`
+	ClosedAtUnix int64 `protobuf:"varint,10,opt,name=closed_at_unix,json=closedAtUnix,proto3" json:"closed_at_unix,omitempty"`
+	// The link to its storefront on the marketplace, for a person to open (a-shop-has-an-optional-url) — "" = none.
+	// Never the shop's identity: nothing checks or searches it (the-picked-shop-is-trusted-no-platform-ref).
+	Url           string `protobuf:"bytes,11,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -440,14 +443,24 @@ func (x *Shop) GetClosedAtUnix() int64 {
 	return 0
 }
 
+func (x *Shop) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 type ShopCreateRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TeamId   uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	ShopCode string                 `protobuf:"bytes,3,opt,name=shop_code,json=shopCode,proto3" json:"shop_code,omitempty"`
 	// Required — a shop is always on a marketplace.
-	Marketplace   v1.Marketplace `protobuf:"varint,4,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
-	Description   string         `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Marketplace v1.Marketplace `protobuf:"varint,4,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
+	Description string         `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	// Optional, "" = none (a-shop-has-an-optional-url). Trimmed by the service; when given, an absolute http:// or
+	// https:// link with a host — anything else InvalidArgument.
+	Url           string `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -517,6 +530,13 @@ func (x *ShopCreateRequest) GetDescription() string {
 	return ""
 }
 
+func (x *ShopCreateRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 type ShopCreateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Shop          *Shop                  `protobuf:"bytes,1,opt,name=shop,proto3" json:"shop,omitempty"`
@@ -562,14 +582,17 @@ func (x *ShopCreateResponse) GetShop() *Shop {
 }
 
 type ShopListRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	Filter        *ShopListFilter        `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
-	Sort          *ShopListFilterSort    `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
-	DataRequest   []ShopListDataType     `protobuf:"varint,4,rep,packed,name=data_request,json=dataRequest,proto3,enum=warehouse.selling.v1.ShopListDataType" json:"data_request,omitempty"`
-	Page          *v11.CommonPagination  `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TeamId      uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	Filter      *ShopListFilter        `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
+	Sort        *ShopListFilterSort    `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
+	DataRequest []ShopListDataType     `protobuf:"varint,4,rep,packed,name=data_request,json=dataRequest,proto3,enum=warehouse.selling.v1.ShopListDataType" json:"data_request,omitempty"`
+	Page        *v11.CommonPagination  `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	// Also answer how many shops each status holds under the same filter MINUS its status — the /shops tabs' counts
+	// (open-and-closed-shops-are-tabs). Asked only by the list screen, so a picker's read costs nothing more.
+	WithStatusCounts bool `protobuf:"varint,6,opt,name=with_status_counts,json=withStatusCounts,proto3" json:"with_status_counts,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ShopListRequest) Reset() {
@@ -635,6 +658,13 @@ func (x *ShopListRequest) GetPage() *v11.CommonPagination {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ShopListRequest) GetWithStatusCounts() bool {
+	if x != nil {
+		return x.WithStatusCounts
+	}
+	return false
 }
 
 type ShopListFilter struct {
@@ -948,10 +978,12 @@ func (*ShopListResponseItem_General) isShopListResponseItem_D() {}
 func (*ShopListResponseItem_Shop) isShopListResponseItem_D() {}
 
 type ShopListResponse struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Items         []*ShopListResponseItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	Ids           []uint64                `protobuf:"varint,2,rep,packed,name=ids,proto3" json:"ids,omitempty"`
-	PageInfo      *v11.PageInfo           `protobuf:"bytes,3,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	state    protoimpl.MessageState  `protogen:"open.v1"`
+	Items    []*ShopListResponseItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Ids      []uint64                `protobuf:"varint,2,rep,packed,name=ids,proto3" json:"ids,omitempty"`
+	PageInfo *v11.PageInfo           `protobuf:"bytes,3,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	// Set only when the request asked `with_status_counts`; absent otherwise.
+	StatusCounts  *ShopListStatusCounts `protobuf:"bytes,4,opt,name=status_counts,json=statusCounts,proto3" json:"status_counts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1007,6 +1039,68 @@ func (x *ShopListResponse) GetPageInfo() *v11.PageInfo {
 	return nil
 }
 
+func (x *ShopListResponse) GetStatusCounts() *ShopListStatusCounts {
+	if x != nil {
+		return x.StatusCounts
+	}
+	return nil
+}
+
+// How many of the team's shops are open and how many closed, under the request's q, marketplace, primary CS,
+// no-primary and writable filters — never its status, so each tab's count stands whichever tab is picked
+// (open-and-closed-shops-are-tabs). The ALL tab is the two together.
+type ShopListStatusCounts struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Open          uint64                 `protobuf:"varint,1,opt,name=open,proto3" json:"open,omitempty"`
+	Closed        uint64                 `protobuf:"varint,2,opt,name=closed,proto3" json:"closed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopListStatusCounts) Reset() {
+	*x = ShopListStatusCounts{}
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopListStatusCounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopListStatusCounts) ProtoMessage() {}
+
+func (x *ShopListStatusCounts) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopListStatusCounts.ProtoReflect.Descriptor instead.
+func (*ShopListStatusCounts) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ShopListStatusCounts) GetOpen() uint64 {
+	if x != nil {
+		return x.Open
+	}
+	return 0
+}
+
+func (x *ShopListStatusCounts) GetClosed() uint64 {
+	if x != nil {
+		return x.Closed
+	}
+	return 0
+}
+
 // A shop of the team, OPEN OR CLOSED — a closed shop's page still reads (a-closed-shop-locks-all-but-its-grants).
 type ShopDetailRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1018,7 +1112,7 @@ type ShopDetailRequest struct {
 
 func (x *ShopDetailRequest) Reset() {
 	*x = ShopDetailRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[9]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1030,7 +1124,7 @@ func (x *ShopDetailRequest) String() string {
 func (*ShopDetailRequest) ProtoMessage() {}
 
 func (x *ShopDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[9]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1043,7 +1137,7 @@ func (x *ShopDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopDetailRequest.ProtoReflect.Descriptor instead.
 func (*ShopDetailRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{9}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ShopDetailRequest) GetTeamId() uint64 {
@@ -1069,7 +1163,7 @@ type ShopDetailResponse struct {
 
 func (x *ShopDetailResponse) Reset() {
 	*x = ShopDetailResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[10]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1175,7 @@ func (x *ShopDetailResponse) String() string {
 func (*ShopDetailResponse) ProtoMessage() {}
 
 func (x *ShopDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[10]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1188,7 @@ func (x *ShopDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopDetailResponse.ProtoReflect.Descriptor instead.
 func (*ShopDetailResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{10}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ShopDetailResponse) GetShop() *Shop {
@@ -1110,17 +1204,20 @@ type ShopUpdateRequest struct {
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	ShopId uint64                 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	// Absent = leave alone. Present = write it.
-	Name          *string         `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	ShopCode      *string         `protobuf:"bytes,4,opt,name=shop_code,json=shopCode,proto3,oneof" json:"shop_code,omitempty"`
-	Marketplace   *v1.Marketplace `protobuf:"varint,5,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace,oneof" json:"marketplace,omitempty"`
-	Description   *string         `protobuf:"bytes,6,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Name        *string         `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	ShopCode    *string         `protobuf:"bytes,4,opt,name=shop_code,json=shopCode,proto3,oneof" json:"shop_code,omitempty"`
+	Marketplace *v1.Marketplace `protobuf:"varint,5,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace,oneof" json:"marketplace,omitempty"`
+	Description *string         `protobuf:"bytes,6,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// The storefront's link (a-shop-has-an-optional-url): absent = leave alone, sent "" = clear it, sent = the same rule
+	// as ShopCreate's.
+	Url           *string `protobuf:"bytes,7,opt,name=url,proto3,oneof" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ShopUpdateRequest) Reset() {
 	*x = ShopUpdateRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[11]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1132,7 +1229,7 @@ func (x *ShopUpdateRequest) String() string {
 func (*ShopUpdateRequest) ProtoMessage() {}
 
 func (x *ShopUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[11]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1145,7 +1242,7 @@ func (x *ShopUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUpdateRequest.ProtoReflect.Descriptor instead.
 func (*ShopUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{11}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ShopUpdateRequest) GetTeamId() uint64 {
@@ -1190,6 +1287,13 @@ func (x *ShopUpdateRequest) GetDescription() string {
 	return ""
 }
 
+func (x *ShopUpdateRequest) GetUrl() string {
+	if x != nil && x.Url != nil {
+		return *x.Url
+	}
+	return ""
+}
+
 type ShopUpdateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Shop          *Shop                  `protobuf:"bytes,1,opt,name=shop,proto3" json:"shop,omitempty"`
@@ -1199,7 +1303,7 @@ type ShopUpdateResponse struct {
 
 func (x *ShopUpdateResponse) Reset() {
 	*x = ShopUpdateResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[12]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1315,7 @@ func (x *ShopUpdateResponse) String() string {
 func (*ShopUpdateResponse) ProtoMessage() {}
 
 func (x *ShopUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[12]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1328,7 @@ func (x *ShopUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUpdateResponse.ProtoReflect.Descriptor instead.
 func (*ShopUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{12}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ShopUpdateResponse) GetShop() *Shop {
@@ -1248,7 +1352,7 @@ type ShopCloseRequest struct {
 
 func (x *ShopCloseRequest) Reset() {
 	*x = ShopCloseRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[13]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1364,7 @@ func (x *ShopCloseRequest) String() string {
 func (*ShopCloseRequest) ProtoMessage() {}
 
 func (x *ShopCloseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[13]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1377,7 @@ func (x *ShopCloseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopCloseRequest.ProtoReflect.Descriptor instead.
 func (*ShopCloseRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{13}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ShopCloseRequest) GetTeamId() uint64 {
@@ -1299,7 +1403,7 @@ type ShopCloseResponse struct {
 
 func (x *ShopCloseResponse) Reset() {
 	*x = ShopCloseResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[14]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +1415,7 @@ func (x *ShopCloseResponse) String() string {
 func (*ShopCloseResponse) ProtoMessage() {}
 
 func (x *ShopCloseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[14]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +1428,7 @@ func (x *ShopCloseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopCloseResponse.ProtoReflect.Descriptor instead.
 func (*ShopCloseResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{14}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ShopCloseResponse) GetShop() *Shop {
@@ -1347,7 +1451,7 @@ type ShopReopenRequest struct {
 
 func (x *ShopReopenRequest) Reset() {
 	*x = ShopReopenRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[15]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1463,7 @@ func (x *ShopReopenRequest) String() string {
 func (*ShopReopenRequest) ProtoMessage() {}
 
 func (x *ShopReopenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[15]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1476,7 @@ func (x *ShopReopenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopReopenRequest.ProtoReflect.Descriptor instead.
 func (*ShopReopenRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ShopReopenRequest) GetTeamId() uint64 {
@@ -1398,7 +1502,7 @@ type ShopReopenResponse struct {
 
 func (x *ShopReopenResponse) Reset() {
 	*x = ShopReopenResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[16]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1410,7 +1514,7 @@ func (x *ShopReopenResponse) String() string {
 func (*ShopReopenResponse) ProtoMessage() {}
 
 func (x *ShopReopenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[16]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1423,7 +1527,7 @@ func (x *ShopReopenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopReopenResponse.ProtoReflect.Descriptor instead.
 func (*ShopReopenResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ShopReopenResponse) GetShop() *Shop {
@@ -1446,7 +1550,7 @@ type ShopUserListRequest struct {
 
 func (x *ShopUserListRequest) Reset() {
 	*x = ShopUserListRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[17]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1562,7 @@ func (x *ShopUserListRequest) String() string {
 func (*ShopUserListRequest) ProtoMessage() {}
 
 func (x *ShopUserListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[17]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1575,7 @@ func (x *ShopUserListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserListRequest.ProtoReflect.Descriptor instead.
 func (*ShopUserListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ShopUserListRequest) GetTeamId() uint64 {
@@ -1518,7 +1622,7 @@ type ShopUserListFilter struct {
 
 func (x *ShopUserListFilter) Reset() {
 	*x = ShopUserListFilter{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[18]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1634,7 @@ func (x *ShopUserListFilter) String() string {
 func (*ShopUserListFilter) ProtoMessage() {}
 
 func (x *ShopUserListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[18]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1647,7 @@ func (x *ShopUserListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserListFilter.ProtoReflect.Descriptor instead.
 func (*ShopUserListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ShopUserListFilter) GetShopId() uint64 {
@@ -1566,7 +1670,7 @@ type ShopUserListFilterSort struct {
 
 func (x *ShopUserListFilterSort) Reset() {
 	*x = ShopUserListFilterSort{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[19]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1578,7 +1682,7 @@ func (x *ShopUserListFilterSort) String() string {
 func (*ShopUserListFilterSort) ProtoMessage() {}
 
 func (x *ShopUserListFilterSort) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[19]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1591,7 +1695,7 @@ func (x *ShopUserListFilterSort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserListFilterSort.ProtoReflect.Descriptor instead.
 func (*ShopUserListFilterSort) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ShopUserListFilterSort) GetSortType() v11.CommonSortType {
@@ -1639,7 +1743,7 @@ type ShopUserListResponseItem struct {
 
 func (x *ShopUserListResponseItem) Reset() {
 	*x = ShopUserListResponseItem{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[20]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1651,7 +1755,7 @@ func (x *ShopUserListResponseItem) String() string {
 func (*ShopUserListResponseItem) ProtoMessage() {}
 
 func (x *ShopUserListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[20]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1664,7 +1768,7 @@ func (x *ShopUserListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserListResponseItem.ProtoReflect.Descriptor instead.
 func (*ShopUserListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ShopUserListResponseItem) GetD() isShopUserListResponseItem_D {
@@ -1705,7 +1809,7 @@ type ShopUserListResponse struct {
 
 func (x *ShopUserListResponse) Reset() {
 	*x = ShopUserListResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[21]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1717,7 +1821,7 @@ func (x *ShopUserListResponse) String() string {
 func (*ShopUserListResponse) ProtoMessage() {}
 
 func (x *ShopUserListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[21]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1730,7 +1834,7 @@ func (x *ShopUserListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserListResponse.ProtoReflect.Descriptor instead.
 func (*ShopUserListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ShopUserListResponse) GetItems() []*ShopUserListResponseItem {
@@ -1765,7 +1869,7 @@ type ShopUserAddRequest struct {
 
 func (x *ShopUserAddRequest) Reset() {
 	*x = ShopUserAddRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[22]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1777,7 +1881,7 @@ func (x *ShopUserAddRequest) String() string {
 func (*ShopUserAddRequest) ProtoMessage() {}
 
 func (x *ShopUserAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[22]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1790,7 +1894,7 @@ func (x *ShopUserAddRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserAddRequest.ProtoReflect.Descriptor instead.
 func (*ShopUserAddRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ShopUserAddRequest) GetTeamId() uint64 {
@@ -1822,7 +1926,7 @@ type ShopUserAddResponse struct {
 
 func (x *ShopUserAddResponse) Reset() {
 	*x = ShopUserAddResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[23]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +1938,7 @@ func (x *ShopUserAddResponse) String() string {
 func (*ShopUserAddResponse) ProtoMessage() {}
 
 func (x *ShopUserAddResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[23]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +1951,7 @@ func (x *ShopUserAddResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserAddResponse.ProtoReflect.Descriptor instead.
 func (*ShopUserAddResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{23}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{24}
 }
 
 type ShopUserRemoveRequest struct {
@@ -1861,7 +1965,7 @@ type ShopUserRemoveRequest struct {
 
 func (x *ShopUserRemoveRequest) Reset() {
 	*x = ShopUserRemoveRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[24]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1873,7 +1977,7 @@ func (x *ShopUserRemoveRequest) String() string {
 func (*ShopUserRemoveRequest) ProtoMessage() {}
 
 func (x *ShopUserRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[24]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1886,7 +1990,7 @@ func (x *ShopUserRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserRemoveRequest.ProtoReflect.Descriptor instead.
 func (*ShopUserRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{24}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ShopUserRemoveRequest) GetTeamId() uint64 {
@@ -1918,7 +2022,7 @@ type ShopUserRemoveResponse struct {
 
 func (x *ShopUserRemoveResponse) Reset() {
 	*x = ShopUserRemoveResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[25]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1930,7 +2034,7 @@ func (x *ShopUserRemoveResponse) String() string {
 func (*ShopUserRemoveResponse) ProtoMessage() {}
 
 func (x *ShopUserRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[25]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1943,7 +2047,7 @@ func (x *ShopUserRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserRemoveResponse.ProtoReflect.Descriptor instead.
 func (*ShopUserRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{25}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{26}
 }
 
 type ShopUserSetPrimaryRequest struct {
@@ -1958,7 +2062,7 @@ type ShopUserSetPrimaryRequest struct {
 
 func (x *ShopUserSetPrimaryRequest) Reset() {
 	*x = ShopUserSetPrimaryRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[26]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1970,7 +2074,7 @@ func (x *ShopUserSetPrimaryRequest) String() string {
 func (*ShopUserSetPrimaryRequest) ProtoMessage() {}
 
 func (x *ShopUserSetPrimaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[26]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1983,7 +2087,7 @@ func (x *ShopUserSetPrimaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserSetPrimaryRequest.ProtoReflect.Descriptor instead.
 func (*ShopUserSetPrimaryRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{26}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ShopUserSetPrimaryRequest) GetTeamId() uint64 {
@@ -2016,7 +2120,7 @@ type ShopUserSetPrimaryResponse struct {
 
 func (x *ShopUserSetPrimaryResponse) Reset() {
 	*x = ShopUserSetPrimaryResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[27]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +2132,7 @@ func (x *ShopUserSetPrimaryResponse) String() string {
 func (*ShopUserSetPrimaryResponse) ProtoMessage() {}
 
 func (x *ShopUserSetPrimaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[27]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +2145,7 @@ func (x *ShopUserSetPrimaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUserSetPrimaryResponse.ProtoReflect.Descriptor instead.
 func (*ShopUserSetPrimaryResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{27}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ShopUserSetPrimaryResponse) GetShop() *Shop {
@@ -2063,7 +2167,7 @@ type ShopAccessCheckRequest struct {
 
 func (x *ShopAccessCheckRequest) Reset() {
 	*x = ShopAccessCheckRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[28]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2075,7 +2179,7 @@ func (x *ShopAccessCheckRequest) String() string {
 func (*ShopAccessCheckRequest) ProtoMessage() {}
 
 func (x *ShopAccessCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[28]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2088,7 +2192,7 @@ func (x *ShopAccessCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopAccessCheckRequest.ProtoReflect.Descriptor instead.
 func (*ShopAccessCheckRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{28}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ShopAccessCheckRequest) GetTeamId() uint64 {
@@ -2129,7 +2233,7 @@ type ShopAccessCheckResponse struct {
 
 func (x *ShopAccessCheckResponse) Reset() {
 	*x = ShopAccessCheckResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[29]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2141,7 +2245,7 @@ func (x *ShopAccessCheckResponse) String() string {
 func (*ShopAccessCheckResponse) ProtoMessage() {}
 
 func (x *ShopAccessCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[29]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2154,7 +2258,7 @@ func (x *ShopAccessCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopAccessCheckResponse.ProtoReflect.Descriptor instead.
 func (*ShopAccessCheckResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{29}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ShopAccessCheckResponse) GetShop() *Shop {
@@ -2195,7 +2299,7 @@ type ShopByIdsRequest struct {
 
 func (x *ShopByIdsRequest) Reset() {
 	*x = ShopByIdsRequest{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[30]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2311,7 @@ func (x *ShopByIdsRequest) String() string {
 func (*ShopByIdsRequest) ProtoMessage() {}
 
 func (x *ShopByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[30]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2324,7 @@ func (x *ShopByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopByIdsRequest.ProtoReflect.Descriptor instead.
 func (*ShopByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{30}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ShopByIdsRequest) GetFilter() *ShopByIdsFilter {
@@ -2246,7 +2350,7 @@ type ShopByIdsFilter struct {
 
 func (x *ShopByIdsFilter) Reset() {
 	*x = ShopByIdsFilter{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[31]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2258,7 +2362,7 @@ func (x *ShopByIdsFilter) String() string {
 func (*ShopByIdsFilter) ProtoMessage() {}
 
 func (x *ShopByIdsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[31]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2271,7 +2375,7 @@ func (x *ShopByIdsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopByIdsFilter.ProtoReflect.Descriptor instead.
 func (*ShopByIdsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{31}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ShopByIdsFilter) GetIds() []uint64 {
@@ -2295,7 +2399,7 @@ type ShopBasic struct {
 
 func (x *ShopBasic) Reset() {
 	*x = ShopBasic{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[32]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2307,7 +2411,7 @@ func (x *ShopBasic) String() string {
 func (*ShopBasic) ProtoMessage() {}
 
 func (x *ShopBasic) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[32]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2320,7 +2424,7 @@ func (x *ShopBasic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopBasic.ProtoReflect.Descriptor instead.
 func (*ShopBasic) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{32}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ShopBasic) GetId() uint64 {
@@ -2360,7 +2464,7 @@ type ShopBasicMapItem struct {
 
 func (x *ShopBasicMapItem) Reset() {
 	*x = ShopBasicMapItem{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[33]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2372,7 +2476,7 @@ func (x *ShopBasicMapItem) String() string {
 func (*ShopBasicMapItem) ProtoMessage() {}
 
 func (x *ShopBasicMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[33]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2385,7 +2489,7 @@ func (x *ShopBasicMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopBasicMapItem.ProtoReflect.Descriptor instead.
 func (*ShopBasicMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{33}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ShopBasicMapItem) GetMapData() map[uint64]*ShopBasic {
@@ -2408,7 +2512,7 @@ type ShopByIdsResponseItem struct {
 
 func (x *ShopByIdsResponseItem) Reset() {
 	*x = ShopByIdsResponseItem{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[34]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2420,7 +2524,7 @@ func (x *ShopByIdsResponseItem) String() string {
 func (*ShopByIdsResponseItem) ProtoMessage() {}
 
 func (x *ShopByIdsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[34]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2433,7 +2537,7 @@ func (x *ShopByIdsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopByIdsResponseItem.ProtoReflect.Descriptor instead.
 func (*ShopByIdsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{34}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ShopByIdsResponseItem) GetD() isShopByIdsResponseItem_D {
@@ -2486,7 +2590,7 @@ type ShopByIdsResponseList struct {
 
 func (x *ShopByIdsResponseList) Reset() {
 	*x = ShopByIdsResponseList{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[35]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2498,7 +2602,7 @@ func (x *ShopByIdsResponseList) String() string {
 func (*ShopByIdsResponseList) ProtoMessage() {}
 
 func (x *ShopByIdsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[35]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2511,7 +2615,7 @@ func (x *ShopByIdsResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopByIdsResponseList.ProtoReflect.Descriptor instead.
 func (*ShopByIdsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{35}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ShopByIdsResponseList) GetItems() []*ShopByIdsResponseItem {
@@ -2531,7 +2635,7 @@ type ShopByIdsResponse struct {
 
 func (x *ShopByIdsResponse) Reset() {
 	*x = ShopByIdsResponse{}
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[36]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2543,7 +2647,7 @@ func (x *ShopByIdsResponse) String() string {
 func (*ShopByIdsResponse) ProtoMessage() {}
 
 func (x *ShopByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[36]
+	mi := &file_warehouse_selling_v1_selling_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2556,7 +2660,7 @@ func (x *ShopByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopByIdsResponse.ProtoReflect.Descriptor instead.
 func (*ShopByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{36}
+	return file_warehouse_selling_v1_selling_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ShopByIdsResponse) GetItems() map[uint64]*ShopByIdsResponseList {
@@ -2570,7 +2674,7 @@ var File_warehouse_selling_v1_selling_proto protoreflect.FileDescriptor
 
 const file_warehouse_selling_v1_selling_proto_rawDesc = "" +
 	"\n" +
-	"\"warehouse/selling/v1/selling.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\xe2\x02\n" +
+	"\"warehouse/selling/v1/selling.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\xf4\x02\n" +
 	"\x04Shop\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12\x12\n" +
@@ -2581,7 +2685,8 @@ const file_warehouse_selling_v1_selling_proto_rawDesc = "" +
 	"\x0fprimary_user_id\x18\b \x01(\x04R\rprimaryUserId\x128\n" +
 	"\x06status\x18\t \x01(\x0e2 .warehouse.selling.v1.ShopStatusR\x06status\x12$\n" +
 	"\x0eclosed_at_unix\x18\n" +
-	" \x01(\x03R\fclosedAtUnixJ\x04\b\a\x10\bR\adeleted\"\x8e\x02\n" +
+	" \x01(\x03R\fclosedAtUnix\x12\x10\n" +
+	"\x03url\x18\v \x01(\tR\x03urlJ\x04\b\a\x10\bR\adeleted\"\xaa\x02\n" +
 	"\x11ShopCreateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\x1e\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
@@ -2589,17 +2694,19 @@ const file_warehouse_selling_v1_selling_proto_rawDesc = "" +
 	"\tshop_code\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18 R\bshopCode\x12S\n" +
 	"\vmarketplace\x18\x04 \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\vmarketplace\x12*\n" +
-	"\vdescription\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\vdescription:\n" +
+	"\vdescription\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\vdescription\x12\x1a\n" +
+	"\x03url\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x03url:\n" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x03\x04\"D\n" +
 	"\x12ShopCreateResponse\x12.\n" +
-	"\x04shop\x18\x01 \x01(\v2\x1a.warehouse.selling.v1.ShopR\x04shop\"\xce\x02\n" +
+	"\x04shop\x18\x01 \x01(\v2\x1a.warehouse.selling.v1.ShopR\x04shop\"\xfc\x02\n" +
 	"\x0fShopListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12<\n" +
 	"\x06filter\x18\x02 \x01(\v2$.warehouse.selling.v1.ShopListFilterR\x06filter\x12<\n" +
 	"\x04sort\x18\x03 \x01(\v2(.warehouse.selling.v1.ShopListFilterSortR\x04sort\x12I\n" +
 	"\fdata_request\x18\x04 \x03(\x0e2&.warehouse.selling.v1.ShopListDataTypeR\vdataRequest\x12A\n" +
-	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\v\x92\xb5\x18\a\n" +
+	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page\x12,\n" +
+	"\x12with_status_counts\x18\x06 \x01(\bR\x10withStatusCounts:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05\"\xa5\x02\n" +
 	"\x0eShopListFilter\x12\x15\n" +
 	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12Q\n" +
@@ -2622,17 +2729,21 @@ const file_warehouse_selling_v1_selling_proto_rawDesc = "" +
 	"\x14ShopListResponseItem\x12?\n" +
 	"\ageneral\x18\x01 \x01(\v2#.warehouse.common.v1.GeneralMapItemH\x00R\ageneral\x12:\n" +
 	"\x04shop\x18\x02 \x01(\v2$.warehouse.selling.v1.ShopRowMapItemH\x00R\x04shopB\x03\n" +
-	"\x01d\"\xa2\x01\n" +
+	"\x01d\"\xf3\x01\n" +
 	"\x10ShopListResponse\x12@\n" +
 	"\x05items\x18\x01 \x03(\v2*.warehouse.selling.v1.ShopListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"h\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\x12O\n" +
+	"\rstatus_counts\x18\x04 \x01(\v2*.warehouse.selling.v1.ShopListStatusCountsR\fstatusCounts\"B\n" +
+	"\x14ShopListStatusCounts\x12\x12\n" +
+	"\x04open\x18\x01 \x01(\x04R\x04open\x12\x16\n" +
+	"\x06closed\x18\x02 \x01(\x04R\x06closed\"h\n" +
 	"\x11ShopDetailRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
 	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05\"D\n" +
 	"\x12ShopDetailResponse\x12.\n" +
-	"\x04shop\x18\x01 \x01(\v2\x1a.warehouse.selling.v1.ShopR\x04shop\"\xfb\x02\n" +
+	"\x04shop\x18\x01 \x01(\v2\x1a.warehouse.selling.v1.ShopR\x04shop\"\xa4\x03\n" +
 	"\x11ShopUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
 	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12#\n" +
@@ -2641,14 +2752,16 @@ const file_warehouse_selling_v1_selling_proto_rawDesc = "" +
 	"\tshop_code\x18\x04 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18 H\x01R\bshopCode\x88\x01\x01\x12X\n" +
 	"\vmarketplace\x18\x05 \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00H\x02R\vmarketplace\x88\x01\x01\x12/\n" +
-	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aH\x03R\vdescription\x88\x01\x01:\n" +
+	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aH\x03R\vdescription\x88\x01\x01\x12\x1f\n" +
+	"\x03url\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x04R\x03url\x88\x01\x01:\n" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x03\x04B\a\n" +
 	"\x05_nameB\f\n" +
 	"\n" +
 	"_shop_codeB\x0e\n" +
 	"\f_marketplaceB\x0e\n" +
-	"\f_description\"D\n" +
+	"\f_descriptionB\x06\n" +
+	"\x04_url\"D\n" +
 	"\x12ShopUpdateResponse\x12.\n" +
 	"\x04shop\x18\x01 \x01(\v2\x1a.warehouse.selling.v1.ShopR\x04shop\"f\n" +
 	"\x10ShopCloseRequest\x12$\n" +
@@ -2800,7 +2913,7 @@ func file_warehouse_selling_v1_selling_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_selling_v1_selling_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_warehouse_selling_v1_selling_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_warehouse_selling_v1_selling_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_warehouse_selling_v1_selling_proto_goTypes = []any{
 	(ShopStatus)(0),                    // 0: warehouse.selling.v1.ShopStatus
 	(ShopListStatus)(0),                // 1: warehouse.selling.v1.ShopListStatus
@@ -2817,119 +2930,121 @@ var file_warehouse_selling_v1_selling_proto_goTypes = []any{
 	(*ShopRowMapItem)(nil),             // 12: warehouse.selling.v1.ShopRowMapItem
 	(*ShopListResponseItem)(nil),       // 13: warehouse.selling.v1.ShopListResponseItem
 	(*ShopListResponse)(nil),           // 14: warehouse.selling.v1.ShopListResponse
-	(*ShopDetailRequest)(nil),          // 15: warehouse.selling.v1.ShopDetailRequest
-	(*ShopDetailResponse)(nil),         // 16: warehouse.selling.v1.ShopDetailResponse
-	(*ShopUpdateRequest)(nil),          // 17: warehouse.selling.v1.ShopUpdateRequest
-	(*ShopUpdateResponse)(nil),         // 18: warehouse.selling.v1.ShopUpdateResponse
-	(*ShopCloseRequest)(nil),           // 19: warehouse.selling.v1.ShopCloseRequest
-	(*ShopCloseResponse)(nil),          // 20: warehouse.selling.v1.ShopCloseResponse
-	(*ShopReopenRequest)(nil),          // 21: warehouse.selling.v1.ShopReopenRequest
-	(*ShopReopenResponse)(nil),         // 22: warehouse.selling.v1.ShopReopenResponse
-	(*ShopUserListRequest)(nil),        // 23: warehouse.selling.v1.ShopUserListRequest
-	(*ShopUserListFilter)(nil),         // 24: warehouse.selling.v1.ShopUserListFilter
-	(*ShopUserListFilterSort)(nil),     // 25: warehouse.selling.v1.ShopUserListFilterSort
-	(*ShopUserListResponseItem)(nil),   // 26: warehouse.selling.v1.ShopUserListResponseItem
-	(*ShopUserListResponse)(nil),       // 27: warehouse.selling.v1.ShopUserListResponse
-	(*ShopUserAddRequest)(nil),         // 28: warehouse.selling.v1.ShopUserAddRequest
-	(*ShopUserAddResponse)(nil),        // 29: warehouse.selling.v1.ShopUserAddResponse
-	(*ShopUserRemoveRequest)(nil),      // 30: warehouse.selling.v1.ShopUserRemoveRequest
-	(*ShopUserRemoveResponse)(nil),     // 31: warehouse.selling.v1.ShopUserRemoveResponse
-	(*ShopUserSetPrimaryRequest)(nil),  // 32: warehouse.selling.v1.ShopUserSetPrimaryRequest
-	(*ShopUserSetPrimaryResponse)(nil), // 33: warehouse.selling.v1.ShopUserSetPrimaryResponse
-	(*ShopAccessCheckRequest)(nil),     // 34: warehouse.selling.v1.ShopAccessCheckRequest
-	(*ShopAccessCheckResponse)(nil),    // 35: warehouse.selling.v1.ShopAccessCheckResponse
-	(*ShopByIdsRequest)(nil),           // 36: warehouse.selling.v1.ShopByIdsRequest
-	(*ShopByIdsFilter)(nil),            // 37: warehouse.selling.v1.ShopByIdsFilter
-	(*ShopBasic)(nil),                  // 38: warehouse.selling.v1.ShopBasic
-	(*ShopBasicMapItem)(nil),           // 39: warehouse.selling.v1.ShopBasicMapItem
-	(*ShopByIdsResponseItem)(nil),      // 40: warehouse.selling.v1.ShopByIdsResponseItem
-	(*ShopByIdsResponseList)(nil),      // 41: warehouse.selling.v1.ShopByIdsResponseList
-	(*ShopByIdsResponse)(nil),          // 42: warehouse.selling.v1.ShopByIdsResponse
-	nil,                                // 43: warehouse.selling.v1.ShopRowMapItem.MapDataEntry
-	nil,                                // 44: warehouse.selling.v1.ShopBasicMapItem.MapDataEntry
-	nil,                                // 45: warehouse.selling.v1.ShopByIdsResponse.ItemsEntry
-	(v1.Marketplace)(0),                // 46: warehouse.marketplace.v1.Marketplace
-	(*v11.CommonPagination)(nil),       // 47: warehouse.common.v1.CommonPagination
-	(v11.CommonSortType)(0),            // 48: warehouse.common.v1.CommonSortType
-	(v11.GeneralSort)(0),               // 49: warehouse.common.v1.GeneralSort
-	(*v11.GeneralMapItem)(nil),         // 50: warehouse.common.v1.GeneralMapItem
-	(*v11.PageInfo)(nil),               // 51: warehouse.common.v1.PageInfo
+	(*ShopListStatusCounts)(nil),       // 15: warehouse.selling.v1.ShopListStatusCounts
+	(*ShopDetailRequest)(nil),          // 16: warehouse.selling.v1.ShopDetailRequest
+	(*ShopDetailResponse)(nil),         // 17: warehouse.selling.v1.ShopDetailResponse
+	(*ShopUpdateRequest)(nil),          // 18: warehouse.selling.v1.ShopUpdateRequest
+	(*ShopUpdateResponse)(nil),         // 19: warehouse.selling.v1.ShopUpdateResponse
+	(*ShopCloseRequest)(nil),           // 20: warehouse.selling.v1.ShopCloseRequest
+	(*ShopCloseResponse)(nil),          // 21: warehouse.selling.v1.ShopCloseResponse
+	(*ShopReopenRequest)(nil),          // 22: warehouse.selling.v1.ShopReopenRequest
+	(*ShopReopenResponse)(nil),         // 23: warehouse.selling.v1.ShopReopenResponse
+	(*ShopUserListRequest)(nil),        // 24: warehouse.selling.v1.ShopUserListRequest
+	(*ShopUserListFilter)(nil),         // 25: warehouse.selling.v1.ShopUserListFilter
+	(*ShopUserListFilterSort)(nil),     // 26: warehouse.selling.v1.ShopUserListFilterSort
+	(*ShopUserListResponseItem)(nil),   // 27: warehouse.selling.v1.ShopUserListResponseItem
+	(*ShopUserListResponse)(nil),       // 28: warehouse.selling.v1.ShopUserListResponse
+	(*ShopUserAddRequest)(nil),         // 29: warehouse.selling.v1.ShopUserAddRequest
+	(*ShopUserAddResponse)(nil),        // 30: warehouse.selling.v1.ShopUserAddResponse
+	(*ShopUserRemoveRequest)(nil),      // 31: warehouse.selling.v1.ShopUserRemoveRequest
+	(*ShopUserRemoveResponse)(nil),     // 32: warehouse.selling.v1.ShopUserRemoveResponse
+	(*ShopUserSetPrimaryRequest)(nil),  // 33: warehouse.selling.v1.ShopUserSetPrimaryRequest
+	(*ShopUserSetPrimaryResponse)(nil), // 34: warehouse.selling.v1.ShopUserSetPrimaryResponse
+	(*ShopAccessCheckRequest)(nil),     // 35: warehouse.selling.v1.ShopAccessCheckRequest
+	(*ShopAccessCheckResponse)(nil),    // 36: warehouse.selling.v1.ShopAccessCheckResponse
+	(*ShopByIdsRequest)(nil),           // 37: warehouse.selling.v1.ShopByIdsRequest
+	(*ShopByIdsFilter)(nil),            // 38: warehouse.selling.v1.ShopByIdsFilter
+	(*ShopBasic)(nil),                  // 39: warehouse.selling.v1.ShopBasic
+	(*ShopBasicMapItem)(nil),           // 40: warehouse.selling.v1.ShopBasicMapItem
+	(*ShopByIdsResponseItem)(nil),      // 41: warehouse.selling.v1.ShopByIdsResponseItem
+	(*ShopByIdsResponseList)(nil),      // 42: warehouse.selling.v1.ShopByIdsResponseList
+	(*ShopByIdsResponse)(nil),          // 43: warehouse.selling.v1.ShopByIdsResponse
+	nil,                                // 44: warehouse.selling.v1.ShopRowMapItem.MapDataEntry
+	nil,                                // 45: warehouse.selling.v1.ShopBasicMapItem.MapDataEntry
+	nil,                                // 46: warehouse.selling.v1.ShopByIdsResponse.ItemsEntry
+	(v1.Marketplace)(0),                // 47: warehouse.marketplace.v1.Marketplace
+	(*v11.CommonPagination)(nil),       // 48: warehouse.common.v1.CommonPagination
+	(v11.CommonSortType)(0),            // 49: warehouse.common.v1.CommonSortType
+	(v11.GeneralSort)(0),               // 50: warehouse.common.v1.GeneralSort
+	(*v11.GeneralMapItem)(nil),         // 51: warehouse.common.v1.GeneralMapItem
+	(*v11.PageInfo)(nil),               // 52: warehouse.common.v1.PageInfo
 }
 var file_warehouse_selling_v1_selling_proto_depIdxs = []int32{
-	46, // 0: warehouse.selling.v1.Shop.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	47, // 0: warehouse.selling.v1.Shop.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
 	0,  // 1: warehouse.selling.v1.Shop.status:type_name -> warehouse.selling.v1.ShopStatus
-	46, // 2: warehouse.selling.v1.ShopCreateRequest.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	47, // 2: warehouse.selling.v1.ShopCreateRequest.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
 	6,  // 3: warehouse.selling.v1.ShopCreateResponse.shop:type_name -> warehouse.selling.v1.Shop
 	10, // 4: warehouse.selling.v1.ShopListRequest.filter:type_name -> warehouse.selling.v1.ShopListFilter
 	11, // 5: warehouse.selling.v1.ShopListRequest.sort:type_name -> warehouse.selling.v1.ShopListFilterSort
 	2,  // 6: warehouse.selling.v1.ShopListRequest.data_request:type_name -> warehouse.selling.v1.ShopListDataType
-	47, // 7: warehouse.selling.v1.ShopListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	46, // 8: warehouse.selling.v1.ShopListFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	48, // 7: warehouse.selling.v1.ShopListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	47, // 8: warehouse.selling.v1.ShopListFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
 	1,  // 9: warehouse.selling.v1.ShopListFilter.status:type_name -> warehouse.selling.v1.ShopListStatus
-	48, // 10: warehouse.selling.v1.ShopListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	49, // 11: warehouse.selling.v1.ShopListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	49, // 10: warehouse.selling.v1.ShopListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	50, // 11: warehouse.selling.v1.ShopListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	3,  // 12: warehouse.selling.v1.ShopListFilterSort.shop:type_name -> warehouse.selling.v1.ShopRowSort
-	43, // 13: warehouse.selling.v1.ShopRowMapItem.map_data:type_name -> warehouse.selling.v1.ShopRowMapItem.MapDataEntry
-	50, // 14: warehouse.selling.v1.ShopListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	44, // 13: warehouse.selling.v1.ShopRowMapItem.map_data:type_name -> warehouse.selling.v1.ShopRowMapItem.MapDataEntry
+	51, // 14: warehouse.selling.v1.ShopListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	12, // 15: warehouse.selling.v1.ShopListResponseItem.shop:type_name -> warehouse.selling.v1.ShopRowMapItem
 	13, // 16: warehouse.selling.v1.ShopListResponse.items:type_name -> warehouse.selling.v1.ShopListResponseItem
-	51, // 17: warehouse.selling.v1.ShopListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	6,  // 18: warehouse.selling.v1.ShopDetailResponse.shop:type_name -> warehouse.selling.v1.Shop
-	46, // 19: warehouse.selling.v1.ShopUpdateRequest.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
-	6,  // 20: warehouse.selling.v1.ShopUpdateResponse.shop:type_name -> warehouse.selling.v1.Shop
-	6,  // 21: warehouse.selling.v1.ShopCloseResponse.shop:type_name -> warehouse.selling.v1.Shop
-	6,  // 22: warehouse.selling.v1.ShopReopenResponse.shop:type_name -> warehouse.selling.v1.Shop
-	24, // 23: warehouse.selling.v1.ShopUserListRequest.filter:type_name -> warehouse.selling.v1.ShopUserListFilter
-	25, // 24: warehouse.selling.v1.ShopUserListRequest.sort:type_name -> warehouse.selling.v1.ShopUserListFilterSort
-	4,  // 25: warehouse.selling.v1.ShopUserListRequest.data_request:type_name -> warehouse.selling.v1.ShopUserListDataType
-	47, // 26: warehouse.selling.v1.ShopUserListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	48, // 27: warehouse.selling.v1.ShopUserListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	49, // 28: warehouse.selling.v1.ShopUserListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	50, // 29: warehouse.selling.v1.ShopUserListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	26, // 30: warehouse.selling.v1.ShopUserListResponse.items:type_name -> warehouse.selling.v1.ShopUserListResponseItem
-	51, // 31: warehouse.selling.v1.ShopUserListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	6,  // 32: warehouse.selling.v1.ShopUserSetPrimaryResponse.shop:type_name -> warehouse.selling.v1.Shop
-	6,  // 33: warehouse.selling.v1.ShopAccessCheckResponse.shop:type_name -> warehouse.selling.v1.Shop
-	37, // 34: warehouse.selling.v1.ShopByIdsRequest.filter:type_name -> warehouse.selling.v1.ShopByIdsFilter
-	5,  // 35: warehouse.selling.v1.ShopByIdsRequest.data_request:type_name -> warehouse.selling.v1.ShopByIdsDataType
-	46, // 36: warehouse.selling.v1.ShopBasic.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
-	44, // 37: warehouse.selling.v1.ShopBasicMapItem.map_data:type_name -> warehouse.selling.v1.ShopBasicMapItem.MapDataEntry
-	50, // 38: warehouse.selling.v1.ShopByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	39, // 39: warehouse.selling.v1.ShopByIdsResponseItem.basic:type_name -> warehouse.selling.v1.ShopBasicMapItem
-	40, // 40: warehouse.selling.v1.ShopByIdsResponseList.items:type_name -> warehouse.selling.v1.ShopByIdsResponseItem
-	45, // 41: warehouse.selling.v1.ShopByIdsResponse.items:type_name -> warehouse.selling.v1.ShopByIdsResponse.ItemsEntry
-	6,  // 42: warehouse.selling.v1.ShopRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.Shop
-	38, // 43: warehouse.selling.v1.ShopBasicMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.ShopBasic
-	41, // 44: warehouse.selling.v1.ShopByIdsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.ShopByIdsResponseList
-	7,  // 45: warehouse.selling.v1.ShopService.ShopCreate:input_type -> warehouse.selling.v1.ShopCreateRequest
-	9,  // 46: warehouse.selling.v1.ShopService.ShopList:input_type -> warehouse.selling.v1.ShopListRequest
-	15, // 47: warehouse.selling.v1.ShopService.ShopDetail:input_type -> warehouse.selling.v1.ShopDetailRequest
-	17, // 48: warehouse.selling.v1.ShopService.ShopUpdate:input_type -> warehouse.selling.v1.ShopUpdateRequest
-	19, // 49: warehouse.selling.v1.ShopService.ShopClose:input_type -> warehouse.selling.v1.ShopCloseRequest
-	21, // 50: warehouse.selling.v1.ShopService.ShopReopen:input_type -> warehouse.selling.v1.ShopReopenRequest
-	23, // 51: warehouse.selling.v1.ShopService.ShopUserList:input_type -> warehouse.selling.v1.ShopUserListRequest
-	28, // 52: warehouse.selling.v1.ShopService.ShopUserAdd:input_type -> warehouse.selling.v1.ShopUserAddRequest
-	30, // 53: warehouse.selling.v1.ShopService.ShopUserRemove:input_type -> warehouse.selling.v1.ShopUserRemoveRequest
-	32, // 54: warehouse.selling.v1.ShopService.ShopUserSetPrimary:input_type -> warehouse.selling.v1.ShopUserSetPrimaryRequest
-	34, // 55: warehouse.selling.v1.ShopService.ShopAccessCheck:input_type -> warehouse.selling.v1.ShopAccessCheckRequest
-	36, // 56: warehouse.selling.v1.ShopService.ShopByIds:input_type -> warehouse.selling.v1.ShopByIdsRequest
-	8,  // 57: warehouse.selling.v1.ShopService.ShopCreate:output_type -> warehouse.selling.v1.ShopCreateResponse
-	14, // 58: warehouse.selling.v1.ShopService.ShopList:output_type -> warehouse.selling.v1.ShopListResponse
-	16, // 59: warehouse.selling.v1.ShopService.ShopDetail:output_type -> warehouse.selling.v1.ShopDetailResponse
-	18, // 60: warehouse.selling.v1.ShopService.ShopUpdate:output_type -> warehouse.selling.v1.ShopUpdateResponse
-	20, // 61: warehouse.selling.v1.ShopService.ShopClose:output_type -> warehouse.selling.v1.ShopCloseResponse
-	22, // 62: warehouse.selling.v1.ShopService.ShopReopen:output_type -> warehouse.selling.v1.ShopReopenResponse
-	27, // 63: warehouse.selling.v1.ShopService.ShopUserList:output_type -> warehouse.selling.v1.ShopUserListResponse
-	29, // 64: warehouse.selling.v1.ShopService.ShopUserAdd:output_type -> warehouse.selling.v1.ShopUserAddResponse
-	31, // 65: warehouse.selling.v1.ShopService.ShopUserRemove:output_type -> warehouse.selling.v1.ShopUserRemoveResponse
-	33, // 66: warehouse.selling.v1.ShopService.ShopUserSetPrimary:output_type -> warehouse.selling.v1.ShopUserSetPrimaryResponse
-	35, // 67: warehouse.selling.v1.ShopService.ShopAccessCheck:output_type -> warehouse.selling.v1.ShopAccessCheckResponse
-	42, // 68: warehouse.selling.v1.ShopService.ShopByIds:output_type -> warehouse.selling.v1.ShopByIdsResponse
-	57, // [57:69] is the sub-list for method output_type
-	45, // [45:57] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	52, // 17: warehouse.selling.v1.ShopListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	15, // 18: warehouse.selling.v1.ShopListResponse.status_counts:type_name -> warehouse.selling.v1.ShopListStatusCounts
+	6,  // 19: warehouse.selling.v1.ShopDetailResponse.shop:type_name -> warehouse.selling.v1.Shop
+	47, // 20: warehouse.selling.v1.ShopUpdateRequest.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	6,  // 21: warehouse.selling.v1.ShopUpdateResponse.shop:type_name -> warehouse.selling.v1.Shop
+	6,  // 22: warehouse.selling.v1.ShopCloseResponse.shop:type_name -> warehouse.selling.v1.Shop
+	6,  // 23: warehouse.selling.v1.ShopReopenResponse.shop:type_name -> warehouse.selling.v1.Shop
+	25, // 24: warehouse.selling.v1.ShopUserListRequest.filter:type_name -> warehouse.selling.v1.ShopUserListFilter
+	26, // 25: warehouse.selling.v1.ShopUserListRequest.sort:type_name -> warehouse.selling.v1.ShopUserListFilterSort
+	4,  // 26: warehouse.selling.v1.ShopUserListRequest.data_request:type_name -> warehouse.selling.v1.ShopUserListDataType
+	48, // 27: warehouse.selling.v1.ShopUserListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	49, // 28: warehouse.selling.v1.ShopUserListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	50, // 29: warehouse.selling.v1.ShopUserListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	51, // 30: warehouse.selling.v1.ShopUserListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	27, // 31: warehouse.selling.v1.ShopUserListResponse.items:type_name -> warehouse.selling.v1.ShopUserListResponseItem
+	52, // 32: warehouse.selling.v1.ShopUserListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	6,  // 33: warehouse.selling.v1.ShopUserSetPrimaryResponse.shop:type_name -> warehouse.selling.v1.Shop
+	6,  // 34: warehouse.selling.v1.ShopAccessCheckResponse.shop:type_name -> warehouse.selling.v1.Shop
+	38, // 35: warehouse.selling.v1.ShopByIdsRequest.filter:type_name -> warehouse.selling.v1.ShopByIdsFilter
+	5,  // 36: warehouse.selling.v1.ShopByIdsRequest.data_request:type_name -> warehouse.selling.v1.ShopByIdsDataType
+	47, // 37: warehouse.selling.v1.ShopBasic.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	45, // 38: warehouse.selling.v1.ShopBasicMapItem.map_data:type_name -> warehouse.selling.v1.ShopBasicMapItem.MapDataEntry
+	51, // 39: warehouse.selling.v1.ShopByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	40, // 40: warehouse.selling.v1.ShopByIdsResponseItem.basic:type_name -> warehouse.selling.v1.ShopBasicMapItem
+	41, // 41: warehouse.selling.v1.ShopByIdsResponseList.items:type_name -> warehouse.selling.v1.ShopByIdsResponseItem
+	46, // 42: warehouse.selling.v1.ShopByIdsResponse.items:type_name -> warehouse.selling.v1.ShopByIdsResponse.ItemsEntry
+	6,  // 43: warehouse.selling.v1.ShopRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.Shop
+	39, // 44: warehouse.selling.v1.ShopBasicMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.ShopBasic
+	42, // 45: warehouse.selling.v1.ShopByIdsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.ShopByIdsResponseList
+	7,  // 46: warehouse.selling.v1.ShopService.ShopCreate:input_type -> warehouse.selling.v1.ShopCreateRequest
+	9,  // 47: warehouse.selling.v1.ShopService.ShopList:input_type -> warehouse.selling.v1.ShopListRequest
+	16, // 48: warehouse.selling.v1.ShopService.ShopDetail:input_type -> warehouse.selling.v1.ShopDetailRequest
+	18, // 49: warehouse.selling.v1.ShopService.ShopUpdate:input_type -> warehouse.selling.v1.ShopUpdateRequest
+	20, // 50: warehouse.selling.v1.ShopService.ShopClose:input_type -> warehouse.selling.v1.ShopCloseRequest
+	22, // 51: warehouse.selling.v1.ShopService.ShopReopen:input_type -> warehouse.selling.v1.ShopReopenRequest
+	24, // 52: warehouse.selling.v1.ShopService.ShopUserList:input_type -> warehouse.selling.v1.ShopUserListRequest
+	29, // 53: warehouse.selling.v1.ShopService.ShopUserAdd:input_type -> warehouse.selling.v1.ShopUserAddRequest
+	31, // 54: warehouse.selling.v1.ShopService.ShopUserRemove:input_type -> warehouse.selling.v1.ShopUserRemoveRequest
+	33, // 55: warehouse.selling.v1.ShopService.ShopUserSetPrimary:input_type -> warehouse.selling.v1.ShopUserSetPrimaryRequest
+	35, // 56: warehouse.selling.v1.ShopService.ShopAccessCheck:input_type -> warehouse.selling.v1.ShopAccessCheckRequest
+	37, // 57: warehouse.selling.v1.ShopService.ShopByIds:input_type -> warehouse.selling.v1.ShopByIdsRequest
+	8,  // 58: warehouse.selling.v1.ShopService.ShopCreate:output_type -> warehouse.selling.v1.ShopCreateResponse
+	14, // 59: warehouse.selling.v1.ShopService.ShopList:output_type -> warehouse.selling.v1.ShopListResponse
+	17, // 60: warehouse.selling.v1.ShopService.ShopDetail:output_type -> warehouse.selling.v1.ShopDetailResponse
+	19, // 61: warehouse.selling.v1.ShopService.ShopUpdate:output_type -> warehouse.selling.v1.ShopUpdateResponse
+	21, // 62: warehouse.selling.v1.ShopService.ShopClose:output_type -> warehouse.selling.v1.ShopCloseResponse
+	23, // 63: warehouse.selling.v1.ShopService.ShopReopen:output_type -> warehouse.selling.v1.ShopReopenResponse
+	28, // 64: warehouse.selling.v1.ShopService.ShopUserList:output_type -> warehouse.selling.v1.ShopUserListResponse
+	30, // 65: warehouse.selling.v1.ShopService.ShopUserAdd:output_type -> warehouse.selling.v1.ShopUserAddResponse
+	32, // 66: warehouse.selling.v1.ShopService.ShopUserRemove:output_type -> warehouse.selling.v1.ShopUserRemoveResponse
+	34, // 67: warehouse.selling.v1.ShopService.ShopUserSetPrimary:output_type -> warehouse.selling.v1.ShopUserSetPrimaryResponse
+	36, // 68: warehouse.selling.v1.ShopService.ShopAccessCheck:output_type -> warehouse.selling.v1.ShopAccessCheckResponse
+	43, // 69: warehouse.selling.v1.ShopService.ShopByIds:output_type -> warehouse.selling.v1.ShopByIdsResponse
+	58, // [58:70] is the sub-list for method output_type
+	46, // [46:58] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_selling_v1_selling_proto_init() }
@@ -2945,14 +3060,14 @@ func file_warehouse_selling_v1_selling_proto_init() {
 		(*ShopListResponseItem_General)(nil),
 		(*ShopListResponseItem_Shop)(nil),
 	}
-	file_warehouse_selling_v1_selling_proto_msgTypes[11].OneofWrappers = []any{}
-	file_warehouse_selling_v1_selling_proto_msgTypes[19].OneofWrappers = []any{
+	file_warehouse_selling_v1_selling_proto_msgTypes[12].OneofWrappers = []any{}
+	file_warehouse_selling_v1_selling_proto_msgTypes[20].OneofWrappers = []any{
 		(*ShopUserListFilterSort_General)(nil),
 	}
-	file_warehouse_selling_v1_selling_proto_msgTypes[20].OneofWrappers = []any{
+	file_warehouse_selling_v1_selling_proto_msgTypes[21].OneofWrappers = []any{
 		(*ShopUserListResponseItem_General)(nil),
 	}
-	file_warehouse_selling_v1_selling_proto_msgTypes[34].OneofWrappers = []any{
+	file_warehouse_selling_v1_selling_proto_msgTypes[35].OneofWrappers = []any{
 		(*ShopByIdsResponseItem_General)(nil),
 		(*ShopByIdsResponseItem_Basic)(nil),
 	}
@@ -2962,7 +3077,7 @@ func file_warehouse_selling_v1_selling_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_selling_v1_selling_proto_rawDesc), len(file_warehouse_selling_v1_selling_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   40,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

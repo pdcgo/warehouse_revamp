@@ -17,9 +17,12 @@ import (
 )
 
 type Service struct {
-	db      *gorm.DB
-	history ProductHistory
-	teams   TeamCodes
+	db         *gorm.DB
+	history    ProductHistory
+	teams      TeamCodes
+	stock      StockNarrower
+	categories CategoryTree
+	marks      TeamMarks
 }
 
 // compile-time proof Service satisfies the generated handler interfaces — the catalogue and its bundles
@@ -31,10 +34,24 @@ var (
 
 // NewService takes the product's HISTORY reader — inventory and the order side, joined at the composition root — which
 // ProductDelete asks before it removes anything (a-used-product-is-archived-never-deleted), and the TEAM CODE reader
-// every product code is composed from (the-field-is-product-code-composed-on-write). A nil history refuses every delete
-// and every code correction; a nil team-code reader refuses every create.
-func NewService(db *gorm.DB, history ProductHistory, teams TeamCodes) *Service {
-	return &Service{db: db, history: history, teams: teams}
+// every product code is composed from (the-field-is-product-code-composed-on-write), and the STOCK reader the list's
+// lock-now and stock-age filters ask (lock-and-stock-age-filter-ahead-of-the-contract) — Discover's Kunci, Gudang, Stok
+// siap and Harga cross too — and the CATEGORY TREE Discover's Kategori reads a branch's subtree from
+// (a-picked-branch-keeps-its-whole-subtree), and asks before it files a product on one — and the TEAM MARKS a product's
+// division hangs on (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products): Discover's
+// division filter and badges, and the Riset switch's research-team check. A nil history refuses every
+// delete and every code correction; a nil team-code reader refuses every create; a nil stock reader refuses the stock
+// filters and a nil tree the category filter, every create and every category move; a nil marks reader refuses the
+// division filter and every change of the Riset switch (every other list still answers).
+func NewService(
+	db *gorm.DB,
+	history ProductHistory,
+	teams TeamCodes,
+	stock StockNarrower,
+	categories CategoryTree,
+	marks TeamMarks,
+) *Service {
+	return &Service{db: db, history: history, teams: teams, stock: stock, categories: categories, marks: marks}
 }
 
 var errProductMissing = errors.New("product not found")

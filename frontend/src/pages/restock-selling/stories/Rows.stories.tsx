@@ -1,15 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
-import { restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
+import { moveTheClock } from "../../../../.storybook/heldClock";
+import { restockFixture } from "../../../../.storybook/restockFixtures";
+import { resetRestockStub, restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
+import { userClient } from "../../../api/clients";
+import { formatUnixDateTime } from "../../../lib/datetime";
 import { SELLING_META, loaded } from "./kit";
 
 // RESTOCK SELLING — the screen's own rules and what a row shows — its columns, its references, its value, its badges, and who raised it. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Rows",
+  title: "Pages/Selling/Inventories/Restock/List/Rows",
   ...SELLING_META,
 } satisfies Meta;
 
@@ -50,7 +54,8 @@ export const RaisedByAFormerUser: Story = {
 };
 
 // THE OWNER'S COLUMN ORDER (the-restock-list-leads-with-its-references) — the reference first, then the supplier, the
-// warehouse, the products, the total, the courier, the status, the two dates and the actions.
+// warehouse, the products, the total, the courier, the status, its tags (#87 — always drawn, the owner's 🔄 under
+// the-restock-tags-prototype-is-accepted), the two dates and the actions.
 export const TheReferenceLeadsTheRow: Story = {
   name: "Columns",
   play: async ({ canvasElement }) => {
@@ -67,6 +72,7 @@ export const TheReferenceLeadsTheRow: Story = {
       "Total",
       "Shipment",
       "Status",
+      "Tags",
       "Created",
       "Accepted",
       "Actions",
@@ -107,20 +113,21 @@ export const TheReferencesCopyAndALongOneIsCut: Story = {
   },
 };
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-//
-// ⚠ HOVER IS DRIVEN BY `data-hover`, which Chakra's `_hover` honours — a synthetic pointer event sets no CSS `:hover`.
-export const ARowLightsUp: Story = {
-  name: "Lights up",
+// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
+// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
+// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+export const NoRowLightsUp: Story = {
+  name: "Does not light up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     const row = canvas.getByTestId("restock-row-503");
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[cells.length - 1]!).backgroundColor).toBe(getComputedStyle(cells[0]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 
@@ -244,5 +251,66 @@ export const MobileAcceptedByRootFromOutside: Story = {
     await expect(table.tagName).not.toBe("TABLE");
     await expect(canvas.queryByTestId("restock-accepted-by-503")).toBeNull();
     await expect(within(table).queryAllByTestId("root-team-badge")).toHaveLength(0);
+  },
+};
+
+// THE FIRST ROWS ARRIVE NAMED (#133) — the list reads no people of its own any more (the page names them in one read with
+// its two who filters'), and its first rows wait for that read: never a beat of "User #61" before the name.
+export const TheFirstRowsArriveNamed: Story = {
+  name: "First rows arrive named",
+  // The people answer late — a row drawn before them would say "User #61" for that long.
+  beforeEach: () => {
+    const named = userClient.userByIDs.bind(userClient);
+    const spy = spyOn(userClient, "userByIDs").mockImplementation((async (...args: Parameters<typeof named>) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      return named(...args);
+    }) as typeof named);
+
+    return () => spy.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    // As the row is drawn — no wait.
+    await expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent("by Ani Rahayu");
+  },
+};
+
+// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
+// 2026-12-12), and the cell gives the full moment back on hover (#403). Today held at 10:00 WIB on 2 Jan 2027: 502 was
+// raised last week, inside the line; 501 in June, past it. restockFixtures dates its rows when its module LOADS, before
+// any held clock — so the two are set here, absolute, and the stub re-read from them.
+const RAISED_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
+const RAISED_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
+
+/** Raised in June reads `14 Jun 2026`, its full moment on hover; raised last week reads `30 Dec 10:00`, nothing on hover. */
+export const AnOldRestockGivesItsClockOnHover: Story = {
+  name: "A date past 6 months — its year, the clock on hover",
+  beforeEach: () => {
+    const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
+    const raised = [restockFixture(501n), restockFixture(502n)];
+    const was = raised.map((r) => r.createdAtUnix);
+    raised[0]!.createdAtUnix = RAISED_OLD;
+    raised[1]!.createdAtUnix = RAISED_LAST_WEEK;
+    resetRestockStub();
+
+    return () => {
+      raised.forEach((r, i) => (r.createdAtUnix = was[i]!));
+      resetRestockStub();
+      restoreClock();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const old = canvas.getByTestId("restock-created-when-501");
+    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old).toHaveAttribute("title", formatUnixDateTime(RAISED_OLD));
+    await expect(formatUnixDateTime(RAISED_OLD)).toMatch(/09:10/);
+
+    const recent = canvas.getByTestId("restock-created-when-502");
+    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent).not.toHaveAttribute("title");
   },
 };

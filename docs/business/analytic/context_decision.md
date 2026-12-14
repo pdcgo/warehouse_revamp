@@ -193,6 +193,8 @@ flowchart LR
 
 ## an-adjustment-counts-on-the-day-it-fixes
 
+> ⛔ **SUPERSEDED for Analytic** *(2026-11-06, marked 2026-11-18)* by [an-expense-correction-counts-on-the-day-it-is-made](./rpc_provide_decision.md#an-expense-correction-counts-on-the-day-it-is-made) — in Analytic a correction counts on **the day it is made**; the Expenses page's month list keeps this rule. (The scoped mark was missed when the newer entry was recorded.)
+
 > Owner, in chat (2026-10-19): *"yes, follow recomendation"* — to [Q6](./context_clarify.md#question), *"which day does an
 > adjustment count on: the day it's made, or the day of the expense it fixes?"*. As recommended.
 
@@ -279,7 +281,7 @@ flowchart LR
 | the floor | [expense_adjust.go](../../../backend/services/expense_service/expense_v1/expense_adjust.go) locks the expense row, refuses an adjustment of an adjustment and a net below 0 |
 | Batalkan | ⚠ my build detail: it writes minus the expense's **net**, not its original amount — on an expense already corrected down, minus the original would cross the floor and be refused |
 | the screen | *Edit* is **Adjust** — a direction (Reduce / Add) and an amount, showing what it will count for; **Batalkan** confirms, then adjusts by minus the net; an adjustment is its own muted row with its sign; an expense shows *now Rp …* once corrected |
-| tests | `expense_adjust_test.go` (the example above, Batalkan, adding, the floor, no chains, the refusals), the schema CHECK, the daily day at 0, and `e2e/expenses.spec.ts` |
+| tests | `expense_adjust_test.go` (the example above, Batalkan, adding, the floor, no chains, the refusals), the schema CHECK, the daily day at 0, and `e2e/financial_account/expense_selling_wants_to_see_a_months_spending.spec.ts` |
 | ⛔ still not built | the events — `expense_service` publishes nothing yet, so no report or account hears an adjustment |
 
 ✅ **Built 2026-11-04** (verified in code 2026-11-05) — the events: expense_service publishes `ExpenseCreated` / `ExpenseAdjusted` (events 600/601, `expense_v1/expense_events.go`), and the paying account hears both (`financial_account_v1/expense_payment_listener.go`). ⚠ No analytic report folds an expense yet.

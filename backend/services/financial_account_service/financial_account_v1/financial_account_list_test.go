@@ -80,34 +80,22 @@ func TestFinancialAccountList_ActiveOnlyByDefault_TeamScoped_ByName(t *testing.T
 	}
 }
 
-func TestFinancialAccountList_FiltersOperationalShopAndSearch(t *testing.T) {
+func TestFinancialAccountList_FiltersShopAndSearch(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
 
 	ops := mustCreate(t, svc, bca(teamA, "BCA Operasional", "6666000006", 0))
 	mustCreate(t, svc, bca(teamA, "BCA Gaji", "6666000007", 0))
 
-	_, err := svc.FinancialAccountOperationalSet(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-		TeamId: teamA, AccountId: ops.GetId(), Operational: true,
-	}))
-	if err != nil {
-		t.Fatalf("mark: %v", err)
-	}
-
-	_, err = svc.FinancialAccountShopSet(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountShopSetRequest{
+	_, err := svc.FinancialAccountShopSet(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountShopSetRequest{
 		TeamId: teamA, ShopId: 501, AccountId: ops.GetId(),
 	}))
 	if err != nil {
 		t.Fatalf("shop set: %v", err)
 	}
 
-	got, _ := list(t, svc, teamA, &financial_accountv1.FinancialAccountListFilter{OperationalOnly: true})
-	if len(got) != 1 || !got[0].GetOperational() || got[0].GetShopIds()[0] != 501 {
-		t.Fatalf("operational = %+v", got)
-	}
-
-	got, _ = list(t, svc, teamA, &financial_accountv1.FinancialAccountListFilter{ShopId: 501})
-	if len(got) != 1 || got[0].GetId() != ops.GetId() {
+	got, _ := list(t, svc, teamA, &financial_accountv1.FinancialAccountListFilter{ShopId: 501})
+	if len(got) != 1 || got[0].GetId() != ops.GetId() || got[0].GetShopIds()[0] != 501 {
 		t.Fatalf("of shop = %v", names(got))
 	}
 

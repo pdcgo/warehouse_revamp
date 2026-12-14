@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
 
 // RACK DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under RackDetail. The same title also holds
@@ -16,7 +17,7 @@ import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
 //   Shelf     an empty rack
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail",
+  title: "Pages/Warehouse/Inventories/Racks/Detail",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 
@@ -25,12 +26,15 @@ type Story = StoryObj<typeof meta>;
 
 // The rack as staff read it: the code, each product's team and stock count (a-rack-shows-its-stock-count-for-now), and
 // the acts; back is its icon, the acts carry theirs, the figures are the card strip, the sections are one page under a
-// nav (a-rack-page-is-one-page-of-sections).
+// nav (a-rack-page-is-one-page-of-sections). With the price and the value — a warehouse reads a rack's value too
+// (placement.md given 11, the 🔄 2026-11-20 line of a-warehouse-sees-ready-value-but-a-shelf-only-units).
 export const Default: Story = {
+  decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("rack-detail-code")).toHaveTextContent("A-01-1");
+    await tabTitleIs("A-01-1 · PDC Warehouse");
     await waitFor(() => expect(stock(canvas).getByTestId("rack-stock-onhand-71")).toHaveTextContent("12"));
     await expect(stock(canvas).getByTestId("rack-stock-onhand-73")).toHaveTextContent("5");
     await expect(stock(canvas).getByTestId("rack-stock-onhand-74")).toHaveTextContent("8");
@@ -44,6 +48,8 @@ export const Default: Story = {
     await expect(canvas.getByTestId("rack-action-sample").querySelector("svg")).not.toBeNull();
     await expect(canvas.getByTestId("rack-summary")).toBeVisible();
     await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("25 units");
+    await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
+    await expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500");
     await expect(canvas.getByTestId("section-nav")).toBeVisible();
   },
 };
@@ -51,7 +57,9 @@ export const Default: Story = {
 // A PHONE (every-page-has-a-mobile-story) — the title's row is one row and its acts fold into `⋯`: a staff member has
 // three — Report Found (staff-may-report-a-found) beside Record Sample and Move Goods — and past two they all fold
 // (a-phone-header-action-is-an-icon); the sections' chips stick at the top in place of the nav; each product is a block,
-// no headings (a-phone-reads-each-line-as-a-block); nothing runs past the screen's edge (nothing-runs-past-a-phones-edge).
+// no headings (a-phone-reads-each-line-as-a-block), its price line last — a warehouse reads the value too (the 🔄
+// 2026-11-20 line of a-warehouse-sees-ready-value-but-a-shelf-only-units); nothing runs past the screen's edge
+// (nothing-runs-past-a-phones-edge).
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
@@ -72,6 +80,7 @@ export const Mobile: Story = {
     await expect(within(canvas.getByTestId("rack-detail-stock")).queryAllByRole("columnheader")).toHaveLength(0);
     await waitFor(() => expect(stock(canvas).getByTestId("rack-stock-onhand-71")).toHaveTextContent("12"));
     // Its price on the block's last line — Rp … × 12 … Rp …
+    await expect(stock(canvas).getByTestId("rack-line-price-71")).toHaveTextContent("Rp 18.500 × 12 … Rp 222.000");
     await expect(stock(canvas).getByTestId("rack-stock-row-71")).toHaveTextContent("× 12 …");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },

@@ -60,6 +60,12 @@ const (
 	// InventoryServiceWarehouseStockListProcedure is the fully-qualified name of the InventoryService's
 	// WarehouseStockList RPC.
 	InventoryServiceWarehouseStockListProcedure = "/warehouse.inventory.v1.InventoryService/WarehouseStockList"
+	// InventoryServiceProductReprintListProcedure is the fully-qualified name of the InventoryService's
+	// ProductReprintList RPC.
+	InventoryServiceProductReprintListProcedure = "/warehouse.inventory.v1.InventoryService/ProductReprintList"
+	// InventoryServiceProductReprintRecordProcedure is the fully-qualified name of the
+	// InventoryService's ProductReprintRecord RPC.
+	InventoryServiceProductReprintRecordProcedure = "/warehouse.inventory.v1.InventoryService/ProductReprintRecord"
 	// InventoryServiceProductPlacesProcedure is the fully-qualified name of the InventoryService's
 	// ProductPlaces RPC.
 	InventoryServiceProductPlacesProcedure = "/warehouse.inventory.v1.InventoryService/ProductPlaces"
@@ -102,9 +108,24 @@ const (
 	// InventoryServiceOwnerStockHistoryProcedure is the fully-qualified name of the InventoryService's
 	// OwnerStockHistory RPC.
 	InventoryServiceOwnerStockHistoryProcedure = "/warehouse.inventory.v1.InventoryService/OwnerStockHistory"
+	// InventoryServiceBatchRevalueProcedure is the fully-qualified name of the InventoryService's
+	// BatchRevalue RPC.
+	InventoryServiceBatchRevalueProcedure = "/warehouse.inventory.v1.InventoryService/BatchRevalue"
 	// InventoryServiceSupplierGoodsProcedure is the fully-qualified name of the InventoryService's
 	// SupplierGoods RPC.
 	InventoryServiceSupplierGoodsProcedure = "/warehouse.inventory.v1.InventoryService/SupplierGoods"
+	// InventoryServiceDiscoverStockByIdsProcedure is the fully-qualified name of the InventoryService's
+	// DiscoverStockByIds RPC.
+	InventoryServiceDiscoverStockByIdsProcedure = "/warehouse.inventory.v1.InventoryService/DiscoverStockByIds"
+	// InventoryServiceDiscoverStockHistoryProcedure is the fully-qualified name of the
+	// InventoryService's DiscoverStockHistory RPC.
+	InventoryServiceDiscoverStockHistoryProcedure = "/warehouse.inventory.v1.InventoryService/DiscoverStockHistory"
+	// InventoryServiceProductSupplierGoodsProcedure is the fully-qualified name of the
+	// InventoryService's ProductSupplierGoods RPC.
+	InventoryServiceProductSupplierGoodsProcedure = "/warehouse.inventory.v1.InventoryService/ProductSupplierGoods"
+	// InventoryServiceProductDailyMovesProcedure is the fully-qualified name of the InventoryService's
+	// ProductDailyMoves RPC.
+	InventoryServiceProductDailyMovesProcedure = "/warehouse.inventory.v1.InventoryService/ProductDailyMoves"
 )
 
 // InventoryServiceClient is a client for the warehouse.inventory.v1.InventoryService service.
@@ -137,9 +158,19 @@ type InventoryServiceClient interface {
 	// batch in this warehouse, any team's, at 0 today or not, archived ones flagged, each with its owner team and its units
 	// on hand here; searched by name or product code on the server, paged. The same set the picker searches.
 	WarehouseStockList(context.Context, *connect.Request[v1.WarehouseStockListRequest]) (*connect.Response[v1.WarehouseStockListResponse], error)
+	// CETAK ULANG KODE — the warehouse's reprint of the products whose code changed (backlog #151;
+	// products-have-their-own-tag-list, its 🔄 *what clears*; the-team-code-and-product-tags-prototype-is-accepted, row *the
+	// reprint*): every product still waiting for THIS warehouse's new labels, each with its LIVE code, its former code and
+	// one label per shelf spot of this warehouse holding it. Paged by product.
+	ProductReprintList(context.Context, *connect.Request[v1.ProductReprintListRequest]) (*connect.Response[v1.ProductReprintListResponse], error)
+	// THE RECORDED PRINT of the reprint (as the order label's *Cetak ulang label* clears on its recorded print,
+	// a-changed-label-asks-the-warehouse-to-reprint): this warehouse no longer waits for the products whose printed code is
+	// still their live code, and a product no warehouse waits for any more loses `need_reprint_code`. Idempotent.
+	ProductReprintRecord(context.Context, *connect.Request[v1.ProductReprintRecordRequest]) (*connect.Response[v1.ProductReprintRecordResponse], error)
 	// Which shelves already hold a product (#156) — the put-away recommendation.
 	ProductPlaces(context.Context, *connect.Request[v1.ProductPlacesRequest]) (*connect.Response[v1.ProductPlacesResponse], error)
-	// WHERE TO WALK for an already-committed pick (#151) — the pick list's shelf column.
+	// WHERE TO WALK for an already-committed pick (#151) — the pick list's shelf column. One take (the single pick page),
+	// or up to 50 at once (the bulk pick list, the-bulk-pick-list-prototype-is-accepted) in ONE query.
 	StockPickLocations(context.Context, *connect.Request[v1.StockPickLocationsRequest]) (*connect.Response[v1.StockPickLocationsResponse], error)
 	// The batch reads (#209) — deliveries of stock as cost layers. BatchList backs both the product
 	// detail's Batches tab (filtered to one product) and the warehouse-wide batch list.
@@ -176,12 +207,49 @@ type InventoryServiceClient interface {
 	OwnerCostLayerList(context.Context, *connect.Request[v1.OwnerCostLayerListRequest]) (*connect.Response[v1.OwnerCostLayerListResponse], error)
 	OwnerBatchList(context.Context, *connect.Request[v1.OwnerBatchListRequest]) (*connect.Response[v1.OwnerBatchListResponse], error)
 	OwnerStockHistory(context.Context, *connect.Request[v1.OwnerStockHistoryRequest]) (*connect.Response[v1.OwnerStockHistoryResponse], error)
+	// KOREKSI HARGA — the OWNING team corrects one batch's unit price (the-owning-team-revalues-with-a-reason,
+	// the-correct-price-prototype-is-accepted, a-corrected-price-is-above-zero): a typo or a markdown, never a late cost
+	// (a-late-cost-is-an-expense-not-a-revaluation). It reprices the units LEFT only — no unit moves, no rack changes — as
+	// one `revaluation` transaction (revaluation-and-opname-are-transaction-types), never rolled back
+	// (a-rollback-only-undoes-a-take). A WRITE: no monitor and no agent's credential.
+	BatchRevalue(context.Context, *connect.Request[v1.BatchRevalueRequest]) (*connect.Response[v1.BatchRevalueResponse], error)
 	// A SUPPLIER'S GOODS — the supplier pages' Terjual and Siap with their last dates, and Gudang terkait's counts
 	// (the-supplier-list-shows-sales-and-ready-stock, sales-are-all-time-with-their-last-dates,
 	// the-detail-tabs-show-sold-and-ready, the-summary-is-sold-and-ready-with-their-counts). A supplier's goods are the
 	// batches minted with its id (a-batch-keeps-its-supplier), from EVERY team — a supplier's figures are not private
 	// to the team that bought (every-selling-team-sees-every-teams-figures).
 	SupplierGoods(context.Context, *connect.Request[v1.SupplierGoodsRequest]) (*connect.Response[v1.SupplierGoodsResponse], error)
+	// DISCOVER'S CARD FIGURES — for the products on one Discover page, whoever owns them: ready stock, stock on its way,
+	// the ready stock of EVERY warehouse (what the lock badge reads), and the CROSS price range — what another team pays
+	// (a-discover-card-shows-its-stock, discover-shows-the-cross-price, a-discover-card-says-locked-as-the-title-does). One
+	// call per page. The cost itself is never in the answer: another team's cost is not readable across teams; the cross
+	// price is the cost with the product's markup on top, computed here (inventory-computes-the-markup).
+	DiscoverStockByIds(context.Context, *connect.Request[v1.DiscoverStockByIdsRequest]) (*connect.Response[v1.DiscoverStockByIdsResponse], error)
+	// RIWAYAT STOK OF ANY TEAM'S PRODUCT — the discover detail's stock history (stock-history-is-everyones: *"riwayat stok
+	// boleh dibaca semua orang"*): what came in, what went out and what was left, per warehouse. OwnerStockHistory's
+	// sibling, as DiscoverStockByIds is OwnerStockByIds': the SAME rows of the OWNER's batch ledger with the same running
+	// balance, but none of the owner's money and nothing else of theirs — no price, no value, no batch, no reason, no
+	// reference, no person (the discover detail never shows another team's cost; its columns are Waktu · Transaksi · Gudang
+	// · Perubahan · Sesudahnya, the-discover-history-names-no-batch). A price correction moved no unit and is only money,
+	// so it is not a row here. Paged like the owner's ledger.
+	DiscoverStockHistory(context.Context, *connect.Request[v1.DiscoverStockHistoryRequest]) (*connect.Response[v1.DiscoverStockHistoryResponse], error)
+	// PEMASOK — WHO SUPPLIES A PRODUCT, the Per Gudang tab of the product's own page and of its discover detail
+	// (the-suppliers-are-a-tab-of-their-own, the-supplier-tab-names-the-store, the-discover-detail-has-the-warehouse-zone):
+	// per supplier and the store it was bought at, how many deliveries, how many units, when last, and — to the OWNING team
+	// only — the last unit cost. Read from the owner's batches a RESTOCK minted (a-batch-keeps-its-supplier); a transfer-in
+	// or a return mints batches with the supplier too and is not a delivery. Any selling team may read it, as Riwayat Stok
+	// (stock-history-is-everyones, another-team-sees-everything-of-a-supplier) — the cost is the owner's alone.
+	ProductSupplierGoods(context.Context, *connect.Request[v1.ProductSupplierGoodsRequest]) (*connect.Response[v1.ProductSupplierGoodsResponse], error)
+	// KELUAR MASUK HARIAN — A PRODUCT'S LAST FOURTEEN DAYS, the Per Gudang tab of its own page and of its discover detail
+	// (the-warehouse-zone-is-tabs: *"the last fourteen days: date, in, out, on hand"*, the-discover-detail-has-the-
+	// warehouse-zone): per Jakarta day, each change type's NET units, what came in (Masuk), what went out (Keluar) and
+	// what was on hand at the end of the day (Sisa). Read from the daily fold every stock change writes in its own
+	// transaction (`inventory_stock_daily_changes`, ready-stock-is-folded-in-the-stock-changes-own-step) — never the
+	// ledger — with Sisa read BACKWARDS from today's batches, as Ready stock reads its position. Units only, for every
+	// caller: no value, no price, nothing of the owner's money (stock-history-is-everyones, DiscoverStockHistory's
+	// policy). ⚠ HELD — which movements are Masuk and which Keluar is the owner's open question; drawn as every movement
+	// by its direction until he answers (`in_units`, `out_units`).
+	ProductDailyMoves(context.Context, *connect.Request[v1.ProductDailyMovesRequest]) (*connect.Response[v1.ProductDailyMovesResponse], error)
 }
 
 // NewInventoryServiceClient constructs a client for the warehouse.inventory.v1.InventoryService
@@ -255,6 +323,19 @@ func NewInventoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			baseURL+InventoryServiceWarehouseStockListProcedure,
 			connect.WithSchema(inventoryServiceMethods.ByName("WarehouseStockList")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		productReprintList: connect.NewClient[v1.ProductReprintListRequest, v1.ProductReprintListResponse](
+			httpClient,
+			baseURL+InventoryServiceProductReprintListProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("ProductReprintList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		productReprintRecord: connect.NewClient[v1.ProductReprintRecordRequest, v1.ProductReprintRecordResponse](
+			httpClient,
+			baseURL+InventoryServiceProductReprintRecordProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("ProductReprintRecord")),
 			connect.WithClientOptions(opts...),
 		),
 		productPlaces: connect.NewClient[v1.ProductPlacesRequest, v1.ProductPlacesResponse](
@@ -355,10 +436,44 @@ func NewInventoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		batchRevalue: connect.NewClient[v1.BatchRevalueRequest, v1.BatchRevalueResponse](
+			httpClient,
+			baseURL+InventoryServiceBatchRevalueProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("BatchRevalue")),
+			connect.WithClientOptions(opts...),
+		),
 		supplierGoods: connect.NewClient[v1.SupplierGoodsRequest, v1.SupplierGoodsResponse](
 			httpClient,
 			baseURL+InventoryServiceSupplierGoodsProcedure,
 			connect.WithSchema(inventoryServiceMethods.ByName("SupplierGoods")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		discoverStockByIds: connect.NewClient[v1.DiscoverStockByIdsRequest, v1.DiscoverStockByIdsResponse](
+			httpClient,
+			baseURL+InventoryServiceDiscoverStockByIdsProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("DiscoverStockByIds")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		discoverStockHistory: connect.NewClient[v1.DiscoverStockHistoryRequest, v1.DiscoverStockHistoryResponse](
+			httpClient,
+			baseURL+InventoryServiceDiscoverStockHistoryProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("DiscoverStockHistory")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		productSupplierGoods: connect.NewClient[v1.ProductSupplierGoodsRequest, v1.ProductSupplierGoodsResponse](
+			httpClient,
+			baseURL+InventoryServiceProductSupplierGoodsProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("ProductSupplierGoods")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		productDailyMoves: connect.NewClient[v1.ProductDailyMovesRequest, v1.ProductDailyMovesResponse](
+			httpClient,
+			baseURL+InventoryServiceProductDailyMovesProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("ProductDailyMoves")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -376,6 +491,8 @@ type inventoryServiceClient struct {
 	stockTakeQuote         *connect.Client[v1.StockTakeQuoteRequest, v1.StockTakeQuoteResponse]
 	warehouseProductSearch *connect.Client[v1.WarehouseProductSearchRequest, v1.WarehouseProductSearchResponse]
 	warehouseStockList     *connect.Client[v1.WarehouseStockListRequest, v1.WarehouseStockListResponse]
+	productReprintList     *connect.Client[v1.ProductReprintListRequest, v1.ProductReprintListResponse]
+	productReprintRecord   *connect.Client[v1.ProductReprintRecordRequest, v1.ProductReprintRecordResponse]
 	productPlaces          *connect.Client[v1.ProductPlacesRequest, v1.ProductPlacesResponse]
 	stockPickLocations     *connect.Client[v1.StockPickLocationsRequest, v1.StockPickLocationsResponse]
 	batchList              *connect.Client[v1.BatchListRequest, v1.BatchListResponse]
@@ -390,7 +507,12 @@ type inventoryServiceClient struct {
 	ownerCostLayerList     *connect.Client[v1.OwnerCostLayerListRequest, v1.OwnerCostLayerListResponse]
 	ownerBatchList         *connect.Client[v1.OwnerBatchListRequest, v1.OwnerBatchListResponse]
 	ownerStockHistory      *connect.Client[v1.OwnerStockHistoryRequest, v1.OwnerStockHistoryResponse]
+	batchRevalue           *connect.Client[v1.BatchRevalueRequest, v1.BatchRevalueResponse]
 	supplierGoods          *connect.Client[v1.SupplierGoodsRequest, v1.SupplierGoodsResponse]
+	discoverStockByIds     *connect.Client[v1.DiscoverStockByIdsRequest, v1.DiscoverStockByIdsResponse]
+	discoverStockHistory   *connect.Client[v1.DiscoverStockHistoryRequest, v1.DiscoverStockHistoryResponse]
+	productSupplierGoods   *connect.Client[v1.ProductSupplierGoodsRequest, v1.ProductSupplierGoodsResponse]
+	productDailyMoves      *connect.Client[v1.ProductDailyMovesRequest, v1.ProductDailyMovesResponse]
 }
 
 // StockList calls warehouse.inventory.v1.InventoryService.StockList.
@@ -436,6 +558,16 @@ func (c *inventoryServiceClient) WarehouseProductSearch(ctx context.Context, req
 // WarehouseStockList calls warehouse.inventory.v1.InventoryService.WarehouseStockList.
 func (c *inventoryServiceClient) WarehouseStockList(ctx context.Context, req *connect.Request[v1.WarehouseStockListRequest]) (*connect.Response[v1.WarehouseStockListResponse], error) {
 	return c.warehouseStockList.CallUnary(ctx, req)
+}
+
+// ProductReprintList calls warehouse.inventory.v1.InventoryService.ProductReprintList.
+func (c *inventoryServiceClient) ProductReprintList(ctx context.Context, req *connect.Request[v1.ProductReprintListRequest]) (*connect.Response[v1.ProductReprintListResponse], error) {
+	return c.productReprintList.CallUnary(ctx, req)
+}
+
+// ProductReprintRecord calls warehouse.inventory.v1.InventoryService.ProductReprintRecord.
+func (c *inventoryServiceClient) ProductReprintRecord(ctx context.Context, req *connect.Request[v1.ProductReprintRecordRequest]) (*connect.Response[v1.ProductReprintRecordResponse], error) {
+	return c.productReprintRecord.CallUnary(ctx, req)
 }
 
 // ProductPlaces calls warehouse.inventory.v1.InventoryService.ProductPlaces.
@@ -508,9 +640,34 @@ func (c *inventoryServiceClient) OwnerStockHistory(ctx context.Context, req *con
 	return c.ownerStockHistory.CallUnary(ctx, req)
 }
 
+// BatchRevalue calls warehouse.inventory.v1.InventoryService.BatchRevalue.
+func (c *inventoryServiceClient) BatchRevalue(ctx context.Context, req *connect.Request[v1.BatchRevalueRequest]) (*connect.Response[v1.BatchRevalueResponse], error) {
+	return c.batchRevalue.CallUnary(ctx, req)
+}
+
 // SupplierGoods calls warehouse.inventory.v1.InventoryService.SupplierGoods.
 func (c *inventoryServiceClient) SupplierGoods(ctx context.Context, req *connect.Request[v1.SupplierGoodsRequest]) (*connect.Response[v1.SupplierGoodsResponse], error) {
 	return c.supplierGoods.CallUnary(ctx, req)
+}
+
+// DiscoverStockByIds calls warehouse.inventory.v1.InventoryService.DiscoverStockByIds.
+func (c *inventoryServiceClient) DiscoverStockByIds(ctx context.Context, req *connect.Request[v1.DiscoverStockByIdsRequest]) (*connect.Response[v1.DiscoverStockByIdsResponse], error) {
+	return c.discoverStockByIds.CallUnary(ctx, req)
+}
+
+// DiscoverStockHistory calls warehouse.inventory.v1.InventoryService.DiscoverStockHistory.
+func (c *inventoryServiceClient) DiscoverStockHistory(ctx context.Context, req *connect.Request[v1.DiscoverStockHistoryRequest]) (*connect.Response[v1.DiscoverStockHistoryResponse], error) {
+	return c.discoverStockHistory.CallUnary(ctx, req)
+}
+
+// ProductSupplierGoods calls warehouse.inventory.v1.InventoryService.ProductSupplierGoods.
+func (c *inventoryServiceClient) ProductSupplierGoods(ctx context.Context, req *connect.Request[v1.ProductSupplierGoodsRequest]) (*connect.Response[v1.ProductSupplierGoodsResponse], error) {
+	return c.productSupplierGoods.CallUnary(ctx, req)
+}
+
+// ProductDailyMoves calls warehouse.inventory.v1.InventoryService.ProductDailyMoves.
+func (c *inventoryServiceClient) ProductDailyMoves(ctx context.Context, req *connect.Request[v1.ProductDailyMovesRequest]) (*connect.Response[v1.ProductDailyMovesResponse], error) {
+	return c.productDailyMoves.CallUnary(ctx, req)
 }
 
 // InventoryServiceHandler is an implementation of the warehouse.inventory.v1.InventoryService
@@ -544,9 +701,19 @@ type InventoryServiceHandler interface {
 	// batch in this warehouse, any team's, at 0 today or not, archived ones flagged, each with its owner team and its units
 	// on hand here; searched by name or product code on the server, paged. The same set the picker searches.
 	WarehouseStockList(context.Context, *connect.Request[v1.WarehouseStockListRequest]) (*connect.Response[v1.WarehouseStockListResponse], error)
+	// CETAK ULANG KODE — the warehouse's reprint of the products whose code changed (backlog #151;
+	// products-have-their-own-tag-list, its 🔄 *what clears*; the-team-code-and-product-tags-prototype-is-accepted, row *the
+	// reprint*): every product still waiting for THIS warehouse's new labels, each with its LIVE code, its former code and
+	// one label per shelf spot of this warehouse holding it. Paged by product.
+	ProductReprintList(context.Context, *connect.Request[v1.ProductReprintListRequest]) (*connect.Response[v1.ProductReprintListResponse], error)
+	// THE RECORDED PRINT of the reprint (as the order label's *Cetak ulang label* clears on its recorded print,
+	// a-changed-label-asks-the-warehouse-to-reprint): this warehouse no longer waits for the products whose printed code is
+	// still their live code, and a product no warehouse waits for any more loses `need_reprint_code`. Idempotent.
+	ProductReprintRecord(context.Context, *connect.Request[v1.ProductReprintRecordRequest]) (*connect.Response[v1.ProductReprintRecordResponse], error)
 	// Which shelves already hold a product (#156) — the put-away recommendation.
 	ProductPlaces(context.Context, *connect.Request[v1.ProductPlacesRequest]) (*connect.Response[v1.ProductPlacesResponse], error)
-	// WHERE TO WALK for an already-committed pick (#151) — the pick list's shelf column.
+	// WHERE TO WALK for an already-committed pick (#151) — the pick list's shelf column. One take (the single pick page),
+	// or up to 50 at once (the bulk pick list, the-bulk-pick-list-prototype-is-accepted) in ONE query.
 	StockPickLocations(context.Context, *connect.Request[v1.StockPickLocationsRequest]) (*connect.Response[v1.StockPickLocationsResponse], error)
 	// The batch reads (#209) — deliveries of stock as cost layers. BatchList backs both the product
 	// detail's Batches tab (filtered to one product) and the warehouse-wide batch list.
@@ -583,12 +750,49 @@ type InventoryServiceHandler interface {
 	OwnerCostLayerList(context.Context, *connect.Request[v1.OwnerCostLayerListRequest]) (*connect.Response[v1.OwnerCostLayerListResponse], error)
 	OwnerBatchList(context.Context, *connect.Request[v1.OwnerBatchListRequest]) (*connect.Response[v1.OwnerBatchListResponse], error)
 	OwnerStockHistory(context.Context, *connect.Request[v1.OwnerStockHistoryRequest]) (*connect.Response[v1.OwnerStockHistoryResponse], error)
+	// KOREKSI HARGA — the OWNING team corrects one batch's unit price (the-owning-team-revalues-with-a-reason,
+	// the-correct-price-prototype-is-accepted, a-corrected-price-is-above-zero): a typo or a markdown, never a late cost
+	// (a-late-cost-is-an-expense-not-a-revaluation). It reprices the units LEFT only — no unit moves, no rack changes — as
+	// one `revaluation` transaction (revaluation-and-opname-are-transaction-types), never rolled back
+	// (a-rollback-only-undoes-a-take). A WRITE: no monitor and no agent's credential.
+	BatchRevalue(context.Context, *connect.Request[v1.BatchRevalueRequest]) (*connect.Response[v1.BatchRevalueResponse], error)
 	// A SUPPLIER'S GOODS — the supplier pages' Terjual and Siap with their last dates, and Gudang terkait's counts
 	// (the-supplier-list-shows-sales-and-ready-stock, sales-are-all-time-with-their-last-dates,
 	// the-detail-tabs-show-sold-and-ready, the-summary-is-sold-and-ready-with-their-counts). A supplier's goods are the
 	// batches minted with its id (a-batch-keeps-its-supplier), from EVERY team — a supplier's figures are not private
 	// to the team that bought (every-selling-team-sees-every-teams-figures).
 	SupplierGoods(context.Context, *connect.Request[v1.SupplierGoodsRequest]) (*connect.Response[v1.SupplierGoodsResponse], error)
+	// DISCOVER'S CARD FIGURES — for the products on one Discover page, whoever owns them: ready stock, stock on its way,
+	// the ready stock of EVERY warehouse (what the lock badge reads), and the CROSS price range — what another team pays
+	// (a-discover-card-shows-its-stock, discover-shows-the-cross-price, a-discover-card-says-locked-as-the-title-does). One
+	// call per page. The cost itself is never in the answer: another team's cost is not readable across teams; the cross
+	// price is the cost with the product's markup on top, computed here (inventory-computes-the-markup).
+	DiscoverStockByIds(context.Context, *connect.Request[v1.DiscoverStockByIdsRequest]) (*connect.Response[v1.DiscoverStockByIdsResponse], error)
+	// RIWAYAT STOK OF ANY TEAM'S PRODUCT — the discover detail's stock history (stock-history-is-everyones: *"riwayat stok
+	// boleh dibaca semua orang"*): what came in, what went out and what was left, per warehouse. OwnerStockHistory's
+	// sibling, as DiscoverStockByIds is OwnerStockByIds': the SAME rows of the OWNER's batch ledger with the same running
+	// balance, but none of the owner's money and nothing else of theirs — no price, no value, no batch, no reason, no
+	// reference, no person (the discover detail never shows another team's cost; its columns are Waktu · Transaksi · Gudang
+	// · Perubahan · Sesudahnya, the-discover-history-names-no-batch). A price correction moved no unit and is only money,
+	// so it is not a row here. Paged like the owner's ledger.
+	DiscoverStockHistory(context.Context, *connect.Request[v1.DiscoverStockHistoryRequest]) (*connect.Response[v1.DiscoverStockHistoryResponse], error)
+	// PEMASOK — WHO SUPPLIES A PRODUCT, the Per Gudang tab of the product's own page and of its discover detail
+	// (the-suppliers-are-a-tab-of-their-own, the-supplier-tab-names-the-store, the-discover-detail-has-the-warehouse-zone):
+	// per supplier and the store it was bought at, how many deliveries, how many units, when last, and — to the OWNING team
+	// only — the last unit cost. Read from the owner's batches a RESTOCK minted (a-batch-keeps-its-supplier); a transfer-in
+	// or a return mints batches with the supplier too and is not a delivery. Any selling team may read it, as Riwayat Stok
+	// (stock-history-is-everyones, another-team-sees-everything-of-a-supplier) — the cost is the owner's alone.
+	ProductSupplierGoods(context.Context, *connect.Request[v1.ProductSupplierGoodsRequest]) (*connect.Response[v1.ProductSupplierGoodsResponse], error)
+	// KELUAR MASUK HARIAN — A PRODUCT'S LAST FOURTEEN DAYS, the Per Gudang tab of its own page and of its discover detail
+	// (the-warehouse-zone-is-tabs: *"the last fourteen days: date, in, out, on hand"*, the-discover-detail-has-the-
+	// warehouse-zone): per Jakarta day, each change type's NET units, what came in (Masuk), what went out (Keluar) and
+	// what was on hand at the end of the day (Sisa). Read from the daily fold every stock change writes in its own
+	// transaction (`inventory_stock_daily_changes`, ready-stock-is-folded-in-the-stock-changes-own-step) — never the
+	// ledger — with Sisa read BACKWARDS from today's batches, as Ready stock reads its position. Units only, for every
+	// caller: no value, no price, nothing of the owner's money (stock-history-is-everyones, DiscoverStockHistory's
+	// policy). ⚠ HELD — which movements are Masuk and which Keluar is the owner's open question; drawn as every movement
+	// by its direction until he answers (`in_units`, `out_units`).
+	ProductDailyMoves(context.Context, *connect.Request[v1.ProductDailyMovesRequest]) (*connect.Response[v1.ProductDailyMovesResponse], error)
 }
 
 // NewInventoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -658,6 +862,19 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 		svc.WarehouseStockList,
 		connect.WithSchema(inventoryServiceMethods.ByName("WarehouseStockList")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	inventoryServiceProductReprintListHandler := connect.NewUnaryHandler(
+		InventoryServiceProductReprintListProcedure,
+		svc.ProductReprintList,
+		connect.WithSchema(inventoryServiceMethods.ByName("ProductReprintList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	inventoryServiceProductReprintRecordHandler := connect.NewUnaryHandler(
+		InventoryServiceProductReprintRecordProcedure,
+		svc.ProductReprintRecord,
+		connect.WithSchema(inventoryServiceMethods.ByName("ProductReprintRecord")),
 		connect.WithHandlerOptions(opts...),
 	)
 	inventoryServiceProductPlacesHandler := connect.NewUnaryHandler(
@@ -758,10 +975,44 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	inventoryServiceBatchRevalueHandler := connect.NewUnaryHandler(
+		InventoryServiceBatchRevalueProcedure,
+		svc.BatchRevalue,
+		connect.WithSchema(inventoryServiceMethods.ByName("BatchRevalue")),
+		connect.WithHandlerOptions(opts...),
+	)
 	inventoryServiceSupplierGoodsHandler := connect.NewUnaryHandler(
 		InventoryServiceSupplierGoodsProcedure,
 		svc.SupplierGoods,
 		connect.WithSchema(inventoryServiceMethods.ByName("SupplierGoods")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	inventoryServiceDiscoverStockByIdsHandler := connect.NewUnaryHandler(
+		InventoryServiceDiscoverStockByIdsProcedure,
+		svc.DiscoverStockByIds,
+		connect.WithSchema(inventoryServiceMethods.ByName("DiscoverStockByIds")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	inventoryServiceDiscoverStockHistoryHandler := connect.NewUnaryHandler(
+		InventoryServiceDiscoverStockHistoryProcedure,
+		svc.DiscoverStockHistory,
+		connect.WithSchema(inventoryServiceMethods.ByName("DiscoverStockHistory")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	inventoryServiceProductSupplierGoodsHandler := connect.NewUnaryHandler(
+		InventoryServiceProductSupplierGoodsProcedure,
+		svc.ProductSupplierGoods,
+		connect.WithSchema(inventoryServiceMethods.ByName("ProductSupplierGoods")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	inventoryServiceProductDailyMovesHandler := connect.NewUnaryHandler(
+		InventoryServiceProductDailyMovesProcedure,
+		svc.ProductDailyMoves,
+		connect.WithSchema(inventoryServiceMethods.ByName("ProductDailyMoves")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -785,6 +1036,10 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 			inventoryServiceWarehouseProductSearchHandler.ServeHTTP(w, r)
 		case InventoryServiceWarehouseStockListProcedure:
 			inventoryServiceWarehouseStockListHandler.ServeHTTP(w, r)
+		case InventoryServiceProductReprintListProcedure:
+			inventoryServiceProductReprintListHandler.ServeHTTP(w, r)
+		case InventoryServiceProductReprintRecordProcedure:
+			inventoryServiceProductReprintRecordHandler.ServeHTTP(w, r)
 		case InventoryServiceProductPlacesProcedure:
 			inventoryServiceProductPlacesHandler.ServeHTTP(w, r)
 		case InventoryServiceStockPickLocationsProcedure:
@@ -813,8 +1068,18 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 			inventoryServiceOwnerBatchListHandler.ServeHTTP(w, r)
 		case InventoryServiceOwnerStockHistoryProcedure:
 			inventoryServiceOwnerStockHistoryHandler.ServeHTTP(w, r)
+		case InventoryServiceBatchRevalueProcedure:
+			inventoryServiceBatchRevalueHandler.ServeHTTP(w, r)
 		case InventoryServiceSupplierGoodsProcedure:
 			inventoryServiceSupplierGoodsHandler.ServeHTTP(w, r)
+		case InventoryServiceDiscoverStockByIdsProcedure:
+			inventoryServiceDiscoverStockByIdsHandler.ServeHTTP(w, r)
+		case InventoryServiceDiscoverStockHistoryProcedure:
+			inventoryServiceDiscoverStockHistoryHandler.ServeHTTP(w, r)
+		case InventoryServiceProductSupplierGoodsProcedure:
+			inventoryServiceProductSupplierGoodsHandler.ServeHTTP(w, r)
+		case InventoryServiceProductDailyMovesProcedure:
+			inventoryServiceProductDailyMovesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -858,6 +1123,14 @@ func (UnimplementedInventoryServiceHandler) WarehouseProductSearch(context.Conte
 
 func (UnimplementedInventoryServiceHandler) WarehouseStockList(context.Context, *connect.Request[v1.WarehouseStockListRequest]) (*connect.Response[v1.WarehouseStockListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.WarehouseStockList is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) ProductReprintList(context.Context, *connect.Request[v1.ProductReprintListRequest]) (*connect.Response[v1.ProductReprintListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.ProductReprintList is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) ProductReprintRecord(context.Context, *connect.Request[v1.ProductReprintRecordRequest]) (*connect.Response[v1.ProductReprintRecordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.ProductReprintRecord is not implemented"))
 }
 
 func (UnimplementedInventoryServiceHandler) ProductPlaces(context.Context, *connect.Request[v1.ProductPlacesRequest]) (*connect.Response[v1.ProductPlacesResponse], error) {
@@ -916,6 +1189,26 @@ func (UnimplementedInventoryServiceHandler) OwnerStockHistory(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.OwnerStockHistory is not implemented"))
 }
 
+func (UnimplementedInventoryServiceHandler) BatchRevalue(context.Context, *connect.Request[v1.BatchRevalueRequest]) (*connect.Response[v1.BatchRevalueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.BatchRevalue is not implemented"))
+}
+
 func (UnimplementedInventoryServiceHandler) SupplierGoods(context.Context, *connect.Request[v1.SupplierGoodsRequest]) (*connect.Response[v1.SupplierGoodsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.SupplierGoods is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) DiscoverStockByIds(context.Context, *connect.Request[v1.DiscoverStockByIdsRequest]) (*connect.Response[v1.DiscoverStockByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.DiscoverStockByIds is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) DiscoverStockHistory(context.Context, *connect.Request[v1.DiscoverStockHistoryRequest]) (*connect.Response[v1.DiscoverStockHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.DiscoverStockHistory is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) ProductSupplierGoods(context.Context, *connect.Request[v1.ProductSupplierGoodsRequest]) (*connect.Response[v1.ProductSupplierGoodsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.ProductSupplierGoods is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) ProductDailyMoves(context.Context, *connect.Request[v1.ProductDailyMovesRequest]) (*connect.Response[v1.ProductDailyMovesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryService.ProductDailyMoves is not implemented"))
 }

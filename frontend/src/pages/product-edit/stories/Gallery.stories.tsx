@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
 import { liveProducts } from "../../../../.storybook/productStub";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture } from "./kit";
 
 // PRODUCT FORM — the gallery, a cover and four (the-gallery-is-a-cover-and-four): files dropped in order, the cover and
@@ -10,7 +11,7 @@ import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture 
 // by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductForm/Gallery",
+  title: "Pages/Selling/Products/My Product/Form/Gallery",
   ...PRODUCT_FORM_META,
 } satisfies Meta;
 
@@ -199,9 +200,9 @@ export const ABlockedPictureSaysHowToCopyIt: Story = {
     dropFromPage(canvasElement, "https://blocked-shop.invalid/foto.jpg");
 
     // The toast slides in — visible once it has arrived.
-    const title = await screen.findByText("That site does not let its picture be taken", {}, { timeout: 8000 });
-    await waitFor(() => expect(title).toBeVisible());
-    await expect(screen.getByText("Right-click the picture, choose Copy image, then paste it here with Ctrl+V.")).toBeVisible();
+    await screen.findByText("That site does not let its picture be taken", {}, { timeout: 8000 });
+    await toastSays("That site does not let its picture be taken");
+    await toastSays("Right-click the picture, choose Copy image, then paste it here with Ctrl+V.");
     await expect(canvas.queryByTestId("product-image-0")).toBeNull();
   },
 };

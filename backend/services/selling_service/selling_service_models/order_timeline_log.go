@@ -9,7 +9,7 @@ type OrderTimelineLog struct {
 	ID      uint64 `gorm:"primaryKey"`
 	OrderID uint64
 
-	// The status the order moved INTO, as text ("picked"). "" = a note only, no move.
+	// The status the order moved INTO, as text ("packed"). "" = a note only, no move.
 	Status string
 
 	// Why, on a move that needed a reason (back to pending), or the note itself.
@@ -29,6 +29,10 @@ type OrderTimelineLog struct {
 	// WHERE A RETURN WAS ACCEPTED (00034, the-accept-records-where-it-was-accepted) — the warehouse team whose staff
 	// accepted it, on the `return_completed` row only. 0 on every other row. Opaque team_service id.
 	AcceptingWarehouseID uint64
+
+	// THE MOVE WAS FORCED, NO SCAN (00058, a-warehouse-may-force-an-order-to-picked-without-scanning — its 🔄 *Stored as a
+	// mark*): a warehouse's *Paksa Dikemas*, `processed → packed` without the item scan. True only on such a `packed` row.
+	Forced bool
 
 	// When it happened — the row is written at that moment, so the two are one.
 	CreatedAt time.Time

@@ -6,6 +6,7 @@ import { useProductBatches } from "../../features/inventory/queries";
 import { BatchOrigin, type StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { formatUnixDateShort } from "../../lib/datetime";
+import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
 export const description =
   "Searchable batch picker for one product in one warehouse (Chakra Combobox over BatchList) — only the batches that still hold stock. Each option is the batch's OWN number with its ready count, and where it came from (Restok #503, or Retur) with the day it arrived under it; typing searches the batch number or the restock number. Emits the batch id, and 0n when cleared. Never portalled, so it works inside a modal dialog (Koreksi's Damaged and Lost).";
@@ -82,12 +83,12 @@ export function BatchSelect({
     },
   });
 
-  // ⚠ REMOUNTED ONCE THE BATCHES LAND, BUT ONLY WHEN IT WAS PREFILLED (the `key` below) — a combobox whose collection
-  // fills in late renders a prefilled value BLANK, since Zag derives the field's text at init and then only when the value
-  // changes (ShopSelect's note). An EMPTY field has nothing to derive, so it keeps its mount: a remount would throw away
-  // what somebody had already started typing.
+  // ⚠ A PREFILLED FIELD READS ITS TEXT AGAIN ONCE THE BATCHES LAND (ComboboxTextOnFill, below) — a combobox whose
+  // collection fills in late renders a prefilled value BLANK, since Zag derives the field's text at init and then only
+  // when the value changes (ShopSelect's note). An EMPTY field has nothing to derive and is never synced, so what somebody
+  // had already started typing stays. It is NEVER REMOUNTED (#394, as ShopSelect and TeamSelect since #388): a `key`
+  // (loading → ready, when prefilled) threw the focused field away, and a dialog whose focus started here lost it.
   const [filled, setFilled] = useState(false);
-  const mount = filled || value === 0n ? "ready" : "loading";
 
   useEffect(() => {
     if (!query.isSuccess) return;
@@ -98,7 +99,6 @@ export function BatchSelect({
 
   return (
     <Combobox.Root
-      key={mount}
       collection={collection}
       // Only a keystroke searches; a pick, a blur or a click-to-open starts over — so the list reopens whole.
       {...searchOnlyWhatIsTyped(filter)}
@@ -111,6 +111,7 @@ export function BatchSelect({
         onChange(picked ? BigInt(picked) : 0n);
       }}
     >
+      <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control>
         <Combobox.Input
           data-testid={testId}

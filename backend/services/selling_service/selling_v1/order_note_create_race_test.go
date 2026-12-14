@@ -64,7 +64,7 @@ func TestRace_OrderNoteCreate_NotesAndAMoveAtOnce(t *testing.T) {
 		res := h.Race(t, notes+1, func(i int) error {
 			switch {
 			case i == notes:
-				got, err := raceMove(svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+				got, err := raceMove(svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 				moved = got
 
 				return err
@@ -92,8 +92,8 @@ func TestRace_OrderNoteCreate_NotesAndAMoveAtOnce(t *testing.T) {
 			t.Fatalf("round %d: %d notes from selling, %d from warehouse — want %d each", round, selling, warehouse, notes/2)
 		}
 
-		if got := eventCount(t, h.DB(), orderID, "picked"); got != 1 {
-			t.Fatalf("round %d: %d picked rows — want one", round, got)
+		if got := eventCount(t, h.DB(), orderID, "packed"); got != 1 {
+			t.Fatalf("round %d: %d packed rows — want one", round, got)
 		}
 	}
 }
@@ -165,7 +165,7 @@ func TestInterleave_OrderNoteCreate_WaitsForAMoveInFlight(t *testing.T) {
 
 	sched := h.Interleave(t,
 		san_race.Do("A", "A picks the order — FOR UPDATE holds its row", func(tx *gorm.DB) error {
-			got, err := raceMove(newService(t, tx), testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+			got, err := raceMove(newService(t, tx), testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 			a = got
 
 			return err

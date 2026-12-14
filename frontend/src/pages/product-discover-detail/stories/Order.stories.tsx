@@ -10,7 +10,7 @@ import { AtTeh, DISCOVER_PRODUCT_DETAIL_META, EMPTY, GULA, STOCKED, loaded, rout
 // ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProductDetail/Order",
+  title: "Pages/Selling/Products/Discover Product/Detail/Order",
   ...DISCOVER_PRODUCT_DETAIL_META,
 } satisfies Meta;
 

@@ -2,30 +2,32 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fromHere } from "../../lib/cameFrom";
 import { Badge, Box, Button, Flex, HStack, Heading, Icon, Stack, Text } from "@chakra-ui/react";
-import { Archive, ArrowLeft, Plus } from "lucide-react";
+import { Archive, ArrowLeft, Plus, Printer } from "lucide-react";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useTeams } from "../../features/teams/queries";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import type { SortState } from "../../components/chrome/SortableHeader";
-import { type ProductSortKey, useProductStats } from "../../features/products/queries";
+import { type ProductLockPick, type ProductSortKey, useProductStats } from "../../features/products/queries";
 import { WarehouseStockList } from "../../features/inventory/WarehouseStockList";
 import { useIsMobile } from "../../layouts/shell";
 import { useDebounced } from "../../lib/useDebounced";
 import { idCodec, nullableCodec, oneOfCodec, optionalCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { ProductStats } from "./components/ProductStats";
 import { ProductsTable } from "./components/ProductsTable";
-import { PRODUCTS_LIST_PENDING } from "./pending";
+import { ProductTagFilter } from "../../features/products/tags/ProductTagFilter";
+import { NO_TAGS, TAGS_CODEC } from "../../features/products/tags/productTags";
+import { NO_PRODUCT_TAGS, useProductTagCatalogue } from "../../features/products/tags/tagQueries";
+import { REPRINT_LABELS_PATH } from "../product-reprint-labels";
 
 // The column the contract orders the catalogue by that the row shows first.
 const SORT_CODEC = nullableCodec(sortCodec(["name"] as const));
 // The lock's three ways (one-lock-three-ways), and "a minimum in force right now".
-const LOCK_FILTERS = ["open", "min", "always", "lockedNow"] as const;
+const LOCK_FILTERS = ["open", "min", "always", "lockedNow"] as const satisfies readonly ProductLockPick[];
 type LockFilter = (typeof LOCK_FILTERS)[number];
 const LOCK_CODEC = optionalCodec(oneOfCodec(LOCK_FILTERS));
 // The stock's age, at least this many days — the warning tone starts at 60 (STALE_STOCK_DAYS).
@@ -39,7 +41,15 @@ const AGE_CODEC = optionalCodec(oneOfCodec(AGE_FILTERS));
 //   a selling team   its CATALOGUE (CatalogueProductsPage) — what it sells, with the stock, cost and sales behind it
 //   a warehouse      WHAT IT HOLDS (WarehouseProductsPage) — a-warehouses-products-is-what-it-holds
 export function ProductsPage({ archived = false }: { archived?: boolean }) {
-  const { current } = useTeam();
+  const { current, ready } = useTeam();
+
+  // NOTHING UNTIL THE CURRENT TEAM IS SETTLED (`ready`, as StockForward waits for it): which screen this is depends on
+  // the team, and before the memberships answer `current` is null — read as "not a warehouse", so the catalogue's
+  // branch mounted for a beat under a warehouse, asked its lens's TeamList and said "no team" before the held list
+  // replaced it (#136). Drawn as WarehouseProductsPage draws a team it does not have yet: nothing.
+  if (!ready) {
+    return null;
+  }
 
   // A warehouse has no archive — it owns no products — so /products/archived is its held list too, where an archived
   // product it still holds is labelled.
@@ -62,24 +72,66 @@ export function ProductsPage({ archived = false }: { archived?: boolean }) {
 function WarehouseProductsPage() {
   const { current } = useTeam();
   const { t } = useTranslation();
-
+  const navigate = useNavigate();
+  const isMobile = useIsMobile();
   if (!current) {
     return null;
   }
 
+  const title = (
+    <Stack gap="1" minW="0">
+      <HStack gap="card" wrap="wrap">
+        <Heading size="md">{t("products.heading")}</Heading>
+        <Badge colorPalette="brand">{current.teamName || `Team #${current.teamId}`}</Badge>
+      </HStack>
+      <Text color="fg.muted" fontSize="sm">
+        {t("inventory.stockLead")}
+      </Text>
+    </Stack>
+  );
+  const openReprint = () => navigate(REPRINT_LABELS_PATH);
+
+  // THE REPRINT ENTRY (backlog #151, the-team-code-and-product-tags-prototype-is-accepted, row *the reprint*) — *Cetak
+  // ulang kode (N)*, the products whose code changed and still wait for THIS warehouse's labels (the list's own read
+  // carries N); shown only while one waits, and never to a monitor, who prints nothing (products-have-their-own-tag-list,
+  // 🔄 what clears).
+  const heading = (reprintWaiting: number) => {
+    const waiting = canWrite(current) ? reprintWaiting : 0;
+
+    return waiting > 0 ? (
+        <Flex align="start" gap="card" wrap={isMobile ? "nowrap" : "wrap"}>
+          <Box flex="1 1 16rem" minW="0">
+            {title}
+          </Box>
+          {isMobile ? (
+            <CompactActions
+              menuLabel={t("products.table.actions")}
+              actions={[
+                {
+                  id: "reprint",
+                  label: t("products.reprint.open", { count: waiting }),
+                  icon: Printer,
+                  primary: true,
+                  testId: "open-reprint-labels",
+                  onClick: openReprint,
+                },
+              ]}
+            />
+          ) : (
+            <Button size="xs" colorPalette="brand" flexShrink={0} data-testid="open-reprint-labels" onClick={openReprint}>
+              <Icon as={Printer} boxSize="4" />
+              {t("products.reprint.open", { count: waiting })}
+            </Button>
+          )}
+        </Flex>
+      ) : (
+        title
+      );
+  };
+
   return (
     <Stack gap="section" animationStyle="enter" data-testid="warehouse-products-page">
-      <Stack gap="1" minW="0">
-        <HStack gap="card" wrap="wrap">
-          <Heading size="md">{t("products.heading")}</Heading>
-          <Badge colorPalette="brand">{current.teamName || `Team #${current.teamId}`}</Badge>
-        </HStack>
-        <Text color="fg.muted" fontSize="sm">
-          {t("inventory.stockLead")}
-        </Text>
-      </Stack>
-
-      <WarehouseStockList warehouseId={current.teamId} opensProduct />
+      <WarehouseStockList warehouseId={current.teamId} opensProduct heading={heading} />
     </Stack>
   );
 }
@@ -94,7 +146,7 @@ function WarehouseProductsPage() {
 //   Produk [Toko Anggrek]                                        [🗃 Arsip] [＋ Produk Baru]
 //   Katalog tim ini — yang dijual, yang ada di rak, dan yang sedang dikirim.
 //   [Total produk 44] [Siap 79 pcs] [Dikirim 12 pcs] [Pesanan terakhir …] [Restock terakhir …]
-//   [⌕ Cari SKU atau nama ×] [Semua gudang ▾] [Semua kunci ▾ ⚠] [Semua umur stok ▾ ⚠]
+//   [⌕ Cari SKU atau nama ×] [Semua gudang ▾] [Semua kunci ▾] [Semua umur stok ▾]
 //   Produk ↕ │ Cross │ Rentang HPP │ Kunci │ Siap │ Dikirim │ Umur stok │ [✎ Ubah] [🗃 Arsipkan]
 //
 // THE ARCHIVE IS A PAGE OF ITS OWN (owner: *"[arsip] dibuat beda halaman, lalu masuk ke halamannya lewat button di
@@ -109,6 +161,8 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
   const location = useLocation();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  // Every link of the list keeps the root team's pick (`?team=`) — and is exactly as written in any other team.
+  const to = useScopedPath();
 
   // THE SEARCH, THE WAREHOUSE LENS AND THE SORT LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back
   // from a product, opens the same narrowed list.
@@ -130,11 +184,18 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
       ? undefined
       : warehouses.data?.teams.find((w) => w.id === warehouseId)?.name;
 
-  // THE LOCK AND THE STOCK'S AGE, AHEAD OF THE CONTRACT (owner: *"kasih filter lock dan umur stok unimplemented"*) — each
-  // held in the URL and marked ⚠, its pick THROWN AWAY: ProductListFilter has only `q` and `status` (PRODUCTS_LIST_PENDING).
-  // Not on the archive: an archived product is out of every other team's reach, so its lock says nothing.
+  // THE LOCK AND THE STOCK'S AGE (owner: *"kasih filter lock dan umur stok unimplemented"*, then built —
+  // lock-and-stock-age-filter-ahead-of-the-contract) — each held in the URL and SENT: the server narrows its own count
+  // and page, asking inventory for the minimums in force now and the stock's age. The age is read in the lens's
+  // warehouse; the lock reads every warehouse. Not on the archive: an archived product is out of every other team's
+  // reach, so its lock says nothing.
   const [lock, setLock] = useUrlState<LockFilter | undefined>("lock", undefined, LOCK_CODEC);
   const [age, setAge] = useUrlState<AgeFilter | undefined>("age", undefined, AGE_CODEC);
+  // THE TAG FILTER (the-team-code-and-product-tags-prototype-is-accepted) — several tags, ANY of them, in the address
+  // (`?tag=1,2`), sent to the server (`tag_ids`), as the order lists' (the-order-tags-prototype-is-accepted). Its options
+  // are the products' one list, every team's — a picker feed, read once (ProductTagList).
+  const [tagIds, setTagIds] = useUrlState("tag", NO_TAGS, TAGS_CODEC);
+  const tagCatalogue = useProductTagCatalogue(current?.teamId).data ?? NO_PRODUCT_TAGS;
 
   // Typed, then settled — a word is one request, not one per key.
   const term = useDebounced(q.trim());
@@ -144,12 +205,14 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
     warehouseId > 0n,
     !archived && lock !== undefined,
     !archived && age !== undefined,
+    tagIds.length > 0,
   ].filter(Boolean).length;
   const clearFilters = () => {
     setQ("");
     setWarehouseId(0n);
     setLock(undefined);
     setAge(undefined);
+    setTagIds(NO_TAGS);
   };
 
   // The figures describe the LIVE CATALOGUE, so only the live list carries them; their own query, so searching does not
@@ -173,9 +236,9 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
   }
 
   // The list as it stands rides along, so the form's Back returns to it filtered (the-form-returns-where-it-was-opened).
-  const openCreate = () => navigate("/products/new", { state: fromHere(location) });
+  const openCreate = () => navigate(to("/products/new"), { state: fromHere(location) });
   const writable = canWrite(current);
-  const openArchive = () => navigate("/products/archived");
+  const openArchive = () => navigate(to("/products/archived"));
 
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
@@ -187,7 +250,7 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
           variant="ghost"
           alignSelf="flex-start"
           data-testid="products-archive-back"
-          onClick={() => navigate("/products")}
+          onClick={() => navigate(to("/products"))}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("products.backToProducts")}
@@ -236,15 +299,13 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
           ))}
       </Flex>
 
-      {/* What this list cannot do yet — the two filters it holds and throws away. */}
-      {!archived && <NotImplementedSummary list={PRODUCTS_LIST_PENDING} />}
-
       {/* The archive holds what left the catalogue — a product count is not its headline. */}
       {!archived && (
         <ProductStats
           totalItems={stats.data?.activeProducts ?? 0}
           ready={stats.data?.ready}
           ongoing={stats.data?.ongoing}
+          inTransit={stats.data?.inTransit}
           lastOrderUnix={stats.data?.lastOrderUnix}
           lastRestockUnix={stats.data?.lastRestockUnix}
           warehouseName={warehouseName}
@@ -273,47 +334,42 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
           />
         </FilterField>
 
+        {/* THE TAG FILTER after the warehouse lens — any of the picked tags (the-team-code-and-product-tags-prototype-is-accepted). */}
+        <FilterField w="16rem" testId="product-tag-filter">
+          <ProductTagFilter tags={tagCatalogue} value={tagIds} onChange={setTagIds} />
+        </FilterField>
+
         {!archived && (
           <>
-            {/* THE LOCK — the three ways, and the minimums in force right now (one-lock-three-ways). Held, marked, not
-                sent. */}
+            {/* THE LOCK — the three ways, and the minimums in force right now (one-lock-three-ways,
+                a-minimum-closes-only-under-it). */}
             <FilterField w="13rem" testId="product-lock-filter">
-              <Flex align="center" gap="1">
-                <Box flex="1" minW="0">
-                  <ChoiceFilter
-                    value={lock}
-                    onChange={setLock}
-                    placeholder={t("products.filter.lockAll")}
-                    testId="product-lock-select"
-                    options={[
-                      { value: "open", label: t("products.lock.mode.open") },
-                      { value: "min", label: t("products.lock.mode.min") },
-                      { value: "always", label: t("products.lock.mode.always") },
-                      { value: "lockedNow", label: t("products.filter.lockedNow") },
-                    ]}
-                  />
-                </Box>
-                <NotImplemented list={PRODUCTS_LIST_PENDING} id="lockFilter" />
-              </Flex>
+              <ChoiceFilter
+                value={lock}
+                onChange={setLock}
+                placeholder={t("products.filter.lockAll")}
+                testId="product-lock-select"
+                options={[
+                  { value: "open", label: t("products.lock.mode.open") },
+                  { value: "min", label: t("products.lock.mode.min") },
+                  { value: "always", label: t("products.lock.mode.always") },
+                  { value: "lockedNow", label: t("products.filter.lockedNow") },
+                ]}
+              />
             </FilterField>
 
-            {/* THE STOCK'S AGE — at least this many days on a shelf (the-dates-read-as-ages). Held, marked, not sent. */}
+            {/* THE STOCK'S AGE — at least this many days on a shelf (the-dates-read-as-ages), in the lens's warehouse. */}
             <FilterField w="13rem" testId="product-age-filter">
-              <Flex align="center" gap="1">
-                <Box flex="1" minW="0">
-                  <ChoiceFilter
-                    value={age}
-                    onChange={setAge}
-                    placeholder={t("products.filter.stockAgeAll")}
-                    testId="product-age-select"
-                    options={AGE_FILTERS.map((days) => ({
-                      value: days,
-                      label: t("products.filter.stockAgeAtLeast", { days }),
-                    }))}
-                  />
-                </Box>
-                <NotImplemented list={PRODUCTS_LIST_PENDING} id="stockAgeFilter" />
-              </Flex>
+              <ChoiceFilter
+                value={age}
+                onChange={setAge}
+                placeholder={t("products.filter.stockAgeAll")}
+                testId="product-age-select"
+                options={AGE_FILTERS.map((days) => ({
+                  value: days,
+                  label: t("products.filter.stockAgeAtLeast", { days }),
+                }))}
+              />
             </FilterField>
           </>
         )}
@@ -326,10 +382,16 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
         warehouseId={warehouseId}
         warehouseName={warehouseName}
         sort={sort}
+        lock={archived ? undefined : lock}
+        minStockAgeDays={archived || age === undefined ? 0 : Number(age)}
         onSortChange={setSort}
         filtered={filterCount > 0}
         onClearFilters={clearFilters}
         onCreate={archived || !writable ? undefined : openCreate}
+        // THE DALAM TRANSFER COLUMN only while the strip's figure — this team, this lens — is above zero
+        // (the-in-transit-column-shows-while-any-is-in-transit). The archive has no strip, so it keeps today's columns.
+        inTransitColumn={!archived && (stats.data?.inTransit?.qty ?? 0n) > 0n}
+        tagIds={tagIds}
       />
     </Stack>
   );

@@ -100,8 +100,8 @@ async function fill(canvasElement: HTMLElement, receipt: string) {
 
   await pickTeam(canvas.getByTestId("restock-warehouse"), "WH-01");
 
-  // dibayar-dari-rekening-operasional-tim: BCA Anggrek is the team's only operational account (Kas Anggrek is not), so it
-  // is already picked.
+  // semua-rekening-aktif-tim-boleh-membayar: BCA Anggrek is the team's only active account (Kas Anggrek is archived), so
+  // it is already picked.
   await waitFor(() => expect(canvas.getByTestId("restock-payment")).toHaveTextContent("BCA Anggrek"));
 
   await pickOption(canvas.getByTestId("restock-courier"), "shipment-channel-option-jne");

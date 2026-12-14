@@ -98,12 +98,13 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-print-list-is-each-label-and-its-count](#the-print-list-is-each-label-and-its-count) | Cetak Label shows one paper in Pratinjau, then Yang Dicetak: each label once with its count to print, typed over — what prints is exactly those counts |
 | [ctrl-p-prints-the-labels](#ctrl-p-prints-the-labels) | on Cetak Label, Ctrl+P / ⌘P is the page's own print — the same act as Cetak; with nothing to print it says so |
 | [labels-print-from-arrived](#labels-print-from-arrived) | Cetak Label opens from Tiba too, beside Terima: one label per line, as many as ordered, no placement, the SKU alone in the QR — and the page says so |
+| [the-label-qr-is-the-product-code](#the-label-qr-is-the-product-code) | a sticker's QR is the product code alone — accepted and arrived alike; it was `sku/batch` on an accepted restock, which the order's package validation refused |
 | [labels-print-several-restocks](#labels-print-several-restocks) | Cetak Label prints several restocks in one run: a Restok card over the Pratinjau — each restock with its labels and ✕, and *Tambah Restok* (a search select of Tiba and Diterima) — and Yang Dicetak is grouped by restock |
 | [print-is-the-labels-action](#print-is-the-labels-action) | the labels' action is *Cetak* — the verb alone, on the list's row, the restock's page and its sticky bar; the page it opens is still Cetak Label |
 | [the-list-prints-the-ticked-restocks](#the-list-prints-the-ticked-restocks) | the warehouse list has a box before each row — enabled for Tiba and Diterima — and a page box in the head; while any is ticked the title's row offers *Cetak N Restok*, opening Cetak Label with all of them |
 | [the-label-settings-scroll-inside-their-card](#the-label-settings-scroll-inside-their-card) | Cetak Label's settings are the whole left column, as Product Discover's filter panel is: it sticks and ends a gutter above the window's foot wherever it stands; the title stays and the groups scroll inside, the bar on the card's edge |
 | [labels-a-restock-jumps-to-its-labels](#labels-a-restock-jumps-to-its-labels) | on Cetak Label, a restock in the Restok card takes you to its labels — Yang Dicetak scrolls to its group, which blinks where it lands |
-| [the-labels-have-one-address](#the-labels-have-one-address) | Cetak Label has one address, `/inventories/restock/labels?ids=…`, for one restock or several; every way in opens it, and the old `/inventories/restock/:id/labels` redirects to `?ids=:id` |
+| [the-labels-have-one-address](#the-labels-have-one-address) | Cetak Label has one address, `/inventories/restock/labels?ids=…`, for one restock or several; every way in opens it, and the old `/inventories/restock/:id/labels` redirects to `?ids=:id` — 🔄 the address is `/inbound/restock/labels?ids=…` since [a-route-follows-its-menu-group](context_decision.md#a-route-follows-its-menu-group) — 🔄 2026-12-11 `/inventories/restock/labels?ids=…` again, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) |
 | [cetak-is-the-one-print-button](#cetak-is-the-one-print-button) | Cetak Label has one print button, *Cetak* — no *Unduh PDF*: both opened the same print dialog, which is where a PDF is saved |
 | [the-labels-mark-their-one-by-one-read](#the-labels-mark-their-one-by-one-read) | Cetak Label reads each restock on its own — a detail, and an accepted one's labels — and says so: an `interim` pending mark on the Restok card and in the strip under the title |
 | [the-labels-stories-are-folders-by-part](#the-labels-stories-are-folders-by-part) | Cetak Label's 22 stories are folders by the part of the screen — Default and Mobile first, then Header, Restocks, Settings, States, ToPrint — as every big page's are |
@@ -111,6 +112,11 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [a-label-count-follows-its-label](#a-label-count-follows-its-label) | on Cetak Label a typed count belongs to the label it was typed for — the restock, product, batch and placement — never to the place it sat in the list |
 | [at-most-fifty-restocks-a-print](#at-most-fifty-restocks-a-print) | at most 50 restocks a print — Cetak Label's address holds the first 50 and Tambah Restok stops there; the list's ticks stop there too, each saying why |
 | [the-labels-address-probe-is-hidden](#the-labels-address-probe-is-hidden) | the address a Cetak Label story reads (`?ids=…`) is kept off the screen under review — in the DOM for the test, not shown |
+| [the-delivery-card-stacks-when-the-page-is-narrow](#the-delivery-card-stacks-when-the-page-is-narrow) | the restock warehouse page puts Kiriman below the products whenever the page area is too narrow for both | owner, as recommended | — |
+| [jumlah-barang-counts-the-pieces-ordered](#jumlah-barang-counts-the-pieces-ordered) | the status cards' *Jumlah barang* is the pieces ordered on the lines, on every status — the rows' *N pcs*, the same basis as *Nilai barang* |
+| [the-restock-tags-prototype-is-accepted](#the-restock-tags-prototype-is-accepted) | restock tags are accepted as drawn, the Tag filter taking several tags (any of them); tagging in every status; the Tag column always drawn (🔄 A, A) |
+| [the-restock-resolutions-prototype-is-accepted](#the-restock-resolutions-prototype-is-accepted) | restock resolutions are accepted as drawn: the Resolusi section (refund / Retur ke Supplier / Kirim Ulang, Tandai Selesai), the inbound parcel at the warehouse (Tiba with door charge, Terima count-in) |
+| [terima-leads-with-the-box-stats](#terima-leads-with-the-box-stats) | Terima opens with the restock page's five cards — Produk, Datang, Baik, Rusak, Kurang — across the page's width over the lines and the info, live from the count as it is typed |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -226,6 +232,8 @@ a status (Diterima)
 | the tab | bold when picked — for every screen, [a-selected-tab-is-bold](context_decision.md#a-selected-tab-is-bold) |
 | `formatCountCompact` | new in `lib/money.ts` — a count on the compact rupiah's scale (*1,2rb*), so units and value read alike |
 
+✅ **Built 2026-11-16** — the cards and Rincian are real: `RestockRequestService.RestockSellingStat` counts the team's restocks through the list's own predicate (`restockListScope`, the status cleared on a copy — the tab picks the pile) and the raising side only (`team_id`; no warehouse role), per status and in all — restocks, the pieces ordered, the different products (the total's over every status at once), Nilai barang, the freight, Ongkir COD outside Nilai transaksi — and per status × paying account. Read only while Statistik is open (`useRestockSellingStat`, enabled by it), then following every filter; a tab change reads nothing. Rincian names each account by id (`useFinancialAccountsByIds`), an archived one included, and a restock with no account named is a row of its own (*not asked — the build's default*), so the rows add up to the card. `summarySample.ts` and the `summary` / `payments` marks are gone (the page keeps `export` and `cancelReview`, now its ⚠ 1 and 2). Pinned by `restock_selling_stat_test.go` and the stories `Shut, then counted`, `Per tab`, `Follows a filter`, `Rincian per account` ([rpc.md](../../services/inventory_service/rpc.md#restocksellingstat--the-selling-lists-statistics-built-2026-11-16)).
+
 ## the-statistics-button-ends-the-tab-row
 
 > Owner, in chat (2026-10-31): *"apa ada desain lain buka tutup statistik? kurasa banyak ruang kosong"* — offered the
@@ -273,6 +281,10 @@ Restok                                                              [⬇] [+]
 | ⚠ courier | `dropped`: `RestockRequestListFilter` has no shipment channel, so the pick is held and the rows do not move; *nothing matches* is not said for it |
 | the marks | numbered by where they sit — Ekspor 1, the courier 2, then the statistics 3 and the payments 4 |
 
+✅ **Built 2026-11-16** — the COURIER half: `RestockRequestListFilter.shipment_id` (11) narrows the list on the server (`shipment_id = ?` inside the list's one predicate, `restockListScope`), the page sends the picker's pick, the rows and the pager follow it, *nothing matches* is said for it, and its ⚠ mark is gone — the marks now read Ekspor 1, the statistics 2, the payments 3. A restock that names no courier is listed only under *Semua kurir* (no pick asks for one without). Ekspor stays `dropped`. See [the list's predicate](../../services/inventory_service/rpc.md#restockrequestlist--one-predicate-the-courier-and-each-date-its-own-column-built-2026-11-16).
+
+✅ **Built 2026-11-16** — the EKSPOR half: the button writes the list as a file — `RestockRequestService.RestockRequestExport`, a server stream over the list's own predicate (`restockListScope`) with the filter the rows were asked with (the tab, the courier and every other filter), the restocks this team raised, every page in the list's order, the screen's columns (Order ID · Resi · Pemasok · Gudang · Produk · Total · Kurir · Status · Dibuat · Dibuat oleh · Diterima · Diterima oleh — *not asked, the build's default* within [a-report-export-is-the-whole-view-as-a-file](context_decision.md#a-report-export-is-the-whole-view-as-a-file)), `.xlsx`, ending in an expiring link to a private `TABLE_EXPORT` document; its progress on the button, and the ⚠ mark and its toast gone — the marks now read the cancel check alone, ⚠ 1. Selling roles only, no warehouse role ([the-warehouse-sees-the-cod-it-paid](#the-warehouse-sees-the-cod-it-paid)). ⚠ **It removes a button a monitor saw:** while it was marked, the admin team monitoring the team saw Ekspor; an export stores a file, so its RPC is not a read and the button is now HIDDEN while monitoring, as the order list's — REQUIRED by [monitoring-keeps-what-only-reads](context_decision.md#monitoring-keeps-what-only-reads). See [rpc.md](../../services/inventory_service/rpc.md#restockrequestexport--the-selling-list-as-a-file-built-2026-11-16).
+
 ## a-restock-cancel-warns-it-will-be-checked
 
 > Owner, in chat (2026-10-31): *"untuk cancel order kasih warning akan diperiksa katanya"*.
@@ -297,6 +309,12 @@ Restok                                                              [⬇] [+]
 | pinned by | `CancelFromTheRowAsksAboutTheMoney` reads it |
 | ⚠ my reading | *"cancel order"* read as the restock's **Batalkan** — this conversation is on the restock list. The sales order's cancel is unchanged |
 | ⚠ marked *(2026-10-31)* | owner: *"taruh di unimplemented juga khusus ini"* — nothing checks a cancellation, so the warning carries a `missing` mark (`cancelReview`): the restock list numbers it 5, after its other four; the selling detail gained a pending list of this one entry, its strip shown only while the restock can still be cancelled. `SellingRestockActions` takes the mark as `cancelReviewMark`, so each screen numbers it in its own list |
+
+🔄 *(2026-12-09)* **A cancel is just a cancel — the warning goes — owner A**, as recommended. Owner (Heri), `revamp_dev`'s desktop chat: *"why it complicated ? who cancel it ? if restock cancel isnt it just cancel"*, then *"cancel is just cancel, not diperiksa"* and *"A"* — to *"5 of 7: what a restock cancel does. **A** (recommended): just cancel — remove the "akan diperiksa" warning and its pending mark, and keep the one question, did the money come back? Yes returns the whole amount to the account, and no returns nothing. **B**: just cancel, and the money always comes back in full, with no question. **C**: just cancel, with no money question."* **The verdict:** reverses this entry's warning and its 2026-10-31 mark. `CancelRestockDialog` says what it always said (*Restok ini masih dalam perjalanan. Setelah dibatalkan, tidak bisa dibuka lagi.*) and asks *Apakah uangnya kembali?* — no *Pembatalan restok akan diperiksa*, no `cancelReview` mark on the restock list or the selling detail; nobody reviews a cancel. A partial or over-refund is not handled (the team answers yes or no). The owner's acceptance note `cancel-restock-is-still-to-be-checked` (`docs/acceptances/inventory/restock.md`) is his to reword — reported, not edited.
+
+✅ **Built 2026-12-09** (#345) — `CancelRestockDialog` (`features/restock/SellingRestockActions.tsx`) draws no warning now: its message and *Apakah uangnya kembali?* only (`restock-cancel-review` is gone); the `cancelReviewMark` prop is gone from `SellingRestockActions`, `SellingRestockRowMenu` and `SellingRestockRowDots`. Both pending lists are empty — `pages/restock-selling/pending.ts` and `pages/restock-selling-detail/pending.ts`, `PendingId = never` as the rack detail's list — so neither page draws a pending strip (the mount stays for the next part built ahead of the system); `restock.cancel.review` and both pages' `pending.cancelReview` keys are gone from en + id. Nothing on the server changed. Pinned by the stories *Cancel* (RestockSelling/Actions), *Cancel, no check warned* (RestockSellingDetail/Actions) and *Shut, then counted* (RestockSelling/Statistics: no strip). The owner's acceptance note `cancel-restock-is-still-to-be-checked` (`docs/acceptances/inventory/restock.md`) still names the warning — his to reword, not edited.
+
+🔄 *(2026-12-10)* **The acceptance note is reworded — owner A.** `docs/acceptances/inventory/restock.md`'s *## Warnings* note is now [cancel-restock-is-yes-or-no](../../acceptances/inventory/restock.md#cancel-restock-is-yes-or-no) (was `cancel-restock-is-still-to-be-checked`): the cancel asks *did the money come back?*, a part or over-refund is not handled, nobody reviews a cancel. Cancel givens 62–66 link to it as *⚠ yes or no only*; their thens are unchanged.
 
 ## a-phone-restock-is-four-lines
 
@@ -483,6 +501,33 @@ nav │ title                                            │
 | the strip | the page's not-implemented strip is now always shown — four parts: the cancel check, the note's author, the warehouse note, an edit's content |
 | backend needed | a warehouse note on the restock with its author and time; the selling note's author and time; an edit's trail row naming what changed |
 
+✅ **Built 2026-11-16** — the Riwayat's edit content: the server keeps what an edit changed, field by field
+([edits-are-in-the-same-trail](../../business/inventory/restock_decision.md#edits-are-in-the-same-trail)), and the edit's row
+draws it under itself, one line per thing — *Kopi Arabika 250g · 10 → 12 pcs · “extra stock”*, *Ditambah Teh Melati
+100g × 3 · …*, *Resi A → B* (`features/restock/RestockEditChanges.tsx`). On the warehouse's page without the price, totals,
+supplier, store, account, Order ID and shipping ([the-warehouse-reads-the-box-not-the-purchase](#the-warehouse-reads-the-box-not-the-purchase)).
+The `trailChanges` mark is gone from both detail pages; an edit written before has nothing stored and shows who and when,
+as before.
+
+✅ **Built 2026-11-16** — the selling note's own writer and time: the server keeps who last wrote `restocks.note` and when
+(inventory `00050`, `RestockRequest.note_by_user_id` / `note_at_unix` / `note_by_is_override`) — stamped by the raise, and by an
+edit or a note set only when it changes the note, never by an edit of a line. The Catatan head reads them on both restock
+pages and in the list's dialog (`SellingNoteHead`), with the *by Root team* badge for an override; the `sellingNoteBy` mark
+is gone from all three. A note written before has no writer stored: the restock's last raise or edit stands in, as before,
+and says so (*perubahan terakhir restok — penulis catatan ini tidak tercatat*, `restock-detail-note-selling-by-fallback`)
+— nothing is invented. Spec: [rpc.md](../../services/inventory_service/rpc.md#the-selling-note--its-own-writer-kept-in-any-status-built-2026-11-16).
+
+✅ **Built 2026-11-16** — the warehouse's note on the restock with its author and time: kept by the server
+([the-warehouse-writes-its-own-note](#the-warehouse-writes-its-own-note)), and read on the selling team's page and in the
+list's Catatan dialog under the warehouse's badge with who and when (`WarehouseNoteBlock`,
+`restock-detail-note-warehouse-by`), never written there; the `warehouseNote` marks (`missing`) are gone from both. When it
+may be written is still not decided — nothing refuses a status. The selling note's stand-in for an old note never reads the
+warehouse's write as the restock's last edit.
+
+🔄 **2026-12-01** — the two blocks become ONE timeline of many notes, each under its team's badge with writer and time, the last added on top; the `note*` / `warehouse_note*` columns leave `restocks` for `restock_notes` ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — the two one-note blocks are ONE timeline (`RestockNoteTimeline`, [a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)): both teams' notes, the last added on top, each under its team's badge with its writer and time; a note kept before its writer was reads *penulis tidak tercatat* at the raise's time. The stand-in by-line (*perubahan terakhir restok — …*) and the blocks' test ids are gone. Pinned by `TheNotesAreOneTimeline`, `AnOldNotesWriterIsNotRecorded` and the component's *Read ·* stories.
+
 ## the-list-opens-the-notes-in-a-dialog
 
 > Owner, in chat (2026-11-02): *"di listnya aku ingin ada modal menampilkan catatannya atau dialog bukan modal di aksi,
@@ -512,6 +557,10 @@ row ⋯                          ┌ Catatan Restok ─────────�
 | the marks | the list's pending list gains the two note marks (6, 7), the dialog carrying them |
 | what it replaces | *"a record has no menu at all"* — accepted, lost and cancelled rows have Catatan alone |
 
+🔄 **2026-12-01** — the dialog stays on the ⋯ *Catatan*, and now shows the notes' timeline with an add box over it — no edit ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — the ⋯ *Catatan* dialog shows its title, the restock's reference, the timeline with the add box over it ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)) and *Tutup* alone at its foot; what is typed survives a click outside; an add keeps the dialog open, the box empty and the new note on top; a monitoring team reads it with no box. Pinned by `NotesOpenFromTheRowAndAdd`, `AnEmptyBoxClosesOnAClickOutside`, `MonitoringReadsTheNotes`.
+
 ## the-note-is-edited-from-a-button
 
 > Owner, in chat (2026-11-02): *"editnya dimana?"* — the textarea open from the start did not read as the edit; offered a
@@ -538,6 +587,10 @@ Untuk promo 10.10
 | saving | **does not close the dialog** (owner: *"close saat save maksudku"* — the complaint was the save, not Ubah): it goes back to reading, the saved note in place, *Ubah* offered again; *Tutup* or × closes |
 | pinned by | `NotesOpenFromTheRowAndSave` — the note read, Ubah, the dialog still open, the focus in the textarea, saved |
 | on the page too | owner: *"edit di detailnya?"* — the restock page's Catatan section edits the same way: Ubah, in place, saved and read again. One component, `SellingNote` (`features/restock`), for the dialog and the section; *Batal · Simpan Catatan* sit under the textarea in both, and the dialog's foot is *Tutup* alone. The reason it is closed is said in the dialog only — on the page it would sit under every record. Pinned by `TheNoteIsEditedOnThePage`, `ARecordsNoteHasNoUbah` |
+
+🔄 **2026-12-01** — REVERSED: a note is no longer edited — *Ubah* goes; a note is added from the box over the timeline ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — no *Ubah* anywhere: `SellingNote` and `NoteEditor` are gone, and a note is added from the box over the timeline, on the restock pages and in the list's dialog alike ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
 
 ## the-product-lines-open-in-a-dialog
 
@@ -571,6 +624,8 @@ SKU-BERAS-5K +1 lainnya ┐                    SKU-BERAS-5K +1 lainnya  ──cl
 | the four-line phone block for every list ([a-phone-restock-is-four-lines](#a-phone-restock-is-four-lines)) | *tidak dulu* | the restock list's alone, for now |
 | the list's date range opening on every date ([the-restock-list-follows-the-screen-rules](#the-restock-list-follows-the-screen-rules)) | *oke* | *Semua tanggal* — no longer only my reading |
 | the cancel warning on the restock's Batalkan only ([a-restock-cancel-warns-it-will-be-checked](#a-restock-cancel-warns-it-will-be-checked)) | *benar* | the sales order's cancel is untouched |
+
+✅ **Built 2026-11-16** — Rincian › on Nilai transaksi is no longer a sample: its rows are each restock's paying account as RestockSellingStat counts them, and the cards read every date until a range is picked ([the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs)).
 
 ## the-count-is-one-adjustment-column
 
@@ -618,6 +673,21 @@ Produk · Pemasok · Dipesan · Penyesuaian                       · Harga satua
 | past its way | ⚠ `dropped`: the server closes the head of a restock once the box has arrived, the note with it, and refuses any change there; accepted, lost and cancelled take no update at all. The save is not sent — a toast says *Catatan belum tersimpan …* and the note reads as it was. Ubah carries the mark (`lateNote`) on those statuses |
 | backend needed | a note change the server takes in any status — a note-only write, or the update's arrived window and the closed statuses letting `note` through |
 
+✅ **Built 2026-11-16** — a note edited past the restock's way is kept: `RestockRequestNoteSet` takes the selling team's note
+alone in every status (arrived, accepted, lost, cancelled — and ongoing), under the restock's lock, with its writer and an
+edit's row on the Riwayat saying the note before and after. Ubah saves through it once the restock is past its way; on its
+way it still sends the restock back whole, as above. The `lateNote` mark and the *Catatan belum tersimpan* toast are gone
+from the list and the restock page. Spec: [rpc.md](../../services/inventory_service/rpc.md#the-selling-note--its-own-writer-kept-in-any-status-built-2026-11-16).
+
+✅ On its way, too, the note is saved alone through `RestockRequestNoteSet` (2026-11-18, #71) — no longer the whole restock
+sent back through `RestockRequestUpdate`, so a colleague's line edit made while the list's dialog or the restock page's
+note was open is kept. Nothing visible changed: the same Ubah, toast, note and by-line, and the Riwayat's row is the one a
+note-only edit wrote (the note before and after). The edit form still saves the whole restock.
+
+🔄 **2026-12-01** — REVERSED for editing (no note is edited any more); the *any status* part stays for ADDING a note ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — a note is ADDED in every status, cancelled and lost included, from both teams' screens ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)); pinned by the *Accepted · added* stories on both restock pages and the list.
+
 ## the-timeline-names-its-people-small
 
 > Owner, in chat (2026-11-02): *"riwayat usernya terlalu besar, gambar kecil dan nama saja"*; and *"Unit baik masuk stok jadi
@@ -654,6 +724,10 @@ Produk · Pemasok · Dipesan · Penyesuaian                       · Harga satua
 | a tap outside | does not throw a typed note away — in the sheet as in the dialog; Batal or × do |
 | on a desktop | unchanged — the edit in place, the buttons at the end |
 | pinned by | `OnAPhoneTheNoteIsEditedInASheet`, `OnAPhoneBatalLeavesTheNote` (the restock page), `OnAPhoneTheDialogEditsInPlace`, and `NotesOpenFromTheRowAndSave` for Tutup (the list) |
+
+🔄 **2026-12-01** — the sheet now ADDS a note (no edit): on a phone the page's add opens it; the popup adds in place ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — on a phone a restock page's **Tambah Catatan** opens the bottom sheet (*Tambah Catatan*, the textarea focused, its count, *Batal* | *Simpan* as two halves; *Batal* or × throw the words away, a tap outside does not); the list's popup adds in place. Pinned by `OnAPhoneTheAddIsASheet`, `OnAPhoneBatalAddsNothing`, `OnAPhoneThePopupAddsInPlace`.
 
 ## the-label-photo-is-foto-resi
 
@@ -917,6 +991,8 @@ left in place, and its long wording (*rekening yang membayar*, *minimal satu pro
 What it replaces: the old order (warehouse, account, products, counts, note); *Opsional* in the supplier part's line
 ([the-card-is-supplier-then-produk](#the-card-is-supplier-then-produk)).
 
+🔄 *(2026-11-27)* **A supplier is optional — the owner's later word.** The second check here (*"di produk perlu cek semuanya punya supplier dulu"*, 2026-11-04) is superseded by [the-supplier-popup-points-to-create-supplier-when-none-exists](../../business/inventory/restock_decision.md#the-supplier-popup-points-to-create-supplier-when-none-exists) (owner *"B"*, 2026-11-27, which also turned down *C: make a supplier required on every restock*) and by his acceptance row [restock.md](../../acceptances/inventory/restock.md) given 15, *restock created without a supplier* — the server already took a line with none. The order stands for the rest: products (a count and a total on every one), warehouse, paying account, resi. ✅ Built 2026-11-27 (#144): `missingParts` (`pages/restock-form/draft.ts`) no longer asks for a supplier; the product line's *Dibeli dari* label drops its required mark (test id `restock-line-N-supplier-required` gone with it); the card's help line reads *Opsional — pilih satu supplier untuk semua produk, atau atur di tiap produk.*; pinned by `TheChecksRunProductsWarehouseAccountResi` (no supplier picked, the restock created).
+
 ## the-count-and-total-are-required
 
 > Owner, in chat (2026-11-04): *"jumlah dan total produk juga wajib"*.
@@ -1147,6 +1223,8 @@ NOW      [Restok masuk 3] [Produk 4] [Pcs 131] [Menunggu paling lama 4 hari] [On
 What it replaces: *"MONEY IS IN THE HEADLINE, NOT IN THE ROWS"* (owner, 2026-07-30) — the queue's value as a card. The
 warehouse now sees no restock money at all; `RestockInboundPreview.amount` is no longer read by this screen.
 
+✅ **Built 2026-11-16** — the card's figure is real: `RestockRequestService.RestockCodPaidStat` sums `warehouse_additional_cost` over the restocks going to this warehouse, accepted in the window with a charge above 0, and counts them; the screen asks for this Jakarta month (00:00 WIB on the 1st through 23:59:59 WIB today). The warehouse's own money only — never the restock's value or the selling team's freight; not narrowed by *Dari*, which restates the queue's question. `codSample.ts` and the `cod` sample mark are gone (the page keeps `arrivalCod`, now its ⚠ 1). Inventory `00051` adds the pure index `restocks_warehouse_accepted_at_idx` (a month 21.7 ms → 0.56 ms at 50 000 restocks into one warehouse). Pinned by `restock_cod_paid_stat_test.go` and the stories `Only the COD it paid` and `COD, this month only` ([rpc.md](../../services/inventory_service/rpc.md#restockcodpaidstat--the-cod-the-warehouse-paid-built-2026-11-16)).
+
 ## the-inbound-status-sits-before-its-dates
 
 > Owner, in chat (2026-11-04): *"status sebelum tanggal"*.
@@ -1237,6 +1315,12 @@ teams, under a lock, and has no Order ID rule; this is the screen half of it, wi
 
 What it replaces: `NothingIsMarkedNotImplemented` — the form carries two marks again.
 
+✅ **Built 2026-11-16** — the SERVER half: inventory `00048` adds two partial unique indexes on `restocks`, `(team_id, lower(btrim(receipt)))` and `(team_id, lower(btrim(invoice_ref_id)))`, each `WHERE status <> 'cancelled' AND btrim(...) <> ''` — each reference on its own, this team's restocks only, any status but cancelled, letter case and the spaces around it aside, an empty one holding nothing, the restock being edited never its own duplicate, an arrived one never asked (its references cannot change). Two saves of one value at the same second: one wins, the other is refused. `RestockRequestCreate` and an ongoing `RestockRequestUpdate` answer **AlreadyExists** with a `RestockReferenceInUse` detail naming each holder's number and status ([rpc.md](../../services/inventory_service/rpc.md#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16)); the form maps it onto the same danger under the field (`refusalsOf` / `withRefusal`). The migration refuses a database where two restocks of a team already share a reference and lists them. Mark **1 · Cek Order ID** is gone; **Cek resi** stays, re-worded: a resi on ANOTHER team's restock is not caught by either half — undefined by this decision, not built. Pinned by `restock_reference_in_use_test.go`, `restock_reference_in_use_race_test.go` (raceaudit), stories `TheServersRefusalIsDangerToo` and `OnlyTheReferenceChecksAreMarked` (now one mark).
+
+🔄 *(2026-12-09)* **A resi on ANOTHER team's restock warns, and saving still works — owner B** (against the recommendation A). Owner (Heri), `revamp_dev`'s desktop chat: *"B"* — to *"4 of 7: a resi already on ANOTHER team's restock … **A** (recommended): refuse it across all teams — the field turns red with "Resi ini sudah dipakai tim lain", without naming the team or its restock, and the server refuses it too. **B**: warn but allow — the same line in yellow, and saving still works. **C**: leave it per team."* **The verdict:** the per-team check stays as it is (red, holds Simpan, refused by inventory `00048`'s indexes); a resi held by ANOTHER team's restock (any status but cancelled, the same exact match) shows under the field in **warning** — *Resi ini sudah dipakai tim lain* (en *This resi is already used by another team*) — naming neither the team nor its restock, holds nothing, and the save goes through. ⚠ my spec: the screen asks the server through a read that answers only *held by another team or not* (a selling team still cannot list another team's restocks); the Order ID stays per team; the warehouse's scan of a resi two teams hold lists both, as its search does today. The pending mark *Cek resi* (`restock-form/pending.ts`) goes with the build.
+
+✅ **Built 2026-12-09 (backlog #344)** — the 🔄's *warn but allow*: a resi held by ANOTHER team's restock (any status but cancelled, 00048's match — letter case and the spaces around it aside) shows under the field in **warning**, *Resi ini sudah dipakai tim lain* (en *This resi is already used by another team*), with a ⚠ icon, naming neither the team nor its restock; it holds nothing — not while asked, not when yes — and the save goes through. This team's own holder stays the danger it was, and both show together when both hold it. The screen asks `RestockReceiptHeldByOtherTeam` (inventory, a read: the raising roles — RestockRequestCreate's — scoped to the asking team; its answer is one `held` bool, no team, restock id or status — [rpc.md](../../services/inventory_service/rpc.md#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09)), once typing pauses (`useRestockReceiptHeldByOtherTeam`, 400 ms, as `useRestockRefInUse`), while the parcel is open (create, ongoing) — never once arrived. A failed read says nothing *(⚠ my spec — it holds nothing either way; the per-team check's failed line stays)*. The Order ID stays per team. Inventory `00070` adds `restocks_receipt_any_team_idx` on the resi alone under 00048's predicate (the standing *pure index* OK, measured: without it the read is a full scan — 9 ms to 150 ms at 200 000 restocks (144–235 ms re-run on 2026-12-10) — with it 0.03–0.07 ms; the raise, Set Arrived and a cancel timed with and without it within noise). The pending mark *Cek resi* and `restock-form/pending.ts` are gone — the form carries no mark. Pinned by `restock_receipt_held_by_other_team_test.go`, stories `AnotherTeamsResiWarnsAndSaves` (was `AnotherTeamsResiIsNotCaughtYet`), `NoWarningWhileNoOtherTeamHoldsIt`, `ThisTeamsDangerAndAnotherTeamsWarning`, `AnotherTeamsResiWarnsInIndonesian`, `AnotherTeamsResiOnAPhone`, `AnArrivedRestockIsNotAskedAboutAnotherTeam`, `NothingIsMarkedAnyMore` (was `OnlyTheReferenceChecksAreMarked`).
+
 ## the-cod-can-be-noted-when-the-box-arrives
 
 > Owner, in chat (2026-11-04): *"ongkir cod bisa keduanya, tiba itu untuk menandai, diterima itu final, status tidak perlu
@@ -1257,12 +1341,18 @@ Dalam Perjalanan ──Tandai Tiba──▶ Tiba ──Terima──▶ Diterima 
 | one component | `CourierCharge` moved from the accept page to `features/restock/` — two places draw it now. Its story: `Features/Restock/CourierCharge` |
 | ⚠ pending, `dropped` | `RestockRequestArrive` takes no charge, so what is typed at Tiba is thrown away. The page's mark sits by the charge's title in the dialog — the warehouse list's **2**, the warehouse detail's **1** (its first strip) — and after the sign a warning toast says *enter it again at Terima*. **Backend needed:** the charge and its note on Arrive, stored on the restock, and the accept page opening with them |
 | no photo | the courier's slip is not photographed (the owner's *"foto"* was for broken products — next, on the accept page) |
-| pinned by | `SignForBoxNotesTheCourierCharge`, `SignForBoxWithoutACharge`, `ANoteIsRequiredOnceThereIsAnAmount`, `TheSignDialogMarksItsCourierCharge` (list and detail) |
+| pinned by | `SetArrivedNotesTheChargeWithNoNote` (was `SignForBoxNotesTheCourierCharge`, renamed by #146), `SignForBoxWithoutACharge`, `TheNoteIsOptional` (was `ANoteIsRequiredOnceThereIsAnAmount`, renamed by #146), `TheSignDialogMarksItsCourierCharge` (list and detail) |
 
 Conflict with the business docs: [the-warehouse-cost-is-the-couriers-charge-at-the-door](../../business/inventory/restock_decision.md#the-warehouse-cost-is-the-couriers-charge-at-the-door)
 has it *entered at accept*. Noting it at Tiba too is this screen's; that rule's text stands until the owner changes it.
 
 What it replaces: the charge entered at Terima only.
+
+🔄 *(2026-11-18)* The conflict above is settled: the owner keeps the charge typed at Tandai Tiba and lets Terima edit it, Terima final — [the-courier-charge-is-noted-at-tiba-and-final-at-terima](../../business/inventory/restock_decision.md#the-courier-charge-is-noted-at-tiba-and-final-at-terima). The `dropped` mark stays until backlog #76 builds it.
+
+✅ Built 2026-11-18 (backlog #76, [the-courier-charge-is-noted-at-tiba-and-final-at-terima](../../business/inventory/restock_decision.md#the-courier-charge-is-noted-at-tiba-and-final-at-terima)): the sign sends the charge, its note and the slip — uploaded as it is picked, under the warehouse, Terima's way; the sign waits only for a slip still uploading — and the restock keeps them. The `dropped` marks are gone — the warehouse list's (its last, so the list's strip and `pending.ts` went with it) and the warehouse detail's (its broken-rack mark is now its **1**) — and so is the after-sign *enter it again at Terima* toast; the accept page's `codFromArrival` (`missing`) mark too: Terima opens with the charge, its note and its slip (the slip shown as a kept photo, *Foto tersimpan*, from its own link). The selling page draws Ongkir COD as a section once a charge is noted, the warehouse page's Kiriman fact reads it, each with a line saying it is noted — final at Terima *(Not asked — the build's default)*. Pinned by `SetArrivedNotesTheChargeWithNoNote` (was `SignForBoxNotesTheCourierCharge`, renamed by #146), `SignForBoxKeepsTheSlip`, `SignForBoxWithoutACharge` (Features/Restock/WarehouseRestockActions), `TheSignDialogKeepsItsCourierCharge` (the list), `TheChargeNotedAtTheDoorIsShown`, `ALateLostBoxTakesTheCharge` (the warehouse detail's SignForBox), `TheChargeNotedAtTibaIsShown` (both detail pages' Payment), `TheChargeOpensWithTheRestocks`, `TibasChargeIsSentAsItCame`, `TibasChargeCanBeChanged`, `TibasSlipOpensKept`, `TibasSlipCanBeRemoved` (RestockAccept/Charge).
+
+🔄 *(2026-11-27, owner)* The note is optional now — an amount no longer holds the sign back: [the-couriers-charge-note-is-optional](../../business/balance/context_decision.md#the-couriers-charge-note-is-optional). The act is called *Set Arrived*: [an-arrival-is-set-arrived](./context_decision.md#an-arrival-is-set-arrived).
 
 ## tiba-marks-and-terima-is-final
 
@@ -1282,7 +1372,7 @@ Terima       →  Diterima     counted in, stock up — final
 | fixed: the sign toast | *"Paket diterima — restok sudah tiba"* said **diterima** of the step that is not final → *"Restok ditandai tiba"* (en *Restock marked as arrived*) |
 | fixed: the warehouse list's column | *Sampai*, beside a status called *Tiba* → **Tiba** (en *Arrived*, unchanged) |
 | fixed: the sign dialog | it now says stock does not go up until Terima |
-| pinned by | `SignForBoxNotesTheCourierCharge` (the message and the toast) |
+| pinned by | `SetArrivedNotesTheChargeWithNoNote` (was `SignForBoxNotesTheCourierCharge`, renamed by #146) (the message and the toast) |
 
 What it replaces: the column's *Sampai* in [the-inbound-row-says-who-and-when](#the-inbound-row-says-who-and-when), and the
 sign toast's wording.
@@ -1314,6 +1404,8 @@ photo is evidence of the unit, not a place for it. `stock_thoni` also puts a bro
 
 What it replaces: a broken row with a count and a note only.
 
+✅ Built 2026-11-16 (backlog #66): the photo is uploaded the moment it is picked, under the receiving warehouse, the label photo's way (`useReceiptUpload`, an order receipt, 15 MB), and Terima sends its document id on the line (`RestockRequestReceivedLine.broken_photo_file`); the accept keeps it on the line's broken row (`restock_problem_items.photo_file`, `00052`, a CHECK keeps it off a missing row). Still optional; Terima waits only for a photo still uploading (*foto masih diunggah · …*), and a refused upload is a toast, the picker as before. The pending mark and Terima's *not kept* words for it are gone. Pinned by `ABrokenLineTakesAPhoto`, `AcceptingKeepsTheDoorsPhotos`, `TerimaWaitsForAPhotoOnItsWay`, `ARefusedPhotoIsSaid`; Go `TestRestockRequestAccept_KeepsTheDoorPhotos`, `_WithoutPhotosIsUnchanged`, `_ASlipWithNoChargeIsNotKept`, `TestRestockProblemItems_AMissingRowHoldsNoPhoto`.
+
 ## the-detail-pages-show-the-broken-photo
 
 > Owner, in chat (2026-11-05): *"contoh di detail?"* — where the photo picked at Terima is read back.
@@ -1335,6 +1427,8 @@ warehouse          the Rusak cell          [▣] ⚠2  2   → opens it whole
 | pinned by | `TheBrokenRowShowsItsPhoto`, `OnAPhoneTheBrokenPhotoIsAThumbnail` (selling), `TheBrokenCountShowsItsPhoto` (warehouse) |
 
 What it replaces: *"not here — the selling and warehouse detail pages show no photo"* in [a-broken-product-carries-a-photo](#a-broken-product-carries-a-photo).
+
+✅ Built 2026-11-16 (backlog #66): both pages show the line's OWN photo, read through `RestockDoorPhotos` — either side of the restock (its selling team or its warehouse; a third team reads NotFound), each link signed for the warehouse that uploaded it, asked only when the restock names a photo. A line without one shows none. The sample drawing and the pending mark are gone (the drawing lives on as Storybook's fixture). Pinned by `TheBrokenRowShowsItsPhoto`, `OnAPhoneTheBrokenPhotoIsAThumbnail`, `NoKeptPhotoShowsNone` (selling), `TheBrokenCountShowsItsPhoto`, `NoKeptPhotoShowsNone` (warehouse); Go `TestRestockDoorPhotos_BothSidesOpenThem`, `_AnotherTeamIsRefused`, `_OnlyTheWarehousesOwnUploadOpens`, `_Policy`.
 
 ## a-broken-product-may-go-on-a-rack
 
@@ -1362,6 +1456,10 @@ owner changes it.
 
 What it replaces: *"`stock_thoni` also puts a broken unit on a rack; that is not taken"* in [a-broken-product-carries-a-photo](#a-broken-product-carries-a-photo).
 
+⛔ **Withdrawn 2026-11-18** by the owner — [a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now): broken is just broken, no rack. The rack choice above is removed from the screen (backlog #77); the text above is history.
+
+✅ **Removed 2026-11-18** (backlog #77, [a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now)): the accept page's Rusak block no longer offers *Barang rusak (Dibuang) (Ditaruh di rak)* nor its hint *Raknya dipilih di Taruh ke penempatan.* (`accept-broken-to-*`); a line with broken units is finished without a rack — `brokenTo`, `brokenPlace` and `brokenNeedsPlace` are out of the draft, and the ready line never names *rak barang rusak*. The `brokenRack` mark (`dropped`, `conflict: true`) went with its words and Terima's *Belum tersimpan: rak barang rusak.* toast; the page's `pending.ts`, left empty, is deleted. The received line never carried a rack, so the server is unchanged. `BrokenUnitsCanGoOnARack` is replaced by `BrokenUnitsAreJustBroken` (*Broken, no rack*: note and photo, no choice, the line finished without a rack); `AcceptingSaysWhatWasNotKept` (*Nothing left unkept*) now pins that Terima says nothing was not kept.
+
 ## the-courier-slip-has-an-optional-photo
 
 > Owner, in chat (2026-11-05): *"kurasa masuk akal kalau opsional"* — the `thoni` branch's photo of the courier's slip.
@@ -1378,9 +1476,11 @@ Foto nota   [▣] nota.jpg ✕   [📷 Ganti Foto]   ⚠1 (at Terima)
 | required | no, at either act — the note still is, once there is an amount |
 | the control | `features/restock/PhotoPick` — the broken photo's picker, moved out of the accept page so both use it: one photo, replaced or removed, the camera on a phone |
 | ⚠ pending, `dropped` | not uploaded. At Tiba the whole charge is already not kept, so the dialog's one mark covers the photo too (its reason now says so); at Terima the charge is kept and the photo is not — the accept page's **1**. Terima's one toast lists what was not kept: *Belum tersimpan: foto nota, foto barang rusak, rak barang rusak.* |
-| pinned by | `TheCouriersSlipTakesAPhoto`, `AcceptingSaysWhatWasNotKept`, `SignForBoxNotesTheCourierCharge` |
+| pinned by | `TheCouriersSlipTakesAPhoto`, `AcceptingSaysWhatWasNotKept`, `SetArrivedNotesTheChargeWithNoNote` (was `SignForBoxNotesTheCourierCharge`, renamed by #146) |
 
 What it replaces: *"no photo — the courier's slip is not photographed"* in [the-cod-can-be-noted-when-the-box-arrives](#the-cod-can-be-noted-when-the-box-arrives).
+
+✅ Built 2026-11-16 (backlog #66), at **Terima**: the slip is uploaded the moment it is picked, under the receiving warehouse (the label photo's way), and Terima sends its document id with the charge (`warehouse_additional_cost_file`); the accept keeps it on the restock beside the charge, only with a charge above 0 — with none it is dropped. The accept page's mark and Terima's *not kept* words for it are gone; Terima waits only for a slip still uploading (*foto nota masih diunggah*). **Tandai Tiba unchanged**: it keeps no charge yet, so its photo is still not uploaded and the dialog's one mark still covers it. Pinned by `TheCouriersSlipTakesAPhoto`, `AcceptingKeepsTheDoorsPhotos`, `AcceptingSaysWhatWasNotKept` (a slip without a charge is not sent).
 
 ## the-rest-of-thonis-restock-stays-ours
 
@@ -1421,6 +1521,12 @@ warehouse, Tempat       A-01 (5), B-02 (2)
 | pinned by | `TheSlipIsShownWithTheCharge` (both pages), `TheBrokenRackIsUnderThePlaces` |
 
 What it replaces: the slip and the rack shown nowhere after Terima ([the-courier-slip-has-an-optional-photo](#the-courier-slip-has-an-optional-photo), [a-broken-product-may-go-on-a-rack](#a-broken-product-may-go-on-a-rack)).
+
+✅ Built 2026-11-16 (backlog #66), **the slip only**: both pages show the restock's OWN slip under the charge's note, read through `RestockDoorPhotos` (either side of the restock; a third team reads NotFound); a restock without one shows none. Its sample and pending mark are gone — the selling page's marks after it and the warehouse page's rack move up. **The rack is not built**: it waits on [a-broken-product-may-go-on-a-rack](#a-broken-product-may-go-on-a-rack) against [a-broken-unit-is-thrown-away](../../business/inventory/context_decision.md#a-broken-unit-is-thrown-away), so it stays a sample with its `conflict: true` mark. Pinned by `TheSlipIsShownWithTheCharge` (both pages), `NoKeptPhotoShowsNone` (warehouse).
+
+🔄 *(2026-11-18)* The rack half is withdrawn — [a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now): the warehouse page's *Rusak N → rack* line goes (backlog #77); the slip half stands (built 2026-11-16).
+
+✅ **Removed 2026-11-18** (backlog #77), the rack half: the warehouse page's Tempat cell, and a phone's block, name the good units' places only — the sample *Rusak N → rack* line (`restock-detail-broken-rack-*`, drawn by `photoSamples.ts`'s `brokenRackSample`, the file now deleted) and its `brokenRack` mark (`sample`, `conflict: true`) are gone with their words; the page's `pending.ts`, left empty, is deleted. The slip half stands. `TheBrokenRackIsUnderThePlaces` is replaced by `TheBrokenUnitsHaveNoRack` (*Broken, no rack*).
 
 ## terima-starts-from-the-charge-noted-at-tiba
 
@@ -1517,6 +1623,18 @@ Belum ada catatan dari gudang.
 
 What it replaces: the warehouse's note as a read-only, empty block on its own page.
 
+✅ **Built 2026-11-16** — the warehouse's note is kept: `RestockRequestWarehouseNoteSet` stores it on the restock with its own
+writer and time (inventory `00053`, `RestockRequest.warehouse_note` / `warehouse_note_by_user_id` / `warehouse_note_at_unix` /
+`warehouse_note_by_is_override`), written by the receiving warehouse's roles only (the selling team that raised it reads
+NotFound), and its change is an edit's row on the Riwayat (*Catatan gudang “…”*). The warehouse's Ubah saves it and reads it
+back with who and when; the `warehouseNoteKept` mark (`dropped`) is gone. FROM WHEN the warehouse may write it stays
+undecided ([the-notes-are-one-per-writer](#the-notes-are-one-per-writer)) — no status rule was picked: the page offers its
+Ubah in every status, and the server refuses none. Spec: [rpc.md](../../services/inventory_service/rpc.md#the-warehouses-note--its-own-writer-written-by-the-receiving-warehouse-built-2026-11-16).
+
+🔄 **2026-12-01** — the warehouse ADDS notes to the restock's one timeline (badged *Gudang*) instead of rewriting its own note; `RestockRequestWarehouseNoteSet` gives way to `RestockRequestNoteAdd` ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — the warehouse's page adds to the restock's one timeline ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)): the server badges the note *Gudang*, it lands on top, and no status refuses one. Its *Ubah*, `WarehouseNoteBlock` and the screen's call of `RestockRequestWarehouseNoteSet` are gone. Pinned by `TheWarehouseAddsAsGudang` (page and component).
+
 ## the-charge-is-asked-for-before-it-is-filled
 
 > Owner, in chat (2026-11-05): *"tandai tiba kasih keterangan jelas kalau tidak wajib diisi, catatannya textarea"*, then
@@ -1541,10 +1659,12 @@ Ongkir COD dari kurir
 | the note | a **textarea**, two rows growing, with its count (*9/200* — `a-limited-field-shows-its-count`) |
 | back to *Tidak ada* | the fields go and nothing is sent — what was typed is kept on screen, in case *Ada* comes back |
 | at Terima | the same pills; they open on **Ada** when the restock already carries a charge ([terima-starts-from-the-charge-noted-at-tiba](#terima-starts-from-the-charge-noted-at-tiba)) |
-| pinned by | `TheChargeIsAskedFirst` (`Features/Restock/CourierCharge`), `SignForBoxNotesTheCourierCharge`, `ACourierChargeNeedsANote`, `TheChargeOpensWithTheRestocks`; e2e *Accept: a delivery is counted…* picks *Ada* |
+| pinned by | `TheChargeIsAskedFirst` (`Features/Restock/CourierCharge`), `SetArrivedNotesTheChargeWithNoNote` (was `SignForBoxNotesTheCourierCharge`, renamed by #146), `ACourierChargeNeedsNoNote` (was `ACourierChargeNeedsANote`, renamed by #146), `TheChargeOpensWithTheRestocks`; e2e *Accept: a delivery is counted…* picks *Ada* |
 
 What it replaces: the amount and the note always open in [the-cod-can-be-noted-when-the-box-arrives](#the-cod-can-be-noted-when-the-box-arrives) and on the accept page, with the note a
 one-line input.
+
+🔄 *(2026-11-27, owner)* On *Ada* only the amount is required now; the note is optional: [the-couriers-charge-note-is-optional](../../business/balance/context_decision.md#the-couriers-charge-note-is-optional).
 
 ## the-restock-page-leads-with-the-box
 
@@ -1795,6 +1915,8 @@ Taruh ke penempatan
 
 What it replaces: a rack picked twice and then flagged *Penempatan dipakai dua kali*.
 
+🔄 *(2026-11-18)* Its *broken rack* row is history: the broken units take no rack ([a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now)); the rule now holds between the good rows only (backlog #77).
+
 ## the-ordered-count-is-highlighted-in-pcs
 
 > Owner, in chat (2026-11-06): *"jumlah di produk kasih pcs, dan highlight biar langsung ketahuan"*.
@@ -1914,6 +2036,8 @@ Diterima * [−][11][+]   Rusak [−][1][+]
 
 What it replaces: the broken and missing details as one running list under the worked-out figures.
 
+🔄 *(2026-11-18)* *Broken onto a rack* in its pinned-by is gone with the rack choice ([a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now), backlog #77); the block keeps its count, note and photo.
+
 ## putaway-waits-for-the-count
 
 > Owner, in chat (2026-11-06): *"disabled penempatan jika diterima belum di set, masimalnya ikut ke diterima"*.
@@ -1933,6 +2057,8 @@ Diterima 12, Rusak 2  [ A-01-1             ⌄ ]  [−][ 10][+]       ← open; 
 | pinned by | `Locked until counted` (off before, open after; 20 settles on 10) |
 
 What it replaces: a put-away panel open before anything was counted, and a row's count with no ceiling.
+
+🔄 *(2026-11-18)* The broken units no longer have a row of their own in *Taruh ke penempatan* ([a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now), backlog #77).
 
 ## the-broken-units-rack-is-a-marked-placement
 
@@ -1959,6 +2085,10 @@ Yang tiba                                    Taruh ke penempatan
 What it replaces: the broken units' rack picker inside the Rusak block in
 [a-broken-product-may-go-on-a-rack](#a-broken-product-may-go-on-a-rack), and the *not covered* row of
 [one-rack-once-per-line](#one-rack-once-per-line) — the broken rack now shares the line's one-rack rule.
+
+⛔ **Withdrawn 2026-11-18** by the owner — [a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now): broken is just broken, no rack. The rack choice above is removed from the screen (backlog #77); the text above is history.
+
+✅ **Removed 2026-11-18** (backlog #77): the Rusak-marked row in *Taruh ke penempatan* is gone — its tag, its pcs, its picker (`accept-placement-broken-*`, `accept-broken-place-*`), *Pilih rak untuk barang rusak.* and the corner badge's *Pilih penempatan* for it. [one-rack-once-per-line](#one-rack-once-per-line) now covers the good rows only (`Every good unit placed, a rack once`, unchanged). `Broken onto a rack` is replaced by `Broken, no rack`.
 
 ## broken-waits-for-something-received
 
@@ -2062,7 +2192,7 @@ phone     ←  Label · Restok #503  [Diterima]                                 
 | [an-empty-list-shows-a-hint](context_decision.md#an-empty-list-shows-a-hint) | a run with nothing to label is an `EmptyHint` |
 | [nothing-runs-past-a-phones-edge](context_decision.md#nothing-runs-past-a-phones-edge) | the preview scales each paper to the column, and a paper wider than a phone scrolls in its own box — a 300px label column ran past a 320px phone |
 | [every-page-has-a-mobile-story](context_decision.md#every-page-has-a-mobile-story) · [a-page-story-has-its-shells-gutter](context_decision.md#a-page-story-has-its-shells-gutter) | **Default** and **Mobile** lead; the stories lost Storybook's `padded` layout; every story has a short name; `From the list · back` is new |
-| kept | the QR (`sku/batch-id`); *Pcs / Rak* as a segmented control |
+| kept | the QR (`sku/batch-id`) — 🔄 now the product code alone, [the-label-qr-is-the-product-code](#the-label-qr-is-the-product-code); *Pcs / Rak* as a segmented control |
 | pinned by | `Default`, `Mobile`, `Ongoing, no labels`, `From the list · back` |
 
 What it replaces: the labels page's own layout — a labelled back over the title, the browser's select and date, a
@@ -2103,7 +2233,7 @@ Cetak     Satu label per [Pcs | Rak]
 | --- | --- |
 | the paper | **width × height in mm, default 35 × 15**; one paper holds **rows × columns** of labels with a **gap** between them, **default 1 × 1, gap 0**. Each label's box is the paper less the gaps, shared out |
 | padding | inside each label, **the same all round** (default **2 mm**) **or each side its own** — top, right, bottom, left |
-| what is on it | the **main SKU**, the **placement**, the **product's name**, and **today's date — off by default**; each shown or not, **each its own size in pt** (defaults SKU 5.5, placement 7, name 5.5, date 5 — they fit a 12-character SKU and two lines of name on 35 × 15 with its 11 mm QR). The QR stays (`sku/batch-id`, one batch per line). Gone from the sticker: the restock's reference and date, the HPP, the *1/5* copy number |
+| what is on it | the **main SKU**, the **placement**, the **product's name**, and **today's date — off by default**; each shown or not, **each its own size in pt** (defaults SKU 5.5, placement 7, name 5.5, date 5 — they fit a 12-character SKU and two lines of name on 35 × 15 with its 11 mm QR). The QR stays (`sku/batch-id`, one batch per line) — 🔄 now the product code alone, [the-label-qr-is-the-product-code](#the-label-qr-is-the-product-code). Gone from the sticker: the restock's reference and date, the HPP, the *1/5* copy number |
 | the name | cut after **N lines** (default **2**), so a long name never pushes the rest off |
 | how it is set | **bold — on by default**; **centred — off by default**; **condensed font — off**; the **gap between the QR and the text** (default 1.5 mm) |
 | the run | *Satu label per* Pcs or Rak, as before; a **limit** of labels per print (default **100**) and the **page** — which hundred — *dari N*; the header says *label 101–200 dari 245 · 100 kertas* |
@@ -2225,7 +2355,7 @@ skipped the page's print and would send a blank page with nothing to print.
 status        actions                labels
 Dalam Jalan   Tandai Tiba · Terima   none — "Restok #501 belum bisa dilabeli"
 Tiba          Terima · Cetak         one per LINE       · count = ordered   · no placement · QR = SKU
-Diterima      Cetak · Struk          one per PLACEMENT  · count = put away  · its rack     · QR = SKU/batch
+Diterima      Cetak · Struk          one per PLACEMENT  · count = put away  · its rack     · QR = SKU (was SKU/batch)
 ```
 
 | | |
@@ -2233,7 +2363,7 @@ Diterima      Cetak · Struk          one per PLACEMENT  · count = put away  ·
 | the action | an arrived restock offers **Cetak** — the labels ([print-is-the-labels-action](#print-is-the-labels-action)) — beside Terima — on the list's row, the restock's page and its sticky bar (`warehouseActions(ARRIVED)` is `accept`, `labels`) |
 | the labels | one per line of the restock, its count **what was ordered** (*Dipesan 12 pcs* under it, where an accepted label says its rack) — nothing is counted yet, so there is no other number to start from; the count is typed over as on any label ([the-print-list-is-each-label-and-its-count](#the-print-list-is-each-label-and-its-count)) |
 | no placement | the sticker has no placement line — the box has not been put away; the rest of the sticker is unchanged |
-| the QR | **the SKU alone** — there is no batch until Terima mints one ([one-batch-per-line](../../business/inventory/restock_decision.md#one-batch-per-line)); an accepted label stays `sku/batch` |
+| the QR | **the SKU alone** — there is no batch until Terima mints one ([one-batch-per-line](../../business/inventory/restock_decision.md#one-batch-per-line)); an accepted label stays `sku/batch` — 🔄 now the SKU alone too, [the-label-qr-is-the-product-code](#the-label-qr-is-the-product-code) |
 | said | an info line over Yang Dicetak: *Restok ini baru Tiba — label tanpa penempatan, dan jumlahnya dari yang dipesan. Setelah diterima, labelnya per penempatan.* |
 | not printable | before Tiba, the Alert reads *Restok #{{id}} belum bisa dilabeli* — *Label bisa dicetak saat restok sudah Tiba atau Diterima.* (testid `labels-not-printable`) |
 | pinned by | `Arrived, no placement` (17 labels of 2 kinds, no placement, *Ordered 12 pcs*) · `Ongoing, no labels` · the Actions and SignForBox stories of the list and the restock's page (502, and 501/504 after signing, now offer Cetak) |
@@ -2435,6 +2565,8 @@ per restock                                   5 restocks     50 restocks
 
 What it replaces: a page reading one call per restock with nothing on it saying so.
 
+✅ **Built 2026-11-16** — `RestockRequestService.RestockRequestByIds`: every restock on the print in ONE call (1–50 ids, at-most-fifty-restocks-a-print), the restock as the list reads it plus an accepted one's labels from the same builder `RestockRequestLabels` uses; each slice keeps its one-restock read's scope, an id outside it is absent and its row reads *Label tersebut tidak tersedia.* `labelSets.ts` is the one read that changed, as this decision said — one call, not the two it estimated, since the labels travel as the read's second slice. The interim mark `byIds` and `pages/restock-labels/pending.ts` are gone. 50 restocks: 6 queries, ~23 ms, against the old 100 calls' 700 queries, ~366 ms. Pinned by `restock_request_by_ids_test.go` (labels equal Labels' field for field) and the stories `Read in one call` and `Fifty in one call` (replacing `One-by-one read, marked`) ([rpc.md](../../services/inventory_service/rpc.md#restockrequestbyids--several-restocks-in-one-read-built-2026-11-16)).
+
 ## the-labels-stories-are-folders-by-part
 
 > Owner, in chat (2026-11-06): *"story labelnya sesuaikan seperti lainnya"*.
@@ -2534,3 +2666,172 @@ What it replaces: no limit — the list could hand Cetak Label every restock it 
 | pinned by | every Cetak Label story that reads the address (`Several restocks`, `Add a restock`, `Old address redirects`) |
 
 What it replaces: `?ids=503,502` printed under the page in those stories, reading as the page's own text.
+
+---
+
+## the-delivery-card-stacks-when-the-page-is-narrow
+
+> Owner (Heri), in chat (2026-11-13): *"A"*, as recommended — to: the restock warehouse page's products table (backlog #48) fits from ~1580 px with the sidebar open, but between ~1280 and ~1580 px it still scrolls inside its card, because the page sets *Kiriman* (20rem) beside the products from the `xl` **viewport** breakpoint, which ignores the sidebar. A: *Kiriman* moves below the products when the page area is too narrow — the stacked layout the page already uses on smaller screens, chosen by the space actually there; B: leave it; C: drop or merge a column.
+
+**The verdict.** The side-by-side layout (products | *Kiriman*) is chosen by the **page area's own width**, not the viewport's: when the area cannot hold the products table's narrowest width (≈ 660 px) **plus** the 20rem *Kiriman* column, *Kiriman* goes **below** the products, exactly as the stacked layout already draws it. No column is dropped; the table never scrolls sideways at a desktop width, sidebar open or closed. Phones unchanged. ⚠ Not built.
+
+✅ Built 2026-11-13 — `features/restock/sideBySide.ts` `useSideBySide(floor)` measures the page's main column (`lib/useElementWidth`, before the first paint; a CSS container query is not passed through by the app's emotion) and stands *Kiriman* beside the products only when it holds the products card's narrowest (the table's 660 px + the card's padding and border = 710) + the gap + 20rem; otherwise the stacked layout, in the nav's order. One tree for both, so the sidebar toggling moves only *Kiriman*. Applied to the **selling** detail page too, which had the same fault (its table's narrowest is 779 px → floor 830; it scrolled at 1440 and 1600 with the sidebar open). Pinned by `RestockWarehouseDetail/Layout` (1440 + sidebar below, 1920 + sidebar beside, 1440 alone, the sidebar closing, phone), `Products / Fits beside the open sidebar` (1600: still beside), and `RestockSellingDetail/Layout`.
+
+✅ Built 2026-11-15 — `useSideBySide` moved to `components/chrome/sideBySide.ts` (both restock detail pages import it from there) so the product page reuses it ([the-product-pages-side-cards-stack-when-narrow](./products_decision.md#the-product-pages-side-cards-stack-when-narrow)); behaviour unchanged, `RestockWarehouseDetail/Layout` and `RestockSellingDetail/Layout` green.
+
+---
+
+## jumlah-barang-counts-the-pieces-ordered
+
+> Owner (Heri), in chat (2026-11-16): *"A"*, as recommended — to: on the restock list's status cards, what does *Jumlah barang* (pcs) count on an accepted restock? A: the pieces ordered on its lines — the *N pcs* each row already shows, the same basis as *Nilai barang* ([all-qty-is-every-unit-ordered](../../business/inventory/restock_decision.md#all-qty-is-every-unit-ordered)); B: on Diterima the good units counted in (received − broken), ordered on every other status; C: Diterima shows both, *Dipesan* and *Masuk*, in one card.
+
+**The verdict.** *Jumlah barang* on the cards of [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) — the Total's, each status's and a status tab's — is the pieces ordered on the restocks' lines, on every status, Diterima included: the sum of the rows' *N pcs*. ⛔ Not built — backlog #72.
+
+✅ **Built 2026-11-16** — `RestockSellingPile.unit_count` sums the lines' ordered `count` on every status, an accepted one included (never `received_count`); pinned by `TestRestockSellingStat_CountsEachStatus` (an accepted pile counted in short still reads what was ordered) and the story `Per tab` (Diterima: 45 pcs ordered, 44 counted in) ([rpc.md](../../services/inventory_service/rpc.md#restocksellingstat--the-selling-lists-statistics-built-2026-11-16)).
+
+---
+
+## the-label-qr-is-the-product-code
+
+> Owner (hfrada), in chat (2026-11-17): *"tidak-tidak, harusnya tidak sku/batch, benarkan keputusan itu juga"* — after
+> finding that the QR of a sticker printed from an accepted restock was `sku/batch` (`KH-01/57`), and that
+> validating an order's package compares the WHOLE scan with the product code, so every such sticker read *"Not on this
+> order"*. The form had never been decided: it was carried as *kept* through
+> [the-restock-labels-follow-the-screen-rules](#the-restock-labels-follow-the-screen-rules),
+> [the-label-is-set-up-in-mm](#the-label-is-set-up-in-mm) and [labels-print-from-arrived](#labels-print-from-arrived).
+
+**The verdict.** A sticker's QR is the **product code alone**, whether the restock is accepted or arrived. A scan of
+the sticker is the product, wherever the product is asked for.
+
+```mermaid
+flowchart LR
+  S["sticker on a unit - QR KH-01"] --> V["validate package order - expects KH-01"]
+  V --> OK["counted - every scanned item correct"]
+  B["was - QR KH-01/57"] -.->|"refused - not on this order"| V
+```
+
+| | |
+| --- | --- |
+| the QR | `product_code` — the same text printed under it |
+| accepted and arrived | the same QR; an arrived label never had a batch |
+| the batch | still minted per line ([one-batch-per-line](../../business/inventory/restock_decision.md#one-batch-per-line)) and still on the label's data (`RestockLabel.batch_id`) — only not in the QR |
+| what reads the QR | an order's package validation (`ItemScan`, by product code); nothing read the batch back out of it |
+
+What it replaces: `sku/batch-id` in the QR of an accepted restock's sticker.
+
+✅ Built 2026-11-17 — `LabelPaper` writes `label.productCode` as the QR; comments in `restock-labels/index.tsx` and `labelSets.ts` follow.
+
+---
+
+## the-restock-tags-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-18): *"A"*, as recommended — after asking *"tag can be multiple right ?"* (yes on a restock; the drawn Tag filter took one tag) — to: approve, with the Tag filter taking **several tags**, a restock shown when it carries **any** of them; B approve as drawn, one tag at a time; C several tags, a restock shown only when it carries all of them. The design accept of backlog #87 (Storybook `Pages/Inventory/Restock/RestockSelling/Tags`, `…/RestockWarehouse/Tags`, `…/RestockSellingDetail/Tags`, `…/RestockWarehouseDetail/Tags`; screenshots `01_proposed_selling_list_chips_desktop` … `13_proposed_selling_detail_phone`, today's list last as BEFORE). The rules: [a-restock-tag-is-system-or-custom](../../business/inventory/restock_decision.md#a-restock-tag-is-system-or-custom), [custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](../../business/inventory/restock_decision.md#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps), [a-restock-problem-is-a-system-tag](../../business/inventory/restock_decision.md#a-restock-problem-is-a-system-tag).
+
+**The verdict.** The prototype is the design to build, with the filter amended:
+
+| part | as accepted |
+| --- | --- |
+| lists (both sides) | a **Tag** column after Status — two chips + `+N`, at most two lines; system tags first, purple with a lock, custom grey; on accepted rows *kurang N · rusak N* |
+| **Tag filter** | beside the courier filter (seller) / after *Dari* (warehouse); **several tags, a restock shown when it carries any** — *Barang kurang* + *Barang rusak* together is the problem list; kept in the address, cleared by Hapus Filter; the seller's Statistik and Ekspor follow it (`restockListScope`) |
+| detail (both sides) | a **Tag** box (own nav item): add from the app-wide list, *Buat tag* for a new name, a name that exists in any case picks that tag (no twin), × on a custom tag; system tags locked for team users |
+| problem tags | *Barang kurang* / *Barang rusak* — put on by the app at Terima, locked for everyone, admins included |
+| admin (Root / Administrator) | *Buat tag sistem*, × on an admin-made system tag, **Kelola tag**: rename (a taken name refused) and delete (confirm names how many restocks it comes off) |
+| a monitor | sees chips and filters; no add, no ×, no Kelola tag |
+| phone | a line of chips per block; the box before Catatan |
+
+**What it does NOT settle:** whether a tag goes on / comes off in every status (asked next); the seller's list width with the new column (asked after); when a problem tag comes off and whether a lost restock gets one (the problem's solution, undecided). ⛔ Not built — backlog #87.
+
+🔄 *(2026-11-18)* **Settled in chat — tagging in every status.** Owner: *"A"*, as recommended — to: can a tag be put on or taken off in every status (the rule says *a user who may edit the restock may tag it*, but the seller's editing stops at Terima)? A: yes, in every status, as [the-note-is-edited-in-any-status](#the-note-is-edited-in-any-status) — a box counted short can still get *Retur ke Supplier* after Terima, a lost restock can be tagged; B: only while the restock can still be edited. So **a tag goes on and comes off in every status** — *who may edit the restock* reads as *who may write on it*, not *while its lines are editable*.
+
+🔄 *(2026-11-18)* **Settled in chat — the seller's list width.** Owner: *"A"*, as recommended — to: the Tag column widens the seller's restock list at 1440 px with the sidebar open (en 1,278 → 1,521 px, id 1,324 → 1,515 px, in a 1,141 px box that already scrolls today; the warehouse list still fits, 945 → 1,107 px); A: accept — the table scrolls in its box as today; B: draw the Tag column only while a row on the page carries a tag. So **the Tag column is always drawn** and the seller's table scrolls sideways in its own box.
+
+✅ Built 2026-11-18 — live on both lists and both details (backlog #87). The Storybook gate (`features/restock/restockTagsPrototype.tsx`, `.storybook/restockTagStory.tsx`) is deleted; `features/restock/tagQueries.ts` reads the app-wide list (`RestockTagList`, one large first page — a picker feed) and writes through the real RPCs (inventory rpc.md *Restock tags*). `RestockTagFilter` takes **several tags, any of them** (`?tag=1,2`, counted on the phone's Filter and cleared by Hapus Filter), sent as `RestockRequestListFilter.tag_ids` by the list, Statistik and Ekspor alike — one predicate on the server (`restockListScope`), and the file gains a *Tag* column after Status. The Tag column is drawn on both lists always; the Tag box on both details, in every status. Stories, on the stub's real RPCs (`.storybook/restockTagScenario.ts`): `RestockSelling/Tags` (7, incl. any-of and *Statistik and Ekspor follow*), `RestockWarehouse/Tags` (3), `RestockSellingDetail/Tags` (14, incl. *tag a received / a lost restock*), `RestockWarehouseDetail/Tags` (2); the `Live · …` BEFORE stories went with the gate, and the two lists' column-order stories (`Rows`) gained *Tags*.
+
+✅ Built 2026-11-19 — *on accepted rows kurang N · rusak N* now reaches both lists (backlog #89): `RestockRequestList` fills each line's `problems` with its missing and broken units by ONE grouped statement per page over the page's accepted restocks (`withRestockProblemCounts`, the counts alone — no price, note or photo; the #154 cut stays: no full problem or placement preload). The Storybook stub's list rows carry the same shape (counts only, accepted rows only, no placements), so a list reading more fails in its story. Test `restock_request_list_problems_test.go`; perf `TestPerf_RestockRequestListProblemCounts` (inventory rpc.md, *RestockRequestList — each accepted row's missing and broken counts*).
+
+🔄 *(2026-12-02)* **Restok Masuk: one chip, not two.** On the warehouse's restock list (Restok Masuk) the Tag column is now the first chip + `+N` in a fixed narrow column (*kurang N · rusak N* under it on accepted rows, as before), so a row's step button and its ⋯ stay on one line in Indonesian (owner *"A"*, [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) 🔄 2026-12-02). The seller's restock list, the details and phones unchanged. ✅ built by #223.
+
+---
+
+## the-restock-resolutions-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-11-20): *"A"*, as recommended — to the design accept of backlog #101, restock resolutions (Storybook: `restock-selling-detail/stories/Resolutions`, `restock-selling/stories/Resolutions`, `restock-warehouse/stories/Inbound`, `restock-reshipping-form`, `custom-shipment-inbound`, `custom-shipments/stories/Inbound`, `custom-shipment-form/stories/Return`; screenshots `01_proposed_problem_restock_resolusi_desktop` … `25_proposed_kirim_paket_list_phone`, today's problem restock detail last as BEFORE): A approve as drawn; B approve with changes. The rules: [a-restock-problem-is-settled-by-resolution-rows](../../business/inventory/restock_decision.md#a-restock-problem-is-settled-by-resolution-rows) and [a-suppliers-reshipping-comes-in-as-a-custom-shipment](../../business/custom_shipments/context_decision.md#a-suppliers-reshipping-comes-in-as-a-custom-shipment), each with its 🔄 lines.
+
+**The verdict.** The prototype is the design to build:
+
+| part | as accepted |
+| --- | --- |
+| the restock (problem or Hilang) | a **Resolusi** section under Produk with its own nav item — each row's type, note, who and when, a refund's amount and account, the linked parcel with its status; every resolution and the settle also in Riwayat |
+| **Catat Resolusi** | **Refund** (amount, account opening on the restock's paying account, note) · **Retur ke Supplier** (opens the existing *Paket Baru* form on *Kirim balik ke supplier* with the restock picked; the parcel becomes the `return` row) · **Kirim Ulang** (the inbound parcel's form: lines product / count / price starting from the problem units, editable, added or removed; courier, optional resi, warehouse opening on the restock's) — a Hilang restock offers no Retur |
+| **Tandai Selesai** | a confirm, then *Selesai* and the problem tags off |
+| the seller's lists | a resolution count or *Selesai* beside the status (an icon with the count on desktop); a settled Hilang restock leaves the Hilang tab and stays under Semua; *Kirim Paket* lists inbound parcels as *Kiriman ulang dari supplier* |
+| the warehouse | inbound parcels at the top of Restok Masuk in their step's tab; **Tandai Tiba** with the courier's charge at the door; **Terima** — good (with a rack) / broken / short; no seller price anywhere |
+| the inbound parcel page | both sides; the seller edits the resi until Tiba, the prices until Terima, and marks it Hilang while on its way |
+| width | the problem list as wide as today; Semua +8 px (en) / +15 px (id), in a table that already scrolls |
+
+**What it does NOT settle (asked next):** whether a resolution can still be recorded after *Tandai Selesai*; whether a reshipping arriving short or broken after *Selesai* reopens the problem. ⛔ Not built — backlog #101.
+
+🔄 *(2026-11-20)* **Catat Resolusi stays open after Selesai** — owner *"A"* ([a-restock-problem-is-settled-by-resolution-rows](../../business/inventory/restock_decision.md#a-restock-problem-is-settled-by-resolution-rows) 🔄): unlike the prototype, a settled restock still offers *Catat Resolusi*; the restock stays *Selesai*, its tags stay off.
+
+🔄 *(2026-11-20)* **A late shortfall reopens** — owner *"A"*: unlike the prototype, an inbound parcel's Terima with short or broken units puts the matching problem tag back on a settled restock, lifts *Selesai* and returns it to the problem list.
+
+✅ Built (phase 1, backend) 2026-11-20 — the API the prototype assumed, under the build's names: `RestockResolutionCreate` (`reshipping` for the prototype's `inbound`, `resi` for `receipt`), `RestockRequestSettle`, `RestockRequest.resolutions` / `resolution_count` / `settled_at_unix` / `settled_by_user_id`, `RestockRequestListFilter.settled` (the Hilang tab sends LOST + UNSETTLED), events `RestockRefunded` (the prototype's *RestockResolutionRecorded*) and `CustomShipmentReceived`; `CustomShipmentKind.SUPPLIER_RESHIPPING` (the prototype's RESTOCK_RESHIPPING), `direction`, `CustomShipmentResiSet` / `PricesSet` / `MarkLost` / `Arrive` / `Receive`, `CustomShipmentListFilter.direction`. ⛔ The screens are not wired — phase 2 (backlog #101).
+
+🔄 *(2026-11-20)* **The Hilang card counts every lost restock.** Owner: *"A"*, as recommended — to: the Hilang tab hides a settled lost restock, but the Hilang card above the tabs counts every one, so it can read 5 while the tab lists 3. A: the card keeps counting every lost restock — it says what was lost and its value, which a later refund does not undo; the cards still add up to Total; the tab is the to-do list of lost restocks not yet settled; B: the card counts only the unsettled, matching the tab (the cards no longer add up to Total); C: both on the card (*5 · 2 selesai*). So the statistics ([the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs)) are **unchanged by settling**; only the Hilang **tab** leaves settled ones out.
+
+🔄 *(2026-11-20)* **Riwayat keeps real entries for resolutions, settle and reopen.** Owner: *"A"*, as recommended — to: Riwayat built from the rows and the settled mark loses an earlier *Selesai* when a short reshipping reopens the restock, and never shows the reopen. A: write real Riwayat entries — one per resolution, settle and reopen, with who and when — so the story stays whole (*Selesai → dibuka lagi (kiriman ulang kurang 2) → Selesai*), one more small inventory migration, built with the screens; B: keep building it from the rows and the mark; C: B plus a reopen line read from the inbound parcel's Terima. So the restock's Riwayat gets a **resolution**, a **settle** and a **reopen** entry (the reopen naming the inbound parcel and what was short or broken), written when each happens and never rewritten.
+
+✅ Built (phase 2, screens) 2026-11-20 — the accepted screens on the phase-1 API, the Storybook-only gate deleted (`features/restockResolution/resolutionPrototype.tsx`, `trail.ts`, `.storybook/restockResolutionFixtures.ts` / `restockResolutionStory.tsx`): `features/restockResolution/queries.ts` (RestockResolutionCreate, RestockRequestSettle, CustomShipmentResiSet / PricesSet / MarkLost / Arrive / Receive, the inbound parcel's CustomShipmentDetail and the incoming CustomShipmentList with `direction` INBOUND). The Resolusi section on the selling detail of a problem or lost restock, settled ones included — *Catat Resolusi* stays open after *Selesai* (🔄 A), only *Tandai Selesai* goes; Refund (amount + account, the picker opening on the restock's paying account), Retur ke Supplier (Paket Baru on the restock, CustomShipmentCreate's `resolution` — the row with its parcel in one step), Kirim Ulang (`/inventories/restock/:requestId/reshipping`, RESHIPPING with its `reshipping` parcel, the supplier the server's pick). The list marks from `resolution_count` and the settled mark; the Hilang tab sends LOST + UNSETTLED (list and export); the Hilang card unchanged (🔄 A). The warehouse's Restok Masuk asks the INBOUND parcels for the tab's step and the search, on the list's page (a restock-only filter — From, person, tags, a date window — leaves them out); the seller's Kirim Paket lists them under Semua and as the Kind filter's *Reshipping from supplier* (SUPPLIER_RESHIPPING); one parcel page for both sides, `/inventories/custom-shipments/in/:parcelId` (the warehouse answered no seller price; the rack column the warehouse's only — the seller reads no warehouse racks). A short or broken Terima reopens the restock (the server's; the screens refetch the restock). No nav entry (the prototype placed none). Storybook: `.storybook/restockResolutionScenario.ts` plays the RPCs inside `restockStub.ts` / `customShipmentStub.ts` (empty by default, seeded by `features/restockResolution/storyKit.tsx`); the seven stories run live.
+
+✅ Built (phase 2, Riwayat) 2026-11-20 — the real Riwayat rows (🔄 A): a `restock_logs` row keeping the status, stored word `resolution recorded` / `settled` / `reopened`, written in the transaction of what it records — RestockResolutionCreate and CustomShipmentCreate's `resolution` (one per row), RestockRequestSettle, and CustomShipmentReceive's reopen (when it lifts the mark: the counting member, the parcel, per product what was short and broken). Proto: `RestockLog.kind` (new `RestockLogKind` RESOLUTION / SETTLED / REOPENED), `RestockLogChangeField` RESOLUTION / PARCEL / PARCEL_SHORT / PARCEL_BROKEN; migration inventory `00061_restock_log_settlement_rows` widens `restock_log_changes`' field CHECK and its line CHECK. The timeline reads them (`features/restockResolution/SettlementStep.tsx`; a resolution row names its row, whose money a warehouse reader is not answered); the prototype's lines built from the rows and the mark are gone. Go: `restock_settlement_log_test.go` (each row written once; the reopen row; settle → reopen → settle reads three).
+
+---
+
+## terima-leads-with-the-box-stats
+
+> Owner, in chat (2026-12-10), after Terima Retur got its summary cards on top
+> ([the-return-accept-keeps-its-summary-on-top](returns_decision.md#the-return-accept-keeps-its-summary-on-top)):
+> *"di restock juga"*, then *"ada summarynya"* — the restock already has its summary: the five cards its own page opens
+> Produk with ([the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box)).
+
+```
+←  Terima Kiriman [Tiba]                          12 dari 17 pcs · ⓘ Belum diisi: …   [⊡ Terima Kiriman]
+┌ Produk ─────────┐ ┌ Datang ─────────┐ ┌ Baik ───────┐ ┌ Rusak ──┐ ┌ Kurang ─┐   ← the page's width
+│ 2               │ │ 12 pcs          │ │ 11 pcs      │ │ 1 pcs   │ │ 5 pcs   │
+│ 17 pcs dipesan  │ │ dari 17 dipesan │ │ masuk stok  │ │         │ │         │
+└─────────────────┘ └─────────────────┘ └─────────────┘ └─────────┘ └─────────┘
+┌ Kopi Arabika 250g ───────────────────────┐   ┌ Restok · Tim · Orang ┐
+│ what it is │ what arrived │ where it goes│   ┌ Paket                ┐
+└──────────────────────────────────────────┘   ┌ Ongkir COD dari kurir┐
+
+before anything is counted:  Datang —  Baik —  Rusak —  Kurang —   (Belum dihitung)
+```
+
+| | |
+| --- | --- |
+| what | the restock page's own five cards — `BoxStatCards`, split out of `features/restock/BoxStats.tsx` so both read one component; `BoxStats` (the detail pages) is now that component over a saved restock |
+| where | right under the header, **across the page's width**, over the lines and the info column — as Terima Retur's |
+| live | the figures follow the drafts as they are typed: *Produk* the lines and the pieces ordered, *Datang* the pieces in the box, *Baik* / *Rusak* / *Kurang* the lines' own split |
+| before the count | while no line is counted the four read "—" with *Belum dihitung*, as on the restock page |
+| the header kept | the header's *n dari n pcs* badge and its ready line stay — the cards are the box, the badge is the count's state ([the-box-count-says-its-state-in-colour](#the-box-count-says-its-state-in-colour)) |
+| words | the cards' own plural: one piece is *1 pc* in English (*1 pcs* in Indonesian, which has one form) — the confirm's figures keep their *n pcs* |
+| test ids | `accept-stats`, `accept-stat-products` / `-received` / `-good` / `-broken` / `-missing` (`-value` on each figure); the detail pages keep `restock-detail-stat-*` |
+| pinned by | `Default` (Produk 2 · 17 pcs dipesan, Datang "—", *Belum dihitung*, the cards before the lines) and `Accept › Confirm says the count` (Datang 16 pcs of 17, Baik 16, Rusak 0, Kurang 1 pc) |
+
+What it narrows: [the-accept-page-puts-the-box-left-and-the-info-right](#the-accept-page-puts-the-box-left-and-the-info-right)
+— the page now opens with the cards above its two columns; and [the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box)
+— its five cards are read on Terima too.
+
+🔄 *(2026-12-10)* **Terima Retur reads the same five cards** — owner *"samakan seperti restock"*
+([the-return-summary-is-the-restocks-five-cards](returns_decision.md#the-return-summary-is-the-restocks-five-cards)).
+`BoxStatCards` moved to `features/inventory/BoxStatCards.tsx`, with an optional line for Baik and Rusak and room for a
+card after the five; on the restock pages and Terima nothing changes.
+
+```mermaid
+flowchart TD
+  D["drafts — each line's count, broken, missing"] --> C["BoxStatCards prefix accept"]
+  R["a saved restock"] --> B["BoxStats"] --> C2["BoxStatCards prefix restock-detail"]
+  C --> T["Terima — five cards across the page"]
+  C2 --> P["the restock pages — Produk opens with them"]
+  T --> L["the lines and the info under them"]
+```

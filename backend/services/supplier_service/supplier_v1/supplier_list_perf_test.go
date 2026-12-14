@@ -16,13 +16,15 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_perf"
 )
 
-// Both scopes (My Supplier = OWN, Discover = EVERY_TEAM), with and without q and channel_type, the CHANNELS
+// Every scope (My Supplier = OWN, Discover = EVERY_TEAM, the restock popup's Other Supplier tab = OTHER_TEAMS —
+// the-supplier-popup-has-my-supplier-and-other-supplier-tabs), with and without q and channel_type, the CHANNELS
 // slice on, at two page sizes — a query count that moves with the page is an N+1.
 func TestPerf_SupplierList(t *testing.T) {
 	b := perfSetup(t)
 
 	own := supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_OWN
 	every := supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_EVERY_TEAM
+	others := supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_OTHER_TEAMS
 	shopee := marketplacev1.Marketplace_MARKETPLACE_SHOPEE
 	bukalapak := marketplacev1.Marketplace_MARKETPLACE_BUKALAPAK
 	none := marketplacev1.Marketplace_MARKETPLACE_UNSPECIFIED
@@ -51,6 +53,9 @@ func TestPerf_SupplierList(t *testing.T) {
 		{"every/q+type=shopee", every, perfQ, shopee, nil, 1, []uint32{20}},
 		{"every/sort=name", every, "", none, byName, 1, []uint32{20}},
 		{"every/deep-page=40", every, "", none, nil, 40, []uint32{200}},
+		{"others", others, "", none, nil, 1, []uint32{20, 200}},
+		{"others/q", others, perfQ, none, nil, 1, []uint32{20, 200}},
+		{"others/q-rare", others, perfRareQ, none, nil, 1, []uint32{20}},
 	}
 
 	for _, c := range cases {

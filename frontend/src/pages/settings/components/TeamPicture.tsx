@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar, Button, FileUpload, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { Camera } from "lucide-react";
-import { documentClient, rpcError } from "../../../api/clients";
+import { rpcError } from "../../../api/clients";
 import { DocumentResourceType } from "../../../gen/warehouse/document/v1/document_pb";
+import { useDocumentUpload } from "../../../features/documents/useDocumentUpload";
 import { canWrite, useTeam } from "../../../features/team/TeamContext";
 import { useTeamDetail, useUpdateTeam } from "../../../features/teams/queries";
 import { toaster } from "../../../components/feedback/Toaster";
@@ -19,6 +21,7 @@ import { isTeamManager } from "../../../lib/roles";
 // (the (use_scope) option), so with no current team there is nothing to scope to and the control
 // is disabled. The manager gate is UX only; the backend interceptor is the real boundary.
 export function TeamPicture() {
+  const { t } = useTranslation();
   const { current, refresh } = useTeam();
 
   const [busy, setBusy] = useState(false);
@@ -37,6 +40,11 @@ export function TeamPicture() {
   const imageUrl = detail.data?.imageUrl ?? "";
 
   const updateTeam = useUpdateTeam();
+  // RequestUpload → PUT the bytes → ConfirmUpload — every document's one hook (#244), scoped to the current team.
+  const { upload: uploadDocument } = useDocumentUpload({
+    teamId: teamId ?? 0n,
+    resourceType: DocumentResourceType.PROFILE_PICTURE,
+  });
 
   async function upload(file: File) {
     if (!current) {
@@ -46,32 +54,12 @@ export function TeamPicture() {
     setBusy(true);
 
     try {
-      // 1. Ask the service where to put the bytes.
-      const req = await documentClient.requestUpload({
-        teamId: current.teamId,
-        resourceType: DocumentResourceType.PROFILE_PICTURE,
-        contentType: file.type,
-        sizeBytes: BigInt(file.size),
-        filename: file.name,
-      });
-
-      // 2. PUT the raw file straight to object storage, echoing the signed headers verbatim.
-      const res = await fetch(req.uploadUrl, {
-        method: req.method,
-        headers: req.headers,
-        body: file,
-      });
-
-      if (!res.ok) {
-        throw new Error(`Upload failed (${res.status} ${res.statusText})`);
-      }
-
-      // 3. Confirm — this is what promotes the pending upload into a real Document.
-      const conf = await documentClient.confirmUpload({ uploadToken: req.uploadToken });
+      // 1–3. Upload the file into document storage and confirm it.
+      const doc = await uploadDocument(file);
 
       // Prefer the compact thumbnail; fall back to the full public URL if the server did not emit
       // one.
-      const url = conf.document?.thumbnailUrl || conf.document?.publicUrl || "";
+      const url = doc.thumbnailUrl || doc.publicUrl;
 
       // 4. Point the team at it. ONLY `imageUrl` — the name and description are omitted rather than
       // sent empty, because absent means leave alone and present-and-empty would erase them.
@@ -83,9 +71,9 @@ export function TeamPicture() {
       // Reflect the new picture in the team switcher too.
       await refresh();
 
-      toaster.create({ type: "success", title: "Team picture updated" });
+      toaster.create({ type: "success", title: t("account.teamPictureUpdated") });
     } catch (err) {
-      toaster.create({ type: "error", title: "Upload failed", description: rpcError(err) });
+      toaster.create({ type: "error", title: t("account.uploadFailed"), description: rpcError(err) });
     } finally {
       setBusy(false);
     }
@@ -122,17 +110,17 @@ export function TeamPicture() {
               data-testid="change-team-picture"
             >
               <Icon as={Camera} />
-              Change picture
+              {t("account.teamPictureChange")}
             </Button>
           </FileUpload.Trigger>
         </FileUpload.Root>
 
-        <Text color="fg.muted" fontSize="xs">
+        <Text color="fg.muted" fontSize="xs" data-testid="team-picture-hint">
           {noTeam
-            ? "Select a team first to change its picture."
+            ? t("account.teamPictureSelectTeam")
             : !canEdit
-              ? "Only a team owner or admin can change the picture."
-              : "JPG or PNG, shown across the app."}
+              ? t("account.teamPictureOnlyManagers")
+              : t("account.teamPictureHint")}
         </Text>
       </Stack>
     </HStack>

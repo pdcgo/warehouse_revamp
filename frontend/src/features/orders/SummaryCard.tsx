@@ -59,10 +59,12 @@ export function SummaryCard({
   line,
   note,
   keepNote = false,
+  noteLines = 1,
   muted = false,
   emphasis = false,
   wide = false,
   double = false,
+  tone,
   testId,
 }: {
   /** The card's name. Given instead of a badge — for a pile that is not a status. */
@@ -83,6 +85,11 @@ export function SummaryCard({
   note?: ReactNode;
   /** The note is DATA, not how the figure is made — a date a phone splits off its count — so a phone keeps it. */
   keepNote?: boolean;
+  /**
+   * How many lines the note may take before it is cut — 1 by default. 2 for a strip whose notes are a sentence the owner
+   * wrote out, cut on one line at a fifth of the row (a batch's lifecycle, ready-leads-and-each-figure-says-what-it-counts).
+   */
+  noteLines?: 1 | 2;
   /** Grey the figure — a pile the contract cannot count. */
   muted?: boolean;
   /**
@@ -98,6 +105,11 @@ export function SummaryCard({
   wide?: boolean;
   /** Take two columns of a crowded strip, so a long figure is never cut — the lead card of a wide table's headline. */
   double?: boolean;
+  /**
+   * A STATUS TONE, for a figure that IS a status — found is success, still missing warning (Cari di Tumpukan,
+   * find-in-the-pile-is-a-list-of-resi): the card's ground, line, label and figure in that tone. Still not a control.
+   */
+  tone?: "success" | "warning" | "info" | "error";
   testId?: string;
 }) {
   // A phone drops the note — a JS breakpoint, as the shells read it.
@@ -108,8 +120,9 @@ export function SummaryCard({
     // this theme — the same as the page and the card it sits on — so the card read as an outline only.
     <Box
       borderWidth="1px"
-      borderColor={emphasis ? "lead.border" : "border"}
-      bg={emphasis ? "lead.bg" : "bg.muted"}
+      colorPalette={tone}
+      borderColor={tone ? "colorPalette.muted" : emphasis ? "lead.border" : "border"}
+      bg={tone ? "colorPalette.subtle" : emphasis ? "lead.bg" : "bg.muted"}
       gridColumn={wide ? "1 / -1" : undefined}
       borderRadius="l2"
       px="3"
@@ -118,10 +131,11 @@ export function SummaryCard({
       data-testid={testId}
       data-emphasis={emphasis || undefined}
       data-double={double || undefined}
+      data-tone={tone}
     >
       {label ? (
         <Flex gap="1" align="center">
-          <Text fontSize="xs" fontWeight="bold" color="fg.label">
+          <Text fontSize="xs" fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
             {label}
           </Text>
           {mark}
@@ -135,7 +149,7 @@ export function SummaryCard({
         fontWeight="bold"
         mt="1.5"
         lineClamp={1}
-        color={muted ? "fg.subtle" : emphasis ? "lead.fg" : undefined}
+        color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : emphasis ? "lead.fg" : undefined}
         data-testid={testId ? `${testId}-value` : undefined}
       >
         {value}
@@ -148,7 +162,14 @@ export function SummaryCard({
       )}
 
       {note !== undefined && (keepNote || !phone) && (
-        <Text fontSize="xs" color="fg.subtle" lineClamp={1} data-testid={testId ? `${testId}-note` : undefined}>
+        <Text
+          fontSize="xs"
+          color="fg.subtle"
+          lineClamp={noteLines}
+          // Whole on hover, wherever a narrow row still cuts it.
+          title={typeof note === "string" ? note : undefined}
+          data-testid={testId ? `${testId}-note` : undefined}
+        >
           {note}
         </Text>
       )}

@@ -13,8 +13,10 @@ import {
   releaseSlowAnswer,
   withOrderAnswers,
 } from "../../../../.storybook/orderAnswerStub";
-import { todayDateInput } from "../../../lib/datetime";
+import { escapeFrom } from "../../../components/chrome/layerStory";
+import { todayWibDateInput } from "../../../lib/datetime";
 import { OrderCreatePage } from "../index";
+import { calendarOpened, closeCalendar } from "./kit";
 
 // THE ORDER FORM'S LOCK AND TRY AGAIN (backlog #10 slice 2) — the-form-locks-until-it-is-answered,
 // no-answer-is-only-a-lost-connection, every-submit-mints-a-new-key, a-try-again-always-warns.
@@ -53,7 +55,7 @@ function RoutedOrderCreate() {
 }
 
 const meta = {
-  title: "Pages/Order/OrderCreate/FormLock",
+  title: "Pages/Selling/Orders/Form/FormLock",
   component: OrderCreatePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   render: () => <RoutedOrderCreate />,
@@ -77,15 +79,16 @@ async function pickProduct(canvasElement: HTMLElement, productId: bigint) {
   await userEvent.click(await screen.findByTestId("product-picker-confirm"));
 }
 
+// Once the calendar has opened, and until it has handed the focus back — kit.tsx's `pickOrderDate` says why (#411).
 async function pickOrderDate(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
 
   await userEvent.click(canvas.getByTestId("order-create-order-date"));
   const content = await screen.findByTestId("order-create-order-date-content");
-  await waitFor(() => expect(content).toBeVisible());
-  const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayDateInput()}"]`);
+  await calendarOpened(content);
+  const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayWibDateInput()}"]`);
   await userEvent.click(today!);
-  await userEvent.keyboard("{Escape}");
+  await closeCalendar(content);
 }
 
 // THE COURIER — required to place (no-order-without-a-courier, the-courier-required-look-is-accepted).
@@ -119,16 +122,23 @@ async function fillPlaceableOrder(canvasElement: HTMLElement, ref = REF) {
   return create;
 }
 
-// A thin margin asks first — passed here, because these stories are about the answer.
-async function passTheChecks() {
-  const checks = await screen.findByTestId("order-checks-dialog", {}, { timeout: 800 }).catch(() => null);
+// A thin margin asks first — passed here, because these stories are about the answer. Waited on the page's signal,
+// never on a clock: the request leaving the browser (the stub records its key) or the checks asking, whichever comes.
+// The sell price clears the margin floor, so the request is what comes — at once; an 800 ms wait for a dialog that
+// never came sat in every story here (#436).
+async function passTheChecks(sentBefore: number) {
+  const asked = () => screen.queryByTestId("order-checks-dialog");
+  await waitFor(() => expect(orderAnswerScenario.keys.length > sentBefore || asked() !== null).toBe(true));
+  const checks = asked();
   if (checks) await userEvent.click(within(checks).getByTestId("order-checks-place"));
 }
 
 /** Create pressed and past the checks — the request is on its way. */
 async function create(canvasElement: HTMLElement) {
-  await userEvent.click(await fillPlaceableOrder(canvasElement));
-  await passTheChecks();
+  const save = await fillPlaceableOrder(canvasElement);
+  const sentBefore = orderAnswerScenario.keys.length;
+  await userEvent.click(save);
+  await passTheChecks(sentBefore);
 }
 
 async function noAnswer(canvasElement: HTMLElement) {
@@ -198,9 +208,10 @@ export const LockedWhileWaiting: Story = {
     // Leaving is guarded with the lock's own question — and staying keeps it.
     await userEvent.click(canvas.getByTestId("order-create-back"));
     const title = await screen.findByText("Leave Before the Answer?", {}, { timeout: 3000 });
-    await expect(await screen.findByText(/it may still be placed/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/it may still be placed/)).toBeVisible(), { timeout: 5000 });
     await expect(title).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    // Once the question hears it: an Esc before its layer armed was nobody's, and the question stayed (#411).
+    await escapeFrom(title);
     await waitFor(() => expect(screen.queryByText("Leave Before the Answer?")).toBeNull());
     await expect(screen.queryByTestId("at-orders")).toBeNull();
     await expectLocked(canvasElement);
@@ -349,9 +360,8 @@ export const GoBackFromTryAgainUnlocks: Story = {
     await create(canvasElement);
     await noAnswer(canvasElement);
 
-    // Escape closes the warning but keeps the lock.
-    await tryAgainWarning(canvasElement);
-    await userEvent.keyboard("{Escape}");
+    // Escape closes the warning but keeps the lock — once the warning hears it (#411).
+    await escapeFrom(await tryAgainWarning(canvasElement));
     await waitFor(() => expect(screen.queryByTestId("duplicate-ref-dialog")).toBeNull());
     await expect(canvas.getByTestId("order-create-no-answer")).toBeVisible();
     await expectLocked(canvasElement);

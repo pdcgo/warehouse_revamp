@@ -57,7 +57,20 @@ and its references grepped (RULE 12), never quietly edited away. The open set is
 | [the-restock-prototype-is-accepted](#the-restock-prototype-is-accepted) | design_accept: the seven restock screens and the restock contract are the design to build; a contract change from here is a new pass | chat, 2026-10-15 |
 | [restocks-non-stock-parts-come-before-the-switch-over](#restocks-non-stock-parts-come-before-the-switch-over) | everything in restock that writes no stock is built now, on today's backend; only the accept waits for the ledgers | chat, 2026-10-15 — as recommended |
 | [a-restock-carries-only-the-teams-own-products](#a-restock-carries-only-the-teams-own-products) | a selling team restocks only the products it owns; create and update refuse another team's product, so every unit in stock has one owner | chat, 2026-10-16 — option a, as recommended |
-| [the-restocks-warehouse-opens-its-label-photo](#the-restocks-warehouse-opens-its-label-photo) | the restock's own warehouse opens its label photo through a checked signed link, no share | owner, as recommended | — |
+| [the-restocks-warehouse-opens-its-label-photo](#the-restocks-warehouse-opens-its-label-photo) | the restock's own warehouse opens its label photo through a checked signed link, no share | owner, as recommended, 2026-11-04 |
+| [the-courier-charge-is-noted-at-tiba-and-final-at-terima](#the-courier-charge-is-noted-at-tiba-and-final-at-terima) | the courier's charge can be set at Tiba and edited at Terima; Terima's figure is final and the money moves only there | owner, as recommended, 2026-11-18 |
+| [a-restock-tag-is-system-or-custom](#a-restock-tag-is-system-or-custom) | a restock carries tags and the list filters by them; a tag is `system` (owned by the system) or `custom` (created freely by a user) | owner, in his own words, 2026-11-18 |
+| [custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps) | a tag's name is unique app-wide; a custom tag is usable by every team; only admins and the app's own processes make or put on a system tag; only admins rename or delete a tag (🔄 A, as recommended) | owner, against my recommendation, 2026-11-18 |
+| [a-restock-problem-is-a-system-tag](#a-restock-problem-is-a-system-tag) | a restock's problem (missing / broken units at Terima) is a system tag the app puts on — not a new status; the restock stays Diterima; two tags, Barang kurang and Barang rusak (🔄 A, as recommended) | owner, in his own words, 2026-11-18 |
+| [a-restock-problem-is-settled-by-resolution-rows](#a-restock-problem-is-settled-by-resolution-rows) | a problem restock is settled by resolution rows on it — type refund / return / reshipping, a note, its time; several per restock; return = goods back to the supplier, reshipping = the supplier sends again; a refund names its amount and account; no units — the seller marks the restock settled, then its problem tags come off; a Hilang restock takes refund / reshipping too; a settled restock still takes rows; a late shortfall reopens it (🔄 A, A, B, A, A, A) | owner, in his own words, 2026-11-20 |
+| [the-supplier-popup-points-to-create-supplier-when-none-exists](#the-supplier-popup-points-to-create-supplier-when-none-exists) | the restock form's supplier popup links to Create Supplier only when no supplier exists in any team; a supplier stays optional | owner, against my recommendation (B), 2026-11-27 |
+| [the-account-box-points-to-the-accounts-page](#the-account-box-points-to-the-accounts-page) | with no operational account, the restock form links the owner and admin to Financial Accounts, saying whether an account is missing or none is marked operational; CS is told to ask them | owner, as recommended, 2026-11-27 |
+| [the-accept-page-points-to-the-racks-page](#the-accept-page-points-to-the-racks-page) | an accept in a warehouse with no rack links every warehouse role to Racks; staff are still refused the create there | owner, against my recommendation (C), 2026-11-27 |
+| [a-helper-link-opens-a-new-tab](#a-helper-link-opens-a-new-tab) | the restock form's and the accept page's helper links open a new tab; on return the picker reads again, nothing typed is lost | owner, as recommended, 2026-11-27 |
+| [the-supplier-popup-has-my-supplier-and-other-supplier-tabs](#the-supplier-popup-has-my-supplier-and-other-supplier-tabs) | the restock form's supplier popup lists the suppliers in two tabs — My Supplier (the team's own) and Other Supplier (every other team's) | owner, his own instruction, 2026-12-01 |
+| [a-root-restock-picks-the-selling-team](#a-root-restock-picks-the-selling-team) | From the root team, the restock form picks the selling team (Tim penjual), preset from a picked team's product page | owner, as recommended, 2026-12-01 |
+| [the-my-supplier-tab-links-to-create-supplier-when-empty](#the-my-supplier-tab-links-to-create-supplier-when-empty) | the supplier popup's My Supplier tab, when the team keeps no supplier, links to Create Supplier — even when other teams keep some | owner, his own instruction, 2026-12-01 |
+| [a-restocks-notes-are-a-timeline-added-to-never-edited](#a-restocks-notes-are-a-timeline-added-to-never-edited) | A restock's notes are their own table `restock_notes`: many per restock, added never edited, read as a timeline with the last added on top | owner, his own instruction, 2026-12-01 |
 
 ## a-line-names-the-channel-it-was-bought-from
 
@@ -430,6 +443,8 @@ flowchart LR
 | *Restock Cancel* carries | the account · the amount · **money returned**, yes or no |
 | the Cancel RPC | asks *did the money come back?* |
 
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays)**: the paying account is one of the team's **active** accounts — the operational mark is dropped.
+
 ## lost-is-set-only-before-the-box-arrives
 
 > Owner, in chat *(2026-10-09)*: *"q5b,c,e follow your recomendation"*. It answers [restock_clarify Q5b](./restock_clarify.md#question)
@@ -538,6 +553,8 @@ flowchart LR
 | searches | all suppliers, of every team |
 | picks | a supplier, then one of its stores — or the supplier alone ([a-line-may-name-a-supplier-without-a-channel](#a-line-may-name-a-supplier-without-a-channel)) |
 | when | while the restock is `ongoing` ([a-restock-is-edited-only-while-ongoing](#a-restock-is-edited-only-while-ongoing)) |
+
+🔄 2026-12-01 — the popup's list is split into **My Supplier** and **Other Supplier** tabs, which together still reach every team ([the-supplier-popup-has-my-supplier-and-other-supplier-tabs](#the-supplier-popup-has-my-supplier-and-other-supplier-tabs)).
 
 ## a-line-may-name-a-supplier-without-a-channel
 
@@ -1009,6 +1026,10 @@ flowchart LR
 **What it does NOT settle** — [restock_clarify Q19](./restock_clarify.md#question): one number or a line per charge, and
 whether it sits inside `total`.
 
+🔄 *(2026-11-18)* Widened by the owner: the charge is noted at Tiba or at Terima, final at Terima — [the-courier-charge-is-noted-at-tiba-and-final-at-terima](#the-courier-charge-is-noted-at-tiba-and-final-at-terima). *Entered at accept* above is history; what the charge is stands.
+
+🔄 *(2026-11-18)* Widened by the owner: the charge is noted at Tiba or at Terima, final at Terima — [the-courier-charge-is-noted-at-tiba-and-final-at-terima](#the-courier-charge-is-noted-at-tiba-and-final-at-terima). *Entered at accept* above is history; what the charge is stands.
+
 ## the-couriers-charge-stays-out-of-total
 
 > Owner, in chat *(2026-10-09)*: *"no, its outside total"* — to *is the courier's charge inside `total`?* It answers
@@ -1060,6 +1081,8 @@ flowchart LR
 | *for now* | one charge; a list of lines if several become common |
 
 ⚠ [restock.md](./restock.md)'s `restocks` has no column for the note yet.
+
+🔄 *(2026-11-27, owner)* The courier's charge note is optional now: [the-couriers-charge-note-is-optional](../balance/context_decision.md#the-couriers-charge-note-is-optional).
 
 ## lines-can-be-added-not-removed-while-arrived
 
@@ -1123,6 +1146,12 @@ flowchart LR
 | a status change | the old status | the new status | why, if given |
 | an edit | the current status | the same | what changed |
 
+✅ **Built 2026-11-16.** An edit's trail row keeps the status and now says what changed: every field the edit moved, before
+and after, as `restock_log_changes` rows (inventory `00049`) under it, written in the edit's transaction — *Kopi 10 → 12,
+“extra stock”* — and served as `RestockLog.changes` by `RestockRequestDetail`; both restock detail pages draw them under
+the edit's row (the warehouse's without the purchase's figures). The row's `description` stays the bare *edited*; an edit
+written before has no changes stored and reads as it did. Spec: [rpc.md](../../services/inventory_service/rpc.md#what-an-edit-changed--the-trail-rows-changes-built-2026-11-16).
+
 ## there-is-no-unplaced-pile
 
 > Owner, in chat *(2026-10-09)*: *"for a,b,d,e follow your recomendation"*. It answers
@@ -1167,6 +1196,15 @@ flowchart LR
 | `restocks.note` | 🆕 the selling team | the restock as a whole |
 | `restock_items.note` | the selling team | one line — e.g. *extra stock* |
 | `restock_problem_items.note` | 🆕 the warehouse, at accept | one broken or missing row — optional |
+
+✅ **Built 2026-11-16** — beside the three, the receiving warehouse's own note on the restock as a whole
+([the-warehouse-writes-its-own-note](../../technical/frontend/restock_decision.md#the-warehouse-writes-its-own-note)) keeps
+one writer too: `restocks.warehouse_note` (inventory `00053`) with its writer and time, written only through
+`RestockRequestWarehouseNoteSet` (scoped to the receiving warehouse) and read by both teams. Neither team's write reaches
+the other's note — the selling team's edit and note set leave it, and the warehouse's write leaves `restocks.note`.
+
+🔄 **2026-12-01** — the restock's own notes are no longer one per writer: a restock has many notes in `restock_notes`, each added once by its team and never edited, read as one timeline ([a-restocks-notes-are-a-timeline-added-to-never-edited](#a-restocks-notes-are-a-timeline-added-to-never-edited)). The line notes and the broken/missing notes are unchanged.
+
 ## the-restock-contract-changes-in-place
 
 > Owner, in chat *(2026-10-09)*: *"1. B"* — asked how the API contract should change for the prototype, between **A** a new
@@ -1229,6 +1267,10 @@ flowchart LR
 | how the server tells them apart | a line in the update with no stored `restock_items` row for its product is new; a stored line whose supplier or store differs from what is stored is refused while `arrived` |
 | the edit's trail row | names the added line and, if given, its supplier ([edits-are-in-the-same-trail](#edits-are-in-the-same-trail)) |
 | the event | *Restock Accepted* carries each line's supplier and store as usual, so the added line reaches the supplier report |
+
+✅ **Built 2026-11-16** — the edit's trail row: a line added says its name and count, its total, and — when given — its
+note, supplier and store ([edits-are-in-the-same-trail](#edits-are-in-the-same-trail)); the selling team's page names the
+supplier and store, the warehouse's leaves them out ([the-warehouse-reads-the-box-not-the-purchase](../../technical/frontend/restock_decision.md#the-warehouse-reads-the-box-not-the-purchase)).
 
 ## balance-posts-the-couriers-debt-from-the-event
 
@@ -1517,3 +1559,278 @@ flowchart LR
 
 ✅ **Built 2026-11-04.** `RestockRequestService.RestockReceiptPhoto` (`inventory_v1/restock_receipt_photo.go`) checks `warehouse_id = team_id`, then `NewRestockPhotoLinker` → `document_v1.LabelURL` signs the link (the photo is an `order_receipt` upload, owner = the restock's selling team). Tests `restock_receipt_photo_test.go`, `restock_photo_linker_test.go`; story `TheWarehouseOpensTheLabelPhoto`; e2e *Restock detail: the warehouse's staff opens the seller's label photo*.
 
+---
+
+## the-courier-charge-is-noted-at-tiba-and-final-at-terima
+
+> Owner (Heri), in chat (2026-11-18): *"arrived can set that, and can edited too in accept stock"* — option A, as recommended — to: should the courier's charge typed at Tandai Tiba be kept? A: kept — saved and shown on both restock pages, Terima opens with it filled in, Terima stays final (its figure replaces the Tiba one) and the money moves only at Terima; B: the charge at Terima only, the field removed from the Tiba dialog; C: as it is, typed at Tiba and thrown away. Asked as confirm-or-reverse of [the-warehouse-cost-is-the-couriers-charge-at-the-door](#the-warehouse-cost-is-the-couriers-charge-at-the-door) (*entered at accept*) against [the-cod-can-be-noted-when-the-box-arrives](../../technical/frontend/restock_decision.md#the-cod-can-be-noted-when-the-box-arrives) (*"ongkir cod bisa keduanya"*, 2026-11-04).
+
+**The verdict.** The courier's charge at the door — its amount and its note — can be **set when the box is signed for (Tiba)** and **edited at Terima**. What Tiba sets is kept on the restock and shown; Terima opens with it and its figure is final, replacing Tiba's, never adding to it ([the-courier-is-paid-once-per-restock](#the-courier-is-paid-once-per-restock)). The money — the selling team owing the warehouse — still moves only at Terima: a box signed for and then lost or cancelled moves none. [the-warehouse-cost-is-the-couriers-charge-at-the-door](#the-warehouse-cost-is-the-couriers-charge-at-the-door) is widened from *entered at accept* to *noted at Tiba or at Terima, final at Terima*; what the charge IS is unchanged. ⛔ Not built — backlog #76.
+
+✅ **Built 2026-11-18** (backlog #76). `RestockRequestArrive` takes the charge, its note and the photo of its slip — optional, under Terima's rules (a note once above 0, the slip only with a charge) — and keeps them on the restock in the columns Terima writes, under the sign's own lock. Both restock pages show a noted charge as they show Terima's, its line saying it is noted — final at Terima, owed from then *(Not asked — the build's default)*. Terima opens with the charge, its note and its slip, still open to change, and what it sends REPLACES Tiba's — untouched, changed or removed. No money at Tiba: the sign publishes nothing, the debt is posted only from *Restock Accepted* with Terima's figure, and a box signed for can no longer be lost or cancelled (both ongoing-only). Pinned by Go `restock_request_arrive_charge_test.go` (kept and read back by both sides, Terima's validation, no money, Terima's figure replaces Tiba's, posted once or dropped, a late lost box, refused on a counted box) and `TestRace_RestockArriveCharge_TerimasFigureWinsWhenItCommitsLast`; spec in [rpc.md](../../services/inventory_service/rpc.md#restockrequestarrive--the-couriers-charge-noted-at-tiba-built-2026-11-18).
+
+---
+
+## a-restock-tag-is-system-or-custom
+
+> Owner (Heri), in chat (2026-11-18): *"can we add that feature ? so restock have tag and can filter in list"*, then — asked whose tags they are and who sees them (A the selling team's own; B shared with the warehouse; C a set per side) — he answered with their kinds instead: *"tag have type, 1. `system` 2. `custom`, `system` is special tag that owned by system. and custom is freely created by user."*
+
+**The verdict.** A restock can carry **tags**, and the restock list **filters by tag**. A tag has a **type**:
+
+- **`system`** — a special tag **owned by the system**: the system defines it; users do not create or edit it.
+- **`custom`** — created **freely by a user**.
+
+*(Not decided yet: which system tags exist and when each is put on; whose custom tags they are and who sees them. Asked next.)* ⛔ Not built — backlog row *Restock tags*.
+
+🔄 *(2026-11-18, minutes later)* The open points are answered in [custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
+
+✅ Built 2026-11-18 — tables `tags` (type `system` / `custom`) and `restock_tags` (inventory migration 00055, database-schema.md); a restock's reads carry its `tags`, and the list's filter `tag_ids` (any of) sits in `restockListScope`, so the rows, the selling statistics and the export narrow alike (inventory rpc.md *Restock tags*; `restock_request_tag_filter_test.go`, the stat matrix test).
+
+---
+
+## custom-tags-are-shared-system-tags-are-the-admins-and-the-apps
+
+> Owner (Heri), in chat (2026-11-18): *"tag is globally unique and can use all accross team. except `system`, its only for admin related and app/scheduler/task in sytem"* — to: whose custom tags are they and who sees them? A (recommended) each team makes its own, each sees and filters only its own, as [three-notes-one-writer-each](#three-notes-one-writer-each); B only the selling team has custom tags; C shared — both sides see the same tags on a restock and both can add them. His answer is closest to C, against my recommendation.
+
+**The verdict.** Follows [a-restock-tag-is-system-or-custom](#a-restock-tag-is-system-or-custom).
+
+- A tag's name is **unique across the whole app** — one tag list, not one per team.
+- A **custom** tag, once made by any user, can be **used by every team**; a restock's tags are the restock's, seen and filtered on the seller's and the warehouse's lists alike.
+- A **system** tag is only for **admins** (the app's Root / Administrator) and the **app's own processes** — scheduler, tasks: only they make one or put it on or take it off; a team's user sees it, filters by it, and cannot change it.
+
+*(Not asked — the build's defaults, shown in the prototype for the accept: no system tag is made up front — an admin makes one, and each app task names its own when that task is built; a team's user who may edit the restock may tag it.)* ⛔ Not built — backlog #87.
+
+🔄 *(2026-11-18)* **Settled in chat — who renames or deletes a tag.** Owner: *"A"*, as recommended — to: who may rename or delete a custom tag, since one shared list means deleting it strips it from every team's restocks? A: any user who may edit a restock puts a tag on it or takes it off; only **admins** rename or delete a tag in the shared list — the same people who manage system tags; B: whoever made a custom tag may rename or delete it, for every team; C: never renamed or deleted, only taken off restocks. So a team's user **makes** a custom tag and **puts it on / takes it off** a restock it may edit; **renaming and deleting** a tag in the list is the admins' alone.
+
+🔄 *(2026-11-18)* The build's default *no system tag is made up front* no longer holds: the **problem tag** is a system tag the app makes and puts on at Terima — [a-restock-problem-is-a-system-tag](#a-restock-problem-is-a-system-tag).
+
+✅ Built 2026-11-18 — one app-wide `tags` table, the name unique on `lower(name)` after trim and space-fold: making a name that exists, in any case, answers that tag — never a twin (race-tested). `RestockTagCreate` (a custom tag) for every team role that may tag; `RestockTagSystemCreate`, `RestockRequestSystemTagAdd` / `Remove`, `RestockTagRename` and `RestockTagDelete` (it comes off every restock) for Root / the Administrator only; `RestockRequestTagAdd` / `Remove` from either side of the restock, every role but a monitor, in every status; another team's restock is NotFound. Tests `restock_tag_create_test.go`, `restock_tag_admin_test.go`, `restock_request_tag_add_test.go`, `restock_tags_race_test.go`.
+
+🔄 *(2026-11-20)* **Per domain.** Owner: *"no tag have specific domain, order have own, and restock have own"* — [orders-have-their-own-tag-list](../order/context_decision.md#orders-have-their-own-tag-list). *App-wide* above means **the restock domain's one list** for every team: unique within restock tags; orders keep a list of their own.
+
+---
+
+## a-restock-problem-is-a-system-tag
+
+> Owner (Heri), in chat (2026-11-18): *"tagging system is connected about problem on restock, problem is tag system, not a new status"* — after the agent showed a restock's five statuses (none for a problem; missing / broken units are problem items written at Terima, the restock still Diterima) and he parked the problem rows (*"problem in restock still lack of context, i will write in bussiness/custom_shipping"*), then asked for tags ([a-restock-tag-is-system-or-custom](#a-restock-tag-is-system-or-custom), [custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps)).
+
+**The verdict.** A restock's **problem is a `system` tag, not a new status**: when Terima records missing or broken units (the problem items), the **app** puts the problem tag on; the restock stays **Diterima**. A team's user sees it and filters by it, and cannot put it on or take it off. The restock list filtered by it is the problem list of his checklist (*list problem restock — restock listed with missing and broken count*, [inventory/restock.md](../../acceptances/inventory/restock.md)).
+
+*(Not decided yet: one tag per problem kind or one problem tag — asked next; when it comes off — with the problem's solution, whose context the owner is writing in `docs/business/custom_shipments`; whether a lost restock — already its own status, Hilang — carries a tag too.)* ⛔ Not built — backlog #87.
+
+🔄 *(2026-11-18)* **Settled in chat — one tag per kind.** Owner: *"A"*, as recommended — to: one problem tag, or one per kind? A: two system tags, **Barang kurang** (missing) and **Barang rusak** (broken), matching the two problem types Terima records — a restock with both kinds carries both; B: one system tag *Bermasalah* for any problem, the row showing the missing and broken counts. So Terima puts **Barang kurang** on when it records missing units and **Barang rusak** when it records broken ones.
+
+✅ Built 2026-11-18 — migration 00055 seeds *Barang kurang* (`app_task` `restock.problem.missing`) and *Barang rusak* (`restock.problem.broken`), locked for everyone, admins included (never put on, taken off, renamed or deleted by hand — FailedPrecondition); `RestockRequestAccept` puts them on in its own transaction when it records missing / broken units, and the migration's data step tags the restocks already accepted with problem rows the same way (0 rows on the test database). When they come off stays undecided. Test `restock_request_accept_tags_test.go`.
+
+✅ Built 2026-11-19 — the problem list's counts (backlog #89): every accepted row on both restock lists carries its missing and broken units (`RestockRequestList`, one grouped statement per page), so the list filtered by *Barang kurang* + *Barang rusak* reads *kurang N · rusak N* on each row. Test `restock_request_list_problems_test.go`.
+
+✅ Built (phase 1, backend) 2026-11-20 — the problem tags come off at *Tandai Selesai* (`RestockRequestSettle`, backlog #101) and go back on when an inbound reshipping's Terima finds short (*Barang kurang*) or broken (*Barang rusak*) units on a received restock ([a-restock-problem-is-settled-by-resolution-rows](#a-restock-problem-is-settled-by-resolution-rows)); still never by hand. Tests `restock_request_settle_test.go`, `custom_shipment_receive_test.go`.
+
+---
+
+## a-restock-problem-is-settled-by-resolution-rows
+
+> Owner (Heri), in his doc [restock.md](./restock.md) §*Table Should We Have In Restock* (2026-11-20, edited 12:57), item 4: *"Table `restock_resolutions` — Field that must have: `id` as primary key, `restock_id`, `resolution_type`, `note`, `created_at`. Field `resolution_type` is contain: `refund`, `return`, `reshipping`"* — written while the agent asked how a restock problem is settled (A a *Catat solusi* per unit: refund / sent again / written off; B one solution for the whole restock; C a note only). His edit answers it in his own words.
+
+**The verdict.** A problem restock is settled by **resolution rows** on the restock (`restock_resolutions`): each row has a **type** — `refund`, `return` or `reshipping` — a **note** and its time; a restock can have **several**, so one restock may be settled partly one way and partly another. It applies to the restocks with problems ([a-restock-problem-is-a-system-tag](#a-restock-problem-is-a-system-tag)).
+
+*(Not decided yet, asked one at a time: what `return` and `reshipping` each mean; whether a `refund` carries its amount and the account it goes into — the checklist has *operational account balance increases by refund*; whether a row names its units, so *2 missing left* can be known; when the problem tag comes off; whether a lost restock takes resolutions too.)* ⛔ Not built.
+
+🔄 *(2026-11-20)* **Settled in chat — what `return` and `reshipping` mean.** Owner: *"A"*, as recommended — A: **`return`** = the team sends the goods back to the supplier (the usual *retur*; the custom-shipment parcel already built — the custom-shipments draft's *"Reshipping Restock back to supplier"* is a `return`); **`reshipping`** = the supplier sends the goods again, arriving as a new restock linked to this one; B: the reverse, as the custom-shipments draft words it; C: his own words. So: `refund` — money comes back; `return` — goods go back to the supplier ([a-custom-shipment-is-a-parcel-that-is-not-an-order](../custom_shipments/context_decision.md#a-custom-shipment-is-a-parcel-that-is-not-an-order)'s reship parcel); `reshipping` — the supplier sends them again, as a new restock that names this one.
+
+🔄 *(2026-11-20)* **Settled in his doc — a refund carries its amount.** Owner, in chat: *"i added refund_amount in table `restock_resolutions`"* (restock.md, edited 13:01) — to: does a `refund` carry its amount and the account it goes into? (A yes, posted to the account the way a cancelled restock's money comes back; B a note only.) So a resolution row carries **`refund_amount`**, and the refund **raises the account's balance and shows in its history** (the checklist's rows), posted from inventory's event as every restock money row is ([restock-is-never-typed-by-hand](../financial_account/context_decision.md#restock-is-never-typed-by-hand)). ⚠ My reading — the table names no account: the refund goes back into **the restock's own paying account** ([a-restock-names-its-paying-account](#a-restock-names-its-paying-account)), as a cancel's money does; the owner may correct it.
+
+🔄 *(2026-11-20)* **Settled in chat — the refund names its account.** Owner: *"and "does a refund carry its amount and the account it goes into?" yes, A"* — so a `refund` row carries **its amount and the account it goes into** (the agent's ⚠ reading above — *always the restock's own paying account* — is corrected: the account is the row's own). *(Not asked — the build's default: the picker opens on the restock's paying account; any of the team's accounts may be chosen.)*
+
+🔄 *(2026-11-20)* **How a `return` and a `reshipping` travel.** Both ride a custom shipment — a `return` out to the supplier, a `reshipping` in from it (owner *"B"*, against my recommendation of a new linked restock) — joined to the restock and its resolution row by `restock_custom_shipments`: [a-suppliers-reshipping-comes-in-as-a-custom-shipment](../custom_shipments/context_decision.md#a-suppliers-reshipping-comes-in-as-a-custom-shipment).
+
+🔄 *(2026-11-20)* **Settled in chat — a resolution names no units.** Owner: *"B, and restock can create multiple resolution"* — **against my recommendation** (A: each row names the product and count it settles, so *"2 missing left"* is known and the tag comes off when nothing is left); B: no units — a resolution is for the whole restock, and **the seller marks the restock settled** when it is done. So a resolution row names **no product and no count**; a restock takes **as many resolution rows as it needs**; it stays a problem restock until the **selling team marks it settled**, and then its problem tags (*Barang kurang* / *Barang rusak*) come off. Who records them: the selling team's roles — the checklist's `selling:all` ([inventory/restock.md](../../acceptances/inventory/restock.md) §resolve). ⚠ The checklist's row 37 then *"restock stays listed with 2 missing left"* reads a count the app will not keep — the restock stays listed until it is marked settled; the row's wording is the owner's to change.
+
+🔄 *(2026-11-20)* **Settled in chat — a lost restock takes resolutions too.** Owner: *"A"*, as recommended — A: a **Hilang** restock takes the same resolution rows — `refund` (amount and account) and `reshipping` (an inbound parcel) — but no `return`, since nothing arrived to send back; it is listed under the Hilang tab until the seller marks it settled (the checklist's rows 35 and 38: the platform's refund, part refunded and the rest resent); B: no, a lost restock stays Hilang and its refund is handled outside the app. So **problem restocks (Diterima with problem tags) and lost restocks (Hilang) both take resolutions**, `return` only on a received one.
+
+🔄 *(2026-11-20)* **Settled in chat — a settled restock still takes resolutions.** Owner: *"A"*, as recommended — to: after *Tandai Selesai*, can a resolution still be recorded (e.g. the supplier's refund arrives a week later)? A: yes — *Catat Resolusi* stays open on a settled restock, so a late refund still reaches its account; the restock stays *Selesai* and its tags stay off; B: no, settling closes the section (the prototype's draw). So **a settled restock keeps taking resolution rows**; recording one leaves it settled.
+
+🔄 *(2026-11-20)* **Settled in chat — a late shortfall reopens a settled restock.** Owner: *"A"*, as recommended — to: a reshipping that arrives short or broken AFTER the restock was marked settled — does the restock become a problem again? A: yes — the matching tag goes back on (*Barang kurang* for short, *Barang rusak* for broken), the restock returns to the problem list until the seller marks it settled again; B: it stays settled, the parcel's row shows the count (the prototype's draw). So **an inbound parcel's Terima that writes short or broken units reopens its restock**: the tag of each kind found goes back on and *Selesai* is lifted until the seller settles it again.
+
+✅ Built (phase 1, backend) 2026-11-20 — backlog #101: migration `00060` (`restock_resolutions` with the owner's columns + `finance_account_id`, who and the form's key; the settled mark on `restocks`; `restock_custom_shipments`); `RestockResolutionCreate` (refund / return / reshipping, on a received restock carrying a problem tag, a lost one — no return — or a settled one, which stays settled) and `RestockRequestSettle` (the mark, the problem tags off), the selling team's (`selling:all`); a REFUND posts INTO its account through `RestockRefunded` (event 413) on the cancel's path; a short or broken inbound Terima reopens the restock (the mark lifted, the tags back on a received one). Detail carries the rows and the mark, the list the count, the mark and a `settled` filter (the Hilang tab = lost + unsettled). The screens are phase 2. Docs: [rpc.md](../../services/inventory_service/rpc.md#restock-resolutions-and-the-inbound-parcel-backlog-101-p1--backend-built-2026-11-20). Tests `restock_resolution_create_test.go`, `restock_request_settle_test.go`, `custom_shipment_receive_test.go`, race `restock_resolution_race_test.go`, end to end `backend/cmd/app_development/restock_resolutions_test.go`.
+
+🔄 *(2026-11-20)* **The restock's history keeps every settle and reopen** — owner *"A"* ([the-restock-resolutions-prototype-is-accepted](../../technical/frontend/restock_decision.md#the-restock-resolutions-prototype-is-accepted) 🔄): each resolution, each *Tandai Selesai* and each reopen by a short or broken reshipping is written into the restock's history as it happens, so a restock settled, reopened and settled again shows all three.
+
+---
+
+## the-supplier-popup-points-to-create-supplier-when-none-exists
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"B"*, **against my recommendation** — to: a supplier is optional on a restock and the popup lists every team's suppliers ([a-line-connects-to-any-teams-supplier-from-a-popup](#a-line-connects-to-any-teams-supplier-from-a-popup)), so when does the helper show? A (recommended): when the team has none of its own — a line in the supplier box, *Buat supplier* for the owner and admin, *ask your owner or admin* for CS; B: only when the popup is empty — no supplier anywhere; C: make a supplier required on every restock. Asked after his three new acceptance scenarios (`default` desktop chat): *"login in selling · dont have supplier · open restock create page → there helper to navigate to create supplier first"*; *"dont have finance account · open restock create page → there helper to navigate to finance account and mark to operational first"*; *"warehouse dont have any placement · staff accept restock and open accept page → there helper to navigate to create placement first"*. None exists today: the supplier popup says only *Belum ada supplier.*, the account box *Belum ada akun operasional — minta admin menandainya* with no link, the placement picker is just empty.
+
+**The verdict.** The restock form's supplier popup shows a **helper to Create Supplier only when it has nothing to list** — no supplier in any team. A team without a supplier of its own, while other teams' are there, sees no helper: it picks one of theirs or leaves the line without one. A supplier stays optional.
+
+*(Not asked — whether CS, who cannot create a supplier ([supplier manage](../../acceptances/supplier/manage.md)), gets the link too or a line naming who can. The acceptance row (restock.md given 15) is written for `selling:all`, the link for CS too, as he chose for the racks link ([the-accept-page-points-to-the-racks-page](#the-accept-page-points-to-the-racks-page)) — shown to him, not answered.)* ⛔ Not built — backlog #144.
+
+✅ Built 2026-11-27 (#144) — screens only: with NOTHING to list (no supplier in any team, no search typed) every supplier popup of the restock form — the card's *Pilih Supplier* and each product's — says *Belum ada supplier.* and links to the suppliers page (*Buat Supplier* ↗, a new tab) for every selling role, CS included; a team with only other teams' suppliers sees them listed and no helper. Back on the form the popup reads its list again ([a-helper-link-opens-a-new-tab](#a-helper-link-opens-a-new-tab)). `components/pickers/SupplierChannelPicker.tsx` (`createSupplierHref`), `pages/restock-form/components/SupplierBox.tsx`; stories `pages/restock-form/stories/Helpers.stories.tsx` (*Supplier · …*). ⚠ Not built: the acceptance then *restock created without a supplier* (given 15) — the form still requires a supplier on every product ([the-checks-run-products-warehouse-account-resi](../../technical/frontend/restock_decision.md#the-checks-run-products-warehouse-account-resi)); reported for the owner's word, not changed by this slice.
+
+✅ Built 2026-11-27 (#144, the rest) — *a supplier stays optional*: the restock form no longer requires a supplier on a product line (given 15's *restock created without a supplier*); the older form check is marked 🔄 at [the-checks-run-products-warehouse-account-resi](../../technical/frontend/restock_decision.md#the-checks-run-products-warehouse-account-resi).
+
+🔄 2026-12-01 — narrowed by the owner's later word [the-my-supplier-tab-links-to-create-supplier-when-empty](#the-my-supplier-tab-links-to-create-supplier-when-empty): in the tabbed popup the helper shows on *My Supplier* whenever the team keeps none (nothing typed), even while other teams keep suppliers — no longer only when no team has one.
+
+---
+
+## the-account-box-points-to-the-accounts-page
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"A"*, **as recommended** — to: the paying account is required ([a-restock-names-its-paying-account](#a-restock-names-its-paying-account)) and only the owner and admin create an account or mark one operational, so what does the helper do? A: the owner and admin get a link to Financial Accounts — with no account it says *create one and mark it operational*, with accounts but none operational *mark one operational*; CS keeps the text, reworded *ask your owner or admin*; each case its own given; B: a link for every role. Asked after his three new acceptance scenarios (`default` desktop chat): *"login in selling · dont have supplier · open restock create page → there helper to navigate to create supplier first"*; *"dont have finance account · open restock create page → there helper to navigate to finance account and mark to operational first"*; *"warehouse dont have any placement · staff accept restock and open accept page → there helper to navigate to create placement first"*. None exists today: the supplier popup says only *Belum ada supplier.*, the account box *Belum ada akun operasional — minta admin menandainya* with no link, the placement picker is just empty.
+
+**The verdict.** With no operational account the restock form's account box **helps the owner and admin to Financial Accounts**, and says which of the two is missing: *no account yet — create one and mark it operational*, or *no account marked operational — mark one*. **CS gets no link**: the box says to ask the owner or admin. ⛔ Not built — backlog #144.
+
+✅ Built 2026-11-27 (#144) — with nothing for *Dibayar dari* to pick, the box says *Belum ada akun operasional* and under it: the owner and admin (`canMoveAccountMoney`) *Belum ada akun — buat satu dan tandai sebagai operasional.* or *Belum ada akun yang ditandai operasional — tandai satu.* with *Buka Akun Keuangan* ↗ (a new tab); CS *Minta owner atau admin Anda menyiapkan akun operasional.*, no link. Which of the two is missing is a second read of every account, asked only for the owner and admin and only while nothing can be picked; back on the form both read again. `pages/restock-form/components/AccountHelp.tsx`, `components/pickers/FinancialAccountSelect.tsx` (`emptyText`, `rereadOnReturn`); stories *Account · …* in `pages/restock-form/stories/Helpers.stories.tsx`.
+
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays)**: with the mark dropped only one case is left — *no account yet, create one* (owner and admin), CS told to ask them; the *no account marked operational — mark one* case goes.
+
+✅ **Built 2026-12-04 (#247)** — the 🔄 above: one case left. With nothing for *Dibayar dari* to pick, the box says *Belum ada akun* and under it the owner and admin *Belum ada akun — buat satu.* with *Buka Akun Keuangan* ↗, CS *Minta owner atau admin Anda menyiapkan akun.*, no link; *Belum ada akun yang ditandai operasional — tandai satu.* and its second read are gone — the picker's own read of every active account is the whole answer (`data-case="unmarked"` removed). `pages/restock-form/components/AccountHelp.tsx`; stories *Account · …* in `pages/restock-form/stories/Helpers.stories.tsx` (*none marked → every account offered* replaces the two *mark one*).
+
+---
+
+## the-accept-page-points-to-the-racks-page
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"C"*, **against my recommendation** — to: good units must go on a placement (there-is-no-unplaced-pile), and staff cannot create a rack ([placement](../../acceptances/inventory/placement.md) given 7, *cannot create rack*, ✅), so what does staff see on an accept with no rack in the warehouse? A (recommended): staff sees *No rack yet — ask your owner or admin to create one*, the owner and admin a link to Racks; B: staff may create racks too; C: a link for everyone — staff is refused on the Racks page. Asked after his three new acceptance scenarios (`default` desktop chat): *"login in selling · dont have supplier · open restock create page → there helper to navigate to create supplier first"*; *"dont have finance account · open restock create page → there helper to navigate to finance account and mark to operational first"*; *"warehouse dont have any placement · staff accept restock and open accept page → there helper to navigate to create placement first"*. None exists today: the supplier popup says only *Belum ada supplier.*, the account box *Belum ada akun operasional — minta admin menandainya* with no link, the placement picker is just empty.
+
+**The verdict.** On the accept page, a warehouse with **no rack** shows a **helper link to the Racks page for every warehouse role** — owner, admin and staff alike. Staff who follow it reach Racks and are refused the create there, as today; who may create a rack does not change. The accept cannot finish until a rack exists. ⛔ Not built — backlog #144.
+
+✅ Built 2026-11-27 (#144) — in a warehouse with no rack, every placement picker of the accept page says *Gudang ini belum punya rak.* and links to Racks (*Buka Rak* ↗, a new tab) for owner, admin and staff alike; Terima stays off, its ready line naming the placement. Back on the page the racks are read again, the counts kept. `pages/restock-accept/components/PlacementSelect.tsx`, `features/racks/queries.ts` (`useRacks` `rereadOnReturn`); stories `pages/restock-accept/stories/NoRack.stories.tsx`.
+
+✅ Built 2026-12-01 (#195) — staff's refusal on Racks is now the screen's too: staff are offered no New Rack, no Edit and no Delete (`canSetUpRacks`, `lib/roles.ts`), and a warehouse with no rack tells them only that there is none; the owner and admin keep all three. RackCreate, RackUpdate and RackDelete already refused staff (`inventory_v1/placement_acceptance_test.go`). Stories `pages/racks/stories/Roles.stories.tsx` (acceptance placement 9, 10).
+
+---
+
+## a-helper-link-opens-a-new-tab
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-27): *"A"*, **as recommended** — to: following a helper takes the person off the page; do they lose what they typed (the restock lines, the counts on the accept)? A: the link opens a new tab, and on return the picker reads again, so the new supplier, account or rack can be picked with everything typed still there — each given gets a then for that; B: the same tab, and the page keeps a draft it restores on return; C: the same tab, and what was typed is lost.
+
+**The verdict.** The three helpers — [the-supplier-popup-points-to-create-supplier-when-none-exists](#the-supplier-popup-points-to-create-supplier-when-none-exists), [the-account-box-points-to-the-accounts-page](#the-account-box-points-to-the-accounts-page), [the-accept-page-points-to-the-racks-page](#the-accept-page-points-to-the-racks-page) — **open their page in a new tab**. The restock form and the accept page stay as they were, and when the person comes back the picker **reads its list again**, so what was just created can be picked, with the lines and counts typed so far untouched. ⛔ Not built — backlog #144.
+
+✅ Built 2026-11-27 (#144) — the three helpers are one `components/feedback/HelperLink.tsx` (`target="_blank" rel="noopener noreferrer"`, *opens in a new tab* in its name); back on the tab the picker's own query reads again — only while its list is still empty (`api/rereadOnReturn.ts`, TanStack's `visibilitychange`; the app's `refetchOnWindowFocus: false` stands everywhere else): the supplier list, the operational accounts (and every account, for the owner and admin's line), the racks. The typed lines and the counts are untouched (stories *… back from the new tab …*).
+
+---
+
+## the-supplier-popup-has-my-supplier-and-other-supplier-tabs
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-01), right after asking whether the restock form has a
+> *Connect Supplier Channel* popup: *"can we add tab my supplier and other supplier"* — his own instruction, no options
+> offered. The details below are ⚠ *my spec* (no decision covered them); he may correct any of them.
+
+**The verdict.** The restock form's supplier popup ([a-line-connects-to-any-teams-supplier-from-a-popup](#a-line-connects-to-any-teams-supplier-from-a-popup))
+splits its supplier list into two tabs: **My Supplier** — the restocking team's own suppliers — and **Other Supplier**
+— every other team's. Together they still reach every team; the store column, the *no store* choice and Connect do not
+change.
+
+| | |
+| --- | --- |
+| the tabs | ⚠ my spec: *My Supplier* · *Other Supplier* (id: *Supplier Saya* · *Supplier Lain* — the popup's own word *Supplier*), above the search, each with the number of suppliers the current search finds in it |
+| My Supplier | the team's own live suppliers — `SupplierList` scope `OWN`, as the My Supplier page reads |
+| Other Supplier | every OTHER team's live suppliers — a new `SupplierList` scope `OTHER_TEAMS` (every team minus the caller's); Discover keeps `EVERY_TEAM` |
+| opens on | ⚠ my spec: the tab holding the line's current supplier; with none picked, *My Supplier* — unless the team has no supplier of its own, then *Other Supplier* (so [restock acceptance](../../acceptances/inventory/restock.md) given 30 still holds: other teams' suppliers listed, no helper) |
+| the search | ⚠ my spec: one box above the tabs; the typed term stays when the tab changes; a tab change starts that tab at page 1; the placeholder names the tab (*your team's* / *other teams'* suppliers) |
+| the pick | ⚠ my spec: a supplier picked in one tab stays picked when the tab changes — the store column keeps showing it |
+| a row | unchanged — name, the team that keeps it, its store count — except the *Your team* badge goes: the tab says it |
+| nothing to list | ⚠ my spec: *My Supplier* empty, no search: *Your team has no supplier yet.*; the Create Supplier helper shows only when NO team has one ([the-supplier-popup-points-to-create-supplier-when-none-exists](#the-supplier-popup-points-to-create-supplier-when-none-exists) unchanged); *Other Supplier* empty: *No other team has a supplier yet.*; a search with no match keeps *No supplier matches this search.* |
+
+⛔ Not built — backlog #191.
+
+✅ Built 2026-12-01 (#191) — every supplier popup of the restock form (the card's *Pilih Supplier* / *Ganti* and each product's) has **My Supplier** · **Other Supplier** tabs above its one search (id *Supplier Saya* · *Supplier Lain*), each with the number the current search finds in it — both tabs' first page is read while the popup is open. Other Supplier reads the new `SupplierList` scope `OTHER_TEAMS` (every team's live suppliers but the caller's; `owner_team_id` still narrows), My Supplier reads `OWN`. It opens on the tab holding the line's supplier, else My Supplier, else — the team keeping none — Other Supplier (a spinner while My Supplier's count is read), and keeps working that out from each read until the person acts (a tab, a search, a page, a pick), so a supplier made through the helper's new tab moves it onto My Supplier. The term stays across tabs, a tab change starts at page 1, the placeholder names the tab (*your team's* / *other teams'*), a pick stays picked across tabs; the *Your team* badge is gone. Empty: *Your team has no supplier yet.* / *No other team has a supplier yet.*; the Create Supplier helper only with both tabs empty and no search — and only then do the lists read again on return. `proto/warehouse/supplier/v1/supplier.proto`, `supplier_service/supplier_v1/supplier_list.go` (`TestSupplierList_OtherTeams*`), `features/suppliers/discover.ts` (`scope`), `components/pickers/SupplierChannelPicker.tsx`; stories `components/pickers/SupplierChannelPickerTabs.stories.tsx`, `pages/restock-form/stories/Supplier.stories.tsx` (*Popup · opens on My Supplier*, *Edit · another team's supplier → Other Supplier*) and `Helpers.stories.tsx` (*Supplier · …*). ⚠ The table's *the tabs* row puts the tabs above the search and its *the search* row one box above the tabs — built as tabs above the search (the phone layout: tabs full width, the search under them).
+
+🔄 2026-12-01 (my spec, corrected the same day — the owner may still change it): **the tabs sit above the search** — the *the search* row's *one box above the tabs* was my slip. And with **no supplier in any team** the popup opens on **My Supplier**, not Other Supplier: the Create Supplier helper makes one of the team's own, so it belongs on that tab (*Your team has no supplier yet.* + *Create Supplier*); Other Supplier still opens first when the team has none of its own while other teams do (given 30). Pinned by *Nothing anywhere · the Create Supplier link*, *Nothing anywhere · no place given, no link* (`SupplierChannelPicker.stories.tsx`) and *Supplier · none anywhere → Create Supplier* (`Helpers.stories.tsx`).
+
+🔄 2026-12-01 — *nothing to list*: the Create Supplier helper now shows on an empty *My Supplier* tab whether or not other teams keep suppliers ([the-my-supplier-tab-links-to-create-supplier-when-empty](#the-my-supplier-tab-links-to-create-supplier-when-empty)).
+
+---
+
+## a-root-restock-picks-the-selling-team
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-01): *"A"*, **as recommended** — asked, after backlog #179 put the root team's *Produk* live, what *Restok* on a picked team's product page should do (today it opens the restock form under the root team, which has no team picker): A the restock form gets a *Tim penjual* picker like the root team's *Pesanan Baru*, already set to the picked team; B hide *Restok* in the root team's scope (it changes the accepted picture 07 of [the-root-team-products-prototype-is-accepted](../product/context_decision.md#the-root-team-products-prototype-is-accepted)); C leave it as built.
+
+**The verdict.** From the **root team**, the restock form picks the selling team it restocks for, as the root team's order form does ([the-root-team-order-pickers-are-accepted](../order/context_decision.md#the-root-team-order-pickers-are-accepted)):
+
+| | |
+| --- | --- |
+| the form | `/inventories/restock/new` on the root team: a *Tim penjual* picker (selling teams only, searched like *All teams*); until a team is picked, a prompt and no form; once picked, that team's own restock form — its warehouses, suppliers, products — the pick in the address (`?team=<id>`) |
+| from a product page | *Restok* on a product page in the root team's *Produk* scope ([the-root-team-picks-a-selling-team-to-manage-its-products](../product/context_decision.md#the-root-team-picks-a-selling-team-to-manage-its-products)) opens the form already set to the picked team, the product on its first line, as inside that team |
+| what Root records | the restock is the picked team's; Root's create is an override, stamped and badged *by Root team* ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)) |
+| who | Root and the System Administrator on the root team, as #179; the admin team unchanged |
+| not changed | inside a selling team the form is as today; the root team gets no restock menu item or list — the form is reached from *Produk* (⚠ my reading) |
+
+⛔ Not built — backlog #199.
+
+✅ **Built 2026-12-01** (backlog #199) — from the root team, Root and the System Administrator get the *Tim penjual* picker on `/inventories/restock/new` (`TeamSelect`, selling teams only): until a team is picked, a prompt and no form; once picked, that team's own restock form — its products, suppliers, accounts, the warehouses — every request sent under the picked team's id, the pick in the address (`?team=12`, #179's key, read and written through `features/team/rootTeamReach.ts`). The form takes the pick as a `teamId` prop, as the root team's order form does — not a second team context: every part of the form already takes its team as a prop. *Restok* on a product page in the root team's *Produk* scope carries the pick through `useScopedPath` (`/inventories/restock/new?product=74&warehouse=11&qty=3&team=12`), so the form opens on that team with the product on its first line, and Back and Buat Restok return to that page (`pages/restock-form/index.tsx`, `pages/product-detail/index.tsx`). ⚠ my build details: reached with nothing to return to, Back and Buat Restok land on the picked team's *Produk* (`/products?team=12`) — the root team has no restock list; another team picked on a form opened from a product page starts it again with the pick alone in the address (the last team's product is not this one's — [a-restock-carries-only-the-teams-own-products](#a-restock-carries-only-the-teams-own-products)); the account box's *Buka Akun Keuangan* link opens the picked team's accounts (`/financial-accounts?team=12`, the root team's money scope); the supplier popup's *Create Supplier* helper (shown only when no team keeps a supplier) still opens the root team's own supplier page — no root-team supplier scope exists; the edit route and every other team are unchanged. No server change: a Go test through the real access interceptor lets every RPC the form and its pickers call in for Root and the Administrator with the picked team as scope and the override mark, refuses another selling team's Owner, and the real inventory service stamps Root's create — the trail's first row and the note — as the override, the team's own Owner's as none (`backend/cmd/app_development/root_team_restock_test.go`). Stories: `Pages/Inventory/Restock/RestockForm/RootTeam`, `Pages/Products/Products/RootTeam` (*Restock form keeps the pick*).
+
+---
+
+## the-my-supplier-tab-links-to-create-supplier-when-empty
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-01), after seeing the #191 screenshots (an empty *My Supplier*
+> tab saying *Your team has no supplier yet.* with no link while other teams keep suppliers): *"when my supplier is
+> empty, add help navigate to create supplier"* — his own instruction. It narrows [the-supplier-popup-points-to-create-supplier-when-none-exists](#the-supplier-popup-points-to-create-supplier-when-none-exists) for the tabbed popup.
+
+**The verdict.** When **My Supplier** has nothing — the team keeps no supplier, nothing typed — that tab shows the
+**Create Supplier** helper (the suppliers page, a new tab — [a-helper-link-opens-a-new-tab](#a-helper-link-opens-a-new-tab)),
+**whether or not other teams keep suppliers**. *Other Supplier* never shows it.
+
+| | |
+| --- | --- |
+| where | the *My Supplier* tab only, under *Your team has no supplier yet.* |
+| when | ⚠ my spec: the team keeps no live supplier and no search is typed — a search with no match is not "empty" ([the-supplier-popup-points-to-create-supplier-when-none-exists](#the-supplier-popup-points-to-create-supplier-when-none-exists)'s rule kept) |
+| who | every role that opens the popup, CS included — as before |
+| on return | ⚠ my spec: *My Supplier* reads again while it is empty, so the new supplier is listed there; *Other Supplier* does not re-read |
+| which tab opens | unchanged ([the-supplier-popup-has-my-supplier-and-other-supplier-tabs](#the-supplier-popup-has-my-supplier-and-other-supplier-tabs)): none of its own while other teams keep some → *Other Supplier* (given 30: other teams' listed, no helper there) — the helper waits one click away |
+
+---
+
+## a-restocks-notes-are-a-timeline-added-to-never-edited
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-01) — shown the notes' DB shape (`restocks.note` and `restocks.warehouse_note`, each with its writer and time, overwritten by *Ubah*) and the list's *Catatan* popup, and asked where to take the note feature (A the same popup on the warehouse list, B the note's earlier versions in the popup, C leave it): *"first we must have note outside restock table, we have restock_notes table, note can be multiple, like history, the popup show like timeline, and no edit, just append note and sorted by last inserted"* — his own instruction. It refines [three-notes-one-writer-each](#three-notes-one-writer-each) and, in the screens' record, [the-notes-are-one-per-writer](../../technical/frontend/restock_decision.md#the-notes-are-one-per-writer), [the-list-opens-the-notes-in-a-dialog](../../technical/frontend/restock_decision.md#the-list-opens-the-notes-in-a-dialog), [the-note-is-edited-from-a-button](../../technical/frontend/restock_decision.md#the-note-is-edited-from-a-button), [the-note-is-edited-in-any-status](../../technical/frontend/restock_decision.md#the-note-is-edited-in-any-status), [a-phone-edits-the-note-in-a-sheet](../../technical/frontend/restock_decision.md#a-phone-edits-the-note-in-a-sheet), [the-warehouse-writes-its-own-note](../../technical/frontend/restock_decision.md#the-warehouse-writes-its-own-note).
+
+**The verdict.** A restock's notes leave the `restocks` row for a table of their own, **`restock_notes`**: a restock has
+any number of notes, each **added once and never edited or removed**. The *Catatan* popup — and the restock page's
+*Catatan* section — reads them as a **timeline, the last added on top**, with one box to **add** a note. No *Ubah*.
+
+```
+restock_notes                                  (inventory_service, a new migration)
+  id                 BIGSERIAL   PK              -- the order the notes were added in; the timeline reads id DESC
+  restock_id         BIGINT      NOT NULL  FK -> restocks(id) ON DELETE CASCADE
+  side               TEXT        NOT NULL  CHECK (side IN ('selling', 'warehouse'))  -- the raising selling team, or the receiving warehouse
+  note               TEXT        NOT NULL  CHECK (note <> '' AND char_length(note) <= 1000)
+  created_by_user_id BIGINT      NOT NULL  DEFAULT 0 CHECK (created_by_user_id >= 0)  -- opaque user_service id, no FK; 0 = not recorded
+  is_override        BOOLEAN     NOT NULL  DEFAULT false                               -- Root / the Administrator from outside the team
+  created_at         TIMESTAMPTZ NOT NULL  DEFAULT now()
+  INDEX (restock_id, id DESC)
+
+restocks  DROP  note, note_by_user_id, note_by_is_override, note_at,
+                warehouse_note, warehouse_note_by_user_id, warehouse_note_by_is_override, warehouse_note_at
+```
+
+| point | the rule |
+| --- | --- |
+| one timeline | ⚠ my spec: ONE timeline per restock holding both teams' notes, each under its team's badge (*Penjual* / *Gudang*) with its writer and time. Nothing is overwritten any more, so what one-writer-each protected — neither team's words replacing the other's — holds by itself |
+| order | the last added on top (`id DESC`) — the owner's words |
+| adding | ⚠ my spec: the box sits ABOVE the timeline — a textarea with an example ([every-form-field-shows-an-example](../../technical/frontend/context_decision.md#every-form-field-shows-an-example)) and *n/1000* ([a-limited-field-shows-its-count](../../technical/frontend/context_decision.md#a-limited-field-shows-its-count)), **Tambah Catatan** off while empty; the saved note appears on top and the box empties. Empty timeline: *Belum ada catatan.* |
+| no edit, no delete | a note is never changed or removed, by anyone — Root included |
+| who adds | the raising selling team's writers (Owner, Admin, CS) as *Penjual*; the receiving warehouse's members (Owner, Admin, Staff) as *Gudang* — the roles of today's two note writes; Root and the System Administrator as an override, badged *by Root team*, on the side of the team they act in; a monitoring role reads, with no add box |
+| when | every status, cancelled and lost included — as the notes today ([the-note-is-edited-in-any-status](../../technical/frontend/restock_decision.md#the-note-is-edited-in-any-status)). From which status the warehouse may write stays parked (not the owner's call) — nothing refuses one |
+| the raise | the form's *Catatan* at *Buat Restok* stays: a non-empty one becomes the first note (*Penjual*, the raiser, the raise's time), in the raise's transaction |
+| the edit form | ⚠ my spec: the restock's note leaves the edit form — a note is added, never rewritten. The line notes stay in it |
+| not part of it | the line notes (`restock_items.note`), the broken/missing notes (`restock_problem_items.note`), the courier's charge note — each stays on its own row |
+| the Riwayat | ⚠ my spec: adding a note writes no trail row — the timeline is its own history, writer and time included. The old *Catatan* / *Catatan gudang* trail rows stay readable |
+| notes already written | moved, not lost (the app is not in production): each non-empty `note` / `warehouse_note` becomes a row with its stored writer and time; a note from before `00050` keeps writer 0 (*penulis tidak tercatat*) and the restock's raise time — no writer is invented |
+| RPCs | ⚠ my spec: `RestockRequestNoteAdd` (one note, its side from the caller's team) and `RestockRequestNoteList` (the restock's notes, newest first); `RestockRequestNoteSet`, `RestockRequestWarehouseNoteSet` and `RestockRequest`'s `note*` / `warehouse_note*` fields go. Acceptance given 22 (`docs/acceptances/inventory/restock.md`) calls `RestockRequestNoteSet`: its thens hold under the add (the restock shows the new note, the target warehouse sees it); the row's *when* is the owner's to change — raised to him with #210, not edited by a build |
+| screens | ⚠ my spec: one component for the list's ⋯ *Catatan* popup and both restock pages' *Catatan* section; Terima's summary reads the timeline with no add box. On a phone, as today: the popup adds in place; the page's add opens the bottom sheet ([a-phone-edits-the-note-in-a-sheet](../../technical/frontend/restock_decision.md#a-phone-edits-the-note-in-a-sheet)) |
+
+⛔ Not built — backlog #209 (ADDITIVE: the table, the existing notes copied in, `RestockRequestNoteAdd` / `RestockRequestNoteList`, and every write of today's notes also adding a row — so each snapshot stays green while the screens still read the old fields) and #210 (the screens switch to the timeline; then the old RPCs, the `note*` / `warehouse_note*` fields and the 8 columns go).
+
+✅ **Built 2026-12-01 — P1, ADDITIVE (backlog #209).** The table `restock_notes` (inventory `00068`, the SQL block above, `restock_notes_restock_idx (restock_id, id DESC)`), with the notes already written copied in by the same migration — each non-empty `note` / `warehouse_note` a row with its stored writer, override mark and time, a note from before `00050` writer 0 at the restock's raise time. `RestockRequestNoteAdd` (the side from which of the restock's two teams the call is scoped to, every status, trimmed — an empty or blank note refused — no trail row) and `RestockRequestNoteList` (`RestockRequestDetail`'s policy, a marked read, newest first, paged). Every write of today's notes ALSO adds a row — the raise with a note, `RestockRequestNoteSet` and an ongoing edit that change the note, `RestockRequestWarehouseNoteSet` (a clear adds nothing) — so the timeline is complete while the screens still read the old fields: nothing was removed, every existing RPC, field, column, stamp and trail row stays. Backlog #210 switches the screens to the timeline, then removes `RestockRequestNoteSet`, `RestockRequestWarehouseNoteSet`, the `note*` / `warehouse_note*` fields and the 8 columns. Spec: [rpc.md](../../services/inventory_service/rpc.md#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive).
+
+🔄 **2026-12-01** — the build's split, not a rule change: #210 switches the screens to the timeline (frontend only — the edit form keeps sending the stored note so nothing is cleared meanwhile); #218 then removes the old RPCs, fields, the dual write and the 8 columns.
+
+✅ **Built 2026-12-01 — P2, the screens (backlog #210).** The restock's notes read as ONE timeline wherever a note is shown — the list's ⋯ *Catatan* popup, both restock pages' *Catatan* section and Terima's summary — one component, `RestockNoteTimeline` (`features/restock`): the last added on top (`RestockRequestNoteList`, ten a page, the growing pager past ten), each note under its team's badge (*Penjual* / *Gudang*) with its writer (the *by Root team* badge on an override; writer 0 reads *penulis tidak tercatat*) and its time in WIB, the words as typed. Over it the box that ADDS a note (`RestockRequestNoteAdd`): an example in it, *n/1000* under it, **Tambah Catatan** off while blank or saving; saved → a toast, the box empties, the notes are read again and the new one is on top; refused → the server's words, the typed text kept. Who sees the box is today's *Ubah* gate, moved — every reader of the restock but a monitoring team; Terima reads with no box. On a phone the popup adds in place and a restock page's **Tambah Catatan** opens the bottom sheet. *Ubah* is gone from both notes, with the two one-note blocks, their by-lines and the stand-in line; Terima's single-note line is gone; the edit form no longer shows the restock's *Catatan* (the line notes and *Buat Restok*'s note stay) and sends the stored note back unchanged, since the server still reads a changed note as an edit until #218. No screen calls `RestockRequestNoteSet` / `RestockRequestWarehouseNoteSet` any more; those RPCs, the `note*` / `warehouse_note*` fields, the 8 columns and the dual write stay until backlog #218. The removed test ids break the e2e specs that read the old blocks — on purpose. Acceptance given 22 (`RestockRequestNoteSet`) is not edited: its *when* is the owner's to change.
+
+🔄 **2026-12-02 (owner, "A")** — acceptance given 22 now adds a note: `selling:all` wants to add a restock note (1 earlier note) · `RestockRequestNoteAdd` → *new note shows on top with writer and time* · *target warehouse sees new note*. Its old *edit recorded in restock timeline* then is dropped — adding a note writes no Riwayat row; the notes timeline is its own history ([restock.md given 22](../../acceptances/inventory/restock.md#create)). #218 removes `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet`.
+
+✅ **Built 2026-12-02 — P3, the old notes removed (backlog #218).** A restock's notes are now ONLY its timeline: `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet` are deleted (their four messages stay as empty `reserved` tombstones, so the names cannot come back); `RestockRequest`'s `note`, `note_by_user_id`, `note_at_unix`, `note_by_is_override` and its four `warehouse_note*` fields, and `RestockRequestUpdateRequest.note`, are reserved (numbers and names). An edit carries no note: it writes no *note* change on the Riwayat and adds no note; the edit form sends none. The raise's note (`RestockRequestCreateRequest.note`, kept) goes straight onto the timeline as its first — trimmed, a blank one adds none, Root's raise from outside stamped *by Root team*. The dual write is gone with the columns: inventory `00069_restocks_drop_old_notes` drops the 8 `restocks` note columns, copying nothing (`00068` and the dual write had already put every note on the timeline); its Down re-adds them and fills each side from its latest timeline note. The trail's old *Catatan* / *Catatan gudang* rows stay readable. Acceptance given 22 is pinned by `TestRestockAcceptance_22_AddARestockNote` (`selling:all` through the real interceptor: the new note on top with its writer and time, and Warehouse 1's `RestockRequestNoteList` reads it). Spec: [rpc.md](../../services/inventory_service/rpc.md#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive), [database-schema.md](../../database-schema.md#a-restocks-old-notes-dropped-00069).
+
+🔄 **2026-12-02 (owner: *"make note limit 5"*)** — the timeline shows **5 notes a page** (was 10, #210's ⚠ my spec); past 5 the pager shows — `‹ [1] [2] ›` on the restock pages and Terima, one number `‹ [2] ›` in the list's popup (a-dialog-pager-is-one-number); 5 or fewer, no pager (a-short-section-hides-its-pager). Backlog #236.

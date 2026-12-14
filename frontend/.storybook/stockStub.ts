@@ -18,6 +18,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
+import { FinancialAccountStatus } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { RackRowSort, type Rack, type RackService } from "../src/gen/warehouse/stock/v1/rack_pb";
 import {
   PlacedKind,
@@ -211,10 +212,10 @@ export const stockRestockService: Partial<ServiceImpl<typeof RestockService>> = 
     const foreign = req.items.find((i) => products.find((p) => p.id === i.skuId)?.teamId !== req.teamId);
     if (foreign) throw fail(Code.InvalidArgument, `product ${foreign.skuId} is not this team's`);
 
-    // dibayar-dari-rekening-operasional-tim: one of the team's active operational accounts, as the server asks.
+    // semua-rekening-aktif-tim-boleh-membayar: any of the team's active accounts, as the server asks.
     const paying = financialAccounts.find((a) => a.id === req.paymentId && a.teamId === req.teamId);
-    if (!paying || !paying.operational) {
-      throw fail(Code.FailedPrecondition, `${paying?.name ?? `account ${req.paymentId}`} is not one of the team's active operational accounts`);
+    if (!paying || paying.status !== FinancialAccountStatus.ACTIVE) {
+      throw fail(Code.FailedPrecondition, `${paying?.name ?? `account ${req.paymentId}`} is not one of the team's active accounts`);
     }
 
     // A line's store must be a live store of the line's own supplier (restock_flow.md, Periksa item terlampir).

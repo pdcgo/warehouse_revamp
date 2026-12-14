@@ -8,7 +8,7 @@ import { At, PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Header",
+  title: "Pages/Selling/Products/My Product/Detail/Header",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 
@@ -87,6 +87,6 @@ export const AnotherTeamsProductIsNotFound: Story = {
   render: () => <AtOtherTeams />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId("product-detail-error", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("product-detail-error")).toBeVisible(), { timeout: 5000 });
   },
 };

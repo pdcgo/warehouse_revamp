@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	models "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
@@ -69,8 +70,8 @@ func (s *Service) WarehouseTransferCreate(
 		account = 0
 	}
 
-	// The account that pays the shipping must be one of the paying team's ACTIVE accounts — any of them, operational or
-	// not (a-transfers-shipping-is-paid-from-any-active-account) — asked of financial_account_service before anything is
+	// The account that pays the shipping must be one of the paying team's ACTIVE accounts — any of them, never an
+	// `unknown` one (a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays) — asked of financial_account_service before anything is
 	// written, and before the transaction, so no lock waits on the round-trip. An account archived between this answer
 	// and the commit is the same state as "transfer first, then archive", which is kept.
 	err = s.askPayingAccount(ctx, teamID, account).checkActive()
@@ -79,8 +80,9 @@ func (s *Service) WarehouseTransferCreate(
 	}
 
 	// B's crew can find what is coming. Not critical: an upsert BEFORE the transaction that never fails the create — a
-	// link says B handles the product, not that it holds any (a-transfer-links-its-products-to-the-receiver).
-	linkErr := linkWarehouseProductIDs(s.db.WithContext(ctx), msg.GetToWarehouseId(), ids)
+	// link says B handles the product, not that it holds any (a-transfer-links-its-products-to-the-receiver). Under the
+	// transfer's team: its products are that team's own, checked above (the-warehouse-link-names-its-owner-team).
+	linkErr := linkWarehouseProductIDs(s.db.WithContext(ctx), msg.GetToWarehouseId(), teamID, ids)
 	if linkErr != nil {
 		slog.WarnContext(ctx, "warehouse transfer: products not linked to the receiving warehouse",
 			"warehouse_id", msg.GetToWarehouseId(),
@@ -99,7 +101,7 @@ func (s *Service) WarehouseTransferCreate(
 		CreatedByUserID:  actor,
 	}
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = inventory_ledgers.StockTransaction(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		// The row first, so the out-leg can name it; a refused take rolls it back with everything else.
 		createErr := tx.Create(&t).Error
 		if createErr != nil {

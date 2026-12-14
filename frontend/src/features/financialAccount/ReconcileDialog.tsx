@@ -7,7 +7,7 @@ import { toaster } from "../../components/feedback/Toaster";
 import { DatePicker } from "../../components/datetime/DatePicker";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { type FinancialAccount, FinancialAccountType } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
-import { toDateInputValue } from "../../lib/datetime";
+import { todayWibDateInput } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { FormDialog } from "./FormDialog";
 import { useReconcile } from "./queries";
@@ -34,7 +34,10 @@ export function ReconcileDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const today = toDateInputValue(new Date());
+  // JAKARTA'S DAY, not the viewer's (a-table-date-is-short-and-every-time-is-wib) — the pre-fill and the ceiling are the
+  // day the server files it under. A laptop on UTC is still on yesterday from 00:00 to 07:00 WIB; one in Makassar is on
+  // tomorrow from 23:00 WIB, which the server refuses as the future.
+  const today = todayWibDateInput();
   const reconcile = useReconcile();
 
   const isCash = account.type === FinancialAccountType.CASH;

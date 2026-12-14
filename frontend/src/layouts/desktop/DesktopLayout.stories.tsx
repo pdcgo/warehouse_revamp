@@ -53,7 +53,7 @@ const at = (path: string) => routedPage([SHELL], path);
 
 // …and ONE REAL SCREEN, for looking at a page in its frame (owner: *"di appshell desktop aku mau ada story untuk contoh
 // pagenya"*): the team's supplier list. It is the screen that carries every rule a page owes the shell — a title with
-// its subtitle, the shared FilterBar, a table that lights up, labelled actions, the growing pager — so it is the one
+// its subtitle, the shared FilterBar, a banded table, labelled actions, the growing pager — so it is the one
 // to judge the frame against. Only the stories that NAME it mount it; the rule stories above stay on markers.
 const WITH_A_PAGE: RouteObject = {
   ...SHELL,
@@ -148,7 +148,8 @@ export const AnExamplePageOpensItsDetail: Story = {
 // ── The rules worth failing on ──────────────────────────────────────────────────────────────────
 
 // NO TOP BAR (owner: *"di app shell, kita tidak perlu heading yang ada breadcrumbnya"*) — the page starts at the top,
-// beside the sidebar: no header landmark, no breadcrumb, no search, no bell, no hamburger. The team and the screen
+// beside the sidebar: no header landmark, no breadcrumb, no search, no bell over the page (notifications are the
+// sidebar's *Notifikasi* item — notifications-open-from-a-menu-item-and-their-page), no hamburger. The team and the screen
 // are the sidebar's to say — the switcher, and the lit item.
 export const TheShellHasNoTopBar: Story = {
   beforeEach: asTeam(SELLING.id),
@@ -157,7 +158,8 @@ export const TheShellHasNoTopBar: Story = {
     const canvas = within(canvasElement);
     const sidebar = within(await canvas.findByRole("complementary"));
 
-    // Drafts is an item of its own, under Orders (the-drafts-are-a-list-of-their-own).
+    // Drafts is an item of its own, in Pesanan (the-drafts-are-a-list-of-their-own,
+    // the-menu-is-back-to-inventaris-and-pesanan).
     await waitFor(() =>
       expect(sidebar.getByRole("link", { name: "Drafts" })).toHaveAttribute("aria-current", "page"),
     );
@@ -172,19 +174,17 @@ export const TheShellHasNoTopBar: Story = {
   },
 };
 
-// THE SHELL OWNS THE SURFACE, and it decides by ROUTE. The content area is white by default so a
-// freshly-built screen is not tinted by something it never asked for; a page that wants the grey
-// canvas is named in the shell rather than painting its own background — otherwise two screens end
-// up drawing the same "page" two slightly different colours.
-export const ThePageCanvasIsChosenByTheShell: Story = {
+// EVERY PAGE IS ON ONE CANVAS (every-page-is-on-one-canvas) — the shell paints no page a ground of its own. The batch
+// page, the one a route once painted grey, sits on the app's own ground as every other page does.
+export const EveryPageIsOnOneCanvas: Story = {
+  name: "Every page on one canvas",
   render: () => <AtBatchDetail />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("at-batch-detail")).toBeInTheDocument());
-    const main = canvas.getByRole("main");
-    // gray.100 — GREY_CANVAS in shell.ts.
-    await expect(window.getComputedStyle(main).backgroundColor).toBe("rgb(243, 244, 246)");
+    // <main> draws no background: what shows is the app's ground, the same under every route.
+    await expect(window.getComputedStyle(canvas.getByRole("main")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   },
 };
 

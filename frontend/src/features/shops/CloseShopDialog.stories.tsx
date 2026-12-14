@@ -65,18 +65,36 @@ export const ItSaysWhatClosingDoes: Story = {
   },
 };
 
-/** A shop with no primary CS is warned — its last statements cannot import until one is chosen — and still closes. */
+/** A shop with no primary CS is warned — its last statements cannot import until one is chosen — and still closes. The
+ * warning opens as every "none" of the shop screens does (the-primary-cs-reads-the-same-everywhere). */
 export const ANoPrimaryShopIsWarnedNotRefused: Story = {
   render: () => <Open shop={STORE} />,
   play: async () => {
     const box = await dialog();
     const d = within(box);
 
-    await expect(d.getByTestId("close-shop-no-primary")).toHaveTextContent(/no primary CS/);
+    await expect(d.getByTestId("close-shop-no-primary")).toHaveTextContent(
+      /^No primary CS — choose one, or its last statements cannot be imported\.$/,
+    );
     await userEvent.click(d.getByTestId("confirm-action"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     // Closed through ShopClose — the stub's row is closed, with its date.
     await waitFor(() => expect(shopService.shopDetail({ teamId: 12n, shopId: STORE.id }).shop.status).toBe(ShopStatus.CLOSED));
     await expect(shopService.shopDetail({ teamId: 12n, shopId: STORE.id }).shop.closedAtUnix).toBeGreaterThan(0n);
+  },
+};
+
+/** …and in Indonesian it opens with the shop screens' one "none", *Belum ada CS utama* — the list's column and the shop
+ * page's alert say it the same way (the-primary-cs-reads-the-same-everywhere). */
+export const TheNoPrimaryWarningOpensLikeEveryNone: Story = {
+  render: () => <Open shop={STORE} />,
+  globals: { locale: "id" },
+  play: async () => {
+    const box = await dialog();
+
+    await expect(within(box).getByTestId("close-shop-no-primary")).toHaveTextContent(
+      /^Belum ada CS utama — pilih dulu, atau laporan terakhirnya tidak bisa diimpor\.$/,
+    );
+    await expect(box).not.toHaveTextContent("Toko ini belum punya CS utama");
   },
 };

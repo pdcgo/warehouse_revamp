@@ -47,6 +47,9 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [past-accepts-are-backfilled-once](#past-accepts-are-backfilled-once) | restocks accepted before the event existed are folded once, by a `san` command, through the same fold | in chat, 2026-10-07 — as recommended |
 | [rate-ranking-needs-50-units](#rate-ranking-needs-50-units) | ranked by broken rate, a supplier needs 50 units in the window; those under it follow, their rate muted | in chat, 2026-10-07 — answers Q18 as recommended |
 | [suppliers-is-a-menu-group-like-products](#suppliers-is-a-menu-group-like-products) | the menu's **Suppliers** is a group of its own — My Supplier, Discover Supplier, Supplier Report — not three children of Inventories | in chat, 2026-10-07 |
+| [a-line-with-no-store-links-under-the-supplier](#a-line-with-no-store-links-under-the-supplier) | an accepted restock line that names a supplier but no store links its product too, under the supplier with no store | owner, as recommended, 2026-11-14 |
+| [the-terjual-band-reads-the-daily-sold-fold](#the-terjual-band-reads-the-daily-sold-fold) | the supplier list's Terjual band reads inventory's daily sold fold instead of the order rows | owner, as recommended, 2026-11-15 |
+| [a-supplier-keeps-running-sold-totals](#a-supplier-keeps-running-sold-totals) | inventory keeps running sold totals per supplier × store × product × warehouse in the order take's and cancel's own transaction; the sold figures and the Terjual band read them | owner, as recommended, 2026-11-26 |
 
 ## reversed-the-supplier-keeps-its-code
 
@@ -124,6 +127,8 @@ flowchart LR
   `description`, so nothing typed is lost.
 - **`SupplierChannel*` become `SupplierMarketplace*`**, same roles: the selling Owner and Admin write, the whole team
   reads.
+
+✅ Built 2026-11-28 (#160) — the screen side of *the selling Owner and Admin write, the whole team reads*: the supplier page offers Add Store and a store's Edit / Delete — and the supplier's own Edit / Delete beside its name — only to the roles `SupplierChannelCreate` / `Update` / `Delete` and `SupplierUpdate` / `Delete` take (Root, the Administrator, the selling Owner and Admin; `canManageSuppliers` in `frontend/src/lib/roles.ts`, as the Suppliers list since #159). The CS reads the page, its stores, their Sold and Ready and the Export as before, and is offered no write. `pages/supplier-detail/index.tsx` (`canManage`); stories *CS: …*, *Admin: …*, *Owner: …* in `pages/supplier-detail/stories/Header.stories.tsx`.
 
 ## a-team-restocks-from-another-teams-supplier
 
@@ -231,6 +236,8 @@ flowchart LR
 - **Still open:** which restocks count, whether the price shows, and whether the discover search reaches product
   names — [Q9](./context_clarify.md#question).
 
+✅ Built 2026-11-14 — the Produk tab too: any selling team reads a supplier's products and their Terjual and Siap, the same rows the owning team reads, on Discover's detail; no price, no cost.
+
 ## the-supplier-has-no-code
 
 > Owner, in [context.md](./context.md) §Table Must Have 1 *(2026-10-06, the fourth edit)*: `suppliers` — `id`, `team_id`,
@@ -290,6 +297,10 @@ erDiagram
 
 **The spec.** The table as written. How a row gets written is
 [linking-products-is-deferred](#linking-products-is-deferred).
+
+✅ Built 2026-11-14 — `supplier_channel_products` (supplier 00005): one row per product per store, plus a store-less row per product for a line naming the supplier alone; no RPC reads it yet (the Produk tab, next). [rpc.md § The links](../../services/supplier_service/rpc.md#the-links--every-accepted-line-links-its-product).
+
+✅ Built 2026-11-14 — the Produk tab reads the links: `SupplierProductList` pages a supplier's products, one row per product per store it was bought at (or none), each named by product_service and carrying its store × product Terjual and Siap. [rpc.md § The Produk tab](../../services/supplier_service/rpc.md#the-produk-tab--supplierproductlist)
 
 ## linking-products-is-deferred
 
@@ -484,6 +495,8 @@ flowchart TD
 | Products | `components/ProductsPanel.tsx` — Product · SKU · Channel (badge + name). ⚠ **sample**: two invented products per real channel (`sampleProducts.ts`), and a `sample` mark on the tab and in the page's summary. Real rows wait on the linking ([linking-products-is-deferred](#linking-products-is-deferred)) |
 | stories | `Pages/Suppliers/SupplierDetail` — *ChannelsAndProductsTabs*, *ChannelsAreOneListWithBadges*, *ProductsNameTheirChannel*, *ProductsTab* |
 
+✅ Built 2026-11-14 — the Products tab is real on both details, My Supplier's and Discover's (it was sample rows): its rows from `SupplierProductList`, its file from `SupplierProductExport`. [rpc.md § The Produk tab](../../services/supplier_service/rpc.md#the-produk-tab--supplierproductlist)
+
 ## the-channels-tab-searches-filters-and-pages
 
 > Owner, in chat *(2026-10-06)*: *"channel tab can search and filter by channel type, dont forget pagination too"*.
@@ -520,6 +533,8 @@ flowchart LR
 **The spec.** `features/suppliers/ProductBrowser.tsx`. ⚠ Over SAMPLE rows until the channel-product linking is
 designed ([linking-products-is-deferred](#linking-products-is-deferred)); the real read searches and pages on the
 server.
+
+✅ Built 2026-11-14 — searched by the product's name or SKU (product_service, among the supplier's own products) or the store's name, and paged, on the server (`SupplierProductList`); the growing pager.
 
 ## discover-searches-every-teams-suppliers
 
@@ -593,6 +608,8 @@ flowchart LR
 
 **What it does NOT settle:** what the discover page shows beside a product, and whether its search reaches products —
 both still [parked](./context_clarify.md#parked--talk-later).
+
+✅ Built 2026-11-14 — the RestockAccepted fold upserts every line's link in the same transaction as the figures, behind the same claim (a redelivery writes nothing); `san supplier backfill-links` linked the past accepts (dev: 5 links from 12 lines of 7 restocks).
 
 ## a-supplier-is-measured-per-product-per-day
 
@@ -701,6 +718,10 @@ flowchart TD
 one transaction, the seek's clock — which are answered once, in
 [settlement's clarify](../settlement/analytic_context_clarify.md), and followed here.
 
+✅ Built 2026-11-21 — **Penjualan is replayed too**: *"the same, on the supplier's tables"* read as covering the sales tables added after this decision ([penjualan-is-the-selling-value-on-the-order-day](../../technical/frontend/suppliers_decision.md#penjualan-is-the-selling-value-on-the-order-day)). `AnalyticReplayCompute`'s one delete transaction also clears `supplier_sale_daily_reports` from the day, the claims (`supplier_sale_orders` with their `supplier_sale_order_parts`) of the orders placed from it, and the cancel's day of an order placed before it — the seek redelivers that cancel, which takes it back again; the broker seeks `supplier-order-placed` and `supplier-order-cancelled` beside `supplier-fold` and `supplier-count-corrected`, the window the shortest of the four; the sales fold and the Penjualan day re-fold read `process_event_lock` FOR SHARE first, as the restock fold — refused (500, redelivered) while it is held. Tests `analytic_replay_compute_test.go` (the replayed days equal the never-replayed figures: placed and cancelled inside, placed before and cancelled inside, cancels first), `analytic_replay_compute_sales_race_test.go` (`-tags raceaudit`); [rpc.md](../../services/supplier_service/rpc.md#analyticreplaycompute--never-into-the-backfilled-past).
+
+✅ Built 2026-12-09 — **a broker that cannot seek is refused before the delete** (#341), as settlement's replay: the local Pub/Sub emulator answers a seek with *Unimplemented* on an ordered subscription, so the supplier's replay asks the broker — which learns it once, by a probe seek of all four subscriptions to now — under the lock, right before it clears both reports, and refuses with every figure kept ([the-replay-seeks-the-broker](../settlement/context_decision.md#the-replay-seeks-the-broker), [rpc.md](../../services/supplier_service/rpc.md#analyticreplaycompute--never-into-the-backfilled-past)).
+
 ## a-deleted-supplier-is-kept-for-its-figures
 
 > Owner, in chat *(2026-10-07)*: *"when supplier deleted, it still show, because we soft delete it and still need that
@@ -788,6 +809,8 @@ sequenceDiagram
 
 ✅ Built 2026-11-06 — a row an earlier run moved is recognised by its origin (same team, or a store's same supplier, and the same `created_at`), so one edited in supplier_service since is skipped and named, never overwritten and never a failure; only an unrelated row under a moving id still refuses (backlog #26, `tools/san/supplier_move.go`).
 
+✅ Built 2026-11-15 — the drop: inventory_service `00046_drop_legacy_suppliers` drops `legacy_suppliers` and `legacy_supplier_channels` after a guard that refuses (nothing dropped) while any legacy supplier or online store is not in supplier_service under its id — *"run san supplier move first"*; a fresh database passes. `san supplier move` and its `dev setup` step are retired (owner, 2026-11-15: *A*).
+
 ## every-accepted-line-links-its-own-product
 
 > Owner, in chat *(2026-10-07)*: *"for q11, we are linking at restock"*, confirmed as *"at accept — all of Q11 yes"* —
@@ -812,6 +835,8 @@ flowchart LR
 | which lines | every accepted line naming a store — broken and short ones included |
 | the Products tab | Product · SKU · **Team** · Store |
 | never | a restock set `lost` or `cancel` — it is never accepted |
+
+✅ Built 2026-11-14 — every accepted line naming a supplier links its own product, keyed by the restocking team; a line whose units all broke links too.
 
 ## a-store-delete-is-soft-too
 
@@ -858,6 +883,10 @@ flowchart LR
 | the write | `ON CONFLICT (channel_id, product_id) DO UPDATE SET last_restocked_at = GREATEST(old, new)` — a late or repeated event never lowers it |
 | the Products tab | newest first, showing *last bought* |
 | removal | none — a second writer, worth adding the day a wrong link is actually seen |
+
+✅ Built 2026-11-14 — `last_restocked_at` (with `last_restock_id`) takes the latest accept and `first_restocked_at` the earliest; a late or repeated event never lowers either.
+
+✅ Built 2026-11-14 — the Produk tab orders by it, newest restock first, and shows the last restock with the first under it.
 
 ## each-figure-is-read-at-the-accept
 
@@ -1113,6 +1142,8 @@ flowchart LR
 | the link (`supplier_channel_products`) | **not built** — it is a store-to-product row, and no line names a store. The Products tab stays sample |
 | the day lines gain a store | restock [Q3](../inventory/restock_clarify.md#question) / [Q12](../inventory/restock_clarify.md#question) — the event gains the line's store, the fold reads the supplier from it, and the link is built then. Rows already folded do not move |
 
+✅ Built 2026-11-14 — the switch: lines name their store and supplier, so the fold credits each LINE's own supplier — a restock mixing suppliers credits each line's (it credited nobody before), a line naming none credits none; `san supplier backfill-links` re-folds the days of such past restocks (dev: none).
+
 ## past-accepts-are-backfilled-once
 
 > Owner, in chat *(2026-10-07)*: **"Backfill once"** — asked because restocks accepted before the event existed were never
@@ -1185,3 +1216,39 @@ flowchart LR
 | --- | --- |
 | the group | `nav.suppliers`, the factory icon, a selling team's alone — a warehouse does not own the suppliers it receives from (#212) |
 | the routes | unchanged, `/inventories/suppliers/…` — only the menu moved; "where am I" matches the longest prefix, so the three still win over Inventories' own children |
+
+---
+
+## a-line-with-no-store-links-under-the-supplier
+
+> Owner (Heri), in chat (2026-11-14): *"A"*, as recommended — to: [restock-accepted-links-the-product-to-its-channel](#restock-accepted-links-the-product-to-its-channel) says a line with no channel links nothing; two days later [a-line-may-name-a-supplier-without-a-channel](../inventory/restock_decision.md#a-line-may-name-a-supplier-without-a-channel) let a line name a supplier without one of its stores (the dev data: 9 such accepted lines against 3 naming a store). A: extend — those lines link too, shown with *—* as the store, so the Produk and Statistik tabs list the same products; B: keep — only lines naming a store link.
+
+**The verdict.** An accepted restock line that names a **supplier** links its product to that supplier **whether or not it names a store**: with a store, under that store ([products-hang-off-a-channel](#products-hang-off-a-channel)); with none, under the supplier with **no store** — its Toko cell reads **—**. Everything else of the link is unchanged (the last restock it remembers, the line's own product). A line naming no supplier at all links nothing. It extends the *no channel → nothing* row of [restock-accepted-links-the-product-to-its-channel](#restock-accepted-links-the-product-to-its-channel). ⚠ Not built.
+
+✅ Built 2026-11-14 — a line naming a supplier and no store links under the supplier with no store (`channel_id` NULL); a line naming no supplier links nothing. Toko reads — when the Produk tab shows the rows (next).
+
+✅ Built 2026-11-14 — the Produk tab shows those rows: Toko reads —, and its store filter offers "No store" (`no_store`); the file leaves the store cells empty.
+
+---
+
+## the-terjual-band-reads-the-daily-sold-fold
+
+> Owner (Heri), in chat (2026-11-15): *"A"*, as recommended — to: a probe found the supplier list's **Terjual** band ([the-range-pills-are-a-fixed-set](../../technical/frontend/suppliers_decision.md#the-range-pills-are-a-fixed-set)) can read inventory's daily stock-changes fold (`inventory_stock_daily_changes`, written in the order take's own transaction) with **exactly the same figures** — 0 mismatches over 1,801 suppliers, per supplier, per warehouse, under the warehouse filter, 6 bands — 495 → 290 ms at 1M order rows, no new index or write path. A query rewrite is a code-path change (outside the standing pure-index OK). A: rewrite it; B: leave it until volume grows.
+
+**The verdict.** The Terjual band's supplier ids (`SupplierIDsByFigure`, the Sold branch) are read from `inventory_stock_daily_changes`, summing sold units per supplier, instead of scanning the order rows — over every warehouse, under the warehouse filter too, as [the-warehouse-filter-narrows-only-the-rows](../../technical/frontend/suppliers_decision.md#the-warehouse-filter-narrows-only-the-rows) keeps the band on the supplier's whole. The figures must stay **equal** to today's — an equality test against the old query guards it. The supplier **detail** figures (`SupplierGoods`: orders, last order, per store) are **not** part of this — the fold has none of those; they wait for the running totals still parked. ⚠ Not built.
+
+✅ Built 2026-11-15 — the Terjual band sums the sold units of inventory's daily stock fold per supplier instead of the order rows: the same suppliers in every pill (the `< 500` one too), on My Supplier and Discover, with and without a warehouse picked (the band still tests the whole figure) — proven by tests that run the old query beside the new on the same goods (two teams, two warehouses, cancelled and returned orders); 481–500 → 272–296 ms at 1M order lines. Siap and the supplier detail figures are unchanged.
+
+🔄 *(2026-11-26)* The running totals it waited for are decided: [a-supplier-keeps-running-sold-totals](#a-supplier-keeps-running-sold-totals) — owner *"A"*; the band reads them once built (#132).
+
+---
+
+## a-supplier-keeps-running-sold-totals
+
+> Owner (Heri), in chat (2026-11-26): *"A"*, as recommended — to (#116, asked with the measure-only probe's numbers, `backend/services/inventory_service/inventory_v1/supplier_goods_totals_probe_perf_test.go`): keep **running sold totals** for a supplier's *Terjual*, *dari N transaksi* and *Pesanan terakhir* (the supplier list, Discover, a supplier's page), which today re-add every order line on each read? A: build them now — per supplier × store × product × warehouse, with two more order counters (`orders_store`, `orders_supplier`, without which *dari N transaksi* is wrong for about two thirds of the suppliers), written in the order take's and the cancel's own transaction; the figures identical to today's (0 differences over 1.13M order rows); the big supplier's sold figure 258–292 ms → 1–2 ms, the Terjual band 351–431 → 8–12 ms, a 100k-order product 588–756 → 2–3 ms; saving an order +1–2 ms, a cancel +2–2.5 ms, up to ~0.25 s on a product with ~100k orders (the *Pesanan terakhir* re-read under that key's lock); B: leave it until real orders exist ([revamp-has-no-real-orders-yet](../order/context_decision.md#revamp-has-no-real-orders-yet)) — a big supplier's page reads 0.3–0.8 s today; C: a periodic rollup (no write-path change, a scheduler, figures lagging between runs). It is the *still asked* case of [a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking) (a running total, a write-path change).
+
+**The verdict.** inventory keeps **running sold totals per supplier × store × product × warehouse** — sold units, the order counters at the store and the supplier grain, and the last order — upserted inside the order take's and every rollback's own stock transaction (the batches carry the supplier and store; the reads are inventory's), backfilled once from the order rows in its migration. `SupplierGoods`' sold figures, the supplier page's Produk tab (its sold half) and the Terjual band ([the-terjual-band-reads-the-daily-sold-fold](#the-terjual-band-reads-the-daily-sold-fold)) read the totals instead of the order lines. The figures stay exactly today's: an equality test keeps the old queries verbatim. A cancel that removes a key's newest order re-reads *Pesanan terakhir* exactly, under that key's row lock. ⛔ Not built — backlog #116 (P1: the table, writer and backfill) and #132 (P2: the reads).
+
+✅ Built 2026-11-28 (#116 P1) — inventory keeps the running sold totals (`inventory_supplier_sold_totals`, inventory 00066, backfilled once from the order rows in its migration): per supplier × store × product × warehouse the units sold, the orders counted at that key, once per order at the store and once per order at the supplier, and the last order — written as the last step of every order take and of every cancel of one (the order's cancel, a failed create's compensation, the cancelled-order event); a cancel that removes a key's newest order re-reads *Pesanan terakhir* exactly, after that key's row is locked. Proven equal to today's figures — the old queries kept verbatim beside them — at every grain and under every warehouse chip, through two stores, a borrowed line, cancels, returns and transfers; saving an order +0.5–1 ms, a cancel +1.5–1.7 ms (+6 ms for a 20-line order that was the last order of every product it took). Nothing reads them yet: the sold figures, the Produk tab and the Terjual band switch over in #132.
+
+✅ Built 2026-11-28 (#132 P2) — the reads switched over: a supplier's *Terjual*, *dari N transaksi* and *Pesanan terakhir* (the supplier list, Discover, a supplier's page, its Toko tab and Gudang terkait, under every warehouse chip), the Produk tab's Terjual half and the Terjual band now read the running sold totals instead of re-adding every order line. All three are all-time figures — none is bound to a date range, and a range pill is a band edge on the all-time figure — so each could switch. The same figures as before, answer for answer: the old queries are kept verbatim beside them at every grain and under every chip, on the fixtures and at 1.13M order rows, and the whole supplier read is compared with its old self. Each kept because it is faster, timed old against new on one seed, three runs: a big supplier's page 0.2–0.5 s → 39–57 ms, a supplier with 110 000 orders 0.45–0.52 s → 2 ms, a Produk page of 200 rows 42–48 → 6–7 ms, the Terjual band 0.26–0.37 s → 8–9 ms. Siap, the restock figures and the Produk tab's Siap under a warehouse chip are unchanged.

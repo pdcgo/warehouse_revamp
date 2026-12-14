@@ -7,12 +7,13 @@ import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useWarehouseTransfer } from "../../features/warehouseTransfer/queries";
-import { directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_LIST_PATH, directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
 import { WarehouseTransferActions } from "../../features/warehouseTransfer/WarehouseTransferActions";
 import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimeline";
 import { ParcelCard, RouteCard, TransferLinesCard } from "../../features/warehouseTransfer/TransferDetailCards";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { useIsMobile } from "../../layouts/shell";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 
 // WarehouseTransferWarehouseDetailPage — one transfer as a WAREHOUSE reads it. Which warehouse decides what it shows:
 //
@@ -35,8 +36,18 @@ export function WarehouseTransferWarehouseDetailPage() {
   const transfer = query.data ?? null;
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("warehouseTransfer.detail.invalidId") : query.isError ? rpcError(query.error) : "";
+  // THE TAB NAMES THE TRANSFER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
+  // loaded; the section alone while it loads, fails or is not found.
+  usePageTitle({ record: transfer && !query.isError ? `#${transfer.id.toString()}` : undefined });
 
-  const back = () => navigate("/inventories/transfer");
+  // Back to the tab it belongs to — Masuk for one coming here, Keluar otherwise
+  // (the-warehouses-transfers-are-one-line-with-two-tabs).
+  const back = () =>
+    navigate(
+      transfer && teamId !== undefined && directionFor(transfer, teamId) === "incoming"
+        ? TRANSFER_LIST_PATH.incoming
+        : TRANSFER_LIST_PATH.outgoing,
+    );
 
   if (!current) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;
@@ -61,6 +72,7 @@ export function WarehouseTransferWarehouseDetailPage() {
   }
 
   const side = directionFor(transfer, teamId);
+
   const showPicks = side === "outgoing" && (transfer.status === S.CREATED || transfer.status === S.PROCESS);
 
   const sideBadge = (

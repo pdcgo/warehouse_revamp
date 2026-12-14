@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { patchProduct } from "../../../../.storybook/productStub";
 import { PRODUCTS_META, loaded } from "./kit";
 
 // PRODUCTS — what a row shows: its dates under its stock, the cost range and the cross price under it, the SKU that
@@ -8,7 +9,7 @@ import { PRODUCTS_META, loaded } from "./kit";
 // they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/Products/Rows",
+  title: "Pages/Selling/Products/My Product/List/Rows",
   ...PRODUCTS_META,
 } satisfies Meta;
 
@@ -58,8 +59,8 @@ export const TheCostRangeReadsAsARange: Story = {
   name: "Cost range",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    // Product, Cross, then the cost (the-cross-price-rides-under-the-markup).
-    const costOf = (productCode: string) => within(canvas.getByTestId(`product-row-${productCode}`)).getAllByRole("cell")[2]!;
+    // Product, its Tags, Cross, then the cost (the-cross-price-rides-under-the-markup).
+    const costOf = (productCode: string) => within(canvas.getByTestId(`product-row-${productCode}`)).getAllByRole("cell")[3]!;
 
     // The cost is the cell's first line; the cross price is the line under it.
     const rangeOf = (productCode: string) => costOf(productCode).querySelector("p")!;
@@ -88,7 +89,7 @@ export const TheCrossPriceRidesUnderTheCost: Story = {
     await expect(canvas.getByTestId("cross-SL-03-ANG-001")).toHaveTextContent(/^12\.5%$/);
 
     // The cross price sits in the COST's cell, under the range.
-    const costCell = within(canvas.getByTestId("product-row-SL-03-ANG-001")).getAllByRole("cell")[2]!;
+    const costCell = within(canvas.getByTestId("product-row-SL-03-ANG-001")).getAllByRole("cell")[3]!;
     await waitFor(() =>
       expect(within(costCell).getByTestId("cross-price-SL-03-ANG-001")).toHaveTextContent(/^Rp 51\.412,5 – Rp 53\.100$/),
     );
@@ -133,17 +134,37 @@ export const TheHeadingSortsByName: Story = {
   },
 };
 
-/** A row lights up under the pointer, every cell (a-table-row-lights-up) — and the whole row opens the product. */
-export const TheWholeRowLightsUp: Story = {
-  name: "Lights up",
+/** A row does NOT light up under the pointer (a-table-row-lights-up, reversed): its cells keep their ground. */
+export const NoRowLightsUp: Story = {
+  name: "Does not light up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const row = canvas.getByTestId("product-row-SL-03-ANG-001");
     const cells = within(row).getAllByRole("cell");
 
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
     row.removeAttribute("data-hover");
+  },
+};
+
+/** ACCEPTANCE catalogue 5 — `selling:owner` wants to sell a new product (no image) · create product · **shown in the
+ * product list without a main photo**: SL-03-ANG-001 with no picture is listed, its cover the package placeholder — no
+ * photo drawn for it. */
+export const AProductWithNoImageHasNoMainPhoto: Story = {
+  name: "No image, no main photo",
+  beforeEach: () => {
+    patchProduct(700n, { defaultImageUrl: "", defaultImageThumbnailUrl: "", images: [] });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const row = canvas.getByTestId("product-row-SL-03-ANG-001");
+
+    await expect(row).toHaveTextContent("SL-03-ANG-001");
+    await expect(row.querySelector("img[src]")).toBeNull();
+    await expect(within(row).getByTestId("product-list-item-700")).toBeInTheDocument();
   },
 };

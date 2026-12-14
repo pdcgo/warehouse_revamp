@@ -49,6 +49,18 @@ const (
 	// SettlementImporterServiceUploadedFileLineListProcedure is the fully-qualified name of the
 	// SettlementImporterService's UploadedFileLineList RPC.
 	SettlementImporterServiceUploadedFileLineListProcedure = "/warehouse.settlement_importer.v1.SettlementImporterService/UploadedFileLineList"
+	// SettlementImporterServiceShopeeWalletSyncProcedure is the fully-qualified name of the
+	// SettlementImporterService's ShopeeWalletSync RPC.
+	SettlementImporterServiceShopeeWalletSyncProcedure = "/warehouse.settlement_importer.v1.SettlementImporterService/ShopeeWalletSync"
+	// SettlementImporterServiceShopeeWalletSyncStateProcedure is the fully-qualified name of the
+	// SettlementImporterService's ShopeeWalletSyncState RPC.
+	SettlementImporterServiceShopeeWalletSyncStateProcedure = "/warehouse.settlement_importer.v1.SettlementImporterService/ShopeeWalletSyncState"
+	// SettlementImporterServiceTiktokStatementSyncProcedure is the fully-qualified name of the
+	// SettlementImporterService's TiktokStatementSync RPC.
+	SettlementImporterServiceTiktokStatementSyncProcedure = "/warehouse.settlement_importer.v1.SettlementImporterService/TiktokStatementSync"
+	// SettlementImporterServiceTiktokStatementSyncStateProcedure is the fully-qualified name of the
+	// SettlementImporterService's TiktokStatementSyncState RPC.
+	SettlementImporterServiceTiktokStatementSyncStateProcedure = "/warehouse.settlement_importer.v1.SettlementImporterService/TiktokStatementSyncState"
 )
 
 // SettlementImporterServiceClient is a client for the
@@ -65,6 +77,23 @@ type SettlementImporterServiceClient interface {
 	UploadedFileByIds(context.Context, *connect.Request[v1.UploadedFileByIdsRequest]) (*connect.Response[v1.UploadedFileByIdsResponse], error)
 	// One file's rows, by outcome — what was held, what was skipped, what went to the shop.
 	UploadedFileLineList(context.Context, *connect.Request[v1.UploadedFileLineListRequest]) (*connect.Response[v1.UploadedFileLineListResponse], error)
+	// Shopee wallet transactions a person picked in the extension, each posted to settlement under Shopee's own
+	// transaction id (the-extension-syncs-shopee-wallet-transactions) — by hand, one row or a selection. One answer per
+	// transaction; the call is kept like an upload, an UploadedFile of kind EXTENSION with its lines, so the import pages
+	// show what was synced, held or refused.
+	ShopeeWalletSync(context.Context, *connect.Request[v1.ShopeeWalletSyncRequest]) (*connect.Response[v1.ShopeeWalletSyncResponse], error)
+	// What the panel draws for the rows on screen — synced already, before the shop's file line, type not mapped,
+	// skipped, or syncable — and the shop's file line itself. Reads the importer's own tables only.
+	ShopeeWalletSyncState(context.Context, *connect.Request[v1.ShopeeWalletSyncStateRequest]) (*connect.Response[v1.ShopeeWalletSyncStateResponse], error)
+	// TikTok Shop's SETTLED transactions a person picked in the extension (Seller Center's *Transaksi* page), each posted
+	// to settlement under TikTok's own `statement_detail_id` (the-extension-syncs-tiktok-statement-transactions) — by hand,
+	// one row or a selection, booked as the TikTok file's row of the same Type would be, an order's affiliate commission
+	// as its own affiliate_fee. One answer per transaction; the call is kept like an upload, an UploadedFile of kind
+	// EXTENSION and platform TikTok with its lines.
+	TiktokStatementSync(context.Context, *connect.Request[v1.TiktokStatementSyncRequest]) (*connect.Response[v1.TiktokStatementSyncResponse], error)
+	// What the panel draws for the TikTok rows on screen — synced already, on or before the shop's file day, type not
+	// mapped, or syncable — and the shop's file day itself. Reads the importer's own tables only.
+	TiktokStatementSyncState(context.Context, *connect.Request[v1.TiktokStatementSyncStateRequest]) (*connect.Response[v1.TiktokStatementSyncStateResponse], error)
 }
 
 // NewSettlementImporterServiceClient constructs a client for the
@@ -112,16 +141,46 @@ func NewSettlementImporterServiceClient(httpClient connect.HTTPClient, baseURL s
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		shopeeWalletSync: connect.NewClient[v1.ShopeeWalletSyncRequest, v1.ShopeeWalletSyncResponse](
+			httpClient,
+			baseURL+SettlementImporterServiceShopeeWalletSyncProcedure,
+			connect.WithSchema(settlementImporterServiceMethods.ByName("ShopeeWalletSync")),
+			connect.WithClientOptions(opts...),
+		),
+		shopeeWalletSyncState: connect.NewClient[v1.ShopeeWalletSyncStateRequest, v1.ShopeeWalletSyncStateResponse](
+			httpClient,
+			baseURL+SettlementImporterServiceShopeeWalletSyncStateProcedure,
+			connect.WithSchema(settlementImporterServiceMethods.ByName("ShopeeWalletSyncState")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		tiktokStatementSync: connect.NewClient[v1.TiktokStatementSyncRequest, v1.TiktokStatementSyncResponse](
+			httpClient,
+			baseURL+SettlementImporterServiceTiktokStatementSyncProcedure,
+			connect.WithSchema(settlementImporterServiceMethods.ByName("TiktokStatementSync")),
+			connect.WithClientOptions(opts...),
+		),
+		tiktokStatementSyncState: connect.NewClient[v1.TiktokStatementSyncStateRequest, v1.TiktokStatementSyncStateResponse](
+			httpClient,
+			baseURL+SettlementImporterServiceTiktokStatementSyncStateProcedure,
+			connect.WithSchema(settlementImporterServiceMethods.ByName("TiktokStatementSyncState")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // settlementImporterServiceClient implements SettlementImporterServiceClient.
 type settlementImporterServiceClient struct {
-	tiktokSettlementImport *connect.Client[v1.TiktokSettlementImportRequest, v1.TiktokSettlementImportResponse]
-	shopeeSettlementImport *connect.Client[v1.ShopeeSettlementImportRequest, v1.ShopeeSettlementImportResponse]
-	uploadedFileList       *connect.Client[v1.UploadedFileListRequest, v1.UploadedFileListResponse]
-	uploadedFileByIds      *connect.Client[v1.UploadedFileByIdsRequest, v1.UploadedFileByIdsResponse]
-	uploadedFileLineList   *connect.Client[v1.UploadedFileLineListRequest, v1.UploadedFileLineListResponse]
+	tiktokSettlementImport   *connect.Client[v1.TiktokSettlementImportRequest, v1.TiktokSettlementImportResponse]
+	shopeeSettlementImport   *connect.Client[v1.ShopeeSettlementImportRequest, v1.ShopeeSettlementImportResponse]
+	uploadedFileList         *connect.Client[v1.UploadedFileListRequest, v1.UploadedFileListResponse]
+	uploadedFileByIds        *connect.Client[v1.UploadedFileByIdsRequest, v1.UploadedFileByIdsResponse]
+	uploadedFileLineList     *connect.Client[v1.UploadedFileLineListRequest, v1.UploadedFileLineListResponse]
+	shopeeWalletSync         *connect.Client[v1.ShopeeWalletSyncRequest, v1.ShopeeWalletSyncResponse]
+	shopeeWalletSyncState    *connect.Client[v1.ShopeeWalletSyncStateRequest, v1.ShopeeWalletSyncStateResponse]
+	tiktokStatementSync      *connect.Client[v1.TiktokStatementSyncRequest, v1.TiktokStatementSyncResponse]
+	tiktokStatementSyncState *connect.Client[v1.TiktokStatementSyncStateRequest, v1.TiktokStatementSyncStateResponse]
 }
 
 // TiktokSettlementImport calls
@@ -154,6 +213,30 @@ func (c *settlementImporterServiceClient) UploadedFileLineList(ctx context.Conte
 	return c.uploadedFileLineList.CallUnary(ctx, req)
 }
 
+// ShopeeWalletSync calls
+// warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync.
+func (c *settlementImporterServiceClient) ShopeeWalletSync(ctx context.Context, req *connect.Request[v1.ShopeeWalletSyncRequest]) (*connect.Response[v1.ShopeeWalletSyncResponse], error) {
+	return c.shopeeWalletSync.CallUnary(ctx, req)
+}
+
+// ShopeeWalletSyncState calls
+// warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState.
+func (c *settlementImporterServiceClient) ShopeeWalletSyncState(ctx context.Context, req *connect.Request[v1.ShopeeWalletSyncStateRequest]) (*connect.Response[v1.ShopeeWalletSyncStateResponse], error) {
+	return c.shopeeWalletSyncState.CallUnary(ctx, req)
+}
+
+// TiktokStatementSync calls
+// warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSync.
+func (c *settlementImporterServiceClient) TiktokStatementSync(ctx context.Context, req *connect.Request[v1.TiktokStatementSyncRequest]) (*connect.Response[v1.TiktokStatementSyncResponse], error) {
+	return c.tiktokStatementSync.CallUnary(ctx, req)
+}
+
+// TiktokStatementSyncState calls
+// warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSyncState.
+func (c *settlementImporterServiceClient) TiktokStatementSyncState(ctx context.Context, req *connect.Request[v1.TiktokStatementSyncStateRequest]) (*connect.Response[v1.TiktokStatementSyncStateResponse], error) {
+	return c.tiktokStatementSyncState.CallUnary(ctx, req)
+}
+
 // SettlementImporterServiceHandler is an implementation of the
 // warehouse.settlement_importer.v1.SettlementImporterService service.
 type SettlementImporterServiceHandler interface {
@@ -168,6 +251,23 @@ type SettlementImporterServiceHandler interface {
 	UploadedFileByIds(context.Context, *connect.Request[v1.UploadedFileByIdsRequest]) (*connect.Response[v1.UploadedFileByIdsResponse], error)
 	// One file's rows, by outcome — what was held, what was skipped, what went to the shop.
 	UploadedFileLineList(context.Context, *connect.Request[v1.UploadedFileLineListRequest]) (*connect.Response[v1.UploadedFileLineListResponse], error)
+	// Shopee wallet transactions a person picked in the extension, each posted to settlement under Shopee's own
+	// transaction id (the-extension-syncs-shopee-wallet-transactions) — by hand, one row or a selection. One answer per
+	// transaction; the call is kept like an upload, an UploadedFile of kind EXTENSION with its lines, so the import pages
+	// show what was synced, held or refused.
+	ShopeeWalletSync(context.Context, *connect.Request[v1.ShopeeWalletSyncRequest]) (*connect.Response[v1.ShopeeWalletSyncResponse], error)
+	// What the panel draws for the rows on screen — synced already, before the shop's file line, type not mapped,
+	// skipped, or syncable — and the shop's file line itself. Reads the importer's own tables only.
+	ShopeeWalletSyncState(context.Context, *connect.Request[v1.ShopeeWalletSyncStateRequest]) (*connect.Response[v1.ShopeeWalletSyncStateResponse], error)
+	// TikTok Shop's SETTLED transactions a person picked in the extension (Seller Center's *Transaksi* page), each posted
+	// to settlement under TikTok's own `statement_detail_id` (the-extension-syncs-tiktok-statement-transactions) — by hand,
+	// one row or a selection, booked as the TikTok file's row of the same Type would be, an order's affiliate commission
+	// as its own affiliate_fee. One answer per transaction; the call is kept like an upload, an UploadedFile of kind
+	// EXTENSION and platform TikTok with its lines.
+	TiktokStatementSync(context.Context, *connect.Request[v1.TiktokStatementSyncRequest]) (*connect.Response[v1.TiktokStatementSyncResponse], error)
+	// What the panel draws for the TikTok rows on screen — synced already, on or before the shop's file day, type not
+	// mapped, or syncable — and the shop's file day itself. Reads the importer's own tables only.
+	TiktokStatementSyncState(context.Context, *connect.Request[v1.TiktokStatementSyncStateRequest]) (*connect.Response[v1.TiktokStatementSyncStateResponse], error)
 }
 
 // NewSettlementImporterServiceHandler builds an HTTP handler from the service implementation. It
@@ -210,6 +310,32 @@ func NewSettlementImporterServiceHandler(svc SettlementImporterServiceHandler, o
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	settlementImporterServiceShopeeWalletSyncHandler := connect.NewUnaryHandler(
+		SettlementImporterServiceShopeeWalletSyncProcedure,
+		svc.ShopeeWalletSync,
+		connect.WithSchema(settlementImporterServiceMethods.ByName("ShopeeWalletSync")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settlementImporterServiceShopeeWalletSyncStateHandler := connect.NewUnaryHandler(
+		SettlementImporterServiceShopeeWalletSyncStateProcedure,
+		svc.ShopeeWalletSyncState,
+		connect.WithSchema(settlementImporterServiceMethods.ByName("ShopeeWalletSyncState")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	settlementImporterServiceTiktokStatementSyncHandler := connect.NewUnaryHandler(
+		SettlementImporterServiceTiktokStatementSyncProcedure,
+		svc.TiktokStatementSync,
+		connect.WithSchema(settlementImporterServiceMethods.ByName("TiktokStatementSync")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settlementImporterServiceTiktokStatementSyncStateHandler := connect.NewUnaryHandler(
+		SettlementImporterServiceTiktokStatementSyncStateProcedure,
+		svc.TiktokStatementSyncState,
+		connect.WithSchema(settlementImporterServiceMethods.ByName("TiktokStatementSyncState")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.settlement_importer.v1.SettlementImporterService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SettlementImporterServiceTiktokSettlementImportProcedure:
@@ -222,6 +348,14 @@ func NewSettlementImporterServiceHandler(svc SettlementImporterServiceHandler, o
 			settlementImporterServiceUploadedFileByIdsHandler.ServeHTTP(w, r)
 		case SettlementImporterServiceUploadedFileLineListProcedure:
 			settlementImporterServiceUploadedFileLineListHandler.ServeHTTP(w, r)
+		case SettlementImporterServiceShopeeWalletSyncProcedure:
+			settlementImporterServiceShopeeWalletSyncHandler.ServeHTTP(w, r)
+		case SettlementImporterServiceShopeeWalletSyncStateProcedure:
+			settlementImporterServiceShopeeWalletSyncStateHandler.ServeHTTP(w, r)
+		case SettlementImporterServiceTiktokStatementSyncProcedure:
+			settlementImporterServiceTiktokStatementSyncHandler.ServeHTTP(w, r)
+		case SettlementImporterServiceTiktokStatementSyncStateProcedure:
+			settlementImporterServiceTiktokStatementSyncStateHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -249,4 +383,20 @@ func (UnimplementedSettlementImporterServiceHandler) UploadedFileByIds(context.C
 
 func (UnimplementedSettlementImporterServiceHandler) UploadedFileLineList(context.Context, *connect.Request[v1.UploadedFileLineListRequest]) (*connect.Response[v1.UploadedFileLineListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList is not implemented"))
+}
+
+func (UnimplementedSettlementImporterServiceHandler) ShopeeWalletSync(context.Context, *connect.Request[v1.ShopeeWalletSyncRequest]) (*connect.Response[v1.ShopeeWalletSyncResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync is not implemented"))
+}
+
+func (UnimplementedSettlementImporterServiceHandler) ShopeeWalletSyncState(context.Context, *connect.Request[v1.ShopeeWalletSyncStateRequest]) (*connect.Response[v1.ShopeeWalletSyncStateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState is not implemented"))
+}
+
+func (UnimplementedSettlementImporterServiceHandler) TiktokStatementSync(context.Context, *connect.Request[v1.TiktokStatementSyncRequest]) (*connect.Response[v1.TiktokStatementSyncResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSync is not implemented"))
+}
+
+func (UnimplementedSettlementImporterServiceHandler) TiktokStatementSyncState(context.Context, *connect.Request[v1.TiktokStatementSyncStateRequest]) (*connect.Response[v1.TiktokStatementSyncStateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement_importer.v1.SettlementImporterService.TiktokStatementSyncState is not implemented"))
 }

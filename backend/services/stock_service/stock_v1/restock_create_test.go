@@ -48,8 +48,8 @@ func TestRestockCreate(t *testing.T) {
 		}
 	})
 
-	t.Run("dibayar-dari-rekening-operasional-tim: only an active operational account of the team pays", func(t *testing.T) {
-		for _, id := range []uint64{2, 3, 99} {
+	t.Run("semua-rekening-aktif-tim-boleh-membayar: an archived or unknown account does not pay", func(t *testing.T) {
+		for _, id := range []uint64{3, 99} {
 			req := restockReq("JNE-PAY")
 			req.PaymentId = id
 

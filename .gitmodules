@@ -1,3 +1,15 @@
 [submodule "backend/packages/san_receipt_readers"]
 	path = backend/pkgs/san_receipt_readers
 	url = https://github.com/pdcgo/san_receipt_readers.git
+[submodule "backend/pkgs/san_pgpartition"]
+	path = backend/pkgs/san_pgpartition
+	url = https://github.com/pdcgo/san_pgpartition.git
+[submodule "backend/pkgs/san_ops_pipeline"]
+	path = backend/pkgs/san_ops_pipeline
+	url = https://github.com/pdcgo/san_ops_pipeline.git
+[submodule "typescripts/packages/connectrpc-service-worker"]
+	path = typescripts/packages/connectrpc-service-worker
+	url = https://github.com/wargasipil/connectrpc-service-worker.git
+[submodule "backend/pkgs/san_remote"]
+	path = backend/pkgs/san_remote
+	url = https://github.com/wargasipil/san_remote.git

@@ -5,14 +5,19 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { expenseScenario } from "../../../../.storybook/expenseStub";
 import { BCA_OPERASIONAL, CURRENT_MONTH, EXPENSE_TEAM, SHOPEEPAY_MELATI } from "../../../../.storybook/expenseFixtures";
-import { noOperationalAccountForStory, unmarkOperationalForStory } from "../../../../.storybook/financialAccountStub";
+import { account } from "../../../../.storybook/financialAccountFixtures";
+import { archiveAccountForStory, noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { shops } from "../../../../.storybook/fixtures";
-import { ExpenseKind } from "../../../gen/warehouse/expense/v1/expense_pb";
+import { pickOption } from "../../../components/chrome/layerStory";
+import { toastSays } from "../../../components/feedback/toastStory";
+import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
 import { useExpenses } from "../queries";
 import { RecordExpenseDialog } from "./RecordExpenseDialog";
+
+const BCA_GAJI = account("BCA Gaji").id;
 
 // RECORD EXPENSE — the dialog behind the expenses screen's Record button (#170). It only ever RECORDS
 // (an-expense-is-never-edited); a mistake is corrected by AdjustExpenseDialog.
@@ -24,19 +29,23 @@ import { RecordExpenseDialog } from "./RecordExpenseDialog";
 //   | RecordingUpdatesTheList        | saved: the toast, the dialog closes, the month's list and totals refetch      |
 //   | ARefusalIsSaidInTheDialog      | the server refuses (a note past 500): said in the dialog, which stays open    |
 //   | TodayIsJakartasDay             | 01:30 WIB on the 1st is the 1st, not the UTC day before — nor last month       |
-//   | RecordNeedsPaidFrom            | Paid from is required: the team's operational accounts only, Save waits for   |
-//   |                                | it, and the payload carries it (an-expense-must-name-the-account-that-paid)    |
-//   | RecordWithNoOperationalAccount | no operational account: the picker says so, a hint links to Accounts, and Save |
+//   | RecordNeedsPaidFrom            | Paid from is required: every active account of the team, BCA Gaji (never      |
+//   |                                | marked) too — Save waits for it, and the payload carries it                   |
+//   |                                | (an-expense-must-name-the-account-that-paid, any-active-account-pays)          |
+//   | RecordWithNoAccount            | no account at all: the picker says so, a hint links to Accounts, and Save      |
 //   |                                | stays off — the form cannot be sent, as a restock's cannot                    |
-//   | ShopIsOnlyForAds               | the shop shows on Ads only and is required there; any other kind sends 0      |
-//   | ARefusedAccountIsSaidCleanly   | an account unmarked since the picker loaded: the server's FailedPrecondition  |
+//   | ShopIsOnlyForAds               | the shop shows on Ads only, optional there; any other kind sends 0            |
+//   | AdsWithoutAShopSendsShop0      | Ads with no shop picked: the field says it is optional (label + placeholder), |
+//   |                                | nothing is missing, Save sends shop_id 0 (an-expense-names-a-shop-only-for-ads |
+//   |                                | 🔄 2026-11-30)                                                                |
+//   | ARefusedAccountIsSaidCleanly   | an account archived since the picker loaded: the server's FailedPrecondition  |
 //   |                                | names it in the dialog, the pick drops and the picker re-reads what may pay   |
 //
 // Beside the dialog, THE MONTH'S LIST AS THE PAGE READS IT — the real useExpenses hook, so a story sees that saving
 // invalidates it (queries.ts declares that, not the page).
 
 function MonthProbe() {
-  const query = useExpenses({ teamId: EXPENSE_TEAM, month: CURRENT_MONTH, kind: ExpenseKind.UNSPECIFIED, page: 1, pageSize: 50 });
+  const query = useExpenses({ teamId: EXPENSE_TEAM, month: CURRENT_MONTH, kind: ExpenseKind.UNSPECIFIED, type: ExpenseType.UNSPECIFIED, page: 1, pageSize: 50 });
 
   return (
     <Stack gap="0" fontSize="sm" color="fg.muted">
@@ -47,7 +56,7 @@ function MonthProbe() {
 }
 
 const meta = {
-  title: "Pages/Expenses/RecordExpenseDialog",
+  title: "Pages/Every Team/Accounts/Expenses/RecordExpenseDialog",
   component: RecordExpenseDialog,
   args: { teamId: EXPENSE_TEAM },
   beforeEach: asRole(Role.SELLING_OWNER),
@@ -98,12 +107,16 @@ async function open(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** Pick Paid from — one of the team's operational accounts, in the restock form's picker. */
+/**
+ * Pick Paid from — one of the team's active accounts, in the restock form's picker. Picked once the list takes a click,
+ * and the note is typed once the closed list has handed the focus back to its trigger (pickOption) — before that frame
+ * the keys go to the trigger: the note sent as "T" for "Tokopedia ads — week 2" (#427).
+ */
 async function pickAccount(accountId: bigint) {
   await userEvent.click(screen.getByTestId("expense-paid-from"));
   const option = await screen.findByTestId(`expense-paid-from-option-${accountId}`);
   await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await pickOption(screen.getByTestId("expense-paid-from"), option);
 }
 
 /** Pick a shop — offered on Ads only. */
@@ -114,11 +127,23 @@ async function pickShop(shopId: bigint) {
   await userEvent.click(option);
 }
 
+// A kind is picked as one type of its group (expense-types-sit-under-groups) — the group's first spending type, the
+// Iklan marketplace one for Ads (the one that names a shop).
+const TYPE_OF_KIND: Partial<Record<ExpenseKind, string>> = {
+  [ExpenseKind.ADS]: "adsMarketplace",
+  [ExpenseKind.PAYROLL]: "basicSalary",
+  [ExpenseKind.OPERATIONAL]: "electricity",
+  [ExpenseKind.OTHER]: "otherOut",
+};
+
+// Picked once the type list takes a click (pickOption): until the list's own layer arms it inherits the dialog's
+// `pointer-events: none` — on every opening of the list — and the amount is typed once the closed list has handed the
+// focus back to its trigger (#427).
 async function pickKind(kind: ExpenseKind) {
-  await userEvent.click(screen.getByTestId("expense-kind-select"));
-  const option = await screen.findByTestId(`expense-kind-select-${kind}`);
+  await userEvent.click(screen.getByTestId("expense-type-select"));
+  const option = await screen.findByTestId(`expense-type-select-${TYPE_OF_KIND[kind]}`);
   await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await pickOption(screen.getByTestId("expense-type-select"), option);
 }
 
 // Opened: the date is today's (the day it belongs to, chosen), the kind is NOT pre-picked — filing rent as ads for
@@ -128,7 +153,7 @@ export const Default: Story = {
     await open(canvasElement);
 
     await expect(screen.getByText("Record Expense", { selector: "h2" })).toBeInTheDocument();
-    await expect(screen.getByTestId("expense-kind-select")).toHaveTextContent("Choose a kind");
+    await expect(screen.getByTestId("expense-type-select")).toHaveTextContent("Choose a type");
     await expect(screen.getByTestId("expense-amount")).toHaveValue("");
     await expect(screen.getByText(/payroll paid on the 5th is last month's expense/)).toBeInTheDocument();
     await expect(screen.getByTestId("submit-cost")).toBeDisabled();
@@ -176,13 +201,14 @@ export const RecordingUpdatesTheList: Story = {
     await userEvent.type(screen.getByTestId("expense-note"), "Tokopedia ads — week 2", { delay: 20 });
     await userEvent.click(screen.getByTestId("submit-cost"));
 
-    await expect((await screen.findAllByText("Expense recorded"))[0]).toBeInTheDocument();
+    await toastSays("Expense recorded");
     await waitFor(() => expect(screen.queryByTestId("submit-cost")).toBeNull());
     await waitFor(() => expect(canvas.getByTestId("probe-total")).toHaveTextContent("Rp 7.100.000"));
     await expect(canvas.getByTestId("probe-count")).toHaveTextContent("7 rows");
     await expect(expenseScenario.lastCreate).toEqual({
       teamId: EXPENSE_TEAM,
       kind: ExpenseKind.ADS,
+      type: ExpenseType.ADS_MARKETPLACE,
       amount: 750_000,
       occurredAt: today(),
       shopId: melatiStore.id,
@@ -252,10 +278,10 @@ export const TodayIsJakartasDay: Story = {
   },
 };
 
-// PAID FROM IS REQUIRED (an-expense-must-name-the-account-that-paid): the picker is the restock form's, narrowed to the
-// team's OPERATIONAL accounts — BCA Operasional and ShopeePay Melati, never BCA Gaji (not operational), the archived BNI
-// Lama, or an unknown one. Two to choose from, so nothing is pre-picked; Save waits, and says why. What was sent names
-// the account.
+// PAID FROM IS REQUIRED (an-expense-must-name-the-account-that-paid): the picker is the restock form's, offering every
+// ACTIVE account of the team (any-active-account-pays) — BCA Operasional, ShopeePay Melati and BCA Gaji, which nobody
+// marked — never the archived BNI Lama or an unknown one. Several to choose from, so nothing is pre-picked; Save waits,
+// and says why. BCA Gaji is picked, and what was sent names it.
 export const RecordNeedsPaidFrom: Story = {
   play: async ({ canvasElement }) => {
     await open(canvasElement);
@@ -270,33 +296,35 @@ export const RecordNeedsPaidFrom: Story = {
     await userEvent.click(screen.getByTestId("expense-paid-from"));
     await waitFor(() => expect(screen.getByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`)).toBeVisible());
     await expect(screen.getByTestId(`expense-paid-from-option-${SHOPEEPAY_MELATI}`)).toBeVisible();
-    await expect(screen.queryByText("BCA Gaji")).toBeNull();
+    await expect(screen.getByTestId(`expense-paid-from-option-${BCA_GAJI}`)).toBeVisible();
     await expect(screen.queryByText("BNI Lama")).toBeNull();
-    await userEvent.click(screen.getByTestId(`expense-paid-from-option-${SHOPEEPAY_MELATI}`));
+    await userEvent.click(screen.getByTestId(`expense-paid-from-option-${BCA_GAJI}`));
 
     await waitFor(() => expect(save).toBeEnabled());
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("ShopeePay Melati");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji");
     await userEvent.click(save);
 
-    await waitFor(() => expect(expenseScenario.lastCreate?.financeAccountId).toBe(SHOPEEPAY_MELATI));
+    await waitFor(() => expect(expenseScenario.lastCreate?.financeAccountId).toBe(BCA_GAJI));
     await expect(expenseScenario.lastCreate?.shopId).toBe(0n);
   },
 };
 
-// NO OPERATIONAL ACCOUNT: nothing may pay, so the form cannot be sent — as for a restock. The picker says so (and is
-// off), a hint says an admin marks one and links to the accounts page, and Save stays off whatever else is filled in.
-export const RecordWithNoOperationalAccount: Story = {
-  beforeEach: () => noOperationalAccountForStory(EXPENSE_TEAM),
+// NO ACCOUNT AT ALL: nothing may pay, so the form cannot be sent — as for a restock. The picker says so (and is off), a
+// hint says an admin creates one and links to the accounts page, and Save stays off whatever else is filled in. Nothing
+// is said about marking: any active account pays (any-active-account-pays).
+export const RecordWithNoAccount: Story = {
+  beforeEach: () => noAccountForStory(EXPENSE_TEAM),
   play: async ({ canvasElement }) => {
     await open(canvasElement);
 
     await pickKind(ExpenseKind.PAYROLL);
     await userEvent.type(screen.getByTestId("expense-amount"), "4000000", { delay: 20 });
 
-    const hint = await screen.findByTestId("expense-no-operational", {}, { timeout: 4000 });
-    await expect(hint).toHaveTextContent("This team has no operational account");
+    const hint = await screen.findByTestId("expense-no-account", {}, { timeout: 4000 });
+    await expect(hint).toHaveTextContent("This team has no account yet");
+    await expect(hint).not.toHaveTextContent(/operational|marks/i);
     await expect(screen.getByTestId("expense-open-accounts")).toHaveAttribute("href", "/financial-accounts");
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("No operational account — ask an admin to mark one");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("No account to choose");
     await expect(screen.getByTestId("expense-paid-from")).toBeDisabled();
     await expect(screen.getByTestId("expense-form-missing-account")).toBeInTheDocument();
     await expect(screen.getByTestId("submit-cost")).toBeDisabled();
@@ -317,9 +345,10 @@ export const ShopIsOnlyForAds: Story = {
     await expect(save).toBeEnabled();
 
     await pickKind(ExpenseKind.ADS);
-    await expect(await screen.findByTestId("expense-shop-field")).toBeVisible();
-    await expect(screen.getByTestId("expense-form-missing-shop")).toHaveTextContent("the shop the ads ran for");
-    await expect(save).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId("expense-shop-field")).toBeVisible(), { timeout: 5000 });
+    // Optional: nothing is missing for it, so Save stays on.
+    await expect(screen.queryByTestId("expense-form-missing-shop")).toBeNull();
+    await expect(save).toBeEnabled();
     await pickShop(shops[0]!.id);
     await waitFor(() => expect(save).toBeEnabled());
 
@@ -334,10 +363,42 @@ export const ShopIsOnlyForAds: Story = {
   },
 };
 
+// ADS FOR NO SINGLE SHOP (an-expense-names-a-shop-only-for-ads, its 🔄 of 2026-11-30): Iklan marketplace keeps its shop
+// field, but it is OPTIONAL — its label and its placeholder say so, it is not on the missing list, and Save sends
+// shop_id 0 when none is picked. Saved, the month behind the dialog moves.
+export const AdsWithoutAShopSendsShop0: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    const save = screen.getByTestId("submit-cost");
+
+    await pickKind(ExpenseKind.ADS);
+    const field = await screen.findByTestId("expense-shop-optional");
+    await waitFor(() => expect(field).toBeVisible(), { timeout: 5000 });
+    await expect(field.querySelector("label")).toHaveTextContent("Shop (optional)");
+    await expect(within(field).getByTestId("shop-select")).toHaveAttribute(
+      "placeholder",
+      "No shop — pick one if the ads ran for it",
+    );
+    await expect(within(field).getByTestId("shop-select")).toHaveValue("");
+    await expect(field.querySelector('[data-part="required-indicator"]')).toBeNull();
+
+    await userEvent.type(screen.getByTestId("expense-amount"), "750000", { delay: 20 });
+    await pickAccount(BCA_OPERASIONAL);
+    await expect(screen.queryByTestId("expense-form-missing")).toBeNull();
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+
+    await waitFor(() => expect(expenseScenario.lastCreate?.type).toBe(ExpenseType.ADS_MARKETPLACE));
+    await expect(expenseScenario.lastCreate?.shopId).toBe(0n);
+    await expect(expenseScenario.lastCreate?.kind).toBe(ExpenseKind.ADS);
+    await waitFor(() => expect(canvas.getByTestId("probe-total")).toHaveTextContent("Rp 7.100.000"));
+  },
+};
+
 // AN ACCOUNT THAT MAY NO LONGER PAY (an-expense-must-name-the-account-that-paid): BCA Operasional is picked, then an admin
-// unmarks it before Save. The server refuses — FailedPrecondition, naming the account — and its words are said in the
-// dialog, which stays open; the pick drops and the picker re-reads the team's operational accounts, so BCA Operasional
-// is gone from it. Nothing is recorded.
+// archives it before Save. The server refuses — FailedPrecondition, naming the account — and its words are said in the
+// dialog, which stays open; the pick drops and the picker re-reads the team's active accounts, so BCA Operasional is gone
+// from it. Nothing is recorded.
 export const ARefusedAccountIsSaidCleanly: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
@@ -345,11 +406,11 @@ export const ARefusedAccountIsSaidCleanly: Story = {
     await pickKind(ExpenseKind.PAYROLL);
     await userEvent.type(screen.getByTestId("expense-amount"), "2000000", { delay: 20 });
     await pickAccount(BCA_OPERASIONAL);
-    unmarkOperationalForStory(BCA_OPERASIONAL);
+    archiveAccountForStory(BCA_OPERASIONAL);
     await userEvent.click(screen.getByTestId("submit-cost"));
 
     await expect(await screen.findByTestId("expense-form-error")).toHaveTextContent(
-      "BCA Operasional is not one of the team's active operational accounts — pick another, or ask an admin to mark it operational",
+      "BCA Operasional is archived — it is not one of the team's active accounts",
     );
     await expect(screen.getByTestId("submit-cost")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("expense-paid-from")).not.toHaveTextContent("BCA Operasional"));

@@ -1,14 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, typeInto } from "./kit";
+import { escapeList } from "../../../components/chrome/layerStory";
+import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, rackListOpen, typeCount } from "./kit";
 
 // RESTOCK ACCEPT — a line's third column: the good units onto placements, adding up to exactly what is good.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockAccept/PutAway",
+  title: "Pages/Warehouse/Inventories/Restock/Accept/PutAway",
   ...ACCEPT_META,
 } satisfies Meta;
 
@@ -37,8 +38,11 @@ export const PutAwayWaitsForTheCount: Story = {
     await expect(qty).toBeEnabled();
     await expect(line.getByTestId(`accept-add-placement-${id}`)).toBeEnabled();
 
-    // At most what is good — the box clamps back as it is left.
-    await typeInto(qty, "20");
+    // At most what is good — the box clamps back as it is left. Typed with the kit's typeCount (#429): a key at a time
+    // — at machine speed a late frame landed the 0 at the box's start, "02", which the clamp read back as 2 — and left
+    // only once the page has drawn the 20, since zag clamps the value the page drew last (a Tab before that render left
+    // 20 in the box).
+    await typeCount(qty, "20");
     await userEvent.tab();
     await waitFor(() => expect(qty).toHaveValue("10"));
   },
@@ -70,13 +74,16 @@ export const GoodUnitsMustBeFullyPlaced: Story = {
     const field = within(line.getByTestId(`accept-placement-${id}-0`));
     await userEvent.click(field.getByTestId("rack-select"));
     // The real options render first, so the unplaced pile's absence is not just the list still loading.
-    await field.findByTestId(`rack-select-option-${A_01_1}`);
+    const real = await field.findByTestId(`rack-select-option-${A_01_1}`);
     await expect(field.queryByTestId("rack-select-option-unplaced")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    // The list hears the Esc once its own layer has armed; an Esc before that leaves it open, and place()'s pick
+    // next was not taken (#408). It takes the focus that wait reads in a frame, which a loaded host draws late (#420).
+    await rackListOpen(real);
+    await escapeList(field.getByTestId("rack-select"), real);
 
     // 6 onto A-01-1 — 4 still to place.
     await place(canvasElement, id, 0, A_01_1);
-    await typeInto(line.getByTestId(`accept-placement-qty-${id}-0`), "6");
+    await typeCount(line.getByTestId(`accept-placement-qty-${id}-0`), "6");
     await waitFor(() => expect(line.getByTestId(`accept-unbalanced-${id}`)).toHaveTextContent("4"));
     await expectAccept(canvasElement, false);
 
@@ -86,11 +93,11 @@ export const GoodUnitsMustBeFullyPlaced: Story = {
     const second = within(line.getByTestId(`accept-placement-${id}-1`));
     await userEvent.click(second.getByTestId("rack-select"));
     const held = await second.findByTestId(`rack-select-option-${A_01_1}`);
-    await waitFor(() => expect(held).toBeVisible());
+    await rackListOpen(held);
     await expect(held).toHaveAttribute("data-disabled");
-    await userEvent.keyboard("{Escape}");
+    await escapeList(second.getByTestId("rack-select"), held);
     await place(canvasElement, id, 1, B_02_1);
-    await typeInto(line.getByTestId(`accept-placement-qty-${id}-1`), "4");
+    await typeCount(line.getByTestId(`accept-placement-qty-${id}-1`), "4");
     await waitFor(() => expect(line.getByTestId(`accept-balanced-${id}`)).toBeInTheDocument());
     await expectAccept(canvasElement, true);
   },

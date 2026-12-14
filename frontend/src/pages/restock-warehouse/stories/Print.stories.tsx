@@ -23,7 +23,7 @@ const AllDates = routedPage(
 );
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouse/Print",
+  title: "Pages/Warehouse/Inventories/Restock/List/Print",
   ...WAREHOUSE_META,
   component: AllDates,
 } satisfies Meta;

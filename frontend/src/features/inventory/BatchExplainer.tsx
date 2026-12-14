@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Flex, Icon, List, Portal, Stack, Text, Tooltip } from "@chakra-ui/react";
+import { Box, Button, Flex, Icon, IconButton, List, Portal, Stack, Text, Tooltip } from "@chakra-ui/react";
 import { ArrowRight, CircleHelp } from "lucide-react";
 
 export const description =
-  "What a batch is, said on the screens that list batches — \"Apa itu batch?\" with its ? icon, the answer in a TOOLTIP: stock that came in together at one price, one per product of an accepted restock (and from returns, transfers in and counts), priced at the landed cost, taken oldest first, a record of value — not of place — and an example. Hover or focus opens it; a click or a tap opens and shuts it, so a phone reads it too.";
+  "What a batch is, said on the screens that list batches — \"Apa itu batch?\" with its ? icon, the answer in a TOOLTIP: stock that came in together at one price, one per product of an accepted restock (and from returns, transfers in and counts), priced at the landed cost, taken oldest first, a record of value — not of place — and an example. Hover or focus opens it; a click or a tap opens and shuts it, so a phone reads it too. `iconOnly` draws the ? alone, beside a page's title, its words kept as its name.";
 
 // WHAT A BATCH IS, ON THE SCREEN (owner: *"inisiasi dan kasih keterangan batch itu apa"*, then *"penjelasan batch
 // jangan collapse, tooltips?"*, a-batch-says-what-it-is). The word is the warehouse's own, and it is not obvious: two
@@ -25,7 +25,18 @@ export const description =
 //
 // The rules it states are the business record's: one-batch-per-line, unit-price-is-line-price-plus-costs-per-unit, and
 // the batch ledger's oldest-first (docs/business/inventory/). It explains; it decides nothing.
-export function BatchExplainer({ testId = "batch-explainer" }: { testId?: string }) {
+export function BatchExplainer({
+  testId = "batch-explainer",
+  iconOnly = false,
+}: {
+  testId?: string;
+  /**
+   * The ? ALONE, beside the word it explains — a page's title (owner, on the batch list: *"A"*, the-batch-explainer-sits-
+   * by-the-title): no line of its own under the subtitle. Its words stay its name, so a screen reader still says
+   * *Apa itu batch?*; the tooltip is the same.
+   */
+  iconOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const k = (key: string) => t(`batches.explainer.${key}`);
   const [open, setOpen] = useState(false);
@@ -41,21 +52,36 @@ export function BatchExplainer({ testId = "batch-explainer" }: { testId?: string
       positioning={{ placement: "bottom-start" }}
     >
       <Tooltip.Trigger asChild>
-        <Button
-          size="xs"
-          variant="ghost"
-          colorPalette="gray"
-          color="fg.muted"
-          px="1"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          data-testid={`${testId}-toggle`}
-        >
-          <Icon as={CircleHelp} boxSize="4" />
-          <Box as="span" textDecoration="underline dotted" textUnderlineOffset="3px">
-            {k("toggle")}
-          </Box>
-        </Button>
+        {iconOnly ? (
+          <IconButton
+            size="xs"
+            variant="ghost"
+            colorPalette="gray"
+            color="fg.muted"
+            aria-label={k("toggle")}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            data-testid={`${testId}-toggle`}
+          >
+            <Icon as={CircleHelp} boxSize="4" />
+          </IconButton>
+        ) : (
+          <Button
+            size="xs"
+            variant="ghost"
+            colorPalette="gray"
+            color="fg.muted"
+            px="1"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            data-testid={`${testId}-toggle`}
+          >
+            <Icon as={CircleHelp} boxSize="4" />
+            <Box as="span" textDecoration="underline dotted" textUnderlineOffset="3px">
+              {k("toggle")}
+            </Box>
+          </Button>
+        )}
       </Tooltip.Trigger>
 
       <Portal>

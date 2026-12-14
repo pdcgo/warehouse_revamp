@@ -24,15 +24,21 @@ func InitializeApp() (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	service := shipment_v1.NewService(db)
+	configuration := config.Biteship
+	tracker := shipment_v1.NewTracker(configuration)
+	service := shipment_v1.NewService(db, tracker)
 	signer := NewSigner(config)
 	cacheManager := NewCache(config)
 	roleResolver := NewRoleResolver(db, cacheManager)
-	serveMux, err := NewServeMux(service, signer, roleResolver)
+	tracing, err := NewTracing(config)
+	if err != nil {
+		return nil, err
+	}
+	serveMux, err := NewServeMux(service, signer, roleResolver, tracing)
 	if err != nil {
 		return nil, err
 	}
 	server := NewServer(config, serveMux)
-	app := NewApp(server, config)
+	app := NewApp(server, config, tracing)
 	return app, nil
 }

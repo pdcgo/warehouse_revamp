@@ -210,7 +210,7 @@ func TestPerf_SettlementPost(t *testing.T) {
 			SourceType:     "importer",
 			SettlementType: "fund",
 			Change:         1_000,
-			Balance:        1_000,
+			OrderBalance:   orderBalanceOf(1_000),
 			UniqueID:       fmt.Sprintf("seed-%d", i),
 			OccurredOn:     perfStart,
 			PostedOn:       perfStart,

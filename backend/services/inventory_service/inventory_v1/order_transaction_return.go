@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	models "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
@@ -29,8 +30,9 @@ var errReturnTakeMissing = errors.New("no order take with that id for this selli
 //  3. The broken and missing units are the return's door rows with the crew's note, the selling team's
 //     (a-short-return-is-missing-at-the-door, a-broken-returned-unit-is-thrown-away-at-the-door,
 //     a-return-door-row-carries-an-optional-note) — no payable, no claim, no Inventory Lost: nothing else reads them.
-//  4. The products the sound units come back as are linked to the return warehouse
-//     (a-transfer-links-its-products-to-the-receiver — every way a product reaches a warehouse links it there).
+//  4. The products the sound units come back as are linked to the return warehouse, under the selling team that owns
+//     them (a-transfer-links-its-products-to-the-receiver — every way a product reaches a warehouse links it there;
+//     the-warehouse-link-names-its-owner-team).
 func (s *Service) OrderTransactionReturn(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.OrderTransactionReturnRequest],
@@ -92,7 +94,7 @@ func (s *Service) OrderTransactionReturn(
 		posted   bool
 	)
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = inventory_ledgers.StockTransaction(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		// The take's row, locked: two accepts of one parcel in the same second queue here, and the second reads the
 		// first's claim instead of minting again. It is also the check that the take is this selling team's order, and
 		// still stands — a rolled-back take (a cancelled order) gave its units back already.
@@ -155,7 +157,9 @@ func (s *Service) OrderTransactionReturn(
 			}
 		}
 
-		linkErr := linkWarehouseProductIDs(tx, warehouseID, linked)
+		// Under the returned batches' owner — PostReturn mints every one for the selling team, the product each line
+		// comes back as being that team's own (the-warehouse-link-names-its-owner-team).
+		linkErr := linkWarehouseProductIDs(tx, warehouseID, r.TeamID, linked)
 		if linkErr != nil {
 			return linkErr
 		}
@@ -166,6 +170,10 @@ func (s *Service) OrderTransactionReturn(
 		return tx.Create(&models.OrderReturnCheck{TakeTransactionID: takeID, TransactionID: t.ID}).Error
 	})
 	if err != nil {
+		// The return accept reads this in process: a count holding a rack is refused naming who started it
+		// (count_lock_names.go).
+		s.nameCountStarters(ctx, err)
+
 		return nil, returnErr(err)
 	}
 
