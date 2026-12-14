@@ -42,7 +42,7 @@ const found = create(LiabilityLogSchema, {
 });
 
 const meta = {
-  title: "Pages/Every Team/Accounts/Liability/Detail/Ledger Table",
+  title: "Pages/Every Team/Liability/Detail/Ledger Table",
   component: LiabilityLedgerTable,
   args: { rows: receivable, emptyText: "Nothing is owed to you in this period." },
 } satisfies Meta<typeof LiabilityLedgerTable>;

@@ -20,7 +20,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Every Team/Accounts/Liability/List/Rows",
+  title: "Pages/Every Team/Liability/List/Rows",
   component: LiabilityListPage,
   render: () => <Routed />,
   parameters: { signedIn: true, dataRouter: true },

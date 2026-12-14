@@ -3,10 +3,10 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, CloseButton, Dialog, Field, Portal, Stack, Text, Textarea } from "@chakra-ui/react";
 
-import { rpcError } from "../../../api/clients";
-import { formatRupiah } from "../../../lib/money";
-import { useRejectPayment } from "../../../features/liability/queries";
-import type { LiabilityPayment } from "../../../gen/warehouse/liability/v1/liability_pb";
+import { rpcError } from "../../api/clients";
+import { formatRupiah } from "../../lib/money";
+import { useRejectPayment } from "./queries";
+import type { LiabilityPayment } from "../../gen/warehouse/liability/v1/liability_pb";
 
 interface RejectPaymentDialogProps {
   /** The payment being refused, or null when the dialog is closed. */

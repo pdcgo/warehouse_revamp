@@ -273,7 +273,10 @@ async function recordedAsPending(page: Page, payer: Payer, creditor: string, pai
 async function creditorSeesPendingWithProof(reader: Page, payerTeam: string, paymentId: string) {
   const theirs = await openTheirs(reader, payerTeam);
   await expect.soft(theirs.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Pending");
-  await expect.soft(theirs.getByTestId(`liability-detail-confirm-${paymentId}`)).toBeVisible();
+  // Accept offered — in the row's ⋯ (#448: the row carries its acts; the step button only from 1440).
+  await theirs.getByTestId(`liability-detail-payment-actions-${paymentId}`).click();
+  await expect.soft(reader.getByTestId(`liability-detail-payment-accept-${paymentId}`)).toBeVisible();
+  await reader.keyboard.press("Escape");
 
   const links = theirs.getByTestId(`liability-detail-payment-${paymentId}`).locator('[data-testid^="liability-detail-proof-"]');
   await expect(links).toHaveCount(1);

@@ -52,7 +52,10 @@
     "sectionTeam": "Tim",
     "bundles": "Bundel",
     "foundStock": "Stok Ditemukan",
-    "apps": "Aplikasi"
+    "apps": "Aplikasi",
+    "liabilityPayments": "Pembayaran",
+    "liabilityBalances": "Piutang & Hutang",
+    "liabilityLimits": "Batas & Ketentuan"
   },
   "menu": {
     "theme": "Tema",
@@ -121,7 +124,8 @@
     "requestAsked": "Meminta Anda membayar",
     "overLimit": "{{percent}}% dari batas yang Anda tetapkan — pesanan berikutnya ditolak",
     "frozenLimit": "Dibekukan — pesanan berikutnya ditolak",
-    "kindLabel": "Jenis tim"
+    "kindLabel": "Jenis tim",
+    "balancesTitle": "Piutang & Hutang"
   },
   "liabilityDetail": {
     "title": "Kewajiban",
@@ -231,7 +235,9 @@
     "recordProofAttach": "Lampirkan Bukti",
     "recordProofAttachAnother": "Lampirkan Lagi",
     "colRecordedBy": "Dicatat oleh",
-    "recordedBy": "Dicatat oleh {{name}}"
+    "recordedBy": "Dicatat oleh {{name}}",
+    "limitYouSetLabel": "Batas kredit yang Anda tetapkan",
+    "limitYouSetLink": "Ubah di Batas & Ketentuan"
   },
   "common": {
     "perPage": "Per halaman",
@@ -7258,5 +7264,30 @@
       "switchFailed": "Pengaturan notifikasi push tidak dapat disimpan",
       "opening": "Membuka notifikasi…"
     }
+  },
+  "liabilityPayments": {
+    "title": "Pembayaran",
+    "tabMine": "Pembayaran Saya",
+    "tabOther": "Pembayaran Tim Lain",
+    "colTeam": "Tim",
+    "emptyMine": "Anda belum mencatat pembayaran dalam rentang ini.",
+    "emptyOther": "Belum ada tim yang mencatat pembayaran kepada Anda dalam rentang ini.",
+    "rowActions": "Aksi pembayaran",
+    "menuTitle": "{{amount}} · {{name}}",
+    "colRecorded": "Dicatat"
+  },
+  "liabilityLimits": {
+    "title": "Batas & Ketentuan",
+    "subtitle": "Batas kredit yang Anda tetapkan untuk tim lain, dan setiap perubahannya.",
+    "tabLimits": "Batas",
+    "tabHistory": "Riwayat perubahan",
+    "colTeam": "Tim",
+    "colLimit": "Batas kredit",
+    "colUsed": "Terpakai",
+    "defaultName": "Bawaan — semua tim tanpa batas sendiri",
+    "defaultLine": "Tim yang memakainya: {{count}}",
+    "owes": "berutang {{amount}}",
+    "rowActions": "Aksi batas",
+    "empty": "Anda belum menetapkan batas — semua tim tanpa batas."
   }
 }

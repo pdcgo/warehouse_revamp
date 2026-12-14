@@ -5,19 +5,18 @@ import { Box, Button, Flex, Heading, Icon, IconButton, Spacer, Stack, Tabs, Text
 import { ArrowLeft, BellRing, Plus } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { ChangeLogPanel } from "../../features/liability/ChangeLogPanel";
-import { TermsPanel } from "./components/TermsPanel";
 import { LimitSetOnYou } from "./components/LimitSetOnYou";
+import { LimitYouSet } from "./components/LimitYouSet";
 import { LiabilityLedgerTable } from "./components/LiabilityLedgerTable";
-import { RejectPaymentDialog } from "./components/RejectPaymentDialog";
-import { AcceptPaymentDialog } from "./components/AcceptPaymentDialog";
+import { RejectPaymentDialog } from "../../features/liability/RejectPaymentDialog";
+import { AcceptPaymentDialog } from "../../features/liability/AcceptPaymentDialog";
+import { PaymentRows, TEAM_PAGE_PAYMENT_IDS } from "../../features/liability/PaymentRows";
 import { PaymentRequestNotice } from "./components/PaymentRequestNotice";
 import { MakePaymentDialog } from "./components/MakePaymentDialog";
-import { PaymentTable } from "./components/PaymentTable";
 import { PairSummary } from "./components/PairSummary";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
-import { canCancelPayment, canRequestPayment } from "../../lib/roles";
+import { canCancelPayment, canRequestPayment, canSetLiabilityTerms } from "../../lib/roles";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import {
@@ -40,7 +39,7 @@ import {
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { FilterBar, FilterField } from "../../components/chrome/FilterBar";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { useIsMobile } from "../../layouts/shell";
+import { useIsMobile, useIsWide } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { CompactActions } from "../../components/chrome/CompactActions";
 
@@ -76,32 +75,34 @@ function teamKindKey(type: TeamType): string {
 }
 
 // LiabilityDetailPage is the running history of ONE relationship (#222/§5.1 B) — a PAGE, not a dialog
-// (CLAUDE.md), reached by clicking a row on the liability list. The balance log in four cuts of one read — ALL, the
+// (CLAUDE.md), reached by clicking a row on Piutang & Hutang. The balance log in three cuts of one read — ALL, the
 // whole running ledger, first and the default (the-team-balance-screens-are-accepted), then the receivable and
-// payable directions — the payment records split by who recorded them (mine — you paid them — and theirs, which only
-// you accept), the limit's changes and the pair's terms.
+// payable directions — and the payment records split by who recorded them (mine — you paid them — and theirs, which only
+// you accept). The limit's terms and its change log are NOT here any more: they moved to Kewajiban ▸ Batas & Ketentuan
+// (owner B, liability-is-its-own-menu-of-three — reversing terms-live-on-the-pair-detail), and the page keeps the limit's
+// METER under the position cards (LimitYouSet), so credit_limit.md's *limit shown on the team* still holds.
 //
 // A PHONE GETS ITS OWN ARRANGEMENT (the-team-balance-phone-layout-is-accepted) — a JS breakpoint, never CSS hiding: a
-// one-row header, the position card full width, the date range in the Filter sheet, the seven tabs scrolling in one
-// row, and every ledger entry, payment and limit change a block.
+// one-row header, the position card full width, the date range in the Filter sheet, the five tabs scrolling in one
+// row, and every ledger entry and payment a block.
+//
+// THE PAYMENT TABS DRAW KEWAJIBAN ▸ PEMBAYARAN'S ROWS (owner A, the prototype's accept): one table for both pages
+// (features/liability/PaymentRows) — a waiting payment's *Terima* on the row from 1440, its ⋯ *Terima* · *Tolak*; our
+// own pending payment's ⋯ *Batalkan*. The inline buttons are gone.
 export function LiabilityDetailPage() {
   const { t } = useTranslation();
   const phone = useIsMobile();
+  const wide = useIsWide();
   const { current } = useTeam();
   const navigate = useNavigate();
   const params = useParams();
 
   const counterpartyId = BigInt(params.counterpartyId ?? "0");
 
+  // Two lists share this screen — entries and payments — and each pages on its own: one shared page number would turn
+  // to page 2 of a list the reader is not looking at.
   const [entryPage, setEntryPage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
-  // The CREDIT LIMIT log pages on its own. Three lists share this screen — entries, payments and
-  // limit changes — and one shared page number would turn to page 2 of a log the reader is not
-  // looking at, then show them page 2 of the one they are.
-  //
-  // ⚠ It belongs HERE, with the other hooks, above the `if (!current)` guard below. Declared after
-  // that early return it runs on only one of the two paths, and React throws on the hook order.
-  const [limitPage, setLimitPage] = useState(1);
   // THE DATE RANGE LIVES IN THE URL (a-lists-filters-live-in-the-url) — it narrows every tab, so a refresh keeps it.
   // The tabs are views of the pair, not filters, and stay where they are.
   const [dateRange, setDateRangeRaw] = useUrlState("range", ALL_DATES, dateRangeCodec);
@@ -115,7 +116,6 @@ export function LiabilityDetailPage() {
     setDateRangeRaw(next);
     setEntryPage(1);
     setPaymentPage(1);
-    setLimitPage(1);
   };
   const setTab = (next: string) => {
     setTabRaw(next);
@@ -259,21 +259,25 @@ export function LiabilityDetailPage() {
     }
   }
 
-  const paymentTable = (rows: LiabilityPayment[] | undefined, emptyKey: string, withConfirm: boolean) =>
+  const paymentTable = (rows: LiabilityPayment[] | undefined, emptyKey: string, side: "mine" | "other") =>
     rows === undefined ? (
       <ListSkeleton testId="liability-detail-tab-loading" />
     ) : (
-    <PaymentTable
-      rows={rows}
-      emptyText={t(emptyKey)}
-      withConfirm={withConfirm}
-      writable={writable}
-      readerTeamId={readerTeamId}
-      onConfirm={setConfirmTarget}
-      onReject={setRejectTarget}
-      onCancel={mayCancel ? setCancelTarget : undefined}
-      phone={phone}
-    />
+      <PaymentRows
+        rows={rows}
+        tab={side}
+        teamId={readerTeamId}
+        emptyText={t(emptyKey)}
+        // A monitor reads; accepting and refusing are this team's, the creditor's, on its Team payments tab.
+        mayDecide={writable}
+        mayCancel={mayCancel}
+        wide={wide}
+        phone={phone}
+        onAccept={setConfirmTarget}
+        onReject={setRejectTarget}
+        onCancel={setCancelTarget}
+        ids={TEAM_PAGE_PAYMENT_IDS}
+      />
     );
 
   const ledgerTable = (emptyKey: string) =>
@@ -389,6 +393,14 @@ export function LiabilityDetailPage() {
         {/* THE LIMIT THEY SET ON YOU — only when this team is the debtor on the pair, so the creditor's
             view is untouched (the-debtor-sees-the-limits-set-on-it). */}
         <LimitSetOnYou teamId={current.teamId} creditorId={counterpartyId} creditorName={name} />
+        {/* THE LIMIT THIS TEAM SET ON THEM — the meter the Terms tab drew, kept on the page now that the limits live on
+            Batas & Ketentuan (liability-is-its-own-menu-of-three). */}
+        <LimitYouSet
+          teamId={current.teamId}
+          counterpartyId={counterpartyId}
+          debt={balance > 0 ? balance : 0}
+          mayEdit={writable && canSetLiabilityTerms(current.role)}
+        />
       </Stack>
       {/* The position row carries no oldest-unsettled timestamp — LiabilityLogList returns only the
           balance, so "oldest unsettled N days" is omitted here (it lives on the list's position row). */}
@@ -434,7 +446,7 @@ export function LiabilityDetailPage() {
         <Tabs.Root value={tab} onValueChange={(e) => setTab(e.value)} variant="line" lazyMount unmountOnExit>
           <Tabs.List
             ref={tabList}
-            // Seven tabs do not fit 390px, so on a phone they SCROLL in one row rather than overlap.
+            // Five tabs do not fit 390px, so on a phone they SCROLL in one row rather than overlap.
             {...(phone ? { overflowX: "auto", flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}
             data-scroll={phone ? "x" : undefined}
           >
@@ -453,23 +465,9 @@ export function LiabilityDetailPage() {
             <Tabs.Trigger value="team" {...trigger} data-testid="liability-detail-tab-team">
               {t("liabilityDetail.tabTeam")}
             </Tabs.Trigger>
-            {/* THE CREDIT LIMIT LOG — `team_balance_design.md` §Detail Pair Team Balance 2.
-                ⚠ It is a DIFFERENT log from the ledger tabs beside it. Those are money that MOVED;
-                this is a RULE that changed. Both belong on this page because a person asking "why
-                is this team blocked" needs the limit's history and the balance's history together —
-                but they must never be merged into one list, because they have different grains and
-                only one of them is a ledger. */}
-            <Tabs.Trigger value="limits" {...trigger} data-testid="liability-detail-tab-limits">
-              {t("liabilityDetail.tabLimits")}
-            </Tabs.Trigger>
-            {/* WHERE THE LIMIT IS SET — terms-live-on-the-pair-detail.
-                ⚠ It was a screen of its own at `/liability/terms`, listing every counterparty in one
-                table. Terms belong beside the pair they govern, so the list is gone and each pair
-                carries its own. The tab beside this one is the same limit's HISTORY: one writes the
-                rule, the other shows how it changed. */}
-            <Tabs.Trigger value="terms" {...trigger} data-testid="liability-detail-tab-terms">
-              {t("liabilityDetail.tabTerms")}
-            </Tabs.Trigger>
+            {/* ⚠ NO *Limit changes* AND NO *Terms* TAB any more — both live on Kewajiban ▸ Batas & Ketentuan (owner B,
+                liability-is-its-own-menu-of-three, reversing terms-live-on-the-pair-detail). The limit's meter stays above
+                (LimitYouSet), linking there for those who may set it. */}
             <Tabs.Indicator />
           </Tabs.List>
 
@@ -496,44 +494,16 @@ export function LiabilityDetailPage() {
 
           <Tabs.Content value="mine" animationStyle="swap">
             <Stack gap="card" data-testid="liability-detail-mine">
-              {paymentTable(payments, "liabilityDetail.emptyMine", false)}
+              {paymentTable(payments, "liabilityDetail.emptyMine", "mine")}
               {paymentPager("liability-detail-mine-pager")}
             </Stack>
           </Tabs.Content>
 
           <Tabs.Content value="team" animationStyle="swap">
             <Stack gap="card" data-testid="liability-detail-team">
-              {paymentTable(payments, "liabilityDetail.emptyTeam", true)}
+              {paymentTable(payments, "liabilityDetail.emptyTeam", "other")}
               {paymentPager("liability-detail-team-pager")}
             </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="terms" animationStyle="swap">
-            <TermsPanel
-              teamId={current.teamId}
-              counterpartyId={counterpartyId}
-              counterpartyName={name}
-              role={current.role}
-              // The page holds a SIGNED balance from this team's side; a meter wants a magnitude, and
-              // a counterparty in credit owes nothing rather than a negative amount.
-              debt={balance > 0 ? balance : 0}
-            />
-          </Tabs.Content>
-
-          <Tabs.Content value="limits" animationStyle="swap">
-            {/* The panel is a DOMAIN component (features/liability), not this page's: the Credit
-                Terms screen renders the same log across every counterparty, and the moment a second
-                page imported it, it stopped being one page's component. */}
-            <ChangeLogPanel
-              teamId={current.teamId}
-              counterpartyId={counterpartyId}
-              nameOf={() => name}
-              page={limitPage}
-              onPageChange={setLimitPage}
-              from={from}
-              to={to}
-              phone={phone}
-            />
           </Tabs.Content>
         </Tabs.Root>
       )}

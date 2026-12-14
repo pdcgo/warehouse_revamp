@@ -117,7 +117,7 @@ export const ACollapsedGroupOpensAFlyout: Story = {
   },
 };
 
-// Collapsed, Kewajiban's count rides its icon's corner — Gudang Pusat's one payment awaiting confirmation.
+// Collapsed, Pembayaran's count rides the Kewajiban group's icon corner — Gudang Pusat's one payment awaiting confirmation.
 export const ACollapsedCountRidesTheIcon: Story = {
   name: "A count rides the icon",
   beforeEach: () => {
@@ -126,9 +126,9 @@ export const ACollapsedCountRidesTheIcon: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Kewajiban is a child of the accounts group, so the count rides the GROUP's icon (the-accounts-hold-what-moves-them).
-    const count = await canvas.findByTestId("nav-group-count-nav.financialAccounts", {}, { timeout: 4000 });
+    // Pembayaran is a child of the Kewajiban group, so the count rides the GROUP's icon (liability-is-its-own-menu-of-three).
+    const count = await canvas.findByTestId("nav-group-count-nav.liability", {}, { timeout: 4000 });
     await expect(count).toHaveTextContent("1");
-    await expect(canvas.getByTestId("nav-group-toggle-nav.financialAccounts")).toContainElement(count);
+    await expect(canvas.getByTestId("nav-group-toggle-nav.liability")).toContainElement(count);
   },
 };

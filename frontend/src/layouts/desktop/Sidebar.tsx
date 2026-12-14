@@ -31,7 +31,7 @@ import { setColorMode, useColorMode } from "../../lib/colorMode";
 import { LanguageSwitch, ThemeSwitch } from "../PreferenceSwitches";
 import { TeamSwitcher } from "../TeamSwitcher";
 import { canDecideFound } from "../../lib/roles";
-import { FOUND_STOCK, NOTIFICATIONS, PROFILE, activeRoute, flattenMenu, isMenuGroup, menuFor, menuSectionsFor, owningGroupLabel } from "../nav";
+import { FOUND_STOCK, LIABILITY_PAYMENTS, NOTIFICATIONS, PROFILE, activeRoute, flattenMenu, isMenuGroup, menuFor, menuSectionsFor, owningGroupLabel } from "../nav";
 import type { MenuGroup, MenuItem, MenuSection } from "../nav";
 
 // THE DESKTOP SIDEBAR — brand, team switcher, navigation, and the user card at the foot.
@@ -57,7 +57,7 @@ import type { MenuGroup, MenuItem, MenuSection } from "../nav";
 //   | an item: icon and name       | the icon, its name in a tooltip                                  |
 //   | a group: an accordion        | the icon and a dot; a CLICK opens a flyout of its children, by    |
 //   |                              | name — never a hover, which a narrow corridor and a touch defeat  |
-//   | Kewajiban (3)                | a small 3 on the icon's corner                                   |
+//   | Kewajiban ▸ Pembayaran (3)   | a small 3 on the Kewajiban group's icon corner                   |
 //   | Found Stock (2)              | the same, for the waiting found requests                         |
 //   | Notifikasi (3) — 9+ past 9   | a dot on the icon's corner, the figure in its tooltip            |
 //   | the user card                | the avatar — the same menu                                       |
@@ -90,10 +90,12 @@ export function Sidebar() {
   const activeTo = activeRoute(menu, location.pathname);
   const owningLabel = owningGroupLabel(menu, activeTo);
 
-  // THE COUNT ON KEWAJIBAN — payments waiting for this team to confirm (`the-sidebar-is-in-sections`). Asked only
-  // where the menu offers Kewajiban, and asked again on every navigation: the sidebar never remounts, and a count
-  // that went stale on the first screen would say "3" all day.
-  const offersLiability = flattenMenu(menu).some((item) => item.to === "/liability");
+  // THE COUNT ON PEMBAYARAN — payments waiting for this team to confirm (`the-sidebar-is-in-sections`), on Kewajiban ▸
+  // Pembayaran, the page where they are accepted (liability-is-its-own-menu-of-three), and on the Kewajiban group's line
+  // while it is shut. Asked only where the menu offers Pembayaran, and asked again on every navigation: the sidebar never
+  // remounts, and a count that went stale on the first screen would say "3" all day.
+  const awaitingTo = LIABILITY_PAYMENTS.to;
+  const offersLiability = flattenMenu(menu).some((item) => item.to === awaitingTo);
   const awaiting = useLiabilityAwaiting(current?.teamId, offersLiability);
   const { refetch: refetchAwaiting } = awaiting;
   useEffect(() => {
@@ -124,7 +126,7 @@ export function Sidebar() {
   const unreadNotifications = notifications?.unread ?? 0;
 
   const countOf = (item: MenuItem) =>
-    item.to === "/liability"
+    item.to === awaitingTo
       ? (awaiting.data ?? 0)
       : item.to === FOUND_STOCK.to && countsFound
         ? (foundWaiting.data ?? 0)
@@ -138,8 +140,8 @@ export function Sidebar() {
       : item.to === NOTIFICATIONS.to
         ? t("notification.unreadCount", { count })
         : t("liability.awaitingNav", { count });
-  // A GROUP CARRIES ITS CHILDREN'S COUNT while it is shut (`the-accounts-hold-what-moves-them`) — Kewajiban sits in the
-  // accounts group now, and a count hidden in a closed drawer is a count nobody acts on.
+  // A GROUP CARRIES ITS CHILDREN'S COUNT while it is shut (`the-accounts-hold-what-moves-them`) — Pembayaran's sits in the
+  // Kewajiban group (liability-is-its-own-menu-of-three), and a count hidden in a closed drawer is a count nobody acts on.
   const countOfGroup = (group: MenuGroup) => group.children.reduce((sum, child) => sum + countOf(child), 0);
 
   // Open the group you are actually IN. With only one group allowed open (#123), landing on a

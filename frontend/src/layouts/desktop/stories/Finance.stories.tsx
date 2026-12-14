@@ -56,8 +56,9 @@ export const ACsGetsTheImportFlat: Story = {
   },
 };
 
-// THE ACCOUNTS HOLD WHAT MOVES THEM (the-accounts-hold-what-moves-them) — one group: the accounts, their report, and the
-// two flows that move them, Biaya and Kewajiban; settlement stays its own group after it.
+// THE ACCOUNTS HOLD WHAT MOVES THEM (the-accounts-hold-what-moves-them) — one group: the accounts, their report, and
+// Biaya; KEWAJIBAN is its own group ABOVE it (liability-is-its-own-menu-of-three — Pembayaran · Piutang & Hutang · Batas &
+// Ketentuan), and settlement stays its own group after both.
 export const TheAccountsHoldWhatMovesThem: Story = {
   name: "Accounts hold what moves them",
   beforeEach: () => {
@@ -71,14 +72,27 @@ export const TheAccountsHoldWhatMovesThem: Story = {
     const groups = Array.from(
       canvas.getByTestId("nav-section-nav.sectionFinance").querySelectorAll("[data-testid^='nav-group-toggle-']"),
     ).map((g) => g.getAttribute("data-testid"));
-    await expect(groups).toEqual(["nav-group-toggle-nav.financialAccounts", "nav-group-toggle-nav.settlement"]);
+    await expect(groups).toEqual([
+      "nav-group-toggle-nav.liability",
+      "nav-group-toggle-nav.financialAccounts",
+      "nav-group-toggle-nav.settlement",
+    ]);
 
     await userEvent.click(finance.getByTestId("nav-group-toggle-nav.financialAccounts"));
     await waitFor(() => expect(finance.getByRole("link", { name: "Accounts" })).toBeVisible());
     await expect(finance.getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/financial-accounts");
     await expect(finance.getByRole("link", { name: "Account Report" })).toHaveAttribute("href", "/financial-accounts/report");
     await expect(finance.getByRole("link", { name: "Expenses" })).toHaveAttribute("href", "/expenses");
-    await expect(finance.getByRole("link", { name: "Liability" })).toHaveAttribute("href", "/liability");
+    // Kewajiban is no line of this group any more (nav.test pins the group's children).
+    await expect(finance.queryByRole("link", { name: "Liability" })).toBeNull();
+
+    // Kewajiban, its three pages in the owner's order.
+    await userEvent.click(finance.getByTestId("nav-group-toggle-nav.liability"));
+    await waitFor(() => expect(finance.getByRole("link", { name: "Payments" })).toBeVisible());
+    const liability = Array.from(canvasElement.querySelectorAll('a[href^="/liability"]')).map((a) => a.getAttribute("href"));
+    await expect(liability).toEqual(["/liability/payments", "/liability", "/liability/limits"]);
+    await expect(finance.getByRole("link", { name: "Receivable & Payable" })).toHaveAttribute("href", "/liability");
+    await expect(finance.getByRole("link", { name: "Limits & Terms" })).toHaveAttribute("href", "/liability/limits");
   },
 };
 
@@ -97,7 +111,8 @@ export const AMemberSeesTheAccountsAlone: Story = {
     await waitFor(() => expect(finance.getByRole("link", { name: "Accounts" })).toBeVisible());
     await expect(finance.getByRole("link", { name: "Account Report" })).toBeVisible();
     await expect(finance.queryByRole("link", { name: "Expenses" })).toBeNull();
-    await expect(finance.queryByRole("link", { name: "Liability" })).toBeNull();
+    await expect(finance.queryByTestId("nav-group-toggle-nav.liability")).toBeNull();
+    await expect(canvasElement.querySelector('a[href^="/liability"]')).toBeNull();
   },
 };
 

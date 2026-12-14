@@ -233,6 +233,44 @@ export function useLiabilityPayments(args: {
   });
 }
 
+// THE PAYMENTS WITH EVERY TEAM — Kewajiban ▸ Pembayaran (liability-is-its-own-menu-of-three): `counterparty_id = 0` lists
+// every pair this team is on (payment_list.go), one SIDE per tab — My Payment (PAID) or Other Team Payment (RECEIVED) —
+// and the period on the day each was recorded, all narrowed on the SERVER before the page, newest first.
+//
+// `listQuery` — a page turn, a period or a tab refines the same question (HARD RULE 10). The kept rows can be the OTHER
+// tab's for a beat, so the answer carries the side it was read for and the page draws only its own (as the team page's
+// payment tabs do).
+export function useEveryTeamPayments(args: {
+  teamId: bigint | undefined;
+  side: LiabilityPaymentSide;
+  page: number;
+  pageSize: number;
+  from?: string;
+  to?: string;
+}) {
+  const { teamId, side, page, pageSize, from = "", to = "" } = args;
+
+  return useQuery({
+    ...listQuery,
+    queryKey: key.liability(teamId, { payments: true, counterpartyId: "all", side, page, pageSize, from, to }),
+    enabled: teamId !== undefined,
+    queryFn: async () => {
+      const res = await liabilityPaymentClient.liabilityPaymentList({
+        teamId: teamId!,
+        filter: { counterpartyId: 0n, awaitingMyConfirmation: false, from, to, side },
+        dataRequest: paymentRowData(),
+        page: { page, limit: pageSize },
+      });
+
+      return {
+        payments: paymentsFromList(res.items, res.ids),
+        side,
+        totalItems: Number(res.pageInfo?.totalItems ?? 0n),
+      };
+    },
+  });
+}
+
 // Record a payment YOU are sending — you are the payer, the counterparty is the creditor. NO ledger
 // effect until they confirm it arrived (two-phase, #188). Every liability read is invalidated on
 // success so the new pending row appears without a manual refetch.

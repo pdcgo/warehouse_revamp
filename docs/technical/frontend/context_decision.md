@@ -1366,6 +1366,8 @@ Keuangan                                      Keuangan
 | supersedes | the flat money items of [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) (*Biaya · Kewajiban · … · Akun Keuangan*), and the *not taken* row of [settlement-is-one-sub-menu](#settlement-is-one-sub-menu) |
 | the names | *Kewajiban* kept for now; *Utang Piutang* (both directions, both team types) was offered and not yet chosen |
 
+🔄 2026-12-14 — **Kewajiban leaves this group** and becomes its own group above it, *Kewajiban ▸ Pembayaran · Piutang & Hutang · Batas & Ketentuan* (owner's instruction, *"Liability is Parent Menu in Finance group, it before accounts menu"*) — [liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three). Akun Keuangan keeps Daftar Akun · Laporan Akun · Biaya; the *names* row's *Utang Piutang* lands as the child *Piutang & Hutang*. Gates and the shut-group count unchanged.
+
 ## the-sidebar-stays-short
 
 > Owner, in chat (2026-10-15): *"kedepannya kita ingin menu di samping tidak kepanjangan"*.
@@ -1380,6 +1382,8 @@ Keuangan                                      Keuangan
 | a new screen | before adding a menu line, say which group it joins; a new top-level line needs a reason |
 
 🔄 2026-12-02 — a new top-level line: **Aplikasi**, the last line of the menu in a section of its own. Its reason is the owner's own instruction (*"menu app at the end of menu"*) — [root-publishes-apps-and-the-teams-download-them](../../business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them) (backlog #242).
+
+🔄 2026-12-14 — a new group line in *Keuangan*: **Kewajiban**, above Akun Keuangan. Its reason is the owner's own instruction — [liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three).
 
 ## the-more-sheet-is-a-menu-and-a-profile
 

@@ -98,11 +98,15 @@ async function ordersAndAds(canvasElement: HTMLElement, w: { group: string; orde
     await expect([...r.cells].map(ruleOf)).toEqual(["0px", "1px", "0px", "0px", "1px"]);
   }
 
-  // Each metric's name sits at its columns' start, beside the rule — not centred across them.
+  // Each metric's name is CENTRED over its columns (owner, 2026-12-14: "its centered, not align to left") — its middle
+  // within a few pixels of its heading's middle, not at the columns' start beside the rule.
   for (const th of [orders, ads]) {
     const name = nameIn(th);
-    await expect(name.getBoundingClientRect().left - th.getBoundingClientRect().left).toBeLessThan(16);
+    const mid = (r: DOMRect) => r.left + r.width / 2;
+    await expect(Math.abs(mid(name.getBoundingClientRect()) - mid(th.getBoundingClientRect()))).toBeLessThan(4);
   }
+  // The long one leaves room on both sides — a start-aligned name would sit against the rule.
+  await expect(nameIn(orders).getBoundingClientRect().left - orders.getBoundingClientRect().left).toBeGreaterThan(16);
 
   return canvas;
 }
@@ -234,6 +238,15 @@ export const AWideMetricsNameStaysInView: Story = {
       await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0));
       await waitFor(() => expect(inView()).toBe(true));
     }
+
+    // Centred on the part of its columns in view: a third of the way along, Expenses' columns fill the box, and its
+    // name sits in the box's middle (owner, 2026-12-14: "its centered, not align to left").
+    scroller.scrollLeft = scroller.scrollWidth / 3;
+    await waitFor(() => {
+      const box = scroller.getBoundingClientRect();
+      const r = name.getBoundingClientRect();
+      expect(Math.abs(r.left + r.width / 2 - (box.left + box.width / 2))).toBeLessThan(12);
+    });
   },
 };
 

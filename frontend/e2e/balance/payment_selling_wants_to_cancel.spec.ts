@@ -349,11 +349,14 @@ test.describe(
       expect(recorded.payment.status).toBe("LIABILITY_PAYMENT_STATUS_RECORDED");
       t.wrong = String(recorded.payment.id);
 
-      // Before: the warehouse is waiting on it, and its row offers Accept.
+      // Before: the warehouse is waiting on it, and its row's ⋯ offers Accept (#448: the row carries its acts — the step
+      // button only from 1440, so the run's 1280 viewport reads the ⋯ alone).
       const wh = await warehousePage(browser);
       const awaitingBefore = await awaitingOf(wh);
       const theirs = await openTheirPayments(wh, t.seller);
-      await expect(theirs.getByTestId(`liability-detail-confirm-${t.wrong}`)).toBeVisible();
+      await theirs.getByTestId(`liability-detail-payment-actions-${t.wrong}`).click();
+      await expect(wh.getByTestId(`liability-detail-payment-accept-${t.wrong}`)).toBeVisible();
+      await wh.keyboard.press("Escape");
 
       // Before, on the payer's side: the debt stands at Rp 50.000 and the claim is Pending with its Cancel.
       const mine = await openMyPayments(page);
@@ -361,14 +364,16 @@ test.describe(
       await expect(mine.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Pending");
 
       await test.step("then: payment cancelled", async () => {
-        await mine.getByTestId(`liability-detail-cancel-${t.wrong}`).click();
+        await mine.getByTestId(`liability-detail-payment-actions-${t.wrong}`).click();
+        await page.getByTestId(`liability-detail-payment-cancel-${t.wrong}`).click();
         const dialog = page.getByRole("alertdialog");
         await expect(dialog).toContainText("Cancel Payment");
         await dialog.getByTestId("confirm-action").click();
         await expect(dialog).toBeHidden();
 
         await expect.soft(mine.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Cancelled");
-        await expect.soft(mine.getByTestId(`liability-detail-cancel-${t.wrong}`)).toHaveCount(0);
+        // Nothing left to take back: the row draws no ⋯.
+        await expect.soft(mine.getByTestId(`liability-detail-payment-actions-${t.wrong}`)).toHaveCount(0);
         // It stays in the history, and the server says so.
         const listed = (await paymentsOf(page, t.seller)).find((p) => String(p.id) === t.wrong);
         expect.soft(listed?.status).toBe("LIABILITY_PAYMENT_STATUS_CANCELLED");
@@ -377,8 +382,8 @@ test.describe(
       await test.step("then: warehouse no longer sees it to confirm", async () => {
         const after = await openTheirPayments(wh, t.seller);
         await expect.soft(after.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Cancelled");
-        await expect.soft(after.getByTestId(`liability-detail-confirm-${t.wrong}`)).toHaveCount(0);
-        await expect.soft(after.getByTestId(`liability-detail-reject-${t.wrong}`)).toHaveCount(0);
+        await expect.soft(after.getByTestId(`liability-detail-payment-step-${t.wrong}`)).toHaveCount(0);
+        await expect.soft(after.getByTestId(`liability-detail-payment-actions-${t.wrong}`)).toHaveCount(0);
 
         // One fewer waiting for it — on the server and on the /liability tile.
         const awaitingAfter = await awaitingOf(wh);

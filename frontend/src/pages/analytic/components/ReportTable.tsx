@@ -153,8 +153,9 @@ export function ReportTable({
   // BANDED — every second row on the palest rose (`striped`, theme.ts's one switch): the Analytic page is the only one
   // whose tables opt in (a-statistic-table-is-banded-and-its-headings-bold, owner: *"for now use just in page
   // analytic"*). A phone's block per row above is not a table row and is not banded.
+  // The scroll box is a size container, so a metric's name can be centred on the part of its columns in view (`cqw`).
   return (
-    <Table.ScrollArea>
+    <Table.ScrollArea containerType="inline-size">
       <Table.Root size="sm" striped data-testid="analytic-table">
         <Table.Header>
           <Table.Row>
@@ -173,7 +174,8 @@ export function ReportTable({
                 {inTwoLines(t(`analytic.group.${groupBy}`))}
               </Table.ColumnHeader>
             )}
-            {/* Each metric once, across its fields — its name at the start, beside the rule. */}
+            {/* Each metric once, across its fields — its name CENTRED over them (owner, 2026-12-14: "its centered, not
+                align to left"). */}
             {headings.map(({ def, label, span }) => (
               <Table.ColumnHeader
                 key={def.metricId}
@@ -184,10 +186,13 @@ export function ReportTable({
                 data-testid={`analytic-head-metric-${metricSlug(def.metricId)}`}
               >
                 {/* A WIDE METRIC'S NAME STAYS IN VIEW: Expenses' 33 figures run past a 1440 screen, and a name centred
-                    across them sat off-screen, the first row reading empty. At its columns' start and held at the
-                    table box's edge while they scroll past (sticky inside its own heading), it reads at every scroll. */}
-                <Box as="span" display="inline-block" position="sticky" left="0" data-metric-name="">
-                  {inTwoLines(label)}
+                    across ALL of them sat off-screen, the first row reading empty. So the name is centred on the part
+                    of its columns in view: a block no wider than the scroll box (100cqw), held at the box's edge while
+                    the columns scroll past (sticky inside its own heading). A metric that fits is simply centred. */}
+                <Box display="block" position="sticky" left="0" maxW="100cqw" textAlign="center">
+                  <Box as="span" display="inline-block" data-metric-name="">
+                    {inTwoLines(label)}
+                  </Box>
                 </Box>
               </Table.ColumnHeader>
             ))}

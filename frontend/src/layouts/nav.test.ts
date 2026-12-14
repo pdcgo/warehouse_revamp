@@ -163,8 +163,8 @@ describe("a selling team's menu", () => {
 });
 
 // BIAYA IS A TEAM MANAGER'S, ON BOTH SIDES (a-warehouse-records-its-expenses): a warehouse's owner and admin find it in the
-// accounts group, in the same place as a selling team's — after the account report, before Kewajiban; its staff do not,
-// as a selling team's CS does not.
+// accounts group, in the same place as a selling team's — after the account report, the group's last line since Kewajiban
+// left it for a group of its own (liability-is-its-own-menu-of-three); its staff do not, as a selling team's CS does not.
 function accountsOf(teamType: TeamType, role: Role) {
   const group = menuFor(teamType, role).find((entry) => isMenuGroup(entry) && entry.label === "nav.financialAccounts");
   if (!group || !isMenuGroup(group)) throw new Error("no accounts group");
@@ -178,13 +178,8 @@ describe("the Expenses (Biaya) menu line", () => {
     ["a warehouse's admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
     ["a selling team's owner", TeamType.SELLING, Role.SELLING_OWNER],
     ["a selling team's admin", TeamType.SELLING, Role.SELLING_ADMIN],
-  ])("is offered to %s, after the account report and before Liability", (_who, teamType, role) => {
-    expect(accountsOf(teamType, role)).toEqual([
-      "/financial-accounts",
-      "/financial-accounts/report",
-      "/expenses",
-      "/liability",
-    ]);
+  ])("is offered to %s, after the account report — and Liability is no longer in the group", (_who, teamType, role) => {
+    expect(accountsOf(teamType, role)).toEqual(["/financial-accounts", "/financial-accounts/report", "/expenses"]);
   });
 
   it.each([
@@ -244,6 +239,53 @@ describe("the root team's own accounts and Biaya", () => {
   ])("are not offered to %s — the admin team is unchanged", (_who, role) => {
     expect(financeOf(TeamType.ADMIN, role)).toBeUndefined();
     expect(flattenMenu(menuFor(TeamType.ADMIN, role)).map((item) => item.to)).not.toContain("/expenses");
+  });
+});
+
+// KEWAJIBAN IS ITS OWN GROUP OF THREE (owner B, liability-is-its-own-menu-of-three; the prototype accepted): the FIRST group
+// of the Finance section, above Akun Keuangan, for both team types' managers — Pembayaran · Piutang & Hutang · Batas &
+// Ketentuan, in the owner's order. A member sees none; the root team and the admin team none.
+function liabilityGroupOf(teamType: TeamType, role: Role) {
+  const group = menuFor(teamType, role).find((entry) => isMenuGroup(entry) && entry.label === "nav.liability");
+
+  return group && isMenuGroup(group) ? group.children.map((item) => [item.to, item.label]) : undefined;
+}
+
+describe("the Kewajiban group", () => {
+  it.each([
+    ["a warehouse's owner", TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER],
+    ["a warehouse's admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+    ["a selling team's owner", TeamType.SELLING, Role.SELLING_OWNER],
+    ["a selling team's admin", TeamType.SELLING, Role.SELLING_ADMIN],
+  ])("is offered to %s — its three pages, first in Finance, above the accounts", (_who, teamType, role) => {
+    expect(liabilityGroupOf(teamType, role)).toEqual([
+      ["/liability/payments", "nav.liabilityPayments"],
+      ["/liability", "nav.liabilityBalances"],
+      ["/liability/limits", "nav.liabilityLimits"],
+    ]);
+    expect(financeOf(teamType, role)?.entries.slice(0, 2).map((entry) => (isMenuGroup(entry) ? entry.label : entry.to))).toEqual([
+      "nav.liability",
+      "nav.financialAccounts",
+    ]);
+  });
+
+  it.each([
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
+    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS],
+    ["Root in the root team", TeamType.ROOT, Role.ROOT],
+    ["the admin team's owner", TeamType.ADMIN, Role.ADMIN_OWNER],
+  ])("is not offered to %s", (_who, teamType, role) => {
+    expect(liabilityGroupOf(teamType, role)).toBeUndefined();
+    expect(flattenMenu(menuFor(teamType, role)).map((item) => item.to)).not.toContain("/liability");
+  });
+
+  it("lights each page on its own address, and Piutang & Hutang on a team's page", () => {
+    const menu = menuFor(TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER);
+
+    expect(activeRoute(menu, "/liability/payments")).toBe("/liability/payments");
+    expect(activeRoute(menu, "/liability/limits")).toBe("/liability/limits");
+    expect(activeRoute(menu, "/liability")).toBe("/liability");
+    expect(activeRoute(menu, "/liability/12")).toBe("/liability");
   });
 });
 

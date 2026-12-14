@@ -10,31 +10,25 @@ import {
   Heading,
   HStack,
   Icon,
-  Spacer,
   Span,
   Stack,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { ChevronRight, Handshake, ScrollText, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Handshake } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useTeam } from "../../features/team/TeamContext";
 import { useLiabilityPositions, useLiabilityTerms } from "../../features/liability/queries";
 import { directionCopy, daysSince } from "../../features/liability/direction";
 import { creditWarning, limitStateOf } from "../../features/liability/CreditMeter";
-import { TermsEditDialog } from "../../features/liability/TermsEditDialog";
-import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
-import { canSetLiabilityTerms } from "../../lib/roles";
-import { Button } from "@chakra-ui/react";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { formatRupiah, rupiahNumber } from "../../lib/money";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
-import { CompactActions } from "../../components/chrome/CompactActions";
 import { RadioPills } from "../../components/inputs/RadioPills";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
@@ -69,11 +63,13 @@ function teamKindKey(type: TeamType): string {
   }
 }
 
-// LiabilityListPage is the liability position list (#221/§5.1 A): one row per counterparty, BOTH
-// directions in one list. Direction is words and TWO columns, never a sign; ageing is the point.
+// LiabilityListPage is Kewajiban ▸ PIUTANG & HUTANG (#221/§5.1 A, renamed by liability-is-its-own-menu-of-three): one row
+// per counterparty, BOTH directions in one list. Direction is words and TWO columns, never a sign; ageing is the point.
+// Its *Default Terms* action is gone — the default row leads Kewajiban ▸ Batas & Ketentuan now (owner B, the prototype
+// accepted).
 //
 // A PHONE GETS ITS OWN ARRANGEMENT (the-team-balance-phone-layout-is-accepted) — a JS breakpoint, never CSS hiding: each
-// pair a block, the search in the row and the other filters in a bottom sheet, Default Terms a header icon.
+// pair a block, the search in the row and the other filters in a bottom sheet.
 export function LiabilityListPage() {
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -106,7 +102,6 @@ export function LiabilityListPage() {
   // key. The box itself shows what was typed at once.
   const q = useDebounced(search.trim());
   const counterpartyType = kind === "all" ? TeamType.UNSPECIFIED : (Number(kind) as TeamType);
-  const [defaultTermsOpen, setDefaultTermsOpen] = useState(false);
 
   // The desktop's team-type filter offers the two kinds; nothing picked is "all" (its placeholder), and its × clears back.
   const kindOptions = useMemo(
@@ -180,12 +175,6 @@ export function LiabilityListPage() {
         : fallback;
   }, [termsQuery.data]);
 
-  const defaultTerms = (termsQuery.data?.terms ?? []).find((row) => row.counterpartyId === 0n);
-
-  // ROOT and ADMIN write somebody else's terms, which is what makes a reason REQUIRED
-  // (a-limit-change-is-recorded). The server decides for real; this only shapes the form.
-  const overrideWriter = current?.role === Role.ROOT || current?.role === Role.ADMINISTRATOR;
-
   // ⚠ THE ROWS ARE THE SERVER'S PAGE AS IT IS. The search, the team type and "awaiting only" used to narrow the 20 rows
   // loaded here, so a team on page 2 read as "no team found" (backlog #34); the server narrows before the page now, and
   // nothing may cut `positions` again in the browser.
@@ -209,22 +198,22 @@ export function LiabilityListPage() {
   // when it is OFF.
   const phoneFilters = [search !== "", kind !== "all", awaitingOnly, !unsettledOnly].filter(Boolean).length;
 
+  const title = t("liability.balancesTitle");
+
   if (!current) {
     return (
       <Stack gap="section">
-        <Heading size="md">{t("liability.title")}</Heading>
+        <Heading size="md">{title}</Heading>
         <Text color="fg.muted">{t("liability.selectTeamView")}</Text>
       </Stack>
     );
   }
 
-  const mayDefaultTerms = canWrite(current) && canSetLiabilityTerms(current.role);
-
   return (
     // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
     <Stack gap="section" animationStyle="enter" data-testid="liability-list-page" data-layout={phone ? "phone" : undefined}>
       <Flex align="center" gap="card" wrap={phone ? "nowrap" : "wrap"}>
-        <Heading size="md">{t("liability.title")}</Heading>
+        <Heading size="md">{title}</Heading>
         <Badge colorPalette="brand" {...(phone ? { minW: "0", truncate: true } : {})}>
           {current.teamName}
         </Badge>
@@ -232,25 +221,6 @@ export function LiabilityListPage() {
           <Badge colorPalette="purple" data-testid="liability-awaiting-nav">
             {t("liability.awaitingNav", { count: awaitingTotal })}
           </Badge>
-        )}
-        {/* A phone's header action is its icon (a-phone-header-action-is-an-icon) — Default Terms moves here from the
-            filter row, which on a phone is the search and the Filter button only. */}
-        {phone && (
-          <>
-            <Spacer />
-            <CompactActions
-              menuLabel={t("common.actions")}
-              actions={[
-                mayDefaultTerms && {
-                  id: "default-terms",
-                  label: t("liability.defaultTerms"),
-                  icon: ScrollText,
-                  testId: "liability-default-terms",
-                  onClick: () => setDefaultTermsOpen(true),
-                },
-              ]}
-            />
-          </>
         )}
       </Flex>
 
@@ -393,27 +363,6 @@ export function LiabilityListPage() {
           <Checkbox.Control />
           <Checkbox.Label>{t("liability.unsettledOnly")}</Checkbox.Label>
         </Checkbox.Root>
-        <Spacer />
-        {/* THE DEFAULT ROW'S ONLY HOME (the-default-terms-row-is-a-dialog-on-the-list).
-
-            ⚠ A DIALOG, NOT A ROUTE. `counterparty_id = 0` is terms for every team without their own —
-            the rule the rows below are exceptions to — and it is NOT A PAIR, so a pair page at
-            `/liability/:counterpartyId` can never show it. A synthetic `/liability/0` was refused:
-            it would put a page in the pair namespace for something that is not a pair, and every
-            row, breadcrumb and back-link would have to special-case it.
-
-            ⚠ IT IS NOT A ROW EITHER, which is why it sits in the toolbar. The rows are
-            counterparties; the default is a rule about the ones with nothing set. */}
-        {mayDefaultTerms && (
-          <Button
-            variant="outline"
-            data-testid="liability-default-terms"
-            onClick={() => setDefaultTermsOpen(true)}
-          >
-            <Icon as={SlidersHorizontal} boxSize="4" />
-            {t("liability.defaultTerms")}
-          </Button>
-        )}
       </Flex>
       )}
 
@@ -584,23 +533,6 @@ export function LiabilityListPage() {
             testId="liability-pager"
           />
         </Stack>
-      )}
-
-      {/* THE DEFAULT ROW — `counterparty_id = 0`, terms for every team without their own.
-
-          ⚠ NO `options` AND NO `editing` COUNTERPARTY: the counterparty is FIXED at 0, so the dialog
-          shows no picker. `editing` carries the existing default when there is one, which is what
-          makes this create-or-update rather than two flows. */}
-      {teamId !== undefined && (
-        <TermsEditDialog
-          open={defaultTermsOpen}
-          onOpenChange={setDefaultTermsOpen}
-          teamId={teamId}
-          editing={defaultTerms}
-          fixedCounterpartyId={0n}
-          options={[]}
-          overrideWriter={overrideWriter}
-        />
       )}
     </Stack>
   );

@@ -32,8 +32,10 @@ import { API_URL } from "../env";
 //   the money landed in; *Liability Payment Accepted* posts a `team_payment` row on BOTH accounts: the payer's goes down,
 //   the creditor's goes up.
 //
-// The WHEN, as the person does it: W's /liability/<Selling 1> page → Their payments → Accept on the pending row →
-// Accept Payment, into W's one operational account (pre-picked). The payment itself is recorded beforehand (the
+// The WHEN, as the person does it: W's /liability/<Selling 1> page → Their payments → the pending row's ⋯ → Accept
+// Payment, into W's one operational account (pre-picked). Since #448 the row carries its acts (one table with Kewajiban ▸
+// Pembayaran, features/liability/PaymentRows.tsx): the step button only from 1440 (the run's 1280 viewport reads the ⋯
+// alone), and a row with nothing left to do draws no ⋯. The payment itself is recorded beforehand (the
 // case's "pending"), through the API.
 //
 // GROUND (beforeAll, as root, through the API): W with its warehouse:owner and its operational account; team q with its
@@ -307,7 +309,8 @@ const isConfirm = (url: string) => url.endsWith("/warehouse.liability.v1.Liabili
 async function openAccept(page: Page, payerTeam: string, paymentId: string, accountName: string) {
   const theirs = await openTheirs(page, payerTeam);
   await expect(theirs.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Pending");
-  await theirs.getByTestId(`liability-detail-confirm-${paymentId}`).click();
+  await theirs.getByTestId(`liability-detail-payment-actions-${paymentId}`).click();
+  await page.getByTestId(`liability-detail-payment-accept-${paymentId}`).click();
 
   await expect(page.getByTestId("liability-detail-confirm-account")).toContainText(accountName);
   const submit = page.getByTestId("liability-detail-confirm-submit");
@@ -339,15 +342,16 @@ async function acceptedOnTheirs(page: Page, payerTeam: string, paid: Record<stri
 
   const theirs = await openTheirs(page, payerTeam);
   await expect.soft(theirs.getByTestId(`liability-detail-payment-status-${paid.id}`)).toHaveText("Accepted");
-  await expect.soft(theirs.getByTestId(`liability-detail-confirm-${paid.id}`)).toHaveCount(0);
-  await expect.soft(theirs.getByTestId(`liability-detail-reject-${paid.id}`)).toHaveCount(0);
+  // Nothing left to decide: no step, and no ⋯ at all (Accept / Reject lived there).
+  await expect.soft(theirs.getByTestId(`liability-detail-payment-step-${paid.id}`)).toHaveCount(0);
+  await expect.soft(theirs.getByTestId(`liability-detail-payment-actions-${paid.id}`)).toHaveCount(0);
 }
 
 // …and on the payer's My payments.
 async function acceptedOnMine(page: Page, creditorTeam: string, paymentId: string) {
   const mine = await openMine(page, creditorTeam);
   await expect.soft(mine.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Accepted");
-  await expect.soft(mine.getByTestId(`liability-detail-cancel-${paymentId}`)).toHaveCount(0);
+  await expect.soft(mine.getByTestId(`liability-detail-payment-actions-${paymentId}`)).toHaveCount(0);
 }
 
 // The payment's entry on a pair's ledger (All).

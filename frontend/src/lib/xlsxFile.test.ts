@@ -204,10 +204,20 @@ describe("writeXlsx — heading groups", () => {
     expect(mergesOf(files)).toEqual(["A1:A2", "B1:D1"]);
   });
 
-  it("writes a group's heading as plain text at its columns' start — no style", async () => {
-    const { cells } = await cellsOf(await writeXlsx(grouped));
+  it("centres a group's heading over its columns — the column in no group and the columns' own stay plain", async () => {
+    const { cells, files } = await cellsOf(await writeXlsx(grouped));
+    // The styles' cell formats in order: a cell's `s` is its index among them.
+    const xfs = [...(/<cellXfs[^>]*>(.*?)<\/cellXfs>/s.exec(files.get("xl/styles.xml") ?? "")?.[1] ?? "").matchAll(/<xf\b[^>]*?(?:\/>|>.*?<\/xf>)/gs)].map(
+      ([xf]) => xf,
+    );
+    const centred = (ref: string) => {
+      const style = cells.get(ref)?.style;
+      return style !== undefined && /<alignment\b[^>]*horizontal="center"/.test(xfs[Number(style)] ?? "");
+    };
 
-    for (const ref of ["A1", "B1", "E1", "B2"]) expect(cells.get(ref)?.style, ref).toBeUndefined();
+    expect(["B1", "E1"].map(centred)).toEqual([true, true]);
+    expect(["B1", "E1"].map((r) => cells.get(r)?.value)).toEqual(["Orders created", grouped.groups[2]!.heading]);
+    for (const ref of ["A1", "B2", "C2"]) expect(cells.get(ref)?.style, ref).toBeUndefined();
   });
 
   it("widens a column whose group's heading is longer than it", async () => {

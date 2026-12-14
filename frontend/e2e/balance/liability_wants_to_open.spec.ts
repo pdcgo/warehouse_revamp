@@ -8,7 +8,9 @@ import { API_URL } from "../env";
 //
 // Given 1 (`e2e` · selling:owner · when *open menu Accounts ▸ Liability*), ONE sample role (guide.md
 // e2e-tests-one-role): one test.describe, its case in parentheses, one test.step("then: …") per then. The WHEN is the
-// side menu: `/`, the Accounts group, its Liability item → `/liability` (the summary cards over every counterparty, one
+// side menu: `/`, the Kewajiban group, its Piutang & Hutang item → `/liability` (#448 moved the list out of Akun
+// Keuangan into a group of its own; the acceptance row still words it *Accounts ▸ Liability*) — the summary cards over
+// every counterparty, one
 // row per counterparty: Payable, then Receivable). Two `regression:` tests follow, as the same owner.
 //
 // Business: balance-manages-reports-and-takes-payments (docs/business/balance/context_decision.md) — the list totals
@@ -223,12 +225,24 @@ async function openList(page: Page, g: Ground) {
   await expect(page.getByTestId(`liability-row-${g.b}`)).toContainText(g.bName);
 }
 
-// The WHEN as position.md test 1 words it — open menu Accounts ▸ Liability: the sidebar's Accounts group, then its
-// Liability item (the group's children stay mounted while it is shut, hidden — open it first); loaded as openList.
+// The WHEN as position.md test 1 words it — open menu Accounts ▸ Liability. Since #448
+// (docs/technical/frontend/liability_list_decision.md#liability-is-its-own-menu-of-three) that list is Kewajiban ▸
+// Piutang & Hutang: the sidebar's own Kewajiban group (nav.liability), then its `/liability` item (the group's children
+// stay mounted while it is shut, hidden — open it first); loaded as openList. The group's three children, in order,
+// are read on the way: Pembayaran, Piutang & Hutang, Batas & Ketentuan — and the list is no longer a line of Akun
+// Keuangan.
 async function openListByMenu(page: Page, g: Ground) {
   await page.goto("/");
-  const group = page.getByTestId("nav-group-toggle-nav.financialAccounts");
-  const item = page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/liability"]');
+  const group = page.getByTestId("nav-group-toggle-nav.liability");
+  const children = page.getByTestId("nav-group-nav.liability").locator("a[href]");
+  await expect(children).toHaveCount(3);
+  expect(await children.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
+    "/liability/payments",
+    "/liability",
+    "/liability/limits",
+  ]);
+  await expect(page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/liability"]')).toHaveCount(0);
+  const item = page.getByTestId("nav-group-nav.liability").locator('a[href="/liability"]');
   await expect(item).toHaveCount(1);
   if (!(await item.isVisible())) await group.click();
   await item.click();

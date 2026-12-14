@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Button, Flex, Icon, Text } from "@chakra-ui/react";
 import { Paperclip } from "lucide-react";
 
-import { documentClient, rpcError } from "../../../api/clients";
-import { toaster } from "../../../components/feedback/Toaster";
+import { documentClient, rpcError } from "../../api/clients";
+import { toaster } from "../../components/feedback/Toaster";
 
 interface PaymentProofProps {
   /** The READER's team — the creditor checking, or the payer re-reading their own claim. */

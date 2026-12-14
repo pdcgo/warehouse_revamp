@@ -18,7 +18,7 @@ import { RackDetailPage } from "../../pages/rack-detail";
 import { ExpensesPage } from "../../pages/expenses";
 import { SettlementShopEntriesPage } from "../../pages/settlement-shop-entries";
 import { UsersPage } from "../../pages/users";
-import { LiabilityDetailPage } from "../../pages/liability-detail";
+import { LiabilityLimitsPage } from "../../pages/liability-limits";
 import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
 import { FinancialAccountDetailPage } from "../../pages/financial-account-detail";
 import { BundlesPage } from "../../pages/bundles";
@@ -185,11 +185,12 @@ const fajarsRow = (log: HTMLElement) =>
     .getAllByTestId(/^member-log-\d+$/)
     .find((row) => /fajar removed/i.test(row.textContent ?? ""))!;
 
-// Gudang Pusat ↔ Toko Melati's limit log — its served flag on change 3. The fixture's actors are bare ids nobody
-// resolves (#1, #2); the scene names them Dewi, and Fajar for the override.
+// Gudang Pusat's limit log (Kewajiban ▸ Batas & Ketentuan ▸ Riwayat perubahan, liability-is-its-own-menu-of-three) — its
+// served flag on change 3. The fixture's actors are bare ids nobody resolves (#1, #2); the scene names them Dewi, and
+// Fajar for the override.
 const AtPair = routedPage(
-  [{ path: "/liability/:counterpartyId", element: <LiabilityDetailPage /> }, marker("/liability", "at-liability-list")],
-  "/liability/12",
+  [{ path: "/liability/limits", element: <LiabilityLimitsPage /> }, marker("/liability/:counterpartyId", "at-liability-pair")],
+  "/liability/limits",
 );
 function termsScene() {
   asTeam(11n)();
@@ -205,7 +206,7 @@ function termsScene() {
 }
 async function termsLog(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByTestId("liability-detail-tab-limits", {}, { timeout: 4000 }));
+  await userEvent.click(await canvas.findByTestId("liability-limits-tab-history", {}, { timeout: 4000 }));
   const log = await canvas.findByTestId("terms-history-table", {}, { timeout: 4000 });
   await waitFor(() => expect(canvas.getByTestId("terms-change-3")).toHaveTextContent("Fajar Nugroho"), { timeout: 4000 });
 

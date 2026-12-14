@@ -154,6 +154,17 @@ export async function writeXlsx(sheet: XlsxSheet): Promise<Blob> {
     ? (workbook.getStyleSheet().createFormat({ format: PERCENT_FORMAT }) as { id: number }).id
     : undefined;
 
+  // A GROUP'S HEADING IS CENTRED over its columns, as the screen centres a metric's name over its fields (owner,
+  // 2026-12-14: "its centered, not align to left"). A column in no group keeps the plain text it had.
+  const head: (string | { value: string; metadata: { style: number } })[][] = header.rows.map((row) => [...row]);
+  if (sheet.groups) {
+    const centred = (workbook.getStyleSheet().createFormat({ alignment: { horizontal: "center" } }) as { id: number }).id;
+    const starts = groupStarts(sheet);
+    sheet.groups.forEach((group, g) => {
+      if (group.heading !== null) head[0]![starts[g]!] = { value: group.heading, metadata: { style: centred } };
+    });
+  }
+
   const body = sheet.rows.map((row) =>
     sheet.columns.map((column, at) => {
       const cell = row[at] ?? null;
@@ -165,7 +176,7 @@ export async function writeXlsx(sheet: XlsxSheet): Promise<Blob> {
     }),
   );
 
-  worksheet.setData([...header.rows, ...body]);
+  worksheet.setData([...head, ...body]);
   for (const [from, to] of header.merges) worksheet.mergeCells(from, to);
   worksheet.setColumns(widthsOf(sheet).map((width) => ({ width })));
   workbook.addWorksheet(worksheet);

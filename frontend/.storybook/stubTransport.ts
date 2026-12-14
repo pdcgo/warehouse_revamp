@@ -619,6 +619,13 @@ function applyPaymentScenario() {
     }
   }
   liabilityPaymentScenario.statusOf = {};
+  // A story's payments between OTHER pairs (Kewajiban ▸ Pembayaran's every-team list), added once and then emptied.
+  for (const extra of liabilityPaymentScenario.extra) {
+    if (!paymentsTable.some((p) => p.id === extra.id)) {
+      paymentsTable.push({ ...extra, documentIds: [...extra.documentIds] });
+    }
+  }
+  liabilityPaymentScenario.extra = [];
 }
 
 export function resetLiabilityPayments() {
@@ -2542,14 +2549,20 @@ export const transport = createRouterTransport(({ service }) => {
         "payment",
         paymentsTable.filter(
           (p) =>
-            // The asking team's payments with that counterparty, either way — never another pair's.
-            ((p.payerTeamId === req.teamId && p.creditorTeamId === req.filter?.counterpartyId) ||
-              (p.creditorTeamId === req.teamId && p.payerTeamId === req.filter?.counterpartyId)) &&
+            // The asking team's payments with that counterparty, either way — never another pair's. No counterparty
+            // (0) is EVERY team's (Kewajiban ▸ Pembayaran, liability-is-its-own-menu-of-three): any payment the asking
+            // team paid or was paid, as payment_list.go answers it.
+            (req.filter?.counterpartyId
+              ? (p.payerTeamId === req.teamId && p.creditorTeamId === req.filter.counterpartyId) ||
+                (p.creditorTeamId === req.teamId && p.payerTeamId === req.filter.counterpartyId)
+              : p.payerTeamId === req.teamId || p.creditorTeamId === req.teamId) &&
             (!req.filter?.awaitingMyConfirmation || p.status === 1) &&
             (side !== LiabilityPaymentSide.PAID || p.payerTeamId === req.teamId) &&
             (side !== LiabilityPaymentSide.RECEIVED || p.creditorTeamId === req.teamId) &&
             inLiabilityPeriod(p.createdAtUnix, req.filter),
-        ),
+        )
+          // Every team's list newest first, as the server's `id DESC` — a pair's keeps the fixture's order.
+          .sort((a, b) => (req.filter?.counterpartyId ? 0 : Number(b.id - a.id))),
         req.page,
       );
     },

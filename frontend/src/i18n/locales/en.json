@@ -52,7 +52,10 @@
     "sectionTeam": "Team",
     "bundles": "Bundles",
     "foundStock": "Found Stock",
-    "apps": "Apps"
+    "apps": "Apps",
+    "liabilityPayments": "Payments",
+    "liabilityBalances": "Receivable & Payable",
+    "liabilityLimits": "Limits & Terms"
   },
   "menu": {
     "theme": "Theme",
@@ -121,7 +124,8 @@
     "requestAsked": "Asks you to pay",
     "overLimit": "{{percent}}% of the limit you set — their next order is refused",
     "frozenLimit": "Frozen — their next order is refused",
-    "kindLabel": "Team type"
+    "kindLabel": "Team type",
+    "balancesTitle": "Receivable & Payable"
   },
   "liabilityDetail": {
     "title": "Liability",
@@ -231,7 +235,9 @@
     "recordProofAttach": "Attach Proof",
     "recordProofAttachAnother": "Attach Another",
     "colRecordedBy": "Recorded by",
-    "recordedBy": "Recorded by {{name}}"
+    "recordedBy": "Recorded by {{name}}",
+    "limitYouSetLabel": "Credit limit you set",
+    "limitYouSetLink": "Change it in Limits & Terms"
   },
   "common": {
     "perPage": "Per page",
@@ -7299,5 +7305,30 @@
       "switchFailed": "The push setting could not be saved",
       "opening": "Opening the notification…"
     }
+  },
+  "liabilityPayments": {
+    "title": "Payments",
+    "tabMine": "My Payment",
+    "tabOther": "Other Team Payment",
+    "colTeam": "Team",
+    "emptyMine": "You have not recorded a payment in this range.",
+    "emptyOther": "No team has recorded a payment to you in this range.",
+    "rowActions": "Payment actions",
+    "menuTitle": "{{amount}} · {{name}}",
+    "colRecorded": "Recorded"
+  },
+  "liabilityLimits": {
+    "title": "Limits & Terms",
+    "subtitle": "The credit limits you set on other teams, and every change to them.",
+    "tabLimits": "Limits",
+    "tabHistory": "Change history",
+    "colTeam": "Team",
+    "colLimit": "Credit limit",
+    "colUsed": "Used",
+    "defaultName": "Default — every team without its own",
+    "defaultLine": "Teams on it now: {{count}}",
+    "owes": "owes {{amount}}",
+    "rowActions": "Limit actions",
+    "empty": "You have set no limit — every team is unlimited."
   }
 }

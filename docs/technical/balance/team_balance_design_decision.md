@@ -342,6 +342,10 @@ The pair detail's terms section then shows the inherited value with an *"using t
 until somebody overrides it, which is what an exception-to-a-rule should look like. Filed as
 [Q6](./team_balance_design_clarify.md#question) rather than assumed.
 
+🔄 2026-12-14 — **reversed by the owner** (*"B"*): limits and terms leave the team page for a screen of their own, **Batas & Ketentuan** under Kewajiban, with every team's limit change log — [liability-is-its-own-menu-of-three](../frontend/liability_list_decision.md#liability-is-its-own-menu-of-three). The team page keeps its limit meter.
+
+✅ Built 2026-12-14 (#448) — the limits and their change log are on Kewajiban ▸ Batas & Ketentuan (`pages/liability-limits/`); the team page has no *Terms* or *Limit changes* tab, and keeps the limit's meter (`LimitYouSet`, linking to `/liability/limits` for those who may set limits).
+
 ## the-summary-is-tiles-on-the-list
 
 ➡ **Moved** to [frontend/liability_list_decision.md](../frontend/liability_list_decision.md#the-summary-is-tiles-on-the-list) — a screen decision (owner, 2026-10-02: screen decisions live in `docs/technical/frontend/`).
@@ -447,6 +451,10 @@ A `ByIds` read, per the service guideline.
 
 🔄 *(2026-11-16, re-audit)* **Built** — the phone layout the line above calls *not built* went live 2026-11-07 under [the-team-balance-phone-layout-is-accepted](#the-team-balance-phone-layout-is-accepted): `pages/liability-list/index.tsx` and `pages/liability-detail/index.tsx` read `useIsMobile()`, with their `Mobile*` stories, and `features/liability/phonePrototype.tsx` is deleted; the *not built* words above are history.
 
+🔄 *(2026-12-14)* The pair page loses its *Limit changes* and *Terms* tabs to **Batas & Ketentuan**, and its two payment tabs take the Pembayaran page's rows (Terima on the row, the rest in ⋯ — the inline buttons go); the list is titled *Piutang & Hutang* — [liability-is-its-own-menu-of-three](../frontend/liability_list_decision.md#liability-is-its-own-menu-of-three) (prototype accepted, owner *"A"*).
+
+✅ Built 2026-12-14 (#448) — the team page's *Pembayaran saya* / *Pembayaran tim* tabs draw Kewajiban ▸ Pembayaran's rows (`features/liability/PaymentRows.tsx`): Terima on a waiting row from 1440, its ⋯ Terima · Tolak, our own pending payment's ⋯ Batalkan; the inline buttons are gone. *Limit changes* and *Terms* left for Batas & Ketentuan.
+
 ---
 
 ## the-team-balance-phone-layout-is-accepted
@@ -467,6 +475,10 @@ Closes the phone half left open by [the-team-balance-screens-are-accepted](#the-
 ✅ Built 2026-11-07 — the phone layout is live: `/liability` and `/liability/:id` read `useIsMobile()` (the Storybook-only switch `features/liability/phonePrototype.tsx` is deleted), and the `PhonePrototype*` stories are the pages' `Mobile*` stories now ([development_state](../../development_state/balance/context.md)).
 
 ✅ Built 2026-11-07 — the list's search / type / awaiting and the pair's date range / direction / side are applied on the server before paging (backlog #34), so every tab, the All ledger included, reads the whole history; Balance after stays the true running balance.
+
+🔄 *(2026-12-14)* The pair page's tabs are **five** now (Semua · Piutang · Hutang · Pembayaran saya · Pembayaran tim), and the list's *Default Terms* header icon goes — the default row leads Batas & Ketentuan — [liability-is-its-own-menu-of-three](../frontend/liability_list_decision.md#liability-is-its-own-menu-of-three).
+
+✅ Built 2026-12-14 (#448) — five tabs scrolling in one row; a payment block carries Terima and its ⋯ (a bottom sheet); the list's header has no *Default Terms* icon.
 
 ---
 

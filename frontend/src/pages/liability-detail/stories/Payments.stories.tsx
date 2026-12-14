@@ -30,7 +30,7 @@ const MelatiAtGudangCabang = pairPage(GUDANG_CABANG);
 const GudangPusatAtMelati = pairPage(MELATI);
 
 const meta = {
-  title: "Pages/Every Team/Accounts/Liability/Detail/Payments",
+  title: "Pages/Every Team/Liability/Detail/Payments",
   component: LiabilityDetailPage,
   render: () => <MelatiAtGudangPusat />,
   parameters: { signedIn: true, dataRouter: true },
@@ -93,7 +93,8 @@ export const AnAcceptedPaymentCannotBeCancelled: Story = {
     const canvas = await loaded(canvasElement);
     const mine = await myPaymentRow(canvas, 602, "Accepted");
 
-    await expect(within(mine).queryByTestId("liability-detail-cancel-602")).toBeNull();
+    // Decided — no step and no ⋯ (PaymentRows), so no Cancel anywhere.
+    await expect(within(mine).queryByTestId("liability-detail-payment-actions-602")).toBeNull();
   },
 };
 

@@ -105,6 +105,13 @@ const FinancialAccountReportPage = lazy(() =>
 const LiabilityDetailPage = lazy(() =>
   import("./pages/liability-detail").then((m) => ({ default: m.LiabilityDetailPage })),
 );
+// Kewajiban ▸ Pembayaran and Batas & Ketentuan (liability-is-its-own-menu-of-three).
+const LiabilityPaymentsPage = lazy(() =>
+  import("./pages/liability-payments").then((m) => ({ default: m.LiabilityPaymentsPage })),
+);
+const LiabilityLimitsPage = lazy(() =>
+  import("./pages/liability-limits").then((m) => ({ default: m.LiabilityLimitsPage })),
+);
 const InventoryPage = lazy(() =>
   import("./pages/inventory").then((m) => ({ default: m.InventoryPage })),
 );
@@ -582,9 +589,11 @@ export const router = createBrowserRouter([
           { path: "expenses", element: <ExpensesPage /> },
         ],
       },
-      // ⚠ BEFORE the :counterpartyId route. React Router ranks a static segment above a dynamic
-      // one so the order is not load-bearing today — but reading it in this order is, because
-      // "terms" would otherwise look like a counterparty id to anyone scanning the file.
+      // KEWAJIBAN'S OTHER TWO PAGES (liability-is-its-own-menu-of-three; a-route-follows-its-menu-group): Pembayaran — the
+      // payments with every team — and Batas & Ketentuan — every limit and its change log. Static segments, so React
+      // Router ranks them above :counterpartyId; written first so nobody scanning the file reads "payments" as a team.
+      { path: "liability/payments", element: <LiabilityPaymentsPage /> },
+      { path: "liability/limits", element: <LiabilityLimitsPage /> },
       // A detail view is a PAGE, not a dialog (CLAUDE.md), reached by clicking a row (#222).
       { path: "liability/:counterpartyId", element: <LiabilityDetailPage /> },
       // Root and the admin team's Inventory: what a picked warehouse holds. A warehouse reads the same list as its own
