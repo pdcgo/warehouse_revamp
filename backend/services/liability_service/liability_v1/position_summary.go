@@ -45,25 +45,13 @@ type positionSummary struct {
 func summarizePositions(scope func() *gorm.DB) (positionSummary, error) {
 	var out positionSummary
 
-	// ⚠ `SUM` OVER NO ROWS IS NULL, not 0 — COALESCE is not decoration here. A team with no
-	// counterparties would otherwise fail to scan rather than report zero.
-	var sums struct {
-		TotalReceivable float64
-		TotalPayable    float64
-	}
-
-	err := scope().
-		Select(`
-			COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END), 0) AS total_receivable,
-			COALESCE(-SUM(CASE WHEN balance < 0 THEN balance ELSE 0 END), 0) AS total_payable`).
-		Scan(&sums).
-		Error
+	receivable, payable, err := sumPositions(scope())
 	if err != nil {
 		return out, err
 	}
 
-	out.TotalReceivable = sums.TotalReceivable
-	out.TotalPayable = sums.TotalPayable
+	out.TotalReceivable = receivable
+	out.TotalPayable = payable
 
 	// THE OLDEST STILL-OUTSTANDING DEBT, whoever it belongs to. `oldest_unsettled_at IS NOT NULL` is
 	// what "still outstanding" means on this table — a squared pair has it cleared, so a settled row
@@ -89,4 +77,30 @@ func summarizePositions(scope func() *gorm.DB) (positionSummary, error) {
 	}
 
 	return out, nil
+}
+
+// sumPositions is THE TILES' ONE SUM RULE — Σ of the positive balances, and Σ of the negative ones as a magnitude —
+// over any query that exposes one `balance` column per pair: today's `liability_balances` (summarizePositions) or the
+// ledger's balances as of a past day (LiabilityPositionAsOf). One definition, so the two reads cannot disagree on a
+// sign or on what a square pair adds.
+//
+// ⚠ `SUM` OVER NO ROWS IS NULL, not 0 — COALESCE is not decoration here. A team with no
+// counterparties would otherwise fail to scan rather than report zero.
+func sumPositions(query *gorm.DB) (float64, float64, error) {
+	var sums struct {
+		TotalReceivable float64
+		TotalPayable    float64
+	}
+
+	err := query.
+		Select(`
+			COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END), 0) AS total_receivable,
+			COALESCE(-SUM(CASE WHEN balance < 0 THEN balance ELSE 0 END), 0) AS total_payable`).
+		Scan(&sums).
+		Error
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return sums.TotalReceivable, sums.TotalPayable, nil
 }

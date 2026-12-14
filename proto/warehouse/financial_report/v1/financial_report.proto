@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package warehouse.financial_report.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/analytic_base/v1/analytic.proto";
+import "warehouse/role_base/v1/role.proto";
+import "warehouse/team/v1/team.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_report/v1;financial_reportv1";
+
+// FinancialReportService is LAPORAN KEUANGAN's server read (backlog #450, the-financial-report-is-laba-rugi-and-neraca):
+// a team's LABA RUGI (income statement) and NERACA (balance sheet) in SAK EMKM's layout, one read per statement.
+//
+// IT OWNS NO TABLE (ledger-is-retired-as-a-context): every figure is read LIVE from the service that owns it — settlement,
+// expense, liability, the selling orders, inventory, financial_account — and the statement's subtotals and totals are
+// computed here by ONE rule (`statementTotals` of the accepted prototype, the-financial-report-prototype-is-accepted).
+// No figure is stored, so the report cannot drift from its sources.
+//
+// A NERACA THAT DOES NOT BALANCE is answered with its SELISIH (a-neraca-that-does-not-balance-shows-its-selisih): the
+// figures come from separate services and need not meet; Modal is read, never stretched to hide the gap.
+service FinancialReportService {
+  // The Laba Rugi of a month or a year, beside the period before.
+  rpc FinancialReportIncomeStatement(FinancialReportIncomeStatementRequest) returns (FinancialReportIncomeStatementResponse) {
+    // A READ — it writes nothing (no row, no event, no file), so the admin team's monitor and an agent may call it
+    // (the-admin-team-monitors-read-only, an-agent-only-reads-for-now).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The Neraca at the END of a month or a year, beside the period before's.
+  rpc FinancialReportBalanceSheet(FinancialReportBalanceSheetRequest) returns (FinancialReportBalanceSheetResponse) {
+    // A READ, as FinancialReportIncomeStatement.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// EVERY ROW A STATEMENT DRAWS that carries a figure — lines, subtotals, results and the Selisih — named for the accepted
+// prototype's row keys (frontend `pages/financial-report/sample.ts`), so the live page maps them 1:1. A heading
+// (PENDAPATAN, BEBAN, ASET, KEWAJIBAN, EKUITAS) has no figure and no value here. APPEND ONLY.
+enum FinancialReportLine {
+  FINANCIAL_REPORT_LINE_UNSPECIFIED = 0;
+
+  // ── Laba Rugi ──
+  // sample.ts `penjualan` — the sale, cancels netted (selling).
+  FINANCIAL_REPORT_LINE_PENJUALAN = 1;
+  // sample.ts `pendapatanLain` — Pendapatan lain-lain.
+  FINANCIAL_REPORT_LINE_PENDAPATAN_LAIN = 2;
+  // sample.ts `jumlahPendapatan` — subtotal.
+  FINANCIAL_REPORT_LINE_JUMLAH_PENDAPATAN = 3;
+  // sample.ts `hpp` — Harga pokok penjualan (selling).
+  FINANCIAL_REPORT_LINE_HPP = 4;
+  // sample.ts `labaKotor` — result (selling).
+  FINANCIAL_REPORT_LINE_LABA_KOTOR = 5;
+  // sample.ts `biayaMarketplace` — the fees the platform names (selling).
+  FINANCIAL_REPORT_LINE_BIAYA_MARKETPLACE = 6;
+  // sample.ts `adminKomisi` — no source yet (selling).
+  FINANCIAL_REPORT_LINE_ADMIN_KOMISI = 7;
+  // sample.ts `iklan` (selling).
+  FINANCIAL_REPORT_LINE_IKLAN = 8;
+  // sample.ts `ongkosKirim` (selling).
+  FINANCIAL_REPORT_LINE_ONGKOS_KIRIM = 9;
+  // sample.ts `biayaGudang` — what a selling team pays its warehouse.
+  FINANCIAL_REPORT_LINE_BIAYA_GUDANG = 10;
+  // sample.ts `gaji`.
+  FINANCIAL_REPORT_LINE_GAJI = 11;
+  // sample.ts `operasional`.
+  FINANCIAL_REPORT_LINE_OPERASIONAL = 12;
+  // sample.ts `lainnya`.
+  FINANCIAL_REPORT_LINE_LAINNYA = 13;
+  // sample.ts `jumlahBeban` — subtotal.
+  FINANCIAL_REPORT_LINE_JUMLAH_BEBAN = 14;
+  // sample.ts `labaBersih` — THE bottom line of the Laba Rugi.
+  FINANCIAL_REPORT_LINE_LABA_BERSIH = 15;
+  // sample.ts `jasaGudang` — what a warehouse earns (warehouse).
+  FINANCIAL_REPORT_LINE_JASA_GUDANG = 16;
+  // sample.ts `stokHilang` — stock broken or lost (warehouse, root).
+  FINANCIAL_REPORT_LINE_STOK_HILANG = 17;
+
+  // ── Neraca ──
+  // sample.ts `kasBank`.
+  FINANCIAL_REPORT_LINE_KAS_BANK = 18;
+  // sample.ts `saldoMarketplace` — no source yet (selling).
+  FINANCIAL_REPORT_LINE_SALDO_MARKETPLACE = 19;
+  // sample.ts `piutangAntarTim`.
+  FINANCIAL_REPORT_LINE_PIUTANG_ANTAR_TIM = 20;
+  // sample.ts `piutangMarketplace` — *Belum cair* (selling).
+  FINANCIAL_REPORT_LINE_PIUTANG_MARKETPLACE = 21;
+  // sample.ts `persediaan` (selling).
+  FINANCIAL_REPORT_LINE_PERSEDIAAN = 22;
+  // sample.ts `jumlahAset` — subtotal.
+  FINANCIAL_REPORT_LINE_JUMLAH_ASET = 23;
+  // sample.ts `utangAntarTim` (selling).
+  FINANCIAL_REPORT_LINE_UTANG_ANTAR_TIM = 24;
+  // sample.ts `utangPemasok` — no source yet (selling).
+  FINANCIAL_REPORT_LINE_UTANG_PEMASOK = 25;
+  // sample.ts `utangAntarTimBarang` — the goods a warehouse broke or lost, owed (warehouse, root).
+  FINANCIAL_REPORT_LINE_UTANG_ANTAR_TIM_BARANG = 26;
+  // sample.ts `jumlahKewajiban` — subtotal.
+  FINANCIAL_REPORT_LINE_JUMLAH_KEWAJIBAN = 27;
+  // sample.ts `modal` — READ, never derived: setoran modal − prive + the accounts' opening balances.
+  FINANCIAL_REPORT_LINE_MODAL = 28;
+  // sample.ts `labaDitahan` — every earlier period's Laba Bersih, computed by this read.
+  FINANCIAL_REPORT_LINE_LABA_DITAHAN = 29;
+  // sample.ts `labaPeriodeIni` — the same period's Laba Bersih.
+  FINANCIAL_REPORT_LINE_LABA_PERIODE_INI = 30;
+  // sample.ts `jumlahEkuitas` — subtotal.
+  FINANCIAL_REPORT_LINE_JUMLAH_EKUITAS = 31;
+  // sample.ts `selisih` — Jumlah Aset − (Jumlah Kewajiban + Jumlah Ekuitas); always sent, 0 when the sides meet.
+  FINANCIAL_REPORT_LINE_SELISIH = 32;
+  // sample.ts `jumlahKewajibanEkuitas` — Kewajiban + Ekuitas + Selisih: THE bottom line of the Neraca.
+  FINANCIAL_REPORT_LINE_JUMLAH_KEWAJIBAN_EKUITAS = 33;
+}
+
+// One row's figure.
+message FinancialReportFigure {
+  FinancialReportLine line = 1;
+  // The row's figure in rupiah, unrounded (the-backend-never-rounds-money). A cost is POSITIVE under Beban, as drawn;
+  // Laba Bersih, Laba ditahan and the Selisih may be negative.
+  double amount = 2;
+  // Nothing in the app records this line yet (Admin & komisi, Saldo marketplace, Utang pemasok & luar): drawn as
+  // *belum ada sumber*, its `amount` 0 and counted 0 in every total — never left out silently.
+  bool no_source = 3;
+}
+
+// One column of a statement — a month or a year.
+message FinancialReportPeriod {
+  // The period's first and last day, inclusive, YYYY-MM-DD (Jakarta days). The Neraca stands at the END of `to`.
+  string from = 1;
+  string to = 2;
+  // The team had recorded anything by `to`: a figure of this period's statement is not 0, or the team's accounts held
+  // a row by then. False → the page draws `—` for the column (a period before the team existed).
+  bool recorded = 3;
+  // EVERY row of the team type's statement that carries a figure, in the order it is drawn.
+  repeated FinancialReportFigure figures = 4;
+}
+
+// FinancialReportIncomeStatementRequest asks for one period's Laba Rugi.
+//
+// The period's first-day rule is the CEL below; a `from` that names no real day, or a period after this Jakarta month
+// (MONTHLY) / year (YEARLY), is refused by the handler — InvalidArgument (the page offers nothing after this month).
+message FinancialReportIncomeStatementRequest {
+  option (buf.validate.message).cel = {
+    id: "financial_report.from_is_the_periods_first_day"
+    message: "from is the period's first day: the 1st of a month (MONTHLY), 1 January (YEARLY)"
+    expression: "this.group_by == 4 ? this.from.endsWith('-01') : (this.group_by == 5 ? this.from.endsWith('-01-01') : true)"
+  };
+
+  // Read: the Biaya audience — ExpenseDailyRequest's roles (the-financial-report-is-laba-rugi-and-neraca, *who reads
+  // it*): the statement shows the team's costs, so customer service and warehouse staff are refused. Root and
+  // Administrator of the root team read any team (the scope bypass) and their own.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  // The team whose statement it is, and the SCOPE.
+  uint64 team_id = 1 [
+    (warehouse.role_base.v1.use_scope) = true,
+    (buf.validate.field).uint64.gt = 0
+  ];
+
+  // THE GRAIN — MONTHLY or YEARLY (Bulanan · Tahunan); unset is refused, the page always sends it.
+  warehouse.analytic_base.v1.GroupType group_by = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    in: [4, 5]
+  }];
+
+  // The period's FIRST day, YYYY-MM-DD: the 1st of a month (MONTHLY), 1 January (YEARLY).
+  string from = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message FinancialReportIncomeStatementResponse {
+  // The team's type — the page picks its rows by it, as the read did.
+  warehouse.team.v1.TeamType team_type = 1;
+  // The asked period, and the one before it: the month before (MONTHLY, across a year boundary), the year before
+  // (YEARLY).
+  FinancialReportPeriod current = 2;
+  FinancialReportPeriod previous = 3;
+}
+
+// FinancialReportBalanceSheetRequest asks for the Neraca at the end of one period — the same request as the Laba Rugi's.
+message FinancialReportBalanceSheetRequest {
+  option (buf.validate.message).cel = {
+    id: "financial_report.from_is_the_periods_first_day"
+    message: "from is the period's first day: the 1st of a month (MONTHLY), 1 January (YEARLY)"
+    expression: "this.group_by == 4 ? this.from.endsWith('-01') : (this.group_by == 5 ? this.from.endsWith('-01-01') : true)"
+  };
+
+  // Read: FinancialReportIncomeStatementRequest's roles.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (warehouse.role_base.v1.use_scope) = true,
+    (buf.validate.field).uint64.gt = 0
+  ];
+
+  warehouse.analytic_base.v1.GroupType group_by = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    in: [4, 5]
+  }];
+
+  string from = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message FinancialReportBalanceSheetResponse {
+  warehouse.team.v1.TeamType team_type = 1;
+  // Each period's Neraca stands at the END of its `to`.
+  FinancialReportPeriod current = 2;
+  FinancialReportPeriod previous = 3;
+}

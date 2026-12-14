@@ -57,6 +57,13 @@ service SettlementService {
     // A READ — an agent's credential and the admin team's monitor may call it.
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The *Belum cair* tab's `total_initial_total` AS OF THE END of a day — sold by then, not paid out by then, read from
+  // the log — the financial report's Piutang marketplace at a period's last day (#450).
+  rpc OrderSettlementAwaitingAsOf(OrderSettlementAwaitingAsOfRequest) returns (OrderSettlementAwaitingAsOfResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // The WRITE surface, split from the reads for the reason every split in this repo is made: a service
@@ -488,6 +495,51 @@ message OrderSettlementListResponse {
   // How many accounts in the filtered set have no recorded sale — counted in `page_info.total_items`,
   // left out of the two sums.
   uint64 total_unrecorded = 6;
+}
+
+// ── *Belum cair* AS OF A DAY (#450) ──────────────────────────────────────────────────────────────
+//
+// The financial report's Neraca stands at a period's LAST day, and the list's *Belum cair* tab answers only NOW (it
+// reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` as the tab would have
+// shown it at the END of a past day, from the log alone — the projection is recomputable from it:
+//
+//   sold by then       the order's sale as of the day, −Σ `change` of its `initial_total` / `initial_total_cancel`
+//                      rows posted by then — exactly how the projection keeps `initial_total` — recorded when not zero
+//                      within the tolerance (the tab's `recordedSale`); a cancel posted by then zeroes it
+//   not paid out       no payout posted by then — the tab's payout rule (`paidOut`) read over the rows posted by then:
+//                      a `fund` row that is not itself a reversal and not reversed by a row posted by then
+//
+// THE DAY IS `posted_on` (posted-on-buckets-the-report — "occurred_on is read by no aggregate"): the day the row was
+// stored, the day the tab changed. A payout the platform dated earlier and the statement brought in later leaves its
+// order in *Belum cair* until the day it was posted, as the tab showed it. A day not yet over reads the log as it
+// stands, which is the tab's own figure.
+//
+// Not paginated: one number, whatever the log's length.
+message OrderSettlementAwaitingAsOfRequest {
+  // Read: the list's roles — the people who read the *Belum cair* tab.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE DAY, YYYY-MM-DD: the tab at its END — every row whose `posted_on` is on or before it.
+  string day = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message OrderSettlementAwaitingAsOfResponse {
+  // Σ of the sale of every order in *Belum cair* at the day's end, POSITIVE (#initial-total-is-stored-positive) — as
+  // OrderSettlementListResponse.total_initial_total under ORDER_SETTLEMENT_LIST_TAB_AWAITING.
+  double total_initial_total = 1;
 }
 
 // ⚠ THE LOG IS NOT PAGINATED, and that is a bounded choice rather than an oversight. Its length is

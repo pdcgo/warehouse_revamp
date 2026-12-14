@@ -12,6 +12,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/document_service/document_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/financial_report_service/financial_report_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
@@ -122,6 +123,14 @@ func InitializeApp() (*App, error) {
 	statementSources := NewSettlementStatementSources(settlement_importer_v1Service)
 	userNames := NewSettlementUserNames(service)
 	settlement_v1Service := settlement_v1.NewService(db, eventSender, settlement_v1ReplayBroker, settlement_v1ShopPrimary, orderOpenedMarker, statementSources, userNames)
+	settlementReader := NewFinancialReportSettlement(settlement_v1Service)
+	expenseReader := NewFinancialReportExpense(expense_v1Service)
+	liabilityReader := NewFinancialReportLiability(liability_v1Service)
+	orderReader := NewFinancialReportOrders(analytic)
+	inventoryReader := NewFinancialReportInventory(inventory_v1Service)
+	financialAccountReader := NewFinancialReportAccounts(financial_account_v1Service)
+	teamReader := NewFinancialReportTeams(team_v1Service)
+	financial_report_v1Service := financial_report_v1.NewService(settlementReader, expenseReader, liabilityReader, orderReader, inventoryReader, financialAccountReader, teamReader)
 	sellingTeams := NewSupplierSellingTeams(teamServiceClient)
 	supplier_v1ReplayBroker := NewSupplierReplayBroker(client)
 	goodsReader := NewSupplierGoodsReader(inventory_v1Service, db)
@@ -154,7 +163,7 @@ func InitializeApp() (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, app_v1Service, notification_v1Service, lookups, pushTransport, agentService, store, agentEndpoints, mainTeamKinds, docstoreConfig, roleResolver, signer, tracing)
+	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, financial_report_v1Service, supplier_v1Service, warehouse_v1Service, app_v1Service, notification_v1Service, lookups, pushTransport, agentService, store, agentEndpoints, mainTeamKinds, docstoreConfig, roleResolver, signer, tracing)
 	if err != nil {
 		return nil, err
 	}

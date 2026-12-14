@@ -124,3 +124,15 @@ frontend/src/pages/notifications/** -> app/notification_page_wants_to_open_the_r
 # so the finder cannot see that the spec sending to it reads the door's answer (CORS, the token check, OTLP JSON).
 backend/pkgs/san_tracing/receive*.go -> app/trace_wants_to_record_each_page_visit.spec.ts   # the door: token, JSON, 200
 backend/cmd/app_development/browser_spans.go -> app/trace_wants_to_record_each_page_visit.spec.ts   # its mount and CORS
+
+# Laporan Keuangan's server read (#450): financial_report_service reads every line through ports whose adapters call
+# each owning service's handler in-process - the finder cannot follow a port, and the figures it reads are written by
+# listeners (the restock's and the expense's account rows, the sale's settlement rows and fold, the order's fee).
+backend/services/financial_report_service/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the two reads, their lines and totals
+backend/cmd/app_development/financial_report_*.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the port adapters, the mount
+proto/warehouse/financial_report/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the contract
+backend/services/liability_service/liability_v1/position_*.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Piutang / Utang antar tim as of a day
+backend/services/settlement_service/settlement_v1/settlement_awaiting_as_of.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Piutang marketplace (Belum cair as of a day)
+backend/services/financial_account_service/financial_account_v1/financial_account_shipping_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Ongkos kirim's account-only shipping
+backend/services/selling_service/selling_v1/order_goods_cost_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # HPP
+proto/warehouse/events/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the listeners that write the figures it reads

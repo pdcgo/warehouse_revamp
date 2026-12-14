@@ -74,6 +74,13 @@ service LiabilityService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The position list's two totals AS OF THE END of a Jakarta day, read from the ledger — the financial report's
+  // Piutang / Utang antar tim at a period's last day (#450).
+  rpc LiabilityPositionAsOf(LiabilityPositionAsOfRequest) returns (LiabilityPositionAsOfResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Liability is TWO-PHASE (#188): the payer records, the creditor confirms, and only the CONFIRM
@@ -675,6 +682,52 @@ message LiabilityDailyResponse {
   // The period's totals, over the same filter. Sent rather than summed in the browser, so the
   // statement's footer is this service's answer and cannot drift from the days above it.
   LiabilityDailyTotals totals = 2;
+}
+
+// ── The positions AS OF A DAY (#450) ─────────────────────────────────────────────────────────────
+//
+// The financial report's Neraca stands at a period's LAST day, and LiabilityPositionList answers only NOW (its tiles
+// read `liability_balances`, the running projection). This read answers the same two tiles for the END of a past
+// Jakarta day, from the ledger itself: per counterparty, the `balance_after` of the pair's LAST leg posted on or before
+// that day (LiabilityLog.balance_after — the balance that leg left, read in posting order), then the tiles' own sums.
+//
+// ⚠ THE SAME SUMS AS THE LIST'S TILES, by the same code (`summarizePositions`' totals): a day at or after the last leg
+// reads exactly what LiabilityPositionList's `total_receivable` / `total_payable` read now. A pair with no leg by that
+// day is absent (it owed nothing yet); a pair squared by then counts 0.
+//
+// Not paginated: two numbers, whatever the ledger's length.
+message LiabilityPositionAsOfRequest {
+  // Read: LiabilityDaily's roles — the same people who read the team's positions and its ledger.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  // The team whose positions these are, and the SCOPE.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE DAY, YYYY-MM-DD, a JAKARTA day (the-liability-day-is-the-jakarta-day): the positions at its END — every leg
+  // posted before the next Jakarta midnight counts, the day's own included. A day not yet over reads the ledger as it
+  // stands.
+  string day = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message LiabilityPositionAsOfResponse {
+  // Σ of every POSITIVE pair balance at the day's end — what the other teams owed this team. As
+  // LiabilityPositionListResponse.total_receivable.
+  double total_receivable = 1;
+  // Σ of every NEGATIVE pair balance at the day's end, AS A POSITIVE MAGNITUDE — what this team owed. As
+  // LiabilityPositionListResponse.total_payable.
+  double total_payable = 2;
 }
 
 // ── The DEBTOR's side of a limit ─────────────────────────────────────────────────────────────────

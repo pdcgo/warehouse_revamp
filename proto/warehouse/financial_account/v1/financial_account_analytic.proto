@@ -47,6 +47,14 @@ service FinancialAccountAnalyticService {
   // account filter, Jakarta days, exact money. A server stream: progress, then an expiring link. Not a read: it stores a
   // file, so a monitor and an agent are refused (the-admin-team-monitors-read-only).
   rpc FinancialAccountReportExport(FinancialAccountReportExportRequest) returns (stream FinancialAccountReportExportResponse);
+  // The shipping posted ONLY on the team's accounts over a window — a warehouse transfer's and a *Kami bayar* custom
+  // shipment's courier cost, which no Biaya record carries — as one positive cost: the financial report's Ongkos kirim
+  // (a) (#450).
+  rpc FinancialAccountShippingTotal(FinancialAccountShippingTotalRequest) returns (FinancialAccountShippingTotalResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Both metrics have the same keys:
@@ -362,4 +370,51 @@ message FinancialAccountReportExportResponse {
   // Set on the LAST message only: the file's expiring link, and its name.
   string download_url = 4;
   string filename = 5;
+}
+
+// ── The account-only SHIPPING over a window (#450) ───────────────────────────────────────────────
+//
+// Two listeners post a courier cost straight onto an account as an `expense` row with NO Biaya record behind it
+// (a-transfers-shipping-posts-as-an-expense): TransferShippingHandler (a warehouse transfer's shipping) and
+// CustomShipmentShippingHandler (a *Kami bayar* parcel's). Biaya's own reads never see them, and the report's `expense`
+// column mixes them with the expenses Biaya does hold — so the financial report's Ongkos kirim reads them here.
+//
+// WHAT COUNTS: the team's `expense` rows with `expense_id = 0` — the expense listener stamps every row it posts with the
+// Biaya record's id (financial_account 00004), so a Biaya expense is not counted. ⚠ A row that listener posted BEFORE
+// 00004 kept 0 (no backfill — its description names the expense, "Expense E-N"); the same marker HandCapitalEvents
+// reads. An edit's difference, a move to another account
+// and a cancel's money back are rows of the same kind, so they NET. Each row counts on its OWN Jakarta day
+// (`occurred_at`, a-row-counts-on-the-day-the-money-moved), archived accounts included.
+//
+// Not paginated and not span-capped: one number — the read is bounded by the team's own rows, not by the window.
+message FinancialAccountShippingTotalRequest {
+  // MetricData's readers: every team reads its own (every-team-reads-its-own-finance).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The caller's scope — and whose accounts are read: never another team's.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE WINDOW, inclusive at both ends, as YYYY-MM-DD Jakarta days. Both required; a `to` before `from` is refused.
+  string from = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+  string to = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message FinancialAccountShippingTotalResponse {
+  // The window's account-only shipping, POSITIVE = a cost: minus the rows' signed sum (money out is negative on the
+  // account). Money given back beyond what was spent in the window reads negative.
+  double amount = 1;
 }

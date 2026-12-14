@@ -972,6 +972,18 @@ the shared one in san.md; the lock row is in
 `selling_v1.OrderSaleEventsOn` is the read the SUPPLIER re-fold asks of selling: the day's OrderPlaced and OrderCancelled as
 the orders announced them.
 
+### The goods cost of the moves — `OrderGoodsCostTotal` (#450)
+
+The financial report's HPP: Σ the frozen `goods_cost` (never the warehouse fee — that is Biaya gudang) of the team's own
+orders placed / cancelled / return-arrived in a window of Jakarta days, three positive sums
+(`selling_v1/order_goods_cost_total.go`, on `Analytic`; MetricData's eight roles, `team_id` scoped, NO_SIDE_EFFECTS). It
+reads the orders and their timeline live — not the fold — through `teamMovesSQL`, the re-fold's day query lifted into one
+shared fragment, so which timeline status is which move, and on which instant, is stated once for both: an order it counts
+is counted by Orders created / Order cancel / Return arrived on the same day (the twin test: goods + each order's fee =
+the metrics' totals). A warehouse owns no orders and reads 0s. No span cap, no page — one aggregate; 🔴 heavy at a busy
+seller's year (443–546 ms, the walk of the seller's orders of all time):
+[OrderGoodsCostTotal.md](../../../audits/services/selling_service/performances/OrderGoodsCostTotal.md).
+
 ## An order's shop is fixed — `OrderShopUpdate` (2026-11-18)
 
 [an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day):

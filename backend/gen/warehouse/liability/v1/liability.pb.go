@@ -2385,6 +2385,130 @@ func (x *LiabilityDailyResponse) GetTotals() *LiabilityDailyTotals {
 	return nil
 }
 
+// ── The positions AS OF A DAY (#450) ─────────────────────────────────────────────────────────────
+//
+// The financial report's Neraca stands at a period's LAST day, and LiabilityPositionList answers only NOW (its tiles
+// read `liability_balances`, the running projection). This read answers the same two tiles for the END of a past
+// Jakarta day, from the ledger itself: per counterparty, the `balance_after` of the pair's LAST leg posted on or before
+// that day (LiabilityLog.balance_after — the balance that leg left, read in posting order), then the tiles' own sums.
+//
+// ⚠ THE SAME SUMS AS THE LIST'S TILES, by the same code (`summarizePositions`' totals): a day at or after the last leg
+// reads exactly what LiabilityPositionList's `total_receivable` / `total_payable` read now. A pair with no leg by that
+// day is absent (it owed nothing yet); a pair squared by then counts 0.
+//
+// Not paginated: two numbers, whatever the ledger's length.
+type LiabilityPositionAsOfRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The team whose positions these are, and the SCOPE.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// THE DAY, YYYY-MM-DD, a JAKARTA day (the-liability-day-is-the-jakarta-day): the positions at its END — every leg
+	// posted before the next Jakarta midnight counts, the day's own included. A day not yet over reads the ledger as it
+	// stands.
+	Day           string `protobuf:"bytes,2,opt,name=day,proto3" json:"day,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LiabilityPositionAsOfRequest) Reset() {
+	*x = LiabilityPositionAsOfRequest{}
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LiabilityPositionAsOfRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LiabilityPositionAsOfRequest) ProtoMessage() {}
+
+func (x *LiabilityPositionAsOfRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LiabilityPositionAsOfRequest.ProtoReflect.Descriptor instead.
+func (*LiabilityPositionAsOfRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *LiabilityPositionAsOfRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *LiabilityPositionAsOfRequest) GetDay() string {
+	if x != nil {
+		return x.Day
+	}
+	return ""
+}
+
+type LiabilityPositionAsOfResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Σ of every POSITIVE pair balance at the day's end — what the other teams owed this team. As
+	// LiabilityPositionListResponse.total_receivable.
+	TotalReceivable float64 `protobuf:"fixed64,1,opt,name=total_receivable,json=totalReceivable,proto3" json:"total_receivable,omitempty"`
+	// Σ of every NEGATIVE pair balance at the day's end, AS A POSITIVE MAGNITUDE — what this team owed. As
+	// LiabilityPositionListResponse.total_payable.
+	TotalPayable  float64 `protobuf:"fixed64,2,opt,name=total_payable,json=totalPayable,proto3" json:"total_payable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LiabilityPositionAsOfResponse) Reset() {
+	*x = LiabilityPositionAsOfResponse{}
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LiabilityPositionAsOfResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LiabilityPositionAsOfResponse) ProtoMessage() {}
+
+func (x *LiabilityPositionAsOfResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LiabilityPositionAsOfResponse.ProtoReflect.Descriptor instead.
+func (*LiabilityPositionAsOfResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *LiabilityPositionAsOfResponse) GetTotalReceivable() float64 {
+	if x != nil {
+		return x.TotalReceivable
+	}
+	return 0
+}
+
+func (x *LiabilityPositionAsOfResponse) GetTotalPayable() float64 {
+	if x != nil {
+		return x.TotalPayable
+	}
+	return 0
+}
+
 // One creditor's limit on the asking team, and where the asking team stands against it.
 type LiabilityCredit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2406,7 +2530,7 @@ type LiabilityCredit struct {
 
 func (x *LiabilityCredit) Reset() {
 	*x = LiabilityCredit{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[21]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2418,7 +2542,7 @@ func (x *LiabilityCredit) String() string {
 func (*LiabilityCredit) ProtoMessage() {}
 
 func (x *LiabilityCredit) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[21]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2431,7 +2555,7 @@ func (x *LiabilityCredit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCredit.ProtoReflect.Descriptor instead.
 func (*LiabilityCredit) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LiabilityCredit) GetCreditorTeamId() uint64 {
@@ -2471,7 +2595,7 @@ type LiabilityCreditMapItem struct {
 
 func (x *LiabilityCreditMapItem) Reset() {
 	*x = LiabilityCreditMapItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[22]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2483,7 +2607,7 @@ func (x *LiabilityCreditMapItem) String() string {
 func (*LiabilityCreditMapItem) ProtoMessage() {}
 
 func (x *LiabilityCreditMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[22]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2496,7 +2620,7 @@ func (x *LiabilityCreditMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCreditMapItem.ProtoReflect.Descriptor instead.
 func (*LiabilityCreditMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LiabilityCreditMapItem) GetMapData() map[uint64]*LiabilityCredit {
@@ -2516,7 +2640,7 @@ type LiabilityCreditByIdsFilter struct {
 
 func (x *LiabilityCreditByIdsFilter) Reset() {
 	*x = LiabilityCreditByIdsFilter{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[23]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2528,7 +2652,7 @@ func (x *LiabilityCreditByIdsFilter) String() string {
 func (*LiabilityCreditByIdsFilter) ProtoMessage() {}
 
 func (x *LiabilityCreditByIdsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[23]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2541,7 +2665,7 @@ func (x *LiabilityCreditByIdsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCreditByIdsFilter.ProtoReflect.Descriptor instead.
 func (*LiabilityCreditByIdsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{23}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *LiabilityCreditByIdsFilter) GetIds() []uint64 {
@@ -2566,7 +2690,7 @@ type LiabilityCreditByIdsRequest struct {
 
 func (x *LiabilityCreditByIdsRequest) Reset() {
 	*x = LiabilityCreditByIdsRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[24]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2578,7 +2702,7 @@ func (x *LiabilityCreditByIdsRequest) String() string {
 func (*LiabilityCreditByIdsRequest) ProtoMessage() {}
 
 func (x *LiabilityCreditByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[24]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2591,7 +2715,7 @@ func (x *LiabilityCreditByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCreditByIdsRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityCreditByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{24}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *LiabilityCreditByIdsRequest) GetTeamId() uint64 {
@@ -2628,7 +2752,7 @@ type LiabilityCreditByIdsResponseItem struct {
 
 func (x *LiabilityCreditByIdsResponseItem) Reset() {
 	*x = LiabilityCreditByIdsResponseItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[25]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2640,7 +2764,7 @@ func (x *LiabilityCreditByIdsResponseItem) String() string {
 func (*LiabilityCreditByIdsResponseItem) ProtoMessage() {}
 
 func (x *LiabilityCreditByIdsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[25]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2653,7 +2777,7 @@ func (x *LiabilityCreditByIdsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCreditByIdsResponseItem.ProtoReflect.Descriptor instead.
 func (*LiabilityCreditByIdsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{25}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *LiabilityCreditByIdsResponseItem) GetD() isLiabilityCreditByIdsResponseItem_D {
@@ -2706,7 +2830,7 @@ type LiabilityCreditByIdsResponseList struct {
 
 func (x *LiabilityCreditByIdsResponseList) Reset() {
 	*x = LiabilityCreditByIdsResponseList{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[26]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2718,7 +2842,7 @@ func (x *LiabilityCreditByIdsResponseList) String() string {
 func (*LiabilityCreditByIdsResponseList) ProtoMessage() {}
 
 func (x *LiabilityCreditByIdsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[26]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2731,7 +2855,7 @@ func (x *LiabilityCreditByIdsResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCreditByIdsResponseList.ProtoReflect.Descriptor instead.
 func (*LiabilityCreditByIdsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{26}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LiabilityCreditByIdsResponseList) GetItems() []*LiabilityCreditByIdsResponseItem {
@@ -2755,7 +2879,7 @@ type LiabilityCreditByIdsResponse struct {
 
 func (x *LiabilityCreditByIdsResponse) Reset() {
 	*x = LiabilityCreditByIdsResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[27]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2767,7 +2891,7 @@ func (x *LiabilityCreditByIdsResponse) String() string {
 func (*LiabilityCreditByIdsResponse) ProtoMessage() {}
 
 func (x *LiabilityCreditByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[27]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2780,7 +2904,7 @@ func (x *LiabilityCreditByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityCreditByIdsResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityCreditByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{27}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *LiabilityCreditByIdsResponse) GetItems() map[uint64]*LiabilityCreditByIdsResponseList {
@@ -2843,7 +2967,7 @@ type LiabilityPayment struct {
 
 func (x *LiabilityPayment) Reset() {
 	*x = LiabilityPayment{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[28]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2855,7 +2979,7 @@ func (x *LiabilityPayment) String() string {
 func (*LiabilityPayment) ProtoMessage() {}
 
 func (x *LiabilityPayment) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[28]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2868,7 +2992,7 @@ func (x *LiabilityPayment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPayment.ProtoReflect.Descriptor instead.
 func (*LiabilityPayment) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{28}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *LiabilityPayment) GetId() uint64 {
@@ -3008,7 +3132,7 @@ type LiabilityPaymentRecordRequest struct {
 
 func (x *LiabilityPaymentRecordRequest) Reset() {
 	*x = LiabilityPaymentRecordRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[29]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3020,7 +3144,7 @@ func (x *LiabilityPaymentRecordRequest) String() string {
 func (*LiabilityPaymentRecordRequest) ProtoMessage() {}
 
 func (x *LiabilityPaymentRecordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[29]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3033,7 +3157,7 @@ func (x *LiabilityPaymentRecordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentRecordRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentRecordRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{29}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *LiabilityPaymentRecordRequest) GetTeamId() uint64 {
@@ -3087,7 +3211,7 @@ type LiabilityPaymentRecordResponse struct {
 
 func (x *LiabilityPaymentRecordResponse) Reset() {
 	*x = LiabilityPaymentRecordResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[30]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3099,7 +3223,7 @@ func (x *LiabilityPaymentRecordResponse) String() string {
 func (*LiabilityPaymentRecordResponse) ProtoMessage() {}
 
 func (x *LiabilityPaymentRecordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[30]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3112,7 +3236,7 @@ func (x *LiabilityPaymentRecordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentRecordResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentRecordResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{30}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *LiabilityPaymentRecordResponse) GetPayment() *LiabilityPayment {
@@ -3139,7 +3263,7 @@ type LiabilityPaymentConfirmRequest struct {
 
 func (x *LiabilityPaymentConfirmRequest) Reset() {
 	*x = LiabilityPaymentConfirmRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[31]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3151,7 +3275,7 @@ func (x *LiabilityPaymentConfirmRequest) String() string {
 func (*LiabilityPaymentConfirmRequest) ProtoMessage() {}
 
 func (x *LiabilityPaymentConfirmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[31]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3164,7 +3288,7 @@ func (x *LiabilityPaymentConfirmRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentConfirmRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentConfirmRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{31}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *LiabilityPaymentConfirmRequest) GetTeamId() uint64 {
@@ -3197,7 +3321,7 @@ type LiabilityPaymentConfirmResponse struct {
 
 func (x *LiabilityPaymentConfirmResponse) Reset() {
 	*x = LiabilityPaymentConfirmResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[32]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3209,7 +3333,7 @@ func (x *LiabilityPaymentConfirmResponse) String() string {
 func (*LiabilityPaymentConfirmResponse) ProtoMessage() {}
 
 func (x *LiabilityPaymentConfirmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[32]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3222,7 +3346,7 @@ func (x *LiabilityPaymentConfirmResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentConfirmResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentConfirmResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{32}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *LiabilityPaymentConfirmResponse) GetPayment() *LiabilityPayment {
@@ -3248,7 +3372,7 @@ type LiabilityPaymentRejectRequest struct {
 
 func (x *LiabilityPaymentRejectRequest) Reset() {
 	*x = LiabilityPaymentRejectRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[33]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3260,7 +3384,7 @@ func (x *LiabilityPaymentRejectRequest) String() string {
 func (*LiabilityPaymentRejectRequest) ProtoMessage() {}
 
 func (x *LiabilityPaymentRejectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[33]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3273,7 +3397,7 @@ func (x *LiabilityPaymentRejectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentRejectRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentRejectRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{33}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *LiabilityPaymentRejectRequest) GetTeamId() uint64 {
@@ -3306,7 +3430,7 @@ type LiabilityPaymentRejectResponse struct {
 
 func (x *LiabilityPaymentRejectResponse) Reset() {
 	*x = LiabilityPaymentRejectResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[34]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3318,7 +3442,7 @@ func (x *LiabilityPaymentRejectResponse) String() string {
 func (*LiabilityPaymentRejectResponse) ProtoMessage() {}
 
 func (x *LiabilityPaymentRejectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[34]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3331,7 +3455,7 @@ func (x *LiabilityPaymentRejectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentRejectResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentRejectResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{34}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *LiabilityPaymentRejectResponse) GetPayment() *LiabilityPayment {
@@ -3354,7 +3478,7 @@ type LiabilityPaymentCancelRequest struct {
 
 func (x *LiabilityPaymentCancelRequest) Reset() {
 	*x = LiabilityPaymentCancelRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[35]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3366,7 +3490,7 @@ func (x *LiabilityPaymentCancelRequest) String() string {
 func (*LiabilityPaymentCancelRequest) ProtoMessage() {}
 
 func (x *LiabilityPaymentCancelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[35]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3379,7 +3503,7 @@ func (x *LiabilityPaymentCancelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentCancelRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentCancelRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{35}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *LiabilityPaymentCancelRequest) GetTeamId() uint64 {
@@ -3405,7 +3529,7 @@ type LiabilityPaymentCancelResponse struct {
 
 func (x *LiabilityPaymentCancelResponse) Reset() {
 	*x = LiabilityPaymentCancelResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[36]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3417,7 +3541,7 @@ func (x *LiabilityPaymentCancelResponse) String() string {
 func (*LiabilityPaymentCancelResponse) ProtoMessage() {}
 
 func (x *LiabilityPaymentCancelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[36]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3430,7 +3554,7 @@ func (x *LiabilityPaymentCancelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentCancelResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentCancelResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{36}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *LiabilityPaymentCancelResponse) GetPayment() *LiabilityPayment {
@@ -3459,7 +3583,7 @@ type LiabilityPaymentListFilter struct {
 
 func (x *LiabilityPaymentListFilter) Reset() {
 	*x = LiabilityPaymentListFilter{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[37]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3471,7 +3595,7 @@ func (x *LiabilityPaymentListFilter) String() string {
 func (*LiabilityPaymentListFilter) ProtoMessage() {}
 
 func (x *LiabilityPaymentListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[37]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3484,7 +3608,7 @@ func (x *LiabilityPaymentListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentListFilter.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{37}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *LiabilityPaymentListFilter) GetCounterpartyId() uint64 {
@@ -3534,7 +3658,7 @@ type LiabilityPaymentListRequest struct {
 
 func (x *LiabilityPaymentListRequest) Reset() {
 	*x = LiabilityPaymentListRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[38]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3546,7 +3670,7 @@ func (x *LiabilityPaymentListRequest) String() string {
 func (*LiabilityPaymentListRequest) ProtoMessage() {}
 
 func (x *LiabilityPaymentListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[38]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3559,7 +3683,7 @@ func (x *LiabilityPaymentListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentListRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{38}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *LiabilityPaymentListRequest) GetTeamId() uint64 {
@@ -3599,7 +3723,7 @@ type LiabilityPaymentMapItem struct {
 
 func (x *LiabilityPaymentMapItem) Reset() {
 	*x = LiabilityPaymentMapItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[39]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3611,7 +3735,7 @@ func (x *LiabilityPaymentMapItem) String() string {
 func (*LiabilityPaymentMapItem) ProtoMessage() {}
 
 func (x *LiabilityPaymentMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[39]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3624,7 +3748,7 @@ func (x *LiabilityPaymentMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentMapItem.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{39}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *LiabilityPaymentMapItem) GetMapData() map[uint64]*LiabilityPayment {
@@ -3647,7 +3771,7 @@ type LiabilityPaymentListResponseItem struct {
 
 func (x *LiabilityPaymentListResponseItem) Reset() {
 	*x = LiabilityPaymentListResponseItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[40]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3659,7 +3783,7 @@ func (x *LiabilityPaymentListResponseItem) String() string {
 func (*LiabilityPaymentListResponseItem) ProtoMessage() {}
 
 func (x *LiabilityPaymentListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[40]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3672,7 +3796,7 @@ func (x *LiabilityPaymentListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentListResponseItem.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{40}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *LiabilityPaymentListResponseItem) GetD() isLiabilityPaymentListResponseItem_D {
@@ -3727,7 +3851,7 @@ type LiabilityPaymentListResponse struct {
 
 func (x *LiabilityPaymentListResponse) Reset() {
 	*x = LiabilityPaymentListResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[41]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3739,7 +3863,7 @@ func (x *LiabilityPaymentListResponse) String() string {
 func (*LiabilityPaymentListResponse) ProtoMessage() {}
 
 func (x *LiabilityPaymentListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[41]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3752,7 +3876,7 @@ func (x *LiabilityPaymentListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityPaymentListResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityPaymentListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{41}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *LiabilityPaymentListResponse) GetItems() []*LiabilityPaymentListResponseItem {
@@ -3801,7 +3925,7 @@ type LiabilityTerms struct {
 
 func (x *LiabilityTerms) Reset() {
 	*x = LiabilityTerms{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[42]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3813,7 +3937,7 @@ func (x *LiabilityTerms) String() string {
 func (*LiabilityTerms) ProtoMessage() {}
 
 func (x *LiabilityTerms) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[42]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3826,7 +3950,7 @@ func (x *LiabilityTerms) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTerms.ProtoReflect.Descriptor instead.
 func (*LiabilityTerms) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{42}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *LiabilityTerms) GetTeamId() uint64 {
@@ -3861,7 +3985,7 @@ type LiabilityTermsListRequest struct {
 
 func (x *LiabilityTermsListRequest) Reset() {
 	*x = LiabilityTermsListRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[43]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3873,7 +3997,7 @@ func (x *LiabilityTermsListRequest) String() string {
 func (*LiabilityTermsListRequest) ProtoMessage() {}
 
 func (x *LiabilityTermsListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[43]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3886,7 +4010,7 @@ func (x *LiabilityTermsListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsListRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{43}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *LiabilityTermsListRequest) GetTeamId() uint64 {
@@ -3921,7 +4045,7 @@ type LiabilityTermsMapItem struct {
 
 func (x *LiabilityTermsMapItem) Reset() {
 	*x = LiabilityTermsMapItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[44]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3933,7 +4057,7 @@ func (x *LiabilityTermsMapItem) String() string {
 func (*LiabilityTermsMapItem) ProtoMessage() {}
 
 func (x *LiabilityTermsMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[44]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3946,7 +4070,7 @@ func (x *LiabilityTermsMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsMapItem.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{44}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *LiabilityTermsMapItem) GetMapData() map[uint64]*LiabilityTerms {
@@ -3969,7 +4093,7 @@ type LiabilityTermsListResponseItem struct {
 
 func (x *LiabilityTermsListResponseItem) Reset() {
 	*x = LiabilityTermsListResponseItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[45]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3981,7 +4105,7 @@ func (x *LiabilityTermsListResponseItem) String() string {
 func (*LiabilityTermsListResponseItem) ProtoMessage() {}
 
 func (x *LiabilityTermsListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[45]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3994,7 +4118,7 @@ func (x *LiabilityTermsListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsListResponseItem.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{45}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *LiabilityTermsListResponseItem) GetD() isLiabilityTermsListResponseItem_D {
@@ -4049,7 +4173,7 @@ type LiabilityTermsListResponse struct {
 
 func (x *LiabilityTermsListResponse) Reset() {
 	*x = LiabilityTermsListResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[46]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4061,7 +4185,7 @@ func (x *LiabilityTermsListResponse) String() string {
 func (*LiabilityTermsListResponse) ProtoMessage() {}
 
 func (x *LiabilityTermsListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[46]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4074,7 +4198,7 @@ func (x *LiabilityTermsListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsListResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{46}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *LiabilityTermsListResponse) GetItems() []*LiabilityTermsListResponseItem {
@@ -4118,7 +4242,7 @@ type LiabilityTermsSetRequest struct {
 
 func (x *LiabilityTermsSetRequest) Reset() {
 	*x = LiabilityTermsSetRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[47]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4130,7 +4254,7 @@ func (x *LiabilityTermsSetRequest) String() string {
 func (*LiabilityTermsSetRequest) ProtoMessage() {}
 
 func (x *LiabilityTermsSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[47]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4143,7 +4267,7 @@ func (x *LiabilityTermsSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsSetRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsSetRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{47}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *LiabilityTermsSetRequest) GetTeamId() uint64 {
@@ -4183,7 +4307,7 @@ type LiabilityTermsSetResponse struct {
 
 func (x *LiabilityTermsSetResponse) Reset() {
 	*x = LiabilityTermsSetResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[48]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4195,7 +4319,7 @@ func (x *LiabilityTermsSetResponse) String() string {
 func (*LiabilityTermsSetResponse) ProtoMessage() {}
 
 func (x *LiabilityTermsSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[48]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4208,7 +4332,7 @@ func (x *LiabilityTermsSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsSetResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsSetResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{48}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *LiabilityTermsSetResponse) GetTerms() *LiabilityTerms {
@@ -4233,7 +4357,7 @@ type LiabilityTermsDeleteRequest struct {
 
 func (x *LiabilityTermsDeleteRequest) Reset() {
 	*x = LiabilityTermsDeleteRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[49]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4245,7 +4369,7 @@ func (x *LiabilityTermsDeleteRequest) String() string {
 func (*LiabilityTermsDeleteRequest) ProtoMessage() {}
 
 func (x *LiabilityTermsDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[49]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4258,7 +4382,7 @@ func (x *LiabilityTermsDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsDeleteRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{49}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *LiabilityTermsDeleteRequest) GetTeamId() uint64 {
@@ -4290,7 +4414,7 @@ type LiabilityTermsDeleteResponse struct {
 
 func (x *LiabilityTermsDeleteResponse) Reset() {
 	*x = LiabilityTermsDeleteResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[50]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4302,7 +4426,7 @@ func (x *LiabilityTermsDeleteResponse) String() string {
 func (*LiabilityTermsDeleteResponse) ProtoMessage() {}
 
 func (x *LiabilityTermsDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[50]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4315,7 +4439,7 @@ func (x *LiabilityTermsDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsDeleteResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{50}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{52}
 }
 
 // LiabilityTermsChange is one recorded change to a creditor's terms toward one debtor.
@@ -4354,7 +4478,7 @@ type LiabilityTermsChange struct {
 
 func (x *LiabilityTermsChange) Reset() {
 	*x = LiabilityTermsChange{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[51]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4366,7 +4490,7 @@ func (x *LiabilityTermsChange) String() string {
 func (*LiabilityTermsChange) ProtoMessage() {}
 
 func (x *LiabilityTermsChange) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[51]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4379,7 +4503,7 @@ func (x *LiabilityTermsChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsChange.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsChange) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{51}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LiabilityTermsChange) GetId() uint64 {
@@ -4461,7 +4585,7 @@ type LiabilityTermsChangeMapItem struct {
 
 func (x *LiabilityTermsChangeMapItem) Reset() {
 	*x = LiabilityTermsChangeMapItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[52]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4473,7 +4597,7 @@ func (x *LiabilityTermsChangeMapItem) String() string {
 func (*LiabilityTermsChangeMapItem) ProtoMessage() {}
 
 func (x *LiabilityTermsChangeMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[52]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4486,7 +4610,7 @@ func (x *LiabilityTermsChangeMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsChangeMapItem.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsChangeMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{52}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *LiabilityTermsChangeMapItem) GetMapData() map[uint64]*LiabilityTermsChange {
@@ -4511,7 +4635,7 @@ type LiabilityTermsHistoryListFilter struct {
 
 func (x *LiabilityTermsHistoryListFilter) Reset() {
 	*x = LiabilityTermsHistoryListFilter{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[53]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4523,7 +4647,7 @@ func (x *LiabilityTermsHistoryListFilter) String() string {
 func (*LiabilityTermsHistoryListFilter) ProtoMessage() {}
 
 func (x *LiabilityTermsHistoryListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[53]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4536,7 +4660,7 @@ func (x *LiabilityTermsHistoryListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsHistoryListFilter.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsHistoryListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{53}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *LiabilityTermsHistoryListFilter) GetCounterpartyId() uint64 {
@@ -4572,7 +4696,7 @@ type LiabilityTermsHistoryListRequest struct {
 
 func (x *LiabilityTermsHistoryListRequest) Reset() {
 	*x = LiabilityTermsHistoryListRequest{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[54]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4584,7 +4708,7 @@ func (x *LiabilityTermsHistoryListRequest) String() string {
 func (*LiabilityTermsHistoryListRequest) ProtoMessage() {}
 
 func (x *LiabilityTermsHistoryListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[54]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4597,7 +4721,7 @@ func (x *LiabilityTermsHistoryListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiabilityTermsHistoryListRequest.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsHistoryListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{54}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *LiabilityTermsHistoryListRequest) GetTeamId() uint64 {
@@ -4641,7 +4765,7 @@ type LiabilityTermsHistoryListResponseItem struct {
 
 func (x *LiabilityTermsHistoryListResponseItem) Reset() {
 	*x = LiabilityTermsHistoryListResponseItem{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[55]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4653,7 +4777,7 @@ func (x *LiabilityTermsHistoryListResponseItem) String() string {
 func (*LiabilityTermsHistoryListResponseItem) ProtoMessage() {}
 
 func (x *LiabilityTermsHistoryListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[55]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4666,7 +4790,7 @@ func (x *LiabilityTermsHistoryListResponseItem) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use LiabilityTermsHistoryListResponseItem.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsHistoryListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{55}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *LiabilityTermsHistoryListResponseItem) GetD() isLiabilityTermsHistoryListResponseItem_D {
@@ -4721,7 +4845,7 @@ type LiabilityTermsHistoryListResponse struct {
 
 func (x *LiabilityTermsHistoryListResponse) Reset() {
 	*x = LiabilityTermsHistoryListResponse{}
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[56]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4733,7 +4857,7 @@ func (x *LiabilityTermsHistoryListResponse) String() string {
 func (*LiabilityTermsHistoryListResponse) ProtoMessage() {}
 
 func (x *LiabilityTermsHistoryListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[56]
+	mi := &file_warehouse_liability_v1_liability_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4746,7 +4870,7 @@ func (x *LiabilityTermsHistoryListResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use LiabilityTermsHistoryListResponse.ProtoReflect.Descriptor instead.
 func (*LiabilityTermsHistoryListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{56}
+	return file_warehouse_liability_v1_liability_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *LiabilityTermsHistoryListResponse) GetItems() []*LiabilityTermsHistoryListResponseItem {
@@ -4896,7 +5020,14 @@ const file_warehouse_liability_v1_liability_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\x9c\x01\n" +
 	"\x16LiabilityDailyResponse\x12<\n" +
 	"\x04days\x18\x01 \x03(\v2(.warehouse.liability.v1.LiabilityDayItemR\x04days\x12D\n" +
-	"\x06totals\x18\x02 \x01(\v2,.warehouse.liability.v1.LiabilityDailyTotalsR\x06totals\"\xcc\x01\n" +
+	"\x06totals\x18\x02 \x01(\v2,.warehouse.liability.v1.LiabilityDailyTotalsR\x06totals\"\x89\x01\n" +
+	"\x1cLiabilityPositionAsOfRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x125\n" +
+	"\x03day\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x03day:\f\x92\xb5\x18\b\n" +
+	"\x06\x01\x02\x03\x04\x06\t\"o\n" +
+	"\x1dLiabilityPositionAsOfResponse\x12)\n" +
+	"\x10total_receivable\x18\x01 \x01(\x01R\x0ftotalReceivable\x12#\n" +
+	"\rtotal_payable\x18\x02 \x01(\x01R\ftotalPayable\"\xcc\x01\n" +
 	"\x0fLiabilityCredit\x12(\n" +
 	"\x10creditor_team_id\x18\x01 \x01(\x04R\x0ecreditorTeamId\x12&\n" +
 	"\fcredit_limit\x18\x02 \x01(\x01H\x00R\vcreditLimit\x88\x01\x01\x12\x12\n" +
@@ -5141,12 +5272,13 @@ const file_warehouse_liability_v1_liability_proto_rawDesc = "" +
 	"$LIABILITY_TERMS_LIST_DATA_TYPE_TERMS\x10\x02*\x8e\x01\n" +
 	"!LiabilityTermsHistoryListDataType\x126\n" +
 	"2LIABILITY_TERMS_HISTORY_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x121\n" +
-	"-LIABILITY_TERMS_HISTORY_LIST_DATA_TYPE_CHANGE\x10\x012\x99\x04\n" +
+	"-LIABILITY_TERMS_HISTORY_LIST_DATA_TYPE_CHANGE\x10\x012\xa5\x05\n" +
 	"\x10LiabilityService\x12\x89\x01\n" +
 	"\x15LiabilityPositionList\x124.warehouse.liability.v1.LiabilityPositionListRequest\x1a5.warehouse.liability.v1.LiabilityPositionListResponse\"\x03\x90\x02\x01\x12z\n" +
 	"\x10LiabilityLogList\x12/.warehouse.liability.v1.LiabilityLogListRequest\x1a0.warehouse.liability.v1.LiabilityLogListResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\x0eLiabilityDaily\x12-.warehouse.liability.v1.LiabilityDailyRequest\x1a..warehouse.liability.v1.LiabilityDailyResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
-	"\x14LiabilityCreditByIds\x123.warehouse.liability.v1.LiabilityCreditByIdsRequest\x1a4.warehouse.liability.v1.LiabilityCreditByIdsResponse\"\x03\x90\x02\x012\xe6\x06\n" +
+	"\x14LiabilityCreditByIds\x123.warehouse.liability.v1.LiabilityCreditByIdsRequest\x1a4.warehouse.liability.v1.LiabilityCreditByIdsResponse\"\x03\x90\x02\x01\x12\x89\x01\n" +
+	"\x15LiabilityPositionAsOf\x124.warehouse.liability.v1.LiabilityPositionAsOfRequest\x1a5.warehouse.liability.v1.LiabilityPositionAsOfResponse\"\x03\x90\x02\x012\xe6\x06\n" +
 	"\x17LiabilityPaymentService\x12\x87\x01\n" +
 	"\x16LiabilityPaymentRecord\x125.warehouse.liability.v1.LiabilityPaymentRecordRequest\x1a6.warehouse.liability.v1.LiabilityPaymentRecordResponse\x12\x8a\x01\n" +
 	"\x17LiabilityPaymentConfirm\x126.warehouse.liability.v1.LiabilityPaymentConfirmRequest\x1a7.warehouse.liability.v1.LiabilityPaymentConfirmResponse\x12\x87\x01\n" +
@@ -5173,7 +5305,7 @@ func file_warehouse_liability_v1_liability_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_liability_v1_liability_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_warehouse_liability_v1_liability_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_warehouse_liability_v1_liability_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_warehouse_liability_v1_liability_proto_goTypes = []any{
 	(LiabilitySourceType)(0),                      // 0: warehouse.liability.v1.LiabilitySourceType
 	(LiabilityPositionListDataType)(0),            // 1: warehouse.liability.v1.LiabilityPositionListDataType
@@ -5208,166 +5340,170 @@ var file_warehouse_liability_v1_liability_proto_goTypes = []any{
 	(*LiabilityDayItem)(nil),                      // 30: warehouse.liability.v1.LiabilityDayItem
 	(*LiabilityDailyTotals)(nil),                  // 31: warehouse.liability.v1.LiabilityDailyTotals
 	(*LiabilityDailyResponse)(nil),                // 32: warehouse.liability.v1.LiabilityDailyResponse
-	(*LiabilityCredit)(nil),                       // 33: warehouse.liability.v1.LiabilityCredit
-	(*LiabilityCreditMapItem)(nil),                // 34: warehouse.liability.v1.LiabilityCreditMapItem
-	(*LiabilityCreditByIdsFilter)(nil),            // 35: warehouse.liability.v1.LiabilityCreditByIdsFilter
-	(*LiabilityCreditByIdsRequest)(nil),           // 36: warehouse.liability.v1.LiabilityCreditByIdsRequest
-	(*LiabilityCreditByIdsResponseItem)(nil),      // 37: warehouse.liability.v1.LiabilityCreditByIdsResponseItem
-	(*LiabilityCreditByIdsResponseList)(nil),      // 38: warehouse.liability.v1.LiabilityCreditByIdsResponseList
-	(*LiabilityCreditByIdsResponse)(nil),          // 39: warehouse.liability.v1.LiabilityCreditByIdsResponse
-	(*LiabilityPayment)(nil),                      // 40: warehouse.liability.v1.LiabilityPayment
-	(*LiabilityPaymentRecordRequest)(nil),         // 41: warehouse.liability.v1.LiabilityPaymentRecordRequest
-	(*LiabilityPaymentRecordResponse)(nil),        // 42: warehouse.liability.v1.LiabilityPaymentRecordResponse
-	(*LiabilityPaymentConfirmRequest)(nil),        // 43: warehouse.liability.v1.LiabilityPaymentConfirmRequest
-	(*LiabilityPaymentConfirmResponse)(nil),       // 44: warehouse.liability.v1.LiabilityPaymentConfirmResponse
-	(*LiabilityPaymentRejectRequest)(nil),         // 45: warehouse.liability.v1.LiabilityPaymentRejectRequest
-	(*LiabilityPaymentRejectResponse)(nil),        // 46: warehouse.liability.v1.LiabilityPaymentRejectResponse
-	(*LiabilityPaymentCancelRequest)(nil),         // 47: warehouse.liability.v1.LiabilityPaymentCancelRequest
-	(*LiabilityPaymentCancelResponse)(nil),        // 48: warehouse.liability.v1.LiabilityPaymentCancelResponse
-	(*LiabilityPaymentListFilter)(nil),            // 49: warehouse.liability.v1.LiabilityPaymentListFilter
-	(*LiabilityPaymentListRequest)(nil),           // 50: warehouse.liability.v1.LiabilityPaymentListRequest
-	(*LiabilityPaymentMapItem)(nil),               // 51: warehouse.liability.v1.LiabilityPaymentMapItem
-	(*LiabilityPaymentListResponseItem)(nil),      // 52: warehouse.liability.v1.LiabilityPaymentListResponseItem
-	(*LiabilityPaymentListResponse)(nil),          // 53: warehouse.liability.v1.LiabilityPaymentListResponse
-	(*LiabilityTerms)(nil),                        // 54: warehouse.liability.v1.LiabilityTerms
-	(*LiabilityTermsListRequest)(nil),             // 55: warehouse.liability.v1.LiabilityTermsListRequest
-	(*LiabilityTermsMapItem)(nil),                 // 56: warehouse.liability.v1.LiabilityTermsMapItem
-	(*LiabilityTermsListResponseItem)(nil),        // 57: warehouse.liability.v1.LiabilityTermsListResponseItem
-	(*LiabilityTermsListResponse)(nil),            // 58: warehouse.liability.v1.LiabilityTermsListResponse
-	(*LiabilityTermsSetRequest)(nil),              // 59: warehouse.liability.v1.LiabilityTermsSetRequest
-	(*LiabilityTermsSetResponse)(nil),             // 60: warehouse.liability.v1.LiabilityTermsSetResponse
-	(*LiabilityTermsDeleteRequest)(nil),           // 61: warehouse.liability.v1.LiabilityTermsDeleteRequest
-	(*LiabilityTermsDeleteResponse)(nil),          // 62: warehouse.liability.v1.LiabilityTermsDeleteResponse
-	(*LiabilityTermsChange)(nil),                  // 63: warehouse.liability.v1.LiabilityTermsChange
-	(*LiabilityTermsChangeMapItem)(nil),           // 64: warehouse.liability.v1.LiabilityTermsChangeMapItem
-	(*LiabilityTermsHistoryListFilter)(nil),       // 65: warehouse.liability.v1.LiabilityTermsHistoryListFilter
-	(*LiabilityTermsHistoryListRequest)(nil),      // 66: warehouse.liability.v1.LiabilityTermsHistoryListRequest
-	(*LiabilityTermsHistoryListResponseItem)(nil), // 67: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem
-	(*LiabilityTermsHistoryListResponse)(nil),     // 68: warehouse.liability.v1.LiabilityTermsHistoryListResponse
-	nil,                          // 69: warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry
-	nil,                          // 70: warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry
-	nil,                          // 71: warehouse.liability.v1.LiabilityDayItem.BySourceEntry
-	nil,                          // 72: warehouse.liability.v1.LiabilityDailyTotals.BySourceEntry
-	nil,                          // 73: warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry
-	nil,                          // 74: warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry
-	nil,                          // 75: warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry
-	nil,                          // 76: warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry
-	nil,                          // 77: warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry
-	(v1.TeamType)(0),             // 78: warehouse.team.v1.TeamType
-	(v11.CommonSortType)(0),      // 79: warehouse.common.v1.CommonSortType
-	(v11.GeneralSort)(0),         // 80: warehouse.common.v1.GeneralSort
-	(*v11.CommonPagination)(nil), // 81: warehouse.common.v1.CommonPagination
-	(*v11.GeneralMapItem)(nil),   // 82: warehouse.common.v1.GeneralMapItem
-	(*v11.PageInfo)(nil),         // 83: warehouse.common.v1.PageInfo
-	(v12.GroupType)(0),           // 84: warehouse.analytic_base.v1.GroupType
+	(*LiabilityPositionAsOfRequest)(nil),          // 33: warehouse.liability.v1.LiabilityPositionAsOfRequest
+	(*LiabilityPositionAsOfResponse)(nil),         // 34: warehouse.liability.v1.LiabilityPositionAsOfResponse
+	(*LiabilityCredit)(nil),                       // 35: warehouse.liability.v1.LiabilityCredit
+	(*LiabilityCreditMapItem)(nil),                // 36: warehouse.liability.v1.LiabilityCreditMapItem
+	(*LiabilityCreditByIdsFilter)(nil),            // 37: warehouse.liability.v1.LiabilityCreditByIdsFilter
+	(*LiabilityCreditByIdsRequest)(nil),           // 38: warehouse.liability.v1.LiabilityCreditByIdsRequest
+	(*LiabilityCreditByIdsResponseItem)(nil),      // 39: warehouse.liability.v1.LiabilityCreditByIdsResponseItem
+	(*LiabilityCreditByIdsResponseList)(nil),      // 40: warehouse.liability.v1.LiabilityCreditByIdsResponseList
+	(*LiabilityCreditByIdsResponse)(nil),          // 41: warehouse.liability.v1.LiabilityCreditByIdsResponse
+	(*LiabilityPayment)(nil),                      // 42: warehouse.liability.v1.LiabilityPayment
+	(*LiabilityPaymentRecordRequest)(nil),         // 43: warehouse.liability.v1.LiabilityPaymentRecordRequest
+	(*LiabilityPaymentRecordResponse)(nil),        // 44: warehouse.liability.v1.LiabilityPaymentRecordResponse
+	(*LiabilityPaymentConfirmRequest)(nil),        // 45: warehouse.liability.v1.LiabilityPaymentConfirmRequest
+	(*LiabilityPaymentConfirmResponse)(nil),       // 46: warehouse.liability.v1.LiabilityPaymentConfirmResponse
+	(*LiabilityPaymentRejectRequest)(nil),         // 47: warehouse.liability.v1.LiabilityPaymentRejectRequest
+	(*LiabilityPaymentRejectResponse)(nil),        // 48: warehouse.liability.v1.LiabilityPaymentRejectResponse
+	(*LiabilityPaymentCancelRequest)(nil),         // 49: warehouse.liability.v1.LiabilityPaymentCancelRequest
+	(*LiabilityPaymentCancelResponse)(nil),        // 50: warehouse.liability.v1.LiabilityPaymentCancelResponse
+	(*LiabilityPaymentListFilter)(nil),            // 51: warehouse.liability.v1.LiabilityPaymentListFilter
+	(*LiabilityPaymentListRequest)(nil),           // 52: warehouse.liability.v1.LiabilityPaymentListRequest
+	(*LiabilityPaymentMapItem)(nil),               // 53: warehouse.liability.v1.LiabilityPaymentMapItem
+	(*LiabilityPaymentListResponseItem)(nil),      // 54: warehouse.liability.v1.LiabilityPaymentListResponseItem
+	(*LiabilityPaymentListResponse)(nil),          // 55: warehouse.liability.v1.LiabilityPaymentListResponse
+	(*LiabilityTerms)(nil),                        // 56: warehouse.liability.v1.LiabilityTerms
+	(*LiabilityTermsListRequest)(nil),             // 57: warehouse.liability.v1.LiabilityTermsListRequest
+	(*LiabilityTermsMapItem)(nil),                 // 58: warehouse.liability.v1.LiabilityTermsMapItem
+	(*LiabilityTermsListResponseItem)(nil),        // 59: warehouse.liability.v1.LiabilityTermsListResponseItem
+	(*LiabilityTermsListResponse)(nil),            // 60: warehouse.liability.v1.LiabilityTermsListResponse
+	(*LiabilityTermsSetRequest)(nil),              // 61: warehouse.liability.v1.LiabilityTermsSetRequest
+	(*LiabilityTermsSetResponse)(nil),             // 62: warehouse.liability.v1.LiabilityTermsSetResponse
+	(*LiabilityTermsDeleteRequest)(nil),           // 63: warehouse.liability.v1.LiabilityTermsDeleteRequest
+	(*LiabilityTermsDeleteResponse)(nil),          // 64: warehouse.liability.v1.LiabilityTermsDeleteResponse
+	(*LiabilityTermsChange)(nil),                  // 65: warehouse.liability.v1.LiabilityTermsChange
+	(*LiabilityTermsChangeMapItem)(nil),           // 66: warehouse.liability.v1.LiabilityTermsChangeMapItem
+	(*LiabilityTermsHistoryListFilter)(nil),       // 67: warehouse.liability.v1.LiabilityTermsHistoryListFilter
+	(*LiabilityTermsHistoryListRequest)(nil),      // 68: warehouse.liability.v1.LiabilityTermsHistoryListRequest
+	(*LiabilityTermsHistoryListResponseItem)(nil), // 69: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem
+	(*LiabilityTermsHistoryListResponse)(nil),     // 70: warehouse.liability.v1.LiabilityTermsHistoryListResponse
+	nil,                          // 71: warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry
+	nil,                          // 72: warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry
+	nil,                          // 73: warehouse.liability.v1.LiabilityDayItem.BySourceEntry
+	nil,                          // 74: warehouse.liability.v1.LiabilityDailyTotals.BySourceEntry
+	nil,                          // 75: warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry
+	nil,                          // 76: warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry
+	nil,                          // 77: warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry
+	nil,                          // 78: warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry
+	nil,                          // 79: warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry
+	(v1.TeamType)(0),             // 80: warehouse.team.v1.TeamType
+	(v11.CommonSortType)(0),      // 81: warehouse.common.v1.CommonSortType
+	(v11.GeneralSort)(0),         // 82: warehouse.common.v1.GeneralSort
+	(*v11.CommonPagination)(nil), // 83: warehouse.common.v1.CommonPagination
+	(*v11.GeneralMapItem)(nil),   // 84: warehouse.common.v1.GeneralMapItem
+	(*v11.PageInfo)(nil),         // 85: warehouse.common.v1.PageInfo
+	(v12.GroupType)(0),           // 86: warehouse.analytic_base.v1.GroupType
 }
 var file_warehouse_liability_v1_liability_proto_depIdxs = []int32{
 	0,  // 0: warehouse.liability.v1.LiabilityLog.source_type:type_name -> warehouse.liability.v1.LiabilitySourceType
 	14, // 1: warehouse.liability.v1.LiabilityPosition.payment_request:type_name -> warehouse.liability.v1.LiabilityPaymentRequest
 	14, // 2: warehouse.liability.v1.LiabilityPaymentRequestSendResponse.request:type_name -> warehouse.liability.v1.LiabilityPaymentRequest
-	78, // 3: warehouse.liability.v1.LiabilityPositionListFilter.counterparty_type:type_name -> warehouse.team.v1.TeamType
-	79, // 4: warehouse.liability.v1.LiabilityPositionListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	80, // 5: warehouse.liability.v1.LiabilityPositionListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	80, // 3: warehouse.liability.v1.LiabilityPositionListFilter.counterparty_type:type_name -> warehouse.team.v1.TeamType
+	81, // 4: warehouse.liability.v1.LiabilityPositionListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	82, // 5: warehouse.liability.v1.LiabilityPositionListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	2,  // 6: warehouse.liability.v1.LiabilityPositionListFilterSort.position:type_name -> warehouse.liability.v1.LiabilityPositionSort
 	17, // 7: warehouse.liability.v1.LiabilityPositionListRequest.filter:type_name -> warehouse.liability.v1.LiabilityPositionListFilter
 	18, // 8: warehouse.liability.v1.LiabilityPositionListRequest.sort:type_name -> warehouse.liability.v1.LiabilityPositionListFilterSort
 	1,  // 9: warehouse.liability.v1.LiabilityPositionListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityPositionListDataType
-	81, // 10: warehouse.liability.v1.LiabilityPositionListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	69, // 11: warehouse.liability.v1.LiabilityPositionMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry
-	82, // 12: warehouse.liability.v1.LiabilityPositionListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	83, // 10: warehouse.liability.v1.LiabilityPositionListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	71, // 11: warehouse.liability.v1.LiabilityPositionMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry
+	84, // 12: warehouse.liability.v1.LiabilityPositionListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	20, // 13: warehouse.liability.v1.LiabilityPositionListResponseItem.position:type_name -> warehouse.liability.v1.LiabilityPositionMapItem
 	21, // 14: warehouse.liability.v1.LiabilityPositionListResponse.items:type_name -> warehouse.liability.v1.LiabilityPositionListResponseItem
-	83, // 15: warehouse.liability.v1.LiabilityPositionListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	85, // 15: warehouse.liability.v1.LiabilityPositionListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	3,  // 16: warehouse.liability.v1.LiabilityLogListFilter.direction:type_name -> warehouse.liability.v1.LiabilityLogDirection
 	23, // 17: warehouse.liability.v1.LiabilityLogListRequest.filter:type_name -> warehouse.liability.v1.LiabilityLogListFilter
 	4,  // 18: warehouse.liability.v1.LiabilityLogListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityLogListDataType
-	81, // 19: warehouse.liability.v1.LiabilityLogListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	70, // 20: warehouse.liability.v1.LiabilityLogMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry
-	82, // 21: warehouse.liability.v1.LiabilityLogListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	83, // 19: warehouse.liability.v1.LiabilityLogListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	72, // 20: warehouse.liability.v1.LiabilityLogMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry
+	84, // 21: warehouse.liability.v1.LiabilityLogListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	25, // 22: warehouse.liability.v1.LiabilityLogListResponseItem.log:type_name -> warehouse.liability.v1.LiabilityLogMapItem
 	26, // 23: warehouse.liability.v1.LiabilityLogListResponse.items:type_name -> warehouse.liability.v1.LiabilityLogListResponseItem
-	83, // 24: warehouse.liability.v1.LiabilityLogListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	85, // 24: warehouse.liability.v1.LiabilityLogListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	28, // 25: warehouse.liability.v1.LiabilityDailyRequest.filter:type_name -> warehouse.liability.v1.LiabilityDailyFilter
-	84, // 26: warehouse.liability.v1.LiabilityDailyRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	71, // 27: warehouse.liability.v1.LiabilityDayItem.by_source:type_name -> warehouse.liability.v1.LiabilityDayItem.BySourceEntry
-	72, // 28: warehouse.liability.v1.LiabilityDailyTotals.by_source:type_name -> warehouse.liability.v1.LiabilityDailyTotals.BySourceEntry
+	86, // 26: warehouse.liability.v1.LiabilityDailyRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	73, // 27: warehouse.liability.v1.LiabilityDayItem.by_source:type_name -> warehouse.liability.v1.LiabilityDayItem.BySourceEntry
+	74, // 28: warehouse.liability.v1.LiabilityDailyTotals.by_source:type_name -> warehouse.liability.v1.LiabilityDailyTotals.BySourceEntry
 	30, // 29: warehouse.liability.v1.LiabilityDailyResponse.days:type_name -> warehouse.liability.v1.LiabilityDayItem
 	31, // 30: warehouse.liability.v1.LiabilityDailyResponse.totals:type_name -> warehouse.liability.v1.LiabilityDailyTotals
 	5,  // 31: warehouse.liability.v1.LiabilityCredit.state:type_name -> warehouse.liability.v1.LiabilityCreditState
-	73, // 32: warehouse.liability.v1.LiabilityCreditMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry
-	35, // 33: warehouse.liability.v1.LiabilityCreditByIdsRequest.filter:type_name -> warehouse.liability.v1.LiabilityCreditByIdsFilter
+	75, // 32: warehouse.liability.v1.LiabilityCreditMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry
+	37, // 33: warehouse.liability.v1.LiabilityCreditByIdsRequest.filter:type_name -> warehouse.liability.v1.LiabilityCreditByIdsFilter
 	6,  // 34: warehouse.liability.v1.LiabilityCreditByIdsRequest.data_request:type_name -> warehouse.liability.v1.LiabilityCreditByIdsDataType
-	82, // 35: warehouse.liability.v1.LiabilityCreditByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	34, // 36: warehouse.liability.v1.LiabilityCreditByIdsResponseItem.credit:type_name -> warehouse.liability.v1.LiabilityCreditMapItem
-	37, // 37: warehouse.liability.v1.LiabilityCreditByIdsResponseList.items:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponseItem
-	74, // 38: warehouse.liability.v1.LiabilityCreditByIdsResponse.items:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry
+	84, // 35: warehouse.liability.v1.LiabilityCreditByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	36, // 36: warehouse.liability.v1.LiabilityCreditByIdsResponseItem.credit:type_name -> warehouse.liability.v1.LiabilityCreditMapItem
+	39, // 37: warehouse.liability.v1.LiabilityCreditByIdsResponseList.items:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponseItem
+	76, // 38: warehouse.liability.v1.LiabilityCreditByIdsResponse.items:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry
 	7,  // 39: warehouse.liability.v1.LiabilityPayment.status:type_name -> warehouse.liability.v1.LiabilityPaymentStatus
-	40, // 40: warehouse.liability.v1.LiabilityPaymentRecordResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
-	40, // 41: warehouse.liability.v1.LiabilityPaymentConfirmResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
-	40, // 42: warehouse.liability.v1.LiabilityPaymentRejectResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
-	40, // 43: warehouse.liability.v1.LiabilityPaymentCancelResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
+	42, // 40: warehouse.liability.v1.LiabilityPaymentRecordResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
+	42, // 41: warehouse.liability.v1.LiabilityPaymentConfirmResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
+	42, // 42: warehouse.liability.v1.LiabilityPaymentRejectResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
+	42, // 43: warehouse.liability.v1.LiabilityPaymentCancelResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
 	8,  // 44: warehouse.liability.v1.LiabilityPaymentListFilter.side:type_name -> warehouse.liability.v1.LiabilityPaymentSide
-	49, // 45: warehouse.liability.v1.LiabilityPaymentListRequest.filter:type_name -> warehouse.liability.v1.LiabilityPaymentListFilter
+	51, // 45: warehouse.liability.v1.LiabilityPaymentListRequest.filter:type_name -> warehouse.liability.v1.LiabilityPaymentListFilter
 	9,  // 46: warehouse.liability.v1.LiabilityPaymentListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityPaymentListDataType
-	81, // 47: warehouse.liability.v1.LiabilityPaymentListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	75, // 48: warehouse.liability.v1.LiabilityPaymentMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry
-	82, // 49: warehouse.liability.v1.LiabilityPaymentListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	51, // 50: warehouse.liability.v1.LiabilityPaymentListResponseItem.payment:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem
-	52, // 51: warehouse.liability.v1.LiabilityPaymentListResponse.items:type_name -> warehouse.liability.v1.LiabilityPaymentListResponseItem
-	83, // 52: warehouse.liability.v1.LiabilityPaymentListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	83, // 47: warehouse.liability.v1.LiabilityPaymentListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	77, // 48: warehouse.liability.v1.LiabilityPaymentMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry
+	84, // 49: warehouse.liability.v1.LiabilityPaymentListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	53, // 50: warehouse.liability.v1.LiabilityPaymentListResponseItem.payment:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem
+	54, // 51: warehouse.liability.v1.LiabilityPaymentListResponse.items:type_name -> warehouse.liability.v1.LiabilityPaymentListResponseItem
+	85, // 52: warehouse.liability.v1.LiabilityPaymentListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	10, // 53: warehouse.liability.v1.LiabilityTermsListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityTermsListDataType
-	81, // 54: warehouse.liability.v1.LiabilityTermsListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	76, // 55: warehouse.liability.v1.LiabilityTermsMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry
-	82, // 56: warehouse.liability.v1.LiabilityTermsListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	56, // 57: warehouse.liability.v1.LiabilityTermsListResponseItem.terms:type_name -> warehouse.liability.v1.LiabilityTermsMapItem
-	57, // 58: warehouse.liability.v1.LiabilityTermsListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsListResponseItem
-	83, // 59: warehouse.liability.v1.LiabilityTermsListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	54, // 60: warehouse.liability.v1.LiabilityTermsSetResponse.terms:type_name -> warehouse.liability.v1.LiabilityTerms
-	77, // 61: warehouse.liability.v1.LiabilityTermsChangeMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry
-	65, // 62: warehouse.liability.v1.LiabilityTermsHistoryListRequest.filter:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListFilter
+	83, // 54: warehouse.liability.v1.LiabilityTermsListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	78, // 55: warehouse.liability.v1.LiabilityTermsMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry
+	84, // 56: warehouse.liability.v1.LiabilityTermsListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	58, // 57: warehouse.liability.v1.LiabilityTermsListResponseItem.terms:type_name -> warehouse.liability.v1.LiabilityTermsMapItem
+	59, // 58: warehouse.liability.v1.LiabilityTermsListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsListResponseItem
+	85, // 59: warehouse.liability.v1.LiabilityTermsListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	56, // 60: warehouse.liability.v1.LiabilityTermsSetResponse.terms:type_name -> warehouse.liability.v1.LiabilityTerms
+	79, // 61: warehouse.liability.v1.LiabilityTermsChangeMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry
+	67, // 62: warehouse.liability.v1.LiabilityTermsHistoryListRequest.filter:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListFilter
 	11, // 63: warehouse.liability.v1.LiabilityTermsHistoryListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListDataType
-	81, // 64: warehouse.liability.v1.LiabilityTermsHistoryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	82, // 65: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	64, // 66: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.change:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem
-	67, // 67: warehouse.liability.v1.LiabilityTermsHistoryListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListResponseItem
-	83, // 68: warehouse.liability.v1.LiabilityTermsHistoryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	83, // 64: warehouse.liability.v1.LiabilityTermsHistoryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	84, // 65: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	66, // 66: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.change:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem
+	69, // 67: warehouse.liability.v1.LiabilityTermsHistoryListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListResponseItem
+	85, // 68: warehouse.liability.v1.LiabilityTermsHistoryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	13, // 69: warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPosition
 	12, // 70: warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityLog
-	33, // 71: warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityCredit
-	38, // 72: warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry.value:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponseList
-	40, // 73: warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPayment
-	54, // 74: warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTerms
-	63, // 75: warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTermsChange
+	35, // 71: warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityCredit
+	40, // 72: warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry.value:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponseList
+	42, // 73: warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPayment
+	56, // 74: warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTerms
+	65, // 75: warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTermsChange
 	19, // 76: warehouse.liability.v1.LiabilityService.LiabilityPositionList:input_type -> warehouse.liability.v1.LiabilityPositionListRequest
 	24, // 77: warehouse.liability.v1.LiabilityService.LiabilityLogList:input_type -> warehouse.liability.v1.LiabilityLogListRequest
 	29, // 78: warehouse.liability.v1.LiabilityService.LiabilityDaily:input_type -> warehouse.liability.v1.LiabilityDailyRequest
-	36, // 79: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:input_type -> warehouse.liability.v1.LiabilityCreditByIdsRequest
-	41, // 80: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:input_type -> warehouse.liability.v1.LiabilityPaymentRecordRequest
-	43, // 81: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:input_type -> warehouse.liability.v1.LiabilityPaymentConfirmRequest
-	45, // 82: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:input_type -> warehouse.liability.v1.LiabilityPaymentRejectRequest
-	47, // 83: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:input_type -> warehouse.liability.v1.LiabilityPaymentCancelRequest
-	50, // 84: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:input_type -> warehouse.liability.v1.LiabilityPaymentListRequest
-	15, // 85: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:input_type -> warehouse.liability.v1.LiabilityPaymentRequestSendRequest
-	55, // 86: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:input_type -> warehouse.liability.v1.LiabilityTermsListRequest
-	59, // 87: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:input_type -> warehouse.liability.v1.LiabilityTermsSetRequest
-	61, // 88: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:input_type -> warehouse.liability.v1.LiabilityTermsDeleteRequest
-	66, // 89: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:input_type -> warehouse.liability.v1.LiabilityTermsHistoryListRequest
-	22, // 90: warehouse.liability.v1.LiabilityService.LiabilityPositionList:output_type -> warehouse.liability.v1.LiabilityPositionListResponse
-	27, // 91: warehouse.liability.v1.LiabilityService.LiabilityLogList:output_type -> warehouse.liability.v1.LiabilityLogListResponse
-	32, // 92: warehouse.liability.v1.LiabilityService.LiabilityDaily:output_type -> warehouse.liability.v1.LiabilityDailyResponse
-	39, // 93: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:output_type -> warehouse.liability.v1.LiabilityCreditByIdsResponse
-	42, // 94: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:output_type -> warehouse.liability.v1.LiabilityPaymentRecordResponse
-	44, // 95: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:output_type -> warehouse.liability.v1.LiabilityPaymentConfirmResponse
-	46, // 96: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:output_type -> warehouse.liability.v1.LiabilityPaymentRejectResponse
-	48, // 97: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:output_type -> warehouse.liability.v1.LiabilityPaymentCancelResponse
-	53, // 98: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:output_type -> warehouse.liability.v1.LiabilityPaymentListResponse
-	16, // 99: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:output_type -> warehouse.liability.v1.LiabilityPaymentRequestSendResponse
-	58, // 100: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:output_type -> warehouse.liability.v1.LiabilityTermsListResponse
-	60, // 101: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:output_type -> warehouse.liability.v1.LiabilityTermsSetResponse
-	62, // 102: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:output_type -> warehouse.liability.v1.LiabilityTermsDeleteResponse
-	68, // 103: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:output_type -> warehouse.liability.v1.LiabilityTermsHistoryListResponse
-	90, // [90:104] is the sub-list for method output_type
-	76, // [76:90] is the sub-list for method input_type
+	38, // 79: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:input_type -> warehouse.liability.v1.LiabilityCreditByIdsRequest
+	33, // 80: warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf:input_type -> warehouse.liability.v1.LiabilityPositionAsOfRequest
+	43, // 81: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:input_type -> warehouse.liability.v1.LiabilityPaymentRecordRequest
+	45, // 82: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:input_type -> warehouse.liability.v1.LiabilityPaymentConfirmRequest
+	47, // 83: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:input_type -> warehouse.liability.v1.LiabilityPaymentRejectRequest
+	49, // 84: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:input_type -> warehouse.liability.v1.LiabilityPaymentCancelRequest
+	52, // 85: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:input_type -> warehouse.liability.v1.LiabilityPaymentListRequest
+	15, // 86: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:input_type -> warehouse.liability.v1.LiabilityPaymentRequestSendRequest
+	57, // 87: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:input_type -> warehouse.liability.v1.LiabilityTermsListRequest
+	61, // 88: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:input_type -> warehouse.liability.v1.LiabilityTermsSetRequest
+	63, // 89: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:input_type -> warehouse.liability.v1.LiabilityTermsDeleteRequest
+	68, // 90: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:input_type -> warehouse.liability.v1.LiabilityTermsHistoryListRequest
+	22, // 91: warehouse.liability.v1.LiabilityService.LiabilityPositionList:output_type -> warehouse.liability.v1.LiabilityPositionListResponse
+	27, // 92: warehouse.liability.v1.LiabilityService.LiabilityLogList:output_type -> warehouse.liability.v1.LiabilityLogListResponse
+	32, // 93: warehouse.liability.v1.LiabilityService.LiabilityDaily:output_type -> warehouse.liability.v1.LiabilityDailyResponse
+	41, // 94: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:output_type -> warehouse.liability.v1.LiabilityCreditByIdsResponse
+	34, // 95: warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf:output_type -> warehouse.liability.v1.LiabilityPositionAsOfResponse
+	44, // 96: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:output_type -> warehouse.liability.v1.LiabilityPaymentRecordResponse
+	46, // 97: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:output_type -> warehouse.liability.v1.LiabilityPaymentConfirmResponse
+	48, // 98: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:output_type -> warehouse.liability.v1.LiabilityPaymentRejectResponse
+	50, // 99: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:output_type -> warehouse.liability.v1.LiabilityPaymentCancelResponse
+	55, // 100: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:output_type -> warehouse.liability.v1.LiabilityPaymentListResponse
+	16, // 101: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:output_type -> warehouse.liability.v1.LiabilityPaymentRequestSendResponse
+	60, // 102: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:output_type -> warehouse.liability.v1.LiabilityTermsListResponse
+	62, // 103: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:output_type -> warehouse.liability.v1.LiabilityTermsSetResponse
+	64, // 104: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:output_type -> warehouse.liability.v1.LiabilityTermsDeleteResponse
+	70, // 105: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:output_type -> warehouse.liability.v1.LiabilityTermsHistoryListResponse
+	91, // [91:106] is the sub-list for method output_type
+	76, // [76:91] is the sub-list for method input_type
 	76, // [76:76] is the sub-list for extension type_name
 	76, // [76:76] is the sub-list for extension extendee
 	0,  // [0:76] is the sub-list for field type_name
@@ -5390,24 +5526,24 @@ func file_warehouse_liability_v1_liability_proto_init() {
 		(*LiabilityLogListResponseItem_General)(nil),
 		(*LiabilityLogListResponseItem_Log)(nil),
 	}
-	file_warehouse_liability_v1_liability_proto_msgTypes[21].OneofWrappers = []any{}
-	file_warehouse_liability_v1_liability_proto_msgTypes[25].OneofWrappers = []any{
+	file_warehouse_liability_v1_liability_proto_msgTypes[23].OneofWrappers = []any{}
+	file_warehouse_liability_v1_liability_proto_msgTypes[27].OneofWrappers = []any{
 		(*LiabilityCreditByIdsResponseItem_General)(nil),
 		(*LiabilityCreditByIdsResponseItem_Credit)(nil),
 	}
-	file_warehouse_liability_v1_liability_proto_msgTypes[40].OneofWrappers = []any{
+	file_warehouse_liability_v1_liability_proto_msgTypes[42].OneofWrappers = []any{
 		(*LiabilityPaymentListResponseItem_General)(nil),
 		(*LiabilityPaymentListResponseItem_Payment)(nil),
 	}
-	file_warehouse_liability_v1_liability_proto_msgTypes[42].OneofWrappers = []any{}
-	file_warehouse_liability_v1_liability_proto_msgTypes[45].OneofWrappers = []any{
+	file_warehouse_liability_v1_liability_proto_msgTypes[44].OneofWrappers = []any{}
+	file_warehouse_liability_v1_liability_proto_msgTypes[47].OneofWrappers = []any{
 		(*LiabilityTermsListResponseItem_General)(nil),
 		(*LiabilityTermsListResponseItem_Terms)(nil),
 	}
-	file_warehouse_liability_v1_liability_proto_msgTypes[47].OneofWrappers = []any{}
-	file_warehouse_liability_v1_liability_proto_msgTypes[51].OneofWrappers = []any{}
+	file_warehouse_liability_v1_liability_proto_msgTypes[49].OneofWrappers = []any{}
 	file_warehouse_liability_v1_liability_proto_msgTypes[53].OneofWrappers = []any{}
-	file_warehouse_liability_v1_liability_proto_msgTypes[55].OneofWrappers = []any{
+	file_warehouse_liability_v1_liability_proto_msgTypes[55].OneofWrappers = []any{}
+	file_warehouse_liability_v1_liability_proto_msgTypes[57].OneofWrappers = []any{
 		(*LiabilityTermsHistoryListResponseItem_General)(nil),
 		(*LiabilityTermsHistoryListResponseItem_Change)(nil),
 	}
@@ -5417,7 +5553,7 @@ func file_warehouse_liability_v1_liability_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_liability_v1_liability_proto_rawDesc), len(file_warehouse_liability_v1_liability_proto_rawDesc)),
 			NumEnums:      12,
-			NumMessages:   66,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

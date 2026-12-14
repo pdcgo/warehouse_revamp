@@ -384,16 +384,17 @@ func refoldOrderDay(tx *gorm.DB, in OrderDayRefoldInput, start time.Time) (Order
 	return result, nil
 }
 
-// dayMoves reads every move of the team's orders on the Jakarta day, with its claim, its age, and the order's frozen
-// figures — the event each one was announced by, rebuilt from the row it was built from. A row into pending is a move
-// only after the placement's own (afterThePlacement): the placement's row is Order Created's, announced as OrderPlaced.
-// A row into completed carries whether it is a resolve (resolveSQL), the fold's second count.
-func dayMoves(tx *gorm.DB, teamID uint64, start time.Time) ([]refoldMove, error) {
-	moves := []refoldMove{}
-
-	err := tx.
-		Raw(`
-WITH moves AS (
+// teamMovesSQL is THE LOG above as one query — THE MOVE RULE of the order metrics: every move of a seller team's
+// orders (@team) whose instant falls in [@from, @to), one row each — the event it was announced by (`event_id`), the
+// metric it counts for (`metric`, the report's value), the order, its timeline row (`log_id`, 0 for the placement), its
+// instant (`at`) and whether it is a resolve (resolveSQL, the fold's second count). A placement counts on the order's
+// own `created_at`; every other move on its timeline row's — a row into pending only after the placement's own
+// (afterThePlacement): the placement's row is Order Created's, announced as OrderPlaced.
+//
+// Which timeline status is which move is stated HERE ONCE. Shared by the re-fold's day read (dayMoves) and the goods
+// cost of the moves (OrderGoodsCostTotal), so the figure the financial report reads and the figure the fold writes can
+// never disagree on which order moved on which day. Named args: teamMovesArgs.
+var teamMovesSQL = `
     SELECT 'order-placed:' || o.id AS event_id, 'created' AS metric, o.id AS order_id, 0 AS log_id, o.created_at AS at,
            false AS resolve
     FROM orders o
@@ -413,15 +414,42 @@ WITH moves AS (
                          WHEN @shipped THEN @moves_shipped
                          WHEN @problem THEN @moves_problem
                          ELSE @moves_completed END,
-           o.id, l.id, l.created_at, `+isAResolve("l")+`
+           o.id, l.id, l.created_at, ` + isAResolve("l") + `
     FROM orders o
     JOIN order_timeline_logs l ON l.order_id = o.id
     WHERE o.team_id = @team
       AND l.status IN (@cancel, @return, @lost, @arrived,
                        @processed, @pending, @packed, @shipping, @shipped, @problem, @completed)
-      AND (l.status <> @pending OR `+afterThePlacement("l")+`)
+      AND (l.status <> @pending OR ` + afterThePlacement("l") + `)
       AND l.created_at >= @from AND l.created_at < @to
-)
+`
+
+// teamMovesArgs are teamMovesSQL's named args — the team, the half-open window of instants, every status it names
+// (moveStatusArgs) and Order status moves' report values — plus the caller's own `extra`.
+func teamMovesArgs(teamID uint64, from, to time.Time, extra map[string]any) map[string]any {
+	args := moveStatusArgs(map[string]any{
+		"team": teamID, "from": from, "to": to,
+		"moves_confirmed": reportMovesConfirmed, "moves_back_to_pending": reportMovesBackToPending,
+		"moves_packed": reportMovesPacked, "moves_handed_over": reportMovesHandedOver,
+		"moves_shipped": reportMovesShipped, "moves_problem": reportMovesProblem,
+		"moves_completed": reportMovesCompleted,
+	})
+
+	for name, value := range extra {
+		args[name] = value
+	}
+
+	return args
+}
+
+// dayMoves reads every move of the team's orders on the Jakarta day (teamMovesSQL), with its claim, its age, and the
+// order's frozen figures — the event each one was announced by, rebuilt from the row it was built from.
+func dayMoves(tx *gorm.DB, teamID uint64, start time.Time) ([]refoldMove, error) {
+	moves := []refoldMove{}
+
+	err := tx.
+		Raw(`
+WITH moves AS (`+teamMovesSQL+`)
 SELECT m.event_id, m.metric, m.order_id, m.log_id, m.at, m.resolve,
        -- The shop the order was in AT the move (shopAsOf): a fix after it names it; none, and it is the order's now.
        COALESCE((SELECT c.from_shop_id FROM order_shop_changes c
@@ -434,13 +462,7 @@ SELECT m.event_id, m.metric, m.order_id, m.log_id, m.at, m.resolve,
 FROM moves m
 JOIN orders o ON o.id = m.order_id
 ORDER BY m.event_id`,
-			moveStatusArgs(map[string]any{
-				"team": teamID, "from": start, "to": start.AddDate(0, 0, 1), "inflight": refoldInFlight,
-				"moves_confirmed": reportMovesConfirmed, "moves_back_to_pending": reportMovesBackToPending,
-				"moves_packed": reportMovesPacked, "moves_handed_over": reportMovesHandedOver,
-				"moves_shipped": reportMovesShipped, "moves_problem": reportMovesProblem,
-				"moves_completed": reportMovesCompleted,
-			})).
+			teamMovesArgs(teamID, start, start.AddDate(0, 0, 1), map[string]any{"inflight": refoldInFlight})).
 		Scan(&moves).
 		Error
 	if err != nil {

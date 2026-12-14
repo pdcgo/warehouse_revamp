@@ -10,6 +10,7 @@ The ledger of **what the marketplace pays us** for an order, and the reports fol
 | --- | --- | --- |
 | `SettlementService` | `OrderSettlementList` | the list screen — one row per order, ranked by loss |
 | `SettlementService` | `OrderSettlementDetail` | the ledger tab on the order page — one account plus its whole log |
+| `SettlementService` | `OrderSettlementAwaitingAsOf` | the *Belum cair* tab's `total_initial_total` as it stood at the END of a past day — rebuilt from `settlement_logs` by `posted_on`, the tab's own `awaitingClause` bounded to the day; the financial report's Piutang marketplace (#450). One aggregate, ≈ 0.3 s at a busy seller's year ([audit](../../../audits/services/settlement_service/performances/OrderSettlementAwaitingAsOf.md)) |
 | `SettlementWriteService` | `SettlementPost` | append one row. **Idempotent** on `unique_id`, global |
 | `SettlementAnalyticService` | `MetricSearch` | rank a page of keys — teams, shops, people or periods — by one field of one settlement metric |
 | `SettlementAnalyticService` | `MetricData` | fill those keys with both metrics' figures — or, grouped by `SUMMARY`, the headline |

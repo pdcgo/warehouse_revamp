@@ -43,6 +43,9 @@ const (
 	// FinancialAccountAnalyticServiceFinancialAccountReportExportProcedure is the fully-qualified name
 	// of the FinancialAccountAnalyticService's FinancialAccountReportExport RPC.
 	FinancialAccountAnalyticServiceFinancialAccountReportExportProcedure = "/warehouse.financial_account.v1.FinancialAccountAnalyticService/FinancialAccountReportExport"
+	// FinancialAccountAnalyticServiceFinancialAccountShippingTotalProcedure is the fully-qualified name
+	// of the FinancialAccountAnalyticService's FinancialAccountShippingTotal RPC.
+	FinancialAccountAnalyticServiceFinancialAccountShippingTotalProcedure = "/warehouse.financial_account.v1.FinancialAccountAnalyticService/FinancialAccountShippingTotal"
 )
 
 // FinancialAccountAnalyticServiceClient is a client for the
@@ -59,6 +62,10 @@ type FinancialAccountAnalyticServiceClient interface {
 	// account filter, Jakarta days, exact money. A server stream: progress, then an expiring link. Not a read: it stores a
 	// file, so a monitor and an agent are refused (the-admin-team-monitors-read-only).
 	FinancialAccountReportExport(context.Context, *connect.Request[v1.FinancialAccountReportExportRequest]) (*connect.ServerStreamForClient[v1.FinancialAccountReportExportResponse], error)
+	// The shipping posted ONLY on the team's accounts over a window — a warehouse transfer's and a *Kami bayar* custom
+	// shipment's courier cost, which no Biaya record carries — as one positive cost: the financial report's Ongkos kirim
+	// (a) (#450).
+	FinancialAccountShippingTotal(context.Context, *connect.Request[v1.FinancialAccountShippingTotalRequest]) (*connect.Response[v1.FinancialAccountShippingTotalResponse], error)
 }
 
 // NewFinancialAccountAnalyticServiceClient constructs a client for the
@@ -93,14 +100,22 @@ func NewFinancialAccountAnalyticServiceClient(httpClient connect.HTTPClient, bas
 			connect.WithSchema(financialAccountAnalyticServiceMethods.ByName("FinancialAccountReportExport")),
 			connect.WithClientOptions(opts...),
 		),
+		financialAccountShippingTotal: connect.NewClient[v1.FinancialAccountShippingTotalRequest, v1.FinancialAccountShippingTotalResponse](
+			httpClient,
+			baseURL+FinancialAccountAnalyticServiceFinancialAccountShippingTotalProcedure,
+			connect.WithSchema(financialAccountAnalyticServiceMethods.ByName("FinancialAccountShippingTotal")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // financialAccountAnalyticServiceClient implements FinancialAccountAnalyticServiceClient.
 type financialAccountAnalyticServiceClient struct {
-	metricSearch                 *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
-	metricData                   *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
-	financialAccountReportExport *connect.Client[v1.FinancialAccountReportExportRequest, v1.FinancialAccountReportExportResponse]
+	metricSearch                  *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
+	metricData                    *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
+	financialAccountReportExport  *connect.Client[v1.FinancialAccountReportExportRequest, v1.FinancialAccountReportExportResponse]
+	financialAccountShippingTotal *connect.Client[v1.FinancialAccountShippingTotalRequest, v1.FinancialAccountShippingTotalResponse]
 }
 
 // MetricSearch calls warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricSearch.
@@ -119,6 +134,12 @@ func (c *financialAccountAnalyticServiceClient) FinancialAccountReportExport(ctx
 	return c.financialAccountReportExport.CallServerStream(ctx, req)
 }
 
+// FinancialAccountShippingTotal calls
+// warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountShippingTotal.
+func (c *financialAccountAnalyticServiceClient) FinancialAccountShippingTotal(ctx context.Context, req *connect.Request[v1.FinancialAccountShippingTotalRequest]) (*connect.Response[v1.FinancialAccountShippingTotalResponse], error) {
+	return c.financialAccountShippingTotal.CallUnary(ctx, req)
+}
+
 // FinancialAccountAnalyticServiceHandler is an implementation of the
 // warehouse.financial_account.v1.FinancialAccountAnalyticService service.
 type FinancialAccountAnalyticServiceHandler interface {
@@ -133,6 +154,10 @@ type FinancialAccountAnalyticServiceHandler interface {
 	// account filter, Jakarta days, exact money. A server stream: progress, then an expiring link. Not a read: it stores a
 	// file, so a monitor and an agent are refused (the-admin-team-monitors-read-only).
 	FinancialAccountReportExport(context.Context, *connect.Request[v1.FinancialAccountReportExportRequest], *connect.ServerStream[v1.FinancialAccountReportExportResponse]) error
+	// The shipping posted ONLY on the team's accounts over a window — a warehouse transfer's and a *Kami bayar* custom
+	// shipment's courier cost, which no Biaya record carries — as one positive cost: the financial report's Ongkos kirim
+	// (a) (#450).
+	FinancialAccountShippingTotal(context.Context, *connect.Request[v1.FinancialAccountShippingTotalRequest]) (*connect.Response[v1.FinancialAccountShippingTotalResponse], error)
 }
 
 // NewFinancialAccountAnalyticServiceHandler builds an HTTP handler from the service implementation.
@@ -162,6 +187,13 @@ func NewFinancialAccountAnalyticServiceHandler(svc FinancialAccountAnalyticServi
 		connect.WithSchema(financialAccountAnalyticServiceMethods.ByName("FinancialAccountReportExport")),
 		connect.WithHandlerOptions(opts...),
 	)
+	financialAccountAnalyticServiceFinancialAccountShippingTotalHandler := connect.NewUnaryHandler(
+		FinancialAccountAnalyticServiceFinancialAccountShippingTotalProcedure,
+		svc.FinancialAccountShippingTotal,
+		connect.WithSchema(financialAccountAnalyticServiceMethods.ByName("FinancialAccountShippingTotal")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.financial_account.v1.FinancialAccountAnalyticService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FinancialAccountAnalyticServiceMetricSearchProcedure:
@@ -170,6 +202,8 @@ func NewFinancialAccountAnalyticServiceHandler(svc FinancialAccountAnalyticServi
 			financialAccountAnalyticServiceMetricDataHandler.ServeHTTP(w, r)
 		case FinancialAccountAnalyticServiceFinancialAccountReportExportProcedure:
 			financialAccountAnalyticServiceFinancialAccountReportExportHandler.ServeHTTP(w, r)
+		case FinancialAccountAnalyticServiceFinancialAccountShippingTotalProcedure:
+			financialAccountAnalyticServiceFinancialAccountShippingTotalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -189,4 +223,8 @@ func (UnimplementedFinancialAccountAnalyticServiceHandler) MetricData(context.Co
 
 func (UnimplementedFinancialAccountAnalyticServiceHandler) FinancialAccountReportExport(context.Context, *connect.Request[v1.FinancialAccountReportExportRequest], *connect.ServerStream[v1.FinancialAccountReportExportResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountReportExport is not implemented"))
+}
+
+func (UnimplementedFinancialAccountAnalyticServiceHandler) FinancialAccountShippingTotal(context.Context, *connect.Request[v1.FinancialAccountShippingTotalRequest]) (*connect.Response[v1.FinancialAccountShippingTotalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountShippingTotal is not implemented"))
 }

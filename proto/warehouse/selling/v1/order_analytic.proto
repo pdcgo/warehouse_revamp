@@ -37,6 +37,14 @@ service OrderAnalyticService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The GOODS COST of the team's own orders that moved in a window — placed, cancelled, return arrived — each on its
+  // move's Jakarta day by the order metrics' own move rule: the financial report's HPP (#450,
+  // the-financial-report-is-laba-rugi-and-neraca). Read from the orders and their timeline, not from the fold.
+  rpc OrderGoodsCostTotal(OrderGoodsCostTotalRequest) returns (OrderGoodsCostTotalResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Every metric here has the same shape (the-four-group-by-team-shop-warehouse-user-and-time):
@@ -579,4 +587,53 @@ message MetricDataResponse {
   // ⚠ It cannot tell a quiet day from a stuck fold — both stop it moving; that is the operator's, through the
   // dead-letter topic and the lease's log.
   int64 as_of_unix = 2;
+}
+
+// THE GOODS COST OF THE MOVES — the financial report's HPP (#450): Σ the frozen `goods_cost` (order.proto — the goods
+// only, NEVER the warehouse fee, which is the report's Biaya gudang) of the team's own orders that moved in the window.
+//
+// WHICH ORDERS, WHICH DAY — the order metrics' own move rule (a-fact-counts-on-the-day-it-happened), the one the day
+// re-fold rebuilds them by: a placement on the order's own `created_at`, a cancel on its timeline row INTO `cancel`, a
+// return arrived on its row INTO `return_completed`, each instant read as a Jakarta day. The same orders on the same days
+// as Orders created / Order cancel / Return arrived count them — so `created_total` − `created_goods_cost` is the
+// placed orders' frozen fees, and so on. Read live from the orders, never from the fold: no lag, no lost event.
+//
+// The team's OWN orders (`orders.team_id`): a warehouse reads the orders it owns — none — and so never the money of the
+// orders it ships (a-warehouse-sees-no-seller-money). A `goods_cost` of 0 (unknown) counts 0.
+//
+// Not paginated and not span-capped: three numbers — the read is bounded by the team's own orders, not by the window.
+message OrderGoodsCostTotalRequest {
+  // MetricData's readers (every-member-reads-every-metric-of-their-team).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The caller's scope — and whose orders are read: never another team's.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE WINDOW, inclusive at both ends, as YYYY-MM-DD Jakarta days. Both required; a `to` before `from` is refused.
+  string from = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+  string to = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+// Each POSITIVE: a Σ of frozen `goods_cost`. 0 when nothing moved.
+message OrderGoodsCostTotalResponse {
+  // The orders PLACED in the window — Orders created's orders.
+  double created_goods_cost = 1;
+  // The orders CANCELLED in the window — Order cancel's orders (wherever they were placed).
+  double cancel_goods_cost = 2;
+  // The orders whose RETURN ARRIVED in the window — Return arrived's orders (wherever they were placed).
+  double return_arrived_goods_cost = 3;
 }

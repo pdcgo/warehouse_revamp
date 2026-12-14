@@ -47,6 +47,9 @@ const (
 	// SettlementServiceShopSettlementEntryListProcedure is the fully-qualified name of the
 	// SettlementService's ShopSettlementEntryList RPC.
 	SettlementServiceShopSettlementEntryListProcedure = "/warehouse.settlement.v1.SettlementService/ShopSettlementEntryList"
+	// SettlementServiceOrderSettlementAwaitingAsOfProcedure is the fully-qualified name of the
+	// SettlementService's OrderSettlementAwaitingAsOf RPC.
+	SettlementServiceOrderSettlementAwaitingAsOfProcedure = "/warehouse.settlement.v1.SettlementService/OrderSettlementAwaitingAsOf"
 	// SettlementWriteServiceSettlementPostProcedure is the fully-qualified name of the
 	// SettlementWriteService's SettlementPost RPC.
 	SettlementWriteServiceSettlementPostProcedure = "/warehouse.settlement.v1.SettlementWriteService/SettlementPost"
@@ -68,6 +71,9 @@ type SettlementServiceClient interface {
 	// each with the statement it came from and whether it is reversed (the-shop-entries-page-is-accepted). A row is
 	// REVERSED through SettlementPost, as on the order's ledger (a-shop-entry-reverses-inline).
 	ShopSettlementEntryList(context.Context, *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error)
+	// The *Belum cair* tab's `total_initial_total` AS OF THE END of a day — sold by then, not paid out by then, read from
+	// the log — the financial report's Piutang marketplace at a period's last day (#450).
+	OrderSettlementAwaitingAsOf(context.Context, *connect.Request[v1.OrderSettlementAwaitingAsOfRequest]) (*connect.Response[v1.OrderSettlementAwaitingAsOfResponse], error)
 }
 
 // NewSettlementServiceClient constructs a client for the warehouse.settlement.v1.SettlementService
@@ -102,14 +108,22 @@ func NewSettlementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		orderSettlementAwaitingAsOf: connect.NewClient[v1.OrderSettlementAwaitingAsOfRequest, v1.OrderSettlementAwaitingAsOfResponse](
+			httpClient,
+			baseURL+SettlementServiceOrderSettlementAwaitingAsOfProcedure,
+			connect.WithSchema(settlementServiceMethods.ByName("OrderSettlementAwaitingAsOf")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // settlementServiceClient implements SettlementServiceClient.
 type settlementServiceClient struct {
-	orderSettlementList     *connect.Client[v1.OrderSettlementListRequest, v1.OrderSettlementListResponse]
-	orderSettlementDetail   *connect.Client[v1.OrderSettlementDetailRequest, v1.OrderSettlementDetailResponse]
-	shopSettlementEntryList *connect.Client[v1.ShopSettlementEntryListRequest, v1.ShopSettlementEntryListResponse]
+	orderSettlementList         *connect.Client[v1.OrderSettlementListRequest, v1.OrderSettlementListResponse]
+	orderSettlementDetail       *connect.Client[v1.OrderSettlementDetailRequest, v1.OrderSettlementDetailResponse]
+	shopSettlementEntryList     *connect.Client[v1.ShopSettlementEntryListRequest, v1.ShopSettlementEntryListResponse]
+	orderSettlementAwaitingAsOf *connect.Client[v1.OrderSettlementAwaitingAsOfRequest, v1.OrderSettlementAwaitingAsOfResponse]
 }
 
 // OrderSettlementList calls warehouse.settlement.v1.SettlementService.OrderSettlementList.
@@ -127,6 +141,12 @@ func (c *settlementServiceClient) ShopSettlementEntryList(ctx context.Context, r
 	return c.shopSettlementEntryList.CallUnary(ctx, req)
 }
 
+// OrderSettlementAwaitingAsOf calls
+// warehouse.settlement.v1.SettlementService.OrderSettlementAwaitingAsOf.
+func (c *settlementServiceClient) OrderSettlementAwaitingAsOf(ctx context.Context, req *connect.Request[v1.OrderSettlementAwaitingAsOfRequest]) (*connect.Response[v1.OrderSettlementAwaitingAsOfResponse], error) {
+	return c.orderSettlementAwaitingAsOf.CallUnary(ctx, req)
+}
+
 // SettlementServiceHandler is an implementation of the warehouse.settlement.v1.SettlementService
 // service.
 type SettlementServiceHandler interface {
@@ -138,6 +158,9 @@ type SettlementServiceHandler interface {
 	// each with the statement it came from and whether it is reversed (the-shop-entries-page-is-accepted). A row is
 	// REVERSED through SettlementPost, as on the order's ledger (a-shop-entry-reverses-inline).
 	ShopSettlementEntryList(context.Context, *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error)
+	// The *Belum cair* tab's `total_initial_total` AS OF THE END of a day — sold by then, not paid out by then, read from
+	// the log — the financial report's Piutang marketplace at a period's last day (#450).
+	OrderSettlementAwaitingAsOf(context.Context, *connect.Request[v1.OrderSettlementAwaitingAsOfRequest]) (*connect.Response[v1.OrderSettlementAwaitingAsOfResponse], error)
 }
 
 // NewSettlementServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -168,6 +191,13 @@ func NewSettlementServiceHandler(svc SettlementServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	settlementServiceOrderSettlementAwaitingAsOfHandler := connect.NewUnaryHandler(
+		SettlementServiceOrderSettlementAwaitingAsOfProcedure,
+		svc.OrderSettlementAwaitingAsOf,
+		connect.WithSchema(settlementServiceMethods.ByName("OrderSettlementAwaitingAsOf")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.settlement.v1.SettlementService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SettlementServiceOrderSettlementListProcedure:
@@ -176,6 +206,8 @@ func NewSettlementServiceHandler(svc SettlementServiceHandler, opts ...connect.H
 			settlementServiceOrderSettlementDetailHandler.ServeHTTP(w, r)
 		case SettlementServiceShopSettlementEntryListProcedure:
 			settlementServiceShopSettlementEntryListHandler.ServeHTTP(w, r)
+		case SettlementServiceOrderSettlementAwaitingAsOfProcedure:
+			settlementServiceOrderSettlementAwaitingAsOfHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -195,6 +227,10 @@ func (UnimplementedSettlementServiceHandler) OrderSettlementDetail(context.Conte
 
 func (UnimplementedSettlementServiceHandler) ShopSettlementEntryList(context.Context, *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementService.ShopSettlementEntryList is not implemented"))
+}
+
+func (UnimplementedSettlementServiceHandler) OrderSettlementAwaitingAsOf(context.Context, *connect.Request[v1.OrderSettlementAwaitingAsOfRequest]) (*connect.Response[v1.OrderSettlementAwaitingAsOfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementService.OrderSettlementAwaitingAsOf is not implemented"))
 }
 
 // SettlementWriteServiceClient is a client for the warehouse.settlement.v1.SettlementWriteService

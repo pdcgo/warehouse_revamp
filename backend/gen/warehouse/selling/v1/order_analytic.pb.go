@@ -1825,6 +1825,145 @@ func (x *MetricDataResponse) GetAsOfUnix() int64 {
 	return 0
 }
 
+// THE GOODS COST OF THE MOVES — the financial report's HPP (#450): Σ the frozen `goods_cost` (order.proto — the goods
+// only, NEVER the warehouse fee, which is the report's Biaya gudang) of the team's own orders that moved in the window.
+//
+// WHICH ORDERS, WHICH DAY — the order metrics' own move rule (a-fact-counts-on-the-day-it-happened), the one the day
+// re-fold rebuilds them by: a placement on the order's own `created_at`, a cancel on its timeline row INTO `cancel`, a
+// return arrived on its row INTO `return_completed`, each instant read as a Jakarta day. The same orders on the same days
+// as Orders created / Order cancel / Return arrived count them — so `created_total` − `created_goods_cost` is the
+// placed orders' frozen fees, and so on. Read live from the orders, never from the fold: no lag, no lost event.
+//
+// The team's OWN orders (`orders.team_id`): a warehouse reads the orders it owns — none — and so never the money of the
+// orders it ships (a-warehouse-sees-no-seller-money). A `goods_cost` of 0 (unknown) counts 0.
+//
+// Not paginated and not span-capped: three numbers — the read is bounded by the team's own orders, not by the window.
+type OrderGoodsCostTotalRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The caller's scope — and whose orders are read: never another team's.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// THE WINDOW, inclusive at both ends, as YYYY-MM-DD Jakarta days. Both required; a `to` before `from` is refused.
+	From          string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To            string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderGoodsCostTotalRequest) Reset() {
+	*x = OrderGoodsCostTotalRequest{}
+	mi := &file_warehouse_selling_v1_order_analytic_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderGoodsCostTotalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderGoodsCostTotalRequest) ProtoMessage() {}
+
+func (x *OrderGoodsCostTotalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_analytic_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderGoodsCostTotalRequest.ProtoReflect.Descriptor instead.
+func (*OrderGoodsCostTotalRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_analytic_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *OrderGoodsCostTotalRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderGoodsCostTotalRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *OrderGoodsCostTotalRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+// Each POSITIVE: a Σ of frozen `goods_cost`. 0 when nothing moved.
+type OrderGoodsCostTotalResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The orders PLACED in the window — Orders created's orders.
+	CreatedGoodsCost float64 `protobuf:"fixed64,1,opt,name=created_goods_cost,json=createdGoodsCost,proto3" json:"created_goods_cost,omitempty"`
+	// The orders CANCELLED in the window — Order cancel's orders (wherever they were placed).
+	CancelGoodsCost float64 `protobuf:"fixed64,2,opt,name=cancel_goods_cost,json=cancelGoodsCost,proto3" json:"cancel_goods_cost,omitempty"`
+	// The orders whose RETURN ARRIVED in the window — Return arrived's orders (wherever they were placed).
+	ReturnArrivedGoodsCost float64 `protobuf:"fixed64,3,opt,name=return_arrived_goods_cost,json=returnArrivedGoodsCost,proto3" json:"return_arrived_goods_cost,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *OrderGoodsCostTotalResponse) Reset() {
+	*x = OrderGoodsCostTotalResponse{}
+	mi := &file_warehouse_selling_v1_order_analytic_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderGoodsCostTotalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderGoodsCostTotalResponse) ProtoMessage() {}
+
+func (x *OrderGoodsCostTotalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_analytic_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderGoodsCostTotalResponse.ProtoReflect.Descriptor instead.
+func (*OrderGoodsCostTotalResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_analytic_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *OrderGoodsCostTotalResponse) GetCreatedGoodsCost() float64 {
+	if x != nil {
+		return x.CreatedGoodsCost
+	}
+	return 0
+}
+
+func (x *OrderGoodsCostTotalResponse) GetCancelGoodsCost() float64 {
+	if x != nil {
+		return x.CancelGoodsCost
+	}
+	return 0
+}
+
+func (x *OrderGoodsCostTotalResponse) GetReturnArrivedGoodsCost() float64 {
+	if x != nil {
+		return x.ReturnArrivedGoodsCost
+	}
+	return 0
+}
+
 var File_warehouse_selling_v1_order_analytic_proto protoreflect.FileDescriptor
 
 const file_warehouse_selling_v1_order_analytic_proto_rawDesc = "" +
@@ -2046,11 +2185,22 @@ const file_warehouse_selling_v1_order_analytic_proto_rawDesc = "" +
 	"\x12MetricDataResponse\x12C\n" +
 	"\fmetric_datas\x18\x01 \x03(\v2 .warehouse.selling.v1.MetricDataR\vmetricDatas\x12\x1c\n" +
 	"\n" +
-	"as_of_unix\x18\x02 \x01(\x03R\basOfUnix2\xe8\x01\n" +
+	"as_of_unix\x18\x02 \x01(\x03R\basOfUnix\"\xc0\x01\n" +
+	"\x1aOrderGoodsCostTotalRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x127\n" +
+	"\x04from\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x04from\x123\n" +
+	"\x02to\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x02to:\x0e\x92\xb5\x18\n" +
+	"\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xb2\x01\n" +
+	"\x1bOrderGoodsCostTotalResponse\x12,\n" +
+	"\x12created_goods_cost\x18\x01 \x01(\x01R\x10createdGoodsCost\x12*\n" +
+	"\x11cancel_goods_cost\x18\x02 \x01(\x01R\x0fcancelGoodsCost\x129\n" +
+	"\x19return_arrived_goods_cost\x18\x03 \x01(\x01R\x16returnArrivedGoodsCost2\xe9\x02\n" +
 	"\x14OrderAnalyticService\x12j\n" +
 	"\fMetricSearch\x12).warehouse.selling.v1.MetricSearchRequest\x1a*.warehouse.selling.v1.MetricSearchResponse\"\x03\x90\x02\x01\x12d\n" +
 	"\n" +
-	"MetricData\x12'.warehouse.selling.v1.MetricDataRequest\x1a(.warehouse.selling.v1.MetricDataResponse\"\x03\x90\x02\x01BNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1;sellingv1b\x06proto3"
+	"MetricData\x12'.warehouse.selling.v1.MetricDataRequest\x1a(.warehouse.selling.v1.MetricDataResponse\"\x03\x90\x02\x01\x12\x7f\n" +
+	"\x13OrderGoodsCostTotal\x120.warehouse.selling.v1.OrderGoodsCostTotalRequest\x1a1.warehouse.selling.v1.OrderGoodsCostTotalResponse\"\x03\x90\x02\x01BNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1;sellingv1b\x06proto3"
 
 var (
 	file_warehouse_selling_v1_order_analytic_proto_rawDescOnce sync.Once
@@ -2064,7 +2214,7 @@ func file_warehouse_selling_v1_order_analytic_proto_rawDescGZIP() []byte {
 	return file_warehouse_selling_v1_order_analytic_proto_rawDescData
 }
 
-var file_warehouse_selling_v1_order_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_warehouse_selling_v1_order_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_warehouse_selling_v1_order_analytic_proto_goTypes = []any{
 	(*OrderCreatedMetric)(nil),            // 0: warehouse.selling.v1.OrderCreatedMetric
 	(*OrderCreatedMetricByID)(nil),        // 1: warehouse.selling.v1.OrderCreatedMetricByID
@@ -2092,49 +2242,51 @@ var file_warehouse_selling_v1_order_analytic_proto_goTypes = []any{
 	(*MetricDataRequest)(nil),             // 23: warehouse.selling.v1.MetricDataRequest
 	(*MetricData)(nil),                    // 24: warehouse.selling.v1.MetricData
 	(*MetricDataResponse)(nil),            // 25: warehouse.selling.v1.MetricDataResponse
-	nil,                                   // 26: warehouse.selling.v1.OrderCreatedMetricByID.ItemsEntry
-	nil,                                   // 27: warehouse.selling.v1.OrderCreatedMetricByDay.ItemsEntry
-	nil,                                   // 28: warehouse.selling.v1.OrderCancelMetricByID.ItemsEntry
-	nil,                                   // 29: warehouse.selling.v1.OrderCancelMetricByDay.ItemsEntry
-	nil,                                   // 30: warehouse.selling.v1.OrderReturnCreatedMetricByID.ItemsEntry
-	nil,                                   // 31: warehouse.selling.v1.OrderReturnCreatedMetricByDay.ItemsEntry
-	nil,                                   // 32: warehouse.selling.v1.OrderReturnArrivedMetricByID.ItemsEntry
-	nil,                                   // 33: warehouse.selling.v1.OrderReturnArrivedMetricByDay.ItemsEntry
-	nil,                                   // 34: warehouse.selling.v1.OrderLostCreatedMetricByID.ItemsEntry
-	nil,                                   // 35: warehouse.selling.v1.OrderLostCreatedMetricByDay.ItemsEntry
-	nil,                                   // 36: warehouse.selling.v1.OrderMovesMetricByID.ItemsEntry
-	nil,                                   // 37: warehouse.selling.v1.OrderMovesMetricByDay.ItemsEntry
-	nil,                                   // 38: warehouse.selling.v1.WarehouseFeeMetricByID.ItemsEntry
-	nil,                                   // 39: warehouse.selling.v1.WarehouseFeeMetricByDay.ItemsEntry
-	(v1.GroupType)(0),                     // 40: warehouse.analytic_base.v1.GroupType
-	(*v1.FilterItem)(nil),                 // 41: warehouse.analytic_base.v1.FilterItem
-	(*v1.MetricSort)(nil),                 // 42: warehouse.analytic_base.v1.MetricSort
-	(*v1.PaginationFilter)(nil),           // 43: warehouse.analytic_base.v1.PaginationFilter
-	(*v1.MetricKeys)(nil),                 // 44: warehouse.analytic_base.v1.MetricKeys
+	(*OrderGoodsCostTotalRequest)(nil),    // 26: warehouse.selling.v1.OrderGoodsCostTotalRequest
+	(*OrderGoodsCostTotalResponse)(nil),   // 27: warehouse.selling.v1.OrderGoodsCostTotalResponse
+	nil,                                   // 28: warehouse.selling.v1.OrderCreatedMetricByID.ItemsEntry
+	nil,                                   // 29: warehouse.selling.v1.OrderCreatedMetricByDay.ItemsEntry
+	nil,                                   // 30: warehouse.selling.v1.OrderCancelMetricByID.ItemsEntry
+	nil,                                   // 31: warehouse.selling.v1.OrderCancelMetricByDay.ItemsEntry
+	nil,                                   // 32: warehouse.selling.v1.OrderReturnCreatedMetricByID.ItemsEntry
+	nil,                                   // 33: warehouse.selling.v1.OrderReturnCreatedMetricByDay.ItemsEntry
+	nil,                                   // 34: warehouse.selling.v1.OrderReturnArrivedMetricByID.ItemsEntry
+	nil,                                   // 35: warehouse.selling.v1.OrderReturnArrivedMetricByDay.ItemsEntry
+	nil,                                   // 36: warehouse.selling.v1.OrderLostCreatedMetricByID.ItemsEntry
+	nil,                                   // 37: warehouse.selling.v1.OrderLostCreatedMetricByDay.ItemsEntry
+	nil,                                   // 38: warehouse.selling.v1.OrderMovesMetricByID.ItemsEntry
+	nil,                                   // 39: warehouse.selling.v1.OrderMovesMetricByDay.ItemsEntry
+	nil,                                   // 40: warehouse.selling.v1.WarehouseFeeMetricByID.ItemsEntry
+	nil,                                   // 41: warehouse.selling.v1.WarehouseFeeMetricByDay.ItemsEntry
+	(v1.GroupType)(0),                     // 42: warehouse.analytic_base.v1.GroupType
+	(*v1.FilterItem)(nil),                 // 43: warehouse.analytic_base.v1.FilterItem
+	(*v1.MetricSort)(nil),                 // 44: warehouse.analytic_base.v1.MetricSort
+	(*v1.PaginationFilter)(nil),           // 45: warehouse.analytic_base.v1.PaginationFilter
+	(*v1.MetricKeys)(nil),                 // 46: warehouse.analytic_base.v1.MetricKeys
 }
 var file_warehouse_selling_v1_order_analytic_proto_depIdxs = []int32{
-	26, // 0: warehouse.selling.v1.OrderCreatedMetricByID.items:type_name -> warehouse.selling.v1.OrderCreatedMetricByID.ItemsEntry
-	27, // 1: warehouse.selling.v1.OrderCreatedMetricByDay.items:type_name -> warehouse.selling.v1.OrderCreatedMetricByDay.ItemsEntry
-	28, // 2: warehouse.selling.v1.OrderCancelMetricByID.items:type_name -> warehouse.selling.v1.OrderCancelMetricByID.ItemsEntry
-	29, // 3: warehouse.selling.v1.OrderCancelMetricByDay.items:type_name -> warehouse.selling.v1.OrderCancelMetricByDay.ItemsEntry
-	30, // 4: warehouse.selling.v1.OrderReturnCreatedMetricByID.items:type_name -> warehouse.selling.v1.OrderReturnCreatedMetricByID.ItemsEntry
-	31, // 5: warehouse.selling.v1.OrderReturnCreatedMetricByDay.items:type_name -> warehouse.selling.v1.OrderReturnCreatedMetricByDay.ItemsEntry
-	32, // 6: warehouse.selling.v1.OrderReturnArrivedMetricByID.items:type_name -> warehouse.selling.v1.OrderReturnArrivedMetricByID.ItemsEntry
-	33, // 7: warehouse.selling.v1.OrderReturnArrivedMetricByDay.items:type_name -> warehouse.selling.v1.OrderReturnArrivedMetricByDay.ItemsEntry
-	34, // 8: warehouse.selling.v1.OrderLostCreatedMetricByID.items:type_name -> warehouse.selling.v1.OrderLostCreatedMetricByID.ItemsEntry
-	35, // 9: warehouse.selling.v1.OrderLostCreatedMetricByDay.items:type_name -> warehouse.selling.v1.OrderLostCreatedMetricByDay.ItemsEntry
-	36, // 10: warehouse.selling.v1.OrderMovesMetricByID.items:type_name -> warehouse.selling.v1.OrderMovesMetricByID.ItemsEntry
-	37, // 11: warehouse.selling.v1.OrderMovesMetricByDay.items:type_name -> warehouse.selling.v1.OrderMovesMetricByDay.ItemsEntry
-	38, // 12: warehouse.selling.v1.WarehouseFeeMetricByID.items:type_name -> warehouse.selling.v1.WarehouseFeeMetricByID.ItemsEntry
-	39, // 13: warehouse.selling.v1.WarehouseFeeMetricByDay.items:type_name -> warehouse.selling.v1.WarehouseFeeMetricByDay.ItemsEntry
-	40, // 14: warehouse.selling.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	41, // 15: warehouse.selling.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	42, // 16: warehouse.selling.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
-	43, // 17: warehouse.selling.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
-	44, // 18: warehouse.selling.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
-	40, // 19: warehouse.selling.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	41, // 20: warehouse.selling.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	44, // 21: warehouse.selling.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	28, // 0: warehouse.selling.v1.OrderCreatedMetricByID.items:type_name -> warehouse.selling.v1.OrderCreatedMetricByID.ItemsEntry
+	29, // 1: warehouse.selling.v1.OrderCreatedMetricByDay.items:type_name -> warehouse.selling.v1.OrderCreatedMetricByDay.ItemsEntry
+	30, // 2: warehouse.selling.v1.OrderCancelMetricByID.items:type_name -> warehouse.selling.v1.OrderCancelMetricByID.ItemsEntry
+	31, // 3: warehouse.selling.v1.OrderCancelMetricByDay.items:type_name -> warehouse.selling.v1.OrderCancelMetricByDay.ItemsEntry
+	32, // 4: warehouse.selling.v1.OrderReturnCreatedMetricByID.items:type_name -> warehouse.selling.v1.OrderReturnCreatedMetricByID.ItemsEntry
+	33, // 5: warehouse.selling.v1.OrderReturnCreatedMetricByDay.items:type_name -> warehouse.selling.v1.OrderReturnCreatedMetricByDay.ItemsEntry
+	34, // 6: warehouse.selling.v1.OrderReturnArrivedMetricByID.items:type_name -> warehouse.selling.v1.OrderReturnArrivedMetricByID.ItemsEntry
+	35, // 7: warehouse.selling.v1.OrderReturnArrivedMetricByDay.items:type_name -> warehouse.selling.v1.OrderReturnArrivedMetricByDay.ItemsEntry
+	36, // 8: warehouse.selling.v1.OrderLostCreatedMetricByID.items:type_name -> warehouse.selling.v1.OrderLostCreatedMetricByID.ItemsEntry
+	37, // 9: warehouse.selling.v1.OrderLostCreatedMetricByDay.items:type_name -> warehouse.selling.v1.OrderLostCreatedMetricByDay.ItemsEntry
+	38, // 10: warehouse.selling.v1.OrderMovesMetricByID.items:type_name -> warehouse.selling.v1.OrderMovesMetricByID.ItemsEntry
+	39, // 11: warehouse.selling.v1.OrderMovesMetricByDay.items:type_name -> warehouse.selling.v1.OrderMovesMetricByDay.ItemsEntry
+	40, // 12: warehouse.selling.v1.WarehouseFeeMetricByID.items:type_name -> warehouse.selling.v1.WarehouseFeeMetricByID.ItemsEntry
+	41, // 13: warehouse.selling.v1.WarehouseFeeMetricByDay.items:type_name -> warehouse.selling.v1.WarehouseFeeMetricByDay.ItemsEntry
+	42, // 14: warehouse.selling.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	43, // 15: warehouse.selling.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	44, // 16: warehouse.selling.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
+	45, // 17: warehouse.selling.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
+	46, // 18: warehouse.selling.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	42, // 19: warehouse.selling.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	43, // 20: warehouse.selling.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	46, // 21: warehouse.selling.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
 	1,  // 22: warehouse.selling.v1.MetricData.created_by_id:type_name -> warehouse.selling.v1.OrderCreatedMetricByID
 	2,  // 23: warehouse.selling.v1.MetricData.created_by_day:type_name -> warehouse.selling.v1.OrderCreatedMetricByDay
 	0,  // 24: warehouse.selling.v1.MetricData.created_summary:type_name -> warehouse.selling.v1.OrderCreatedMetric
@@ -2173,10 +2325,12 @@ var file_warehouse_selling_v1_order_analytic_proto_depIdxs = []int32{
 	18, // 57: warehouse.selling.v1.WarehouseFeeMetricByDay.ItemsEntry.value:type_name -> warehouse.selling.v1.WarehouseFeeMetric
 	21, // 58: warehouse.selling.v1.OrderAnalyticService.MetricSearch:input_type -> warehouse.selling.v1.MetricSearchRequest
 	23, // 59: warehouse.selling.v1.OrderAnalyticService.MetricData:input_type -> warehouse.selling.v1.MetricDataRequest
-	22, // 60: warehouse.selling.v1.OrderAnalyticService.MetricSearch:output_type -> warehouse.selling.v1.MetricSearchResponse
-	25, // 61: warehouse.selling.v1.OrderAnalyticService.MetricData:output_type -> warehouse.selling.v1.MetricDataResponse
-	60, // [60:62] is the sub-list for method output_type
-	58, // [58:60] is the sub-list for method input_type
+	26, // 60: warehouse.selling.v1.OrderAnalyticService.OrderGoodsCostTotal:input_type -> warehouse.selling.v1.OrderGoodsCostTotalRequest
+	22, // 61: warehouse.selling.v1.OrderAnalyticService.MetricSearch:output_type -> warehouse.selling.v1.MetricSearchResponse
+	25, // 62: warehouse.selling.v1.OrderAnalyticService.MetricData:output_type -> warehouse.selling.v1.MetricDataResponse
+	27, // 63: warehouse.selling.v1.OrderAnalyticService.OrderGoodsCostTotal:output_type -> warehouse.selling.v1.OrderGoodsCostTotalResponse
+	61, // [61:64] is the sub-list for method output_type
+	58, // [58:61] is the sub-list for method input_type
 	58, // [58:58] is the sub-list for extension type_name
 	58, // [58:58] is the sub-list for extension extendee
 	0,  // [0:58] is the sub-list for field type_name
@@ -2221,7 +2375,7 @@ func file_warehouse_selling_v1_order_analytic_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_selling_v1_order_analytic_proto_rawDesc), len(file_warehouse_selling_v1_order_analytic_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
