@@ -50,22 +50,10 @@ sequenceDiagram
 
 ## Penguncian dan Kirim Kabar
 
-1. `kunci retur`, satu per order:
-
-```sql
-select pg_advisory_xact_lock(hashtextextended('retur:' || ${order_id}::text, 0));
-```
-
-2. `lockTxId` dan `kunci sku_statement` sama dengan [restock](./restock_flow.md).
-
-3. `kirim kabar` sama dengan restock (`publishAndMark`), dengan `eventId` = `stock-return:${txId}:${kind}`:
-
-| kabar                           | kolom              | dikirim ulang kalau                                      |
-| ------------------------------- | ------------------ | -------------------------------------------------------- |
-| penagihan ongkir tambahan retur | `publish_billed`   | `additional_shipping_fee` > 0 dan `publish_billed` false |
-| retur diterima                  | `publish_approved` | status terakhir `approved` dan `publish_approved` false  |
-
-Skema `StockReturnBilling` dan `StockReturnApproved` ada di [events](./events.md).
+Retur memakai aturan bersama di [rules.md](./rules.md): [_kunci retur_](./rules.md#kunci) satu per order, `lockTxId` dan
+_kunci sku_statement_ sama dengan restock, dan [kirim kabar](./rules.md#kirim-kabar) dengan `eventId`
+`stock-return:${txId}:${kind}` (`kind` = `billing` atau `approved`). Skema `StockReturnBilling` dan
+`StockReturnApproved` ada di [events.md](./events.md).
 
 ## Alur Logika dalam Service Inventory
 
@@ -244,14 +232,16 @@ flowchart TB
 
     if (!take || take.rows.length === 0) throw InvalidTakeError()
 
-    if (!isCrossMapValid(take.rows, payload.teamId, payload.crossSkus)) throw InvalidTakeError()
+    if (!isCrossMapValid(take.rows, payload.teamId, payload.crossSkus))
+        throw InvalidTakeError()
 
     const crossSkuIds = Object.values(payload.crossSkus)
 
     if (crossSkuIds.length > 0) {
         const owners = await productService.ownersOf(crossSkuIds)
 
-        if (owners.some((o) => o.teamId !== payload.teamId)) throw CrossSkuNotOwnedError()
+        if (owners.some((o) => o.teamId !== payload.teamId))
+            throw CrossSkuNotOwnedError()
     }
 
     const trx = await db.transaction(async (tx) => {
@@ -259,9 +249,11 @@ flowchart TB
 
         const previous = await findReturnsOfOrder(tx, payload.orderId)
 
-        if (previous.some((r) => r.lastStatus !== "cancelled")) throw TrxExistError() // rollback otomatis lepas kunci
+        if (previous.some((r) => r.lastStatus !== "cancelled"))
+            throw TrxExistError() // rollback otomatis lepas kunci
 
-        if (previous.some((r) => r.take_ref !== payload.idempotencyKey)) throw InvalidTakeError()
+        if (previous.some((r) => r.take_ref !== payload.idempotencyKey))
+            throw InvalidTakeError()
 
         const trx = await createTrx(tx, {
             ...mapPayload(payload),
@@ -270,7 +262,11 @@ flowchart TB
         })
 
         await createReturnItems(tx, trx.id, take.rows, payload) // satu baris per baris map taken
-        await createTrxLog(tx, { txId: trx.id, status: "ongoing", createdBy: payload.createdBy })
+        await createTrxLog(tx, {
+            txId: trx.id,
+            status: "ongoing",
+            createdBy: payload.createdBy,
+        })
         await incrementOngoing(tx, trx) // kunci sku_statement
 
         return trx
@@ -322,9 +318,14 @@ flowchart TB
 
         if (trx.warehouse_id !== payload.warehouseId) throw AccessDenied() // retur gudang lain
 
-        if ((await lastStatus(tx, trx.id)) !== "ongoing") throw IllegalOperation()
+        if ((await lastStatus(tx, trx.id)) !== "ongoing")
+            throw IllegalOperation()
 
-        await createTrxLog(tx, { txId: trx.id, status: "arrived", createdBy: 134 /* dari jwt */ })
+        await createTrxLog(tx, {
+            txId: trx.id,
+            status: "arrived",
+            createdBy: 134 /* dari jwt */,
+        })
 
         if (additionalShippingFee > 0) {
             await updateAdditionalShippingFee(tx, {
@@ -397,12 +398,18 @@ flowchart TB
 
         if (tx.warehouse_id !== payload.warehouseId) throw new AccessDenied() // retur gudang lain
 
-        if ((await findLastStatusOf(dbTx, tx.id)) !== "arrived") throw new IllegalOperation()
+        if ((await findLastStatusOf(dbTx, tx.id)) !== "arrived")
+            throw new IllegalOperation()
 
-        const txItems = await dbTx.findMany("transaction_items", { where: { txId: tx.id } })
+        const txItems = await dbTx.findMany("transaction_items", {
+            where: { txId: tx.id },
+        })
 
         // pemeriksaan rak dan jumlah, sama dengan restock
-        if (!isPlacementValid(payload, txItems) || !(await isRacksValid(dbTx, payload, tx))) {
+        if (
+            !isPlacementValid(payload, txItems) ||
+            !(await isRacksValid(dbTx, payload, tx))
+        ) {
             throw new InvalidPlacementProvided()
         }
 
@@ -413,7 +420,11 @@ flowchart TB
         for (const item of txItems) {
             const cost =
                 item.sku_id === item.origin_sku_id
-                    ? await copyFromOriginSlot(dbTx, item.origin_slot_id, ongkirPerUnit) // barang sendiri
+                    ? await copyFromOriginSlot(
+                          dbTx,
+                          item.origin_slot_id,
+                          ongkirPerUnit,
+                      ) // barang sendiri
                     : {
                           unitPrice: Math.floor(item.total / item.count), // barang cross
                           unitShippingCost: 0,
@@ -425,7 +436,11 @@ flowchart TB
             await createPlacementsOf(dbTx, tx, item, payload, cost)
         }
 
-        await createTrxLog(dbTx, { txId: tx.id, status: "approved", createdBy: 135 /* dari jwt */ })
+        await createTrxLog(dbTx, {
+            txId: tx.id,
+            status: "approved",
+            createdBy: 135 /* dari jwt */,
+        })
         await updateSkuStatement(dbTx, payload)
     })
 
@@ -473,7 +488,8 @@ flowchart TB
 
         if (trx.team_id !== payload.teamId) throw AccessDenied() // retur tim lain
 
-        if ((await lastStatus(tx, trx.id)) !== "ongoing") throw IllegalOperation() // arrived, approved, cancelled ditolak
+        if ((await lastStatus(tx, trx.id)) !== "ongoing")
+            throw IllegalOperation() // arrived, approved, cancelled ditolak
 
         await createTrxLog(tx, {
             txId: trx.id,

@@ -218,6 +218,7 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [daftar-gudang-memfilter-seperti-selling](#daftar-gudang-memfilter-seperti-selling) | daftar restock gudang memakai filter selling, minus gudang, rekening dan supplier; produknya dari baris restock sendiri |
 | [produk-gudang-dibaca-dari-statement](#produk-gudang-dibaca-dari-statement) | Produk (Thoni) gudang membaca SKU_STATEMENT stock_service; Sesuaikan dan Pindahkan hanya tampilan dulu |
 | [pindah-rak-mengambil-slot-tertua](#pindah-rak-mengambil-slot-tertua) | pindah rak memindah SKU sejumlah yang diminta dari rak asal, slot tertua dulu; tanggal dan harga ikut slot asal |
+| [dokumen-menyebutnya-inventory-service](#dokumen-menyebutnya-inventory-service) | di dokumen bisnis service ini bernama Inventory Service; di kode masih `stock_service` sampai menggantikan `inventory_service` |
 
 ---
 
@@ -6419,3 +6420,20 @@ flowchart LR
   A["A-01: slot Okt 50, slot Nov 50"] -->|"pindah 50 Kaos, tertua dulu"| B["A-01: slot Nov 50"]
   A -->|"lapisan Okt pindah, tanggal dan harga ikut"| C["B-02: slot Okt 50"]
 ```
+
+---
+
+## dokumen-menyebutnya-inventory-service
+
+> Chat 2026-11-20, saat merapikan context.md — *"tetap namai ini sebagai inventory service karena nantinya inventory
+> service yang di tulis heri akan di gantikan dengan ini"*.
+
+**Putusannya.** Di dokumen bisnis `stock_thoni/`, service ini disebut **Inventory Service**. Di kode ia tetap
+`backend/services/stock_service` (proto `warehouse.stock.v1`) selama `inventory_service` yang lama masih ada; context.md
+menyebut keduanya supaya pembaca membuka kode yang benar.
+
+| di mana | namanya |
+| --- | --- |
+| dokumen bisnis (context.md dan alur-alurnya) | Inventory Service |
+| kode, proto, tabel | `stock_service`, `warehouse.stock.v1`, `stock_*` |
+| nanti | menggantikan `inventory_service` — kapan dan bagaimana belum dibahas |

@@ -1,197 +1,278 @@
-```mermaid
+# Model data — Inventory Service
 
+Semua tabel Inventory Service. Rancangannya untuk mendukung **FIFO**: stok disimpan per **slot**, dan setiap slot ingat
+transaksi asalnya, raknya, dan harga per unitnya. Arti istilahnya ada di [context.md](./context.md#istilah).
+
+## Gambaran besar
+
+```mermaid
 ---
 config:
     layout: elk
 ---
 
 erDiagram
-
-TRANSACTIONS ||--|{ TRANSACTION_ITEMS: "memiliki beberapa"
-TRANSACTIONS ||--|{ TRANSACTION_STATUS_LOGS: "memiliki beberapa"
-
-TRANSACTIONS ||--o{ SKU_SLOT: "terhubung dengan"
-TRANSACTIONS ||--o{ SKU_LOST_SLOT: ""
-TRANSACTIONS ||--o{ SKU_BROKEN_SLOT: ""
-SKU_SLOT ||--o{ ORDER_SLOT_MAP: ""
-ORDER_TAKES ||--o{ ORDER_SLOT_MAP: ""
-
-RACKS ||--o{ SKU_SLOT: ""
-RACKS ||--o{ SKU_BROKEN_SLOT: ""
-
-SKU_SLOT ||--o{ TRANSACTION_ITEMS: "slot asal retur"
-
-SKU_STATEMENT {
-    int id pk
-    int sku_id "unique bersama warehouse_id"
-    int warehouse_id
-    int stock_ongoing
-    int stock_ready
-    int stock_lost
-    int stock_broken
-    timestamptz created_at
-    timestamptz updated_at
-}
-
-RACKS {
-    int id pk
-    string name "UNIQUE (warehouse_id, lower(name))"
-    int warehouse_id
-    string image_url "nullable"
-    timestamptz created_at
-}
-
-TRANSACTIONS {
-    int id pk
-
-    int ref_order_id "ref to order_id when return, nullable"
-    string return_source "cs | warehouse, hanya retur, nullable"
-    string take_ref "idempotency_key order, hanya retur, nullable"
-
-    int created_by "ref to user"
-    int team_id "ref to user team"
-    int shipping_id "ref to shipping_agent_id"
-    int warehouse_id
-    string type "restock | return"
-    string receipt
-    string receipt_image_url "foto resi, nullable"
-
-    bigint shipping_fee "default 0"
-    bigint additional_shipping_fee "default 0"
-    string additional_shipping_proof_url  "foto nota kurir, nullable"
-    string order_id "nullable"
-    string notes "nullable"
-    int payment_id "nullable — kosong untuk retur"
-
-    %% tanda dia pernah publishTopicBilled ke msg broker
-    bool publish_billed
-
-    %% tanda dia pernah publishTopicCreated ke msg broker
-    bool publish_created
-
-    %% tanda dia pernah publishTopicCancelled ke msg broker
-    bool publish_cancelled
-
-    %% tanda dia pernah publishTopicApproved ke msg broker (retur diterima)
-    bool publish_approved
-
-    timestamptz created_at
-}
-
-TRANSACTION_STATUS_LOGS {
-    int id pk
-    int created_by
-    int tx_id fk
-    string status
-    timestamptz created_at
-}
-
-TRANSACTION_ITEMS {
-    int id pk
-    int tx_id fk
-    int sku_id
-    int origin_sku_id "sku saat order — hanya retur, sama dengan sku_id kalau barang sendiri, nullable"
-    int origin_slot_id fk "slot asal — hanya retur, nullable"
-    int team_id
-    int supplier_id
-    int supplier_channel_id "toko supplier tempat beli, nullable"
-    int count
-    bigint total
-}
-
-SKU_SLOT {
-    int id pk
-    int count
-
-    int sku_id
-    int supplier_id
-    int tx_id fk
-    int warehouse_id
-    int rack_id fk
-    int team_id
-
-    bigint unit_price
-    bigint unit_shipping_cost
-    bigint unit_additional_shipping_cost
-
-    timestamptz created_at
-}
-
-SKU_LOST_SLOT {
-    int id pk
-    int sku_id
-    int team_id
-    int tx_id fk
-    int warehouse_id
-    int supplier_id
-
-    int count
-
-    bigint unit_price
-    bigint unit_shipping_cost
-    bigint unit_additional_shipping_cost
-
-    string notes "nullable"
-
-    timestamptz created_at
-}
-
-SKU_BROKEN_SLOT {
-    int id pk
-    int sku_id
-    int team_id
-    int tx_id fk
-    int warehouse_id
-    int supplier_id
-
-    int count
-    int rack_id fk
-
-    bigint unit_price
-    bigint unit_shipping_cost
-    bigint unit_additional_shipping_cost
-
-    string notes "nullable"
-    string image_of_proof_url "nullable"
-
-    timestamptz created_at
-}
-
-ORDER_TAKES {
-    int id pk
-    string take_ref "unique"
-    timestamptz created_at
-}
-
-ORDER_SLOT_MAP {
-    int id pk
-    int take_id "ref to ORDER_TAKES"
-    int slot_id fk "ref to SKU_SLOT"
-    string type "taken | released"
-
-    int count
-    bigint unit_fee
-}
-
+    TRANSACTIONS ||--|{ TRANSACTION_ITEMS : "berisi"
+    TRANSACTIONS ||--|{ TRANSACTION_STATUS_LOGS : "punya log"
+    TRANSACTIONS ||--o{ SKU_SLOT : "menghasilkan"
+    TRANSACTIONS ||--o{ SKU_BROKEN_SLOT : "menghasilkan"
+    TRANSACTIONS ||--o{ SKU_LOST_SLOT : "menghasilkan"
+    RACKS ||--o{ SKU_SLOT : "menyimpan"
+    RACKS ||--o{ SKU_BROKEN_SLOT : "menyimpan"
+    SKU_SLOT |o--o{ TRANSACTION_ITEMS : "asal item retur"
+    ORDER_TAKES ||--o{ ORDER_SLOT_MAP : "dirinci per slot"
+    SKU_SLOT ||--o{ ORDER_SLOT_MAP : "diambil lewat"
+    SKU_STATEMENT
 ```
 
-ERD di atas dibuat untuk mendukung mekanisme FIFO.
-SKU_SLOT akan dibuat ketika barang sampai di gudang.
+Tabelnya terbagi tiga kelompok — [Transaksi stok](#transaksi-stok), [Stok di rak](#stok-di-rak), [Order](#order) — ditambah
+[SKU_STATEMENT](#sku_statement) yang berdiri sendiri. Di gambar rinci, kotak tanpa kolom adalah tabel kelompok lain yang
+dirujuk.
 
-- TRANSACTIONS `type` berupa enum `(restock | return)`.
-- TRANSACTIONS `order_id` adalah order id untuk restock bukan order atau ref ke order / outbound tertentu.
-- TRANSACTIONS `ref_order_id` merujuk ke id pesanan yang retur.
+## Transaksi stok
 
-### SKU_STATEMENT
-
-Table ini `UNIQUE (sku_id, warehouse_id)`, jika kombinasi keduanya belum ada maka buat baru, jika sudah ada maka tambahkan nilai nya.
-baris statement selalu ditulis urut `sku_id`.
-Table ini bersifat statement artinya dia bertujuan agar kita gampang menyimpulkan kondisi suatu SKU, dia bisa saja miss dalam perhitungan saat proses `restock`, `return`, ataupun `order`, maka dari itu saya berencana mentrigger kalkulasi ulang setiap tengah malam untuk merekonsiliasi statement, bisa juga ada fungsi untuk "force reconcile" yang bisa di tekan user untuk memicu reconcile, tapi saya ingin ketika force reconcile di tekan saat jam kerja berikan user warning.
-
-### TRANSACTION_STATUS_LOGS
-
-status berupa enum `ongoing | arrived | approved | cancelled`
-
+```mermaid
 ---
+config:
+    layout: elk
+---
+
+erDiagram
+    TRANSACTIONS ||--|{ TRANSACTION_ITEMS : "berisi"
+    TRANSACTIONS ||--|{ TRANSACTION_STATUS_LOGS : "punya log"
+    SKU_SLOT |o--o{ TRANSACTION_ITEMS : "asal item retur"
+
+    TRANSACTIONS {
+        int id pk
+        string type "restock | return"
+        int team_id "tim pemilik"
+        int warehouse_id "gudang tujuan"
+        int created_by "pengguna pembuat"
+        int shipping_id "jasa kirim (shipping_agent_id)"
+        string receipt "resi"
+        string receipt_image_url "foto resi, nullable"
+        string notes "nullable"
+        string order_id "restock: order id supplier, nullable"
+        int payment_id "restock: dibayar dari, nullable"
+        bigint shipping_fee "restock: ongkir belanja, default 0"
+        int ref_order_id "retur: order di Order Service, nullable"
+        string take_ref "retur: idempotency_key order, nullable"
+        string return_source "retur: cs | warehouse, nullable"
+        bigint additional_shipping_fee "saat tiba: ongkir tambahan, default 0"
+        string additional_shipping_proof_url "saat tiba: foto nota kurir, nullable"
+        bool publish_created "kabar restock dibuat terkirim"
+        bool publish_cancelled "kabar restock batal terkirim"
+        bool publish_billed "kabar penagihan terkirim"
+        bool publish_approved "kabar retur diterima terkirim"
+        timestamptz created_at
+    }
+
+    TRANSACTION_ITEMS {
+        int id pk
+        int tx_id fk
+        int sku_id
+        int team_id "tim pemilik"
+        int supplier_id
+        int supplier_channel_id "toko supplier tempat beli, nullable"
+        int count
+        bigint total
+        int origin_sku_id "retur: sku saat order, nullable"
+        int origin_slot_id fk "retur: slot asal, nullable"
+    }
+
+    TRANSACTION_STATUS_LOGS {
+        int id pk
+        int tx_id fk
+        string status "ongoing | arrived | approved | cancelled"
+        int created_by "pelaku langkah ini"
+        timestamptz created_at
+    }
+```
+
+**`TRANSACTIONS`** — satu restock atau satu retur. `type` berupa enum `restock | return`. Kolom yang hanya dipakai satu
+jenis:
+
+| kolom                                  | hanya untuk | artinya                                                                                         |
+| -------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------- |
+| `order_id`                             | restock     | order id dari **supplier** saat belanja. **Bukan** rujukan ke order atau outbound di sistem ini |
+| `payment_id`                           | restock     | dibayar dari (rekening). Kosong untuk retur                                                     |
+| `shipping_fee`                         | restock     | ongkir belanja                                                                                  |
+| `ref_order_id`                         | retur       | id order di Order Service yang barangnya diretur                                                |
+| `take_ref`                             | retur       | `idempotency_key` order itu, untuk menemukan take-nya                                           |
+| `return_source`                        | retur       | siapa yang mengklaim retur: `cs` atau `warehouse`                                               |
+| `publish_created`, `publish_cancelled` | restock     | `true` = kabar _restock dibuat_ / _restock batal_ sudah pernah terkirim ke message broker       |
+| `publish_approved`                     | retur       | `true` = kabar _retur diterima_ sudah pernah terkirim                                           |
+
+Kolom lain dipakai keduanya. `additional_shipping_fee` dan `additional_shipping_proof_url` diisi gudang saat **Tiba**;
+`publish_billed` = kabar _penagihan ongkir tambahan_ sudah pernah terkirim. Aturan pengirimannya:
+[kirim kabar](./context.md#istilah).
+
+**`TRANSACTION_ITEMS`** — satu SKU di dalam transaksi stok.
+
+| kolom                 | artinya                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `total`               | restock: total belanja SKU ini, **tanpa** ongkir. Retur: dihitung dari slot asal — rumusnya di [return_flow.md](./return_flow.md#membuat-retur) |
+| `team_id`             | tim pemilik, sama dengan `TRANSACTIONS.team_id`                                                                                                 |
+| `supplier_id`         | supplier barang ini. Retur: disalin dari slot asal                                                                                              |
+| `supplier_channel_id` | toko supplier tempat beli; kosong = offline                                                                                                     |
+| `origin_sku_id`       | hanya retur: SKU saat order. Sama dengan `sku_id` kalau barang sendiri, beda kalau barang cross                                                 |
+| `origin_slot_id`      | hanya retur: slot asal barang ini                                                                                                               |
+
+**`TRANSACTION_STATUS_LOGS`** — riwayat status, enum `ongoing | arrived | approved | cancelled`. Status sebuah transaksi
+stok = log terakhirnya ([aturannya](./context.md#status-transaksi-stok)). `created_by` = pelaku langkah itu.
+
+## Stok di rak
+
+```mermaid
+---
+config:
+    layout: elk
+---
+
+erDiagram
+    TRANSACTIONS ||--o{ SKU_SLOT : "menghasilkan"
+    TRANSACTIONS ||--o{ SKU_BROKEN_SLOT : "menghasilkan"
+    TRANSACTIONS ||--o{ SKU_LOST_SLOT : "menghasilkan"
+    RACKS ||--o{ SKU_SLOT : "menyimpan"
+    RACKS ||--o{ SKU_BROKEN_SLOT : "menyimpan"
+
+    RACKS {
+        int id pk
+        int warehouse_id
+        string name "UNIQUE (warehouse_id, lower(name))"
+        string image_url "nullable"
+        timestamptz created_at
+    }
+
+    SKU_SLOT {
+        int id pk
+        int tx_id fk
+        int rack_id fk
+        int warehouse_id
+        int sku_id
+        int team_id
+        int supplier_id
+        int count "sisa"
+        bigint unit_price
+        bigint unit_shipping_cost
+        bigint unit_additional_shipping_cost
+        timestamptz created_at "urutan FIFO"
+    }
+
+    SKU_BROKEN_SLOT {
+        int id pk
+        int tx_id fk
+        int rack_id fk
+        int warehouse_id
+        int sku_id
+        int team_id
+        int supplier_id
+        int count
+        bigint unit_price
+        bigint unit_shipping_cost
+        bigint unit_additional_shipping_cost
+        string notes "nullable"
+        string image_of_proof_url "foto barang rusak, nullable"
+        timestamptz created_at
+    }
+
+    SKU_LOST_SLOT {
+        int id pk
+        int tx_id fk
+        int warehouse_id
+        int sku_id
+        int team_id
+        int supplier_id
+        int count
+        bigint unit_price
+        bigint unit_shipping_cost
+        bigint unit_additional_shipping_cost
+        string notes "nullable"
+        timestamptz created_at
+    }
+```
+
+**`SKU_SLOT`** — unit **baik** satu SKU di satu rak, dari satu transaksi stok. Dibuat saat barang **ditempatkan** di rak
+(Penempatan), bukan saat Tiba.
+
+| kolom                                                               | artinya                                                                                                                                                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `count`                                                             | **sisa** unit di slot: berkurang saat order mengambil, bertambah lagi saat order batal                                                                                         |
+| `unit_price`, `unit_shipping_cost`, `unit_additional_shipping_cost` | harga per unit: barang, ongkir, ongkir tambahan. Dihitung saat penempatan — rumusnya di [restock_flow.md](./restock_flow.md) dan [return_flow.md](./return_flow.md#penempatan) |
+| `created_at`                                                        | urutan FIFO: slot tertua diambil lebih dulu. Retur barang sendiri menyalinnya dari slot asal                                                                                   |
+| `team_id`                                                           | tim pemilik unit                                                                                                                                                               |
+| `supplier_id`                                                       | asal fisik barang                                                                                                                                                              |
+
+- **`SKU_BROKEN_SLOT`** — unit rusak. Tetap di rak, boleh dengan catatan dan foto barang rusak.
+- **`SKU_LOST_SLOT`** — unit hilang. Tanpa rak, boleh dengan catatan.
+
+Harga per unit keduanya dihitung sama seperti `SKU_SLOT`.
+
+**`RACKS`** — rak di satu gudang. Nama unik per gudang, huruf besar dan kecil dianggap sama. Gambar boleh kosong. Aturannya
+di [rack_flow.md](./rack_flow.md).
+
+## Order
+
+```mermaid
+---
+config:
+    layout: elk
+---
+
+erDiagram
+    ORDER_TAKES ||--o{ ORDER_SLOT_MAP : "dirinci per slot"
+    SKU_SLOT ||--o{ ORDER_SLOT_MAP : "diambil lewat"
+
+    ORDER_TAKES {
+        int id pk
+        string take_ref "unique, idempotency_key order"
+        timestamptz created_at
+    }
+
+    ORDER_SLOT_MAP {
+        int id pk
+        int take_id fk
+        int slot_id fk
+        string type "taken | released"
+        int count
+        bigint unit_fee "fee cross per unit"
+    }
+```
+
+**`ORDER_TAKES`** — satu order yang mengambil stok. `take_ref` = `idempotency_key` order itu, unik.
+
+**`ORDER_SLOT_MAP`** — slot mana yang diambil take itu, dan berapa unit.
+
+- `type`: `taken` saat diambil, diubah menjadi `released` saat order batal.
+- `unit_fee`: fee cross per unit, dihitung saat order dibuat; 0 untuk barang sendiri. Rumusnya di
+  [order_creation_provide.md](./order_creation_provide.md).
+
+## SKU_STATEMENT
+
+```mermaid
+erDiagram
+    SKU_STATEMENT {
+        int id pk
+        int sku_id "UNIQUE bersama warehouse_id"
+        int warehouse_id
+        int stock_ongoing "dalam perjalanan"
+        int stock_ready "siap"
+        int stock_broken "rusak"
+        int stock_lost "hilang"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+- Ringkasan stok per SKU per gudang, supaya kondisi satu SKU mudah disimpulkan.
+- `UNIQUE (sku_id, warehouse_id)`. Kalau pasangan itu belum ada, buat baris baru; kalau sudah ada, angkanya diperbarui.
+- Baris statement selalu ditulis urut `sku_id`.
+- Tidak bergaris ke tabel lain: ia tidak menyimpan id tabel mana pun di service ini, hanya angka ringkasan.
+- Angkanya bisa meleset saat proses restock, retur, ataupun order. Karena itu:
+    - rencananya dihitung ulang (direkonsiliasi) **setiap tengah malam**;
+    - bisa juga ada tombol **force reconcile** yang ditekan pengguna untuk memicu rekonsiliasi. Kalau ditekan di **jam
+      kerja**, pengguna diberi peringatan.
+
+## Belum dirancang
 
 > Todo mekanisme `adjustment`, sedang saya pikirkan dulu.
