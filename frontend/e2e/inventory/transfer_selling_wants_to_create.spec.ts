@@ -6,8 +6,9 @@ import { asRoot, login, rupiah, signInAs, today } from "../shared/metric_ground"
 import { pickTeam } from "../shared/pickers";
 
 // selling:all wants to move stock to another warehouse — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
-// section *create*, givens 1–4 (when *create transfer*). One test per role the givens name — selling:owner,
-// selling:admin, selling:cs — each signed in as a person of that role in ONE selling team, opening the transfer as a
+// section *create*, givens 1–4 (when *create transfer*). The givens name selling:all; each runs as ONE sample role,
+// selling:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as
+// a person of that role in ONE selling team, opening the transfer as a
 // person does: Transfers › the form (/inventories/transfer/new), From A, To B, Pick Products, the count, the shipping and
 // the account that pays it, Create Transfer. transfer_wants_to_move_stock.spec.ts stays the transfer's end-to-end regression (create → ship
 // → accept → the money); this file is the acceptance of its first act.
@@ -67,11 +68,8 @@ const C2 = "1 product · warehouse A to warehouse B · shipping cost · paid fro
 const C3 = "1 product · warehouse A to warehouse B · count more than warehouse A holds";
 const C4 = "1 product · warehouse A to warehouse B · its units at warehouse A on a rack in a running stock opname";
 
-const SELLING = [
-  { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "o" },
-  { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "a" },
-  { given: "selling:cs", role: "ROLE_SELLING_CS", key: "c" },
-] as const;
+// ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
+const SELLING = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "o" }] as const;
 type Role = (typeof SELLING)[number];
 
 // Given 1: the two batches and the take.

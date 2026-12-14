@@ -5,8 +5,9 @@ import { API_URL } from "../env";
 import { asRoot, login, rupiah, signInAs, today } from "../shared/metric_ground";
 
 // selling:all wants to give a box up — the checks behind docs/acceptances/inventory/warehouse_transfer.md, section
-// *create*, given 11 (when *mark lost transfer*). One test per role the given names — selling:owner, selling:admin,
-// selling:cs — each signed in as a person of that role in ONE selling team, giving the box up as a person does: the
+// *create*, given 11 (when *mark lost transfer*). The given names selling:all; it runs as ONE sample role,
+// selling:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as
+// a person of that role in ONE selling team, giving the box up as a person does: the
 // transfer's page › Mark Lost › the reason › Mark Lost.
 // transfer_selling_wants_to_create.spec.ts / _edit_cost / _cancel are the acceptances of the transfer's other acts by
 // the selling team; transfer_wants_to_move_stock.spec.ts its end-to-end regression.
@@ -44,11 +45,8 @@ const GIVEN = "selling:all wants to give a box up";
 const WHEN = "mark lost transfer";
 const C11 = "status: shipped · shipping cost paid from BCA · reason";
 
-const SELLING = [
-  { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "o" },
-  { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "a" },
-  { given: "selling:cs", role: "ROLE_SELLING_CS", key: "c" },
-] as const;
+// ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
+const SELLING = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "o" }] as const;
 type Role = (typeof SELLING)[number];
 
 const SHIPPING = 20_000;

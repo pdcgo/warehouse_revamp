@@ -5,8 +5,9 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { API_URL } from "../env";
 
 // selling:all wants to see its batches — the check behind docs/acceptances/inventory/batch.md, section *product*,
-// when *open product* (given 17). One test per role of the selling team (owner, admin, cs), each signed in as a
-// person of that role, reading the same product: the owning team reaches its batches on its product's page
+// when *open product* (given 17). The given (selling:all) runs as ONE sample role, selling:owner (e2e-tests-one-role,
+// #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role, reading the
+// product: the owning team reaches its batches on its product's page
 // (/products/:id › Batch), which lists EVERY warehouse's batches and names the warehouse on each row
 // (the-warehouse-picker-splits-the-page, docs/technical/frontend/products_decision.md — "batch datanya semua gudang,
 // tidak perlu difilter").
@@ -18,14 +19,12 @@ import { API_URL } from "../env";
 //           OwnerBatchList under the role's own token
 //
 // The ground (root, once): a selling team S with an operational account and a shop, two warehouses A and B (A ships the
-// shop's orders and takes its returns), a person of every selling role, one product, one restock into each warehouse
+// shop's orders and takes its returns), a person of the sample role, one product, one restock into each warehouse
 // accepted onto a rack there, and one order of 2 from A walked to the courier.
 
 const PASSWORD = "e2e-batch-see-pass-1";
 const ROLES = [
   { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-  { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-  { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
 ] as const;
 
 // The given's case text, verbatim from batch.md — the marking script finds the tests by it.

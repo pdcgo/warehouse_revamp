@@ -17,7 +17,8 @@ import { API_URL } from "../env";
 //
 // No acceptance then covers it (the hand-off: placement.md given 17 is the rack page) — every step is a regression.
 //
-// The ground, all the spec's own: an OWNER selling team (root's) with a person per selling role, a VIEWER selling team
+// The ground, all the spec's own: an OWNER selling team (root's) with a selling:owner person — the history test runs as
+// ONE sample role (e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job) — a VIEWER selling team
 // (root's), one warehouse. One product of the owner: 6 received onto rack A, 2 moved to rack B, then 1 given to Pak Budi
 // from rack A with a note — so the history holds a receive, a move and a sample, and only the sample names a person.
 
@@ -25,11 +26,7 @@ const S = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-ohrecip-pass-1";
 const RECIPIENT = "Pak Budi";
 const NOTE = `for a review video ${S}`;
-const ROLES = [
-  { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-  { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-  { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
-] as const;
+const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
 type Key = (typeof ROLES)[number]["key"];
 // A username is lowercase letters and digits only.
 const username = (key: Key) => `e2eohr${key}${S}`;

@@ -647,6 +647,10 @@ Never *waiting* alone. Both bots' status replies use these words.
 | why, measured | 580 of the 605 e2e givens name more than one role (1688 role tests where one each is 580); in the 30 Nov full run they took 5.3 h of 6.5 h of e2e — one sample role each keeps 1.5 h (~3.8 h, 59 % less per full run); 119 of their thens read as permissions and move to `unittest` |
 | open | who re-splits the 580 existing givens — the owner's next question, not yet asked |
 
+🔄 *(2026-12-13, owner A in revamp_dev's Telegram chat)* Asked at last: the 3.8 h is from 30 Nov, when e2e alone took 6.5 h; a full run now takes ~1 h on the e2e PC's 6 workers (20261213-094042: 1h1m, e2e 1368). **Measure first** — the tester measures, from existing run data, what the multi-role givens cost in today's run (wall time, not a test-time sum) and the work a split takes; revamp_dev brings the re-split back only if the saving is worth it (card *Measure what the multi-role e2e checks cost in today's full run, before any re-split*).
+
+🔄 *(2026-12-13, owner A on #444's number)* The premise is gone: the 580 givens were re-split in the docs on 30 Nov–2 Dec (0 multi-role e2e givens at HEAD) and no Go test is owed. What was left is the tester's cut of 44 inventory specs still running each check once per role (407 copies → 150 givens) — ~13.5 min off every full run (61 → ~48 min; e2e_report/tester/20261213-195320-444-note-multi-role-e2e-cost.md). **The tester cuts them to one sample role per given (scenario A)**, keeping regression tests and any test whose cheaper row is still ⬜; whole tests proven only by cheaper ✅ rows stay (scenario B, ≤ 17 min, was not chosen). *Who re-splits* is closed.
+
 ---
 
 ## the-settlement-lists-order-ref-read-is-the-baseline

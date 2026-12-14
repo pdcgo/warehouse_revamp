@@ -4,8 +4,9 @@ import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse owner · admin want to decide on a found report — the checks behind docs/acceptances/inventory/opname.md,
-// section *found*, givens 29–32 (when *approve found*). One test per role the givens name — warehouse:owner,
-// warehouse:admin — each signed in as a person of that role in a WAREHOUSE OF ITS OWN, where a warehouse STAFF of the same
+// section *found*, givens 29–32 (when *approve found*). Each given runs as ONE sample role, warehouse:owner (decision
+// e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in
+// a WAREHOUSE OF ITS OWN, where a warehouse STAFF of the same
 // warehouse reported 2 units of product X found on rack A (staff-may-report-a-found; given 32: the role reported it
 // itself). The role decides as an owner or admin does: Found Stock → the request's row → its Rincian (what approving
 // posts) → *Approve* → the confirm *Approve Found Stock #N* → FoundRequestApprove (business rules: opname.md §found,
@@ -53,7 +54,6 @@ const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-approve-29";
 const ROLES = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
 ] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];

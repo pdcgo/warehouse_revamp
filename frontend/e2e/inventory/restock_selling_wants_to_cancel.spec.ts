@@ -5,7 +5,8 @@ import { SUFFIX, login, api, ongoingOf, inboundRow } from "../shared/restock_hel
 
 // ── selling:all wants to cancel a restock — the checks behind docs/acceptances/inventory/restock.md ─────────────────────
 //
-// One test per GIVEN — money returned, money not returned — run as EVERY selling role, through the restock's own page and
+// One test per GIVEN — money returned, money not returned — run as ONE sample role, selling:owner (decision
+// e2e-tests-one-role, #445 realign: who may act is the Go acceptance tests' job), through the restock's own page and
 // its Cancel (Batalkan), which asks one question: did the money come back? Each THEN is its own step, named exactly as its
 // row, and checked SOFTLY so one failing then does not hide the next. The warehouse's side is read as one warehouse role
 // (status-is-per-then). The restocks are the GIVEN, seeded through the API: each is 10 × one product for Rp 100.000 plus
@@ -43,8 +44,6 @@ test.describe("selling:all wants to cancel a restock", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
   ] as const;
 
   type Key = "ret" | "kept";

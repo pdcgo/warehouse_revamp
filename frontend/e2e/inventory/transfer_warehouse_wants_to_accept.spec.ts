@@ -6,8 +6,9 @@ import { asRoot, call, login, root, rupiah, signInAs, today } from "../shared/me
 import { pastHalfYear } from "../shared/table_date";
 
 // warehouse:all wants to count a transfer in — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
-// section *receive*, givens 17–21 (when *accept transfer*). One test per role the given names — warehouse:owner,
-// warehouse:admin, warehouse:staff — each signed in as a person of that role in warehouse B, counting the box in as a
+// section *receive*, givens 17–21 (when *accept transfer*). The givens name warehouse:all; each runs as ONE sample
+// role, warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed
+// in as a person of that role in warehouse B, counting the box in as a
 // person does: the transfer's page › Accept › the count page (/inventories/transfer/<id>/accept: what arrived, how many
 // are broken, the notes, the rack the good units go on, the courier's charge) › Accept › the confirm's Accept.
 // transfer_warehouse_wants_to_arrive.spec.ts is the step before; transfer_wants_to_move_stock.spec.ts the transfer's end-to-end regression.
@@ -78,11 +79,8 @@ const C19 = "warehouse B · status: arrived · 1 broken · 1 missing · notes";
 const C20 = "warehouse B · status: arrived · courier charge at the door";
 const C21 = "warehouse B · status: arrived · 1 product from 2 batches at warehouse A with different prices";
 
-const WAREHOUSE = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s" },
-] as const;
+// ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
+const WAREHOUSE = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Role = (typeof WAREHOUSE)[number];
 
 const OLD = { price: 10_000, expires: "2027-03-31" };

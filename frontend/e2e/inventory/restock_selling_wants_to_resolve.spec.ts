@@ -18,7 +18,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // (restock-is-never-typed-by-hand: financial_account writes *Restock #N refund*, async — read polled); each row is written
 // into the restock's Riwayat as it happens (a `restock_logs` row of kind `resolution`).
 //
-// Each given runs as EVERY selling role, each role on its OWN restock and its OWN operational account, so no figure is
+// Each given runs as ONE sample selling role, selling:owner (e2e-tests-one-role, #445 realign — who may act is the Go
+// acceptance tests' job), on its OWN restock and its OWN operational account, so no figure is
 // moved by another test. The WHEN is the screen's: the restock's page → Catat Resolusi → Refund / Kirim Ulang. Each then
 // is its own step, named exactly as its row and read SOFTLY where it lands, so one failing then does not hide the next:
 //   - `solution recorded on restock` — the resolution row on the restock's Resolusi section: its type, a refund's amount
@@ -30,7 +31,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //     2026-11-20, "B" against the recommendation of a new linked restock): a supplier's reshipping arrives as an INBOUND
 //     CUSTOM SHIPMENT, not a new restock; the row comes from a 2026-11-16 discussion (restock.md's 📝 note), not a
 //     decision. So it is its OWN test (selling:owner — one role is enough for a conflict check), whose then looks for
-//     the new restock the row expects and is marked test.fail with the conflict; beside it every role's test proves
+//     the new restock the row expects and is marked test.fail with the conflict; beside it the owner's test proves
 //     what IS built as `regression: resent goods arrive as an inbound parcel` — the Kirim Ulang parcel exists, is linked
 //     from the resolution row, and is on the warehouse's Restok Masuk (on its way; its Tiba / Terima are
 //     custom_shipments_*'s to drive).
@@ -39,11 +40,7 @@ test.describe("resolve restock problem", () => {
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const SERVICE = "inventory.v1.RestockRequestService";
-  const ROLES = [
-    { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
-  ] as const;
+  const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
   const COND_REFUND = "status: accepted · missing items · money refunded · operational account";
   const COND_RESENT = "status: accepted · broken items · goods resent";
   const CONFLICT =

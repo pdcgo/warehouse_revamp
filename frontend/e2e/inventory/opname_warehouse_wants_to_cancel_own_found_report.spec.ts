@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse:all wants to take back a found report — the checks behind docs/acceptances/inventory/opname.md, section
-// *found*, given 34 (when *cancel own found report*). One test per role the given names — warehouse:owner,
-// warehouse:admin, warehouse:staff — each signed in as a person of that role in a WAREHOUSE OF ITS OWN, where that person
+// *found*, given 34 (when *cancel own found report*). The given runs as ONE sample role, warehouse:owner (decision
+// e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in
+// a WAREHOUSE OF ITS OWN, where that person
 // reported 2 units of product X found on rack A themselves, with a note. They take it back as the reporter does: Found
-// Stock → *Withdraw* (the owner and the staff from the request's row, the admin from its Rincian — both doors) → the
+// Stock → *Withdraw* (from the request's row) → the
 // confirm *Withdraw Found Stock #N* (*You reported it. Nothing is posted; say why you take it back.*), whose Withdraw
 // stays off until a reason is typed → FoundRequestReject (business rules: opname.md §found,
 // the-reporter-may-withdraw-their-found — *the reporter, while the request waits — staff, Admin or Owner*, *a reason, as
@@ -38,11 +39,7 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-withdraw-34";
-const ROLES = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o", door: "row", decides: true },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a", door: "detail", decides: true },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s", door: "row", decides: false },
-] as const;
+const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];
 
@@ -360,30 +357,15 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         await expect(row).toBeVisible();
         await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
         await expect(page.getByTestId(`found-request-reported-${b.found}`)).toContainText(b.me.name);
-        if (r.decides) {
-          await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
-          // #208: a blocked row draws no Approve at all, the reason stays
-          // (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
-          await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
-          await expect(page.getByTestId(`found-request-block-${b.found}`)).toHaveText("You reported it — another Owner or Admin approves it.");
-        } else {
-          await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
-        }
+        await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
+        // #208: a blocked row draws no Approve at all, the reason stays
+        // (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+        await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
+        await expect(page.getByTestId(`found-request-block-${b.found}`)).toHaveText("You reported it — another Owner or Admin approves it.");
 
-        // WHEN — Withdraw (the owner and staff from the row's ⋯ — #208 put it there —, the admin from the Rincian) → the
-        // confirm, a reason → Withdraw.
-        let withdraw: Locator;
-        if (r.door === "row") {
-          await page.getByTestId(`found-request-actions-${b.found}`).click();
-          withdraw = page.getByTestId(`found-request-reject-${b.found}`);
-        } else {
-          await page.getByTestId(`found-request-reported-${b.found}`).click();
-          const detail = page.getByTestId("found-detail");
-          await expect(detail).toBeVisible();
-          withdraw = detail.getByTestId("found-detail-reject");
-          // an admin reporter's Approve is off at the Rincian's foot too
-          await expect(detail.getByTestId("found-detail-approve")).toBeDisabled();
-        }
+        // WHEN — Withdraw from the row's ⋯ (#208 put it there) → the confirm, a reason → Withdraw.
+        await page.getByTestId(`found-request-actions-${b.found}`).click();
+        const withdraw = page.getByTestId(`found-request-reject-${b.found}`);
         await expect(withdraw).toHaveText("Withdraw");
         await withdraw.click();
         const confirm = page.getByRole("alertdialog", { name: `Withdraw Found Stock #${b.found}` });

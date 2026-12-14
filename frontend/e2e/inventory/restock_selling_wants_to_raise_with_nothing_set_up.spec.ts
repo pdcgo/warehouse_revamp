@@ -52,7 +52,6 @@ import { pickTeam } from "../shared/pickers";
 const H_PASSWORD = "e2e-rs144-pass-1";
 type HelpRole = { given: string; role: string; key: string; letter: string };
 const H_OWNER: HelpRole = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own", letter: "O" };
-const H_ADMIN: HelpRole = { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm", letter: "A" };
 const H_CS: HelpRole = { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs", letter: "C" };
 
 // The givens' cases (restock.md givens 28, 30, 31), as the marking script strips them (acceptance_mark.py case_of: the
@@ -370,10 +369,11 @@ async function accountOnReturn(page: Page, a: HelpAccount, notOffered: HelpAccou
 // the suppliers page; the supplier made there is listed on My Supplier on the way back and picked, with the line as typed;
 // and the restock is raised with no supplier at all. CS cannot create a supplier (supplier manage: the owner and admin
 // do) — it is led to the page all the same (the decision's note), so for CS the supplier is made meanwhile by somebody who
-// may (root, for the spec).
+// may (root, for the spec). Run as ONE sample role, selling:owner (decision e2e-tests-one-role, #445 realign: who may act
+// is the Go acceptance tests' job) — makeSupplier's CS road stays, unused here.
 test.describe(`selling:all wants to restock (${C15})`, () => {
   test.describe.configure({ timeout: 120_000 });
-  const ROLES = [H_OWNER, H_ADMIN, H_CS];
+  const ROLES = [H_OWNER];
   let ground: HelpGround;
 
   test.beforeAll(async ({ browser }) => {
@@ -528,10 +528,10 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
 // the team that keeps it, with no helper on that tab (the-supplier-popup-has-my-supplier-and-other-supplier-tabs,
 // *opens on*). The owner's later word moved the helper onto an empty My Supplier, whether or not other teams keep
 // suppliers (the-my-supplier-tab-links-to-create-supplier-when-empty): one click away, it links to Create Supplier — the
-// regression step, which follows it.
+// regression step, which follows it. Run as ONE sample role, selling:owner (decision e2e-tests-one-role, #445 realign).
 test.describe(`selling:all wants to restock (${C16})`, () => {
   test.describe.configure({ timeout: 120_000 });
-  const ROLES = [H_OWNER, H_ADMIN, H_CS];
+  const ROLES = [H_OWNER];
   let ground: HelpGround;
   const other = { team: "", name: `E2E RS144 Other Team ${SUFFIX}`, supplier: "", supplierName: `E2E RS144 Other Supplier ${SUFFIX}` };
 
@@ -637,10 +637,11 @@ test.describe(`selling:all wants to restock (${C16})`, () => {
 // Given 17 (restock.md 31 · e2e; 32 · frontend) — no account at all: the box says to create one and links to Financial
 // Accounts in a new tab; the account made there (the role's own token) is offered on the way back as it is — nothing to
 // mark since #247 — the line kept. Row 32's then still reads *create one and mark it operational*; the box now stops at
-// *create one*, so its check is a `regression:` step (a frontend row — not the tester's to mark).
+// *create one*, so its check is a `regression:` step (a frontend row — not the tester's to mark). Run as ONE sample role,
+// selling:owner (decision e2e-tests-one-role, #445 realign).
 test.describe(`selling owner · admin wants to restock (${C17})`, () => {
   test.describe.configure({ timeout: 120_000 });
-  const ROLES = [H_OWNER, H_ADMIN];
+  const ROLES = [H_OWNER];
   let ground: HelpGround;
 
   test.beforeAll(async ({ browser }) => {

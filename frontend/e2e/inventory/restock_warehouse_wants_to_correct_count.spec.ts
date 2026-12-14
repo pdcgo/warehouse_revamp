@@ -7,8 +7,9 @@ import { listLanded } from "../shared/pickers";
 // ── warehouse:owner · warehouse:admin wants to correct a received count — the checks behind
 //    docs/acceptances/inventory/restock.md ─────────────────────────────────────────────────────────────────────────────
 //
-// One test per GIVEN, run as EVERY role the given names (warehouse:owner, warehouse:admin — the receiving warehouse's
-// Owner or Admin corrects, the-warehouse-corrects-a-wrong-stock-in-alone). Each THEN is its own step, named exactly as its
+// One test per GIVEN, run as ONE sample role, warehouse:owner (e2e-tests-one-role, #445 realign — who may act, the
+// receiving warehouse's Owner or Admin per the-warehouse-corrects-a-wrong-stock-in-alone, is the Go acceptance tests'
+// job). Each THEN is its own step, named exactly as its
 // row, and checked SOFTLY so one failing then does not hide the next. The WHEN goes through the restock's own page:
 // Correct Received Count → the form → the real count (and, for units in, the rack they go onto) → a reason → Save
 // Correction → the confirm (the-received-count-prototype-is-accepted).
@@ -41,10 +42,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
   test.describe.configure({ timeout: 180_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
-  const ROLES = [
-    { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-    { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-  ] as const;
+  const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
   const ORDERED = 10;
   const TOTAL = 100_000;
   const CASES = [

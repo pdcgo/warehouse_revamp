@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse owner · admin want to decide on a found report — the checks behind docs/acceptances/inventory/opname.md,
-// section *found*, given 33 (when *reject found*). One test per role the given names — warehouse:owner,
-// warehouse:admin — each signed in as a person of that role in a WAREHOUSE OF ITS OWN, where a warehouse STAFF of the same
+// section *found*, given 33 (when *reject found*). The given runs as ONE sample role, warehouse:owner (decision
+// e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in
+// a WAREHOUSE OF ITS OWN, where a warehouse STAFF of the same
 // warehouse reported 2 units of product X found on rack A, with a note (staff-may-report-a-found). The role rejects it as
-// an owner or admin does: Found Stock → *Reject* (the owner from the request's row, the admin from its Rincian — both
-// doors) → the confirm *Reject Found Stock #N* (*Nothing is posted. <reporter>, who reported it, reads your reason.*),
+// an owner or admin does: Found Stock → *Reject* (from the request's row) → the confirm *Reject Found Stock #N* (*Nothing
+// is posted. <reporter>, who reported it, reads your reason.*),
 // whose Reject stays off until a reason is typed → FoundRequestReject (business rules: opname.md §found,
 // an-adjust-found-waits-for-the-owner-or-admin — *on reject: nothing posts*; the-reporter-may-withdraw-their-found —
 // *a reason, as every reject*; found-stock-sits-after-stock-opname-with-its-count — staff see the reports they made).
@@ -35,10 +36,7 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-reject-33";
-const ROLES = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o", door: "row" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a", door: "detail" },
-] as const;
+const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];
 
@@ -343,18 +341,9 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
       await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
 
-      // WHEN — Reject (the owner from the row's ⋯ — #208 put it there —, the admin from the Rincian) → the confirm, a
-      // reason → Reject.
-      let reject: Locator;
-      if (r.door === "row") {
-        await page.getByTestId(`found-request-actions-${b.found}`).click();
-        reject = page.getByTestId(`found-request-reject-${b.found}`);
-      } else {
-        await page.getByTestId(`found-request-reported-${b.found}`).click();
-        const detail = page.getByTestId("found-detail");
-        await expect(detail).toBeVisible();
-        reject = detail.getByTestId("found-detail-reject");
-      }
+      // WHEN — Reject from the row's ⋯ (#208 put it there) → the confirm, a reason → Reject.
+      await page.getByTestId(`found-request-actions-${b.found}`).click();
+      const reject = page.getByTestId(`found-request-reject-${b.found}`);
       await expect(reject).toHaveText("Reject");
       await reject.click();
       const confirm = page.getByRole("alertdialog", { name: `Reject Found Stock #${b.found}` });

@@ -5,9 +5,9 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 
 // warehouse:all wants to tidy the racks — the checks behind docs/acceptances/inventory/placement.md, section *rack*,
-// givens 13–16 (when *move goods in rack*). The move goods in rack regression spec: one test per role of each given —
-// warehouse:owner, warehouse:admin, warehouse:staff — each signed in as a person of that role in the warehouse, on racks
-// and products of its own, so no figure is moved by another test. Every move goes through Rack detail's own dialog
+// givens 13–16 (when *move goods in rack*). The move goods in rack regression spec: each given runs as ONE sample role,
+// warehouse:owner (e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person
+// of that role in the warehouse, on racks and products of its own. Every move goes through Rack detail's own dialog
 // (rack-action-move → move-goods-dialog).
 //
 //   13 (rack A: 4 units · all to rack C) — default rack C, Move Everything, Move
@@ -40,11 +40,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // rack (15 B) the refused move names as its destination. The count starts last, after every accept.
 
 const PASSWORD = "e2e-rack-tidy-pass-1";
-const ROLES = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
-] as const;
+const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
 type Key = (typeof ROLES)[number]["key"];
 
 // Each given's case text, verbatim from placement.md — the marking script finds the tests by it. Given 17 (C13) is in

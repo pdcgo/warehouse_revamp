@@ -4,9 +4,10 @@ import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse owner · admin want to put found units back in stock — the checks behind docs/acceptances/inventory/opname.md,
-// section *found*, given 28 (when *adjust found*). One test per role the given names — warehouse:owner, warehouse:admin —
-// each signed in as a person of that role in a WAREHOUSE OF ITS OWN, so the waiting count on the menu is this report's
-// alone. The role sends the found as an owner or admin does at a product: product X's warehouse page → *Adjust* → rack A,
+// section *found*, given 28 (when *adjust found*). The given runs as ONE sample role, warehouse:owner (decision
+// e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in a
+// WAREHOUSE OF ITS OWN, so the waiting count on the menu is this report's alone. The role sends the found as an owner
+// or admin does at a product: product X's warehouse page → *Adjust* → rack A,
 // reason *Found*, 2 units, a note → *Send for Approval* → FoundRequestCreate (business rules: opname.md §found,
 // an-adjust-found-waits-for-the-owner-or-admin — an Adjust found is a request that posts nothing until an Owner or Admin
 // who did not send it approves; nobody-finalizes-their-own-count; found-stock-sits-after-stock-opname-with-its-count).
@@ -34,7 +35,6 @@ const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-adjust-28";
 const ROLES = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o", approver: "admin" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a", approver: "owner" },
 ] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];

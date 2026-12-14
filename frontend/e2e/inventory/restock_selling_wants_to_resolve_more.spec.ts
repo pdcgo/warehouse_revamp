@@ -21,16 +21,17 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   - `resent goods arrive as new restock` (36) — ⚠ CONFLICT with a-suppliers-reshipping-comes-in-as-a-custom-shipment
 //     (owner, 2026-11-20, "B" against the recommendation of a new linked restock): the goods arrive as an inbound custom
 //     shipment. Its OWN test (selling:owner), its then looking for the new restock, marked test.fail with the conflict;
-//     every role's test proves what IS built as `regression: resent goods arrive as an inbound parcel`.
+//     the owner's test proves what IS built as `regression: resent goods arrive as an inbound parcel`.
 //   - `restock stays listed with 2 missing left` (37) — ⚠ CONFLICT with a-restock-problem-is-settled-by-resolution-rows
 //     (🔄 *"a resolution names no units"*, owner "B" against the recommendation; the decision itself says the row reads a
 //     count the app will not keep): a resolution names no product and no count, so nothing knows "2 left" — the restock
 //     stays on the problem list (its tags on) until the seller marks it settled, and its row's missing count is the one
-//     Terima wrote, 5. Its OWN test (selling:owner) reads the literal "2 missing" and is marked test.fail; every role's
+//     Terima wrote, 5. Its OWN test (selling:owner) reads the literal "2 missing" and is marked test.fail; the owner's
 //     test proves what IS built as `regression: restock stays in the problem list until Tandai Selesai`.
 // The rows come from a 2026-11-16 discussion (restock.md's 📝 note), not a decision.
 //
-// Each given runs as EVERY selling role, each on its OWN restock and its OWN operational account. Last, one regression
+// Each given runs as ONE sample selling role, selling:owner (e2e-tests-one-role, #445 realign — who may act is the Go
+// acceptance tests' job), on its OWN restock and its OWN operational account. Last, one regression
 // test of the settle itself (selling:owner): Tandai Selesai takes the problem tags off and the restock leaves the problem
 // list (it stays under Semua, marked Selesai); Catat Resolusi stays open after it (🔄 *"a settled restock still takes
 // resolutions"* — a late refund leaves it settled); a settled Hilang restock leaves the Hilang tab (🔄 *the Hilang tab
@@ -40,11 +41,7 @@ test.describe("resolve restock problem", () => {
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const SERVICE = "inventory.v1.RestockRequestService";
-  const ROLES = [
-    { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
-  ] as const;
+  const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
   const COND_BOTH = "status: accepted · 5 missing items · 3 resent · 2 refunded · operational account";
   const COND_OPEN = "status: accepted · 5 missing items · 3 resent · 2 not settled yet";
   const CONFLICT_RESTOCK =

@@ -4,8 +4,9 @@ import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse:all wants to put found units back in stock — the checks behind docs/acceptances/inventory/opname.md, section
-// *found*, given 27 (when *report found*). One test per role the given names — warehouse:owner, warehouse:admin,
-// warehouse:staff — each signed in as a person of that role in a WAREHOUSE OF ITS OWN, so the waiting count on the menu
+// *found*, given 27 (when *report found*). The given runs as ONE sample role, warehouse:owner (decision
+// e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in
+// a WAREHOUSE OF ITS OWN, so the waiting count on the menu
 // is this report's alone. The role reports as a person at the shelf does: rack A's page → *Report Found* → product X
 // picked from what the warehouse holds, 2 units, a note → *Send* → FoundRequestCreate (business rules: opname.md §found,
 // staff-may-report-a-found, an-adjust-found-waits-for-the-owner-or-admin — a report posts nothing until an Owner or
@@ -32,11 +33,7 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-found-27";
-const ROLES = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o", decides: true },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a", decides: true },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s", decides: false },
-] as const;
+const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];
 
@@ -338,7 +335,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         await page.goto("/inventories/found-stock");
         await expect(page.getByTestId(`found-request-${id}`)).toBeVisible();
         await expect(page.getByTestId(`found-request-approve-${id}`)).toHaveCount(0);
-        if (r.decides) await expect(page.getByTestId(`found-request-block-${id}`)).toContainText("You reported it");
+        await expect(page.getByTestId(`found-request-block-${id}`)).toContainText("You reported it");
         await page.getByTestId(`found-request-actions-${id}`).click();
         await expect(page.getByTestId(`found-request-reject-${id}`)).toHaveText("Withdraw");
         await expect(page.getByTestId(`found-request-approve-${id}-menu`)).toHaveCount(0);

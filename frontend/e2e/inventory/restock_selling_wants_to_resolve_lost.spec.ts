@@ -17,7 +17,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // Ulang only; Kirim Ulang's page opens on every unit of the lost restock. A refund posts INTO its account through
 // inventory's RestockRefunded (async — read polled).
 //
-// Each given runs as EVERY selling role, each role on its OWN restock and its OWN operational account. The WHEN is the
+// Each given runs as ONE sample selling role, selling:owner (e2e-tests-one-role, #445 realign — who may act is the Go
+// acceptance tests' job), on its OWN restock and its OWN operational account. The WHEN is the
 // screen's (Catat Resolusi → Refund, → Kirim Ulang); each then its own step, named as its row, read softly:
 //   - `solution recorded on restock` / `both solutions recorded on restock` — the resolution rows on the restock's
 //     Resolusi section: a refund's amount and account, a reshipping's parcel with its step and its units.
@@ -25,7 +26,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   - `resent goods arrive as new restock` — ⚠ CONFLICT with a-suppliers-reshipping-comes-in-as-a-custom-shipment (owner,
 //     2026-11-20, "B" against the recommendation of a new linked restock): the goods sent again arrive as an INBOUND
 //     CUSTOM SHIPMENT; the row comes from a 2026-11-16 discussion, not a decision. Its OWN test (selling:owner), its
-//     then looking for the new restock and marked test.fail with the conflict; every role's test proves what IS built
+//     then looking for the new restock and marked test.fail with the conflict; the owner's test proves what IS built
 //     as `regression: resent goods arrive as an inbound parcel` (the parcel exists, the resolution row links it, it is on
 //     the warehouse's Restok Masuk on its way — its Tiba / Terima are custom_shipments_*'s to drive).
 test.describe("resolve lost restock", () => {
@@ -33,11 +34,7 @@ test.describe("resolve lost restock", () => {
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const SERVICE = "inventory.v1.RestockRequestService";
-  const ROLES = [
-    { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
-  ] as const;
+  const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
   const COND_REFUND = "status: lost · money refunded · operational account";
   const COND_SPLIT = "status: lost · part refunded · rest resent · operational account";
   const CONFLICT =

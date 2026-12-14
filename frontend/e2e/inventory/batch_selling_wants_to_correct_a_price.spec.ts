@@ -5,9 +5,11 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { API_URL } from "../env";
 
 // selling owner/admin wants to correct a batch's price — the checks behind docs/acceptances/inventory/batch.md, section
-// *correct price*, when *correct batch price* (givens 13–16). One test per role a given names, each signed in as a
-// person of that role. The owning team reaches its batches on its product's page (/products/:id › Batch, a row's
-// *Correct Price*); the warehouse holding them reaches the batch's own page (/inventories/batches/:id).
+// *correct price*, when *correct batch price* (givens 13–16). Each given runs as ONE sample role (e2e-tests-one-role,
+// #445 realign — who may act is the Go acceptance tests' job): selling:owner for 13–15; for 16 selling:cs (the product
+// page) and warehouse:owner (the batch page), its two doors. The owning team reaches its batches on its product's page
+// (/products/:id › Batch, a row's *Correct Price*); the warehouse holding them reaches the batch's own page
+// (/inventories/batches/:id).
 // Rules: the-owning-team-revalues-with-a-reason, the-correct-price-prototype-is-accepted, a-corrected-price-is-above-zero
 // (docs/business/inventory/context_decision.md); batch.md §Change Price Flow (value change = delta × units left).
 //
@@ -26,19 +28,16 @@ import { API_URL } from "../env";
 //     permission_denied; then: cannot correct price — the price stays Rp 10.000
 //
 // The ground (root, once): a selling team S with an operational account, a shop and its return warehouse W; a person of
-// every selling and warehouse role; one restock of seven products × 7 at Rp 70.000 (Rp 10.000 each) accepted onto a
-// rack of W — one batch per (given, role), so no correction can be read as another's.
+// each sample role (and W's owner, who also reads 13's correction); one restock of four products × 7 at Rp 70.000
+// (Rp 10.000 each) accepted onto a rack of W — one batch per (given, role), so no correction can be read as another's.
 
 const PASSWORD = "e2e-batch-price-pass-1";
 const OWNERS = [
   { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-  { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
 ] as const;
 const REFUSED = [
   { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs", side: "selling" },
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "wown", side: "warehouse" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "wadm", side: "warehouse" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "wstf", side: "warehouse" },
 ] as const;
 
 // Each given's case text, verbatim from batch.md — the marking script finds the tests by it.
@@ -157,7 +156,7 @@ test.beforeAll(async ({ browser }) => {
   ground.seller = await team(`E2E Batch Harga Seller ${SUFFIX}`, `BPS${SUFFIX}`, "TEAM_TYPE_SELLING");
   ground.w = await team(`E2E Batch Harga Gudang ${SUFFIX}`, `BPW${SUFFIX}`, "TEAM_TYPE_WAREHOUSE");
 
-  // Every role's person: owner, admin and cs in S; owner, admin and staff in W.
+  // Each sample role's person: owner and cs in S; owner in W.
   for (const r of [...OWNERS, ...REFUSED]) {
     const teamId = r.role.startsWith("ROLE_WAREHOUSE") ? ground.w : ground.seller;
     await api(page, "user.v1.UserService/CreateUser", {
@@ -200,8 +199,8 @@ test.beforeAll(async ({ browser }) => {
   await api(page, "selling.v1.ShopService/ShopUserAdd", { teamId: ground.seller, shopId: shop, userId: ROOT_USER_ID });
   const rack = String((await api(page, "inventory.v1.RackService/RackCreate", { teamId: ground.w, code: `bpr-${SUFFIX}` })).rack.id);
 
-  // One product per (given, role): 13/14/15 × owner/admin, and 16 for the refused roles.
-  const slots = ["13own", "13adm", "14own", "14adm", "15own", "15adm", "16"];
+  // One product per (given, role): 13/14/15 × owner, and 16 for the refused roles.
+  const slots = ["13own", "14own", "15own", "16"];
   const products: Record<string, { id: string; code: string; name: string }> = {};
   for (const s of slots) {
     const name = `Barang Batch Harga ${s} ${SUFFIX}`;
@@ -243,12 +242,12 @@ test.beforeAll(async ({ browser }) => {
     ground.batch[s] = String(listed.ids[0]);
   }
 
-  // Given 15: each role's batch leaves whole — an order of all 7, walked to the courier by W.
+  // Given 15: the owner's batch leaves whole — an order of all 7, walked to the courier by W.
   const move = async (teamId: string, orderId: string, to: string) => {
     const res = await api(page, "selling.v1.OrderService/OrderStatusChange", { teamId, orderIds: [orderId], to: `ORDER_STATUS_${to}` });
     expect(res.results[0]?.moved, `${orderId} → ${to}: ${res.results[0]?.refusedReason}`).toBe(true);
   };
-  for (const s of ["15own", "15adm"]) {
+  for (const s of ["15own"]) {
     const p = products[s]!;
     const placed = await api(page, "selling.v1.OrderService/OrderCreate", {
       idempotencyKey: `e2e-batch-price-${s}-${SUFFIX}`,

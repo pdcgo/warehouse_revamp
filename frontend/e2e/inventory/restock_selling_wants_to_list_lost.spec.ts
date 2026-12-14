@@ -5,7 +5,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 
 // ── selling:all wants to follow up lost restocks — the checks behind docs/acceptances/inventory/restock.md ─────────────
 //
-// One test for the GIVEN — (status: lost) — run as EVERY selling role. The lost list IS the seller's restock list on its
+// One test for the GIVEN — (status: lost) — run as ONE sample role, selling:owner (decision e2e-tests-one-role, #445
+// realign: who may act is the Go acceptance tests' job). The lost list IS the seller's restock list on its
 // Lost tab (Hilang): every tab is the same list, only the `status` the RPC is sent differs (features/restock/statusTabs.ts),
 // and the tab is kept in the URL (`?status=lost`). WHEN: the role opens its restock list and picks the Lost tab.
 // THEN `restock listed in lost tab`: every restock of the team that is lost NOW is on it, each with its Lost badge, and
@@ -15,7 +16,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // (lost-is-set-only-before-the-box-arrives); a lost box that turns up after all is the SAME restock, signed for as
 // arrived (a-late-lost-box-is-signed-for-as-arrived) — so it has left the Lost tab, though it was lost once.
 //
-// The ground, shared by the three roles — they only READ it: one selling team and its warehouse; root raises seven
+// The ground — the role only READS it: one selling team and its warehouse; root raises seven
 // restocks of 10 pcs for the team and moves them through the API (each move has its own spec):
 //
 //   L   lost                         — the given
@@ -33,8 +34,6 @@ test.describe("selling:all wants to follow up lost restocks", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
   ] as const;
   const COND = "status: lost";
   const SERVICE = "inventory.v1.RestockRequestService";

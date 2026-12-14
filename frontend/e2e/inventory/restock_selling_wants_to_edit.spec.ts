@@ -9,7 +9,8 @@ import { pickTeam } from "../shared/pickers";
 
 // ── selling:all wants to edit a restock — the checks behind docs/acceptances/inventory/restock.md ───────────────────────
 //
-// One test per GIVEN — `selling:all wants to edit a restock` in each of its eleven cases — run as EVERY selling role,
+// One test per GIVEN — `selling:all wants to edit a restock` in each of its eleven cases — run as ONE sample role,
+// selling:owner (decision e2e-tests-one-role, #445 realign: who may act is the Go acceptance tests' job),
 // through the restock's own page and its Edit (Edit Lines once arrived). Each THEN is its own step, named exactly as its
 // row, and checked SOFTLY so one failing then does not hide the next. The warehouse's side is read as one warehouse role
 // (status-is-per-then). The restocks are the GIVEN, seeded through the API, each with its OWN paying account, so a balance
@@ -41,8 +42,6 @@ test.describe("selling:all wants to edit a restock", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
   ] as const;
 
   type Key = "on" | "ad" | "rm" | "su" | "wh" | "ac" | "tr" | "co" | "nt" | "aa" | "ap";

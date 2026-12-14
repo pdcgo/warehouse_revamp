@@ -8,7 +8,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 
 // ── warehouse:all wants to receive a restock — the checks behind docs/acceptances/inventory/restock.md ─────────────────
 //
-// Same shape as the create block: one test per GIVEN, run as EVERY warehouse role (team:all), marking the box arrived on
+// Same shape as the create block: one test per GIVEN, run as ONE sample warehouse role, warehouse:owner
+// (e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), marking the box arrived on
 // its own inbound list. The restock is the given's state — ongoing, or given up as lost by the seller
 // (a-late-lost-box-is-signed-for-as-arrived) — so it is seeded through the API; the mark is the WHEN, through the screen.
 // One test.step per then, named as its row says it.
@@ -21,18 +22,14 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // `COD recorded on restock` — the then's status in docs/acceptances/inventory/restock.md is still the owner's (🚧 when
 // this was written); the app keeps the charge since backlog #76 (the-courier-charge-is-noted-at-tiba-and-final-at-
 // terima, snapshot 30db0086), where its old `test.fail` check (warehouse:owner, field-agnostic) reported "expected to
-// fail, but passed". It now runs as EVERY warehouse role, in the COD case's own test, and reads the field that was
+// fail, but passed". It now runs as the sample warehouse role, in the COD case's own test, and reads the field that was
 // built: the restock's page, Kiriman's charge (`restock-detail-courier-charge`) and its note, said as NOTED — final at
 // Terima (`restock-detail-courier-charge-owed`).
 test.describe("warehouse:all wants to receive a restock", () => {
   test.describe.configure({ timeout: 90_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
-  const ROLES = [
-    { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-    { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-    { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
-  ] as const;
+  const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
   // The givens' cases: the status the restock is in when the box is marked arrived, and whether the courier asks for a
   // charge at the door. Each case runs the thens its rows list.
   const CASES = [

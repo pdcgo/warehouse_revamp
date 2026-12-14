@@ -5,8 +5,9 @@ import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, root, signInAs, today } from "../shared/metric_ground";
 
 // warehouse owner · admin wants to settle a count — the checks behind docs/acceptances/inventory/opname.md, section
-// *finalize*, givens 19–25, and section *found*, given 35 (when *finalize opname*). One test per role the givens name —
-// warehouse:owner, warehouse:admin — each signed in as a person of that role in a WAREHOUSE OF ITS OWN (one active count
+// *finalize*, givens 19–25, and section *found*, given 35 (when *finalize opname*). Each given runs as ONE sample role,
+// warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as
+// a person of that role in a WAREHOUSE OF ITS OWN (one active count
 // per warehouse, one-active-count-per-warehouse), where root planned a count of every rack and a COUNTER — a warehouse
 // staff of the same warehouse — did the given's counting through the API (the counting is givens 7–14's). The role then
 // settles it as a person does: the count's watch page → *Finalize* → the finalize page (what it will post) → *Finalize*
@@ -79,7 +80,6 @@ const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-final-1";
 const ROLES = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
 ] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];

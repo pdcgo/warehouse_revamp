@@ -5,9 +5,10 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { API_URL } from "../env";
 
 // warehouse:owner · warehouse:admin wants to set up the racks, and warehouse:staff may not — the checks behind
-// docs/acceptances/inventory/placement.md, section *racks*, when *create rack*: givens 1, 2 and 7. One test per role the
-// given names, each signed in as a person of that role, in a warehouse of its own (so "A-01-1" is free in each, run after
-// run, and no rack another test made can stand in for this one's).
+// docs/acceptances/inventory/placement.md, section *racks*, when *create rack*: givens 1, 2 and 7. Each given runs as ONE
+// sample role — warehouse:owner for the setter's givens (e2e-tests-one-role, #445 realign — who may act is the Go
+// acceptance tests' job), signed in as a person of that role, in a warehouse of its own (so "A-01-1" is free in each, run
+// after run, and no rack another test made can stand in for this one's).
 //
 //   1 (code "A-01-1" · no name) → create rack, through the list's own dialog (open-create-rack → rack-code → submit-rack)
 //      then: rack listed as "a-01-1" — the row is the code as SAVED, trimmed and lowercase
@@ -40,7 +41,7 @@ import { API_URL } from "../env";
 //            deleted). The rack itself is EMPTY, so nothing but the count stands in the way: the warehouse's count is
 //            plan `all`, which visits every rack (an-all-count-visits-every-rack); regression: the refusal names it.
 //
-// The ground (root, once): per role a warehouse and a person of that role in it; in the owner's and the admin's, rack
+// The ground (root, once): per role a warehouse and a person of that role in it; in the owner's, rack
 // A-02-1 (given 2's "already used"). Given 3 gets a second warehouse per setter (and a person of that role in it) holding
 // rack a-01-1 under an old name, so it never leans on given 1's rack having been made first. Givens 4 and 5 share a third
 // warehouse per setter (empty d-04-1; d-05-1 holding 5 units of a product of its own — a restock from the spec's selling
@@ -48,18 +49,14 @@ import { API_URL } from "../env";
 // the count locks nothing another given reads.
 
 const PASSWORD = "e2e-rack-setup-pass-1";
-const SETTERS = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-] as const;
+const SETTERS = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
 const STAFF = { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" } as const;
 const ALL = [...SETTERS, STAFF];
 // #195's staff person where racks stand — the owner's given-2 warehouse (A-02-1); STAFF's own warehouse has none.
 const STAFF_ROWS: Key = "stfr";
-// Given 3's people: the same two roles, each in a warehouse of its own (key "owne" / "adme").
+// Given 3's person: the same role, in a warehouse of its own (key "owne").
 const EDITORS = SETTERS.map((r) => ({ ...r, key: `${r.key}e` }));
-// Givens 4 and 5's people (one warehouse each, "ownd" / "admd"), and given 6's (a warehouse with a running count each,
-// "ownc" / "admc").
+// Givens 4 and 5's person (one warehouse, "ownd"), and given 6's (a warehouse with a running count, "ownc").
 const DELETERS = SETTERS.map((r) => ({ ...r, key: `${r.key}d` }));
 const COUNTED = SETTERS.map((r) => ({ ...r, key: `${r.key}c` }));
 type Key = string;

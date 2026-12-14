@@ -10,11 +10,11 @@ import { jakartaDayOfMs, pastHalfYear } from "../shared/table_date";
 // (`/inventories/products/:id`), tab **Stock History** — every movement of the product HERE, newest first: When · What ·
 // By · Batch · Place · Change · After (MovementTable, test ids `wp-history-table` / `wp-history-row-<id>`). Business:
 // docs/business/inventory/transaction.md. An acceptance has no test file of its own (docs/acceptances/guide.md): one
-// test.describe per given + when, its case VERBATIM in parentheses, per role a test — warehouse:all = owner, admin,
-// staff — and one test.step("then: …") per then, its text verbatim (acceptance_mark.py matches the literal words). A
-// step that is no then is named `regression: …`.
+// test.describe per given + when, its case VERBATIM in parentheses, run as ONE sample role — warehouse:owner
+// (e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job) — and one test.step("then: …") per
+// then, its text verbatim (acceptance_mark.py matches the literal words). A step that is no then is named `regression: …`.
 //
-// Every then is checked in each role's own test of its given, read on the screen and on the server's StockHistory
+// Every then is checked in the owner's test of its given, read on the screen and on the server's StockHistory
 // answer under that role's token. Backlog #142 / #143 built the four that were ❌ / 🚧 (the Batch column; the cancel,
 // broken, found and price-corrected kinds), so no check is a test.fail any more:
 //
@@ -80,6 +80,9 @@ const ROLES = [
   { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
 ] as const;
 type Key = (typeof ROLES)[number]["key"];
+// The role the tests read as. The admin and the staff stay in ROLES as BYSTANDERS: the seed has them move, sample,
+// adjust and report found, and the thens name them as who did it.
+const READERS = ROLES.filter((x) => x.key === "own");
 
 const WHEN = "open stock history";
 const PURPOSE = "warehouse:all wants to know what happened to a product's stock";
@@ -599,7 +602,7 @@ function matchG1(rows: Movement[]) {
 }
 
 test.describe(`${PURPOSE} (${G1.case})`, () => {
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN} (${G1.case})`, async ({ page }) => {
       await openStockHistory(page, r, 1);
       const rows = await history(await login(username(r.key), PASSWORD), ground.products[1]!.id);
@@ -708,7 +711,7 @@ test.describe(`regression: ${WHEN} — a row's batch when the warehouse holds se
 // ── 2 · an order's take, then the order cancelled ───────────────────────────────────────────────────────────────
 
 test.describe(`${PURPOSE} (${G2.case})`, () => {
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN} (${G2.case})`, async ({ page }) => {
       await openStockHistory(page, r, 2);
       const rows = await history(await login(username(r.key), PASSWORD), ground.products[2]!.id);
@@ -750,7 +753,7 @@ test.describe(`${PURPOSE} (${G3.case})`, () => {
   // Newest first: the found +1 (rack D 10), the damaged −1 (rack D 9), the restock +10.
   const rowOf = (rows: Movement[], delta: string) => rows.find((m) => m.delta === delta && m.kind !== "MOVEMENT_KIND_RECEIVE");
 
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN} (${G3.case})`, async ({ page }) => {
       await openStockHistory(page, r, 3);
       const rows = await history(await login(username(r.key), PASSWORD), ground.products[3]!.id);
@@ -805,7 +808,7 @@ const G4_KINDS = [
 ] as const;
 
 test.describe(`${PURPOSE} (${G4.case})`, () => {
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN} (${G4.case})`, async ({ page }) => {
       await openStockHistory(page, r, 4);
       const rows = await history(await login(username(r.key), PASSWORD), ground.products[4]!.id);
@@ -911,7 +914,7 @@ test.describe(`${PURPOSE} (${G5.case})`, () => {
   // role's test (e2e_report/tester/20261128-065603-acceptance-filter-stock-history.md has the old finding). The owner-only
   // regression that picked the batch by its option VALUE is folded in: the value, the server's narrowed answer under the
   // role's token, and "All batches" bringing every row back.
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN5} (${G5.case})`, async ({ page }) => {
       const g = await openG5(page, r);
       // What the screen calls batch #12, read off its own receive row.
@@ -1030,7 +1033,7 @@ async function phRow(page: Page, m: Movement, w: { rack: string; delta: string; 
 }
 
 test.describe(`${PURPOSE} (${G6.case})`, () => {
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN6} (${G6.case})`, async ({ page }) => {
       const m = await openG6(page, r);
 
@@ -1118,7 +1121,7 @@ async function openG7(page: Page, r: (typeof ROLES)[number]) {
 }
 
 test.describe(`${PURPOSE} (${G7.case})`, () => {
-  for (const r of ROLES) {
+  for (const r of READERS) {
     test(`${r.given} ${WHEN7} (${G7.case})`, async ({ page }) => {
       const g = await openG7(page, r);
       const b = ground.racks.b!;

@@ -5,8 +5,9 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { API_URL } from "../env";
 
 // warehouse:all wants to see the racks, and selling:all may not — the checks behind docs/acceptances/inventory/placement.md,
-// section *racks*, when *open racks* (givens 8 and 10) and *filter racks* (given 9). One test per role the given names,
-// each signed in as a person of that role.
+// section *racks*, when *open racks* (givens 8 and 10) and *filter racks* (given 9). Each given runs as ONE sample role —
+// warehouse:owner, selling:owner (e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed
+// in as a person of that role.
 //
 //   8 (warehouse:owner · admin · staff — 3 racks · 1 empty · 12 units on 2) → open racks, from the menu (Inventories › Racks)
 //      then: racks 3 · holding stock 2 · empty 1 · 12 pcs — the four cards over the list (the-rack-list-leads-with-its-
@@ -31,19 +32,11 @@ import { API_URL } from "../env";
 // B-08-3, and 12 units of the seller's product accepted onto the first two (7 + 5) — so no other test's rack can stand in
 // for these figures. Given 9: per warehouse role another warehouse of its own and a person of that role, racks A-01-1,
 // A-01-2, A-02-1 and B-01-1 (two match "a-01", two do not). Given 10: one warehouse holding 4 units of the seller's
-// goods on B-10-1, and the seller's owner, admin and cs.
+// goods on B-10-1, and the seller's owner.
 
 const PASSWORD = "e2e-rack-see-pass-1";
-const WAREHOUSE = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
-] as const;
-const SELLING = [
-  { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" },
-  { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "sadm" },
-  { given: "selling:cs", role: "ROLE_SELLING_CS", key: "scs" },
-] as const;
+const WAREHOUSE = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
+const SELLING = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" }] as const;
 type Key = string;
 
 // Each given's case text, verbatim from placement.md — the marking script finds the tests by it.

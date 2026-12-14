@@ -5,8 +5,8 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 
 // warehouse:all wants to see what is on a rack, and to give a sample — the checks behind
 // docs/acceptances/inventory/placement.md, section *rack*: givens 11 and 12 (when *open rack*) and 17 (when *record
-// sample*). One test per role of each given — warehouse:owner, warehouse:admin, warehouse:staff — each signed in as a
-// person of that role in the warehouse, on a rack and products of its own, so no figure is moved by another test.
+// sample*). Each given runs as ONE sample role, warehouse:owner (e2e-tests-one-role, #445 realign — who may act is the
+// Go acceptance tests' job), signed in as a person of that role in the warehouse, on a rack and products of its own.
 //
 //   11 (2 products · 5 and 3 units) → open rack
 //      then: each product with its units and value — the rack page's shelf: Kaos 5 × Rp 10.000 = Rp 50.000, Topi
@@ -31,11 +31,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // a sample of 1 to Bu Rina, both by root. The goods' prices are the restock's: what a unit cost this warehouse.
 
 const PASSWORD = "e2e-rack-acc-pass-1";
-const ROLES = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
-] as const;
+const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
 type Key = (typeof ROLES)[number]["key"];
 
 // Each given's case text, verbatim from placement.md — the marking script finds the tests by it. Given 22 (C17) is in
@@ -396,17 +392,15 @@ test.describe(`warehouse:all wants to give a sample (${C17})`, () => {
         await expect.soft(cellsOf(page, String(m?.id)).nth(3)).toContainText(displayName(r.given));
       });
 
-      if (r.key === "stf") {
-        await test.step("regression: on a phone the sample's block says given to Pak Budi on its own line (#108)", async () => {
-          const m = (await rackHistory(page, g().racks.rA)).find((x) => x.kind === "MOVEMENT_KIND_SAMPLE");
-          await page.setViewportSize({ width: 390, height: 844 });
-          const block = page.getByTestId(`rack-history-row-${m?.id}`);
-          await expect.soft(block).toContainText("Sample");
-          await expect.soft(block.getByTestId(`rack-history-row-${m?.id}-recipient`)).toHaveText(`given to ${RECIPIENT}`);
-          await expect.soft(block).toContainText("On shelf after 4");
-          await page.setViewportSize({ width: 1280, height: 720 });
-        });
-      }
+      await test.step("regression: on a phone the sample's block says given to Pak Budi on its own line (#108)", async () => {
+        const m = (await rackHistory(page, g().racks.rA)).find((x) => x.kind === "MOVEMENT_KIND_SAMPLE");
+        await page.setViewportSize({ width: 390, height: 844 });
+        const block = page.getByTestId(`rack-history-row-${m?.id}`);
+        await expect.soft(block).toContainText("Sample");
+        await expect.soft(block.getByTestId(`rack-history-row-${m?.id}-recipient`)).toHaveText(`given to ${RECIPIENT}`);
+        await expect.soft(block).toContainText("On shelf after 4");
+        await page.setViewportSize({ width: 1280, height: 720 });
+      });
 
       await test.step("then: ready stock down by 1", async () => {
         await expect.poll(() => readyOf(page, S().id)).toBe(4);

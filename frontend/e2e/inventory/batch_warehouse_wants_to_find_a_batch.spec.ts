@@ -7,8 +7,9 @@ import { pastHalfYear } from "../shared/table_date";
 import { API_URL } from "../env";
 
 // warehouse:all wants to find a batch — the checks behind docs/acceptances/inventory/batch.md, section *batches*, when
-// *open batches* (givens 1–4). One test per role the given names (warehouse owner · admin · staff), each signed in as a
-// person of that role, opening Inventories › Batches from the menu.
+// *open batches* (givens 1–4). The given (warehouse:all) runs as ONE sample role, warehouse:owner (e2e-tests-one-role,
+// #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role, opening
+// Inventories › Batches from the menu.
 //
 //   1 (restock accepted today: 10 units at Rp 10.000 · expires 27 Nov)
 //      then: batch listed with the restock it came from — the batch's row, and under its number *Restock #<id>*, a way to
@@ -45,14 +46,12 @@ import { API_URL } from "../env";
 //      then: only batches arrived that week.
 //
 // The ground (root, once): a selling team with an operational account; warehouse W (givens 1, 2, 4), warehouse X
-// (givens 3, 6) and warehouse M (givens 5, 7, with selling teams Melati and Kenanga), each with a person of every
-// warehouse role — so no other test's batch can stand in for these figures.
+// (givens 3, 6) and warehouse M (givens 5, 7, with selling teams Melati and Kenanga), each with a person of the sample
+// role — so no other test's batch can stand in for these figures.
 
 const PASSWORD = "e2e-batch-find-pass-1";
 const WAREHOUSE = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
 ] as const;
 
 // Each given's case text, verbatim from batch.md — the marking script finds the tests by it.

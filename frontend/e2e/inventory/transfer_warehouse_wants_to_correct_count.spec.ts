@@ -6,8 +6,9 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse:owner · warehouse:admin wants to correct a received count — the checks behind
 // docs/acceptances/inventory/warehouse_transfer.md, section *receive*, given 22 (when *correct received count
-// transfer*). One test per role the given names — warehouse:owner, warehouse:admin (the receiving warehouse's Owner or
-// Admin corrects, the-warehouse-corrects-a-wrong-stock-in-alone; staff is refused, so it has no row) — each signed in
+// transfer*). The given names warehouse:owner and warehouse:admin (the receiving warehouse's Owner or Admin corrects,
+// the-warehouse-corrects-a-wrong-stock-in-alone; staff is refused, so it has no row); it runs as ONE sample role,
+// warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in
 // as a person of that role in warehouse B, correcting as a person does: the transfer's page › Correct Received Count →
 // the form (the real count; units out come off the rack holding them, which the form picks) → a reason → Save
 // Correction → the confirm (the-received-count-prototype-is-accepted).
@@ -47,10 +48,8 @@ const GIVEN = "warehouse owner · admin wants to correct a received count";
 const WHEN = "correct received count transfer";
 const C22 = "warehouse B · status: accepted · counted 5 · really 4 · reason";
 
-const WAREHOUSE = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
-] as const;
+// ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
+const WAREHOUSE = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Role = (typeof WAREHOUSE)[number];
 
 const PRICE = 10_000;

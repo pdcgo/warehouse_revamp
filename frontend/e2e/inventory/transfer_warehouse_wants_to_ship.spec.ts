@@ -5,8 +5,9 @@ import { API_URL } from "../env";
 import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse:all wants to send a transfer — the checks behind docs/acceptances/inventory/warehouse_transfer.md, section
-// *send*, givens 13–14 (when *ship transfer*). One test per role the given names — warehouse:owner, warehouse:admin,
-// warehouse:staff — each signed in as a person of that role in warehouse A, shipping as a person does: the transfer's
+// *send*, givens 13–14 (when *ship transfer*). The givens name warehouse:all; each runs as ONE sample role,
+// warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in
+// as a person of that role in warehouse A, shipping as a person does: the transfer's
 // page › Ship › the dialog's fields › Ship. The thens the OTHER sides see are read by one role there: the selling team's
 // owner, and warehouse B's floor staff (who matches the parcel at its door), each on a page of its own.
 // transfer_warehouse_wants_to_process.spec.ts is the step before; transfer_wants_to_move_stock.spec.ts the transfer's end-to-end regression.
@@ -43,11 +44,8 @@ const WHEN = "ship transfer";
 const C13 = "Warehouse 1 · status: process · courier · tracking number · label photo";
 const C14 = "warehouse A · status: process · own vehicle · no courier, tracking number or label photo";
 
-const WAREHOUSE = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s" },
-] as const;
+// ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
+const WAREHOUSE = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Role = (typeof WAREHOUSE)[number];
 
 const STOCK = 4;

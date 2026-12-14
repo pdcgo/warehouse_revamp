@@ -11,7 +11,8 @@ import { send } from "../shared/warehouse_hours_helpers";
 
 // ── warehouse:all wants to accept a restock — the checks behind docs/acceptances/inventory/restock.md ─────────────────
 //
-// One test per GIVEN, run as EVERY warehouse role. The accept itself goes through the API, with that role's own token:
+// One test per GIVEN, run as ONE sample warehouse role, warehouse:owner (e2e-tests-one-role, #445 realign — who may act
+// is the Go acceptance tests' job). The accept itself goes through the API, with that role's own token:
 // the accept FORM has its own coverage in its stories, and what these givens check is where the figures land, which
 // the form does not change. Every then is read on a screen — the warehouse's inbound list, rack, and batch, and the
 // selling team's product picker for its Ready and Ongoing.
@@ -31,7 +32,7 @@ import { send } from "../shared/warehouse_hours_helpers";
 // removed the accept page's rack choice for broken units (a-broken-product-may-go-on-a-rack is withdrawn), and the
 // acceptance row now contradicts it (the owner's to change; reported, not edited). So that given is counted in through
 // the ACCEPT PAGE the only way it has: 2 broken, no rack offered for them, the 8 good on the shelf — its count in the
-// metric checked as every role — and `brokens on rack` keeps its 🚧 `test.fail` as warehouse:owner's own test: the page
+// metric checked as the sample role — and `brokens on rack` keeps its 🚧 `test.fail` as warehouse:owner's own test: the page
 // offering a rack for the broken units. (missing items) counts 7 in of 10, and the 3 are a missing row, read the same way.
 // `recorded in product history` is read on the selling team's own product page, Stock history: one Restock row, +10.
 // `<what> recorded in analytic metric` is read as the role that counted it in, on Analytic → Restock by product, filtered
@@ -42,7 +43,7 @@ import { send } from "../shared/warehouse_hours_helpers";
 // (COD) — the courier's charge typed at the accept: the restock's page says it, and the SELLING team's liability ledger
 // with the warehouse holds it (read as selling:owner — liability is not a staff read). `COD recorded in analytic metric`
 // — built by #85 (the-restock-before-the-accept-prototype-is-accepted: Courier COD on the accept day, Terima's final
-// figure) — is read in every role's (COD) test, as that role: Restock by product, filtered to the product, its
+// figure) — is read in the (COD) test, as the role that counted it in: Restock by product, filtered to the product, its
 // `cod_amount` reads the charge typed at Terima (the restock's one line takes it whole — the COD is spread over the units
 // ordered). The warehouse reads it because it paid it (the-warehouse-sees-the-cod-it-paid), though it reads no value.
 // (multi suppliers) is ✅ ok since 2026-11-14 (the owner's word, after supplier_service
@@ -53,11 +54,7 @@ test.describe("warehouse:all wants to accept a restock", () => {
   test.describe.configure({ timeout: 180_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
-  const ROLES = [
-    { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-    { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-    { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
-  ] as const;
+  const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
   // The givens whose restock is counted whole onto the shelf, by the status it is in when it is counted.
   const CASES = [
     { cond: "status: arrived · all received · new product · no COD · 1 supplier", key: "ar", from: "arrived", status: 4 },
@@ -70,8 +67,8 @@ test.describe("warehouse:all wants to accept a restock", () => {
   // Of a (has brokens, thrown away) restock's 10, how many are broken; of a (has missing items) one's, how many never came.
   const BROKEN = 2;
   const MISSING = 3;
-  // (COD): the courier's charge per role — amounts no other figure of these pages reads.
-  const COD = { own: 6_150, adm: 6_250, stf: 6_350 } as Record<string, number>;
+  // (COD): the courier's charge — an amount no other figure of these pages reads.
+  const COD = { own: 6_150 } as Record<string, number>;
   const COD_NOTE = `courier asked at the door ${SUFFIX}`;
   const rp = (n: number) => n.toLocaleString("id-ID");
   const RESTOCK_METRIC = "metrics/inventory/restock";
@@ -799,7 +796,9 @@ test.describe("warehouse:all wants to accept a restock", () => {
 // again (only while it has none: api/rereadOnReturn.ts, TanStack's `visibilitychange`), so the rack made there can be
 // picked, and every count typed before the trip is still in its box.
 //
-// One warehouse per role, made here with no rack, and one arrived restock in each. Root raises it and Sets it Arrived
+// One warehouse per role, made here with no rack, and one arrived restock in each. It runs as warehouse:owner (the one
+// sample role, e2e-tests-one-role, #445 realign) and warehouse:staff, kept for its own refusal regression below.
+// Root raises it and Sets it Arrived
 // through RestockRequestArrive, the same seeding as the (status: arrived …) given above. It has two lines, so EVERY picker
 // is read. The counts are typed on the page before the trip: line X 10 in, 2 of them broken (with a note); line Y 4 in.
 // The rack is made through the Racks page's own form (open-create-rack → rack-code → submit-rack). The role makes it
@@ -817,7 +816,6 @@ test.describe("warehouse:all wants to accept a restock in a warehouse with no ra
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own", code: "O" },
-    { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm", code: "A" },
     { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf", code: "T" },
   ] as const;
   const username = (key: string) => `e2eacpnr${key}${SUFFIX}`;

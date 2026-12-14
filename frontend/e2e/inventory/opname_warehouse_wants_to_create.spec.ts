@@ -6,8 +6,9 @@ import { pickTeam } from "../shared/pickers";
 import { signIn } from "../session";
 
 // warehouse owner · admin wants to check the shelves against the system — the checks behind
-// docs/acceptances/inventory/opname.md, section *create*, givens 1–6 (when *create opname*). One test per role of each
-// given — warehouse:owner, warehouse:admin — each signed in as a person of that role in a WAREHOUSE OF ITS OWN: one count
+// docs/acceptances/inventory/opname.md, section *create*, givens 1–6 (when *create opname*). Each given runs as ONE
+// sample role, warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job),
+// signed in as a person of that role in a WAREHOUSE OF ITS OWN: one count
 // runs per warehouse (one-active-count-per-warehouse), so no test's count can meet another's. Every count is planned
 // through the Stock Opname page's own New Count dialog (opname-new-session → opname-new-session-dialog), as the person
 // does; the plan's target is only a filter on the shelf book (the-plan-target-is-only-a-filter).
@@ -53,7 +54,6 @@ const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-create-1";
 const ROLES = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
 ] as const;
 type Key = (typeof ROLES)[number]["key"];
 

@@ -5,7 +5,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 
 // ── selling:all wants to follow up restock problems — the checks behind docs/acceptances/inventory/restock.md ────────
 //
-// One test for the GIVEN — (status: accepted · missing items · broken items) — run as EVERY selling role. The problem
+// One test for the GIVEN — (status: accepted · missing items · broken items) — run as ONE sample role, selling:owner
+// (decision e2e-tests-one-role, #445 realign: who may act is the Go acceptance tests' job). The problem
 // list IS the seller's restock list filtered by the app's two problem tags (a-restock-problem-is-a-system-tag and its
 // 🔄 "A": Terima puts *Barang kurang* on when it records missing units and *Barang rusak* when it records broken ones;
 // the-restock-tags-prototype-is-accepted: the Tag filter takes several tags, a restock shown when it carries ANY —
@@ -14,7 +15,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // and broken counts beside the status (*kurang N · rusak N*; *N missing · N broken* in the suite's English) and carries
 // both problem chips; a restock with no problem is not on it.
 //
-// The ground, shared by the three roles — they only READ it, so every count stays exact: one selling team and its
+// The ground — the role only READS it, so every count stays exact: one selling team and its
 // warehouse; root raises four restocks of 10 pcs and its warehouse counts them in through the API (the accept page has
 // its own coverage):
 //
@@ -36,8 +37,6 @@ test.describe("selling:all wants to follow up restock problems", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
   ] as const;
   const COND = "status: accepted · missing items · broken items";
   const SERVICE = "inventory.v1.RestockRequestService";

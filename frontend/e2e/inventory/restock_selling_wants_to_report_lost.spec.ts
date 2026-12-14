@@ -5,7 +5,8 @@ import { SUFFIX, login, api, ongoingOf, inboundRow } from "../shared/restock_hel
 
 // ── selling:all wants to report a lost restock — the checks behind docs/acceptances/inventory/restock.md ──────────────
 //
-// One test for the GIVEN — ongoing, a reason given — run as EVERY selling role, through the restock's own page and its
+// One test for the GIVEN — ongoing, a reason given — run as ONE sample role, selling:owner (decision e2e-tests-one-role,
+// #445 realign: who may act is the Go acceptance tests' job), through the restock's own page and its
 // Mark Lost (Tandai Hilang), whose dialog takes an optional reason. Each THEN is its own step, named exactly as its row,
 // and checked SOFTLY so one failing then does not hide the next. The warehouse's side is read as one warehouse role
 // (status-is-per-then). The restocks are the GIVEN, seeded through the API: each is 10 × one product for Rp 100.000, sent
@@ -42,8 +43,6 @@ test.describe("selling:all wants to report a lost restock", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
   ] as const;
   // The regression test's own restock — raised for, and marked lost by, selling:owner.
   const METRIC = "met";

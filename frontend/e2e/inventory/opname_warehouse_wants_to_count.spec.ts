@@ -5,8 +5,9 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 
 // warehouse:all wants to count a rack — the checks behind docs/acceptances/inventory/opname.md, section *count*, givens
-// 7–9 (when *count row*). One test per role of each given — warehouse:owner, warehouse:admin, warehouse:staff — each
-// signed in as a person of that role in a WAREHOUSE OF ITS OWN (one active count per warehouse,
+// 7–9 (when *count row*). Each given runs as ONE sample role, warehouse:owner (decision e2e-tests-one-role, #445
+// realign — who may act is the Go acceptance tests' job), signed in as a person of that role in a WAREHOUSE OF ITS OWN
+// (one active count per warehouse,
 // one-active-count-per-warehouse): rack A holding product X, 5 in the system, and a count of every rack that root
 // started, still active. The role counts as a person does — Stock Opname → the active count's *Count* → rack A's tile →
 // the product's card: the quantity box, *Submit Count* (opname-count-input / -submit).
@@ -31,7 +32,7 @@ import { signIn } from "../session";
 //           broken box (nothing is short), Mark Counted disabled; the answer's one draft is SURPLUS 2 with no note
 //           (a-surplus-draft-is-counted-by-the-system).
 //
-// The same card's second when, *recount row* — given 10 (section *count* too), one test per role likewise:
+// The same card's second when, *recount row* — given 10 (section *count* too), the one sample role likewise:
 //
 //   10 (rack A · product X 5 in system · counted 3 · recounted 4)
 //     then: the recount replaces the count, difference −1 — after *Recount Once* → 4, Counted 4, Expected 5,
@@ -41,7 +42,7 @@ import { signIn } from "../session";
 //           rack is opened again; a third OpnameRowCount under the role's own token is refused (failed_precondition,
 //           *the one recount is used*) and the row still reads 4.
 //
-// And the card's last step, *mark row counted* — givens 11–14 (section *count*), one test per role likewise
+// And the card's last step, *mark row counted* — givens 11–14 (section *count*), the one sample role likewise
 // (a-row-is-marked-counted-after-its-drafts, a-counted-row-is-read-only-until-sent-back):
 //
 //   11 (rack A · product X 5 in system · counted 3 · 1 broken · reasons for broken and lost)
@@ -69,7 +70,7 @@ import { signIn } from "../session";
 //     then: row counted, no drafts — Mark Counted straight away: the answer holds the row COUNTED with no draft, and the
 //           card says it matches, with no draft list, under the lock line.
 //
-// And the rack's *Add a Product Found Here*, when *add found product* — givens 15–16 (section *count*), one test per
+// And the rack's *Add a Product Found Here*, when *add found product* — givens 15–16 (section *count*), the one sample
 // role likewise (a-counter-may-add-a-product-found-here, a-rack-plan-counts-its-products-everywhere,
 // a-unit-never-stocked-here-comes-in-by-restock, a-warehouse-picks-only-what-it-has-held):
 //
@@ -94,11 +95,7 @@ import { signIn } from "../session";
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-count-1";
-const ROLES = [
-  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s" },
-] as const;
+const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
 type Key = (typeof ROLES)[number]["key"];
 
 // Each given's case text, verbatim from opname.md — the marking script finds the tests by it.
@@ -1156,7 +1153,8 @@ test.describe(`${GIVEN} (${C16})`, () => {
 // send back row — the admin's "recount Rak A" on the count's watch page (/inventories/opname/sessions/<id>): a counted
 // row goes back to not counted, its count, its counter and its drafts cleared, and it is counted again blind, with its
 // one recount (a-counted-row-is-read-only-until-sent-back, a-row-keeps-only-its-latest-count) — givens 17–18 (section
-// *count*). They name warehouse:owner and warehouse:admin, the roles OpnameRowSendBack serves: one test per role, each in
+// *count*). They name warehouse:owner and warehouse:admin, the roles OpnameRowSendBack serves, and run as ONE sample role,
+// warehouse:owner (e2e-tests-one-role, #445 realign), in
 // a warehouse of its own — rack A holding product X (5), root's count of every rack, and a COUNTER, a warehouse staff of
 // that warehouse, who counts the row (through the API, under the counter's own token — the counting itself is givens
 // 7–14's) and, once it is sent back, counts it again on the count page.
@@ -1186,8 +1184,9 @@ const SB_GIVEN = "warehouse owner · admin wants a row counted again";
 // opname.md given 23 in the split's seed names (Rack 1 = rack A, Product 1 = product X).
 const C17 = "Rack 1 · Product 1 counted · drafts written";
 const C18 = "rack A · product X counted 3 · recounted 4 · no third count left · marked counted";
-const SB_ROLES = ROLES.filter((r) => r.key !== "s");
-type SbKey = "o" | "a";
+// The send-back givens run as the same one sample role as ROLES (warehouse:owner).
+const SB_ROLES = ROLES;
+type SbKey = Key;
 
 interface SendBackGround extends Ground {
   counter: string;

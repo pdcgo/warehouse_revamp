@@ -4,7 +4,8 @@ import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse owner · admin wants to correct the stock on a rack — the checks behind docs/acceptances/inventory/adjustment.md,
-// givens 1–3 (when *adjust recount*). One test per role the givens name — warehouse:owner, warehouse:admin — each signed
+// givens 1–3 (when *adjust recount*). The givens (warehouse:owner, warehouse:admin) run as ONE sample role, warehouse:owner
+// (e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed
 // in as a person of that role in a WAREHOUSE OF ITS OWN (a pair, a daily statement and a product per test), where the
 // selling team's product X sits on rack A: 5 units from two restocks, the OLDER batch 1 at Rp 10.000, the NEWER batch 4
 // at Rp 12.000. The role recounts rack A as a person does: product X's page → Adjust → rack A, Recount, the counted
@@ -46,7 +47,6 @@ const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-adjust-recount-1";
 const ROLES = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
 ] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];

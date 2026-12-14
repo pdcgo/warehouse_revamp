@@ -4,8 +4,9 @@ import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, root, signInAs, today } from "../shared/metric_ground";
 
 // warehouse owner · admin wants to call a count off — the checks behind docs/acceptances/inventory/opname.md, section
-// *cancel*, given 26 (when *cancel opname*). One test per role the given names — warehouse:owner, warehouse:admin — each
-// signed in as a person of that role in a WAREHOUSE OF ITS OWN (one active count per warehouse,
+// *cancel*, given 26 (when *cancel opname*). The given runs as ONE sample role, warehouse:owner (decision
+// e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in a
+// WAREHOUSE OF ITS OWN (one active count per warehouse,
 // one-active-count-per-warehouse), where root planned a count of every rack and a COUNTER — a warehouse staff of the same
 // warehouse — counted ONE of its two rows through the API, short and with a broken unit (the counting is givens 7–14's).
 // The role then calls it off as a person does: the count's watch page → *Cancel Count* → the confirm *Cancel Count #N?*
@@ -35,7 +36,6 @@ const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-opname-cancel-1";
 const ROLES = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
 ] as const;
 type Role = (typeof ROLES)[number];
 type Key = Role["key"];

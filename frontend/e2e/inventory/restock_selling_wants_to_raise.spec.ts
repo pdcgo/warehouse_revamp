@@ -13,7 +13,8 @@ import { pickTeam } from "../shared/pickers";
 // in the regression spec of the feature its WHEN belongs to. The rows' statuses are the owner's, set by hand on the
 // owner's instruction — never by this block.
 //
-// One test per GIVEN — `selling:all wants to restock` in each of its cases — run as EVERY selling role, through the
+// One test per GIVEN — `selling:all wants to restock` in each of its cases — run as ONE sample role, selling:owner
+// (decision e2e-tests-one-role, #445 realign: who may act is the Go acceptance tests' job), through the
 // seller's own list and form. Each THEN is its own step, named exactly as its row, and checked SOFTLY so one failing then
 // does not hide the next. The warehouse's side is read as one warehouse role (status-is-per-then). Every role and case
 // pays from its OWN account, so a balance read in one test is never moved by another test's event. The ground is seeded
@@ -33,8 +34,6 @@ test.describe("selling:all wants to restock", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
     { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" },
-    { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm" },
-    { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs" },
   ] as const;
   // The givens' cases, each with its thens as its rows say them — a then names the given's fact it checks
   // (given-is-who-wants-what-in-which-case).

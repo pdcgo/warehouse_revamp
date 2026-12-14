@@ -5,8 +5,9 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { API_URL } from "../env";
 
 // warehouse:all wants to see a batch — the checks behind docs/acceptances/inventory/batch.md, section *batch*, when
-// *open batch* (givens 8–12). One test per role the given names (warehouse owner · admin · staff), each signed in as a
-// person of that role, opening Inventories › Batches from the menu and clicking the batch's row — the batch's page
+// *open batch* (givens 8–12). The given (warehouse:all) runs as ONE sample role, warehouse:owner (e2e-tests-one-role,
+// #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role, opening
+// Inventories › Batches from the menu and clicking the batch's row — the batch's page
 // (/inventories/batches/:id).
 //
 //   8 (arrived 10 · 2 broken · 1 lost · 7 ready) — a restock line of 10: 9 in the box, 2 of them broken, so 1 missing
@@ -34,14 +35,12 @@ import { API_URL } from "../env";
 //           origin RETURN and the order. A regression step reads the same product's restock batch as *Restock*.
 //
 // The ground (root, once): a selling team with an operational account, a shop and its return warehouse W; W with a
-// person of every warehouse role, Rudi (admin) and a counter (staff); five products, one per given, so no batch can
+// person of the sample role, Rudi (admin) and a counter (staff); five products, one per given, so no batch can
 // stand in for another.
 
 const PASSWORD = "e2e-batch-see-pass-1";
 const WAREHOUSE = [
   { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" },
-  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "adm" },
-  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "stf" },
 ] as const;
 
 // Each given's case text, verbatim from batch.md — the marking script finds the tests by it.
@@ -227,7 +226,7 @@ test.beforeAll(async ({ browser }) => {
   );
   await api(page, "selling.v1.ShopService/ShopUserAdd", { teamId: ground.seller, shopId: shop, userId: ROOT_USER_ID });
 
-  // W's people: one of every warehouse role, Rudi (admin, given 10's accepter) and a counter (staff, given 11's count).
+  // W's people: the sample role's person, Rudi (admin, given 10's accepter) and a counter (staff, given 11's count).
   const user = async (key: string, name: string, role: string) =>
     String(
       (await api(page, "user.v1.UserService/CreateUser", { teamId: ground.w, username: username(key), password: PASSWORD, name, role }))
