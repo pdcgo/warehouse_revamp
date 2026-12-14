@@ -3242,7 +3242,7 @@ the rpc is gone, its request and response are empty tombstones in `inventory.pro
 | term | `filter.q` ≤ 100 — EMPTY lists everything held; otherwise at least 2 characters after trimming (else InvalidArgument), anywhere in the name or the product code, case-insensitive |
 | set | `WarehouseProductSearch`'s: products with a row in `batches` for this warehouse, any `stock_count` |
 | order | by name, then product code, then id — paged (`CommonPagination`, limit ≤ 200; the screen asks 10/20/50) |
-| slices | `PRODUCT` (`WarehouseProductSearchItem`: id, owner `team_id`, `product_code`, `name`, `archived`) and `STOCK` (`StockLevel`: `on_hand`) by default; `GENERAL` on request |
+| slices | `PRODUCT` (`WarehouseProductSearchItem`: id, owner `team_id`, `product_code`, `name`, `archived`, tags, picture) and `STOCK` (`StockLevel`: `on_hand`) by default; `GENERAL`, `FIGURES`, `TOTALS`, `REPRINT_WAITING` on request (below) |
 | on hand | `StockList`'s formula, one helper (`warehouseOnHand`): `SUM(product_placements.stock_count)` over the warehouse's racks, for the page's products only; a held product with no rack row reads 0 |
 
 **Three steps, each over its own rows** (HARD RULE 3) — the picker's two, then the shelves. product_service's
@@ -3285,6 +3285,57 @@ reads one product's tags through product_service's `ProductTagsByIds`, whose hel
 (`StockNarrower.HeldAmong` → `inventory_v1.HeldAmong`, one read of `batches`). Measured through the real wiring
 (`cmd/app_development/product_tags_seam_perf_test.go`): at 10 000 held the search executes in 8.4 ms with no tag,
 2.8 ms rare, 5.1 ms common; the wall is this host's loopback carrying the held ids, as before.
+
+**The selling shape — picture, owner filter, figures, totals (built 2026-12-14, backlog #446 phase B).** The warehouse's
+product list takes the selling side's shape
+([the-warehouse-product-pages-take-the-selling-shape](../../technical/frontend/products_decision.md#the-warehouse-product-pages-take-the-selling-shape)):
+summary cards over the whole narrowed list, an owner-team filter, a *Stock value* and a *Last counted* column, the
+product's picture in its cell. All of it rides this one read — no new RPC.
+
+| | |
+| --- | --- |
+| the picture | `WarehouseProductSearchItem.default_image_url` / `default_image_thumbnail_url` — the product's cover, copied by the composition root's reader from the row `SearchAmong` already reads (`products.*`): no extra statement. The PRODUCT slice of this list only — the picker (`WarehouseProductSearch`) leaves both empty |
+| the owner filter | `WarehouseStockListFilter.owner_team_id` (0 = every team's) → `ProductSearch.OwnerTeamID` → `products.team_id = ?` inside `SearchAmong`'s one statement, AND with the term and the tags; `total_items` counts the narrowed list |
+| FIGURES (`= 5`) | `WarehouseHeldFiguresMapItem figures = 4` — per page row `WarehouseHeldFigures { product_id, stock_value, last_counted_unix }`, the product page's rules, ONE definition each (`warehouse_held_figures.go`, `ProductStockSummary` now reads the same helpers): **stock value** = `SUM(batches.stock_valuation)` of the product here (`ready_value` — every batch carries its price, so nothing is unknown; 0 at 0 units); **last counted** = the newer of a recount (`product_placement_logs`, `change_type = 'adjustment'`) and a FINISHED count holding a row of it (`opname_sessions.finalized_at` through `opname_session_snapshots`), this warehouse only, 0 = never. Two statements for the page, the ids as one array parameter, grouped by product |
+| TOTALS (`= 6`) | `WarehouseStockListTotals totals = 5` — `products` (= `page_info.total_items`), `at_zero` (products with 0 units here now), `units` (`warehouseOnHand` summed — the STOCK slice's figure), `value` (the batches' `stock_valuation` summed — the FIGURES rule) over the WHOLE narrowed list, never the page. Absent unless asked |
+| default | an empty `data_request` is still PRODUCT + STOCK — no figures, no totals |
+
+**How the narrowed set reaches inventory.** With nothing narrowing (no term, no tag, owner 0) the list IS every product
+held here, so the totals sum the warehouse directly — no id list. With a term, tags or an owner, product_service hands
+back every match's id (`ProductSearch.AllIDs` → `SearchAmongIDs`), narrowed by the SAME scope as the page's statement
+(`searchAmongScope` — the held ids, the term, the tags, the owner, written once), and inventory sums over those, bound
+once as an array and joined as a set. The totals statement is two one-row aggregates side by side (on hand, value) — never
+a join of two per-product aggregates, which a misjudged id list turns into a nested loop.
+
+```mermaid
+sequenceDiagram
+    participant A as Budi — warehouse Admin
+    participant I as WarehouseStockList — inventory
+    participant DB as Postgres
+    participant P as SearchAmong — product_service
+    A->>I: warehouse 11, owner Melati, PRODUCT STOCK FIGURES TOTALS, page 1 of 20
+    I->>DB: DISTINCT product_id FROM batches WHERE warehouse_id = 11
+    I->>P: Search — the held ids, owner Melati, the window, every id too
+    P->>DB: products WHERE id = ANY(held) AND team_id = Melati, COUNT(*) OVER (), LIMIT 20
+    P->>DB: products.id WHERE the same narrowing — every match
+    P-->>I: the page, the total, every match's id
+    I->>DB: on hand of the page — product_placements, grouped by product
+    I->>DB: stock value of the page — SUM(stock_valuation) FROM batches, grouped by product
+    I->>DB: last counted of the page — the adjustment rows UNION ALL the finished counts, MAX per product
+    alt nothing narrows
+        I->>DB: totals — the warehouse's on hand and value, no id list
+    else a term, tags or an owner
+        I->>DB: totals — WITH narrowed AS (every match) the same sums over them
+    end
+    I-->>A: the rows with picture, value and last count, the totals over the whole list
+```
+
+Measured at one warehouse holding 20 000 products × 5 batches (`cmd/app_development/warehouse_stock_list_figures_perf_test.go`,
+`-tags perfaudit`): the screen's request is 8 statements with no filter, 9 with one (today's: 5) — ≈ 77–141 ms median
+on a noisy host against today's ≈ 39–91 ms; the picture adds no statement. The new statements: totals ≈ 30 ms whole / ≈ 16 ms narrowed, the page's
+stock value ≈ 12 ms (a scan of the warehouse's batches — ≈ 1 ms with a `batches (warehouse_id, product_id)` index, not
+added), last counted ≈ 1.5 ms, every match's id ≈ 10 ms
+([performance audit](../../../audits/services/inventory_service/performances/WarehouseStockList.md)).
 
 ## Cetak Ulang Kode — `ProductReprintList` / `ProductReprintRecord` (built 2026-11-27, backlog #151)
 

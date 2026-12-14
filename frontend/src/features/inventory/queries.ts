@@ -56,12 +56,29 @@ import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 
 /** One row of the Stock screen, ready to draw: the product (as the Adjust and Move dialogs take it), its owner's name, and its units here. */
 export interface StockScreenRow {
+  /** The product — its picture on it (`defaultImageUrl` / `defaultImageThumbnailUrl`, "" when none). */
   product: Product;
   /** The selling team that owns it — "" when the name could not be read; the row keeps its code. */
   ownerName: string;
   /** Its seller archived it; units of it may still sit here, so it stays listed, labelled. */
   archived: boolean;
   onHand: bigint;
+  /** What its units here are worth at their batches' cost, rupiah — Rp 0 at 0 units; every batch carries its price. */
+  stockValue: number;
+  /** Its newest count here (a recount or a finished stock count), unix seconds — 0n when never counted here. */
+  lastCountedUnix: bigint;
+}
+
+/** The summary cards' figures — over the WHOLE narrowed list (the term, the tags and the owner), never the page. */
+export interface StockScreenTotals {
+  /** Products held here or once held — the ones at 0 too (the list's size). */
+  products: number;
+  /** Of them, the ones at 0 units here now. */
+  atZero: number;
+  /** Their units on hand here. */
+  units: bigint;
+  /** What those units are worth at their batches' cost, rupiah. */
+  value: number;
 }
 
 // THE STOCK SCREEN (the-stock-screen-lists-what-the-warehouse-has-held): one page of every product with a batch in this
@@ -69,13 +86,18 @@ export interface StockScreenRow {
 // ON THE SERVER (`q`: "" lists all; the caller sends a term only from its second character), by name. ONE read,
 // InventoryService.WarehouseStockList: inventory knows what has been here and how much is left, product_service names it.
 //
+// THE SELLING SHAPE rides the same read (the-warehouse-product-pages-take-the-selling-shape, #446): the picture on the
+// product slice, each row's stock value and last count (FIGURES), the summary cards' totals over the whole narrowed list
+// (TOTALS), and the owner-team filter (`ownerTeamId`, 0n = every team's) narrowing the page, its count and the totals.
+//
 // It used to be the warehouse TEAM's own catalogue (ProductList scoped to the warehouse) joined to a fixed page of levels —
 // always empty for a real warehouse, which owns no products.
 //
 // The owners are named best-effort through the shared team-name cache (ownerNames, as the warehouse picker does): a name
 // is a label, so a failed lookup leaves the column blank rather than the page.
 //
-// `listQuery`: a page, a term and a page size refine the same question, so the rows stay up behind a RefreshOverlay.
+// `listQuery`: a page, a term, a filter and a page size refine the same question, so the rows — and the cards — stay up
+// behind a RefreshOverlay.
 export function useWarehouseStock(args: {
   warehouseId: bigint | undefined;
   q: string;
@@ -83,6 +105,8 @@ export function useWarehouseStock(args: {
   pageSize: number;
   /** THE TAG FILTER — held products carrying ANY of these product tags, narrowed on the server (`tag_ids`); empty = any. */
   tagIds?: bigint[];
+  /** THE OWNER-TEAM FILTER — held products this selling team owns, narrowed on the server (`owner_team_id`); 0n = any. */
+  ownerTeamId?: bigint;
   /**
    * Also how many products wait for this warehouse's reprint of changed codes (`reprintWaiting`) — the warehouse's own
    * Products list's *Cetak ulang kode (N)* (backlog #151), riding on this read rather than a read of its own. The
@@ -90,27 +114,37 @@ export function useWarehouseStock(args: {
    */
   withReprint?: boolean;
 }) {
-  const { warehouseId, q, page, pageSize, tagIds = [], withReprint = false } = args;
+  const { warehouseId, q, page, pageSize, tagIds = [], ownerTeamId = 0n, withReprint = false } = args;
   const client = useQueryClient();
 
   return useQuery({
     ...listQuery,
-    queryKey: key.inventory(warehouseId, { stock: "held", q, page, pageSize, tag: tagIds.map(String).join(","), reprint: withReprint }),
+    queryKey: key.inventory(warehouseId, {
+      stock: "held",
+      q,
+      page,
+      pageSize,
+      tag: tagIds.map(String).join(","),
+      owner: ownerTeamId.toString(),
+      reprint: withReprint,
+    }),
     enabled: warehouseId !== undefined,
     queryFn: async () => {
       const res = await inventoryClient.warehouseStockList({
         warehouseId: warehouseId!,
-        filter: { q, tagIds },
-        dataRequest: withReprint
-          ? [...warehouseStockListRowData(), WarehouseStockListDataType.REPRINT_WAITING]
-          : warehouseStockListRowData(),
+        filter: { q, tagIds, ownerTeamId },
+        dataRequest: [
+          ...warehouseStockListRowData(),
+          WarehouseStockListDataType.TOTALS,
+          ...(withReprint ? [WarehouseStockListDataType.REPRINT_WAITING] : []),
+        ],
         page: { page, limit: pageSize },
       });
 
       const held = warehouseStockFromList(res);
       const owners = await ownerNames(client, held.map((row) => row.product.teamId));
 
-      const rows: StockScreenRow[] = held.map(({ product, onHand }) => ({
+      const rows: StockScreenRow[] = held.map(({ product, onHand, stockValue, lastCountedUnix }) => ({
         product: create(ProductSchema, {
           id: product.id,
           teamId: product.teamId,
@@ -120,13 +154,25 @@ export function useWarehouseStock(args: {
           // Its tags — every warehouse holding the product sees them (products-have-their-own-tag-list, 🔄 who sees),
           // on the row the list already reads (WarehouseProductSearchItem.tags), never a read per row.
           tags: product.tags,
+          // Its picture (#446 🔄, the owner: *"product picture in the list"*) — on the same row, never a ProductByIds.
+          defaultImageUrl: product.defaultImageUrl,
+          defaultImageThumbnailUrl: product.defaultImageThumbnailUrl,
         }),
         ownerName: owners[product.teamId.toString()] ?? "",
         archived: product.archived,
         onHand,
+        stockValue,
+        lastCountedUnix,
       }));
 
-      return { rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n), reprintWaiting: res.reprintWaiting };
+      const totals: StockScreenTotals = {
+        products: Number(res.totals?.products ?? 0n),
+        atZero: Number(res.totals?.atZero ?? 0n),
+        units: res.totals?.units ?? 0n,
+        value: res.totals?.value ?? 0,
+      };
+
+      return { rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n), reprintWaiting: res.reprintWaiting, totals };
     },
   });
 }
@@ -239,6 +285,9 @@ export function useWarehouseProduct(args: {
 
       const racksRead = (async () => {
         const rackCodes = new Map<string, string>();
+        // Each rack's NAME from the same answer (#446 — the product page's Rak pills read code and name,
+        // a-rack-is-a-pill-with-the-rack-icon); no read is added for it.
+        const rackNames = new Map<string, string>();
         try {
           const racks = await rackClient.rackList({
             teamId: warehouseId!,
@@ -247,14 +296,15 @@ export function useWarehouseProduct(args: {
           });
           for (const r of racksFromList(racks.items, racks.ids)) {
             rackCodes.set(r.id.toString(), r.code);
+            rackNames.set(r.id.toString(), r.name);
           }
         } catch {
-          // leave the map empty — the Place column falls back to "#id".
+          // leave the maps empty — the Place column falls back to "#id", a pill to its code alone.
         }
-        return rackCodes;
+        return { rackCodes, rackNames };
       })();
 
-      const [product, ownerName, placesRes, costRes, opnameRes, { historyRows, placementRows }, { actorNames, people }, rackCodes] =
+      const [product, ownerName, placesRes, costRes, opnameRes, { historyRows, placementRows }, { actorNames, people }, { rackCodes, rackNames }] =
         await Promise.all([
           productRead,
           ownerRead,
@@ -306,6 +356,7 @@ export function useWarehouseProduct(args: {
         history,
         placementHistory: placementRows,
         rackCodes,
+        rackNames,
         actorNames,
       };
     },

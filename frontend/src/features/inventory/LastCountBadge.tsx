@@ -1,9 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Badge } from "@chakra-ui/react";
 
-import { formatUnixDate, formatUnixDateShort } from "../../../lib/datetime";
+import { formatUnixDate, formatUnixDateShort } from "../../lib/datetime";
 
 // A count is OVERDUE once it is more than two weeks old — the warehouse product page's placement tab draws the same rule.
+// THE INVENTORY SCREENS' ONE LAST-COUNT BADGE: the batch page's shelves, the warehouse's product list (its *Terakhir
+// dihitung* column, the-warehouse-product-pages-take-the-selling-shape) and the warehouse product page all draw it — so it
+// lives here, beside the list, not under the batch page that drew it first.
 const OVERDUE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Where a rack's last count stands: never, within two weeks, or overdue for a re-count. */

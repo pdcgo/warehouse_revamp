@@ -544,12 +544,12 @@ async function seed() {
   }
 }
 
-/** THE WHEN — open stock history: the product's page in W, its Stock History tab. */
+/** THE WHEN — open stock history: the product's page in W, its Stock History section (#446: one page of sections, no tab to open). */
 async function openStockHistory(page: Page, r: (typeof ROLES)[number], given: number) {
   await signInAs(page, username(r.key), PASSWORD, ground.warehouse);
   await page.goto(`/inventories/products/${ground.products[given]!.id}`);
   await expect(page.getByTestId("warehouse-product-page")).toBeVisible();
-  await page.getByTestId("wp-tab-history").click();
+  await expect(page.getByTestId("wp-section-history")).toBeVisible();
   await expect(page.getByTestId("wp-history-table")).toBeVisible();
 }
 
@@ -1013,7 +1013,7 @@ async function openG6(page: Page, r: (typeof ROLES)[number]) {
 
   await page.goto(`/inventories/products/${ground.products[7]!.id}`);
   await expect(page.getByTestId("warehouse-product-page")).toBeVisible();
-  await page.getByTestId("wp-tab-placement-history").click();
+  await expect(page.getByTestId("wp-section-placementHistory")).toBeVisible();
   await expect(page.getByTestId("wp-placement-history-table")).toBeVisible();
   await expect(page.getByTestId(`wp-placement-history-row-${m.moveB!.id}`), "the tab has drawn its rows").toBeVisible();
 
@@ -1059,8 +1059,8 @@ test.describe(`${PURPOSE} (${G6.case})`, () => {
         await expect.soft(phRows(page), "the tab: the receive and the move's two legs").toHaveCount(3);
         await expect.soft(page.getByTestId(`wp-placement-history-row-${m.picked.id}`), "the pick: not a placement").toHaveCount(0);
         await expect.soft(phRows(page).filter({ hasText: "Picked" }), "no Picked row on Placement History").toHaveCount(0);
-        // … only on Stock History: −2 off rack B, by the seller whose order took it.
-        await page.getByTestId("wp-tab-history").click();
+        // … only on Stock History (the section beside it on the page, #446: one page of sections, no tab to open): −2 off rack B, by the seller
+        // whose order took it.
         await expect.soft(page.getByTestId(`wp-history-row-${m.picked.id}`), "the pick on Stock History").toBeVisible();
         const cells = cellsOf(page, String(m.picked.id));
         await expect.soft(cells.nth(WHAT)).toHaveText("Picked");
@@ -1097,7 +1097,7 @@ async function openG7(page: Page, r: (typeof ROLES)[number]) {
 
   await page.goto(`/inventories/products/${ground.products[8]!.id}`);
   await expect(page.getByTestId("warehouse-product-page")).toBeVisible();
-  await page.getByTestId("wp-tab-placement-history").click();
+  await expect(page.getByTestId("wp-section-placementHistory")).toBeVisible();
   await expect(page.getByTestId("wp-placement-history-table")).toBeVisible();
   for (const m of legs) {
     await expect(page.getByTestId(`wp-placement-history-row-${m.id}`), `${g7Leg(m)}: on the tab, unfiltered`).toBeVisible();

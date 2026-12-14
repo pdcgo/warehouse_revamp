@@ -83,21 +83,28 @@ type ReprintRecorded struct {
 }
 
 // ProductSearch is one search among a known set of products. Q empty = every product of the set. TagIDs keeps those
-// carrying ANY of the product tags (the warehouse's Products list's Tag filter); WithTags asks each match's tags
-// (products-have-their-own-tag-list: every warehouse holding a product sees them) — the Stock screen's, not the picker's.
+// carrying ANY of the product tags (the warehouse's Products list's Tag filter); OwnerTeamID keeps those the selling team
+// owns (its owner-team filter, the-warehouse-product-pages-take-the-selling-shape; 0 = every team's) — every narrowing at
+// once, in the page's one statement. WithTags asks each match's tags (products-have-their-own-tag-list: every warehouse
+// holding a product sees them) — the Stock screen's, not the picker's. AllIDs asks every match's id too
+// (ProductSearchPage.AllIDs) — the list's totals over the whole narrowed list, the same narrowing as the page's.
 type ProductSearch struct {
-	ProductIDs []uint64
-	Q          string
-	TagIDs     []uint64
-	WithTags   bool
-	Offset     int
-	Limit      int
+	ProductIDs  []uint64
+	Q           string
+	TagIDs      []uint64
+	OwnerTeamID uint64
+	WithTags    bool
+	AllIDs      bool
+	Offset      int
+	Limit       int
 }
 
-// ProductSearchPage is one window of a ProductSearch, in its order, and the count of every match.
+// ProductSearchPage is one window of a ProductSearch, in its order, and the count of every match — and, when the search
+// asked AllIDs, every match's id, in no order.
 type ProductSearchPage struct {
 	Products []ProductMatch
 	Total    int64
+	AllIDs   []uint64
 }
 
 // ProductMatch is a product a search found: what a picker snapshots, its owner, and whether its seller archived it
@@ -111,6 +118,10 @@ type ProductMatch struct {
 	// Its product tags, the system's first, then by name — product_service's, as it named them; only when the search
 	// asked WithTags.
 	Tags []*productv1.ProductTag
+	// Its cover, the full image and its thumbnail — product_service's denormalised picture, read with the row (no extra
+	// statement); empty when it has none. Only the Stock screen's PRODUCT slice draws it.
+	DefaultImageURL          string
+	DefaultImageThumbnailURL string
 }
 
 // errNoProductSearch is a nil ProductReader's answer to a search: it knows no names to search.

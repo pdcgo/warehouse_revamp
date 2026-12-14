@@ -490,6 +490,8 @@ const preview: Preview = {
       options: {
         ...MINIMAL_VIEWPORTS,
         desktop1440: { name: "Desktop 1440", styles: { width: "1440px", height: "900px" }, type: "desktop" },
+        // A 1024 screen — the narrow desktop a page beside the open sidebar is drawn at (the warehouse product page, #446).
+        desktop1024: { name: "Desktop 1024", styles: { width: "1024px", height: "768px" }, type: "desktop" },
         // The restock warehouse page's table beside the open sidebar (`FitsBesideTheOpenSidebar`, backlog #48).
         desktop1600: { name: "Desktop 1600", styles: { width: "1600px", height: "900px" }, type: "desktop" },
         // The restock detail pages beside the open sidebar on a wide screen (the-delivery-card-stacks-when-the-page-is-narrow).

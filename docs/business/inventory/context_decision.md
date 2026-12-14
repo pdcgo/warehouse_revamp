@@ -905,6 +905,8 @@ team's catalogue is unchanged. The old warehouse branch of the products table (`
 is gone from the screen; the RPC stays, uncalled. e2e: the warehouse Admin opens Products, sees Kaos Temuan with its
 owner and 12 on hand, a row opens its page, and the old address forwards.
 
+🔄 *(2026-12-14)* **The list and the product page take the selling shape** — summary cards, an owner-team filter, Stock value and Last counted; the product page one page of sections: [the-warehouse-product-pages-take-the-selling-shape](../../technical/frontend/products_decision.md#the-warehouse-product-pages-take-the-selling-shape) (backlog #446). Still what the warehouse holds, at 0 too.
+
 ---
 
 ## warehouse-product-list-is-deleted

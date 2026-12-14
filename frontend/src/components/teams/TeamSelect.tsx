@@ -54,6 +54,14 @@ export interface TeamSelectProps {
    * (a-closed-day-warns-and-never-refuses). Nothing by default.
    */
   optionNote?: (teamId: bigint) => ReactNode;
+  /**
+   * ASK THE TEAM LIST ONLY WHEN IT IS NEEDED — the first time the list is opened (a click, a keystroke), or as soon as a
+   * team is picked, whose name the field has to draw. For a FILTER most loads never touch: a warehouse's product list
+   * and root/admin Inventory filter by owner team (#446), and reading every selling team on each load was one request
+   * more than the screen made before (a-slice-fixes-the-speed-regression-it-caused). The field looks the same either
+   * way; the list shows its spinner while the first read is out. Off by default — every other use reads on mount.
+   */
+  loadOnOpen?: boolean;
 }
 
 // TeamSelect is the shared team picker (#49): a Chakra Combobox so the list is searchable, matching
@@ -86,6 +94,7 @@ export function TeamSelect({
   showType = true,
   portalled = true,
   optionNote,
+  loadOnOpen = false,
 }: TeamSelectProps) {
 
 
@@ -111,7 +120,11 @@ export function TeamSelect({
   //
   // `useTeams` already asks exactly this question, so this shares its cache rather than adding a
   // second copy of the same list.
-  const query = useTeams({ teamType: teamTypes ? undefined : teamType, page: 1, pageSize: 200, reference: true });
+  //
+  // `loadOnOpen` holds the read back until the list is first opened, or a team is picked (its name is drawn).
+  const [opened, setOpened] = useState(!loadOnOpen);
+  const wanted = opened || (value !== undefined && value !== 0n);
+  const query = useTeams({ teamType: teamTypes ? undefined : teamType, page: 1, pageSize: 200, reference: true, enabled: wanted });
 
   // Exclusion is applied to the FETCHED list rather than to the request: `useTeams` is a shared
   // reference cache, and narrowing the query per caller would fragment it into one entry per
@@ -227,6 +240,7 @@ export function TeamSelect({
       onInputValueChange={search.onInputValueChange}
       onOpenChange={(e) => {
         setOpen(e.open);
+        if (e.open) setOpened(true);
         search.onOpenChange(e);
       }}
       data-testid="team-select"

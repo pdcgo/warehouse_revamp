@@ -16,11 +16,14 @@ const NOT_PICKED = -1n;
 //
 //   Inventory                                                                 [Gudang Pusat ⌄]
 //   Every product this warehouse holds or has held — any team's, at 0 too.
-//   [⌕ Search products by product code or name                ×]  [All tags ⌄]
-//   Product code   · Product                 · Tags · Owner   · On hand · Actions
+//   [Products 16] [On hand 196 pcs] [Stock value Rp 2.178.000]
+//   [⌕ Search products by product code or name               ] [All owners ⌄] [All tags ⌄] [↺ Reset]
+//   Product · Tags · Owner · On hand · Stock value · Last counted · ⋯
 //
 // The Tags column and the Tag filter are the list's own (backlog #148) — the products' tags a warehouse holding the
-// stock sees, read here by Root and the admin team as well.
+// stock sees, read here by Root and the admin team as well. So is the selling shape (#446,
+// the-warehouse-product-pages-take-the-selling-shape — root/admin Inventory takes it too): the summary cards, the owner
+// filter, the product as one cell with its picture, its stock value and its last count.
 //
 // A WAREHOUSE reads the same list as its own Products (a-warehouses-products-is-what-it-holds), with no picker — it is
 // its own building — and rows that open the warehouse product page. The old Inventories ▸ Stock address forwards there

@@ -52,7 +52,7 @@ export const AWarehouseSeesTheTags: Story = {
     const canvas = await heldLoaded(canvasElement);
     const headers = [...canvas.getByTestId("inventory-table").querySelectorAll("thead th")].map((th) => th.textContent);
 
-    await expect(headers).toEqual(["Product code", "Product", "Tags", "Owner", "On hand", "Actions"]);
+    await expect(headers).toEqual(["Product", "Tags", "Owner", "On hand", "Stock value", "Last counted", "Actions"]);
     await expect(canvas.getByTestId(`stock-tags-SL-03-ANG-001-${PRODUCT_TAG.reprint}`)).toHaveTextContent("need_reprint_code");
     await expect(canvas.getByTestId("stock-tags-SL-03-ANG-001-more")).toHaveTextContent("+1");
     await expect(canvas.getByTestId("stock-tags-SKU-BERAS-5K")).toHaveTextContent("Laris");

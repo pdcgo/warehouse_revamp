@@ -278,11 +278,10 @@ async function damage(page: Page, b: Ground, batchId: string, note: string): Pro
   return { sent: (res.request().postDataJSON() ?? {}) as Record<string, unknown>, done };
 }
 
-// The product page's On hand and rack A's Placement row (its on-hand cell), as the role sees them.
+// The product page's On hand and rack A's row in its Racks section (its on-hand cell), as the role sees them (#446: one page of sections, no tab to open).
 async function shownOnPage(page: Page, b: Ground, n: number) {
   await page.goto(`/inventories/products/${b.product.id}`);
   await expect(page.getByTestId("warehouse-product-onhand")).toHaveText(String(n));
-  await page.getByTestId("wp-tab-placement").click();
   const row = page.getByTestId("wp-placement-table").locator("tbody tr").filter({ hasText: b.rack.code });
   await expect(row.locator("td").nth(1)).toHaveText(String(n));
 }
@@ -396,9 +395,8 @@ test.describe(`${GIVEN} (${CASE})`, () => {
           note,
         ]);
         expect(rows.filter((m) => m.kind === "MOVEMENT_KIND_BROKEN")).toHaveLength(1);
-        // … as the role reads it on product X's Stock History tab
+        // … as the role reads it on product X's Stock History section (#446: one page of sections, no tab to open)
         await page.goto(`/inventories/products/${b.product.id}`);
-        await page.getByTestId("wp-tab-history").click();
         await expect(page.getByTestId("wp-history-table")).toBeVisible();
         const cells = page.getByTestId(`wp-history-row-${broken!.id}`).locator(":scope > td");
         await expect(cells.nth(WHAT)).toContainText("Broken");

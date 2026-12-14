@@ -753,8 +753,8 @@ test.describe(`${GIVEN} (${CASE[21]})`, () => {
 
       await test.step("then: rack A and rack B corrected", async () => {
         expect([await onRack(b, a), await onRack(b, rb)]).toEqual([2, 3]);
+        // its Racks section (#446: one page of sections, no tab to open)
         await page.goto(`/inventories/products/${b.product.id}`);
-        await page.getByTestId("wp-tab-placement").click();
         const table = page.getByTestId("wp-placement-table");
         await expect(table.locator("tbody tr").filter({ hasText: a.code }).locator("td").nth(1)).toHaveText("2");
         await expect(table.locator("tbody tr").filter({ hasText: rb.code }).locator("td").nth(1)).toHaveText("3");

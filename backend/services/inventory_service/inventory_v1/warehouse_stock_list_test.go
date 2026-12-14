@@ -78,6 +78,11 @@ func (c wslCatalogue) Search(_ context.Context, _ uint64, search inventory_v1.Pr
 			continue
 		}
 
+		// The owner filter (backlog #446): one selling team's goods only.
+		if search.OwnerTeamID > 0 && p.TeamID != search.OwnerTeamID {
+			continue
+		}
+
 		matches = append(matches, p)
 	}
 
@@ -96,7 +101,16 @@ func (c wslCatalogue) Search(_ context.Context, _ uint64, search inventory_v1.Pr
 	start := min(search.Offset, len(matches))
 	end := min(start+search.Limit, len(matches))
 
-	return inventory_v1.ProductSearchPage{Products: matches[start:end], Total: int64(len(matches))}, nil
+	page := inventory_v1.ProductSearchPage{Products: matches[start:end], Total: int64(len(matches))}
+
+	// Every match's id, for the totals over the whole narrowed list (backlog #446).
+	if search.AllIDs {
+		for _, p := range matches {
+			page.AllIDs = append(page.AllIDs, p.ID)
+		}
+	}
+
+	return page, nil
 }
 
 func wslProducts() wslCatalogue {

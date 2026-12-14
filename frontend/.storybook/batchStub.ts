@@ -1,5 +1,6 @@
 // inventory_service's BATCH READS as Storybook's stub — BatchList, BatchDetail, BatchPlacementList, StockHistory and
-// ProductPlaces, for the Batch list and a batch's page. The one write that reaches these rows is Koreksi Harga
+// ProductPlaces, for the Batch list and a batch's page; and the warehouse product page's own three (#446) — PlacementList,
+// CostLayerList and ProductStockSummary, from the same rows. The one write that reaches these rows is Koreksi Harga
 // (batchPriceStub.ts — a batch's price, kept in batchPriceScenario.ts and read back here).
 //
 // A batch is one product's good units from one delivery line, at one landed price (one-batch-per-line). Gudang Pusat's
@@ -149,6 +150,25 @@ export function productHistoryForStory(productId: bigint, rows: ProductHistoryRo
   (productHistoryNow ??= new Map()).set(productId.toString(), rows);
 }
 
+/**
+ * THE WAREHOUSE PRODUCT PAGE'S FIGURES for ONE story (#446) — what CostLayerList, ProductStockSummary and PlacementList
+ * answer for one product, where the defaults below do not say what the story pins. Each field left out keeps its default.
+ */
+export interface ProductFiguresForStory {
+  /** Its cost layers, `[unit cost, units]` dearest first — default: this warehouse's batches of it with units left, by price. */
+  layers?: [number, bigint][];
+  /** The summary's stock value — default: the layers' sum (the server sums both from the same batches). */
+  readyValue?: number;
+  /** Its last count here, unix (0 = never) — default: the newest of its racks' counts and the story's ADJUST rows. */
+  lastCountedUnix?: bigint;
+}
+let figuresNow: Map<string, ProductFiguresForStory> | null = null;
+
+/** For ONE story (its `beforeEach`): the product page's cost layers, value and last count for this product. */
+export function productFiguresForStory(productId: bigint, figures: ProductFiguresForStory) {
+  (figuresNow ??= new Map()).set(productId.toString(), figures);
+}
+
 // A kind asked as a filter reaches what the server's does (ledger_history.go kindsWhere): ADJUST keeps the broken and the
 // found it reached before they had words of their own, RETURN the cancel.
 function kindReaches(asked: MovementKind, kind: MovementKind): boolean {
@@ -192,6 +212,7 @@ export function resetBatchStub() {
   leftEveryRack = new Set();
   placesNow = null;
   productHistoryNow = null;
+  figuresNow = null;
   // Koreksi Harga's corrections price these rows too — reset with them.
   resetBatchPriceScenario();
 }
@@ -510,6 +531,11 @@ export const batchStubService: Partial<ServiceImpl<typeof InventoryService>> = {
       const now = placesNow?.get(productId.toString());
       if (now) {
         for (const [rackId, onHand] of now) {
+          // Rack 0 is the UNPLACED PILE (#135) — a real place the server answers, with no code.
+          if (rackId === 0n) {
+            mapData["0"] = { productId, rackId: 0n, rackCode: "", onHand };
+            continue;
+          }
           const r = racks.find((x) => x.id === rackId && x.warehouseId === req.warehouseId);
           if (r) mapData[r.id.toString()] = { productId, rackId: r.id, rackCode: r.code, onHand };
         }
@@ -537,4 +563,119 @@ export const batchStubService: Partial<ServiceImpl<typeof InventoryService>> = {
     }
     return { items };
   },
+
+  // ── THE WAREHOUSE PRODUCT PAGE'S OWN READS (#446 — its sections: Rak, Harga Modal and the figures) ────────────────────
+  // The server's rules (placement_list.go, cost_layer_list.go, product_stock_summary.go): scoped to the warehouse asked;
+  // the racks holding units now only; the layers grouped by price, dearest first, their total the value; the summary's
+  // value the same batches' (one rule), its last count the newest. A story pins its own (productFiguresForStory).
+
+  // Rak's dates: each rack holding it now, with its last out, in and count — keyed by the rack, as the server's.
+  placementList(req) {
+    const productId = req.filter?.productId ?? 0n;
+    const held = heldRacks(req.teamId, productId);
+    const { rows: page, pageInfo } = pageOf(held, req.page);
+    const mapData: Record<string, { rackId: bigint; onHand: bigint; lastOutUnix: bigint; lastInUnix: bigint; lastOpnameUnix: bigint }> = {};
+    for (const [rackId, onHand] of page) {
+      const moves = (productHistoryNow?.get(productId.toString()) ?? []).filter((m) => m.rackId === rackId);
+      const at = (m: ProductHistoryRowForStory) => now() - BigInt(m.minutesAgo * 60);
+      const lastIn = moves.find((m) => m.delta > 0n);
+      const lastOut = moves.find((m) => m.delta < 0n);
+      const put = rows.filter((b) => b.warehouseId === req.teamId && b.productId === productId && b.shelves.some(([r]) => r === rackId));
+      mapData[rackId.toString()] = {
+        rackId,
+        onHand,
+        lastOutUnix: lastOut ? at(lastOut) : 0n,
+        lastInUnix: lastIn ? at(lastIn) : put.length > 0 ? createdAt(put.sort((a, b) => a.age - b.age)[0]!) : 0n,
+        lastOpnameUnix: rackCountedUnix(rackId),
+      };
+    }
+
+    return { items: [{ d: { case: "placement" as const, value: { mapData } } }], ids: page.map(([rackId]) => rackId), pageInfo };
+  },
+
+  // Harga Modal: its units here by the price they froze at, and their value.
+  costLayerList(req) {
+    const layers = layersOf(req.teamId, req.filter?.productId ?? 0n);
+    const { rows: page, pageInfo } = pageOf(layers, req.page);
+    const mapData: Record<string, { unitCost: number; costKnown: boolean; onHand: bigint; amount: number }> = {};
+    page.forEach(([unitCost, onHand], i) => {
+      mapData[(i + 1).toString()] = { unitCost, costKnown: true, onHand, amount: Number(onHand) * unitCost };
+    });
+
+    return {
+      items: [{ d: { case: "layer" as const, value: { mapData } } }],
+      ids: page.map((_, i) => BigInt(i + 1)),
+      pageInfo,
+      totalValue: layers.reduce((s, [unitCost, onHand]) => s + Number(onHand) * unitCost, 0),
+    };
+  },
+
+  // The figures' stock value and last count — the list's *Nilai stok* and *Terakhir dihitung* rules.
+  productStockSummary(req) {
+    const layers = layersOf(req.teamId, req.productId);
+    const story = figuresNow?.get(req.productId.toString());
+    const counts = [
+      ...heldRacks(req.teamId, req.productId).map(([rackId]) => rackCountedUnix(rackId)),
+      ...(productHistoryNow?.get(req.productId.toString()) ?? [])
+        .filter((m) => m.kind === MovementKind.ADJUST)
+        .map((m) => now() - BigInt(m.minutesAgo * 60)),
+    ];
+
+    return {
+      readyQty: layers.reduce((s, [, onHand]) => s + onHand, 0n),
+      readyValue: story?.readyValue ?? layers.reduce((s, [unitCost, onHand]) => s + Number(onHand) * unitCost, 0),
+      ongoingQty: 0n,
+      ongoingValueEst: 0,
+      lastCountedUnix: story?.lastCountedUnix ?? counts.reduce((a, b) => (b > a ? b : a), 0n),
+      lastRestockId: 0n,
+    };
+  },
 };
+
+/** When a rack was last counted (unix; 0 = never) — the unplaced pile never is. */
+function rackCountedUnix(rackId: bigint): bigint {
+  const counted = LAST_COUNTED_DAYS_AGO[rackId.toString()];
+
+  return counted === undefined ? 0n : daysFromNow(-counted);
+}
+
+/**
+ * The racks holding a product NOW in a warehouse, `[rackId, units]` — as the server's PlacementList reads them (units > 0):
+ * a story's `productPlacesForStory` (the unplaced pile as rack 0); none for a product a story took off every rack; else
+ * this warehouse's batches' units left, filling their shelves in put-away order (productPlaces' rule).
+ */
+function heldRacks(warehouseId: bigint, productId: bigint): [bigint, bigint][] {
+  const story = placesNow?.get(productId.toString());
+  if (story) return story.filter(([, onHand]) => onHand > 0n);
+  if (leftEveryRack.has(productId.toString())) return [];
+
+  const left = new Map<bigint, bigint>();
+  for (const b of rows.filter((x) => x.warehouseId === warehouseId && x.productId === productId)) {
+    let rest = readyNow(b);
+    for (const [rackId, qty] of b.shelves) {
+      if (rest <= 0n) break;
+      const take = qty < rest ? qty : rest;
+      left.set(rackId, (left.get(rackId) ?? 0n) + take);
+      rest -= take;
+    }
+  }
+
+  return [...left.entries()].filter(([, onHand]) => onHand > 0n);
+}
+
+/** A product's cost layers here, `[unit cost, units]` dearest first — a story's, else its batches' units left by price. */
+function layersOf(warehouseId: bigint, productId: bigint): [number, bigint][] {
+  const story = figuresNow?.get(productId.toString())?.layers;
+  if (story) return story;
+
+  const byPrice = new Map<number, bigint>();
+  // Every batch here carries its price (the server's rule) — a fixture marked otherwise is left out of the value.
+  for (const b of rows.filter((x) => x.warehouseId === warehouseId && x.productId === productId && x.costKnown)) {
+    const units = readyNow(b);
+    if (units <= 0n) continue;
+    const price = priceNow(b.id, b.unitCost);
+    byPrice.set(price, (byPrice.get(price) ?? 0n) + units);
+  }
+
+  return [...byPrice.entries()].sort(([a], [b]) => b - a);
+}

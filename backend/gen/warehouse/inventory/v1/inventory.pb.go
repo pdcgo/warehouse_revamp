@@ -399,13 +399,18 @@ type WarehouseStockListDataType int32
 const (
 	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_UNSPECIFIED WarehouseStockListDataType = 0
 	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_GENERAL     WarehouseStockListDataType = 1
-	// WarehouseProductSearchItem per product: id, its OWNER team, product code, name, archived, its tags.
+	// WarehouseProductSearchItem per product: id, its OWNER team, product code, name, archived, its tags, its picture.
 	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT WarehouseStockListDataType = 2
 	// StockLevel per product: its units on hand in this warehouse — its rows on every rack, summed; 0 when none.
 	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_STOCK WarehouseStockListDataType = 3
 	// Not a slice per product: the response's `reprint_waiting` — how many products whose code changed still wait for THIS
 	// warehouse's new labels (the warehouse Products list's *Cetak ulang kode (N)*, backlog #151), whatever the filter.
 	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING WarehouseStockListDataType = 4
+	// WarehouseHeldFigures per product (the-warehouse-product-pages-take-the-selling-shape: the *Stock value* and *Last
+	// counted* columns): its stock value here and when it was last counted here — read for the page's products only.
+	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES WarehouseStockListDataType = 5
+	// Not a slice per product: the response's `totals` — the summary cards over the WHOLE narrowed list, never the page.
+	WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS WarehouseStockListDataType = 6
 )
 
 // Enum value maps for WarehouseStockListDataType.
@@ -416,6 +421,8 @@ var (
 		2: "WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT",
 		3: "WAREHOUSE_STOCK_LIST_DATA_TYPE_STOCK",
 		4: "WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING",
+		5: "WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES",
+		6: "WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS",
 	}
 	WarehouseStockListDataType_value = map[string]int32{
 		"WAREHOUSE_STOCK_LIST_DATA_TYPE_UNSPECIFIED":     0,
@@ -423,6 +430,8 @@ var (
 		"WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT":         2,
 		"WAREHOUSE_STOCK_LIST_DATA_TYPE_STOCK":           3,
 		"WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING": 4,
+		"WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES":         5,
+		"WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS":          6,
 	}
 )
 
@@ -4149,9 +4158,15 @@ type WarehouseProductSearchItem struct {
 	// product sees them), the system's first, then by name. Filled by WarehouseStockList ONLY — the warehouse's Products
 	// list, whose every row is a product held here; the picker (WarehouseProductSearch) leaves it empty. Named and read by
 	// product_service among the held ids (ProductReader.Search), never mirrored here.
-	Tags          []*v11.ProductTag `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Tags []*v11.ProductTag `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	// ITS PICTURE — the product's cover as Product carries it (the full image, and its thumbnail), so a row shows the product
+	// as the selling list does (the-warehouse-product-pages-take-the-selling-shape, its 🔄 *the product picture in the
+	// list*). Filled by WarehouseStockList ONLY, from the product row product_service already reads for the page (no extra
+	// statement); the picker (WarehouseProductSearch) leaves both empty. Empty when the product has no picture.
+	DefaultImageUrl          string `protobuf:"bytes,7,opt,name=default_image_url,json=defaultImageUrl,proto3" json:"default_image_url,omitempty"`
+	DefaultImageThumbnailUrl string `protobuf:"bytes,8,opt,name=default_image_thumbnail_url,json=defaultImageThumbnailUrl,proto3" json:"default_image_thumbnail_url,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *WarehouseProductSearchItem) Reset() {
@@ -4224,6 +4239,20 @@ func (x *WarehouseProductSearchItem) GetTags() []*v11.ProductTag {
 		return x.Tags
 	}
 	return nil
+}
+
+func (x *WarehouseProductSearchItem) GetDefaultImageUrl() string {
+	if x != nil {
+		return x.DefaultImageUrl
+	}
+	return ""
+}
+
+func (x *WarehouseProductSearchItem) GetDefaultImageThumbnailUrl() string {
+	if x != nil {
+		return x.DefaultImageThumbnailUrl
+	}
+	return ""
 }
 
 type WarehouseProductSearchMapItem struct {
@@ -4422,6 +4451,12 @@ func (x *WarehouseProductSearchResponse) GetPageInfo() *v1.PageInfo {
 // Two halves, each over its own rows (HARD RULE 3): inventory reads which products have been here and their units on hand
 // (the placement ledger, summed as StockList sums it); product_service names, searches and orders them among the held
 // ids, in-process — so the page, its order and its total are one statement's, and no product name is mirrored here.
+//
+// The warehouse's product list in the selling shape (the-warehouse-product-pages-take-the-selling-shape, backlog #446) asks
+// two more of the same read: FIGURES — each row's stock value and when it was last counted here, the product page's rules —
+// and TOTALS — the summary cards over the whole narrowed list. With nothing narrowing, inventory sums the warehouse
+// directly; with a term, tags or an owner, product_service hands back every matching id (the same narrowing as the page's
+// statement) and inventory sums over those.
 type WarehouseStockListRequest struct {
 	state       protoimpl.MessageState    `protogen:"open.v1"`
 	WarehouseId uint64                    `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
@@ -4499,7 +4534,12 @@ type WarehouseStockListFilter struct {
 	// THE TAG FILTER (the-team-code-and-product-tags-prototype-is-accepted: several product tags, ANY of them) — only held
 	// products carrying at least one. Empty = any tag or none. Narrowed by product_service among the held ids in the same
 	// one statement as the page and its total (ProductReader.Search), so `total_items` counts the narrowed list.
-	TagIds        []uint64 `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	TagIds []uint64 `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	// THE OWNER-TEAM FILTER (the-warehouse-product-pages-take-the-selling-shape: the filter bar's owner-team filter) — only
+	// held products owned by this selling team. 0 = every team's goods. Narrowed by product_service among the held ids in the
+	// same one statement as the page and its total (ProductReader.Search, `products.team_id`), AND with the term and the
+	// tags — so `total_items` and `totals` count the narrowed list.
+	OwnerTeamId   uint64 `protobuf:"varint,3,opt,name=owner_team_id,json=ownerTeamId,proto3" json:"owner_team_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4548,6 +4588,123 @@ func (x *WarehouseStockListFilter) GetTagIds() []uint64 {
 	return nil
 }
 
+func (x *WarehouseStockListFilter) GetOwnerTeamId() uint64 {
+	if x != nil {
+		return x.OwnerTeamId
+	}
+	return 0
+}
+
+// WarehouseHeldFigures is a held product's FIGURES slice — the rules of the warehouse's product page
+// (ProductStockSummary), per row:
+type WarehouseHeldFigures struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProductId uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	// Its stock value in THIS warehouse — its batches' `stock_valuation` summed, ProductStockSummary's `ready_value`. Every
+	// batch carries its price, so no unit's cost is unknown; a product at 0 units is 0.
+	StockValue float64 `protobuf:"fixed64,2,opt,name=stock_value,json=stockValue,proto3" json:"stock_value,omitempty"`
+	// When it was last counted in THIS warehouse — the newer of a recount (its `adjustment` rack row) and a FINISHED stock
+	// count that held a row of it (the count's `finalized_at`), ProductStockSummary's `last_counted_unix`. 0 = never counted.
+	LastCountedUnix int64 `protobuf:"varint,3,opt,name=last_counted_unix,json=lastCountedUnix,proto3" json:"last_counted_unix,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *WarehouseHeldFigures) Reset() {
+	*x = WarehouseHeldFigures{}
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WarehouseHeldFigures) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WarehouseHeldFigures) ProtoMessage() {}
+
+func (x *WarehouseHeldFigures) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WarehouseHeldFigures.ProtoReflect.Descriptor instead.
+func (*WarehouseHeldFigures) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *WarehouseHeldFigures) GetProductId() uint64 {
+	if x != nil {
+		return x.ProductId
+	}
+	return 0
+}
+
+func (x *WarehouseHeldFigures) GetStockValue() float64 {
+	if x != nil {
+		return x.StockValue
+	}
+	return 0
+}
+
+func (x *WarehouseHeldFigures) GetLastCountedUnix() int64 {
+	if x != nil {
+		return x.LastCountedUnix
+	}
+	return 0
+}
+
+type WarehouseHeldFiguresMapItem struct {
+	state         protoimpl.MessageState           `protogen:"open.v1"`
+	MapData       map[uint64]*WarehouseHeldFigures `protobuf:"bytes,1,rep,name=map_data,json=mapData,proto3" json:"map_data,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WarehouseHeldFiguresMapItem) Reset() {
+	*x = WarehouseHeldFiguresMapItem{}
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WarehouseHeldFiguresMapItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WarehouseHeldFiguresMapItem) ProtoMessage() {}
+
+func (x *WarehouseHeldFiguresMapItem) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WarehouseHeldFiguresMapItem.ProtoReflect.Descriptor instead.
+func (*WarehouseHeldFiguresMapItem) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *WarehouseHeldFiguresMapItem) GetMapData() map[uint64]*WarehouseHeldFigures {
+	if x != nil {
+		return x.MapData
+	}
+	return nil
+}
+
 type WarehouseStockListResponseItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to D:
@@ -4555,6 +4712,7 @@ type WarehouseStockListResponseItem struct {
 	//	*WarehouseStockListResponseItem_General
 	//	*WarehouseStockListResponseItem_Product
 	//	*WarehouseStockListResponseItem_Stock
+	//	*WarehouseStockListResponseItem_Figures
 	D             isWarehouseStockListResponseItem_D `protobuf_oneof:"d"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4562,7 +4720,7 @@ type WarehouseStockListResponseItem struct {
 
 func (x *WarehouseStockListResponseItem) Reset() {
 	*x = WarehouseStockListResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[47]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4574,7 +4732,7 @@ func (x *WarehouseStockListResponseItem) String() string {
 func (*WarehouseStockListResponseItem) ProtoMessage() {}
 
 func (x *WarehouseStockListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[47]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4587,7 +4745,7 @@ func (x *WarehouseStockListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarehouseStockListResponseItem.ProtoReflect.Descriptor instead.
 func (*WarehouseStockListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{47}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *WarehouseStockListResponseItem) GetD() isWarehouseStockListResponseItem_D {
@@ -4624,6 +4782,15 @@ func (x *WarehouseStockListResponseItem) GetStock() *StockLevelMapItem {
 	return nil
 }
 
+func (x *WarehouseStockListResponseItem) GetFigures() *WarehouseHeldFiguresMapItem {
+	if x != nil {
+		if x, ok := x.D.(*WarehouseStockListResponseItem_Figures); ok {
+			return x.Figures
+		}
+	}
+	return nil
+}
+
 type isWarehouseStockListResponseItem_D interface {
 	isWarehouseStockListResponseItem_D()
 }
@@ -4640,11 +4807,91 @@ type WarehouseStockListResponseItem_Stock struct {
 	Stock *StockLevelMapItem `protobuf:"bytes,3,opt,name=stock,proto3,oneof"`
 }
 
+type WarehouseStockListResponseItem_Figures struct {
+	Figures *WarehouseHeldFiguresMapItem `protobuf:"bytes,4,opt,name=figures,proto3,oneof"`
+}
+
 func (*WarehouseStockListResponseItem_General) isWarehouseStockListResponseItem_D() {}
 
 func (*WarehouseStockListResponseItem_Product) isWarehouseStockListResponseItem_D() {}
 
 func (*WarehouseStockListResponseItem_Stock) isWarehouseStockListResponseItem_D() {}
+
+func (*WarehouseStockListResponseItem_Figures) isWarehouseStockListResponseItem_D() {}
+
+// WarehouseStockListTotals is the summary cards (the-warehouse-product-pages-take-the-selling-shape: products held, units
+// on hand, stock value) over the WHOLE narrowed list — the term, the tags and the owner applied, never the page.
+type WarehouseStockListTotals struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The narrowed list's size — `page_info.total_items`, the ones at 0 included.
+	Products uint64 `protobuf:"varint,1,opt,name=products,proto3" json:"products,omitempty"`
+	// How many of them have 0 units here now.
+	AtZero uint64 `protobuf:"varint,2,opt,name=at_zero,json=atZero,proto3" json:"at_zero,omitempty"`
+	// Their units on hand here — the STOCK slice's figure (the placement ledger summed), summed over them.
+	Units int64 `protobuf:"varint,3,opt,name=units,proto3" json:"units,omitempty"`
+	// Their stock value here — the FIGURES slice's `stock_value`, summed over them.
+	Value         float64 `protobuf:"fixed64,4,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WarehouseStockListTotals) Reset() {
+	*x = WarehouseStockListTotals{}
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WarehouseStockListTotals) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WarehouseStockListTotals) ProtoMessage() {}
+
+func (x *WarehouseStockListTotals) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WarehouseStockListTotals.ProtoReflect.Descriptor instead.
+func (*WarehouseStockListTotals) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *WarehouseStockListTotals) GetProducts() uint64 {
+	if x != nil {
+		return x.Products
+	}
+	return 0
+}
+
+func (x *WarehouseStockListTotals) GetAtZero() uint64 {
+	if x != nil {
+		return x.AtZero
+	}
+	return 0
+}
+
+func (x *WarehouseStockListTotals) GetUnits() int64 {
+	if x != nil {
+		return x.Units
+	}
+	return 0
+}
+
+func (x *WarehouseStockListTotals) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
 
 type WarehouseStockListResponse struct {
 	state protoimpl.MessageState            `protogen:"open.v1"`
@@ -4653,16 +4900,19 @@ type WarehouseStockListResponse struct {
 	Ids      []uint64     `protobuf:"varint,2,rep,packed,name=ids,proto3" json:"ids,omitempty"`
 	PageInfo *v1.PageInfo `protobuf:"bytes,3,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
 	// How many products wait for this warehouse's reprint of changed codes (ProductReprintList's total) — only when
-	// `data_request` asks WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING, else 0. The search and the tag filter never narrow
-	// it: it counts this warehouse's waits, not the page's rows.
+	// `data_request` asks WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING, else 0. The search, the tag and the owner filters
+	// never narrow it: it counts this warehouse's waits, not the page's rows.
 	ReprintWaiting uint32 `protobuf:"varint,4,opt,name=reprint_waiting,json=reprintWaiting,proto3" json:"reprint_waiting,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The summary cards over the whole narrowed list — only when `data_request` asks WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS,
+	// else absent.
+	Totals        *WarehouseStockListTotals `protobuf:"bytes,5,opt,name=totals,proto3" json:"totals,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WarehouseStockListResponse) Reset() {
 	*x = WarehouseStockListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[48]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4674,7 +4924,7 @@ func (x *WarehouseStockListResponse) String() string {
 func (*WarehouseStockListResponse) ProtoMessage() {}
 
 func (x *WarehouseStockListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[48]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4687,7 +4937,7 @@ func (x *WarehouseStockListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarehouseStockListResponse.ProtoReflect.Descriptor instead.
 func (*WarehouseStockListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{48}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *WarehouseStockListResponse) GetItems() []*WarehouseStockListResponseItem {
@@ -4718,6 +4968,13 @@ func (x *WarehouseStockListResponse) GetReprintWaiting() uint32 {
 	return 0
 }
 
+func (x *WarehouseStockListResponse) GetTotals() *WarehouseStockListTotals {
+	if x != nil {
+		return x.Totals
+	}
+	return nil
+}
+
 // ProductReprintList — the warehouse's reprint of changed product codes (backlog #151, #141 P3;
 // products-have-their-own-tag-list, its 🔄 *what clears*: the tag comes off once each warehouse holding stock has printed
 // the new labels — a NEW print, of the tagged products' placements, opened from the warehouse's Products list).
@@ -4740,7 +4997,7 @@ type ProductReprintListRequest struct {
 
 func (x *ProductReprintListRequest) Reset() {
 	*x = ProductReprintListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[49]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4752,7 +5009,7 @@ func (x *ProductReprintListRequest) String() string {
 func (*ProductReprintListRequest) ProtoMessage() {}
 
 func (x *ProductReprintListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[49]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4765,7 +5022,7 @@ func (x *ProductReprintListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintListRequest.ProtoReflect.Descriptor instead.
 func (*ProductReprintListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{49}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ProductReprintListRequest) GetWarehouseId() uint64 {
@@ -4796,7 +5053,7 @@ type ProductReprintLabel struct {
 
 func (x *ProductReprintLabel) Reset() {
 	*x = ProductReprintLabel{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[50]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4808,7 +5065,7 @@ func (x *ProductReprintLabel) String() string {
 func (*ProductReprintLabel) ProtoMessage() {}
 
 func (x *ProductReprintLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[50]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4821,7 +5078,7 @@ func (x *ProductReprintLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintLabel.ProtoReflect.Descriptor instead.
 func (*ProductReprintLabel) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{50}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ProductReprintLabel) GetPlacementId() uint64 {
@@ -4864,7 +5121,7 @@ type ProductReprintItem struct {
 
 func (x *ProductReprintItem) Reset() {
 	*x = ProductReprintItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[51]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4876,7 +5133,7 @@ func (x *ProductReprintItem) String() string {
 func (*ProductReprintItem) ProtoMessage() {}
 
 func (x *ProductReprintItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[51]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4889,7 +5146,7 @@ func (x *ProductReprintItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintItem.ProtoReflect.Descriptor instead.
 func (*ProductReprintItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{51}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ProductReprintItem) GetProductId() uint64 {
@@ -4939,7 +5196,7 @@ type ProductReprintListResponse struct {
 
 func (x *ProductReprintListResponse) Reset() {
 	*x = ProductReprintListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[52]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4951,7 +5208,7 @@ func (x *ProductReprintListResponse) String() string {
 func (*ProductReprintListResponse) ProtoMessage() {}
 
 func (x *ProductReprintListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[52]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4964,7 +5221,7 @@ func (x *ProductReprintListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintListResponse.ProtoReflect.Descriptor instead.
 func (*ProductReprintListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{52}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ProductReprintListResponse) GetItems() []*ProductReprintItem {
@@ -4999,7 +5256,7 @@ type ProductReprintRecordRequest struct {
 
 func (x *ProductReprintRecordRequest) Reset() {
 	*x = ProductReprintRecordRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[53]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5011,7 +5268,7 @@ func (x *ProductReprintRecordRequest) String() string {
 func (*ProductReprintRecordRequest) ProtoMessage() {}
 
 func (x *ProductReprintRecordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[53]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5024,7 +5281,7 @@ func (x *ProductReprintRecordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintRecordRequest.ProtoReflect.Descriptor instead.
 func (*ProductReprintRecordRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{53}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ProductReprintRecordRequest) GetWarehouseId() uint64 {
@@ -5053,7 +5310,7 @@ type ProductReprintPrinted struct {
 
 func (x *ProductReprintPrinted) Reset() {
 	*x = ProductReprintPrinted{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[54]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5065,7 +5322,7 @@ func (x *ProductReprintPrinted) String() string {
 func (*ProductReprintPrinted) ProtoMessage() {}
 
 func (x *ProductReprintPrinted) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[54]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5078,7 +5335,7 @@ func (x *ProductReprintPrinted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintPrinted.ProtoReflect.Descriptor instead.
 func (*ProductReprintPrinted) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{54}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ProductReprintPrinted) GetProductId() uint64 {
@@ -5109,7 +5366,7 @@ type ProductReprintRecordResponse struct {
 
 func (x *ProductReprintRecordResponse) Reset() {
 	*x = ProductReprintRecordResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[55]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5121,7 +5378,7 @@ func (x *ProductReprintRecordResponse) String() string {
 func (*ProductReprintRecordResponse) ProtoMessage() {}
 
 func (x *ProductReprintRecordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[55]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5134,7 +5391,7 @@ func (x *ProductReprintRecordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductReprintRecordResponse.ProtoReflect.Descriptor instead.
 func (*ProductReprintRecordResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{55}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ProductReprintRecordResponse) GetClearedIds() []uint64 {
@@ -5178,7 +5435,7 @@ type ProductPlacesRequest struct {
 
 func (x *ProductPlacesRequest) Reset() {
 	*x = ProductPlacesRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[56]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5190,7 +5447,7 @@ func (x *ProductPlacesRequest) String() string {
 func (*ProductPlacesRequest) ProtoMessage() {}
 
 func (x *ProductPlacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[56]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5203,7 +5460,7 @@ func (x *ProductPlacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacesRequest.ProtoReflect.Descriptor instead.
 func (*ProductPlacesRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{56}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ProductPlacesRequest) GetWarehouseId() uint64 {
@@ -5236,7 +5493,7 @@ type ProductPlacesFilter struct {
 
 func (x *ProductPlacesFilter) Reset() {
 	*x = ProductPlacesFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[57]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5248,7 +5505,7 @@ func (x *ProductPlacesFilter) String() string {
 func (*ProductPlacesFilter) ProtoMessage() {}
 
 func (x *ProductPlacesFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[57]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5261,7 +5518,7 @@ func (x *ProductPlacesFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacesFilter.ProtoReflect.Descriptor instead.
 func (*ProductPlacesFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{57}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ProductPlacesFilter) GetIds() []uint64 {
@@ -5281,7 +5538,7 @@ type ProductPlaceMapItem struct {
 
 func (x *ProductPlaceMapItem) Reset() {
 	*x = ProductPlaceMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[58]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5293,7 +5550,7 @@ func (x *ProductPlaceMapItem) String() string {
 func (*ProductPlaceMapItem) ProtoMessage() {}
 
 func (x *ProductPlaceMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[58]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5306,7 +5563,7 @@ func (x *ProductPlaceMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlaceMapItem.ProtoReflect.Descriptor instead.
 func (*ProductPlaceMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{58}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ProductPlaceMapItem) GetMapData() map[uint64]*ProductPlace {
@@ -5329,7 +5586,7 @@ type ProductPlacesResponseItem struct {
 
 func (x *ProductPlacesResponseItem) Reset() {
 	*x = ProductPlacesResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[59]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5341,7 +5598,7 @@ func (x *ProductPlacesResponseItem) String() string {
 func (*ProductPlacesResponseItem) ProtoMessage() {}
 
 func (x *ProductPlacesResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[59]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5354,7 +5611,7 @@ func (x *ProductPlacesResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacesResponseItem.ProtoReflect.Descriptor instead.
 func (*ProductPlacesResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{59}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ProductPlacesResponseItem) GetD() isProductPlacesResponseItem_D {
@@ -5407,7 +5664,7 @@ type ProductPlacesResponseList struct {
 
 func (x *ProductPlacesResponseList) Reset() {
 	*x = ProductPlacesResponseList{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[60]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5419,7 +5676,7 @@ func (x *ProductPlacesResponseList) String() string {
 func (*ProductPlacesResponseList) ProtoMessage() {}
 
 func (x *ProductPlacesResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[60]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5432,7 +5689,7 @@ func (x *ProductPlacesResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacesResponseList.ProtoReflect.Descriptor instead.
 func (*ProductPlacesResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{60}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ProductPlacesResponseList) GetItems() []*ProductPlacesResponseItem {
@@ -5457,7 +5714,7 @@ type ProductPlace struct {
 
 func (x *ProductPlace) Reset() {
 	*x = ProductPlace{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[61]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5469,7 +5726,7 @@ func (x *ProductPlace) String() string {
 func (*ProductPlace) ProtoMessage() {}
 
 func (x *ProductPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[61]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5482,7 +5739,7 @@ func (x *ProductPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlace.ProtoReflect.Descriptor instead.
 func (*ProductPlace) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{61}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ProductPlace) GetProductId() uint64 {
@@ -5522,7 +5779,7 @@ type ProductPlacesResponse struct {
 
 func (x *ProductPlacesResponse) Reset() {
 	*x = ProductPlacesResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[62]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5534,7 +5791,7 @@ func (x *ProductPlacesResponse) String() string {
 func (*ProductPlacesResponse) ProtoMessage() {}
 
 func (x *ProductPlacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[62]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5547,7 +5804,7 @@ func (x *ProductPlacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacesResponse.ProtoReflect.Descriptor instead.
 func (*ProductPlacesResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{62}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ProductPlacesResponse) GetItems() map[uint64]*ProductPlacesResponseList {
@@ -5617,7 +5874,7 @@ type StockBatch struct {
 
 func (x *StockBatch) Reset() {
 	*x = StockBatch{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[63]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5629,7 +5886,7 @@ func (x *StockBatch) String() string {
 func (*StockBatch) ProtoMessage() {}
 
 func (x *StockBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[63]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5642,7 +5899,7 @@ func (x *StockBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StockBatch.ProtoReflect.Descriptor instead.
 func (*StockBatch) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{63}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *StockBatch) GetId() uint64 {
@@ -5832,7 +6089,7 @@ type BatchListRequest struct {
 
 func (x *BatchListRequest) Reset() {
 	*x = BatchListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[64]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5844,7 +6101,7 @@ func (x *BatchListRequest) String() string {
 func (*BatchListRequest) ProtoMessage() {}
 
 func (x *BatchListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[64]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5857,7 +6114,7 @@ func (x *BatchListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchListRequest.ProtoReflect.Descriptor instead.
 func (*BatchListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{64}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *BatchListRequest) GetTeamId() uint64 {
@@ -5907,7 +6164,7 @@ type BatchListFilter struct {
 
 func (x *BatchListFilter) Reset() {
 	*x = BatchListFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[65]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5919,7 +6176,7 @@ func (x *BatchListFilter) String() string {
 func (*BatchListFilter) ProtoMessage() {}
 
 func (x *BatchListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[65]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5932,7 +6189,7 @@ func (x *BatchListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchListFilter.ProtoReflect.Descriptor instead.
 func (*BatchListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{65}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *BatchListFilter) GetProductId() uint64 {
@@ -6000,7 +6257,7 @@ type BatchMapItem struct {
 
 func (x *BatchMapItem) Reset() {
 	*x = BatchMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[66]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6012,7 +6269,7 @@ func (x *BatchMapItem) String() string {
 func (*BatchMapItem) ProtoMessage() {}
 
 func (x *BatchMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[66]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6025,7 +6282,7 @@ func (x *BatchMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchMapItem.ProtoReflect.Descriptor instead.
 func (*BatchMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{66}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *BatchMapItem) GetMapData() map[uint64]*StockBatch {
@@ -6048,7 +6305,7 @@ type BatchListResponseItem struct {
 
 func (x *BatchListResponseItem) Reset() {
 	*x = BatchListResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[67]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6060,7 +6317,7 @@ func (x *BatchListResponseItem) String() string {
 func (*BatchListResponseItem) ProtoMessage() {}
 
 func (x *BatchListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[67]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6073,7 +6330,7 @@ func (x *BatchListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchListResponseItem.ProtoReflect.Descriptor instead.
 func (*BatchListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{67}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *BatchListResponseItem) GetD() isBatchListResponseItem_D {
@@ -6130,7 +6387,7 @@ type BatchListResponse struct {
 
 func (x *BatchListResponse) Reset() {
 	*x = BatchListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[68]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6142,7 +6399,7 @@ func (x *BatchListResponse) String() string {
 func (*BatchListResponse) ProtoMessage() {}
 
 func (x *BatchListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[68]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6155,7 +6412,7 @@ func (x *BatchListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchListResponse.ProtoReflect.Descriptor instead.
 func (*BatchListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{68}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *BatchListResponse) GetItems() []*BatchListResponseItem {
@@ -6211,7 +6468,7 @@ type CostLayer struct {
 
 func (x *CostLayer) Reset() {
 	*x = CostLayer{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[69]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6223,7 +6480,7 @@ func (x *CostLayer) String() string {
 func (*CostLayer) ProtoMessage() {}
 
 func (x *CostLayer) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[69]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6236,7 +6493,7 @@ func (x *CostLayer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostLayer.ProtoReflect.Descriptor instead.
 func (*CostLayer) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{69}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *CostLayer) GetUnitCost() float64 {
@@ -6279,7 +6536,7 @@ type CostLayerListRequest struct {
 
 func (x *CostLayerListRequest) Reset() {
 	*x = CostLayerListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[70]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6291,7 +6548,7 @@ func (x *CostLayerListRequest) String() string {
 func (*CostLayerListRequest) ProtoMessage() {}
 
 func (x *CostLayerListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[70]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6304,7 +6561,7 @@ func (x *CostLayerListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostLayerListRequest.ProtoReflect.Descriptor instead.
 func (*CostLayerListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{70}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *CostLayerListRequest) GetTeamId() uint64 {
@@ -6344,7 +6601,7 @@ type CostLayerListFilter struct {
 
 func (x *CostLayerListFilter) Reset() {
 	*x = CostLayerListFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[71]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6356,7 +6613,7 @@ func (x *CostLayerListFilter) String() string {
 func (*CostLayerListFilter) ProtoMessage() {}
 
 func (x *CostLayerListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[71]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6369,7 +6626,7 @@ func (x *CostLayerListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostLayerListFilter.ProtoReflect.Descriptor instead.
 func (*CostLayerListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{71}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *CostLayerListFilter) GetProductId() uint64 {
@@ -6390,7 +6647,7 @@ type CostLayerMapItem struct {
 
 func (x *CostLayerMapItem) Reset() {
 	*x = CostLayerMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[72]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6402,7 +6659,7 @@ func (x *CostLayerMapItem) String() string {
 func (*CostLayerMapItem) ProtoMessage() {}
 
 func (x *CostLayerMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[72]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6415,7 +6672,7 @@ func (x *CostLayerMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostLayerMapItem.ProtoReflect.Descriptor instead.
 func (*CostLayerMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{72}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *CostLayerMapItem) GetMapData() map[uint64]*CostLayer {
@@ -6438,7 +6695,7 @@ type CostLayerListResponseItem struct {
 
 func (x *CostLayerListResponseItem) Reset() {
 	*x = CostLayerListResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[73]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6450,7 +6707,7 @@ func (x *CostLayerListResponseItem) String() string {
 func (*CostLayerListResponseItem) ProtoMessage() {}
 
 func (x *CostLayerListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[73]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6463,7 +6720,7 @@ func (x *CostLayerListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostLayerListResponseItem.ProtoReflect.Descriptor instead.
 func (*CostLayerListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{73}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *CostLayerListResponseItem) GetD() isCostLayerListResponseItem_D {
@@ -6519,7 +6776,7 @@ type CostLayerListResponse struct {
 
 func (x *CostLayerListResponse) Reset() {
 	*x = CostLayerListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[74]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6531,7 +6788,7 @@ func (x *CostLayerListResponse) String() string {
 func (*CostLayerListResponse) ProtoMessage() {}
 
 func (x *CostLayerListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[74]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6544,7 +6801,7 @@ func (x *CostLayerListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CostLayerListResponse.ProtoReflect.Descriptor instead.
 func (*CostLayerListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{74}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *CostLayerListResponse) GetItems() []*CostLayerListResponseItem {
@@ -6592,7 +6849,7 @@ type ProductPlacement struct {
 
 func (x *ProductPlacement) Reset() {
 	*x = ProductPlacement{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[75]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6604,7 +6861,7 @@ func (x *ProductPlacement) String() string {
 func (*ProductPlacement) ProtoMessage() {}
 
 func (x *ProductPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[75]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6617,7 +6874,7 @@ func (x *ProductPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacement.ProtoReflect.Descriptor instead.
 func (*ProductPlacement) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{75}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ProductPlacement) GetRackId() uint64 {
@@ -6667,7 +6924,7 @@ type PlacementListRequest struct {
 
 func (x *PlacementListRequest) Reset() {
 	*x = PlacementListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[76]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6679,7 +6936,7 @@ func (x *PlacementListRequest) String() string {
 func (*PlacementListRequest) ProtoMessage() {}
 
 func (x *PlacementListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[76]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6692,7 +6949,7 @@ func (x *PlacementListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlacementListRequest.ProtoReflect.Descriptor instead.
 func (*PlacementListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{76}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *PlacementListRequest) GetTeamId() uint64 {
@@ -6732,7 +6989,7 @@ type PlacementListFilter struct {
 
 func (x *PlacementListFilter) Reset() {
 	*x = PlacementListFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[77]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6744,7 +7001,7 @@ func (x *PlacementListFilter) String() string {
 func (*PlacementListFilter) ProtoMessage() {}
 
 func (x *PlacementListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[77]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6757,7 +7014,7 @@ func (x *PlacementListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlacementListFilter.ProtoReflect.Descriptor instead.
 func (*PlacementListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{77}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *PlacementListFilter) GetProductId() uint64 {
@@ -6777,7 +7034,7 @@ type ProductPlacementMapItem struct {
 
 func (x *ProductPlacementMapItem) Reset() {
 	*x = ProductPlacementMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[78]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6789,7 +7046,7 @@ func (x *ProductPlacementMapItem) String() string {
 func (*ProductPlacementMapItem) ProtoMessage() {}
 
 func (x *ProductPlacementMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[78]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6802,7 +7059,7 @@ func (x *ProductPlacementMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductPlacementMapItem.ProtoReflect.Descriptor instead.
 func (*ProductPlacementMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{78}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ProductPlacementMapItem) GetMapData() map[uint64]*ProductPlacement {
@@ -6825,7 +7082,7 @@ type PlacementListResponseItem struct {
 
 func (x *PlacementListResponseItem) Reset() {
 	*x = PlacementListResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[79]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6837,7 +7094,7 @@ func (x *PlacementListResponseItem) String() string {
 func (*PlacementListResponseItem) ProtoMessage() {}
 
 func (x *PlacementListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[79]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6850,7 +7107,7 @@ func (x *PlacementListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlacementListResponseItem.ProtoReflect.Descriptor instead.
 func (*PlacementListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{79}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *PlacementListResponseItem) GetD() isPlacementListResponseItem_D {
@@ -6905,7 +7162,7 @@ type PlacementListResponse struct {
 
 func (x *PlacementListResponse) Reset() {
 	*x = PlacementListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[80]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6917,7 +7174,7 @@ func (x *PlacementListResponse) String() string {
 func (*PlacementListResponse) ProtoMessage() {}
 
 func (x *PlacementListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[80]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6930,7 +7187,7 @@ func (x *PlacementListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlacementListResponse.ProtoReflect.Descriptor instead.
 func (*PlacementListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{80}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *PlacementListResponse) GetItems() []*PlacementListResponseItem {
@@ -6964,7 +7221,7 @@ type ProductStockSummaryRequest struct {
 
 func (x *ProductStockSummaryRequest) Reset() {
 	*x = ProductStockSummaryRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[81]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6976,7 +7233,7 @@ func (x *ProductStockSummaryRequest) String() string {
 func (*ProductStockSummaryRequest) ProtoMessage() {}
 
 func (x *ProductStockSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[81]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6989,7 +7246,7 @@ func (x *ProductStockSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductStockSummaryRequest.ProtoReflect.Descriptor instead.
 func (*ProductStockSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{81}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ProductStockSummaryRequest) GetTeamId() uint64 {
@@ -7026,7 +7283,7 @@ type ProductStockSummaryResponse struct {
 
 func (x *ProductStockSummaryResponse) Reset() {
 	*x = ProductStockSummaryResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[82]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7038,7 +7295,7 @@ func (x *ProductStockSummaryResponse) String() string {
 func (*ProductStockSummaryResponse) ProtoMessage() {}
 
 func (x *ProductStockSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[82]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7051,7 +7308,7 @@ func (x *ProductStockSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductStockSummaryResponse.ProtoReflect.Descriptor instead.
 func (*ProductStockSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{82}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ProductStockSummaryResponse) GetReadyQty() int64 {
@@ -7106,7 +7363,7 @@ type BatchDetailRequest struct {
 
 func (x *BatchDetailRequest) Reset() {
 	*x = BatchDetailRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[83]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7118,7 +7375,7 @@ func (x *BatchDetailRequest) String() string {
 func (*BatchDetailRequest) ProtoMessage() {}
 
 func (x *BatchDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[83]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7131,7 +7388,7 @@ func (x *BatchDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchDetailRequest.ProtoReflect.Descriptor instead.
 func (*BatchDetailRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{83}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *BatchDetailRequest) GetTeamId() uint64 {
@@ -7174,7 +7431,7 @@ type BatchDetailResponse struct {
 
 func (x *BatchDetailResponse) Reset() {
 	*x = BatchDetailResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[84]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7186,7 +7443,7 @@ func (x *BatchDetailResponse) String() string {
 func (*BatchDetailResponse) ProtoMessage() {}
 
 func (x *BatchDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[84]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7199,7 +7456,7 @@ func (x *BatchDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchDetailResponse.ProtoReflect.Descriptor instead.
 func (*BatchDetailResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{84}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *BatchDetailResponse) GetBatch() *StockBatch {
@@ -7272,7 +7529,7 @@ type BatchShelf struct {
 
 func (x *BatchShelf) Reset() {
 	*x = BatchShelf{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[85]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7284,7 +7541,7 @@ func (x *BatchShelf) String() string {
 func (*BatchShelf) ProtoMessage() {}
 
 func (x *BatchShelf) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[85]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7297,7 +7554,7 @@ func (x *BatchShelf) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchShelf.ProtoReflect.Descriptor instead.
 func (*BatchShelf) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{85}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *BatchShelf) GetRackId() uint64 {
@@ -7333,7 +7590,7 @@ type BatchPlacementListRequest struct {
 
 func (x *BatchPlacementListRequest) Reset() {
 	*x = BatchPlacementListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[86]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7345,7 +7602,7 @@ func (x *BatchPlacementListRequest) String() string {
 func (*BatchPlacementListRequest) ProtoMessage() {}
 
 func (x *BatchPlacementListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[86]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7358,7 +7615,7 @@ func (x *BatchPlacementListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchPlacementListRequest.ProtoReflect.Descriptor instead.
 func (*BatchPlacementListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{86}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *BatchPlacementListRequest) GetTeamId() uint64 {
@@ -7398,7 +7655,7 @@ type BatchPlacementListFilter struct {
 
 func (x *BatchPlacementListFilter) Reset() {
 	*x = BatchPlacementListFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[87]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7410,7 +7667,7 @@ func (x *BatchPlacementListFilter) String() string {
 func (*BatchPlacementListFilter) ProtoMessage() {}
 
 func (x *BatchPlacementListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[87]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7423,7 +7680,7 @@ func (x *BatchPlacementListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchPlacementListFilter.ProtoReflect.Descriptor instead.
 func (*BatchPlacementListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{87}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *BatchPlacementListFilter) GetBatchId() uint64 {
@@ -7443,7 +7700,7 @@ type BatchShelfMapItem struct {
 
 func (x *BatchShelfMapItem) Reset() {
 	*x = BatchShelfMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[88]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7455,7 +7712,7 @@ func (x *BatchShelfMapItem) String() string {
 func (*BatchShelfMapItem) ProtoMessage() {}
 
 func (x *BatchShelfMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[88]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7468,7 +7725,7 @@ func (x *BatchShelfMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchShelfMapItem.ProtoReflect.Descriptor instead.
 func (*BatchShelfMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{88}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *BatchShelfMapItem) GetMapData() map[uint64]*BatchShelf {
@@ -7491,7 +7748,7 @@ type BatchPlacementListResponseItem struct {
 
 func (x *BatchPlacementListResponseItem) Reset() {
 	*x = BatchPlacementListResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[89]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7503,7 +7760,7 @@ func (x *BatchPlacementListResponseItem) String() string {
 func (*BatchPlacementListResponseItem) ProtoMessage() {}
 
 func (x *BatchPlacementListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[89]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7516,7 +7773,7 @@ func (x *BatchPlacementListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchPlacementListResponseItem.ProtoReflect.Descriptor instead.
 func (*BatchPlacementListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{89}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *BatchPlacementListResponseItem) GetD() isBatchPlacementListResponseItem_D {
@@ -7571,7 +7828,7 @@ type BatchPlacementListResponse struct {
 
 func (x *BatchPlacementListResponse) Reset() {
 	*x = BatchPlacementListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[90]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7583,7 +7840,7 @@ func (x *BatchPlacementListResponse) String() string {
 func (*BatchPlacementListResponse) ProtoMessage() {}
 
 func (x *BatchPlacementListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[90]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7596,7 +7853,7 @@ func (x *BatchPlacementListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchPlacementListResponse.ProtoReflect.Descriptor instead.
 func (*BatchPlacementListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{90}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *BatchPlacementListResponse) GetItems() []*BatchPlacementListResponseItem {
@@ -7638,7 +7895,7 @@ type BatchReceiptRequest struct {
 
 func (x *BatchReceiptRequest) Reset() {
 	*x = BatchReceiptRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[91]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7650,7 +7907,7 @@ func (x *BatchReceiptRequest) String() string {
 func (*BatchReceiptRequest) ProtoMessage() {}
 
 func (x *BatchReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[91]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7663,7 +7920,7 @@ func (x *BatchReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReceiptRequest.ProtoReflect.Descriptor instead.
 func (*BatchReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{91}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *BatchReceiptRequest) GetTeamId() uint64 {
@@ -7702,7 +7959,7 @@ type BatchReceiptLine struct {
 
 func (x *BatchReceiptLine) Reset() {
 	*x = BatchReceiptLine{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[92]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7714,7 +7971,7 @@ func (x *BatchReceiptLine) String() string {
 func (*BatchReceiptLine) ProtoMessage() {}
 
 func (x *BatchReceiptLine) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[92]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7727,7 +7984,7 @@ func (x *BatchReceiptLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReceiptLine.ProtoReflect.Descriptor instead.
 func (*BatchReceiptLine) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{92}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *BatchReceiptLine) GetBatchId() uint64 {
@@ -7826,7 +8083,7 @@ type BatchReceiptResponse struct {
 
 func (x *BatchReceiptResponse) Reset() {
 	*x = BatchReceiptResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[93]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7838,7 +8095,7 @@ func (x *BatchReceiptResponse) String() string {
 func (*BatchReceiptResponse) ProtoMessage() {}
 
 func (x *BatchReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[93]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7851,7 +8108,7 @@ func (x *BatchReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReceiptResponse.ProtoReflect.Descriptor instead.
 func (*BatchReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{93}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *BatchReceiptResponse) GetDeliveryId() uint64 {
@@ -7968,7 +8225,7 @@ type OwnerStockItem struct {
 
 func (x *OwnerStockItem) Reset() {
 	*x = OwnerStockItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[94]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7980,7 +8237,7 @@ func (x *OwnerStockItem) String() string {
 func (*OwnerStockItem) ProtoMessage() {}
 
 func (x *OwnerStockItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[94]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7993,7 +8250,7 @@ func (x *OwnerStockItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockItem.ProtoReflect.Descriptor instead.
 func (*OwnerStockItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{94}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *OwnerStockItem) GetReadyQty() int64 {
@@ -8082,7 +8339,7 @@ type OwnerStockMapItem struct {
 
 func (x *OwnerStockMapItem) Reset() {
 	*x = OwnerStockMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[95]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8094,7 +8351,7 @@ func (x *OwnerStockMapItem) String() string {
 func (*OwnerStockMapItem) ProtoMessage() {}
 
 func (x *OwnerStockMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[95]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8107,7 +8364,7 @@ func (x *OwnerStockMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockMapItem.ProtoReflect.Descriptor instead.
 func (*OwnerStockMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{95}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *OwnerStockMapItem) GetMapData() map[uint64]*OwnerStockItem {
@@ -8134,7 +8391,7 @@ type OwnerStockByIdsFilter struct {
 
 func (x *OwnerStockByIdsFilter) Reset() {
 	*x = OwnerStockByIdsFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[96]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8146,7 +8403,7 @@ func (x *OwnerStockByIdsFilter) String() string {
 func (*OwnerStockByIdsFilter) ProtoMessage() {}
 
 func (x *OwnerStockByIdsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[96]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8159,7 +8416,7 @@ func (x *OwnerStockByIdsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockByIdsFilter.ProtoReflect.Descriptor instead.
 func (*OwnerStockByIdsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{96}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *OwnerStockByIdsFilter) GetProductIds() []uint64 {
@@ -8191,7 +8448,7 @@ type OwnerStockByIdsRequest struct {
 
 func (x *OwnerStockByIdsRequest) Reset() {
 	*x = OwnerStockByIdsRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[97]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8203,7 +8460,7 @@ func (x *OwnerStockByIdsRequest) String() string {
 func (*OwnerStockByIdsRequest) ProtoMessage() {}
 
 func (x *OwnerStockByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[97]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8216,7 +8473,7 @@ func (x *OwnerStockByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockByIdsRequest.ProtoReflect.Descriptor instead.
 func (*OwnerStockByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{97}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *OwnerStockByIdsRequest) GetTeamId() uint64 {
@@ -8252,7 +8509,7 @@ type OwnerStockByIdsResponseItem struct {
 
 func (x *OwnerStockByIdsResponseItem) Reset() {
 	*x = OwnerStockByIdsResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[98]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8264,7 +8521,7 @@ func (x *OwnerStockByIdsResponseItem) String() string {
 func (*OwnerStockByIdsResponseItem) ProtoMessage() {}
 
 func (x *OwnerStockByIdsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[98]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8277,7 +8534,7 @@ func (x *OwnerStockByIdsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockByIdsResponseItem.ProtoReflect.Descriptor instead.
 func (*OwnerStockByIdsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{98}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *OwnerStockByIdsResponseItem) GetD() isOwnerStockByIdsResponseItem_D {
@@ -8315,7 +8572,7 @@ type OwnerStockByIdsResponseList struct {
 
 func (x *OwnerStockByIdsResponseList) Reset() {
 	*x = OwnerStockByIdsResponseList{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[99]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8327,7 +8584,7 @@ func (x *OwnerStockByIdsResponseList) String() string {
 func (*OwnerStockByIdsResponseList) ProtoMessage() {}
 
 func (x *OwnerStockByIdsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[99]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8340,7 +8597,7 @@ func (x *OwnerStockByIdsResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockByIdsResponseList.ProtoReflect.Descriptor instead.
 func (*OwnerStockByIdsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{99}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *OwnerStockByIdsResponseList) GetItems() []*OwnerStockByIdsResponseItem {
@@ -8361,7 +8618,7 @@ type OwnerStockByIdsResponse struct {
 
 func (x *OwnerStockByIdsResponse) Reset() {
 	*x = OwnerStockByIdsResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[100]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8373,7 +8630,7 @@ func (x *OwnerStockByIdsResponse) String() string {
 func (*OwnerStockByIdsResponse) ProtoMessage() {}
 
 func (x *OwnerStockByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[100]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8386,7 +8643,7 @@ func (x *OwnerStockByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockByIdsResponse.ProtoReflect.Descriptor instead.
 func (*OwnerStockByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{100}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *OwnerStockByIdsResponse) GetItems() map[uint64]*OwnerStockByIdsResponseList {
@@ -8419,7 +8676,7 @@ type OwnerStockPreview struct {
 
 func (x *OwnerStockPreview) Reset() {
 	*x = OwnerStockPreview{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[101]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8431,7 +8688,7 @@ func (x *OwnerStockPreview) String() string {
 func (*OwnerStockPreview) ProtoMessage() {}
 
 func (x *OwnerStockPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[101]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8444,7 +8701,7 @@ func (x *OwnerStockPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockPreview.ProtoReflect.Descriptor instead.
 func (*OwnerStockPreview) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{101}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *OwnerStockPreview) GetReadyQty() int64 {
@@ -8506,7 +8763,7 @@ type OwnerStockStatFilter struct {
 
 func (x *OwnerStockStatFilter) Reset() {
 	*x = OwnerStockStatFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[102]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8518,7 +8775,7 @@ func (x *OwnerStockStatFilter) String() string {
 func (*OwnerStockStatFilter) ProtoMessage() {}
 
 func (x *OwnerStockStatFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[102]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8531,7 +8788,7 @@ func (x *OwnerStockStatFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockStatFilter.ProtoReflect.Descriptor instead.
 func (*OwnerStockStatFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{102}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *OwnerStockStatFilter) GetWarehouseId() uint64 {
@@ -8551,7 +8808,7 @@ type OwnerStockStatRequest struct {
 
 func (x *OwnerStockStatRequest) Reset() {
 	*x = OwnerStockStatRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[103]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8563,7 +8820,7 @@ func (x *OwnerStockStatRequest) String() string {
 func (*OwnerStockStatRequest) ProtoMessage() {}
 
 func (x *OwnerStockStatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[103]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8576,7 +8833,7 @@ func (x *OwnerStockStatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockStatRequest.ProtoReflect.Descriptor instead.
 func (*OwnerStockStatRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{103}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *OwnerStockStatRequest) GetTeamId() uint64 {
@@ -8602,7 +8859,7 @@ type OwnerStockStatResponse struct {
 
 func (x *OwnerStockStatResponse) Reset() {
 	*x = OwnerStockStatResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[104]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8614,7 +8871,7 @@ func (x *OwnerStockStatResponse) String() string {
 func (*OwnerStockStatResponse) ProtoMessage() {}
 
 func (x *OwnerStockStatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[104]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8627,7 +8884,7 @@ func (x *OwnerStockStatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockStatResponse.ProtoReflect.Descriptor instead.
 func (*OwnerStockStatResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{104}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *OwnerStockStatResponse) GetPreview() *OwnerStockPreview {
@@ -8648,7 +8905,7 @@ type OwnerCostLayerListFilter struct {
 
 func (x *OwnerCostLayerListFilter) Reset() {
 	*x = OwnerCostLayerListFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[105]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8660,7 +8917,7 @@ func (x *OwnerCostLayerListFilter) String() string {
 func (*OwnerCostLayerListFilter) ProtoMessage() {}
 
 func (x *OwnerCostLayerListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[105]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8673,7 +8930,7 @@ func (x *OwnerCostLayerListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerCostLayerListFilter.ProtoReflect.Descriptor instead.
 func (*OwnerCostLayerListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{105}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *OwnerCostLayerListFilter) GetProductId() uint64 {
@@ -8702,7 +8959,7 @@ type OwnerCostLayerListRequest struct {
 
 func (x *OwnerCostLayerListRequest) Reset() {
 	*x = OwnerCostLayerListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[106]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8714,7 +8971,7 @@ func (x *OwnerCostLayerListRequest) String() string {
 func (*OwnerCostLayerListRequest) ProtoMessage() {}
 
 func (x *OwnerCostLayerListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[106]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8727,7 +8984,7 @@ func (x *OwnerCostLayerListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerCostLayerListRequest.ProtoReflect.Descriptor instead.
 func (*OwnerCostLayerListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{106}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *OwnerCostLayerListRequest) GetTeamId() uint64 {
@@ -8774,7 +9031,7 @@ type OwnerCostLayerListResponse struct {
 
 func (x *OwnerCostLayerListResponse) Reset() {
 	*x = OwnerCostLayerListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[107]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8786,7 +9043,7 @@ func (x *OwnerCostLayerListResponse) String() string {
 func (*OwnerCostLayerListResponse) ProtoMessage() {}
 
 func (x *OwnerCostLayerListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[107]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8799,7 +9056,7 @@ func (x *OwnerCostLayerListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerCostLayerListResponse.ProtoReflect.Descriptor instead.
 func (*OwnerCostLayerListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{107}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *OwnerCostLayerListResponse) GetItems() []*CostLayerListResponseItem {
@@ -8841,7 +9098,7 @@ type OwnerBatchListFilter struct {
 
 func (x *OwnerBatchListFilter) Reset() {
 	*x = OwnerBatchListFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[108]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8853,7 +9110,7 @@ func (x *OwnerBatchListFilter) String() string {
 func (*OwnerBatchListFilter) ProtoMessage() {}
 
 func (x *OwnerBatchListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[108]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8866,7 +9123,7 @@ func (x *OwnerBatchListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerBatchListFilter.ProtoReflect.Descriptor instead.
 func (*OwnerBatchListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{108}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *OwnerBatchListFilter) GetProductId() uint64 {
@@ -8895,7 +9152,7 @@ type OwnerBatchListRequest struct {
 
 func (x *OwnerBatchListRequest) Reset() {
 	*x = OwnerBatchListRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[109]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8907,7 +9164,7 @@ func (x *OwnerBatchListRequest) String() string {
 func (*OwnerBatchListRequest) ProtoMessage() {}
 
 func (x *OwnerBatchListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[109]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8920,7 +9177,7 @@ func (x *OwnerBatchListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerBatchListRequest.ProtoReflect.Descriptor instead.
 func (*OwnerBatchListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{109}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *OwnerBatchListRequest) GetTeamId() uint64 {
@@ -8965,7 +9222,7 @@ type OwnerBatchListResponse struct {
 
 func (x *OwnerBatchListResponse) Reset() {
 	*x = OwnerBatchListResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[110]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8977,7 +9234,7 @@ func (x *OwnerBatchListResponse) String() string {
 func (*OwnerBatchListResponse) ProtoMessage() {}
 
 func (x *OwnerBatchListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[110]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8990,7 +9247,7 @@ func (x *OwnerBatchListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerBatchListResponse.ProtoReflect.Descriptor instead.
 func (*OwnerBatchListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{110}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *OwnerBatchListResponse) GetItems() []*BatchListResponseItem {
@@ -9067,7 +9324,7 @@ type OwnerMovement struct {
 
 func (x *OwnerMovement) Reset() {
 	*x = OwnerMovement{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[111]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9079,7 +9336,7 @@ func (x *OwnerMovement) String() string {
 func (*OwnerMovement) ProtoMessage() {}
 
 func (x *OwnerMovement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[111]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9092,7 +9349,7 @@ func (x *OwnerMovement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerMovement.ProtoReflect.Descriptor instead.
 func (*OwnerMovement) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{111}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *OwnerMovement) GetId() uint64 {
@@ -9235,7 +9492,7 @@ type OwnerStockHistoryFilter struct {
 
 func (x *OwnerStockHistoryFilter) Reset() {
 	*x = OwnerStockHistoryFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[112]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9247,7 +9504,7 @@ func (x *OwnerStockHistoryFilter) String() string {
 func (*OwnerStockHistoryFilter) ProtoMessage() {}
 
 func (x *OwnerStockHistoryFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[112]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9260,7 +9517,7 @@ func (x *OwnerStockHistoryFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockHistoryFilter.ProtoReflect.Descriptor instead.
 func (*OwnerStockHistoryFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{112}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *OwnerStockHistoryFilter) GetProductId() uint64 {
@@ -9310,7 +9567,7 @@ type OwnerStockHistoryRequest struct {
 
 func (x *OwnerStockHistoryRequest) Reset() {
 	*x = OwnerStockHistoryRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[113]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9322,7 +9579,7 @@ func (x *OwnerStockHistoryRequest) String() string {
 func (*OwnerStockHistoryRequest) ProtoMessage() {}
 
 func (x *OwnerStockHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[113]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9335,7 +9592,7 @@ func (x *OwnerStockHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockHistoryRequest.ProtoReflect.Descriptor instead.
 func (*OwnerStockHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{113}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *OwnerStockHistoryRequest) GetTeamId() uint64 {
@@ -9375,7 +9632,7 @@ type OwnerMovementMapItem struct {
 
 func (x *OwnerMovementMapItem) Reset() {
 	*x = OwnerMovementMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[114]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9387,7 +9644,7 @@ func (x *OwnerMovementMapItem) String() string {
 func (*OwnerMovementMapItem) ProtoMessage() {}
 
 func (x *OwnerMovementMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[114]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9400,7 +9657,7 @@ func (x *OwnerMovementMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerMovementMapItem.ProtoReflect.Descriptor instead.
 func (*OwnerMovementMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{114}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *OwnerMovementMapItem) GetMapData() map[uint64]*OwnerMovement {
@@ -9423,7 +9680,7 @@ type OwnerStockHistoryResponseItem struct {
 
 func (x *OwnerStockHistoryResponseItem) Reset() {
 	*x = OwnerStockHistoryResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[115]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9435,7 +9692,7 @@ func (x *OwnerStockHistoryResponseItem) String() string {
 func (*OwnerStockHistoryResponseItem) ProtoMessage() {}
 
 func (x *OwnerStockHistoryResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[115]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9448,7 +9705,7 @@ func (x *OwnerStockHistoryResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockHistoryResponseItem.ProtoReflect.Descriptor instead.
 func (*OwnerStockHistoryResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{115}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *OwnerStockHistoryResponseItem) GetD() isOwnerStockHistoryResponseItem_D {
@@ -9503,7 +9760,7 @@ type OwnerStockHistoryResponse struct {
 
 func (x *OwnerStockHistoryResponse) Reset() {
 	*x = OwnerStockHistoryResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[116]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9515,7 +9772,7 @@ func (x *OwnerStockHistoryResponse) String() string {
 func (*OwnerStockHistoryResponse) ProtoMessage() {}
 
 func (x *OwnerStockHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[116]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9528,7 +9785,7 @@ func (x *OwnerStockHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerStockHistoryResponse.ProtoReflect.Descriptor instead.
 func (*OwnerStockHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{116}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *OwnerStockHistoryResponse) GetItems() []*OwnerStockHistoryResponseItem {
@@ -9581,7 +9838,7 @@ type BatchRevalueRequest struct {
 
 func (x *BatchRevalueRequest) Reset() {
 	*x = BatchRevalueRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[117]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9593,7 +9850,7 @@ func (x *BatchRevalueRequest) String() string {
 func (*BatchRevalueRequest) ProtoMessage() {}
 
 func (x *BatchRevalueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[117]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9606,7 +9863,7 @@ func (x *BatchRevalueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchRevalueRequest.ProtoReflect.Descriptor instead.
 func (*BatchRevalueRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{117}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *BatchRevalueRequest) GetTeamId() uint64 {
@@ -9660,7 +9917,7 @@ type BatchRevalueResponse struct {
 
 func (x *BatchRevalueResponse) Reset() {
 	*x = BatchRevalueResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[118]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9672,7 +9929,7 @@ func (x *BatchRevalueResponse) String() string {
 func (*BatchRevalueResponse) ProtoMessage() {}
 
 func (x *BatchRevalueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[118]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9685,7 +9942,7 @@ func (x *BatchRevalueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchRevalueResponse.ProtoReflect.Descriptor instead.
 func (*BatchRevalueResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{118}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *BatchRevalueResponse) GetTransactionId() uint64 {
@@ -9738,7 +9995,7 @@ type SupplierGoodsRequest struct {
 
 func (x *SupplierGoodsRequest) Reset() {
 	*x = SupplierGoodsRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[119]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9750,7 +10007,7 @@ func (x *SupplierGoodsRequest) String() string {
 func (*SupplierGoodsRequest) ProtoMessage() {}
 
 func (x *SupplierGoodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[119]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9763,7 +10020,7 @@ func (x *SupplierGoodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupplierGoodsRequest.ProtoReflect.Descriptor instead.
 func (*SupplierGoodsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{119}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *SupplierGoodsRequest) GetTeamId() uint64 {
@@ -9822,7 +10079,7 @@ type SupplierGoods struct {
 
 func (x *SupplierGoods) Reset() {
 	*x = SupplierGoods{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[120]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9834,7 +10091,7 @@ func (x *SupplierGoods) String() string {
 func (*SupplierGoods) ProtoMessage() {}
 
 func (x *SupplierGoods) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[120]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9847,7 +10104,7 @@ func (x *SupplierGoods) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupplierGoods.ProtoReflect.Descriptor instead.
 func (*SupplierGoods) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{120}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *SupplierGoods) GetSupplierId() uint64 {
@@ -9923,7 +10180,7 @@ type SupplierGoodsResponse struct {
 
 func (x *SupplierGoodsResponse) Reset() {
 	*x = SupplierGoodsResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[121]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9935,7 +10192,7 @@ func (x *SupplierGoodsResponse) String() string {
 func (*SupplierGoodsResponse) ProtoMessage() {}
 
 func (x *SupplierGoodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[121]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9948,7 +10205,7 @@ func (x *SupplierGoodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupplierGoodsResponse.ProtoReflect.Descriptor instead.
 func (*SupplierGoodsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{121}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *SupplierGoodsResponse) GetRows() []*SupplierGoods {
@@ -9974,7 +10231,7 @@ type DiscoverStockByIdsRequest struct {
 
 func (x *DiscoverStockByIdsRequest) Reset() {
 	*x = DiscoverStockByIdsRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[122]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9986,7 +10243,7 @@ func (x *DiscoverStockByIdsRequest) String() string {
 func (*DiscoverStockByIdsRequest) ProtoMessage() {}
 
 func (x *DiscoverStockByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[122]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9999,7 +10256,7 @@ func (x *DiscoverStockByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockByIdsRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverStockByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{122}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *DiscoverStockByIdsRequest) GetTeamId() uint64 {
@@ -10047,7 +10304,7 @@ type DiscoverStockItem struct {
 
 func (x *DiscoverStockItem) Reset() {
 	*x = DiscoverStockItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[123]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10059,7 +10316,7 @@ func (x *DiscoverStockItem) String() string {
 func (*DiscoverStockItem) ProtoMessage() {}
 
 func (x *DiscoverStockItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[123]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10072,7 +10329,7 @@ func (x *DiscoverStockItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockItem.ProtoReflect.Descriptor instead.
 func (*DiscoverStockItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{123}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *DiscoverStockItem) GetProductId() uint64 {
@@ -10135,7 +10392,7 @@ type DiscoverStockByIdsResponse struct {
 
 func (x *DiscoverStockByIdsResponse) Reset() {
 	*x = DiscoverStockByIdsResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[124]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10147,7 +10404,7 @@ func (x *DiscoverStockByIdsResponse) String() string {
 func (*DiscoverStockByIdsResponse) ProtoMessage() {}
 
 func (x *DiscoverStockByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[124]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10160,7 +10417,7 @@ func (x *DiscoverStockByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockByIdsResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverStockByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{124}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *DiscoverStockByIdsResponse) GetItems() []*DiscoverStockItem {
@@ -10184,7 +10441,7 @@ type DiscoverStockHistoryRequest struct {
 
 func (x *DiscoverStockHistoryRequest) Reset() {
 	*x = DiscoverStockHistoryRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[125]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10196,7 +10453,7 @@ func (x *DiscoverStockHistoryRequest) String() string {
 func (*DiscoverStockHistoryRequest) ProtoMessage() {}
 
 func (x *DiscoverStockHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[125]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10209,7 +10466,7 @@ func (x *DiscoverStockHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockHistoryRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverStockHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{125}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *DiscoverStockHistoryRequest) GetTeamId() uint64 {
@@ -10252,7 +10509,7 @@ type DiscoverStockHistoryFilter struct {
 
 func (x *DiscoverStockHistoryFilter) Reset() {
 	*x = DiscoverStockHistoryFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[126]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10264,7 +10521,7 @@ func (x *DiscoverStockHistoryFilter) String() string {
 func (*DiscoverStockHistoryFilter) ProtoMessage() {}
 
 func (x *DiscoverStockHistoryFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[126]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10277,7 +10534,7 @@ func (x *DiscoverStockHistoryFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockHistoryFilter.ProtoReflect.Descriptor instead.
 func (*DiscoverStockHistoryFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{126}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *DiscoverStockHistoryFilter) GetProductId() uint64 {
@@ -10314,7 +10571,7 @@ type DiscoverMovement struct {
 
 func (x *DiscoverMovement) Reset() {
 	*x = DiscoverMovement{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[127]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10326,7 +10583,7 @@ func (x *DiscoverMovement) String() string {
 func (*DiscoverMovement) ProtoMessage() {}
 
 func (x *DiscoverMovement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[127]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10339,7 +10596,7 @@ func (x *DiscoverMovement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverMovement.ProtoReflect.Descriptor instead.
 func (*DiscoverMovement) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{127}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *DiscoverMovement) GetId() uint64 {
@@ -10400,7 +10657,7 @@ type DiscoverMovementMapItem struct {
 
 func (x *DiscoverMovementMapItem) Reset() {
 	*x = DiscoverMovementMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[128]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10412,7 +10669,7 @@ func (x *DiscoverMovementMapItem) String() string {
 func (*DiscoverMovementMapItem) ProtoMessage() {}
 
 func (x *DiscoverMovementMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[128]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10425,7 +10682,7 @@ func (x *DiscoverMovementMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverMovementMapItem.ProtoReflect.Descriptor instead.
 func (*DiscoverMovementMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{128}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *DiscoverMovementMapItem) GetMapData() map[uint64]*DiscoverMovement {
@@ -10448,7 +10705,7 @@ type DiscoverStockHistoryResponseItem struct {
 
 func (x *DiscoverStockHistoryResponseItem) Reset() {
 	*x = DiscoverStockHistoryResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[129]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10460,7 +10717,7 @@ func (x *DiscoverStockHistoryResponseItem) String() string {
 func (*DiscoverStockHistoryResponseItem) ProtoMessage() {}
 
 func (x *DiscoverStockHistoryResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[129]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10473,7 +10730,7 @@ func (x *DiscoverStockHistoryResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockHistoryResponseItem.ProtoReflect.Descriptor instead.
 func (*DiscoverStockHistoryResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{129}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *DiscoverStockHistoryResponseItem) GetD() isDiscoverStockHistoryResponseItem_D {
@@ -10528,7 +10785,7 @@ type DiscoverStockHistoryResponse struct {
 
 func (x *DiscoverStockHistoryResponse) Reset() {
 	*x = DiscoverStockHistoryResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[130]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10540,7 +10797,7 @@ func (x *DiscoverStockHistoryResponse) String() string {
 func (*DiscoverStockHistoryResponse) ProtoMessage() {}
 
 func (x *DiscoverStockHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[130]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10553,7 +10810,7 @@ func (x *DiscoverStockHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverStockHistoryResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverStockHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{130}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *DiscoverStockHistoryResponse) GetItems() []*DiscoverStockHistoryResponseItem {
@@ -10595,7 +10852,7 @@ type ProductSupplierGoodsRequest struct {
 
 func (x *ProductSupplierGoodsRequest) Reset() {
 	*x = ProductSupplierGoodsRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[131]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10607,7 +10864,7 @@ func (x *ProductSupplierGoodsRequest) String() string {
 func (*ProductSupplierGoodsRequest) ProtoMessage() {}
 
 func (x *ProductSupplierGoodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[131]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10620,7 +10877,7 @@ func (x *ProductSupplierGoodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSupplierGoodsRequest.ProtoReflect.Descriptor instead.
 func (*ProductSupplierGoodsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{131}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *ProductSupplierGoodsRequest) GetTeamId() uint64 {
@@ -10664,7 +10921,7 @@ type ProductSupplierGoodsFilter struct {
 
 func (x *ProductSupplierGoodsFilter) Reset() {
 	*x = ProductSupplierGoodsFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[132]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10676,7 +10933,7 @@ func (x *ProductSupplierGoodsFilter) String() string {
 func (*ProductSupplierGoodsFilter) ProtoMessage() {}
 
 func (x *ProductSupplierGoodsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[132]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10689,7 +10946,7 @@ func (x *ProductSupplierGoodsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSupplierGoodsFilter.ProtoReflect.Descriptor instead.
 func (*ProductSupplierGoodsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{132}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *ProductSupplierGoodsFilter) GetProductId() uint64 {
@@ -10731,7 +10988,7 @@ type ProductSupplierGoods struct {
 
 func (x *ProductSupplierGoods) Reset() {
 	*x = ProductSupplierGoods{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[133]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10743,7 +11000,7 @@ func (x *ProductSupplierGoods) String() string {
 func (*ProductSupplierGoods) ProtoMessage() {}
 
 func (x *ProductSupplierGoods) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[133]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10756,7 +11013,7 @@ func (x *ProductSupplierGoods) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSupplierGoods.ProtoReflect.Descriptor instead.
 func (*ProductSupplierGoods) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{133}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *ProductSupplierGoods) GetId() uint64 {
@@ -10817,7 +11074,7 @@ type ProductSupplierGoodsMapItem struct {
 
 func (x *ProductSupplierGoodsMapItem) Reset() {
 	*x = ProductSupplierGoodsMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[134]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10829,7 +11086,7 @@ func (x *ProductSupplierGoodsMapItem) String() string {
 func (*ProductSupplierGoodsMapItem) ProtoMessage() {}
 
 func (x *ProductSupplierGoodsMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[134]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10842,7 +11099,7 @@ func (x *ProductSupplierGoodsMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSupplierGoodsMapItem.ProtoReflect.Descriptor instead.
 func (*ProductSupplierGoodsMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{134}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *ProductSupplierGoodsMapItem) GetMapData() map[uint64]*ProductSupplierGoods {
@@ -10865,7 +11122,7 @@ type ProductSupplierGoodsResponseItem struct {
 
 func (x *ProductSupplierGoodsResponseItem) Reset() {
 	*x = ProductSupplierGoodsResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[135]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10877,7 +11134,7 @@ func (x *ProductSupplierGoodsResponseItem) String() string {
 func (*ProductSupplierGoodsResponseItem) ProtoMessage() {}
 
 func (x *ProductSupplierGoodsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[135]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10890,7 +11147,7 @@ func (x *ProductSupplierGoodsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSupplierGoodsResponseItem.ProtoReflect.Descriptor instead.
 func (*ProductSupplierGoodsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{135}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *ProductSupplierGoodsResponseItem) GetD() isProductSupplierGoodsResponseItem_D {
@@ -10946,7 +11203,7 @@ type ProductSupplierGoodsResponse struct {
 
 func (x *ProductSupplierGoodsResponse) Reset() {
 	*x = ProductSupplierGoodsResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[136]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10958,7 +11215,7 @@ func (x *ProductSupplierGoodsResponse) String() string {
 func (*ProductSupplierGoodsResponse) ProtoMessage() {}
 
 func (x *ProductSupplierGoodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[136]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10971,7 +11228,7 @@ func (x *ProductSupplierGoodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSupplierGoodsResponse.ProtoReflect.Descriptor instead.
 func (*ProductSupplierGoodsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{136}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *ProductSupplierGoodsResponse) GetItems() []*ProductSupplierGoodsResponseItem {
@@ -11010,7 +11267,7 @@ type ProductDailyMovesRequest struct {
 
 func (x *ProductDailyMovesRequest) Reset() {
 	*x = ProductDailyMovesRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[137]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11022,7 +11279,7 @@ func (x *ProductDailyMovesRequest) String() string {
 func (*ProductDailyMovesRequest) ProtoMessage() {}
 
 func (x *ProductDailyMovesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[137]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11035,7 +11292,7 @@ func (x *ProductDailyMovesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMovesRequest.ProtoReflect.Descriptor instead.
 func (*ProductDailyMovesRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{137}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *ProductDailyMovesRequest) GetTeamId() uint64 {
@@ -11072,7 +11329,7 @@ type ProductDailyMovesFilter struct {
 
 func (x *ProductDailyMovesFilter) Reset() {
 	*x = ProductDailyMovesFilter{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[138]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11084,7 +11341,7 @@ func (x *ProductDailyMovesFilter) String() string {
 func (*ProductDailyMovesFilter) ProtoMessage() {}
 
 func (x *ProductDailyMovesFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[138]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11097,7 +11354,7 @@ func (x *ProductDailyMovesFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMovesFilter.ProtoReflect.Descriptor instead.
 func (*ProductDailyMovesFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{138}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *ProductDailyMovesFilter) GetProductId() uint64 {
@@ -11125,7 +11382,7 @@ type ProductDailyMoveKind struct {
 
 func (x *ProductDailyMoveKind) Reset() {
 	*x = ProductDailyMoveKind{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[139]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11137,7 +11394,7 @@ func (x *ProductDailyMoveKind) String() string {
 func (*ProductDailyMoveKind) ProtoMessage() {}
 
 func (x *ProductDailyMoveKind) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[139]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11150,7 +11407,7 @@ func (x *ProductDailyMoveKind) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMoveKind.ProtoReflect.Descriptor instead.
 func (*ProductDailyMoveKind) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{139}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *ProductDailyMoveKind) GetChangeType() StockChangeType {
@@ -11190,7 +11447,7 @@ type ProductDailyMove struct {
 
 func (x *ProductDailyMove) Reset() {
 	*x = ProductDailyMove{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[140]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11202,7 +11459,7 @@ func (x *ProductDailyMove) String() string {
 func (*ProductDailyMove) ProtoMessage() {}
 
 func (x *ProductDailyMove) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[140]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11215,7 +11472,7 @@ func (x *ProductDailyMove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMove.ProtoReflect.Descriptor instead.
 func (*ProductDailyMove) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{140}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *ProductDailyMove) GetId() uint64 {
@@ -11269,7 +11526,7 @@ type ProductDailyMoveMapItem struct {
 
 func (x *ProductDailyMoveMapItem) Reset() {
 	*x = ProductDailyMoveMapItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[141]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11281,7 +11538,7 @@ func (x *ProductDailyMoveMapItem) String() string {
 func (*ProductDailyMoveMapItem) ProtoMessage() {}
 
 func (x *ProductDailyMoveMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[141]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11294,7 +11551,7 @@ func (x *ProductDailyMoveMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMoveMapItem.ProtoReflect.Descriptor instead.
 func (*ProductDailyMoveMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{141}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *ProductDailyMoveMapItem) GetMapData() map[uint64]*ProductDailyMove {
@@ -11317,7 +11574,7 @@ type ProductDailyMovesResponseItem struct {
 
 func (x *ProductDailyMovesResponseItem) Reset() {
 	*x = ProductDailyMovesResponseItem{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[142]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11329,7 +11586,7 @@ func (x *ProductDailyMovesResponseItem) String() string {
 func (*ProductDailyMovesResponseItem) ProtoMessage() {}
 
 func (x *ProductDailyMovesResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[142]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11342,7 +11599,7 @@ func (x *ProductDailyMovesResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMovesResponseItem.ProtoReflect.Descriptor instead.
 func (*ProductDailyMovesResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{142}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *ProductDailyMovesResponseItem) GetD() isProductDailyMovesResponseItem_D {
@@ -11397,7 +11654,7 @@ type ProductDailyMovesResponse struct {
 
 func (x *ProductDailyMovesResponse) Reset() {
 	*x = ProductDailyMovesResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[143]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11409,7 +11666,7 @@ func (x *ProductDailyMovesResponse) String() string {
 func (*ProductDailyMovesResponse) ProtoMessage() {}
 
 func (x *ProductDailyMovesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[143]
+	mi := &file_warehouse_inventory_v1_inventory_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11422,7 +11679,7 @@ func (x *ProductDailyMovesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDailyMovesResponse.ProtoReflect.Descriptor instead.
 func (*ProductDailyMovesResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{143}
+	return file_warehouse_inventory_v1_inventory_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *ProductDailyMovesResponse) GetItems() []*ProductDailyMovesResponseItem {
@@ -11664,14 +11921,16 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x06\t\b\"5\n" +
 	"\x1cWarehouseProductSearchFilter\x12\x15\n" +
-	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\"\xce\x01\n" +
+	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\"\xb9\x02\n" +
 	"\x1aWarehouseProductSearchItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
 	"\fproduct_code\x18\x03 \x01(\tR\vproductCode\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1a\n" +
 	"\barchived\x18\x05 \x01(\bR\barchived\x124\n" +
-	"\x04tags\x18\x06 \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\"\xee\x01\n" +
+	"\x04tags\x18\x06 \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\x12*\n" +
+	"\x11default_image_url\x18\a \x01(\tR\x0fdefaultImageUrl\x12=\n" +
+	"\x1bdefault_image_thumbnail_url\x18\b \x01(\tR\x18defaultImageThumbnailUrl\"\xee\x01\n" +
 	"\x1dWarehouseProductSearchMapItem\x12]\n" +
 	"\bmap_data\x18\x01 \x03(\v2B.warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntryR\amapData\x1an\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -11690,20 +11949,39 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x06filter\x18\x02 \x01(\v20.warehouse.inventory.v1.WarehouseStockListFilterR\x06filter\x12U\n" +
 	"\fdata_request\x18\x03 \x03(\x0e22.warehouse.inventory.v1.WarehouseStockListDataTypeR\vdataRequest\x12A\n" +
 	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x06\t\b\"Z\n" +
+	"\x05\x01\x02\x06\t\b\"~\n" +
 	"\x18WarehouseStockListFilter\x12\x15\n" +
 	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12'\n" +
-	"\atag_ids\x18\x02 \x03(\x04B\x0e\xbaH\v\x92\x01\b\x102\"\x042\x02 \x00R\x06tagIds\"\xfc\x01\n" +
+	"\atag_ids\x18\x02 \x03(\x04B\x0e\xbaH\v\x92\x01\b\x102\"\x042\x02 \x00R\x06tagIds\x12\"\n" +
+	"\rowner_team_id\x18\x03 \x01(\x04R\vownerTeamId\"\x82\x01\n" +
+	"\x14WarehouseHeldFigures\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x1f\n" +
+	"\vstock_value\x18\x02 \x01(\x01R\n" +
+	"stockValue\x12*\n" +
+	"\x11last_counted_unix\x18\x03 \x01(\x03R\x0flastCountedUnix\"\xe4\x01\n" +
+	"\x1bWarehouseHeldFiguresMapItem\x12[\n" +
+	"\bmap_data\x18\x01 \x03(\v2@.warehouse.inventory.v1.WarehouseHeldFiguresMapItem.MapDataEntryR\amapData\x1ah\n" +
+	"\fMapDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x04R\x03key\x12B\n" +
+	"\x05value\x18\x02 \x01(\v2,.warehouse.inventory.v1.WarehouseHeldFiguresR\x05value:\x028\x01\"\xcd\x02\n" +
 	"\x1eWarehouseStockListResponseItem\x12?\n" +
 	"\ageneral\x18\x01 \x01(\v2#.warehouse.common.v1.GeneralMapItemH\x00R\ageneral\x12Q\n" +
 	"\aproduct\x18\x02 \x01(\v25.warehouse.inventory.v1.WarehouseProductSearchMapItemH\x00R\aproduct\x12A\n" +
-	"\x05stock\x18\x03 \x01(\v2).warehouse.inventory.v1.StockLevelMapItemH\x00R\x05stockB\x03\n" +
-	"\x01d\"\xe1\x01\n" +
+	"\x05stock\x18\x03 \x01(\v2).warehouse.inventory.v1.StockLevelMapItemH\x00R\x05stock\x12O\n" +
+	"\afigures\x18\x04 \x01(\v23.warehouse.inventory.v1.WarehouseHeldFiguresMapItemH\x00R\afiguresB\x03\n" +
+	"\x01d\"{\n" +
+	"\x18WarehouseStockListTotals\x12\x1a\n" +
+	"\bproducts\x18\x01 \x01(\x04R\bproducts\x12\x17\n" +
+	"\aat_zero\x18\x02 \x01(\x04R\x06atZero\x12\x14\n" +
+	"\x05units\x18\x03 \x01(\x03R\x05units\x12\x14\n" +
+	"\x05value\x18\x04 \x01(\x01R\x05value\"\xab\x02\n" +
 	"\x1aWarehouseStockListResponse\x12L\n" +
 	"\x05items\x18\x01 \x03(\v26.warehouse.inventory.v1.WarehouseStockListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
 	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\x12'\n" +
-	"\x0freprint_waiting\x18\x04 \x01(\rR\x0ereprintWaiting\"\x9b\x01\n" +
+	"\x0freprint_waiting\x18\x04 \x01(\rR\x0ereprintWaiting\x12H\n" +
+	"\x06totals\x18\x05 \x01(\v20.warehouse.inventory.v1.WarehouseStockListTotalsR\x06totals\"\x9b\x01\n" +
 	"\x19ProductReprintListRequest\x12.\n" +
 	"\fwarehouse_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\vwarehouseId\x12A\n" +
 	"\x04page\x18\x02 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\v\x92\xb5\x18\a\n" +
@@ -12319,13 +12597,15 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x1eWarehouseProductSearchDataType\x122\n" +
 	".WAREHOUSE_PRODUCT_SEARCH_DATA_TYPE_UNSPECIFIED\x10\x00\x12.\n" +
 	"*WAREHOUSE_PRODUCT_SEARCH_DATA_TYPE_GENERAL\x10\x01\x12.\n" +
-	"*WAREHOUSE_PRODUCT_SEARCH_DATA_TYPE_PRODUCT\x10\x02*\x82\x02\n" +
+	"*WAREHOUSE_PRODUCT_SEARCH_DATA_TYPE_PRODUCT\x10\x02*\xd9\x02\n" +
 	"\x1aWarehouseStockListDataType\x12.\n" +
 	"*WAREHOUSE_STOCK_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12*\n" +
 	"&WAREHOUSE_STOCK_LIST_DATA_TYPE_GENERAL\x10\x01\x12*\n" +
 	"&WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT\x10\x02\x12(\n" +
 	"$WAREHOUSE_STOCK_LIST_DATA_TYPE_STOCK\x10\x03\x122\n" +
-	".WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING\x10\x04*\x8b\x01\n" +
+	".WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING\x10\x04\x12*\n" +
+	"&WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES\x10\x05\x12)\n" +
+	"%WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS\x10\x06*\x8b\x01\n" +
 	"\x15ProductPlacesDataType\x12(\n" +
 	"$PRODUCT_PLACES_DATA_TYPE_UNSPECIFIED\x10\x00\x12$\n" +
 	" PRODUCT_PLACES_DATA_TYPE_GENERAL\x10\x01\x12\"\n" +
@@ -12451,7 +12731,7 @@ func file_warehouse_inventory_v1_inventory_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_inventory_v1_inventory_proto_enumTypes = make([]protoimpl.EnumInfo, 24)
-var file_warehouse_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 161)
+var file_warehouse_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 165)
 var file_warehouse_inventory_v1_inventory_proto_goTypes = []any{
 	(MovementKind)(0),                          // 0: warehouse.inventory.v1.MovementKind
 	(StockListDataType)(0),                     // 1: warehouse.inventory.v1.StockListDataType
@@ -12524,371 +12804,379 @@ var file_warehouse_inventory_v1_inventory_proto_goTypes = []any{
 	(*WarehouseProductSearchResponse)(nil),     // 68: warehouse.inventory.v1.WarehouseProductSearchResponse
 	(*WarehouseStockListRequest)(nil),          // 69: warehouse.inventory.v1.WarehouseStockListRequest
 	(*WarehouseStockListFilter)(nil),           // 70: warehouse.inventory.v1.WarehouseStockListFilter
-	(*WarehouseStockListResponseItem)(nil),     // 71: warehouse.inventory.v1.WarehouseStockListResponseItem
-	(*WarehouseStockListResponse)(nil),         // 72: warehouse.inventory.v1.WarehouseStockListResponse
-	(*ProductReprintListRequest)(nil),          // 73: warehouse.inventory.v1.ProductReprintListRequest
-	(*ProductReprintLabel)(nil),                // 74: warehouse.inventory.v1.ProductReprintLabel
-	(*ProductReprintItem)(nil),                 // 75: warehouse.inventory.v1.ProductReprintItem
-	(*ProductReprintListResponse)(nil),         // 76: warehouse.inventory.v1.ProductReprintListResponse
-	(*ProductReprintRecordRequest)(nil),        // 77: warehouse.inventory.v1.ProductReprintRecordRequest
-	(*ProductReprintPrinted)(nil),              // 78: warehouse.inventory.v1.ProductReprintPrinted
-	(*ProductReprintRecordResponse)(nil),       // 79: warehouse.inventory.v1.ProductReprintRecordResponse
-	(*ProductPlacesRequest)(nil),               // 80: warehouse.inventory.v1.ProductPlacesRequest
-	(*ProductPlacesFilter)(nil),                // 81: warehouse.inventory.v1.ProductPlacesFilter
-	(*ProductPlaceMapItem)(nil),                // 82: warehouse.inventory.v1.ProductPlaceMapItem
-	(*ProductPlacesResponseItem)(nil),          // 83: warehouse.inventory.v1.ProductPlacesResponseItem
-	(*ProductPlacesResponseList)(nil),          // 84: warehouse.inventory.v1.ProductPlacesResponseList
-	(*ProductPlace)(nil),                       // 85: warehouse.inventory.v1.ProductPlace
-	(*ProductPlacesResponse)(nil),              // 86: warehouse.inventory.v1.ProductPlacesResponse
-	(*StockBatch)(nil),                         // 87: warehouse.inventory.v1.StockBatch
-	(*BatchListRequest)(nil),                   // 88: warehouse.inventory.v1.BatchListRequest
-	(*BatchListFilter)(nil),                    // 89: warehouse.inventory.v1.BatchListFilter
-	(*BatchMapItem)(nil),                       // 90: warehouse.inventory.v1.BatchMapItem
-	(*BatchListResponseItem)(nil),              // 91: warehouse.inventory.v1.BatchListResponseItem
-	(*BatchListResponse)(nil),                  // 92: warehouse.inventory.v1.BatchListResponse
-	(*CostLayer)(nil),                          // 93: warehouse.inventory.v1.CostLayer
-	(*CostLayerListRequest)(nil),               // 94: warehouse.inventory.v1.CostLayerListRequest
-	(*CostLayerListFilter)(nil),                // 95: warehouse.inventory.v1.CostLayerListFilter
-	(*CostLayerMapItem)(nil),                   // 96: warehouse.inventory.v1.CostLayerMapItem
-	(*CostLayerListResponseItem)(nil),          // 97: warehouse.inventory.v1.CostLayerListResponseItem
-	(*CostLayerListResponse)(nil),              // 98: warehouse.inventory.v1.CostLayerListResponse
-	(*ProductPlacement)(nil),                   // 99: warehouse.inventory.v1.ProductPlacement
-	(*PlacementListRequest)(nil),               // 100: warehouse.inventory.v1.PlacementListRequest
-	(*PlacementListFilter)(nil),                // 101: warehouse.inventory.v1.PlacementListFilter
-	(*ProductPlacementMapItem)(nil),            // 102: warehouse.inventory.v1.ProductPlacementMapItem
-	(*PlacementListResponseItem)(nil),          // 103: warehouse.inventory.v1.PlacementListResponseItem
-	(*PlacementListResponse)(nil),              // 104: warehouse.inventory.v1.PlacementListResponse
-	(*ProductStockSummaryRequest)(nil),         // 105: warehouse.inventory.v1.ProductStockSummaryRequest
-	(*ProductStockSummaryResponse)(nil),        // 106: warehouse.inventory.v1.ProductStockSummaryResponse
-	(*BatchDetailRequest)(nil),                 // 107: warehouse.inventory.v1.BatchDetailRequest
-	(*BatchDetailResponse)(nil),                // 108: warehouse.inventory.v1.BatchDetailResponse
-	(*BatchShelf)(nil),                         // 109: warehouse.inventory.v1.BatchShelf
-	(*BatchPlacementListRequest)(nil),          // 110: warehouse.inventory.v1.BatchPlacementListRequest
-	(*BatchPlacementListFilter)(nil),           // 111: warehouse.inventory.v1.BatchPlacementListFilter
-	(*BatchShelfMapItem)(nil),                  // 112: warehouse.inventory.v1.BatchShelfMapItem
-	(*BatchPlacementListResponseItem)(nil),     // 113: warehouse.inventory.v1.BatchPlacementListResponseItem
-	(*BatchPlacementListResponse)(nil),         // 114: warehouse.inventory.v1.BatchPlacementListResponse
-	(*BatchReceiptRequest)(nil),                // 115: warehouse.inventory.v1.BatchReceiptRequest
-	(*BatchReceiptLine)(nil),                   // 116: warehouse.inventory.v1.BatchReceiptLine
-	(*BatchReceiptResponse)(nil),               // 117: warehouse.inventory.v1.BatchReceiptResponse
-	(*OwnerStockItem)(nil),                     // 118: warehouse.inventory.v1.OwnerStockItem
-	(*OwnerStockMapItem)(nil),                  // 119: warehouse.inventory.v1.OwnerStockMapItem
-	(*OwnerStockByIdsFilter)(nil),              // 120: warehouse.inventory.v1.OwnerStockByIdsFilter
-	(*OwnerStockByIdsRequest)(nil),             // 121: warehouse.inventory.v1.OwnerStockByIdsRequest
-	(*OwnerStockByIdsResponseItem)(nil),        // 122: warehouse.inventory.v1.OwnerStockByIdsResponseItem
-	(*OwnerStockByIdsResponseList)(nil),        // 123: warehouse.inventory.v1.OwnerStockByIdsResponseList
-	(*OwnerStockByIdsResponse)(nil),            // 124: warehouse.inventory.v1.OwnerStockByIdsResponse
-	(*OwnerStockPreview)(nil),                  // 125: warehouse.inventory.v1.OwnerStockPreview
-	(*OwnerStockStatFilter)(nil),               // 126: warehouse.inventory.v1.OwnerStockStatFilter
-	(*OwnerStockStatRequest)(nil),              // 127: warehouse.inventory.v1.OwnerStockStatRequest
-	(*OwnerStockStatResponse)(nil),             // 128: warehouse.inventory.v1.OwnerStockStatResponse
-	(*OwnerCostLayerListFilter)(nil),           // 129: warehouse.inventory.v1.OwnerCostLayerListFilter
-	(*OwnerCostLayerListRequest)(nil),          // 130: warehouse.inventory.v1.OwnerCostLayerListRequest
-	(*OwnerCostLayerListResponse)(nil),         // 131: warehouse.inventory.v1.OwnerCostLayerListResponse
-	(*OwnerBatchListFilter)(nil),               // 132: warehouse.inventory.v1.OwnerBatchListFilter
-	(*OwnerBatchListRequest)(nil),              // 133: warehouse.inventory.v1.OwnerBatchListRequest
-	(*OwnerBatchListResponse)(nil),             // 134: warehouse.inventory.v1.OwnerBatchListResponse
-	(*OwnerMovement)(nil),                      // 135: warehouse.inventory.v1.OwnerMovement
-	(*OwnerStockHistoryFilter)(nil),            // 136: warehouse.inventory.v1.OwnerStockHistoryFilter
-	(*OwnerStockHistoryRequest)(nil),           // 137: warehouse.inventory.v1.OwnerStockHistoryRequest
-	(*OwnerMovementMapItem)(nil),               // 138: warehouse.inventory.v1.OwnerMovementMapItem
-	(*OwnerStockHistoryResponseItem)(nil),      // 139: warehouse.inventory.v1.OwnerStockHistoryResponseItem
-	(*OwnerStockHistoryResponse)(nil),          // 140: warehouse.inventory.v1.OwnerStockHistoryResponse
-	(*BatchRevalueRequest)(nil),                // 141: warehouse.inventory.v1.BatchRevalueRequest
-	(*BatchRevalueResponse)(nil),               // 142: warehouse.inventory.v1.BatchRevalueResponse
-	(*SupplierGoodsRequest)(nil),               // 143: warehouse.inventory.v1.SupplierGoodsRequest
-	(*SupplierGoods)(nil),                      // 144: warehouse.inventory.v1.SupplierGoods
-	(*SupplierGoodsResponse)(nil),              // 145: warehouse.inventory.v1.SupplierGoodsResponse
-	(*DiscoverStockByIdsRequest)(nil),          // 146: warehouse.inventory.v1.DiscoverStockByIdsRequest
-	(*DiscoverStockItem)(nil),                  // 147: warehouse.inventory.v1.DiscoverStockItem
-	(*DiscoverStockByIdsResponse)(nil),         // 148: warehouse.inventory.v1.DiscoverStockByIdsResponse
-	(*DiscoverStockHistoryRequest)(nil),        // 149: warehouse.inventory.v1.DiscoverStockHistoryRequest
-	(*DiscoverStockHistoryFilter)(nil),         // 150: warehouse.inventory.v1.DiscoverStockHistoryFilter
-	(*DiscoverMovement)(nil),                   // 151: warehouse.inventory.v1.DiscoverMovement
-	(*DiscoverMovementMapItem)(nil),            // 152: warehouse.inventory.v1.DiscoverMovementMapItem
-	(*DiscoverStockHistoryResponseItem)(nil),   // 153: warehouse.inventory.v1.DiscoverStockHistoryResponseItem
-	(*DiscoverStockHistoryResponse)(nil),       // 154: warehouse.inventory.v1.DiscoverStockHistoryResponse
-	(*ProductSupplierGoodsRequest)(nil),        // 155: warehouse.inventory.v1.ProductSupplierGoodsRequest
-	(*ProductSupplierGoodsFilter)(nil),         // 156: warehouse.inventory.v1.ProductSupplierGoodsFilter
-	(*ProductSupplierGoods)(nil),               // 157: warehouse.inventory.v1.ProductSupplierGoods
-	(*ProductSupplierGoodsMapItem)(nil),        // 158: warehouse.inventory.v1.ProductSupplierGoodsMapItem
-	(*ProductSupplierGoodsResponseItem)(nil),   // 159: warehouse.inventory.v1.ProductSupplierGoodsResponseItem
-	(*ProductSupplierGoodsResponse)(nil),       // 160: warehouse.inventory.v1.ProductSupplierGoodsResponse
-	(*ProductDailyMovesRequest)(nil),           // 161: warehouse.inventory.v1.ProductDailyMovesRequest
-	(*ProductDailyMovesFilter)(nil),            // 162: warehouse.inventory.v1.ProductDailyMovesFilter
-	(*ProductDailyMoveKind)(nil),               // 163: warehouse.inventory.v1.ProductDailyMoveKind
-	(*ProductDailyMove)(nil),                   // 164: warehouse.inventory.v1.ProductDailyMove
-	(*ProductDailyMoveMapItem)(nil),            // 165: warehouse.inventory.v1.ProductDailyMoveMapItem
-	(*ProductDailyMovesResponseItem)(nil),      // 166: warehouse.inventory.v1.ProductDailyMovesResponseItem
-	(*ProductDailyMovesResponse)(nil),          // 167: warehouse.inventory.v1.ProductDailyMovesResponse
-	nil,                                        // 168: warehouse.inventory.v1.StockLevelMapItem.MapDataEntry
-	nil,                                        // 169: warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry
-	nil,                                        // 170: warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry
-	nil,                                        // 171: warehouse.inventory.v1.StockCostResponse.ItemsEntry
-	nil,                                        // 172: warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry
-	nil,                                        // 173: warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry
-	nil,                                        // 174: warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry
-	nil,                                        // 175: warehouse.inventory.v1.BatchMapItem.MapDataEntry
-	nil,                                        // 176: warehouse.inventory.v1.CostLayerMapItem.MapDataEntry
-	nil,                                        // 177: warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry
-	nil,                                        // 178: warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry
-	nil,                                        // 179: warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry
-	nil,                                        // 180: warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry
-	nil,                                        // 181: warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry
-	nil,                                        // 182: warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry
-	nil,                                        // 183: warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry
-	nil,                                        // 184: warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry
-	(*v1.CommonPagination)(nil),                // 185: warehouse.common.v1.CommonPagination
-	(*v1.GeneralMapItem)(nil),                  // 186: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                        // 187: warehouse.common.v1.PageInfo
-	(*v11.ProductTag)(nil),                     // 188: warehouse.product.v1.ProductTag
+	(*WarehouseHeldFigures)(nil),               // 71: warehouse.inventory.v1.WarehouseHeldFigures
+	(*WarehouseHeldFiguresMapItem)(nil),        // 72: warehouse.inventory.v1.WarehouseHeldFiguresMapItem
+	(*WarehouseStockListResponseItem)(nil),     // 73: warehouse.inventory.v1.WarehouseStockListResponseItem
+	(*WarehouseStockListTotals)(nil),           // 74: warehouse.inventory.v1.WarehouseStockListTotals
+	(*WarehouseStockListResponse)(nil),         // 75: warehouse.inventory.v1.WarehouseStockListResponse
+	(*ProductReprintListRequest)(nil),          // 76: warehouse.inventory.v1.ProductReprintListRequest
+	(*ProductReprintLabel)(nil),                // 77: warehouse.inventory.v1.ProductReprintLabel
+	(*ProductReprintItem)(nil),                 // 78: warehouse.inventory.v1.ProductReprintItem
+	(*ProductReprintListResponse)(nil),         // 79: warehouse.inventory.v1.ProductReprintListResponse
+	(*ProductReprintRecordRequest)(nil),        // 80: warehouse.inventory.v1.ProductReprintRecordRequest
+	(*ProductReprintPrinted)(nil),              // 81: warehouse.inventory.v1.ProductReprintPrinted
+	(*ProductReprintRecordResponse)(nil),       // 82: warehouse.inventory.v1.ProductReprintRecordResponse
+	(*ProductPlacesRequest)(nil),               // 83: warehouse.inventory.v1.ProductPlacesRequest
+	(*ProductPlacesFilter)(nil),                // 84: warehouse.inventory.v1.ProductPlacesFilter
+	(*ProductPlaceMapItem)(nil),                // 85: warehouse.inventory.v1.ProductPlaceMapItem
+	(*ProductPlacesResponseItem)(nil),          // 86: warehouse.inventory.v1.ProductPlacesResponseItem
+	(*ProductPlacesResponseList)(nil),          // 87: warehouse.inventory.v1.ProductPlacesResponseList
+	(*ProductPlace)(nil),                       // 88: warehouse.inventory.v1.ProductPlace
+	(*ProductPlacesResponse)(nil),              // 89: warehouse.inventory.v1.ProductPlacesResponse
+	(*StockBatch)(nil),                         // 90: warehouse.inventory.v1.StockBatch
+	(*BatchListRequest)(nil),                   // 91: warehouse.inventory.v1.BatchListRequest
+	(*BatchListFilter)(nil),                    // 92: warehouse.inventory.v1.BatchListFilter
+	(*BatchMapItem)(nil),                       // 93: warehouse.inventory.v1.BatchMapItem
+	(*BatchListResponseItem)(nil),              // 94: warehouse.inventory.v1.BatchListResponseItem
+	(*BatchListResponse)(nil),                  // 95: warehouse.inventory.v1.BatchListResponse
+	(*CostLayer)(nil),                          // 96: warehouse.inventory.v1.CostLayer
+	(*CostLayerListRequest)(nil),               // 97: warehouse.inventory.v1.CostLayerListRequest
+	(*CostLayerListFilter)(nil),                // 98: warehouse.inventory.v1.CostLayerListFilter
+	(*CostLayerMapItem)(nil),                   // 99: warehouse.inventory.v1.CostLayerMapItem
+	(*CostLayerListResponseItem)(nil),          // 100: warehouse.inventory.v1.CostLayerListResponseItem
+	(*CostLayerListResponse)(nil),              // 101: warehouse.inventory.v1.CostLayerListResponse
+	(*ProductPlacement)(nil),                   // 102: warehouse.inventory.v1.ProductPlacement
+	(*PlacementListRequest)(nil),               // 103: warehouse.inventory.v1.PlacementListRequest
+	(*PlacementListFilter)(nil),                // 104: warehouse.inventory.v1.PlacementListFilter
+	(*ProductPlacementMapItem)(nil),            // 105: warehouse.inventory.v1.ProductPlacementMapItem
+	(*PlacementListResponseItem)(nil),          // 106: warehouse.inventory.v1.PlacementListResponseItem
+	(*PlacementListResponse)(nil),              // 107: warehouse.inventory.v1.PlacementListResponse
+	(*ProductStockSummaryRequest)(nil),         // 108: warehouse.inventory.v1.ProductStockSummaryRequest
+	(*ProductStockSummaryResponse)(nil),        // 109: warehouse.inventory.v1.ProductStockSummaryResponse
+	(*BatchDetailRequest)(nil),                 // 110: warehouse.inventory.v1.BatchDetailRequest
+	(*BatchDetailResponse)(nil),                // 111: warehouse.inventory.v1.BatchDetailResponse
+	(*BatchShelf)(nil),                         // 112: warehouse.inventory.v1.BatchShelf
+	(*BatchPlacementListRequest)(nil),          // 113: warehouse.inventory.v1.BatchPlacementListRequest
+	(*BatchPlacementListFilter)(nil),           // 114: warehouse.inventory.v1.BatchPlacementListFilter
+	(*BatchShelfMapItem)(nil),                  // 115: warehouse.inventory.v1.BatchShelfMapItem
+	(*BatchPlacementListResponseItem)(nil),     // 116: warehouse.inventory.v1.BatchPlacementListResponseItem
+	(*BatchPlacementListResponse)(nil),         // 117: warehouse.inventory.v1.BatchPlacementListResponse
+	(*BatchReceiptRequest)(nil),                // 118: warehouse.inventory.v1.BatchReceiptRequest
+	(*BatchReceiptLine)(nil),                   // 119: warehouse.inventory.v1.BatchReceiptLine
+	(*BatchReceiptResponse)(nil),               // 120: warehouse.inventory.v1.BatchReceiptResponse
+	(*OwnerStockItem)(nil),                     // 121: warehouse.inventory.v1.OwnerStockItem
+	(*OwnerStockMapItem)(nil),                  // 122: warehouse.inventory.v1.OwnerStockMapItem
+	(*OwnerStockByIdsFilter)(nil),              // 123: warehouse.inventory.v1.OwnerStockByIdsFilter
+	(*OwnerStockByIdsRequest)(nil),             // 124: warehouse.inventory.v1.OwnerStockByIdsRequest
+	(*OwnerStockByIdsResponseItem)(nil),        // 125: warehouse.inventory.v1.OwnerStockByIdsResponseItem
+	(*OwnerStockByIdsResponseList)(nil),        // 126: warehouse.inventory.v1.OwnerStockByIdsResponseList
+	(*OwnerStockByIdsResponse)(nil),            // 127: warehouse.inventory.v1.OwnerStockByIdsResponse
+	(*OwnerStockPreview)(nil),                  // 128: warehouse.inventory.v1.OwnerStockPreview
+	(*OwnerStockStatFilter)(nil),               // 129: warehouse.inventory.v1.OwnerStockStatFilter
+	(*OwnerStockStatRequest)(nil),              // 130: warehouse.inventory.v1.OwnerStockStatRequest
+	(*OwnerStockStatResponse)(nil),             // 131: warehouse.inventory.v1.OwnerStockStatResponse
+	(*OwnerCostLayerListFilter)(nil),           // 132: warehouse.inventory.v1.OwnerCostLayerListFilter
+	(*OwnerCostLayerListRequest)(nil),          // 133: warehouse.inventory.v1.OwnerCostLayerListRequest
+	(*OwnerCostLayerListResponse)(nil),         // 134: warehouse.inventory.v1.OwnerCostLayerListResponse
+	(*OwnerBatchListFilter)(nil),               // 135: warehouse.inventory.v1.OwnerBatchListFilter
+	(*OwnerBatchListRequest)(nil),              // 136: warehouse.inventory.v1.OwnerBatchListRequest
+	(*OwnerBatchListResponse)(nil),             // 137: warehouse.inventory.v1.OwnerBatchListResponse
+	(*OwnerMovement)(nil),                      // 138: warehouse.inventory.v1.OwnerMovement
+	(*OwnerStockHistoryFilter)(nil),            // 139: warehouse.inventory.v1.OwnerStockHistoryFilter
+	(*OwnerStockHistoryRequest)(nil),           // 140: warehouse.inventory.v1.OwnerStockHistoryRequest
+	(*OwnerMovementMapItem)(nil),               // 141: warehouse.inventory.v1.OwnerMovementMapItem
+	(*OwnerStockHistoryResponseItem)(nil),      // 142: warehouse.inventory.v1.OwnerStockHistoryResponseItem
+	(*OwnerStockHistoryResponse)(nil),          // 143: warehouse.inventory.v1.OwnerStockHistoryResponse
+	(*BatchRevalueRequest)(nil),                // 144: warehouse.inventory.v1.BatchRevalueRequest
+	(*BatchRevalueResponse)(nil),               // 145: warehouse.inventory.v1.BatchRevalueResponse
+	(*SupplierGoodsRequest)(nil),               // 146: warehouse.inventory.v1.SupplierGoodsRequest
+	(*SupplierGoods)(nil),                      // 147: warehouse.inventory.v1.SupplierGoods
+	(*SupplierGoodsResponse)(nil),              // 148: warehouse.inventory.v1.SupplierGoodsResponse
+	(*DiscoverStockByIdsRequest)(nil),          // 149: warehouse.inventory.v1.DiscoverStockByIdsRequest
+	(*DiscoverStockItem)(nil),                  // 150: warehouse.inventory.v1.DiscoverStockItem
+	(*DiscoverStockByIdsResponse)(nil),         // 151: warehouse.inventory.v1.DiscoverStockByIdsResponse
+	(*DiscoverStockHistoryRequest)(nil),        // 152: warehouse.inventory.v1.DiscoverStockHistoryRequest
+	(*DiscoverStockHistoryFilter)(nil),         // 153: warehouse.inventory.v1.DiscoverStockHistoryFilter
+	(*DiscoverMovement)(nil),                   // 154: warehouse.inventory.v1.DiscoverMovement
+	(*DiscoverMovementMapItem)(nil),            // 155: warehouse.inventory.v1.DiscoverMovementMapItem
+	(*DiscoverStockHistoryResponseItem)(nil),   // 156: warehouse.inventory.v1.DiscoverStockHistoryResponseItem
+	(*DiscoverStockHistoryResponse)(nil),       // 157: warehouse.inventory.v1.DiscoverStockHistoryResponse
+	(*ProductSupplierGoodsRequest)(nil),        // 158: warehouse.inventory.v1.ProductSupplierGoodsRequest
+	(*ProductSupplierGoodsFilter)(nil),         // 159: warehouse.inventory.v1.ProductSupplierGoodsFilter
+	(*ProductSupplierGoods)(nil),               // 160: warehouse.inventory.v1.ProductSupplierGoods
+	(*ProductSupplierGoodsMapItem)(nil),        // 161: warehouse.inventory.v1.ProductSupplierGoodsMapItem
+	(*ProductSupplierGoodsResponseItem)(nil),   // 162: warehouse.inventory.v1.ProductSupplierGoodsResponseItem
+	(*ProductSupplierGoodsResponse)(nil),       // 163: warehouse.inventory.v1.ProductSupplierGoodsResponse
+	(*ProductDailyMovesRequest)(nil),           // 164: warehouse.inventory.v1.ProductDailyMovesRequest
+	(*ProductDailyMovesFilter)(nil),            // 165: warehouse.inventory.v1.ProductDailyMovesFilter
+	(*ProductDailyMoveKind)(nil),               // 166: warehouse.inventory.v1.ProductDailyMoveKind
+	(*ProductDailyMove)(nil),                   // 167: warehouse.inventory.v1.ProductDailyMove
+	(*ProductDailyMoveMapItem)(nil),            // 168: warehouse.inventory.v1.ProductDailyMoveMapItem
+	(*ProductDailyMovesResponseItem)(nil),      // 169: warehouse.inventory.v1.ProductDailyMovesResponseItem
+	(*ProductDailyMovesResponse)(nil),          // 170: warehouse.inventory.v1.ProductDailyMovesResponse
+	nil,                                        // 171: warehouse.inventory.v1.StockLevelMapItem.MapDataEntry
+	nil,                                        // 172: warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry
+	nil,                                        // 173: warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry
+	nil,                                        // 174: warehouse.inventory.v1.StockCostResponse.ItemsEntry
+	nil,                                        // 175: warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry
+	nil,                                        // 176: warehouse.inventory.v1.WarehouseHeldFiguresMapItem.MapDataEntry
+	nil,                                        // 177: warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry
+	nil,                                        // 178: warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry
+	nil,                                        // 179: warehouse.inventory.v1.BatchMapItem.MapDataEntry
+	nil,                                        // 180: warehouse.inventory.v1.CostLayerMapItem.MapDataEntry
+	nil,                                        // 181: warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry
+	nil,                                        // 182: warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry
+	nil,                                        // 183: warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry
+	nil,                                        // 184: warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry
+	nil,                                        // 185: warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry
+	nil,                                        // 186: warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry
+	nil,                                        // 187: warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry
+	nil,                                        // 188: warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry
+	(*v1.CommonPagination)(nil),                // 189: warehouse.common.v1.CommonPagination
+	(*v1.GeneralMapItem)(nil),                  // 190: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                        // 191: warehouse.common.v1.PageInfo
+	(*v11.ProductTag)(nil),                     // 192: warehouse.product.v1.ProductTag
 }
 var file_warehouse_inventory_v1_inventory_proto_depIdxs = []int32{
 	0,   // 0: warehouse.inventory.v1.StockMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
 	26,  // 1: warehouse.inventory.v1.StockMovement.received_count_correction:type_name -> warehouse.inventory.v1.MovementCountCorrection
 	1,   // 2: warehouse.inventory.v1.StockListRequest.data_request:type_name -> warehouse.inventory.v1.StockListDataType
-	185, // 3: warehouse.inventory.v1.StockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	168, // 4: warehouse.inventory.v1.StockLevelMapItem.map_data:type_name -> warehouse.inventory.v1.StockLevelMapItem.MapDataEntry
-	186, // 5: warehouse.inventory.v1.StockListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	189, // 3: warehouse.inventory.v1.StockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	171, // 4: warehouse.inventory.v1.StockLevelMapItem.map_data:type_name -> warehouse.inventory.v1.StockLevelMapItem.MapDataEntry
+	190, // 5: warehouse.inventory.v1.StockListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	28,  // 6: warehouse.inventory.v1.StockListResponseItem.stock:type_name -> warehouse.inventory.v1.StockLevelMapItem
 	29,  // 7: warehouse.inventory.v1.StockListResponse.items:type_name -> warehouse.inventory.v1.StockListResponseItem
-	187, // 8: warehouse.inventory.v1.StockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	191, // 8: warehouse.inventory.v1.StockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	32,  // 9: warehouse.inventory.v1.StockHistoryRequest.filter:type_name -> warehouse.inventory.v1.StockHistoryFilter
 	2,   // 10: warehouse.inventory.v1.StockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.StockHistoryDataType
-	185, // 11: warehouse.inventory.v1.StockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	189, // 11: warehouse.inventory.v1.StockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,   // 12: warehouse.inventory.v1.StockHistoryFilter.kind:type_name -> warehouse.inventory.v1.MovementKind
 	0,   // 13: warehouse.inventory.v1.StockHistoryFilter.kinds:type_name -> warehouse.inventory.v1.MovementKind
-	169, // 14: warehouse.inventory.v1.StockHistoryMapItem.map_data:type_name -> warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry
-	186, // 15: warehouse.inventory.v1.StockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	172, // 14: warehouse.inventory.v1.StockHistoryMapItem.map_data:type_name -> warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry
+	190, // 15: warehouse.inventory.v1.StockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	33,  // 16: warehouse.inventory.v1.StockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.StockHistoryMapItem
 	34,  // 17: warehouse.inventory.v1.StockHistoryResponse.items:type_name -> warehouse.inventory.v1.StockHistoryResponseItem
-	187, // 18: warehouse.inventory.v1.StockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	191, // 18: warehouse.inventory.v1.StockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	3,   // 19: warehouse.inventory.v1.StockAdjustRequest.reason_type:type_name -> warehouse.inventory.v1.StockAdjustReason
 	25,  // 20: warehouse.inventory.v1.StockAdjustResponse.movement:type_name -> warehouse.inventory.v1.StockMovement
 	24,  // 21: warehouse.inventory.v1.StockAdjustResponse.level:type_name -> warehouse.inventory.v1.StockLevel
 	39,  // 22: warehouse.inventory.v1.StockedProductListRequest.filter:type_name -> warehouse.inventory.v1.StockedProductListFilter
-	185, // 23: warehouse.inventory.v1.StockedProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	189, // 23: warehouse.inventory.v1.StockedProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	41,  // 24: warehouse.inventory.v1.StockedProductListResponse.items:type_name -> warehouse.inventory.v1.StockedProductListItem
-	187, // 25: warehouse.inventory.v1.StockedProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	191, // 25: warehouse.inventory.v1.StockedProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	44,  // 26: warehouse.inventory.v1.StockAvailabilityResponse.items:type_name -> warehouse.inventory.v1.StockAvailabilityItem
 	48,  // 27: warehouse.inventory.v1.StockCostRequest.filter:type_name -> warehouse.inventory.v1.StockCostFilter
 	4,   // 28: warehouse.inventory.v1.StockCostRequest.data_request:type_name -> warehouse.inventory.v1.StockCostDataType
-	170, // 29: warehouse.inventory.v1.StockCostLineMapItem.map_data:type_name -> warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry
-	186, // 30: warehouse.inventory.v1.StockCostResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	173, // 29: warehouse.inventory.v1.StockCostLineMapItem.map_data:type_name -> warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry
+	190, // 30: warehouse.inventory.v1.StockCostResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	49,  // 31: warehouse.inventory.v1.StockCostResponseItem.cost:type_name -> warehouse.inventory.v1.StockCostLineMapItem
 	50,  // 32: warehouse.inventory.v1.StockCostResponseList.items:type_name -> warehouse.inventory.v1.StockCostResponseItem
-	171, // 33: warehouse.inventory.v1.StockCostResponse.items:type_name -> warehouse.inventory.v1.StockCostResponse.ItemsEntry
+	174, // 33: warehouse.inventory.v1.StockCostResponse.items:type_name -> warehouse.inventory.v1.StockCostResponse.ItemsEntry
 	54,  // 34: warehouse.inventory.v1.StockTakeQuoteRequest.lines:type_name -> warehouse.inventory.v1.StockTakeQuoteLine
 	55,  // 35: warehouse.inventory.v1.StockTakeQuoteItem.batches:type_name -> warehouse.inventory.v1.StockTakeQuoteBatch
 	56,  // 36: warehouse.inventory.v1.StockTakeQuoteResponse.items:type_name -> warehouse.inventory.v1.StockTakeQuoteItem
 	59,  // 37: warehouse.inventory.v1.StockPickLocationsResponse.locations:type_name -> warehouse.inventory.v1.StockPickLocation
 	64,  // 38: warehouse.inventory.v1.WarehouseProductSearchRequest.filter:type_name -> warehouse.inventory.v1.WarehouseProductSearchFilter
 	5,   // 39: warehouse.inventory.v1.WarehouseProductSearchRequest.data_request:type_name -> warehouse.inventory.v1.WarehouseProductSearchDataType
-	185, // 40: warehouse.inventory.v1.WarehouseProductSearchRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	188, // 41: warehouse.inventory.v1.WarehouseProductSearchItem.tags:type_name -> warehouse.product.v1.ProductTag
-	172, // 42: warehouse.inventory.v1.WarehouseProductSearchMapItem.map_data:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry
-	186, // 43: warehouse.inventory.v1.WarehouseProductSearchResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	189, // 40: warehouse.inventory.v1.WarehouseProductSearchRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	192, // 41: warehouse.inventory.v1.WarehouseProductSearchItem.tags:type_name -> warehouse.product.v1.ProductTag
+	175, // 42: warehouse.inventory.v1.WarehouseProductSearchMapItem.map_data:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry
+	190, // 43: warehouse.inventory.v1.WarehouseProductSearchResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	66,  // 44: warehouse.inventory.v1.WarehouseProductSearchResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
 	67,  // 45: warehouse.inventory.v1.WarehouseProductSearchResponse.items:type_name -> warehouse.inventory.v1.WarehouseProductSearchResponseItem
-	187, // 46: warehouse.inventory.v1.WarehouseProductSearchResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	191, // 46: warehouse.inventory.v1.WarehouseProductSearchResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	70,  // 47: warehouse.inventory.v1.WarehouseStockListRequest.filter:type_name -> warehouse.inventory.v1.WarehouseStockListFilter
 	6,   // 48: warehouse.inventory.v1.WarehouseStockListRequest.data_request:type_name -> warehouse.inventory.v1.WarehouseStockListDataType
-	185, // 49: warehouse.inventory.v1.WarehouseStockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	186, // 50: warehouse.inventory.v1.WarehouseStockListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	66,  // 51: warehouse.inventory.v1.WarehouseStockListResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
-	28,  // 52: warehouse.inventory.v1.WarehouseStockListResponseItem.stock:type_name -> warehouse.inventory.v1.StockLevelMapItem
-	71,  // 53: warehouse.inventory.v1.WarehouseStockListResponse.items:type_name -> warehouse.inventory.v1.WarehouseStockListResponseItem
-	187, // 54: warehouse.inventory.v1.WarehouseStockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	185, // 55: warehouse.inventory.v1.ProductReprintListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	74,  // 56: warehouse.inventory.v1.ProductReprintItem.labels:type_name -> warehouse.inventory.v1.ProductReprintLabel
-	75,  // 57: warehouse.inventory.v1.ProductReprintListResponse.items:type_name -> warehouse.inventory.v1.ProductReprintItem
-	187, // 58: warehouse.inventory.v1.ProductReprintListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	78,  // 59: warehouse.inventory.v1.ProductReprintRecordRequest.items:type_name -> warehouse.inventory.v1.ProductReprintPrinted
-	81,  // 60: warehouse.inventory.v1.ProductPlacesRequest.filter:type_name -> warehouse.inventory.v1.ProductPlacesFilter
-	7,   // 61: warehouse.inventory.v1.ProductPlacesRequest.data_request:type_name -> warehouse.inventory.v1.ProductPlacesDataType
-	173, // 62: warehouse.inventory.v1.ProductPlaceMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry
-	186, // 63: warehouse.inventory.v1.ProductPlacesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	82,  // 64: warehouse.inventory.v1.ProductPlacesResponseItem.place:type_name -> warehouse.inventory.v1.ProductPlaceMapItem
-	83,  // 65: warehouse.inventory.v1.ProductPlacesResponseList.items:type_name -> warehouse.inventory.v1.ProductPlacesResponseItem
-	174, // 66: warehouse.inventory.v1.ProductPlacesResponse.items:type_name -> warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry
-	8,   // 67: warehouse.inventory.v1.StockBatch.origin:type_name -> warehouse.inventory.v1.BatchOrigin
-	89,  // 68: warehouse.inventory.v1.BatchListRequest.filter:type_name -> warehouse.inventory.v1.BatchListFilter
-	10,  // 69: warehouse.inventory.v1.BatchListRequest.data_request:type_name -> warehouse.inventory.v1.BatchListDataType
-	185, // 70: warehouse.inventory.v1.BatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	9,   // 71: warehouse.inventory.v1.BatchListFilter.expiry:type_name -> warehouse.inventory.v1.BatchExpiryFilter
-	11,  // 72: warehouse.inventory.v1.BatchListFilter.date_field:type_name -> warehouse.inventory.v1.BatchDateField
-	175, // 73: warehouse.inventory.v1.BatchMapItem.map_data:type_name -> warehouse.inventory.v1.BatchMapItem.MapDataEntry
-	186, // 74: warehouse.inventory.v1.BatchListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	90,  // 75: warehouse.inventory.v1.BatchListResponseItem.batch:type_name -> warehouse.inventory.v1.BatchMapItem
-	91,  // 76: warehouse.inventory.v1.BatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
-	187, // 77: warehouse.inventory.v1.BatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	95,  // 78: warehouse.inventory.v1.CostLayerListRequest.filter:type_name -> warehouse.inventory.v1.CostLayerListFilter
-	12,  // 79: warehouse.inventory.v1.CostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.CostLayerListDataType
-	185, // 80: warehouse.inventory.v1.CostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	176, // 81: warehouse.inventory.v1.CostLayerMapItem.map_data:type_name -> warehouse.inventory.v1.CostLayerMapItem.MapDataEntry
-	186, // 82: warehouse.inventory.v1.CostLayerListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	96,  // 83: warehouse.inventory.v1.CostLayerListResponseItem.layer:type_name -> warehouse.inventory.v1.CostLayerMapItem
-	97,  // 84: warehouse.inventory.v1.CostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
-	187, // 85: warehouse.inventory.v1.CostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	101, // 86: warehouse.inventory.v1.PlacementListRequest.filter:type_name -> warehouse.inventory.v1.PlacementListFilter
-	13,  // 87: warehouse.inventory.v1.PlacementListRequest.data_request:type_name -> warehouse.inventory.v1.PlacementListDataType
-	185, // 88: warehouse.inventory.v1.PlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	177, // 89: warehouse.inventory.v1.ProductPlacementMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry
-	186, // 90: warehouse.inventory.v1.PlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	102, // 91: warehouse.inventory.v1.PlacementListResponseItem.placement:type_name -> warehouse.inventory.v1.ProductPlacementMapItem
-	103, // 92: warehouse.inventory.v1.PlacementListResponse.items:type_name -> warehouse.inventory.v1.PlacementListResponseItem
-	187, // 93: warehouse.inventory.v1.PlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	87,  // 94: warehouse.inventory.v1.BatchDetailResponse.batch:type_name -> warehouse.inventory.v1.StockBatch
-	111, // 95: warehouse.inventory.v1.BatchPlacementListRequest.filter:type_name -> warehouse.inventory.v1.BatchPlacementListFilter
-	14,  // 96: warehouse.inventory.v1.BatchPlacementListRequest.data_request:type_name -> warehouse.inventory.v1.BatchPlacementListDataType
-	185, // 97: warehouse.inventory.v1.BatchPlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	178, // 98: warehouse.inventory.v1.BatchShelfMapItem.map_data:type_name -> warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry
-	186, // 99: warehouse.inventory.v1.BatchPlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	112, // 100: warehouse.inventory.v1.BatchPlacementListResponseItem.shelf:type_name -> warehouse.inventory.v1.BatchShelfMapItem
-	113, // 101: warehouse.inventory.v1.BatchPlacementListResponse.items:type_name -> warehouse.inventory.v1.BatchPlacementListResponseItem
-	187, // 102: warehouse.inventory.v1.BatchPlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	116, // 103: warehouse.inventory.v1.BatchReceiptResponse.lines:type_name -> warehouse.inventory.v1.BatchReceiptLine
-	179, // 104: warehouse.inventory.v1.OwnerStockMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry
-	120, // 105: warehouse.inventory.v1.OwnerStockByIdsRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockByIdsFilter
-	15,  // 106: warehouse.inventory.v1.OwnerStockByIdsRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockDataType
-	119, // 107: warehouse.inventory.v1.OwnerStockByIdsResponseItem.stock:type_name -> warehouse.inventory.v1.OwnerStockMapItem
-	122, // 108: warehouse.inventory.v1.OwnerStockByIdsResponseList.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseItem
-	180, // 109: warehouse.inventory.v1.OwnerStockByIdsResponse.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry
-	126, // 110: warehouse.inventory.v1.OwnerStockStatRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockStatFilter
-	125, // 111: warehouse.inventory.v1.OwnerStockStatResponse.preview:type_name -> warehouse.inventory.v1.OwnerStockPreview
-	129, // 112: warehouse.inventory.v1.OwnerCostLayerListRequest.filter:type_name -> warehouse.inventory.v1.OwnerCostLayerListFilter
-	16,  // 113: warehouse.inventory.v1.OwnerCostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerCostLayerListDataType
-	185, // 114: warehouse.inventory.v1.OwnerCostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	97,  // 115: warehouse.inventory.v1.OwnerCostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
-	187, // 116: warehouse.inventory.v1.OwnerCostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	132, // 117: warehouse.inventory.v1.OwnerBatchListRequest.filter:type_name -> warehouse.inventory.v1.OwnerBatchListFilter
-	17,  // 118: warehouse.inventory.v1.OwnerBatchListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerBatchListDataType
-	185, // 119: warehouse.inventory.v1.OwnerBatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	91,  // 120: warehouse.inventory.v1.OwnerBatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
-	187, // 121: warehouse.inventory.v1.OwnerBatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	0,   // 122: warehouse.inventory.v1.OwnerMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
-	26,  // 123: warehouse.inventory.v1.OwnerMovement.received_count_correction:type_name -> warehouse.inventory.v1.MovementCountCorrection
-	0,   // 124: warehouse.inventory.v1.OwnerStockHistoryFilter.kind:type_name -> warehouse.inventory.v1.MovementKind
-	136, // 125: warehouse.inventory.v1.OwnerStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockHistoryFilter
-	18,  // 126: warehouse.inventory.v1.OwnerStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockHistoryDataType
-	185, // 127: warehouse.inventory.v1.OwnerStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	181, // 128: warehouse.inventory.v1.OwnerMovementMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry
-	186, // 129: warehouse.inventory.v1.OwnerStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	138, // 130: warehouse.inventory.v1.OwnerStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.OwnerMovementMapItem
-	139, // 131: warehouse.inventory.v1.OwnerStockHistoryResponse.items:type_name -> warehouse.inventory.v1.OwnerStockHistoryResponseItem
-	187, // 132: warehouse.inventory.v1.OwnerStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	19,  // 133: warehouse.inventory.v1.SupplierGoodsRequest.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
-	144, // 134: warehouse.inventory.v1.SupplierGoodsResponse.rows:type_name -> warehouse.inventory.v1.SupplierGoods
-	147, // 135: warehouse.inventory.v1.DiscoverStockByIdsResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockItem
-	150, // 136: warehouse.inventory.v1.DiscoverStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.DiscoverStockHistoryFilter
-	20,  // 137: warehouse.inventory.v1.DiscoverStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.DiscoverStockHistoryDataType
-	185, // 138: warehouse.inventory.v1.DiscoverStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	0,   // 139: warehouse.inventory.v1.DiscoverMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
-	182, // 140: warehouse.inventory.v1.DiscoverMovementMapItem.map_data:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry
-	186, // 141: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	152, // 142: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem
-	153, // 143: warehouse.inventory.v1.DiscoverStockHistoryResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockHistoryResponseItem
-	187, // 144: warehouse.inventory.v1.DiscoverStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	156, // 145: warehouse.inventory.v1.ProductSupplierGoodsRequest.filter:type_name -> warehouse.inventory.v1.ProductSupplierGoodsFilter
-	21,  // 146: warehouse.inventory.v1.ProductSupplierGoodsRequest.data_request:type_name -> warehouse.inventory.v1.ProductSupplierGoodsDataType
-	185, // 147: warehouse.inventory.v1.ProductSupplierGoodsRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	183, // 148: warehouse.inventory.v1.ProductSupplierGoodsMapItem.map_data:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry
-	186, // 149: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	158, // 150: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.goods:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem
-	159, // 151: warehouse.inventory.v1.ProductSupplierGoodsResponse.items:type_name -> warehouse.inventory.v1.ProductSupplierGoodsResponseItem
-	187, // 152: warehouse.inventory.v1.ProductSupplierGoodsResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	162, // 153: warehouse.inventory.v1.ProductDailyMovesRequest.filter:type_name -> warehouse.inventory.v1.ProductDailyMovesFilter
-	22,  // 154: warehouse.inventory.v1.ProductDailyMovesRequest.data_request:type_name -> warehouse.inventory.v1.ProductDailyMovesDataType
-	23,  // 155: warehouse.inventory.v1.ProductDailyMoveKind.change_type:type_name -> warehouse.inventory.v1.StockChangeType
-	163, // 156: warehouse.inventory.v1.ProductDailyMove.kinds:type_name -> warehouse.inventory.v1.ProductDailyMoveKind
-	184, // 157: warehouse.inventory.v1.ProductDailyMoveMapItem.map_data:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry
-	186, // 158: warehouse.inventory.v1.ProductDailyMovesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	165, // 159: warehouse.inventory.v1.ProductDailyMovesResponseItem.day:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem
-	166, // 160: warehouse.inventory.v1.ProductDailyMovesResponse.items:type_name -> warehouse.inventory.v1.ProductDailyMovesResponseItem
-	24,  // 161: warehouse.inventory.v1.StockLevelMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockLevel
-	25,  // 162: warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockMovement
-	46,  // 163: warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockCostLine
-	51,  // 164: warehouse.inventory.v1.StockCostResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.StockCostResponseList
-	65,  // 165: warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.WarehouseProductSearchItem
-	85,  // 166: warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlace
-	84,  // 167: warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.ProductPlacesResponseList
-	87,  // 168: warehouse.inventory.v1.BatchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockBatch
-	93,  // 169: warehouse.inventory.v1.CostLayerMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.CostLayer
-	99,  // 170: warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlacement
-	109, // 171: warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.BatchShelf
-	118, // 172: warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerStockItem
-	123, // 173: warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseList
-	135, // 174: warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerMovement
-	151, // 175: warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.DiscoverMovement
-	157, // 176: warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductSupplierGoods
-	164, // 177: warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductDailyMove
-	27,  // 178: warehouse.inventory.v1.InventoryService.StockList:input_type -> warehouse.inventory.v1.StockListRequest
-	31,  // 179: warehouse.inventory.v1.InventoryService.StockHistory:input_type -> warehouse.inventory.v1.StockHistoryRequest
-	36,  // 180: warehouse.inventory.v1.InventoryService.StockAdjust:input_type -> warehouse.inventory.v1.StockAdjustRequest
-	43,  // 181: warehouse.inventory.v1.InventoryService.StockAvailability:input_type -> warehouse.inventory.v1.StockAvailabilityRequest
-	40,  // 182: warehouse.inventory.v1.InventoryService.StockedProductList:input_type -> warehouse.inventory.v1.StockedProductListRequest
-	47,  // 183: warehouse.inventory.v1.InventoryService.StockCost:input_type -> warehouse.inventory.v1.StockCostRequest
-	53,  // 184: warehouse.inventory.v1.InventoryService.StockTakeQuote:input_type -> warehouse.inventory.v1.StockTakeQuoteRequest
-	63,  // 185: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:input_type -> warehouse.inventory.v1.WarehouseProductSearchRequest
-	69,  // 186: warehouse.inventory.v1.InventoryService.WarehouseStockList:input_type -> warehouse.inventory.v1.WarehouseStockListRequest
-	73,  // 187: warehouse.inventory.v1.InventoryService.ProductReprintList:input_type -> warehouse.inventory.v1.ProductReprintListRequest
-	77,  // 188: warehouse.inventory.v1.InventoryService.ProductReprintRecord:input_type -> warehouse.inventory.v1.ProductReprintRecordRequest
-	80,  // 189: warehouse.inventory.v1.InventoryService.ProductPlaces:input_type -> warehouse.inventory.v1.ProductPlacesRequest
-	58,  // 190: warehouse.inventory.v1.InventoryService.StockPickLocations:input_type -> warehouse.inventory.v1.StockPickLocationsRequest
-	88,  // 191: warehouse.inventory.v1.InventoryService.BatchList:input_type -> warehouse.inventory.v1.BatchListRequest
-	94,  // 192: warehouse.inventory.v1.InventoryService.CostLayerList:input_type -> warehouse.inventory.v1.CostLayerListRequest
-	100, // 193: warehouse.inventory.v1.InventoryService.PlacementList:input_type -> warehouse.inventory.v1.PlacementListRequest
-	105, // 194: warehouse.inventory.v1.InventoryService.ProductStockSummary:input_type -> warehouse.inventory.v1.ProductStockSummaryRequest
-	107, // 195: warehouse.inventory.v1.InventoryService.BatchDetail:input_type -> warehouse.inventory.v1.BatchDetailRequest
-	110, // 196: warehouse.inventory.v1.InventoryService.BatchPlacementList:input_type -> warehouse.inventory.v1.BatchPlacementListRequest
-	115, // 197: warehouse.inventory.v1.InventoryService.BatchReceipt:input_type -> warehouse.inventory.v1.BatchReceiptRequest
-	121, // 198: warehouse.inventory.v1.InventoryService.OwnerStockByIds:input_type -> warehouse.inventory.v1.OwnerStockByIdsRequest
-	127, // 199: warehouse.inventory.v1.InventoryService.OwnerStockStat:input_type -> warehouse.inventory.v1.OwnerStockStatRequest
-	130, // 200: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:input_type -> warehouse.inventory.v1.OwnerCostLayerListRequest
-	133, // 201: warehouse.inventory.v1.InventoryService.OwnerBatchList:input_type -> warehouse.inventory.v1.OwnerBatchListRequest
-	137, // 202: warehouse.inventory.v1.InventoryService.OwnerStockHistory:input_type -> warehouse.inventory.v1.OwnerStockHistoryRequest
-	141, // 203: warehouse.inventory.v1.InventoryService.BatchRevalue:input_type -> warehouse.inventory.v1.BatchRevalueRequest
-	143, // 204: warehouse.inventory.v1.InventoryService.SupplierGoods:input_type -> warehouse.inventory.v1.SupplierGoodsRequest
-	146, // 205: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:input_type -> warehouse.inventory.v1.DiscoverStockByIdsRequest
-	149, // 206: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:input_type -> warehouse.inventory.v1.DiscoverStockHistoryRequest
-	155, // 207: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:input_type -> warehouse.inventory.v1.ProductSupplierGoodsRequest
-	161, // 208: warehouse.inventory.v1.InventoryService.ProductDailyMoves:input_type -> warehouse.inventory.v1.ProductDailyMovesRequest
-	30,  // 209: warehouse.inventory.v1.InventoryService.StockList:output_type -> warehouse.inventory.v1.StockListResponse
-	35,  // 210: warehouse.inventory.v1.InventoryService.StockHistory:output_type -> warehouse.inventory.v1.StockHistoryResponse
-	37,  // 211: warehouse.inventory.v1.InventoryService.StockAdjust:output_type -> warehouse.inventory.v1.StockAdjustResponse
-	45,  // 212: warehouse.inventory.v1.InventoryService.StockAvailability:output_type -> warehouse.inventory.v1.StockAvailabilityResponse
-	42,  // 213: warehouse.inventory.v1.InventoryService.StockedProductList:output_type -> warehouse.inventory.v1.StockedProductListResponse
-	52,  // 214: warehouse.inventory.v1.InventoryService.StockCost:output_type -> warehouse.inventory.v1.StockCostResponse
-	57,  // 215: warehouse.inventory.v1.InventoryService.StockTakeQuote:output_type -> warehouse.inventory.v1.StockTakeQuoteResponse
-	68,  // 216: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:output_type -> warehouse.inventory.v1.WarehouseProductSearchResponse
-	72,  // 217: warehouse.inventory.v1.InventoryService.WarehouseStockList:output_type -> warehouse.inventory.v1.WarehouseStockListResponse
-	76,  // 218: warehouse.inventory.v1.InventoryService.ProductReprintList:output_type -> warehouse.inventory.v1.ProductReprintListResponse
-	79,  // 219: warehouse.inventory.v1.InventoryService.ProductReprintRecord:output_type -> warehouse.inventory.v1.ProductReprintRecordResponse
-	86,  // 220: warehouse.inventory.v1.InventoryService.ProductPlaces:output_type -> warehouse.inventory.v1.ProductPlacesResponse
-	60,  // 221: warehouse.inventory.v1.InventoryService.StockPickLocations:output_type -> warehouse.inventory.v1.StockPickLocationsResponse
-	92,  // 222: warehouse.inventory.v1.InventoryService.BatchList:output_type -> warehouse.inventory.v1.BatchListResponse
-	98,  // 223: warehouse.inventory.v1.InventoryService.CostLayerList:output_type -> warehouse.inventory.v1.CostLayerListResponse
-	104, // 224: warehouse.inventory.v1.InventoryService.PlacementList:output_type -> warehouse.inventory.v1.PlacementListResponse
-	106, // 225: warehouse.inventory.v1.InventoryService.ProductStockSummary:output_type -> warehouse.inventory.v1.ProductStockSummaryResponse
-	108, // 226: warehouse.inventory.v1.InventoryService.BatchDetail:output_type -> warehouse.inventory.v1.BatchDetailResponse
-	114, // 227: warehouse.inventory.v1.InventoryService.BatchPlacementList:output_type -> warehouse.inventory.v1.BatchPlacementListResponse
-	117, // 228: warehouse.inventory.v1.InventoryService.BatchReceipt:output_type -> warehouse.inventory.v1.BatchReceiptResponse
-	124, // 229: warehouse.inventory.v1.InventoryService.OwnerStockByIds:output_type -> warehouse.inventory.v1.OwnerStockByIdsResponse
-	128, // 230: warehouse.inventory.v1.InventoryService.OwnerStockStat:output_type -> warehouse.inventory.v1.OwnerStockStatResponse
-	131, // 231: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:output_type -> warehouse.inventory.v1.OwnerCostLayerListResponse
-	134, // 232: warehouse.inventory.v1.InventoryService.OwnerBatchList:output_type -> warehouse.inventory.v1.OwnerBatchListResponse
-	140, // 233: warehouse.inventory.v1.InventoryService.OwnerStockHistory:output_type -> warehouse.inventory.v1.OwnerStockHistoryResponse
-	142, // 234: warehouse.inventory.v1.InventoryService.BatchRevalue:output_type -> warehouse.inventory.v1.BatchRevalueResponse
-	145, // 235: warehouse.inventory.v1.InventoryService.SupplierGoods:output_type -> warehouse.inventory.v1.SupplierGoodsResponse
-	148, // 236: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:output_type -> warehouse.inventory.v1.DiscoverStockByIdsResponse
-	154, // 237: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:output_type -> warehouse.inventory.v1.DiscoverStockHistoryResponse
-	160, // 238: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:output_type -> warehouse.inventory.v1.ProductSupplierGoodsResponse
-	167, // 239: warehouse.inventory.v1.InventoryService.ProductDailyMoves:output_type -> warehouse.inventory.v1.ProductDailyMovesResponse
-	209, // [209:240] is the sub-list for method output_type
-	178, // [178:209] is the sub-list for method input_type
-	178, // [178:178] is the sub-list for extension type_name
-	178, // [178:178] is the sub-list for extension extendee
-	0,   // [0:178] is the sub-list for field type_name
+	189, // 49: warehouse.inventory.v1.WarehouseStockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	176, // 50: warehouse.inventory.v1.WarehouseHeldFiguresMapItem.map_data:type_name -> warehouse.inventory.v1.WarehouseHeldFiguresMapItem.MapDataEntry
+	190, // 51: warehouse.inventory.v1.WarehouseStockListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	66,  // 52: warehouse.inventory.v1.WarehouseStockListResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
+	28,  // 53: warehouse.inventory.v1.WarehouseStockListResponseItem.stock:type_name -> warehouse.inventory.v1.StockLevelMapItem
+	72,  // 54: warehouse.inventory.v1.WarehouseStockListResponseItem.figures:type_name -> warehouse.inventory.v1.WarehouseHeldFiguresMapItem
+	73,  // 55: warehouse.inventory.v1.WarehouseStockListResponse.items:type_name -> warehouse.inventory.v1.WarehouseStockListResponseItem
+	191, // 56: warehouse.inventory.v1.WarehouseStockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	74,  // 57: warehouse.inventory.v1.WarehouseStockListResponse.totals:type_name -> warehouse.inventory.v1.WarehouseStockListTotals
+	189, // 58: warehouse.inventory.v1.ProductReprintListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	77,  // 59: warehouse.inventory.v1.ProductReprintItem.labels:type_name -> warehouse.inventory.v1.ProductReprintLabel
+	78,  // 60: warehouse.inventory.v1.ProductReprintListResponse.items:type_name -> warehouse.inventory.v1.ProductReprintItem
+	191, // 61: warehouse.inventory.v1.ProductReprintListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	81,  // 62: warehouse.inventory.v1.ProductReprintRecordRequest.items:type_name -> warehouse.inventory.v1.ProductReprintPrinted
+	84,  // 63: warehouse.inventory.v1.ProductPlacesRequest.filter:type_name -> warehouse.inventory.v1.ProductPlacesFilter
+	7,   // 64: warehouse.inventory.v1.ProductPlacesRequest.data_request:type_name -> warehouse.inventory.v1.ProductPlacesDataType
+	177, // 65: warehouse.inventory.v1.ProductPlaceMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry
+	190, // 66: warehouse.inventory.v1.ProductPlacesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	85,  // 67: warehouse.inventory.v1.ProductPlacesResponseItem.place:type_name -> warehouse.inventory.v1.ProductPlaceMapItem
+	86,  // 68: warehouse.inventory.v1.ProductPlacesResponseList.items:type_name -> warehouse.inventory.v1.ProductPlacesResponseItem
+	178, // 69: warehouse.inventory.v1.ProductPlacesResponse.items:type_name -> warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry
+	8,   // 70: warehouse.inventory.v1.StockBatch.origin:type_name -> warehouse.inventory.v1.BatchOrigin
+	92,  // 71: warehouse.inventory.v1.BatchListRequest.filter:type_name -> warehouse.inventory.v1.BatchListFilter
+	10,  // 72: warehouse.inventory.v1.BatchListRequest.data_request:type_name -> warehouse.inventory.v1.BatchListDataType
+	189, // 73: warehouse.inventory.v1.BatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	9,   // 74: warehouse.inventory.v1.BatchListFilter.expiry:type_name -> warehouse.inventory.v1.BatchExpiryFilter
+	11,  // 75: warehouse.inventory.v1.BatchListFilter.date_field:type_name -> warehouse.inventory.v1.BatchDateField
+	179, // 76: warehouse.inventory.v1.BatchMapItem.map_data:type_name -> warehouse.inventory.v1.BatchMapItem.MapDataEntry
+	190, // 77: warehouse.inventory.v1.BatchListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	93,  // 78: warehouse.inventory.v1.BatchListResponseItem.batch:type_name -> warehouse.inventory.v1.BatchMapItem
+	94,  // 79: warehouse.inventory.v1.BatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
+	191, // 80: warehouse.inventory.v1.BatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	98,  // 81: warehouse.inventory.v1.CostLayerListRequest.filter:type_name -> warehouse.inventory.v1.CostLayerListFilter
+	12,  // 82: warehouse.inventory.v1.CostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.CostLayerListDataType
+	189, // 83: warehouse.inventory.v1.CostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	180, // 84: warehouse.inventory.v1.CostLayerMapItem.map_data:type_name -> warehouse.inventory.v1.CostLayerMapItem.MapDataEntry
+	190, // 85: warehouse.inventory.v1.CostLayerListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	99,  // 86: warehouse.inventory.v1.CostLayerListResponseItem.layer:type_name -> warehouse.inventory.v1.CostLayerMapItem
+	100, // 87: warehouse.inventory.v1.CostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
+	191, // 88: warehouse.inventory.v1.CostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	104, // 89: warehouse.inventory.v1.PlacementListRequest.filter:type_name -> warehouse.inventory.v1.PlacementListFilter
+	13,  // 90: warehouse.inventory.v1.PlacementListRequest.data_request:type_name -> warehouse.inventory.v1.PlacementListDataType
+	189, // 91: warehouse.inventory.v1.PlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	181, // 92: warehouse.inventory.v1.ProductPlacementMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry
+	190, // 93: warehouse.inventory.v1.PlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	105, // 94: warehouse.inventory.v1.PlacementListResponseItem.placement:type_name -> warehouse.inventory.v1.ProductPlacementMapItem
+	106, // 95: warehouse.inventory.v1.PlacementListResponse.items:type_name -> warehouse.inventory.v1.PlacementListResponseItem
+	191, // 96: warehouse.inventory.v1.PlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	90,  // 97: warehouse.inventory.v1.BatchDetailResponse.batch:type_name -> warehouse.inventory.v1.StockBatch
+	114, // 98: warehouse.inventory.v1.BatchPlacementListRequest.filter:type_name -> warehouse.inventory.v1.BatchPlacementListFilter
+	14,  // 99: warehouse.inventory.v1.BatchPlacementListRequest.data_request:type_name -> warehouse.inventory.v1.BatchPlacementListDataType
+	189, // 100: warehouse.inventory.v1.BatchPlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	182, // 101: warehouse.inventory.v1.BatchShelfMapItem.map_data:type_name -> warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry
+	190, // 102: warehouse.inventory.v1.BatchPlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	115, // 103: warehouse.inventory.v1.BatchPlacementListResponseItem.shelf:type_name -> warehouse.inventory.v1.BatchShelfMapItem
+	116, // 104: warehouse.inventory.v1.BatchPlacementListResponse.items:type_name -> warehouse.inventory.v1.BatchPlacementListResponseItem
+	191, // 105: warehouse.inventory.v1.BatchPlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	119, // 106: warehouse.inventory.v1.BatchReceiptResponse.lines:type_name -> warehouse.inventory.v1.BatchReceiptLine
+	183, // 107: warehouse.inventory.v1.OwnerStockMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry
+	123, // 108: warehouse.inventory.v1.OwnerStockByIdsRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockByIdsFilter
+	15,  // 109: warehouse.inventory.v1.OwnerStockByIdsRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockDataType
+	122, // 110: warehouse.inventory.v1.OwnerStockByIdsResponseItem.stock:type_name -> warehouse.inventory.v1.OwnerStockMapItem
+	125, // 111: warehouse.inventory.v1.OwnerStockByIdsResponseList.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseItem
+	184, // 112: warehouse.inventory.v1.OwnerStockByIdsResponse.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry
+	129, // 113: warehouse.inventory.v1.OwnerStockStatRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockStatFilter
+	128, // 114: warehouse.inventory.v1.OwnerStockStatResponse.preview:type_name -> warehouse.inventory.v1.OwnerStockPreview
+	132, // 115: warehouse.inventory.v1.OwnerCostLayerListRequest.filter:type_name -> warehouse.inventory.v1.OwnerCostLayerListFilter
+	16,  // 116: warehouse.inventory.v1.OwnerCostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerCostLayerListDataType
+	189, // 117: warehouse.inventory.v1.OwnerCostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	100, // 118: warehouse.inventory.v1.OwnerCostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
+	191, // 119: warehouse.inventory.v1.OwnerCostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	135, // 120: warehouse.inventory.v1.OwnerBatchListRequest.filter:type_name -> warehouse.inventory.v1.OwnerBatchListFilter
+	17,  // 121: warehouse.inventory.v1.OwnerBatchListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerBatchListDataType
+	189, // 122: warehouse.inventory.v1.OwnerBatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	94,  // 123: warehouse.inventory.v1.OwnerBatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
+	191, // 124: warehouse.inventory.v1.OwnerBatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	0,   // 125: warehouse.inventory.v1.OwnerMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
+	26,  // 126: warehouse.inventory.v1.OwnerMovement.received_count_correction:type_name -> warehouse.inventory.v1.MovementCountCorrection
+	0,   // 127: warehouse.inventory.v1.OwnerStockHistoryFilter.kind:type_name -> warehouse.inventory.v1.MovementKind
+	139, // 128: warehouse.inventory.v1.OwnerStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockHistoryFilter
+	18,  // 129: warehouse.inventory.v1.OwnerStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockHistoryDataType
+	189, // 130: warehouse.inventory.v1.OwnerStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	185, // 131: warehouse.inventory.v1.OwnerMovementMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry
+	190, // 132: warehouse.inventory.v1.OwnerStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	141, // 133: warehouse.inventory.v1.OwnerStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.OwnerMovementMapItem
+	142, // 134: warehouse.inventory.v1.OwnerStockHistoryResponse.items:type_name -> warehouse.inventory.v1.OwnerStockHistoryResponseItem
+	191, // 135: warehouse.inventory.v1.OwnerStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	19,  // 136: warehouse.inventory.v1.SupplierGoodsRequest.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
+	147, // 137: warehouse.inventory.v1.SupplierGoodsResponse.rows:type_name -> warehouse.inventory.v1.SupplierGoods
+	150, // 138: warehouse.inventory.v1.DiscoverStockByIdsResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockItem
+	153, // 139: warehouse.inventory.v1.DiscoverStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.DiscoverStockHistoryFilter
+	20,  // 140: warehouse.inventory.v1.DiscoverStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.DiscoverStockHistoryDataType
+	189, // 141: warehouse.inventory.v1.DiscoverStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	0,   // 142: warehouse.inventory.v1.DiscoverMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
+	186, // 143: warehouse.inventory.v1.DiscoverMovementMapItem.map_data:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry
+	190, // 144: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	155, // 145: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem
+	156, // 146: warehouse.inventory.v1.DiscoverStockHistoryResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockHistoryResponseItem
+	191, // 147: warehouse.inventory.v1.DiscoverStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	159, // 148: warehouse.inventory.v1.ProductSupplierGoodsRequest.filter:type_name -> warehouse.inventory.v1.ProductSupplierGoodsFilter
+	21,  // 149: warehouse.inventory.v1.ProductSupplierGoodsRequest.data_request:type_name -> warehouse.inventory.v1.ProductSupplierGoodsDataType
+	189, // 150: warehouse.inventory.v1.ProductSupplierGoodsRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	187, // 151: warehouse.inventory.v1.ProductSupplierGoodsMapItem.map_data:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry
+	190, // 152: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	161, // 153: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.goods:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem
+	162, // 154: warehouse.inventory.v1.ProductSupplierGoodsResponse.items:type_name -> warehouse.inventory.v1.ProductSupplierGoodsResponseItem
+	191, // 155: warehouse.inventory.v1.ProductSupplierGoodsResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	165, // 156: warehouse.inventory.v1.ProductDailyMovesRequest.filter:type_name -> warehouse.inventory.v1.ProductDailyMovesFilter
+	22,  // 157: warehouse.inventory.v1.ProductDailyMovesRequest.data_request:type_name -> warehouse.inventory.v1.ProductDailyMovesDataType
+	23,  // 158: warehouse.inventory.v1.ProductDailyMoveKind.change_type:type_name -> warehouse.inventory.v1.StockChangeType
+	166, // 159: warehouse.inventory.v1.ProductDailyMove.kinds:type_name -> warehouse.inventory.v1.ProductDailyMoveKind
+	188, // 160: warehouse.inventory.v1.ProductDailyMoveMapItem.map_data:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry
+	190, // 161: warehouse.inventory.v1.ProductDailyMovesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	168, // 162: warehouse.inventory.v1.ProductDailyMovesResponseItem.day:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem
+	169, // 163: warehouse.inventory.v1.ProductDailyMovesResponse.items:type_name -> warehouse.inventory.v1.ProductDailyMovesResponseItem
+	24,  // 164: warehouse.inventory.v1.StockLevelMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockLevel
+	25,  // 165: warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockMovement
+	46,  // 166: warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockCostLine
+	51,  // 167: warehouse.inventory.v1.StockCostResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.StockCostResponseList
+	65,  // 168: warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.WarehouseProductSearchItem
+	71,  // 169: warehouse.inventory.v1.WarehouseHeldFiguresMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.WarehouseHeldFigures
+	88,  // 170: warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlace
+	87,  // 171: warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.ProductPlacesResponseList
+	90,  // 172: warehouse.inventory.v1.BatchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockBatch
+	96,  // 173: warehouse.inventory.v1.CostLayerMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.CostLayer
+	102, // 174: warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlacement
+	112, // 175: warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.BatchShelf
+	121, // 176: warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerStockItem
+	126, // 177: warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseList
+	138, // 178: warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerMovement
+	154, // 179: warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.DiscoverMovement
+	160, // 180: warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductSupplierGoods
+	167, // 181: warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductDailyMove
+	27,  // 182: warehouse.inventory.v1.InventoryService.StockList:input_type -> warehouse.inventory.v1.StockListRequest
+	31,  // 183: warehouse.inventory.v1.InventoryService.StockHistory:input_type -> warehouse.inventory.v1.StockHistoryRequest
+	36,  // 184: warehouse.inventory.v1.InventoryService.StockAdjust:input_type -> warehouse.inventory.v1.StockAdjustRequest
+	43,  // 185: warehouse.inventory.v1.InventoryService.StockAvailability:input_type -> warehouse.inventory.v1.StockAvailabilityRequest
+	40,  // 186: warehouse.inventory.v1.InventoryService.StockedProductList:input_type -> warehouse.inventory.v1.StockedProductListRequest
+	47,  // 187: warehouse.inventory.v1.InventoryService.StockCost:input_type -> warehouse.inventory.v1.StockCostRequest
+	53,  // 188: warehouse.inventory.v1.InventoryService.StockTakeQuote:input_type -> warehouse.inventory.v1.StockTakeQuoteRequest
+	63,  // 189: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:input_type -> warehouse.inventory.v1.WarehouseProductSearchRequest
+	69,  // 190: warehouse.inventory.v1.InventoryService.WarehouseStockList:input_type -> warehouse.inventory.v1.WarehouseStockListRequest
+	76,  // 191: warehouse.inventory.v1.InventoryService.ProductReprintList:input_type -> warehouse.inventory.v1.ProductReprintListRequest
+	80,  // 192: warehouse.inventory.v1.InventoryService.ProductReprintRecord:input_type -> warehouse.inventory.v1.ProductReprintRecordRequest
+	83,  // 193: warehouse.inventory.v1.InventoryService.ProductPlaces:input_type -> warehouse.inventory.v1.ProductPlacesRequest
+	58,  // 194: warehouse.inventory.v1.InventoryService.StockPickLocations:input_type -> warehouse.inventory.v1.StockPickLocationsRequest
+	91,  // 195: warehouse.inventory.v1.InventoryService.BatchList:input_type -> warehouse.inventory.v1.BatchListRequest
+	97,  // 196: warehouse.inventory.v1.InventoryService.CostLayerList:input_type -> warehouse.inventory.v1.CostLayerListRequest
+	103, // 197: warehouse.inventory.v1.InventoryService.PlacementList:input_type -> warehouse.inventory.v1.PlacementListRequest
+	108, // 198: warehouse.inventory.v1.InventoryService.ProductStockSummary:input_type -> warehouse.inventory.v1.ProductStockSummaryRequest
+	110, // 199: warehouse.inventory.v1.InventoryService.BatchDetail:input_type -> warehouse.inventory.v1.BatchDetailRequest
+	113, // 200: warehouse.inventory.v1.InventoryService.BatchPlacementList:input_type -> warehouse.inventory.v1.BatchPlacementListRequest
+	118, // 201: warehouse.inventory.v1.InventoryService.BatchReceipt:input_type -> warehouse.inventory.v1.BatchReceiptRequest
+	124, // 202: warehouse.inventory.v1.InventoryService.OwnerStockByIds:input_type -> warehouse.inventory.v1.OwnerStockByIdsRequest
+	130, // 203: warehouse.inventory.v1.InventoryService.OwnerStockStat:input_type -> warehouse.inventory.v1.OwnerStockStatRequest
+	133, // 204: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:input_type -> warehouse.inventory.v1.OwnerCostLayerListRequest
+	136, // 205: warehouse.inventory.v1.InventoryService.OwnerBatchList:input_type -> warehouse.inventory.v1.OwnerBatchListRequest
+	140, // 206: warehouse.inventory.v1.InventoryService.OwnerStockHistory:input_type -> warehouse.inventory.v1.OwnerStockHistoryRequest
+	144, // 207: warehouse.inventory.v1.InventoryService.BatchRevalue:input_type -> warehouse.inventory.v1.BatchRevalueRequest
+	146, // 208: warehouse.inventory.v1.InventoryService.SupplierGoods:input_type -> warehouse.inventory.v1.SupplierGoodsRequest
+	149, // 209: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:input_type -> warehouse.inventory.v1.DiscoverStockByIdsRequest
+	152, // 210: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:input_type -> warehouse.inventory.v1.DiscoverStockHistoryRequest
+	158, // 211: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:input_type -> warehouse.inventory.v1.ProductSupplierGoodsRequest
+	164, // 212: warehouse.inventory.v1.InventoryService.ProductDailyMoves:input_type -> warehouse.inventory.v1.ProductDailyMovesRequest
+	30,  // 213: warehouse.inventory.v1.InventoryService.StockList:output_type -> warehouse.inventory.v1.StockListResponse
+	35,  // 214: warehouse.inventory.v1.InventoryService.StockHistory:output_type -> warehouse.inventory.v1.StockHistoryResponse
+	37,  // 215: warehouse.inventory.v1.InventoryService.StockAdjust:output_type -> warehouse.inventory.v1.StockAdjustResponse
+	45,  // 216: warehouse.inventory.v1.InventoryService.StockAvailability:output_type -> warehouse.inventory.v1.StockAvailabilityResponse
+	42,  // 217: warehouse.inventory.v1.InventoryService.StockedProductList:output_type -> warehouse.inventory.v1.StockedProductListResponse
+	52,  // 218: warehouse.inventory.v1.InventoryService.StockCost:output_type -> warehouse.inventory.v1.StockCostResponse
+	57,  // 219: warehouse.inventory.v1.InventoryService.StockTakeQuote:output_type -> warehouse.inventory.v1.StockTakeQuoteResponse
+	68,  // 220: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:output_type -> warehouse.inventory.v1.WarehouseProductSearchResponse
+	75,  // 221: warehouse.inventory.v1.InventoryService.WarehouseStockList:output_type -> warehouse.inventory.v1.WarehouseStockListResponse
+	79,  // 222: warehouse.inventory.v1.InventoryService.ProductReprintList:output_type -> warehouse.inventory.v1.ProductReprintListResponse
+	82,  // 223: warehouse.inventory.v1.InventoryService.ProductReprintRecord:output_type -> warehouse.inventory.v1.ProductReprintRecordResponse
+	89,  // 224: warehouse.inventory.v1.InventoryService.ProductPlaces:output_type -> warehouse.inventory.v1.ProductPlacesResponse
+	60,  // 225: warehouse.inventory.v1.InventoryService.StockPickLocations:output_type -> warehouse.inventory.v1.StockPickLocationsResponse
+	95,  // 226: warehouse.inventory.v1.InventoryService.BatchList:output_type -> warehouse.inventory.v1.BatchListResponse
+	101, // 227: warehouse.inventory.v1.InventoryService.CostLayerList:output_type -> warehouse.inventory.v1.CostLayerListResponse
+	107, // 228: warehouse.inventory.v1.InventoryService.PlacementList:output_type -> warehouse.inventory.v1.PlacementListResponse
+	109, // 229: warehouse.inventory.v1.InventoryService.ProductStockSummary:output_type -> warehouse.inventory.v1.ProductStockSummaryResponse
+	111, // 230: warehouse.inventory.v1.InventoryService.BatchDetail:output_type -> warehouse.inventory.v1.BatchDetailResponse
+	117, // 231: warehouse.inventory.v1.InventoryService.BatchPlacementList:output_type -> warehouse.inventory.v1.BatchPlacementListResponse
+	120, // 232: warehouse.inventory.v1.InventoryService.BatchReceipt:output_type -> warehouse.inventory.v1.BatchReceiptResponse
+	127, // 233: warehouse.inventory.v1.InventoryService.OwnerStockByIds:output_type -> warehouse.inventory.v1.OwnerStockByIdsResponse
+	131, // 234: warehouse.inventory.v1.InventoryService.OwnerStockStat:output_type -> warehouse.inventory.v1.OwnerStockStatResponse
+	134, // 235: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:output_type -> warehouse.inventory.v1.OwnerCostLayerListResponse
+	137, // 236: warehouse.inventory.v1.InventoryService.OwnerBatchList:output_type -> warehouse.inventory.v1.OwnerBatchListResponse
+	143, // 237: warehouse.inventory.v1.InventoryService.OwnerStockHistory:output_type -> warehouse.inventory.v1.OwnerStockHistoryResponse
+	145, // 238: warehouse.inventory.v1.InventoryService.BatchRevalue:output_type -> warehouse.inventory.v1.BatchRevalueResponse
+	148, // 239: warehouse.inventory.v1.InventoryService.SupplierGoods:output_type -> warehouse.inventory.v1.SupplierGoodsResponse
+	151, // 240: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:output_type -> warehouse.inventory.v1.DiscoverStockByIdsResponse
+	157, // 241: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:output_type -> warehouse.inventory.v1.DiscoverStockHistoryResponse
+	163, // 242: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:output_type -> warehouse.inventory.v1.ProductSupplierGoodsResponse
+	170, // 243: warehouse.inventory.v1.InventoryService.ProductDailyMoves:output_type -> warehouse.inventory.v1.ProductDailyMovesResponse
+	213, // [213:244] is the sub-list for method output_type
+	182, // [182:213] is the sub-list for method input_type
+	182, // [182:182] is the sub-list for extension type_name
+	182, // [182:182] is the sub-list for extension extendee
+	0,   // [0:182] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_inventory_proto_init() }
@@ -12921,48 +13209,49 @@ func file_warehouse_inventory_v1_inventory_proto_init() {
 		(*WarehouseProductSearchResponseItem_General)(nil),
 		(*WarehouseProductSearchResponseItem_Product)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[47].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[49].OneofWrappers = []any{
 		(*WarehouseStockListResponseItem_General)(nil),
 		(*WarehouseStockListResponseItem_Product)(nil),
 		(*WarehouseStockListResponseItem_Stock)(nil),
+		(*WarehouseStockListResponseItem_Figures)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[59].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[62].OneofWrappers = []any{
 		(*ProductPlacesResponseItem_General)(nil),
 		(*ProductPlacesResponseItem_Place)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[67].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[70].OneofWrappers = []any{
 		(*BatchListResponseItem_General)(nil),
 		(*BatchListResponseItem_Batch)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[73].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[76].OneofWrappers = []any{
 		(*CostLayerListResponseItem_General)(nil),
 		(*CostLayerListResponseItem_Layer)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[79].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[82].OneofWrappers = []any{
 		(*PlacementListResponseItem_General)(nil),
 		(*PlacementListResponseItem_Placement)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[89].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[92].OneofWrappers = []any{
 		(*BatchPlacementListResponseItem_General)(nil),
 		(*BatchPlacementListResponseItem_Shelf)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[98].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[101].OneofWrappers = []any{
 		(*OwnerStockByIdsResponseItem_Stock)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[115].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[118].OneofWrappers = []any{
 		(*OwnerStockHistoryResponseItem_General)(nil),
 		(*OwnerStockHistoryResponseItem_Movement)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[129].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[132].OneofWrappers = []any{
 		(*DiscoverStockHistoryResponseItem_General)(nil),
 		(*DiscoverStockHistoryResponseItem_Movement)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[133].OneofWrappers = []any{}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[135].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[136].OneofWrappers = []any{}
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[138].OneofWrappers = []any{
 		(*ProductSupplierGoodsResponseItem_General)(nil),
 		(*ProductSupplierGoodsResponseItem_Goods)(nil),
 	}
-	file_warehouse_inventory_v1_inventory_proto_msgTypes[142].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_proto_msgTypes[145].OneofWrappers = []any{
 		(*ProductDailyMovesResponseItem_General)(nil),
 		(*ProductDailyMovesResponseItem_Day)(nil),
 	}
@@ -12972,7 +13261,7 @@ func file_warehouse_inventory_v1_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_inventory_proto_rawDesc), len(file_warehouse_inventory_v1_inventory_proto_rawDesc)),
 			NumEnums:      24,
-			NumMessages:   161,
+			NumMessages:   165,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

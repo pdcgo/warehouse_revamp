@@ -3220,7 +3220,21 @@
       "rackPlaceholder": "Pick a rack",
       "amountHelper": "At most {{n}} — what the order took."
     },
-    "rowMenuTitle": "Product {{code}}"
+    "rowMenuTitle": "Product {{code}}",
+    "shape": {
+      "products": "Products",
+      "productsNote": "Held here now or before",
+      "atZero_one": "{{count}} at 0",
+      "atZero_other": "{{count}} at 0",
+      "units": "On hand",
+      "unitsNote": "On racks and not yet racked",
+      "value": "Stock value",
+      "valueNote": "Units × their cost",
+      "valueShort": "Value",
+      "unknownUnits": "{{n}} pcs without a cost",
+      "lastCounted": "Last counted",
+      "ownerAll": "All owners"
+    }
   },
   "address": {
     "loading": "Loading…",
@@ -3770,7 +3784,6 @@
     "back": "Back to Products",
     "warehouseOnly": "This view is for a warehouse team.",
     "notFound": "That product is not handled by this warehouse.",
-    "ownedBy": "Catalogue: {{team}}",
     "onHand": "On hand",
     "unitCost": "Cost / pc",
     "valuation": "Stock value",
@@ -3789,14 +3802,6 @@
     "rack": "Rack",
     "allBatches": "All batches",
     "allRacks": "All racks",
-    "tab": {
-      "placement": "Placement",
-      "stockHistory": "Stock History",
-      "placementHistory": "Placement History",
-      "batches": "Batches",
-      "info": "Info",
-      "prices": "Prices"
-    },
     "kind": {
       "receive": "Received",
       "adjust": "Counted",
@@ -3829,10 +3834,36 @@
     "lastOut": "Last out",
     "lastIn": "Last in",
     "lastOpnameCol": "Last opname",
-    "readyValue": "Ready value",
     "lineCost": "Line cost",
     "noBatches": "No deliveries of this product yet.",
-    "owner": "Owner"
+    "owner": "Owner",
+    "noTags": "No tags",
+    "navLabel": "Product sections",
+    "section": {
+      "racks": "Racks",
+      "racksLine": "Where it sits now, and when each rack last moved",
+      "batches": "Batches",
+      "batchesLine": "Each delivery of it, at its own cost",
+      "cost": "Cost",
+      "costLine": "What the units here are worth, at the cost they came in at",
+      "history": "Stock History",
+      "historyLine": "Every movement of it in this warehouse",
+      "placementHistory": "Placement History",
+      "placementHistoryLine": "Put away onto a rack, and moved between racks",
+      "info": "Info"
+    },
+    "figure": {
+      "onHand": "On hand",
+      "onHandNote": "Units on every rack here and the unplaced pile",
+      "valueNote": "Units × their batch's cost",
+      "racks": "Racks",
+      "racksNote": "Racks holding it now",
+      "unplaced": "+{{n}} pcs not on a rack",
+      "countedNote": "Its newest stock count in this warehouse",
+      "daysAgo_one": "{{count}} day ago",
+      "daysAgo_other": "{{count}} days ago",
+      "countedToday": "today"
+    }
   },
   "statement": {
     "title": "Statement",

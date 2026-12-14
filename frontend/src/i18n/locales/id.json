@@ -3204,7 +3204,21 @@
       "rackPlaceholder": "Pilih rak",
       "amountHelper": "Paling banyak {{n}} — yang diambil pesanan."
     },
-    "rowMenuTitle": "Produk {{code}}"
+    "rowMenuTitle": "Produk {{code}}",
+    "shape": {
+      "products": "Produk",
+      "productsNote": "Ada atau pernah ada di sini",
+      "atZero_one": "{{count}} stoknya 0",
+      "atZero_other": "{{count}} stoknya 0",
+      "units": "Tersedia",
+      "unitsNote": "Di rak dan belum dirakkan",
+      "value": "Nilai stok",
+      "valueNote": "Unit × harga modalnya",
+      "valueShort": "Nilai",
+      "unknownUnits": "{{n}} pcs tanpa harga modal",
+      "lastCounted": "Terakhir dihitung",
+      "ownerAll": "Semua pemilik"
+    }
   },
   "address": {
     "loading": "Memuat…",
@@ -3747,7 +3761,6 @@
     "back": "Kembali ke Produk",
     "warehouseOnly": "Tampilan ini untuk tim gudang.",
     "notFound": "Produk itu tidak ditangani gudang ini.",
-    "ownedBy": "Katalog: {{team}}",
     "onHand": "Tersedia",
     "unitCost": "Biaya / pcs",
     "valuation": "Nilai stok",
@@ -3766,14 +3779,6 @@
     "rack": "Rak",
     "allBatches": "Semua batch",
     "allRacks": "Semua rak",
-    "tab": {
-      "placement": "Penempatan",
-      "stockHistory": "Riwayat Stok",
-      "placementHistory": "Riwayat Penempatan",
-      "batches": "Batch",
-      "info": "Info",
-      "prices": "Harga"
-    },
     "kind": {
       "receive": "Diterima",
       "adjust": "Dihitung",
@@ -3806,10 +3811,36 @@
     "lastOut": "Keluar terakhir",
     "lastIn": "Masuk terakhir",
     "lastOpnameCol": "Opname terakhir",
-    "readyValue": "Nilai siap",
     "lineCost": "Biaya baris",
     "noBatches": "Belum ada kiriman produk ini.",
-    "owner": "Pemilik"
+    "owner": "Pemilik",
+    "noTags": "Belum ada tag",
+    "navLabel": "Bagian produk",
+    "section": {
+      "racks": "Rak",
+      "racksLine": "Tempat produk ini sekarang, dan kapan tiap rak terakhir bergerak",
+      "batches": "Batch",
+      "batchesLine": "Tiap kiriman produk ini, dengan harga modalnya sendiri",
+      "cost": "Harga Modal",
+      "costLine": "Nilai unit di sini, menurut harga modal saat masuk",
+      "history": "Riwayat Stok",
+      "historyLine": "Setiap pergerakan produk ini di gudang ini",
+      "placementHistory": "Riwayat Penempatan",
+      "placementHistoryLine": "Ditaruh ke rak, dan dipindah antar rak",
+      "info": "Info"
+    },
+    "figure": {
+      "onHand": "Tersedia",
+      "onHandNote": "Unit di semua rak gudang ini dan tumpukan belum dirakkan",
+      "valueNote": "Unit × harga modal batch-nya",
+      "racks": "Rak",
+      "racksNote": "Rak yang memegang produk ini sekarang",
+      "unplaced": "+{{n}} pcs belum dirakkan",
+      "countedNote": "Opname terbaru produk ini di gudang ini",
+      "daysAgo_one": "{{count}} hari lalu",
+      "daysAgo_other": "{{count}} hari lalu",
+      "countedToday": "hari ini"
+    }
   },
   "statement": {
     "title": "Laporan",

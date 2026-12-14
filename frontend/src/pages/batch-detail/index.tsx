@@ -59,7 +59,7 @@ import { useStickyTitle } from "../../lib/useStickyTitle";
 import { BatchTitleRow } from "./components/BatchTitleRow";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { InfoFact } from "../../components/chrome/InfoFact";
-import { LastCountBadge } from "./components/LastCountBadge";
+import { LastCountBadge } from "../../features/inventory/LastCountBadge";
 import {
   BATCH_MAIN_SECTIONS,
   BATCH_SECTION_KEYS,
