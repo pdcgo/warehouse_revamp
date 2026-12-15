@@ -121,7 +121,7 @@ message FinancialReportFigure {
   bool no_source = 3;
 }
 
-// One column of a statement — a month or a year.
+// One column of a statement — a day, a month or a year.
 message FinancialReportPeriod {
   // The period's first and last day, inclusive, YYYY-MM-DD (Jakarta days). The Neraca stands at the END of `to`.
   string from = 1;
@@ -135,8 +135,9 @@ message FinancialReportPeriod {
 
 // FinancialReportIncomeStatementRequest asks for one period's Laba Rugi.
 //
-// The period's first-day rule is the CEL below; a `from` that names no real day, or a period after this Jakarta month
-// (MONTHLY) / year (YEARLY), is refused by the handler — InvalidArgument (the page offers nothing after this month).
+// The period's first-day rule is the CEL below (a DAILY `from` is any day — the day itself); a `from` that names no
+// real day, or a period after today (DAILY) / this Jakarta month (MONTHLY) / year (YEARLY), is refused by the handler —
+// InvalidArgument (the page offers nothing after today). Today is answered as it stands so far.
 message FinancialReportIncomeStatementRequest {
   option (buf.validate.message).cel = {
     id: "financial_report.from_is_the_periods_first_day"
@@ -164,21 +165,21 @@ message FinancialReportIncomeStatementRequest {
     (buf.validate.field).uint64.gt = 0
   ];
 
-  // THE GRAIN — MONTHLY or YEARLY (Bulanan · Tahunan); unset is refused, the page always sends it.
+  // THE GRAIN — DAILY, MONTHLY or YEARLY (Harian · Bulanan · Tahunan); unset is refused, the page always sends it.
   warehouse.analytic_base.v1.GroupType group_by = 2 [(buf.validate.field).enum = {
     defined_only: true
-    in: [4, 5]
+    in: [2, 4, 5]
   }];
 
-  // The period's FIRST day, YYYY-MM-DD: the 1st of a month (MONTHLY), 1 January (YEARLY).
+  // The period's FIRST day, YYYY-MM-DD: the day itself (DAILY), the 1st of a month (MONTHLY), 1 January (YEARLY).
   string from = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
 }
 
 message FinancialReportIncomeStatementResponse {
   // The team's type — the page picks its rows by it, as the read did.
   warehouse.team.v1.TeamType team_type = 1;
-  // The asked period, and the one before it: the month before (MONTHLY, across a year boundary), the year before
-  // (YEARLY).
+  // The asked period, and the one before it: the day before (DAILY, across a month or year boundary), the month before
+  // (MONTHLY, across a year boundary), the year before (YEARLY).
   FinancialReportPeriod current = 2;
   FinancialReportPeriod previous = 3;
 }
@@ -210,7 +211,7 @@ message FinancialReportBalanceSheetRequest {
 
   warehouse.analytic_base.v1.GroupType group_by = 2 [(buf.validate.field).enum = {
     defined_only: true
-    in: [4, 5]
+    in: [2, 4, 5]
   }];
 
   string from = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];

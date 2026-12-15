@@ -13,7 +13,9 @@ import { asRoot, root, signInAs, today } from "../shared/metric_ground";
 // Business rules (docs/business/financial_account/context_decision.md):
 // - the-root-team-manages-its-own-and-every-teams-money, its FIRST row (✅ Built #176) — the root team (team 1, head
 //   office) holds accounts and records expenses as a team, on the same screens as a warehouse's: *Akun Keuangan* ▸
-//   *Daftar Akun* · *Laporan Akun* · *Biaya* in its Finance section, for Root and the Administrator; no *Kewajiban*
+//   *Daftar Akun* · *Laporan Akun*, then *Biaya* — a line of its own right after that group since #461
+//   (docs/technical/frontend/context_decision.md#biaya-is-a-menu-of-its-own) — in its Finance section, for Root and
+//   the Administrator; no *Kewajiban*
 //   (no liability names the root team); the admin team (TEAM_TYPE_ADMIN) is left as it is. Root in its OWN team holds
 //   its role there, so nothing it writes is an override (no *by Root team* badge). Its expense types are a
 //   warehouse's: Gaji, Operasional, Lainnya — no Iklan (head office has no shops), no Prive / Setoran modal (its
@@ -160,21 +162,29 @@ async function enter(page: Page, username: string, password: string, team: strin
 
 const financeSection = (page: Page) => page.getByTestId("nav-section-nav.sectionFinance");
 const accountsGroup = (page: Page) => page.getByTestId("nav-group-nav.financialAccounts");
-const menuLink = (page: Page, href: string) => accountsGroup(page).locator(`a[href="${href}"]`);
+// Biaya is no link of the group any more: the Finance section's own line, RIGHT AFTER it (biaya-is-a-menu-of-its-own).
+const menuLink = (page: Page, href: string) =>
+  href === "/expenses"
+    ? financeSection(page).locator(`[data-testid="nav-group-nav.financialAccounts"] + a[href="${href}"]`)
+    : accountsGroup(page).locator(`a[href="${href}"]`);
 
-/** The Finance section holds the accounts group: Accounts, Account Report and Expenses — and no Liability. */
+/** The Finance section holds the accounts group (Accounts, Account Report), then Expenses, its own line — no Liability. */
 async function holdsTheAccountsGroup(page: Page) {
   await expect(financeSection(page), "the Finance section").toBeVisible();
   await expect(financeSection(page).getByTestId("nav-group-nav.financialAccounts"), "the accounts group").toHaveCount(1);
-  if (!(await menuLink(page, "/expenses").isVisible())) await page.getByTestId("nav-group-toggle-nav.financialAccounts").click();
+  // Expenses shows with every group shut — a line of the section, after the group, not one of its children.
+  await expect(menuLink(page, "/expenses"), "Expenses — the line right after the accounts group").toBeVisible();
+  await expect(menuLink(page, "/expenses")).toContainText("Expenses");
+  await expect(accountsGroup(page).locator('a[href="/expenses"]'), "no Expenses inside the group").toHaveCount(0);
+  if (!(await menuLink(page, "/financial-accounts").isVisible())) await page.getByTestId("nav-group-toggle-nav.financialAccounts").click();
+  await expect(accountsGroup(page).locator("a[href]"), "the group's two items").toHaveCount(2);
   await expect(menuLink(page, "/financial-accounts")).toHaveText("Accounts");
   await expect(menuLink(page, "/financial-accounts/report")).toHaveText("Account Report");
-  await expect(menuLink(page, "/expenses")).toContainText("Expenses");
   // No Kewajiban: no liability ever names the root team — not in the group, nor anywhere in the menu.
   await expect(page.locator('a[href="/liability"]'), "Liability").toHaveCount(0);
 }
 
-/** A link of the accounts group, followed as a person does (the group opened when shut). */
+/** A link of the menu, followed as a person does (the accounts group opened when one of its items is hidden). */
 async function follow(page: Page, href: string) {
   const link = menuLink(page, href);
   await expect(link).toHaveCount(1);
@@ -190,7 +200,7 @@ async function follow(page: Page, href: string) {
   }).toPass({ timeout: 30_000 });
 }
 
-/** Biaya opened from the accounts group's Expenses item. */
+/** Biaya opened from the Finance section's Expenses line (right after the accounts group). */
 async function openBiayaFromMenu(page: Page) {
   await follow(page, "/expenses");
   await expect(page).toHaveURL(/\/expenses(\?|$)/);
@@ -290,7 +300,7 @@ test.describe("regression: the root team holds its own accounts and records its 
     const balanceBefore = await figure(page, "account-detail-balance");
     expect(balanceBefore, "the opening balance").toBe(SCREEN_OPENING);
 
-    await test.step("regression: Expenses opens from the root team's accounts group", async () => {
+    await test.step("regression: Expenses opens from the root team's Finance line after the accounts group", async () => {
       await openBiayaFromMenu(page);
     });
     const operationalBefore = await figure(page, `expenses-total-kind-${KIND.operational}`);
@@ -430,7 +440,7 @@ test.describe("regression: the root team holds its own accounts and records its 
       await expect(page.getByTestId(`account-row-${ground.account}`)).toContainText(SEEDED_ACCOUNT);
     });
 
-    await test.step("regression: Expenses opens from the Administrator's accounts group", async () => {
+    await test.step("regression: Expenses opens from the Administrator's Finance line after the accounts group", async () => {
       await openBiayaFromMenu(page);
     });
 

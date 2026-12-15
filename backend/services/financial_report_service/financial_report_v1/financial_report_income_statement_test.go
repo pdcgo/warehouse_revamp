@@ -57,77 +57,83 @@ func TestIncomeStatement_RowsPerTeamType(t *testing.T) {
 }
 
 // EACH LINE FROM ITS SOURCE — a figure set on ONE field of ONE port lands on its line with the right sign, and on no
-// other line. Every sign flip of the design's §3 is a row here.
+// other line. Every sign flip of the design's §3 is a row here — each run by month and by DAY (grainsOfMarch).
 func TestIncomeStatement_EachLineFromItsSource(t *testing.T) {
 	cases := []struct {
 		name string
 		team uint64
-		set  func(b *fakeBook)
+		set  func(b *fakeBook, w fr.Window)
 		line frv1.FinancialReportLine
 		want float64
 	}{
 		// ── a selling team ──
 		{"Penjualan is settlement's sales", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{Sales: 1000} }, penjualan, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{Sales: 1000} }, penjualan, 1000},
 		{"Pendapatan lain-lain takes Biaya's money in", sellingTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{MoneyIn: 1000} }, pendapatanLain, 1000},
+			func(b *fakeBook, w fr.Window) { b.expense[w] = fr.ExpenseTotals{MoneyIn: 1000} }, pendapatanLain, 1000},
 		{"…and the logistic reimbursement, as signed", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{LogisticReimbursement: 1000} }, pendapatanLain, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{LogisticReimbursement: 1000} }, pendapatanLain, 1000},
 		{"…and the platform reimbursement, as signed", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{PlatformReimbursement: 1000} }, pendapatanLain, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{PlatformReimbursement: 1000} }, pendapatanLain, 1000},
 		{"…and the marketplace program, as signed", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{MarketplaceProgram: -1000} }, pendapatanLain, -1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{MarketplaceProgram: -1000} }, pendapatanLain, -1000},
 		{"HPP is the GOODS cost of the orders placed", sellingTeam,
-			func(b *fakeBook) { b.orders[march] = fr.OrderGoods{Created: 1000} }, hpp, 1000},
+			func(b *fakeBook, w fr.Window) { b.orders[w] = fr.OrderGoods{Created: 1000} }, hpp, 1000},
 		{"…less the cancelled orders' goods", sellingTeam,
-			func(b *fakeBook) { b.orders[march] = fr.OrderGoods{Cancelled: 1000} }, hpp, -1000},
+			func(b *fakeBook, w fr.Window) { b.orders[w] = fr.OrderGoods{Cancelled: 1000} }, hpp, -1000},
 		{"…less the returned orders' goods", sellingTeam,
-			func(b *fakeBook) { b.orders[march] = fr.OrderGoods{ReturnArrived: 1000} }, hpp, -1000},
+			func(b *fakeBook, w fr.Window) { b.orders[w] = fr.OrderGoods{ReturnArrived: 1000} }, hpp, -1000},
 		{"Biaya marketplace: an affiliate fee kept (negative) is a positive cost", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{AffiliateFee: -1000} }, biayaMarketplace, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{AffiliateFee: -1000} }, biayaMarketplace, 1000},
 		{"…a marketplace adjustment", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{MarketplaceAdjustment: -1000} }, biayaMarketplace, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{MarketplaceAdjustment: -1000} }, biayaMarketplace, 1000},
 		{"…a shipment adjustment", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{ShipmentAdjustment: -1000} }, biayaMarketplace, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{ShipmentAdjustment: -1000} }, biayaMarketplace, 1000},
 		{"…other", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{Other: -1000} }, biayaMarketplace, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{Other: -1000} }, biayaMarketplace, 1000},
 		{"…a system adjustment", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{SystemAdjustment: -1000} }, biayaMarketplace, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{SystemAdjustment: -1000} }, biayaMarketplace, 1000},
 		{"Iklan is Biaya's Iklan group", sellingTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindAds: 1000}} }, iklan, 1000},
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindAds: 1000}}
+			}, iklan, 1000},
 		{"…and the platform's ads fee (negative) as a positive cost", sellingTeam,
-			func(b *fakeBook) { b.settlement[march] = fr.SettlementSummary{ExternalAdsFee: -1000} }, iklan, 1000},
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{ExternalAdsFee: -1000} }, iklan, 1000},
 		{"Ongkos kirim is the account-only shipping (positive = a cost)", sellingTeam,
-			func(b *fakeBook) { b.shipping[march] = fr.AccountShipping{Amount: 1000} }, ongkosKirim, 1000},
+			func(b *fakeBook, w fr.Window) { b.shipping[w] = fr.AccountShipping{Amount: 1000} }, ongkosKirim, 1000},
 		{"…and a return's courier ask owed (negative) as a positive cost", sellingTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceReturnAsk: -1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceReturnAsk: -1000}}
 			}, ongkosKirim, 1000},
 		{"…and a transfer's", sellingTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceTransferAsk: -1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceTransferAsk: -1000}}
 			}, ongkosKirim, 1000},
 		{"…and a Gudang bayar parcel's", sellingTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceCustomShipFee: -1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceCustomShipFee: -1000}}
 			}, ongkosKirim, 1000},
 		{"Biaya gudang is the order fee owed (negative) as a positive cost", sellingTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: -1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: -1000}}
 			}, biayaGudang, 1000},
 		{"Gaji is Biaya's Gaji group", sellingTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindPayroll: 1000}} }, gaji, 1000},
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindPayroll: 1000}}
+			}, gaji, 1000},
 		{"Operasional is Biaya's Operasional group", sellingTeam,
-			func(b *fakeBook) {
-				b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindOperational: 1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindOperational: 1000}}
 			}, operasional, 1000},
 		{"Lainnya is Biaya's Lainnya group", sellingTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindOther: 1000}} }, lainnya, 1000},
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindOther: 1000}}
+			}, lainnya, 1000},
 		{"Lainnya leaves out Prive, Setoran modal and the money-in types", sellingTeam,
-			func(b *fakeBook) {
+			func(b *fakeBook, w fr.Window) {
 				// The group's net as expense signs it: spending 1000 (an outside debt paid 600, Uang keluar lain 400) +
 				// Prive 500 − Setoran modal 300 − Uang masuk lain 200 − Piutang luar diterima 100 = 900.
-				b.expense[march] = fr.ExpenseTotals{
+				b.expense[w] = fr.ExpenseTotals{
 					ByKind: map[int32]float64{kindOther: 900},
 					ByType: map[int32]float64{
 						typeOutsideDebtPaid: 600, typeOtherOut: 400,
@@ -136,50 +142,58 @@ func TestIncomeStatement_EachLineFromItsSource(t *testing.T) {
 				}
 			}, lainnya, 1000},
 		{"a product fee (one selling team owing another) is no line", sellingTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceProductFee: -1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceProductFee: -1000}}
 			}, penjualan, 0},
 
 		// ── a warehouse ──
 		{"Jasa gudang is the order fee EARNED (positive)", warehouseTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: 1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: 1000}}
 			}, jasaGudang, 1000},
 		{"a warehouse's Pendapatan lain-lain is Biaya's money in", warehouseTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{MoneyIn: 1000} }, pendapatanLain, 1000},
+			func(b *fakeBook, w fr.Window) { b.expense[w] = fr.ExpenseTotals{MoneyIn: 1000} }, pendapatanLain, 1000},
 		{"Stok hilang is Biaya's stock loss", warehouseTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindStockLoss: 1000}} }, stokHilang, 1000},
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindStockLoss: 1000}}
+			}, stokHilang, 1000},
 		{"a warehouse's Gaji", warehouseTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindPayroll: 1000}} }, gaji, 1000},
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindPayroll: 1000}}
+			}, gaji, 1000},
 		{"a warehouse reads no settlement", warehouseTeam,
-			func(b *fakeBook) {
-				b.settlement[march] = fr.SettlementSummary{Sales: 1000, LogisticReimbursement: 1000}
+			func(b *fakeBook, w fr.Window) {
+				b.settlement[w] = fr.SettlementSummary{Sales: 1000, LogisticReimbursement: 1000}
 			}, pendapatanLain, 0},
 
 		// ── the root team ──
 		{"the root team has no Jasa gudang — its order fee lands nowhere", rootTeam,
-			func(b *fakeBook) {
-				b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: 1000}}
+			func(b *fakeBook, w fr.Window) {
+				b.liability[w] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: 1000}}
 			}, pendapatanLain, 0},
 		{"the root team's Stok hilang", rootTeam,
-			func(b *fakeBook) { b.expense[march] = fr.ExpenseTotals{ByKind: map[int32]float64{kindStockLoss: 1000}} }, stokHilang, 1000},
+			func(b *fakeBook, w fr.Window) {
+				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindStockLoss: 1000}}
+			}, stokHilang, 1000},
 	}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			b := newBook()
-			tc.set(b)
+	for _, g := range grainsOfMarch {
+		for _, tc := range cases {
+			t.Run(g.name+"/"+tc.name, func(t *testing.T) {
+				b := newBook()
+				tc.set(b, g.w)
 
-			res := incomeStatement(t, b, tc.team, monthly, "2026-03-01")
-			onlyLine(t, res.GetCurrent(), tc.line, tc.want)
+				res := incomeStatement(t, b, tc.team, g.group, g.from)
+				onlyLine(t, res.GetCurrent(), tc.line, tc.want)
 
-			// The previous column read its own window — nothing was set there.
-			for l, v := range amounts(res.GetPrevious()) {
-				if v != 0 {
-					t.Errorf("previous %s = %v, want 0 — March's figure leaked into February", l, v)
+				// The previous column read its own window — nothing was set there.
+				for l, v := range amounts(res.GetPrevious()) {
+					if v != 0 {
+						t.Errorf("previous %s = %v, want 0 — %s's figure leaked into the period before", l, v, g.name)
+					}
 				}
-			}
-		})
+			})
+		}
 	}
 }
 

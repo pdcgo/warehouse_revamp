@@ -17,8 +17,8 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 )
 
-// THE PERIODS — the asked one and the one before: the month before across a year boundary, the year before; a month's
-// last day by the calendar (a leap February included).
+// THE PERIODS — the asked one and the one before: the day before and the month before, across a month or year boundary,
+// the year before; a month's last day by the calendar (a leap February included).
 func TestPeriods_TheAskedOneAndTheOneBefore(t *testing.T) {
 	cases := []struct {
 		name              string
@@ -38,6 +38,17 @@ func TestPeriods_TheAskedOneAndTheOneBefore(t *testing.T) {
 			[2]string{"2025-01-01", "2025-12-31"}, [2]string{"2024-01-01", "2024-12-31"}},
 		{"this year", yearly, "2026-01-01",
 			[2]string{"2026-01-01", "2026-12-31"}, [2]string{"2025-01-01", "2025-12-31"}},
+		// HARIAN — one day beside the day before.
+		{"a day, beside the day before", daily, "2026-03-10",
+			[2]string{"2026-03-10", "2026-03-10"}, [2]string{"2026-03-09", "2026-03-09"}},
+		{"the 1st, beside the month before's last day", daily, "2026-03-01",
+			[2]string{"2026-03-01", "2026-03-01"}, [2]string{"2026-02-28", "2026-02-28"}},
+		{"1 January, beside 31 December of the year before", daily, "2026-01-01",
+			[2]string{"2026-01-01", "2026-01-01"}, [2]string{"2025-12-31", "2025-12-31"}},
+		{"1 March of a leap year, beside 29 February", daily, "2024-03-01",
+			[2]string{"2024-03-01", "2024-03-01"}, [2]string{"2024-02-29", "2024-02-29"}},
+		{"today (the day so far), beside yesterday", daily, "2026-12-14",
+			[2]string{"2026-12-14", "2026-12-14"}, [2]string{"2026-12-13", "2026-12-13"}},
 	}
 
 	for _, tc := range cases {
@@ -68,8 +79,8 @@ func TestPeriods_TheAskedOneAndTheOneBefore(t *testing.T) {
 }
 
 // PERIOD VALIDATION — InvalidArgument from both reads, before any source is read: `from` not the period's first day,
-// a period after this Jakarta month / year, a grain that is not MONTHLY or YEARLY (unset included), a day that does
-// not exist.
+// a period after this Jakarta day / month / year, a grain that is not DAILY, MONTHLY or YEARLY (unset included), a day
+// that does not exist.
 func TestPeriods_Validation(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -89,7 +100,14 @@ func TestPeriods_Validation(t *testing.T) {
 		{"this year", yearly, "2026-01-01", today, true},
 		{"next year", yearly, "2027-01-01", today, false},
 		{"no grain", analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-01", today, false},
-		{"a day", analytic_basev1.GroupType_GROUP_TYPE_DAILY, "2026-03-01", today, false},
+		{"…no grain on a day that is no month's 1st", analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-10", today, false},
+		{"a day", daily, "2026-03-01", today, true},
+		{"a day mid-month", daily, "2026-03-17", today, true},
+		{"today, the day so far", daily, "2026-12-14", today, true},
+		{"tomorrow", daily, "2026-12-15", today, false},
+		{"a day next year", daily, "2027-01-01", today, false},
+		{"a day that does not exist", daily, "2026-02-31", today, false},
+		{"not a day", daily, "14 Des 2026", today, false},
 		{"a week", analytic_basev1.GroupType_GROUP_TYPE_WEEKLY, "2026-03-01", today, false},
 		{"a summary", analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, "2026-03-01", today, false},
 		{"a day that does not exist", monthly, "2026-02-31", today, false},
@@ -100,6 +118,15 @@ func TestPeriods_Validation(t *testing.T) {
 			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true},
 		{"…and this Jakarta year", yearly, "2027-01-01",
 			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true},
+		// THE JAKARTA DAY: at 00:30 WIB on 15 December it is still the 14th in UTC — the 15th is today, the 16th is not.
+		{"today in Jakarta while UTC is still yesterday", daily, "2026-12-15",
+			time.Date(2026, time.December, 14, 17, 30, 0, 0, time.UTC), true},
+		{"…and the next Jakarta day is still tomorrow", daily, "2026-12-16",
+			time.Date(2026, time.December, 14, 17, 30, 0, 0, time.UTC), false},
+		{"1 January 2027 at 00:30 WIB", daily, "2027-01-01",
+			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true},
+		{"…at 23:30 WIB the day before, it is tomorrow", daily, "2027-01-01",
+			time.Date(2026, time.December, 31, 16, 30, 0, 0, time.UTC), false},
 	}
 
 	for _, tc := range cases {
@@ -130,7 +157,8 @@ func TestPeriods_Validation(t *testing.T) {
 }
 
 // THE PROTO'S RULES — what buf.validate can say is said there and enforced by the validation interceptor: the team,
-// the grain (MONTHLY or YEARLY, unset refused), `from`'s shape and the period's first day (the CEL).
+// the grain (DAILY, MONTHLY or YEARLY, unset refused), `from`'s shape and the period's first day (the CEL — a day's
+// first day is any day).
 func TestPeriods_TheProtoRules(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -143,7 +171,10 @@ func TestPeriods_TheProtoRules(t *testing.T) {
 		{"a year", 12, yearly, "2026-01-01", true},
 		{"no team", 0, monthly, "2026-03-01", false},
 		{"no grain", 12, analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-01", false},
-		{"a day", 12, analytic_basev1.GroupType_GROUP_TYPE_DAILY, "2026-03-01", false},
+		{"a day", 12, daily, "2026-03-01", true},
+		{"a day mid-month", 12, daily, "2026-03-17", true},
+		{"a day not YYYY-MM-DD", 12, daily, "2026-3-17", false},
+		{"a week", 12, analytic_basev1.GroupType_GROUP_TYPE_WEEKLY, "2026-03-02", false},
 		{"a month not from its 1st", 12, monthly, "2026-03-02", false},
 		{"a year not from 1 January", 12, yearly, "2026-03-01", false},
 		{"not YYYY-MM-DD", 12, monthly, "2026-3-01", false},

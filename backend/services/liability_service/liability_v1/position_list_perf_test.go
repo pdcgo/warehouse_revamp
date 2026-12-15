@@ -115,6 +115,22 @@ func TestPerf_LiabilityPositionListFilters(t *testing.T) {
 		names.facts[debtor] = liability_v1.TeamFact{Name: fmt.Sprintf("Toko %d", debtor), Code: fmt.Sprintf("T%d", debtor), Type: kind}
 	}
 
+	// And 100 teams SELLING owes — the pairs Buat Pembayaran picks from (owed only, each-payment-tab-splits-by-status).
+	for i := 0; i < 100; i++ {
+		creditor := uint64(3000 + i)
+
+		_, err := seedSvc.PostEntry(ctx, base, liability_v1.Posting{
+			DebtorTeamID: selling, CreditorTeamID: creditor, Amount: float64(500 + i),
+			SourceType: liability_v1.SourceTypeOrderFee, SourceID: uint64(80000 + i),
+		})
+		if err != nil {
+			t.Fatalf("seed owed %d: %v", i, err)
+		}
+
+		names.facts[creditor] = liability_v1.TeamFact{Name: fmt.Sprintf("Gudang %d", creditor), Code: fmt.Sprintf("G%d", creditor),
+			Type: teamv1.TeamType_TEAM_TYPE_WAREHOUSE}
+	}
+
 	err := base.Exec(`
 INSERT INTO liability_payments (payer_team_id, creditor_team_id, amount, status)
 SELECT 1000 + g % 500, ?, 1000, CASE WHEN g % 50 = 0 THEN 'recorded' ELSE 'confirmed' END
@@ -139,6 +155,9 @@ FROM generate_series(1, 20000) AS g`, selling).Error
 		{"search, every pair matches", &liabilityv1.LiabilityPositionListFilter{Q: "toko"}},
 		{"warehouses only", &liabilityv1.LiabilityPositionListFilter{CounterpartyType: teamv1.TeamType_TEAM_TYPE_WAREHOUSE}},
 		{"awaiting only", &liabilityv1.LiabilityPositionListFilter{AwaitingOnly: true}},
+		{"unfiltered", &liabilityv1.LiabilityPositionListFilter{}},
+		{"owed only", &liabilityv1.LiabilityPositionListFilter{OwedOnly: true}},
+		{"owed only, searched", &liabilityv1.LiabilityPositionListFilter{OwedOnly: true, Q: "gudang 30"}},
 	} {
 		// The unfiltered six, plus the one read of the team's counterparty ids a search or a kind needs.
 		measure(t, base, probe, "LiabilityPositionList "+c.name, 7, func() error {

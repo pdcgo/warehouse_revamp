@@ -2981,6 +2981,9 @@ erDiagram
         timestamptz created_at
         timestamptz confirmed_at     "NULL until confirmed; SURVIVES a reversal. STAYS NULL on a reject"
         timestamptz updated_at
+        bigint      decided_by       "who decided it - accept, reject or cancel, 0 while waiting (00016)"
+        boolean     decided_is_override "the decider was Root or the Administrator, not a member of their side (00016)"
+        timestamptz decided_at       "when it was decided, NULL while waiting or decided before 00016 unless accepted"
     }
 
     liability_terms_logs {
@@ -3144,7 +3147,21 @@ erDiagram
     `confirmed_at` / `confirmed_by` SURVIVE a reversal: when it was agreed, and by whom, are facts.
   - **`liability_payments_awaiting_idx` is the badge query** — `(creditor_team_id, status, id DESC)`, the
     creditor's inbox of what is waiting on them. A payment nobody notices is a debt that stays open for
-    no reason.
+    no reason. It also serves the RECEIVED side of the payment list's status tabs.
+  - **`liability_payments_payer_status_idx (payer_team_id, status, id DESC)`** (`00017`) — its mirror for the PAID side:
+    *Pembayaran Saya*'s status tabs (`LiabilityPaymentListFilter.status`,
+    [each-payment-tab-splits-by-status](technical/frontend/liability_list_decision.md#each-payment-tab-splits-by-status)).
+    A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+    Ditolak 25.2 → 2.1 ms, Dibatalkan 23.6 → 2.5 ms at 200 000 payments, every writer within noise
+    ([audit](../audits/services/liability_service/performances/LiabilityPaymentList.md)).
+  - **`decided_by` / `decided_is_override` / `decided_at` — who decided the claim, and when** (`00016`,
+    [a-payment-opens-in-a-popup](technical/frontend/liability_list_decision.md#a-payment-opens-in-a-popup)): EVERY
+    decision stamps them — the creditor's accept or reject, the payer's cancel — in the same UPDATE as the status, so the
+    row lock that settles two racing acts settles the stamp with them (`payment_decided_race_test.go`); the status says
+    which act it was. `confirmed_*` stay the ACCEPTANCE's alone — an accept fills both sets, a reject or a cancel only
+    these. `00016` backfilled the `confirmed` rows from their acceptance's stamp; a payment rejected or cancelled before
+    it reads `0` / `false` / `NULL` — who and when were never recorded, so they are not guessed (the popup shows its
+    outcome without a name).
   - ⚠ **Confirm locks the row `FOR UPDATE`.** It is a check-then-act on money, and two managers clicking
     Confirm in the same second is ordinary here — without the lock both reads see `recorded`, both post,
     and the debt is paid off twice. Proven against a real Postgres in `payment_confirm_race_test.go`

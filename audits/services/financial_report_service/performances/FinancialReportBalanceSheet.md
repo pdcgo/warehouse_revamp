@@ -22,6 +22,12 @@ listed in [FinancialReportIncomeStatement.md](FinancialReportIncomeStatement.md)
 Before this pass (no fan-out cap, OrderGoodsCostTotal on its generic plan), same seed: selling 4.90–5.52 s / 6.59–6.98 s,
 warehouse 1.14–1.82 s / 0.72–1.12 s.
 
+**A day (DAILY, #455 — 2026-12-15, the same seed, beside a live tester run):** a day's Neraca costs what a month's does —
+the same 66 / 28 statements and 23 / 10 source calls, the as-of reads from the books' start dominating. Selling: a past
+day 6.43 s, today 6.35 s — this run's month 7.30 s, year 9.44 s; slowest source ExpenseDaily over Laba ditahan's long
+window (4.3 s). Warehouse: a past day 1.22 s, today 1.31 s — this run's month 1.66 s; slowest LiabilityDaily over the
+long window (1.2–1.3 s). No new finding: findings 1–4 below are the day's too, and their fixes stay the owner's.
+
 ```mermaid
 pie showData
     title Selling team YEARLY, the sources run one at a time (ms)

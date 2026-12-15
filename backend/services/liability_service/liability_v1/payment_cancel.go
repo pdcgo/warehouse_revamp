@@ -71,12 +71,19 @@ func (s *Service) LiabilityPaymentCancel(
 		found.Status = paymentCancelled
 		found.UpdatedAt = now
 
-		// ⚠ `confirmed_by` AND `confirmed_at` STAY EMPTY, as on a rejection: nobody agreed to anything.
+		// WHO CANCELLED, AND WHEN — the decider's stamp (a-payment-opens-in-a-popup), in the same UPDATE as the status.
+		stampDecision(ctx, found, now)
+
+		// ⚠ `confirmed_by` AND `confirmed_at` STAY EMPTY, as on a rejection: nobody agreed to anything. Who took the
+		// claim back is the decider's stamp (`decided_*`), never the acceptance's columns.
 		updateErr := tx.Model(&liability_service_models.LiabilityPayment{}).
 			Where("id = ?", found.ID).
 			Updates(map[string]any{
-				"status":     found.Status,
-				"updated_at": now,
+				"status":              found.Status,
+				"decided_by":          found.DecidedBy,
+				"decided_is_override": found.DecidedIsOverride,
+				"decided_at":          now,
+				"updated_at":          now,
 			}).
 			Error
 		if updateErr != nil {

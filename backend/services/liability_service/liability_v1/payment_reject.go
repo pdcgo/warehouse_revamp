@@ -60,16 +60,24 @@ func (s *Service) LiabilityPaymentReject(
 		found.Status = paymentRejected
 		found.Reason = req.Msg.GetReason()
 
+		// WHO REJECTED, AND WHEN — the decider's stamp (a-payment-opens-in-a-popup), written in the same UPDATE as the
+		// status so the row lock that settles a reject racing an accept or a cancel settles the stamp with it.
+		stampDecision(ctx, found, now)
+
 		// ⚠ `confirmed_by` AND `confirmed_at` STAY EMPTY. A rejection is not a confirmation, and
 		// borrowing those columns to record who refused would make every "when was this agreed" query
-		// count refusals as agreements. Who rejected is answerable from the log; that it was never
-		// agreed is the fact these two columns must go on telling.
+		// count refusals as agreements. Who rejected is the decider's stamp above (`decided_*`, migration 00016) —
+		// its own columns, filled by every decision; that it was never agreed is the fact these two columns must go
+		// on telling.
 		updateErr := tx.Model(&liability_service_models.LiabilityPayment{}).
 			Where("id = ?", found.ID).
 			Updates(map[string]any{
-				"status":     found.Status,
-				"reason":     found.Reason,
-				"updated_at": now,
+				"status":              found.Status,
+				"reason":              found.Reason,
+				"decided_by":          found.DecidedBy,
+				"decided_is_override": found.DecidedIsOverride,
+				"decided_at":          now,
+				"updated_at":          now,
 			}).Error
 		if updateErr != nil {
 			return updateErr

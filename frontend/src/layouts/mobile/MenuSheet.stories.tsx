@@ -4,6 +4,8 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
+import { asRole } from "../../../.storybook/sessionScenario";
+import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { MenuSheet } from "./MenuSheet";
 
 // THE MORE SHEET — the mobile half that THINKS, and the desktop [Sidebar]'s opposite number.
@@ -183,6 +185,41 @@ export const TheSearchFindsAScreenByItsGroup: Story = {
     await userEvent.clear(search);
     await userEvent.type(search, "zzz", { delay: 30 });
     await waitFor(() => expect(screen.getByTestId("menu-sheet-no-match")).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+// BIAYA IS A LINE OF ITS OWN (owner, his own instruction — biaya-is-a-menu-of-its-own): on the sheet, as in the sidebar,
+// a top-level row RIGHT AFTER the Akun Keuangan section, no longer one of its rows. The warehouse's admin (a manager) is
+// the sheet's default person.
+const biayaFollowsTheAccounts = async () => {
+  const accounts = await screen.findByTestId("sheet-section-nav.financialAccounts");
+  const biaya = await screen.findByRole("link", { name: "Expenses" });
+  await waitFor(() => expect(biaya).toBeVisible());
+  await expect(biaya).toHaveAttribute("href", "/expenses");
+  await expect(within(accounts).queryByRole("link", { name: "Expenses" })).toBeNull();
+  await expect(accounts.nextElementSibling).toBe(biaya);
+};
+
+export const BiayaIsARowAfterTheAccounts: Story = {
+  play: biayaFollowsTheAccounts,
+};
+
+// …a selling team's manager the same.
+export const ASellingManagersBiayaIsARowAfterTheAccounts: Story = {
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    asRole(Role.SELLING_OWNER)();
+  },
+  play: biayaFollowsTheAccounts,
+};
+
+// …and the search says it lives in Keuangan, its section, not in the accounts group.
+export const TheSearchNamesBiayaUnderKeuangan: Story = {
+  play: async () => {
+    await userEvent.type(await screen.findByTestId("menu-sheet-search"), "expens", { delay: 30 });
+    const results = await screen.findByTestId("menu-sheet-results");
+    await waitFor(() => expect(within(results).getByRole("link", { name: /Expenses/ })).toHaveTextContent("Finance"));
+    await expect(within(results).getByRole("link", { name: /Expenses/ })).not.toHaveTextContent("Accounts");
   },
 };
 

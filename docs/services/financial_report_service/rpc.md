@@ -30,10 +30,10 @@ sequenceDiagram
     participant R as FinancialReportService
     participant T as team_service
     participant S as the owning services, in-process
-    C->>I: FinancialReportBalanceSheet - team_id, group_by MONTHLY or YEARLY, from
+    C->>I: FinancialReportBalanceSheet - team_id, group_by DAILY, MONTHLY or YEARLY, from
     I->>I: one of the six roles? team_id in scope? root's Root and Administrator read any team
     I->>R: the request
-    R->>R: periodsOf - the period and the one before, nothing after this Jakarta month or year
+    R->>R: periodsOf - the period and the one before, nothing after this Jakarta day, month or year
     R->>T: TeamByIds - the team's type, which picks the rows and the sources
     alt an unknown or deleted team
         R-->>C: NotFound
@@ -64,7 +64,8 @@ sequenceDiagram
 | | |
 | --- | --- |
 | who | ROOT, ADMINISTRATOR, SELLING_OWNER, SELLING_ADMIN, WAREHOUSE_OWNER, WAREHOUSE_ADMIN — the Biaya audience (`ExpenseDailyRequest`'s roles): the statement shows the team's costs, so customer service and warehouse staff are refused. `team_id` is `use_scope`; the root team's Root and Administrator read any team and their own. Both RPCs are `NO_SIDE_EFFECTS`, so the admin team's monitor and an agent may call them ([the-admin-team-monitors-read-only](../../business/user/context_decision.md#the-admin-team-monitors-read-only), [an-agent-only-reads-for-now](../../business/mcp/context_decision.md#an-agent-only-reads-for-now)) |
-| the period | `group_by` MONTHLY or YEARLY (unset refused — the page always sends it); `from` = the 1st of a month / 1 January; nothing after this Jakarta month / year. `previous` is the month before (across a year boundary) or the year before. The handler re-checks every rule the CEL states: in-process callers get no validation interceptor, and `2026-02-31` matches a pattern |
+| the period | `group_by` DAILY, MONTHLY or YEARLY — Harian · Bulanan · Tahunan ([harian-is-a-period-beside-bulanan-and-tahunan](../../business/financial_report/context_decision.md#harian-is-a-period-beside-bulanan-and-tahunan)); unset refused — the page always sends it (`san_period` reads unset as a day, the report does not). `from` = the day itself (any real day) / the 1st of a month / 1 January; nothing after this Jakarta day / month / year — today is answered as it stands so far. `previous` is the day before or the month before (each across a month or year boundary) or the year before. The handler re-checks every rule the CEL states: in-process callers get no validation interceptor, and `2026-02-31` matches a pattern |
+| a day (DAILY) | no read of its own: the Laba Rugi's sources over the window `d..d` beside `d−1..d−1`, the Neraca's as-of reads at the END of `d` and `d−1`, Laba ditahan over `BooksStart..d−2` — the same calls, in the same number, as a month's. So the days of a month sum, line by line, to its Bulanan figure, and its last day's Neraca is the month's (`financial_report_day_acceptance_test.go`) |
 | a day | a Jakarta day, read at its END. The current period's last day may be today or still to come: each source answers it as it stands now |
 | the books' start | `BooksStart = "2020-01-01"` ([`service.go`](../../../backend/services/financial_report_service/financial_report_v1/service.go)) — the earliest day the app can date anything. Modal, Kas & Bank and Laba ditahan are summed from it; a window ending before it is not read at all |
 | the fan-out | the sources are independent, so every call one read needs is scheduled on one `errgroup`, bounded by the request's context — and **capped** by `sourcesInFlight` ([`sources.go`](../../../backend/services/financial_report_service/financial_report_v1/sources.go), the group's `SetLimit`): the rest wait their turn in the order scheduled. Uncapped, a selling team's Neraca opens every one of its calls at once, each holding a database connection, and a few reads together run Postgres out of connections. Each call writes its own field (no shared variable). The first error cancels the rest and fails the read with its own code (a cancelled context stays `Canceled`) |
@@ -199,6 +200,14 @@ rows). Warm, median of 5. *Statements* = every SQL statement the read's sources 
 | `FinancialReportIncomeStatement` | warehouse | YEARLY | 90 ms | 22 | 6 | `ExpenseDaily`, this year — 66 ms |
 | `FinancialReportBalanceSheet` | warehouse | MONTHLY | 1.50 s (1.0–1.9 s across runs) | 28 | 10 | `ExpenseDaily` / `LiabilityDaily`, the books' start → the month before last — ≈ 1.0–1.8 s |
 | `FinancialReportBalanceSheet` | warehouse | YEARLY | 895 ms | 27 | 10 | `ExpenseDaily`, the books' start → the year before last — 971 ms |
+| `FinancialReportIncomeStatement` | selling | DAILY (a past day · today) | 225 · 259 ms | 35 | 12 | settlement `MetricData`, the day — 200–231 ms |
+| `FinancialReportBalanceSheet` | selling | DAILY | 6.43 · 6.35 s | 66 | 23 | `ExpenseDaily`, the books' start → the day before last — 4.3 s |
+| `FinancialReportIncomeStatement` | warehouse | DAILY | 91 · 100 ms | 23 | 6 | the accounts' summary, the books' start → the day — 80–97 ms |
+| `FinancialReportBalanceSheet` | warehouse | DAILY | 1.22 · 1.31 s | 28 | 10 | `LiabilityDaily`, the books' start → the day before last — 1.2–1.3 s |
+
+The DAILY rows (#455) were measured on 2026-12-15 beside a live tester run — that run's month read 318 ms · 7.30 s
+(selling) and 93 ms · 1.66 s (warehouse), above the 12-14 figures. A day costs what a month does: the same statements and
+source calls, the Neraca's long Laba ditahan window from the books' start dominating.
 
 **Verdict: 🔴 HEAVY** for a busy selling team, both reads — past the 150 ms wall, a source past 50 ms, more than 5
 statements. The warehouse's Laba Rugi is fast (81–90 ms); its Neraca is heavy (0.9–1.5 s) on the long Laba ditahan

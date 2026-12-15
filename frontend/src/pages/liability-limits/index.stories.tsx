@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
+import { callsOf } from "../../../.storybook/holdRpc";
+import { liabilityTermsClient } from "../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { LiabilityLimitsPage } from "./index";
@@ -142,7 +144,11 @@ export const RemoveALimitConfirms: Story = {
   },
 };
 
-/** *Set Terms* sets one for a team without its own — the same dialog, its picker offering them (Toko Anggrek). */
+/**
+ * *Set Terms* sets one for a team without its own — the same dialog, its picker the shared TeamSelect offering exactly
+ * those teams (Toko Anggrek), inside the dialog, with its type badge (the-liability-popups-pick-a-team-with-team-select).
+ * It starts empty — Save waits for a team.
+ */
 export const SetALimit: Story = {
   name: "Set terms for a team without one",
   play: async ({ canvasElement }) => {
@@ -151,8 +157,53 @@ export const SetALimit: Story = {
     await userEvent.click(canvas.getByTestId("liability-limits-set"));
     const picker = await screen.findByTestId("terms-counterparty");
     await waitFor(() => expect(picker).toBeVisible());
-    await userEvent.click(picker);
-    await expect(await screen.findByRole("option", { name: "Toko Anggrek" })).toBeInTheDocument();
+    await expect(within(picker).getByRole("combobox")).toHaveValue("");
+    await expect(screen.getByTestId("terms-submit")).toBeDisabled();
+
+    await userEvent.click(within(picker).getByRole("combobox"));
+    const anggrek = await screen.findByTestId("team-select-option-SL-03");
+    await waitFor(() => expect(anggrek).toBeVisible());
+    await expect(anggrek).toHaveTextContent("Toko Anggrek");
+    await expect(within(anggrek).getByText("Selling")).toBeVisible();
+    // Only the team without a limit of its own — never one that has one, and the default row is its own dialog.
+    const offered = screen.getAllByTestId(/^team-select-option-/).map((o) => o.dataset.testid);
+    await expect(offered).toEqual(["team-select-option-SL-03"]);
+    await expect(screen.getByRole("dialog")).toContainElement(anggrek);
+  },
+};
+
+/**
+ * A team PICKED through TeamSelect is the one whose terms are set: Toko Anggrek, frozen — the write names it, and its own
+ * row lands on the page.
+ */
+export const SetALimitPicksTheTeam: Story = {
+  name: "Set terms — the team picked is the one set",
+  beforeEach: () => {
+    const set = spyOn(liabilityTermsClient, "liabilityTermsSet");
+    return () => set.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await listed(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("liability-limits-set"));
+    const picker = await screen.findByTestId("terms-counterparty");
+    await waitFor(() => expect(picker).toBeVisible());
+    await userEvent.click(within(picker).getByRole("combobox"));
+    const anggrek = await screen.findByTestId("team-select-option-SL-03");
+    await waitFor(() => expect(anggrek).toBeVisible());
+    await userEvent.click(anggrek);
+    await waitFor(() => expect(within(picker).getByRole("combobox")).toHaveValue("Toko Anggrek"));
+
+    await userEvent.click(screen.getByTestId("terms-limit-frozen"));
+    const save = screen.getByTestId("terms-submit");
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+
+    await waitFor(() => expect(callsOf(liabilityTermsClient.liabilityTermsSet)).toHaveLength(1));
+    const req = callsOf(liabilityTermsClient.liabilityTermsSet)[0]![0] as { counterpartyId: bigint; creditLimit?: number };
+    await expect(req.counterpartyId).toBe(15n);
+    await expect(req.creditLimit).toBe(0);
+    await waitFor(() => expect(canvas.getByTestId("liability-limits-row-15")).toBeInTheDocument(), { timeout: 5000 });
   },
 };
 

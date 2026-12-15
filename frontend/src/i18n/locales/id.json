@@ -197,6 +197,12 @@
     "cancelFailed": "Pembayaran tidak dapat dibatalkan",
     "recordTitle": "Buat Pembayaran",
     "recordDescription": "Catat pembayaran yang Anda kirim ke {{name}}. Statusnya tertunda sampai mereka mengonfirmasi telah menerimanya — mencatat saja tidak menggerakkan buku besar.",
+    "recordDescriptionPick": "Catat pembayaran yang Anda kirim ke tim yang Anda utangi. Statusnya tertunda sampai mereka mengonfirmasi telah menerimanya — mencatat saja tidak menggerakkan buku besar.",
+    "recordTeam": "Tim",
+    "recordTeamPlaceholder": "Pilih tim yang Anda utangi",
+    "recordTeamHelp": "Hanya tim yang Anda utangi, masing-masing dengan utang Anda kepadanya.",
+    "recordTeamOwed": "Utang {{amount}}",
+    "recordProofTeamFirst": "Pilih tim dulu — bukti dibagikan kepada tim itu.",
     "recordAmount": "Jumlah",
     "recordNote": "Catatan",
     "recordNoteOptional": "(opsional)",
@@ -391,6 +397,9 @@
   },
   "teamItem": {
     "viewImage": "Lihat gambar {{name}}"
+  },
+  "teamSelect": {
+    "noneOffered": "Tidak ada tim yang bisa dipilih"
   },
   "productListItem": {
     "stock": "Stok {{n}}",
@@ -4296,6 +4305,7 @@
     "setTitle": "Atur Ketentuan",
     "editTitle": "Ubah Ketentuan",
     "counterparty": "Tim",
+    "counterpartyPlaceholder": "Pilih tim",
     "defaultRow": "Bawaan — semua tim lain",
     "defaultRowHelp": "Berlaku untuk setiap tim yang belum punya ketentuan sendiri",
     "teamFallback": "Tim #{{id}}",
@@ -7383,9 +7393,26 @@
     "colTeam": "Tim",
     "emptyMine": "Anda belum mencatat pembayaran dalam rentang ini.",
     "emptyOther": "Belum ada tim yang mencatat pembayaran kepada Anda dalam rentang ini.",
+    "emptyMineAccepted": "Belum ada pembayaran Anda yang diterima dalam rentang ini.",
+    "emptyMineRejected": "Tidak ada pembayaran Anda yang ditolak dalam rentang ini.",
+    "emptyMineCancelled": "Tidak ada pembayaran yang Anda batalkan dalam rentang ini.",
+    "emptyOtherAccepted": "Belum ada pembayaran yang Anda terima dalam rentang ini.",
+    "emptyOtherRejected": "Tidak ada pembayaran yang Anda tolak dalam rentang ini.",
+    "emptyOtherCancelled": "Tidak ada tim yang membatalkan pembayarannya kepada Anda dalam rentang ini.",
+    "statusTabs": "Status pembayaran",
+    "addNothingOwed": "Tidak ada utang ke tim mana pun",
+    "addDone": "Pembayaran ke {{name}} dicatat — menunggu mereka menerimanya",
     "rowActions": "Aksi pembayaran",
     "menuTitle": "{{amount}} · {{name}}",
-    "colRecorded": "Dicatat"
+    "colRecorded": "Dicatat",
+    "detailTitle": "Detail Pembayaran",
+    "detailPaidFromNone": "Tidak dicatat",
+    "detailProof": "Bukti transfer",
+    "detailHistory": "Riwayat",
+    "detailRecorded": "Dicatat",
+    "detailWaiting": "Menunggu {{name}} menerimanya",
+    "detailReason": "Alasan: {{reason}}",
+    "detailOpenTeam": "Buka {{name}}"
   },
   "liabilityLimits": {
     "title": "Batas & Ketentuan",

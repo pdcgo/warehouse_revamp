@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { liabilityClient, liabilityPaymentClient, liabilityTermsClient } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
-import { LiabilityLogDirection, LiabilityPaymentSide } from "../../gen/warehouse/liability/v1/liability_pb";
+import {
+  LiabilityLogDirection,
+  LiabilityPaymentSide,
+  LiabilityPaymentStatus,
+} from "../../gen/warehouse/liability/v1/liability_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import {
   creditRowData,
@@ -235,29 +239,32 @@ export function useLiabilityPayments(args: {
 
 // THE PAYMENTS WITH EVERY TEAM — Kewajiban ▸ Pembayaran (liability-is-its-own-menu-of-three): `counterparty_id = 0` lists
 // every pair this team is on (payment_list.go), one SIDE per tab — My Payment (PAID) or Other Team Payment (RECEIVED) —
-// and the period on the day each was recorded, all narrowed on the SERVER before the page, newest first.
+// the STATUS tab under it (each-payment-tab-splits-by-status: Semua is UNSPECIFIED, every status) and the period on the
+// day each was recorded, all narrowed on the SERVER before the page, newest first — so each status tab is the server's
+// own page and count, never a cut of the side's page.
 //
-// `listQuery` — a page turn, a period or a tab refines the same question (HARD RULE 10). The kept rows can be the OTHER
-// tab's for a beat, so the answer carries the side it was read for and the page draws only its own (as the team page's
-// payment tabs do).
+// `listQuery` — a page turn, a period, a tab or a status refines the same question (HARD RULE 10). The kept rows can be
+// another tab's or status's for a beat, so the answer carries the side and the status it was read for and the page draws
+// only its own (as the team page's payment tabs do).
 export function useEveryTeamPayments(args: {
   teamId: bigint | undefined;
   side: LiabilityPaymentSide;
+  status?: LiabilityPaymentStatus;
   page: number;
   pageSize: number;
   from?: string;
   to?: string;
 }) {
-  const { teamId, side, page, pageSize, from = "", to = "" } = args;
+  const { teamId, side, status = LiabilityPaymentStatus.UNSPECIFIED, page, pageSize, from = "", to = "" } = args;
 
   return useQuery({
     ...listQuery,
-    queryKey: key.liability(teamId, { payments: true, counterpartyId: "all", side, page, pageSize, from, to }),
+    queryKey: key.liability(teamId, { payments: true, counterpartyId: "all", side, status, page, pageSize, from, to }),
     enabled: teamId !== undefined,
     queryFn: async () => {
       const res = await liabilityPaymentClient.liabilityPaymentList({
         teamId: teamId!,
-        filter: { counterpartyId: 0n, awaitingMyConfirmation: false, from, to, side },
+        filter: { counterpartyId: 0n, awaitingMyConfirmation: false, from, to, side, status },
         dataRequest: paymentRowData(),
         page: { page, limit: pageSize },
       });
@@ -265,8 +272,44 @@ export function useEveryTeamPayments(args: {
       return {
         payments: paymentsFromList(res.items, res.ids),
         side,
+        status,
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
       };
+    },
+  });
+}
+
+// The contract's ceiling on one page (CommonPagination.limit) — and TeamByIds's on the names that follow.
+const OWED_TEAMS_LIMIT = 200;
+
+/** A team this team OWES — its id and what it owes, in rupiah, a positive figure. */
+export interface OwedPosition {
+  teamId: bigint;
+  owed: number;
+}
+
+// THE TEAMS THIS TEAM OWES — Buat Pembayaran's first field on Kewajiban ▸ Pembayaran (each-payment-tab-splits-by-status:
+// *"only the teams this one owes, Utang Rp … beside each, from the server"*). `owed_only` narrows on the SERVER before
+// the page, by the same rule LiabilityPaymentRecord refuses with — so a team owed is never cut off by a page of pairs
+// that owe this team instead (HARD RULE 9). A picker's feed, read as one large first page. Each pair's balance is from
+// this team's side, negative where it owes: what it owes is -balance.
+//
+// ⚠ THE PLAIN DEFAULT — neither `listQuery` nor `referenceQuery`: these figures are MONEY the person pays against, so
+// they are never served five minutes old (useLiabilityCredit's reason), and the key carries the team, whose kept rows
+// would be another team's debts.
+export function useOwedTeams(teamId: bigint | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: key.liability(teamId, { owedTeams: true }),
+    enabled: enabled && teamId !== undefined,
+    queryFn: async (): Promise<OwedPosition[]> => {
+      const res = await liabilityClient.liabilityPositionList({
+        teamId: teamId!,
+        filter: { owedOnly: true },
+        dataRequest: positionRowData(),
+        page: { page: 1, limit: OWED_TEAMS_LIMIT },
+      });
+
+      return positionsFromList(res.items, res.ids).map((p) => ({ teamId: p.counterpartyId, owed: -p.balance }));
     },
   });
 }

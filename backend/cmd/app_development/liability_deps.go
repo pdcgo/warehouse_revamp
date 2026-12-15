@@ -9,15 +9,19 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1/financial_accountv1connect"
 	teamv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
+	financial_account_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
 	liability_v1 "github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
 	team_v1 "github.com/pdcgo/warehouse_revamp/backend/services/team_service/team_v1"
 )
 
-// liability's two outside questions (docs/services/liability_service/rpc.md):
+// liability's three outside questions (docs/services/liability_service/rpc.md):
 //
 //   - is the account a payment names — *Paid from* on record, *Received into* on accept — one of the team's own
 //     live accounts? (a-team-payment-posts-on-accept) — financial_account_service, over Connect under the CALLER's
 //     token;
+//   - what are the accounts the payments on a list were paid from called, and what are their numbers?
+//     (a-payment-opens-in-a-popup: *Dibayar dari*) — financial_account_service, its FinancialAccountByIds handler
+//     called in-process, one call per payer team;
 //   - what are these teams called, and what kind of team is each? (the-debtor-sees-the-limits-set-on-it; the pair
 //     list's search and kind filter, backlog #34) — team_service, its TeamByIds handler called in-process.
 
@@ -30,14 +34,22 @@ func NewFinancialAccountClient(cfg *Config, client *internalHTTPClient) financia
 	)
 }
 
-// liabilityAccounts answers liability's AccountChecker with FinancialAccountByIds — scoped to the team, so
-// another team's account is simply absent from the answer, and refused alike with one that does not exist.
+// liabilityAccounts answers liability's AccountChecker. PaymentAccount asks FinancialAccountByIds over Connect under the
+// CALLER's token — scoped to the team, so another team's account is simply absent from the answer, and refused alike
+// with one that does not exist. PaymentAccountLabels calls the same read's HANDLER in-process instead, as
+// expensePayingAccounts does: it names the PAYER's accounts to a list the CREDITOR may be reading, and the creditor's
+// token cannot read another team's accounts — while the liability RPC asking has already run its own policy against
+// the caller's team, and names only the account a payment to or from that team says it left.
 type liabilityAccounts struct {
 	accounts financial_accountv1connect.FinancialAccountServiceClient
+	byIds    *financial_account_v1.Service
 }
 
-func NewLiabilityAccountChecker(accounts financial_accountv1connect.FinancialAccountServiceClient) liability_v1.AccountChecker {
-	return &liabilityAccounts{accounts: accounts}
+func NewLiabilityAccountChecker(
+	accounts financial_accountv1connect.FinancialAccountServiceClient,
+	byIds *financial_account_v1.Service,
+) liability_v1.AccountChecker {
+	return &liabilityAccounts{accounts: accounts, byIds: byIds}
 }
 
 // PaymentAccount is what the account picker offers, asked again: the team's, ACTIVE, and never `unknown` —
@@ -67,6 +79,67 @@ func (c *liabilityAccounts) PaymentAccount(ctx context.Context, teamID, accountI
 
 	// Not answered: another team's account, or none at all.
 	return false, nil
+}
+
+// financialAccountByIdsMax is FinancialAccountByIds' own cap on ids per call (FinancialAccountByIdsFilter.ids). The
+// handler called in-process skips the contract's validation, so the batches keep to it anyway.
+const financialAccountByIdsMax = 200
+
+// PaymentAccountLabels names each paying account by its name and number — ONE FinancialAccountByIds call per distinct
+// payer team (its ids batched to the read's cap), because that read is scoped to one team: an account is named only
+// from its own team's books, and one the team does not hold — or that does not exist — is absent, never an error.
+// Archived accounts are named (the read returns them): an old payment still says where the money left. The caller
+// (LiabilityPaymentList) sends each account once and never a 0.
+func (c *liabilityAccounts) PaymentAccountLabels(
+	ctx context.Context,
+	refs []liability_v1.AccountRef,
+) (map[liability_v1.AccountRef]liability_v1.AccountLabel, error) {
+	out := map[liability_v1.AccountRef]liability_v1.AccountLabel{}
+
+	byTeam := map[uint64][]uint64{}
+	teams := []uint64{}
+
+	for _, ref := range refs {
+		if _, known := byTeam[ref.TeamID]; !known {
+			teams = append(teams, ref.TeamID)
+		}
+
+		byTeam[ref.TeamID] = append(byTeam[ref.TeamID], ref.AccountID)
+	}
+
+	for _, teamID := range teams {
+		ids := byTeam[teamID]
+
+		for start := 0; start < len(ids); start += financialAccountByIdsMax {
+			end := min(start+financialAccountByIdsMax, len(ids))
+
+			resp, err := c.byIds.FinancialAccountByIds(ctx, connect.NewRequest(&financial_accountv1.FinancialAccountByIdsRequest{
+				TeamId: teamID,
+				Filter: &financial_accountv1.FinancialAccountByIdsFilter{Ids: ids[start:end]},
+				DataRequest: []financial_accountv1.FinancialAccountByIdsDataType{
+					financial_accountv1.FinancialAccountByIdsDataType_FINANCIAL_ACCOUNT_BY_IDS_DATA_TYPE_ACCOUNT,
+				},
+			}))
+			if err != nil {
+				return nil, err
+			}
+
+			// The read answers only the team's own accounts (its WHERE is `team_id = ?`), so each label is keyed
+			// under the team that was asked.
+			for _, list := range resp.Msg.GetItems() {
+				for _, item := range list.GetItems() {
+					for id, account := range item.GetAccount().GetMapData() {
+						out[liability_v1.AccountRef{TeamID: teamID, AccountID: id}] = liability_v1.AccountLabel{
+							Name:   account.GetName(),
+							Number: account.GetAccountNumber(),
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return out, nil
 }
 
 // liabilityTeamNames answers liability's TeamNamer from team_service's TeamByIds — the creditor names of

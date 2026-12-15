@@ -85,6 +85,8 @@ const WAREHOUSES = [
 ] as const;
 type WKey = (typeof WAREHOUSES)[number]["key"];
 const codeOf = (k: WKey) => WAREHOUSES.find((w) => w.key === k)!.code;
+// Selling 1's team code — what the Set Terms dialog's team picker (a TeamSelect since #452) is picked by.
+const SELLER_CODE = `KLS${SUFFIX}`;
 const productOf = (k: WKey) => `KLP${k.toUpperCase()}${SUFFIX}`;
 
 const user = (tag: string) => `e2ekl${tag}${SUFFIX}`;
@@ -125,7 +127,7 @@ test.beforeAll(async ({ browser }) => {
   const member = async (teamId: string, tag: string, role: string) =>
     api(page, "user.v1.UserService/CreateUser", { teamId, username: user(tag), password: PASSWORD, name: personName(tag), role });
 
-  ground.seller = await team(ground.sellerName, `KLS${SUFFIX}`, "TEAM_TYPE_SELLING");
+  ground.seller = await team(ground.sellerName, SELLER_CODE, "TEAM_TYPE_SELLING");
   ground.seller2 = await team(`E2E Kl Seller Two ${SUFFIX}`, `KLT${SUFFIX}`, "TEAM_TYPE_SELLING");
   const sellerOwner = String((await member(ground.seller, "s", "ROLE_SELLING_OWNER")).user.id);
 
@@ -282,13 +284,15 @@ async function saveLimit(page: Page, limit: number, reason = "") {
 }
 
 // WHEN — the creditor sets a debtor's own limit: Batas & Ketentuan → Set Terms → the team → the limit → Save; the
-// team's own row lands on the page.
-async function setLimit(page: Page, debtor: string, limit: number, reason = "") {
+// team's own row lands on the page. Since #452 (the-liability-popups-pick-a-team-with-team-select) the team field is
+// the shared TeamSelect (picked by the team's code), and it starts EMPTY — Save stays off until a team is picked.
+async function setLimit(page: Page, debtor: string, debtorCode: string, limit: number, reason = "") {
   await openLimits(page);
   await page.getByTestId("liability-limits-set").click();
   const team = page.getByTestId("terms-counterparty");
-  await expect(team.locator(`option[value="${debtor}"]`)).toHaveCount(1);
-  await team.selectOption(debtor);
+  await expect(team).toBeVisible();
+  await expect.soft(page.getByTestId("terms-submit"), "Save before a team is picked").toBeDisabled();
+  await pickTeam(page, team, debtorCode);
   await saveLimit(page, limit, reason);
   await expect(page.getByTestId(`liability-limits-row-${debtor}`)).toBeVisible();
 }
@@ -336,7 +340,7 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 , no limit 
     await expect(page.getByTestId("liability-limits-limit-0")).toContainText("Unlimited");
 
     // WHEN — Set Terms → S → Limit of Rp 100.000, a reason, Save.
-    await setLimit(page, ground.seller, LIMIT, reason);
+    await setLimit(page, ground.seller, SELLER_CODE, LIMIT, reason);
 
     await test.step("then: limit shown on the team", async () => {
       // Batas & Ketentuan: S's own row — its limit, and how much of it S's Rp 40.000 uses.
@@ -408,7 +412,7 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 owes us Rp 
     await signInAs(page, "wc", ground.warehouses.c!);
 
     // WHEN — Set Terms → S → Limit of Rp 100.000 (the Rp 80.000 owed is 80% of it), Save.
-    await setLimit(page, ground.seller, LIMIT);
+    await setLimit(page, ground.seller, SELLER_CODE, LIMIT);
 
     await test.step("then: warning shown on liability and in the order form", async () => {
       // W3's Batas & Ketentuan: S's row at 80%, Near limit.

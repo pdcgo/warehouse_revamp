@@ -12,7 +12,7 @@ import { RejectPaymentDialog } from "../../features/liability/RejectPaymentDialo
 import { AcceptPaymentDialog } from "../../features/liability/AcceptPaymentDialog";
 import { PaymentRows, TEAM_PAGE_PAYMENT_IDS } from "../../features/liability/PaymentRows";
 import { PaymentRequestNotice } from "./components/PaymentRequestNotice";
-import { MakePaymentDialog } from "./components/MakePaymentDialog";
+import { MakePaymentDialog } from "../../features/liability/MakePaymentDialog";
 import { PairSummary } from "./components/PairSummary";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
@@ -621,8 +621,8 @@ export function LiabilityDetailPage() {
         open={recordOpen}
         onOpenChange={setRecordOpen}
         payerTeamId={current.teamId}
-        creditorTeamId={counterpartyId}
-        counterpartyName={name}
+        creditor={{ teamId: counterpartyId, name }}
+        sheet={phone}
       />
     </Stack>
   );

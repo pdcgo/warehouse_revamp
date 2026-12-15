@@ -587,6 +587,79 @@ test.describe('warehouse:owner wants to refuse a wrong payment (Selling 1 owes u
       await expect.soft(page.getByTestId("liability-payments-mine").getByTestId("liability-payments-empty")).toBeVisible();
     });
 
+    // #452 (docs/technical/frontend/liability_list_decision.md): Pembayaran goes live — the status tabs on the server's
+    // filter (each-payment-tab-splits-by-status), a payment's detail in a popup with the decider's stamp and the payer's
+    // account (a-payment-opens-in-a-popup), and Buat Pembayaran over the teams this team owes, in a modal whose team
+    // field is the shared TeamSelect (the-liability-popups-pick-a-team-with-team-select).
+    await test.step("regression: W owes nobody — its My Payment offers Create Payment off, saying why (#452)", async () => {
+      await expect.soft(page.getByTestId("liability-payments-add")).toBeDisabled();
+      await expect.soft(page.getByTestId("liability-payments-add-none")).toBeVisible();
+    });
+
+    // A Pembayaran row (its ⋯ menu carries `liability-payments-row-menu-<id>`, so it is left out).
+    const rowsOf = (list: Locator) =>
+      list.locator('[data-testid^="liability-payments-row-"]:not([data-testid^="liability-payments-row-menu-"])');
+
+    await test.step("regression: Other Team Payment's status tabs ask the server for one status — Rejected lists only the refused claim (#452)", async () => {
+      await page.getByTestId("liability-payments-tab-other").click();
+      const other = page.getByTestId("liability-payments-other");
+      const tabs = page.getByTestId("liability-payments-other-status-tabs");
+      await expect(tabs.getByTestId("liability-payments-status-all")).toHaveAttribute("aria-selected", "true");
+      await tabs.getByTestId("liability-payments-status-rejected").click();
+      await expect(page).toHaveURL(/[?&]status=rejected(&|$)/);
+      await expect(other.getByTestId(`liability-payments-row-${paymentId}`)).toBeVisible();
+      await expect.soft(rowsOf(other)).toHaveCount(1);
+      // Accepted: nothing of S's was accepted yet — the tab's own empty line.
+      await tabs.getByTestId("liability-payments-status-accepted").click();
+      await expect(page).toHaveURL(/[?&]status=accepted(&|$)/);
+      await expect.soft(other.getByTestId("liability-payments-empty")).toBeVisible();
+      await expect.soft(rowsOf(other)).toHaveCount(0);
+      // Semua again (no `status` in the address): both claims — the refused one and the new one still waiting.
+      await tabs.getByTestId("liability-payments-status-all").click();
+      await expect(page).not.toHaveURL(/[?&]status=/);
+      await expect(rowsOf(other)).toHaveCount(2);
+      await expect.soft(other.getByTestId(`liability-payments-row-${paymentId}`)).toBeVisible();
+    });
+
+    await test.step("regression: the refused claim opens in a popup — its reason, who refused it, and the payer's account by name (#452)", async () => {
+      const other = page.getByTestId("liability-payments-other");
+      // The row's status cell is no link and no act: a click there is the row's own click.
+      await other.getByTestId(`liability-payments-status-${paymentId}`).click();
+      const popup = page.getByTestId("payment-detail-body");
+      await expect(popup).toBeVisible();
+      await expect.soft(popup.getByTestId("payment-detail-amount")).toHaveText(rp(DEBT));
+      await expect.soft(popup.getByTestId("payment-detail-status")).toHaveText("Rejected");
+      await expect.soft(popup.getByTestId("payment-detail-route")).toContainText(t.name);
+      await expect.soft(popup.getByTestId("payment-detail-route")).toContainText(ground.whName);
+      await expect.soft(popup.getByTestId("payment-detail-reason")).toContainText(WRONG_AMOUNT);
+      // The decider's stamp (decided_by, new): W's owner, in its own team — no "by Root team" mark.
+      await expect.soft(popup.getByTestId("payment-detail-step-decided-by")).toContainText(`PayReject ${user("who")}`);
+      await expect.soft(popup.getByTestId("payment-detail-step-decided-by")).not.toContainText("Root team");
+      // The creditor reads the PAYER's account — its name and number — through the list's new fields.
+      await expect.soft(popup.getByTestId("payment-detail-from-account")).toContainText(t.accountName);
+      await expect.soft(popup.getByTestId("payment-detail-from-account")).toContainText(" · E2E-PYJ-");
+      await page.getByTestId("payment-detail-close").click();
+      await expect(popup).toBeHidden();
+    });
+
+    await test.step("regression: S's Create Payment on Pembayaran offers exactly the team it owes, with what it owes (#452)", async () => {
+      await seller.goto("/liability/payments");
+      await expect(seller.getByTestId("liability-payments-page")).toBeVisible();
+      await seller.getByTestId("liability-payments-tab-mine").click();
+      const add = seller.getByTestId("liability-payments-add");
+      await expect(add).toBeEnabled();
+      await add.click();
+      const dialog = seller.getByTestId("record-payment-dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByTestId("record-team")).toBeVisible();
+      // The owed-only read (LiabilityPositionList owed_only): W alone — S owes nobody else.
+      await expect.soft(dialog.locator('[data-testid^="team-select-option-"]')).toHaveCount(1);
+      await expect.soft(dialog.getByTestId(`team-select-option-PJW${SUFFIX}`)).toBeAttached();
+      await expect.soft(dialog.getByTestId(`record-team-owed-${ground.wh}`)).toContainText(rp(DEBT));
+      await seller.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    });
+
     await seller.close();
   });
 });

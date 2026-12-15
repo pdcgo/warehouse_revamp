@@ -12,10 +12,13 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 //
 // Business rules (docs/business/financial_account/context_decision.md):
 // - a-warehouse-records-its-expenses — a warehouse team records its expenses on the same Biaya screen as a selling team,
-//   in its accounts menu, for its owner and admin (its staff, like a selling CS, never): Gaji, Operasional and Lainnya;
+//   in its Finance menu, for its owner and admin (its staff, like a selling CS, never): Gaji, Operasional and Lainnya;
 //   no Iklan (it sells nothing, has no shops — so no shop field) and no Prive / Setoran modal (its Setor / Tarik Modal
 //   stays on its account page). The server refuses either (InvalidArgument, naming why); the record / list / adjust /
 //   cancel policies admit the warehouse owner and admin, refuse its staff (PermissionDenied).
+// - biaya-is-a-menu-of-its-own (docs/technical/frontend/context_decision.md, #461) — Biaya is a line of the Finance
+//   section of its own, right after the Accounts group (no longer its child); on /expenses that line is lit and no group
+//   opens.
 // - five-types-for-a-warehouses-costs — Sewa tempat, Bahan packing, Transport, Perbaikan (Operasional) and Upah harian
 //   (Gaji) join the one list; a warehouse's Biaya no longer draws the Iklan group or Modal on its month card, and its
 //   filter no longer offers the Iklan group, Prive or Setoran modal (`recordableTypes`).
@@ -140,13 +143,15 @@ async function enter(page: Page, r: Role) {
 }
 
 const accountsGroup = (page: Page) => page.getByTestId("nav-group-nav.financialAccounts");
-const biayaLink = (page: Page) => accountsGroup(page).locator('a[href="/expenses"]');
+// Biaya — the Finance section's own line, RIGHT AFTER the Accounts group (biaya-is-a-menu-of-its-own, #461).
+const biayaLink = (page: Page) =>
+  page.getByTestId("nav-section-nav.sectionFinance").locator('[data-testid="nav-group-nav.financialAccounts"] + a[href="/expenses"]');
 
-/** Biaya opened as a person does: the accounts group of the side menu (opened when shut), then its Expenses item. */
+/** Biaya opened as a person does: its own line in the Finance section — shown with every group shut, no group click. */
 async function openBiayaFromMenu(page: Page) {
   const link = biayaLink(page);
-  await expect(link, "Biaya in the accounts group").toHaveCount(1);
-  if (!(await link.isVisible())) await page.getByTestId("nav-group-toggle-nav.financialAccounts").click();
+  await expect(link, "Biaya — the Finance line right after the Accounts group").toBeVisible();
+  await expect(accountsGroup(page).locator('a[href="/expenses"]'), "no Biaya inside the Accounts group").toHaveCount(0);
   await expect(link).toContainText("Expenses");
   await link.click();
   await expect(page).toHaveURL(/\/expenses(\?|$)/);
@@ -185,8 +190,21 @@ test.describe("regression: a warehouse records its expenses on Biaya (#174 · #1
     await page.goto(`/financial-accounts/${ground.account}`);
     const balanceBefore = await figure(page, "account-detail-balance");
 
-    await test.step("regression: Biaya sits in a warehouse owner's accounts group and opens from it", async () => {
+    await test.step("regression: Biaya is a warehouse owner's Finance line of its own, after the Accounts group, and opens from it", async () => {
       await openBiayaFromMenu(page);
+    });
+
+    await test.step("regression: on Biaya its own line is lit and no group opens — the Accounts group stays shut (#461)", async () => {
+      await expect(biayaLink(page)).toHaveAttribute("aria-current", "page");
+      // The account page just before opened the Accounts group (the group you are IN opens), and an open group stays
+      // open on a page no group owns — the sidebar's accordion (#123). So Biaya is read as it lands: a fresh load.
+      await expect(accountsGroup(page).locator('a[href="/financial-accounts"]'), "the account page's link, unlit").not.toHaveAttribute("aria-current", "page");
+      await page.reload();
+      await expect(page.getByTestId("expenses-totals")).toBeVisible();
+      await expect(biayaLink(page)).toHaveAttribute("aria-current", "page");
+      await expect(accountsGroup(page).locator('a[href="/financial-accounts"]'), "the Accounts group's items, shut").toBeHidden();
+      await expect(page.getByTestId("nav-group-nav.liability").locator('a[href="/liability"]'), "Kewajiban's items, shut").toBeHidden();
+      await expect(page, "the browser tab, unchanged").toHaveTitle("Expenses · PDC Warehouse");
     });
 
     const totalBefore = await figure(page, "expenses-total");
@@ -276,7 +294,7 @@ test.describe("regression: a warehouse records its expenses on Biaya (#174 · #1
     const note = `E2E warehouse day wages ${SUFFIX}`;
     await enter(page, ROLES.admin);
 
-    await test.step("regression: Biaya sits in a warehouse admin's accounts group and opens from it", async () => {
+    await test.step("regression: Biaya is a warehouse admin's Finance line of its own, after the Accounts group, and opens from it", async () => {
       await openBiayaFromMenu(page);
     });
 

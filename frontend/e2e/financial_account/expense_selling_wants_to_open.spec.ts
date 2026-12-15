@@ -24,8 +24,10 @@ import { API_URL } from "../env";
 // - every-correction-is-a-signed-adjustment: the expense keeps the amount typed and says what it counts for now; the
 //   correction is a row of its own, muted, with no actions (a mistaken one is fixed by correcting the expense again).
 //
-// The WHEN, as the person does it — open menu Accounts ▸ Expenses: from the app's home, the sidebar's Accounts group
-// (`nav-group-toggle-nav.financialAccounts`), then its Expenses item (`a[href="/expenses"]`); Biaya opens on this month.
+// The WHEN, as the person does it — open menu Accounts ▸ Expenses: from the app's home, the sidebar's Expenses line
+// (`a[href="/expenses"]`). Since #461 (docs/technical/frontend/context_decision.md#biaya-is-a-menu-of-its-own) it is a
+// line of the Finance section of its own, right after the Accounts group (`nav-group-nav.financialAccounts`) — no group
+// to open, and no longer inside it. Biaya opens on this month.
 //
 // GROUND (beforeAll, as root, through the API) — its OWN selling team (the month's totals are the whole team's), owned
 // by root, the selling:owner user added to it, one operational account, a shop; Iklan › Iklan marketplace Rp 300.000 on
@@ -180,17 +182,17 @@ async function signInAs(page: Page, user: string, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
-// WHEN — open menu Accounts ▸ Expenses: from the app's home, the sidebar's Accounts group, then its Expenses item (the
-// group's children stay mounted while it is shut, hidden — open it first). Biaya opens on this month (its default).
+// WHEN — open menu Accounts ▸ Expenses: from the app's home, the Finance section's Expenses line — since #461
+// (biaya-is-a-menu-of-its-own) a line of its own RIGHT AFTER the Accounts group, shown with every group shut, so no
+// group is opened to reach it. Biaya opens on this month (its default).
 async function openMenuExpenses(page: Page) {
   await page.goto("/");
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
 
-  const group = page.getByTestId("nav-group-toggle-nav.financialAccounts");
-  await expect(group).toContainText("Accounts");
-  const item = page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/expenses"]');
-  await expect(item).toHaveCount(1);
-  if (!(await item.isVisible())) await group.click();
+  const finance = page.getByTestId("nav-section-nav.sectionFinance");
+  const item = finance.locator('[data-testid="nav-group-nav.financialAccounts"] + a[href="/expenses"]');
+  await expect(item, "Expenses — the Finance line right after the Accounts group").toBeVisible();
+  await expect(page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/expenses"]'), "no Expenses inside the group").toHaveCount(0);
   await expect(item).toContainText("Expenses");
   await item.click();
 

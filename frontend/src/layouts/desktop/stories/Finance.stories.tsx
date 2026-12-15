@@ -5,7 +5,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { Sidebar } from "../Sidebar";
-import { SELLING, SIDEBAR_META, WAREHOUSE } from "./kit";
+import { AtExpenses, SELLING, SIDEBAR_META, WAREHOUSE, linkTo } from "./kit";
 
 // THE SIDEBAR — FINANCE: the money section, its two groups, and who is offered what in them.
 
@@ -56,9 +56,9 @@ export const ACsGetsTheImportFlat: Story = {
   },
 };
 
-// THE ACCOUNTS HOLD WHAT MOVES THEM (the-accounts-hold-what-moves-them) — one group: the accounts, their report, and
-// Biaya; KEWAJIBAN is its own group ABOVE it (liability-is-its-own-menu-of-three — Pembayaran · Piutang & Hutang · Batas &
-// Ketentuan), and settlement stays its own group after both.
+// THE ACCOUNTS (the-accounts-hold-what-moves-them) — one group: the accounts and their report; KEWAJIBAN is its own group
+// ABOVE it (liability-is-its-own-menu-of-three — Pembayaran · Piutang & Hutang · Batas & Ketentuan), BIAYA a line of its
+// own right AFTER it (biaya-is-a-menu-of-its-own), and settlement stays its own group after them.
 export const TheAccountsHoldWhatMovesThem: Story = {
   name: "Accounts hold what moves them",
   beforeEach: () => {
@@ -80,11 +80,12 @@ export const TheAccountsHoldWhatMovesThem: Story = {
 
     await userEvent.click(finance.getByTestId("nav-group-toggle-nav.financialAccounts"));
     await waitFor(() => expect(finance.getByRole("link", { name: "Accounts" })).toBeVisible());
-    await expect(finance.getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/financial-accounts");
-    await expect(finance.getByRole("link", { name: "Account Report" })).toHaveAttribute("href", "/financial-accounts/report");
-    await expect(finance.getByRole("link", { name: "Expenses" })).toHaveAttribute("href", "/expenses");
-    // Kewajiban is no line of this group any more (nav.test pins the group's children).
-    await expect(finance.queryByRole("link", { name: "Liability" })).toBeNull();
+    const accounts = within(finance.getByTestId("nav-group-nav.financialAccounts"));
+    await expect(accounts.getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/financial-accounts");
+    await expect(accounts.getByRole("link", { name: "Account Report" })).toHaveAttribute("href", "/financial-accounts/report");
+    // Biaya and Kewajiban are no lines of this group any more (nav.test pins the group's children).
+    await expect(accounts.queryByRole("link", { name: "Expenses" })).toBeNull();
+    await expect(accounts.queryByRole("link", { name: "Liability" })).toBeNull();
 
     // Kewajiban, its three pages in the owner's order.
     await userEvent.click(finance.getByTestId("nav-group-toggle-nav.liability"));
@@ -93,6 +94,82 @@ export const TheAccountsHoldWhatMovesThem: Story = {
     await expect(liability).toEqual(["/liability/payments", "/liability", "/liability/limits"]);
     await expect(finance.getByRole("link", { name: "Receivable & Payable" })).toHaveAttribute("href", "/liability");
     await expect(finance.getByRole("link", { name: "Limits & Terms" })).toHaveAttribute("href", "/liability/limits");
+  },
+};
+
+/** Keuangan's entries in the order drawn — a group by its label, a line by its address. */
+const keuangan = (canvasElement: HTMLElement) => {
+  const section = canvasElement.querySelector("[data-testid='nav-section-nav.sectionFinance']")!;
+  return Array.from(section.querySelectorAll("[data-testid^='nav-group-toggle-'], :scope > a")).map(
+    (el) => el.getAttribute("data-testid")?.replace("nav-group-toggle-", "") ?? el.getAttribute("href"),
+  );
+};
+
+// BIAYA IS A MENU LINE OF ITS OWN (owner, his own instruction — biaya-is-a-menu-of-its-own): a line of Keuangan right after
+// Akun Keuangan, seen with every group SHUT — no click to reach it. A selling team's manager: then Penyelesaian.
+export const BiayaIsALineOfItsOwn: Story = {
+  name: "Biaya is a line of its own",
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    asRole(Role.SELLING_OWNER)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const finance = within(await canvas.findByTestId("nav-section-nav.sectionFinance"));
+
+    await waitFor(() => expect(finance.getByRole("link", { name: "Expenses" })).toBeVisible());
+    await expect(finance.getByRole("link", { name: "Expenses" })).toHaveAttribute("href", "/expenses");
+    await expect(keuangan(canvasElement)).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "nav.settlement",
+    ]);
+  },
+};
+
+// …a warehouse's manager: the same place, then its daily Laporan.
+export const AWarehouseManagersBiayaIsALineOfItsOwn: Story = {
+  name: "Warehouse manager's Biaya is a line of its own",
+  beforeEach: () => {
+    asTeam(WAREHOUSE.id)();
+    asRole(Role.WAREHOUSE_OWNER)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const finance = within(await canvas.findByTestId("nav-section-nav.sectionFinance"));
+
+    await waitFor(() => expect(finance.getByRole("link", { name: "Expenses" })).toBeVisible());
+    await expect(keuangan(canvasElement)).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "/statement",
+    ]);
+  },
+};
+
+// …and on its page the line is lit, and NO group opens for it: the sidebar opens only the group owning the active route.
+export const BiayaLightsNoGroup: Story = {
+  name: "Biaya lights no group",
+  beforeEach: () => {
+    asTeam(WAREHOUSE.id)();
+    asRole(Role.WAREHOUSE_OWNER)();
+  },
+  render: () => <AtExpenses />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const finance = within(await canvas.findByTestId("nav-section-nav.sectionFinance"));
+
+    const line = finance.getByRole("link", { name: "Expenses" });
+    await waitFor(() => expect(line).toHaveAttribute("aria-current", "page"));
+    await expect(line).toBeVisible();
+    // The accounts group stays shut — its children hidden — and so does every other group.
+    await expect(linkTo(canvasElement, "/financial-accounts")).not.toBeVisible();
+    await expect(linkTo(canvasElement, "/liability/payments")).not.toBeVisible();
+    await expect(linkTo(canvasElement, "/inventories/restock")).not.toBeVisible();
   },
 };
 

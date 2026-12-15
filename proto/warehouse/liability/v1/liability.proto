@@ -398,6 +398,10 @@ message LiabilityPositionListFilter {
   // Only pairs where the counterparty has recorded a payment THIS team has not yet accepted or rejected — the
   // rows the nav badge counts.
   bool awaiting_only = 5;
+  // Only pairs where THIS team owes the counterparty — its balance negative past the money tolerance, as
+  // LiabilityPaymentRecord's own refusal reads it: the teams a payment can be recorded to (the Pembayaran page's
+  // Buat Pembayaran picks from them, each-payment-tab-splits-by-status).
+  bool owed_only = 6;
 }
 
 enum LiabilityPositionListDataType {
@@ -933,6 +937,26 @@ message LiabilityPayment {
   // role in (an-override-is-stamped-in-every-service). The payments table names the person with the shared
   // "by Root team" badge beside them (the-team-balance-recorded-by-is-accepted).
   bool recorded_is_override = 15;
+
+  // WHO DECIDED THE CLAIM, AND WHEN — every decision: the creditor accepting or rejecting it, the payer cancelling it
+  // (a-payment-opens-in-a-popup: the popup's history names who decided and when). The STATUS says which act it was.
+  // 0 / 0 while the payment waits, and on a payment rejected or cancelled before the stamp existed (liability_service
+  // migration 00016) — its outcome is known, who and when were never recorded, so they are not guessed.
+  //
+  // ⚠ `confirmed_by` / `confirmed_at_unix` STAY THE ACCEPTANCE'S ALONE: an accept fills both pairs, a refusal or a
+  // take-back only this one — so "when was it agreed" never counts a refusal as an agreement.
+  uint64 decided_by = 16;
+  int64 decided_at_unix = 17;
+  // `decided_by` WAS AN OVERRIDE — Root or the System Administrator deciding inside a team they hold no role in, as
+  // `recorded_is_override` says of the record.
+  bool decided_is_override = 18;
+
+  // *Paid from* BY NAME AND NUMBER — the payer's account `from_account_id` names, read from financial_account_service
+  // by LiabilityPaymentList (a-payment-opens-in-a-popup); the write RPCs' answers leave them empty. The creditor cannot
+  // read the payer's accounts itself, so the payment carries them. Empty when `from_account_id` is 0, or the account is
+  // not found.
+  string from_account_name = 19;
+  string from_account_number = 20;
 }
 
 message LiabilityPaymentRecordRequest {
@@ -1103,6 +1127,11 @@ message LiabilityPaymentListFilter {
   // WHICH SIDE this team was on — the pair page's My payments and Their payments tabs, each its own page. They were
   // one read cut in the browser, so a tab showed only the part of a 50-row page its side happened to fill.
   LiabilityPaymentSide side = 5 [(buf.validate.field).enum.defined_only = true];
+
+  // ONE STATUS — the Pembayaran page's status tabs (each-payment-tab-splits-by-status): Semua is UNSPECIFIED (every
+  // status, the waiting ones included), Diterima CONFIRMED, Ditolak REJECTED, Dibatalkan CANCELLED. Applied before the
+  // page, so each tab is the server's own page and count.
+  LiabilityPaymentStatus status = 6 [(buf.validate.field).enum.defined_only = true];
 }
 
 // Which side of a payment the asking team (`team_id`) was on.

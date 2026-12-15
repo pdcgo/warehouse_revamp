@@ -8,6 +8,8 @@ and **Neraca** (balance sheet). **Append-only** (RULE 12).
 | [the-financial-report-is-laba-rugi-and-neraca](#the-financial-report-is-laba-rugi-and-neraca) | a **Laporan Keuangan** page: Laba Rugi and Neraca in SAK EMKM's layout, each line read from the service that owns it (no central book); Laporan Akun stays the cash-flow view — mock first |
 | [a-neraca-that-does-not-balance-shows-its-selisih](#a-neraca-that-does-not-balance-shows-its-selisih) | a Neraca that does not balance is shown with a **Selisih** line under Ekuitas — never hidden in Modal, never withheld |
 | [the-financial-report-prototype-is-accepted](#the-financial-report-prototype-is-accepted) | the #449 prototype is the live page's spec as pictured (01–18) and its README's *As drawn* 1–20; the not-drawn points are ⚠ my spec |
+| [the-financial-report-has-a-harian-tab](#the-financial-report-has-a-harian-tab) | 🔄 REVERSED by harian-is-a-period-beside-bulanan-and-tahunan — was: a third tab **Harian** — one row per day of the month, the Laba Rugi's subtotals as columns, both team types; the selling team's daily report is back and the warehouse's old Laporan moves into it — mock first |
+| [harian-is-a-period-beside-bulanan-and-tahunan](#harian-is-a-period-beside-bulanan-and-tahunan) | **Harian** is a period beside Bulanan and Tahunan — one day's Laba Rugi and Neraca beside the day before; tabs stay Laba Rugi · Neraca; no table of days; the warehouse's Laporan stays. Reverses the Harian tab |
 
 ---
 
@@ -55,6 +57,10 @@ read or live screen.
 ✅ **Built 2026-12-14 (backlog #450 — the server read; the live page is #451).** A new `financial_report_service`, owning no table, answers `FinancialReportIncomeStatement` (Laba Rugi) and `FinancialReportBalanceSheet` (Neraca) for a team, a Bulanan / Tahunan period and the period before. Every line is read live, in-process, from the service that owns it — settlement, expense, liability, selling, inventory, financial_account, team — no central book and no copy. The line-by-line source map and its timing: [the source map](../../services/financial_report_service/rpc.md#the-source-map). Who reads it, as the *who reads it* row: a selling or warehouse team's owner and admin, the root team's Root and Administrator (their own team and any team), the admin team's monitor (read-only, in a selling or warehouse team); every other role is refused — a role × team-type matrix test pins it. The three *belum ada sumber* lines (Admin & komisi, Saldo marketplace, Utang pemasok & luar) are sent marked `no_source` and counted 0.
 
 ✅ **Built 2026-12-15 (backlog #451 — the live page).** Laporan Keuangan is live at `/financial-report`, the first line of the sidebar's Keuangan (above Kewajiban, live since #448) and of the phone's More sheet, for the Biaya audience — a selling or warehouse team's managers, the root team's Root and Administrator (and the admin team's monitor, whom `isTeamManager` counts and the read admits); a member sees no line. The page is #449's accepted view, unchanged in look, fed by #450's read: only the OPEN tab's statement is read (the Neraca, the heavy read, only on its tab), the figures as the server sent them, totals included. The tab and the period live in the address (`?tab=` `?grain=` `?range=`). Each line links to its rows' page; Unduh writes the open tab as an xlsx in the browser. Under the root team it is one of the money family's screens (RootTeamScope, `ROOT_MONEY_SCOPE`): its own statement by default, a picked team's after a pick. The live build's defaults: [the-financial-report-prototype-is-accepted](#the-financial-report-prototype-is-accepted).
+
+🔄 *(2026-12-15)* A third tab, **Harian** (one row per day), joins Laba Rugi and Neraca — [the-financial-report-has-a-harian-tab](#the-financial-report-has-a-harian-tab).
+
+🔄 *(2026-12-15, later)* Not a tab: **Harian** is a period beside Bulanan and Tahunan — [harian-is-a-period-beside-bulanan-and-tahunan](#harian-is-a-period-beside-bulanan-and-tahunan).
 
 ---
 
@@ -174,3 +180,83 @@ components/StatementTable + PeriodPicker, sample.ts with `statementTotals`, peri
 | a read that fails | its reason in red under the period, no statement, no zeros, Unduh off |
 | Unduh | written in the browser by `lib/xlsxFile.ts`, as drawn — it stores nothing, so a monitoring reader keeps it |
 | the BEFORE picture and HELD B/C | not carried into the live stories; the decision picked A |
+
+---
+
+## the-financial-report-has-a-harian-tab
+
+> Owner, in chat (2026-12-15): *"in financial statements, we also have daily"* — then *"A"* to *"How should
+> 'daily' fit into Laporan Keuangan? A (recommended): add a third tab, Harian, with one row per day (Pendapatan, HPP,
+> Beban, Laba Bersih) for the chosen month. It covers both team types. A selling team gets its daily report back,
+> built on #450's figures. The warehouse's separate Laporan moves into this tab, so there's one place for both · B: add
+> Harian as a period beside Bulanan and Tahunan — one day's Laba Rugi beside the day before, and the Neraca at that
+> day's end; the warehouse keeps its Laporan as it is · C: both."* As recommended.
+
+**The verdict.** Laporan Keuangan gets a third tab, **Harian**: one row per day of the chosen month, with the Laba Rugi's
+subtotals as columns, for a selling and a warehouse team alike. It is the **daily report** — a selling team gets back the
+one parked in [the-daily-report-is-deferred](../balance/context_decision.md#the-daily-report-is-deferred), read from the
+same owning services as the Laba Rugi; a warehouse's separate *Laporan* (`/statement`) moves into it and is retired, so
+a team's money statements are in one place. The periods stay **Bulanan · Tahunan** (option B's one-day period is not
+built). **Mock first.**
+
+⚠ **My spec — not asked; the prototype draws it and he can change any row.**
+
+| point | my spec | drawn from |
+| --- | --- | --- |
+| tabs | Laba Rugi · Neraca · **Harian**, `?tab=harian` | the page's tabs ([the-financial-report-prototype-is-accepted](#the-financial-report-prototype-is-accepted)) |
+| its period | a month (the page's Bulanan picker); on Tahunan the tab reads the year's last month that has passed — the prototype draws how the picker acts on the tab | — |
+| selling columns | Tanggal · Pendapatan · HPP · Laba Kotor · Beban · Laba Bersih | the Laba Rugi's subtotals |
+| warehouse columns | Tanggal · Pendapatan (Biaya pesanan + lain-lain) · Beban · Stok hilang/rusak · Laba Bersih, with **Ongkir COD** shown and not counted — every column today's *Laporan* shows keeps a place | [the-warehouse-statement-says-ongkir-cod](../balance/context_decision.md#the-warehouse-statement-says-ongkir-cod) |
+| the total | a **Jumlah** row under the days, equal to the Laba Rugi tab's Bulanan figures for that month — the same lines, summed by day | — |
+| a day row | opens to that day's lines (the Laba Rugi's lines, for one day) | — |
+| a day with nothing | a row of `0`, not hidden; days after today not drawn; today marked *hari ini (berjalan)* | — |
+| who reads it | Laporan Keuangan's audience: a selling or warehouse team's managers, the root team's Root and Administrator — the same managers who read the warehouse's Laporan today | [the-financial-report-is-laba-rugi-and-neraca](#the-financial-report-is-laba-rugi-and-neraca) |
+| the old *Laporan* | its menu line removed; `/statement` leads to `/financial-report?tab=harian` on the same month; the page and its `!test` stories deleted in the live card | — |
+| export | the tab's view as an xlsx, Jumlah row included | [a-report-export-is-the-whole-view-as-a-file](../../technical/frontend/context_decision.md#a-report-export-is-the-whole-view-as-a-file) |
+| still deferred | the daily report's half of the 80% credit warning (technical Q9) — not part of this tab | [the-daily-report-is-deferred](../balance/context_decision.md#the-daily-report-is-deferred) |
+
+⛔ Not built — backlog #454 (the prototype), #455 (the day rows' read), #456 (the live tab; the old Laporan retired).
+
+🔄 *(2026-12-15)* **Reversed the same day** — at the #454 prototype's look the owner: *"no, i mean harian is in group bulanan and tahunan, not tab"*, then *"A"*: Harian is a **period** beside Bulanan and Tahunan (one day's Laba Rugi and Neraca beside the day before), not a tab; no table of days; the warehouse's Laporan **stays** — [harian-is-a-period-beside-bulanan-and-tahunan](#harian-is-a-period-beside-bulanan-and-tahunan). Nothing of this entry was built beyond the #454 prototype, which is redrawn.
+
+---
+
+## harian-is-a-period-beside-bulanan-and-tahunan
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15), shown the #454 prototype (a third tab *Harian*, a row per
+> day): *"no, i mean harian is in group bulanan and tahunan, not tab"* — then **"A"** (as recommended) to *"When Harian
+> is picked, what does the page show? A (recommended): one day's statement, the same as its siblings — the calendar
+> picks a day (never after today; today marked berjalan); Laba Rugi = that day beside the day before, in the Bulanan
+> layout; Neraca = the balances at that day's end beside the day before; no table of days; the warehouse keeps its
+> Laporan menu as it is (that is where its day-by-day table lives); server: #450's read gains a day period · B: the same
+> Harian period, but the warehouse's old Laporan is still removed · C: Harian in the period buttons but still the table
+> of days (the calendar picks a month), Neraca without a Harian view"*.
+
+**The verdict.** **Harian** is a **period**, the first of three — **Harian · Bulanan · Tahunan** — not a tab. The tabs
+stay **Laba Rugi · Neraca**. On Harian the page is one day's statement: the Laba Rugi of that day beside the day before,
+the Neraca at that day's end beside the day before. There is **no table of days** in Laporan Keuangan, and the
+warehouse's **Laporan** (`/statement`) **stays** as it is.
+
+```
+[ Laba Rugi | Neraca ]
+[ Harian | Bulanan | Tahunan ]   [ 📅 15 Des 2026 ]
+```
+
+| point | rule |
+| --- | --- |
+| reverses | [the-financial-report-has-a-harian-tab](#the-financial-report-has-a-harian-tab) — its third tab, its day rows and the old Laporan's retirement |
+| the periods | (owner) Harian · Bulanan · Tahunan, Harian first (the shortest, as the account report's `PeriodGrainPicker` orders its grains); ⚠ my spec: the page still opens on Bulanan, this month |
+| the day | (owner, A) the calendar at its day grid; nothing after today; today marked *berjalan*; ⚠ my spec: `?grain=day` and `?range=` a day in the address, as the other grains |
+| Laba Rugi | (owner, A) the day beside the day before — the Bulanan layout, the same lines, each read for one Jakarta day ([the-liability-day-is-the-jakarta-day](../balance/context_decision.md#the-liability-day-is-the-jakarta-day)) |
+| Neraca | (owner, A) at the END of that day, beside the end of the day before — the as-of reads #450 already uses for a period's last day (`LiabilityPositionAsOf`, `OrderSettlementAwaitingAsOf`) |
+| the warehouse's Laporan | (owner, A) unchanged — its menu line, `/statement` and its day-by-day table stay |
+| the server | ⚠ my spec: #450's `FinancialReportIncomeStatement` / `FinancialReportBalanceSheet` take a DAY grain with the day before as the comparison period — no new read |
+| a link to another page | ⚠ my spec: a line's link (Akun, Laporan Akun, Biaya) on Harian opens that page on the same day where it reads days, else on that day's month — the Tahunan rule's sibling |
+| the grain picker | ⚠ my spec: the account report's `PeriodGrainPicker` with its `day` grain back (#451 narrowed it to month · year) |
+| export | unchanged — the view as an xlsx, the day's two columns |
+
+⛔ Not built — #454 redraws the prototype, #455 the day period on #450's read, #456 the live period.
+
+✅ *(2026-12-15)* **Accepted as drawn** — owner A in revamp_dev's Telegram chat (*"1 a"*), on the #454 redraw: pictures 01–07 in `accepts/454/` and its README *As drawn* 1–17, including the point he was shown — on a day, the Neraca's *Laba periode ini* is that day's own profit. The ⚠ rows above stand as drawn. #455 (the day period on #450's read) and #456 (the live period) build on it.
+
+✅ *(2026-12-15)* **Built — #455, the server's day.** `FinancialReportIncomeStatement` and `FinancialReportBalanceSheet` take `group_by` **DAILY** beside MONTHLY · YEARLY ([`financial_report.proto`](../../../proto/warehouse/financial_report/v1/financial_report.proto) `in: [2, 4, 5]`, [`period.go`](../../../backend/services/financial_report_service/financial_report_v1/period.go)): `from` is the day itself, the comparison the day before (across a month or year boundary); a day after today (Jakarta) is refused InvalidArgument and today is answered as it stands so far; unset stays refused. Every source answers a day as #454's source map said — the Laba Rugi's windows `d..d` / `d−1..d−1`, the Neraca's as-of reads at the end of `d` / `d−1`, Laba ditahan `BooksStart..d−2`: no new RPC, no new source query, the policy unchanged. Proven on #450's seed ([`financial_report_day_acceptance_test.go`](../../../backend/cmd/app_development/financial_report_day_acceptance_test.go)): every line for today, the days of a month summing line by line to its Bulanan figure and the last day's Neraca equal to the month's, an empty day standing as the day before, 1 January beside 31 December, tomorrow refused; the access matrix by month and by day. A day costs what a month does — a busy selling team's Laba Rugi 225–259 ms, its Neraca 6.4 s (the long Laba ditahan window; [`FinancialReportBalanceSheet.md`](../../../audits/services/financial_report_service/performances/FinancialReportBalanceSheet.md), its fixes stay the owner's). The page's Harian period is #456.

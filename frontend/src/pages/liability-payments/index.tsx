@@ -1,19 +1,28 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Flex, Heading, Spacer, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Plus } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { LiabilityPaymentSide, type LiabilityPayment } from "../../gen/warehouse/liability/v1/liability_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { AcceptPaymentDialog } from "../../features/liability/AcceptPaymentDialog";
+import { MakePaymentDialog, type OwedTeam } from "../../features/liability/MakePaymentDialog";
 import { PAYMENTS_PAGE_IDS, PaymentRows, counterpartyOf, type PaymentSideTab } from "../../features/liability/PaymentRows";
+import {
+  PAYMENT_STATUS_TABS,
+  emptyKeyOf,
+  paymentStatusTabCodec,
+  statusOfTab,
+  type PaymentStatusTab,
+} from "../../features/liability/paymentStatusTabs";
 import { RejectPaymentDialog } from "../../features/liability/RejectPaymentDialog";
 import {
   liabilityPeriod,
   useCancelPayment,
   useEveryTeamPayments,
   useLiabilityAwaiting,
+  useOwedTeams,
 } from "../../features/liability/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
@@ -27,6 +36,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { FilterBar, FilterField } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { useIsMobile, useIsWide } from "../../layouts/shell";
 
 const PAGE_SIZE = 50;
@@ -52,22 +62,25 @@ export function openingTab(awaiting: number): PaymentSideTab {
 
 // KEWAJIBAN ▸ PEMBAYARAN (/liability/payments) — the payments with EVERY team on one page (owner,
 // liability-is-its-own-menu-of-three: *"payment have tab My Payment, and Other Team Payment"*; the prototype accepted,
-// owner *"A"*).
+// owner *"A"*), each tab split by status and *Buat Pembayaran* on My Payment (owner, each-payment-tab-splits-by-status;
+// the #452 mock accepted as drawn, owner *"A"*).
 //
-//   Pembayaran  [Gudang Pusat]  [1 menunggu konfirmasi Anda]                         [ periode ▾ ]
-//   ┌ Pembayaran Saya │ Pembayaran Tim Lain (1) ┐
+//   Pembayaran  [Gudang Pusat]  [1 menunggu konfirmasi Anda]        [＋ Buat Pembayaran] [ periode ▾ ]
+//   ┏ Pembayaran Saya ┓ Pembayaran Tim Lain (1)      ← enclosed, so they never read as one more status tab
+//   Semua · Diterima · Ditolak · Dibatalkan          ← the status tabs, in the address (`?status=`)
 //   Dicatat · Tim · Jumlah · Catatan · Bukti · Status · [Terima] [⋯]
 //
 // *My Payment* — what this team paid (side PAID); *Other Team Payment* — what other teams paid it (RECEIVED), the only
-// ones it accepts or rejects. Each tab is the server's own page (`LiabilityPaymentList`, `counterparty_id = 0`), newest
-// first; the period — the day each was recorded — narrows both and lives in the address. It opens on Other Team Payment
-// while something waits there. A row opens the team page of its pair; the acts sit on the row (PaymentRows, the table
-// the team page's payment tabs draw too). Recording a payment (*Bayar*) stays on the team page — it pays what this team
-// owes THAT team. A phone gets each payment as a block and the period in the Filter sheet.
+// ones it accepts or rejects. Under each, the STATUS tabs — Semua (every status, the waiting ones too) · Diterima ·
+// Ditolak · Dibatalkan. Each is the server's own page (`LiabilityPaymentList`, `counterparty_id = 0`, the side and the
+// status), newest first; the period — the day each was recorded — narrows both and lives in the address, as the status
+// does. It opens on Other Team Payment while something waits there. A row opens its payment's popup and its team's name
+// the team page of its pair; the acts sit on the row (PaymentRows, the table the team page's payment tabs draw too).
+// *Buat Pembayaran* records a payment this team sent, to one of the teams it owes (the server's list). A phone gets each
+// payment as a block, the period in the Filter sheet, and the form as a bottom sheet.
 export function LiabilityPaymentsPage() {
   const { t } = useTranslation();
   const { current } = useTeam();
-  const navigate = useNavigate();
   const phone = useIsMobile();
   const wide = useIsWide();
 
@@ -83,8 +96,11 @@ export function LiabilityPaymentsPage() {
   const side = tab === "other" ? LiabilityPaymentSide.RECEIVED : LiabilityPaymentSide.PAID;
   // THE PERIOD LIVES IN THE URL (a-lists-filters-live-in-the-url) — the day each payment was RECORDED, over both tabs.
   const [range, setRangeRaw] = useUrlState("range", ALL_DATES, dateRangeCodec);
+  // THE STATUS TAB lives there too (`?status=`, *Semua* written as none) — kept across the two tabs, as the transfer
+  // list keeps its status tab across Keluar and Masuk (the-warehouses-transfers-are-one-line-with-two-tabs).
+  const [status, setStatus] = useUrlState<PaymentStatusTab>("status", "all", paymentStatusTabCodec);
   const [page, setPage] = useState(1);
-  // A new period or a new tab is a new result set, so the pager starts again at page 1.
+  // A new period, tab or status is a new result set, so the pager starts again at page 1.
   const setRange = (next: DateRange) => {
     setRangeRaw(next);
     setPage(1);
@@ -93,11 +109,18 @@ export function LiabilityPaymentsPage() {
     setPicked(next);
     setPage(1);
   };
+  const pickStatus = (next: PaymentStatusTab) => {
+    setStatus(next);
+    setPage(1);
+  };
   const { from, to } = liabilityPeriod(range);
 
-  const query = useEveryTeamPayments({ teamId, side, page, pageSize: PAGE_SIZE, from, to });
-  // The kept rows may be the other tab's while this one loads — never drawn under this tab.
-  const rows = query.data?.side === side ? query.data.payments : undefined;
+  // EACH STATUS TAB IS THE SERVER'S OWN PAGE (each-payment-tab-splits-by-status: *"on the server — a status filter on the
+  // payment list"*) — Semua asks for every status.
+  const statusFilter = statusOfTab(status);
+  const query = useEveryTeamPayments({ teamId, side, status: statusFilter, page, pageSize: PAGE_SIZE, from, to });
+  // The kept rows may be another tab's or status's while this one loads — never drawn under this one.
+  const rows = query.data?.side === side && query.data.status === statusFilter ? query.data.payments : undefined;
   const total = query.data?.totalItems ?? 0;
 
   // Every other team on these rows, named in one batch (useTeamsByIds — #142).
@@ -112,10 +135,34 @@ export function LiabilityPaymentsPage() {
     return team ? t(teamKindKey(team.type)) : undefined;
   };
 
+  // BUAT PEMBAYARAN'S TEAMS — the teams this team owes, from the server (`owed_only`), each named through the same team
+  // lookup as the rows. Only a manager records a payment (LiabilityPaymentRecord's role set), never while the admin team
+  // monitors — so only they read them. Undefined while either read is out: the button waits, off, with no line.
+  const mayRecord = current ? canWrite(current) && isTeamManager(current.role) : false;
+  const owed = useOwedTeams(teamId, mayRecord).data;
+  const owedIds = useMemo(() => (owed ?? []).map((o) => o.teamId), [owed]);
+  const owedNames = useTeamsByIds({ ids: owedIds });
+  const owedNamed = owedNames.data;
+  const owedNamesPending = owedIds.length > 0 && owedNames.isPending;
+  const owedTeams = useMemo((): OwedTeam[] | undefined => {
+    if (owed === undefined || owedNamesPending) return undefined;
+
+    return owed.map((o) => {
+      const team = owedNamed?.[o.teamId.toString()];
+
+      return {
+        teamId: o.teamId,
+        name: team?.name ?? t("liability.teamFallback", { id: o.teamId.toString() }),
+        owed: o.owed,
+      };
+    });
+  }, [owed, owedNamed, owedNamesPending, t]);
+
   const [acceptTarget, setAcceptTarget] = useState<LiabilityPayment | null>(null);
   const [rejectTarget, setRejectTarget] = useState<LiabilityPayment | null>(null);
   const [cancelTarget, setCancelTarget] = useState<LiabilityPayment | null>(null);
   const cancelPayment = useCancelPayment();
+  const [addOpen, setAddOpen] = useState(false);
 
   if (!current) {
     return (
@@ -164,6 +211,60 @@ export function LiabilityPaymentsPage() {
 
   const tabTrigger = phone ? { flexShrink: "0" } : {};
 
+  // BUAT PEMBAYARAN, on My Payment only: this team records a payment it sent (each-payment-tab-splits-by-status's 🔄 —
+  // the owner's *"create payment"*). Only a manager (LiabilityPaymentRecord's role set), never while the admin team
+  // monitors. While the teams it owes load the button waits, off, with no line; a team that owes nobody sees it off, with
+  // its line saying why.
+  const mayAdd = tab === "mine" && mayRecord;
+  const owesNobody = owedTeams !== undefined && owedTeams.length === 0;
+  const addAction = mayAdd && (
+    <HeaderActions
+      menuLabel={t("common.actions")}
+      actions={[
+        {
+          id: "add",
+          label: t("liabilityDetail.makePayment"),
+          icon: Plus,
+          primary: true,
+          disabled: owedTeams === undefined || owesNobody,
+          testId: "liability-payments-add",
+          onClick: () => setAddOpen(true),
+        },
+      ]}
+    />
+  );
+  const owesNobodyLine = mayAdd && owesNobody && (
+    <Text fontSize="sm" color="fg.muted" data-testid="liability-payments-add-none">
+      {t("liabilityPayments.addNothingOwed")}
+    </Text>
+  );
+
+  // THE STATUS TABS, under whichever of the two tabs is open: *Semua* first and the default, then the three outcomes. No
+  // count of their own. On a phone the row slides sideways and a tab never shrinks (the transfer list's status row).
+  const statusRow = (value: PaymentSideTab) => (
+    <Tabs.Root value={status} onValueChange={(e) => pickStatus(e.value as PaymentStatusTab)} variant="line">
+      <Tabs.List
+        aria-label={t("liabilityPayments.statusTabs")}
+        overflowX="auto"
+        overflowY="hidden"
+        {...(phone ? { flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}
+        data-testid={`liability-payments-${value}-status-tabs`}
+      >
+        {PAYMENT_STATUS_TABS.map((item) => (
+          <Tabs.Trigger
+            key={item.value}
+            value={item.value}
+            {...tabTrigger}
+            data-testid={`liability-payments-status-${item.value}`}
+          >
+            {t(item.labelKey)}
+          </Tabs.Trigger>
+        ))}
+        <Tabs.Indicator />
+      </Tabs.List>
+    </Tabs.Root>
+  );
+
   return (
     // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
     <Stack gap="section" animationStyle="enter" data-testid="liability-payments-page" data-layout={phone ? "phone" : undefined}>
@@ -178,8 +279,11 @@ export function LiabilityPaymentsPage() {
           </Badge>
         )}
         <Spacer />
+        {!phone && owesNobodyLine}
+        {addAction}
         {period}
       </Flex>
+      {phone && owesNobodyLine}
 
       {query.isError && (
         <Text color="error.fg" data-testid="liability-payments-error">
@@ -187,7 +291,10 @@ export function LiabilityPaymentsPage() {
         </Text>
       )}
 
-      <Tabs.Root value={tab} onValueChange={(e) => pick(e.value as PaymentSideTab)} variant="line" lazyMount unmountOnExit>
+      {/* The two tabs — ENCLOSED, the status tabs sitting under them, so they never read as one more status tab (the
+          transfer list's Keluar · Masuk over its status row, the-warehouses-transfers-are-one-line-with-two-tabs). On a
+          phone each keeps its width in one row — *Pembayaran Tim Lain* and its count would wrap in half a phone. */}
+      <Tabs.Root value={tab} onValueChange={(e) => pick(e.value as PaymentSideTab)} variant="enclosed" lazyMount unmountOnExit>
         <Tabs.List {...(phone ? { overflowX: "auto", flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}>
           <Tabs.Trigger value="mine" {...tabTrigger} data-testid="liability-payments-tab-mine">
             {t("liabilityPayments.tabMine")}
@@ -201,12 +308,12 @@ export function LiabilityPaymentsPage() {
               </Badge>
             )}
           </Tabs.Trigger>
-          <Tabs.Indicator />
         </Tabs.List>
 
         {(["mine", "other"] as const).map((value) => (
           <Tabs.Content key={value} value={value} animationStyle="swap">
             <Stack gap="card" data-testid={`liability-payments-${value}`}>
+              {statusRow(value)}
               {rows === undefined ? (
                 <ListSkeleton testId="liability-payments-loading" />
               ) : (
@@ -216,7 +323,8 @@ export function LiabilityPaymentsPage() {
                     rows={rows}
                     tab={value}
                     teamId={readerTeamId}
-                    emptyText={t(value === "mine" ? "liabilityPayments.emptyMine" : "liabilityPayments.emptyOther")}
+                    // Each status tab empty in its own words; *Semua* keeps the tab's own line.
+                    emptyText={t(emptyKeyOf(value, status))}
                     team={{ nameOf, kindOf }}
                     mayDecide={mayDecide}
                     mayCancel={mayCancel}
@@ -225,7 +333,6 @@ export function LiabilityPaymentsPage() {
                     onAccept={setAcceptTarget}
                     onReject={setRejectTarget}
                     onCancel={setCancelTarget}
-                    onOpenTeam={(id) => navigate(`/liability/${id}`)}
                     ids={PAYMENTS_PAGE_IDS}
                   />
                 </RefreshOverlay>
@@ -234,7 +341,7 @@ export function LiabilityPaymentsPage() {
                 page={page}
                 onPageChange={setPage}
                 hasNext={query.isPlaceholderData ? undefined : page * PAGE_SIZE < total}
-                resetKey={[readerTeamId, from, to, side].join("|")}
+                resetKey={[readerTeamId, from, to, side, status].join("|")}
                 pageSize={PAGE_SIZE}
                 testId={`liability-payments-${value}-pager`}
               />
@@ -259,6 +366,23 @@ export function LiabilityPaymentsPage() {
         dismissLabel={t("liabilityDetail.cancelKeep")}
         onConfirm={sendCancel}
       />
+
+      {/* BUAT PEMBAYARAN: the team page's own payment form (features/liability, one component), its first field the team.
+          Recorded, it waits at the top of *Semua* — the form's mutation re-reads every liability read, this list among
+          them — so the page goes there and says so. A phone gets it as a bottom sheet. */}
+      {mayRecord && owedTeams && (
+        <MakePaymentDialog
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          payerTeamId={readerTeamId}
+          owedTeams={owedTeams}
+          sheet={phone}
+          onRecorded={(paid) => {
+            pickStatus("all");
+            toaster.create({ type: "success", title: t("liabilityPayments.addDone", { name: paid.name }) });
+          }}
+        />
+      )}
     </Stack>
   );
 }

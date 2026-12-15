@@ -55,58 +55,60 @@ func TestBalanceSheet_RowsPerTeamType(t *testing.T) {
 	}
 }
 
-// EACH LINE FROM ITS SOURCE, as of the period's last day — and on no other line.
+// EACH LINE FROM ITS SOURCE, as of the period's last day — and on no other line; by month and by DAY (grainsOfMarch).
 func TestBalanceSheet_EachLineFromItsSource(t *testing.T) {
 	cases := []struct {
 		name string
 		team uint64
-		set  func(b *fakeBook)
+		set  func(b *fakeBook, g grainCase)
 		line frv1.FinancialReportLine
 		want float64
 	}{
 		{"Kas & Bank is the accounts' closing balance at the day", sellingTeam,
-			func(b *fakeBook) { b.accounts[accountsToMarch] = fr.AccountSummary{ClosingBalance: 1000} }, kasBank, 1000},
+			func(b *fakeBook, g grainCase) { b.accounts[g.accounts] = fr.AccountSummary{ClosingBalance: 1000} }, kasBank, 1000},
 		{"Piutang antar tim is the ledger's receivable at the day", sellingTeam,
-			func(b *fakeBook) { b.positions[endOfMarch] = fr.LiabilityPosition{TotalReceivable: 1000} }, piutangAntarTim, 1000},
+			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalReceivable: 1000} }, piutangAntarTim, 1000},
 		{"Piutang marketplace is Belum cair at the day", sellingTeam,
-			func(b *fakeBook) { b.awaiting[endOfMarch] = fr.SettlementAwaiting{TotalInitialTotal: 1000} }, piutangMarketplace, 1000},
+			func(b *fakeBook, g grainCase) { b.awaiting[g.end] = fr.SettlementAwaiting{TotalInitialTotal: 1000} }, piutangMarketplace, 1000},
 		{"Persediaan is the stock on hand", sellingTeam,
-			func(b *fakeBook) { b.stock[endOfMarch] = fr.InventoryValue{OnHandValue: 1000} }, persediaan, 1000},
+			func(b *fakeBook, g grainCase) { b.stock[g.end] = fr.InventoryValue{OnHandValue: 1000} }, persediaan, 1000},
 		{"…and the stock in transit", sellingTeam,
-			func(b *fakeBook) { b.stock[endOfMarch] = fr.InventoryValue{InTransitValue: 1000} }, persediaan, 1000},
+			func(b *fakeBook, g grainCase) { b.stock[g.end] = fr.InventoryValue{InTransitValue: 1000} }, persediaan, 1000},
 		{"Utang antar tim is the ledger's payable at the day", sellingTeam,
-			func(b *fakeBook) { b.positions[endOfMarch] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTim, 1000},
+			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTim, 1000},
 		{"Modal is the accounts' capital — a prive lowers it", sellingTeam,
-			func(b *fakeBook) { b.accounts[accountsToMarch] = fr.AccountSummary{Capital: -1000} }, modal, -1000},
+			func(b *fakeBook, g grainCase) { b.accounts[g.accounts] = fr.AccountSummary{Capital: -1000} }, modal, -1000},
 		{"…and their opening balances", sellingTeam,
-			func(b *fakeBook) { b.accounts[accountsToMarch] = fr.AccountSummary{AccountOpening: 1000} }, modal, 1000},
+			func(b *fakeBook, g grainCase) { b.accounts[g.accounts] = fr.AccountSummary{AccountOpening: 1000} }, modal, 1000},
 		{"a warehouse's Utang antar tim (barang) is the ledger's payable", warehouseTeam,
-			func(b *fakeBook) { b.positions[endOfMarch] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTimBarang, 1000},
+			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTimBarang, 1000},
 		{"a warehouse's Piutang antar tim", warehouseTeam,
-			func(b *fakeBook) { b.positions[endOfMarch] = fr.LiabilityPosition{TotalReceivable: 1000} }, piutangAntarTim, 1000},
+			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalReceivable: 1000} }, piutangAntarTim, 1000},
 		{"a warehouse reads no stock and no Belum cair", warehouseTeam,
-			func(b *fakeBook) {
-				b.stock[endOfMarch] = fr.InventoryValue{OnHandValue: 1000}
-				b.awaiting[endOfMarch] = fr.SettlementAwaiting{TotalInitialTotal: 1000}
+			func(b *fakeBook, g grainCase) {
+				b.stock[g.end] = fr.InventoryValue{OnHandValue: 1000}
+				b.awaiting[g.end] = fr.SettlementAwaiting{TotalInitialTotal: 1000}
 			}, kasBank, 0},
 		{"the root team's Utang antar tim (barang)", rootTeam,
-			func(b *fakeBook) { b.positions[endOfMarch] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTimBarang, 1000},
+			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTimBarang, 1000},
 	}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			b := newBook()
-			tc.set(b)
+	for _, g := range grainsOfMarch {
+		for _, tc := range cases {
+			t.Run(g.name+"/"+tc.name, func(t *testing.T) {
+				b := newBook()
+				tc.set(b, g)
 
-			res := balanceSheet(t, b, tc.team, monthly, "2026-03-01")
-			onlyLine(t, res.GetCurrent(), tc.line, tc.want)
+				res := balanceSheet(t, b, tc.team, g.group, g.from)
+				onlyLine(t, res.GetCurrent(), tc.line, tc.want)
 
-			for l, v := range amounts(res.GetPrevious()) {
-				if v != 0 {
-					t.Errorf("previous %s = %v, want 0 — March's position leaked into February's", l, v)
+				for l, v := range amounts(res.GetPrevious()) {
+					if v != 0 {
+						t.Errorf("previous %s = %v, want 0 — %s's position leaked into the period before's", l, v, g.name)
+					}
 				}
-			}
-		})
+			})
+		}
 	}
 }
 

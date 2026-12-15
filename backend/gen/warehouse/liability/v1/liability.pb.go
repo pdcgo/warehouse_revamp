@@ -1219,7 +1219,11 @@ type LiabilityPositionListFilter struct {
 	CounterpartyType v1.TeamType `protobuf:"varint,4,opt,name=counterparty_type,json=counterpartyType,proto3,enum=warehouse.team.v1.TeamType" json:"counterparty_type,omitempty"`
 	// Only pairs where the counterparty has recorded a payment THIS team has not yet accepted or rejected — the
 	// rows the nav badge counts.
-	AwaitingOnly  bool `protobuf:"varint,5,opt,name=awaiting_only,json=awaitingOnly,proto3" json:"awaiting_only,omitempty"`
+	AwaitingOnly bool `protobuf:"varint,5,opt,name=awaiting_only,json=awaitingOnly,proto3" json:"awaiting_only,omitempty"`
+	// Only pairs where THIS team owes the counterparty — its balance negative past the money tolerance, as
+	// LiabilityPaymentRecord's own refusal reads it: the teams a payment can be recorded to (the Pembayaran page's
+	// Buat Pembayaran picks from them, each-payment-tab-splits-by-status).
+	OwedOnly      bool `protobuf:"varint,6,opt,name=owed_only,json=owedOnly,proto3" json:"owed_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1285,6 +1289,13 @@ func (x *LiabilityPositionListFilter) GetCounterpartyType() v1.TeamType {
 func (x *LiabilityPositionListFilter) GetAwaitingOnly() bool {
 	if x != nil {
 		return x.AwaitingOnly
+	}
+	return false
+}
+
+func (x *LiabilityPositionListFilter) GetOwedOnly() bool {
+	if x != nil {
+		return x.OwedOnly
 	}
 	return false
 }
@@ -2961,8 +2972,26 @@ type LiabilityPayment struct {
 	// role in (an-override-is-stamped-in-every-service). The payments table names the person with the shared
 	// "by Root team" badge beside them (the-team-balance-recorded-by-is-accepted).
 	RecordedIsOverride bool `protobuf:"varint,15,opt,name=recorded_is_override,json=recordedIsOverride,proto3" json:"recorded_is_override,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// WHO DECIDED THE CLAIM, AND WHEN — every decision: the creditor accepting or rejecting it, the payer cancelling it
+	// (a-payment-opens-in-a-popup: the popup's history names who decided and when). The STATUS says which act it was.
+	// 0 / 0 while the payment waits, and on a payment rejected or cancelled before the stamp existed (liability_service
+	// migration 00016) — its outcome is known, who and when were never recorded, so they are not guessed.
+	//
+	// ⚠ `confirmed_by` / `confirmed_at_unix` STAY THE ACCEPTANCE'S ALONE: an accept fills both pairs, a refusal or a
+	// take-back only this one — so "when was it agreed" never counts a refusal as an agreement.
+	DecidedBy     uint64 `protobuf:"varint,16,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecidedAtUnix int64  `protobuf:"varint,17,opt,name=decided_at_unix,json=decidedAtUnix,proto3" json:"decided_at_unix,omitempty"`
+	// `decided_by` WAS AN OVERRIDE — Root or the System Administrator deciding inside a team they hold no role in, as
+	// `recorded_is_override` says of the record.
+	DecidedIsOverride bool `protobuf:"varint,18,opt,name=decided_is_override,json=decidedIsOverride,proto3" json:"decided_is_override,omitempty"`
+	// *Paid from* BY NAME AND NUMBER — the payer's account `from_account_id` names, read from financial_account_service
+	// by LiabilityPaymentList (a-payment-opens-in-a-popup); the write RPCs' answers leave them empty. The creditor cannot
+	// read the payer's accounts itself, so the payment carries them. Empty when `from_account_id` is 0, or the account is
+	// not found.
+	FromAccountName   string `protobuf:"bytes,19,opt,name=from_account_name,json=fromAccountName,proto3" json:"from_account_name,omitempty"`
+	FromAccountNumber string `protobuf:"bytes,20,opt,name=from_account_number,json=fromAccountNumber,proto3" json:"from_account_number,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *LiabilityPayment) Reset() {
@@ -3098,6 +3127,41 @@ func (x *LiabilityPayment) GetRecordedIsOverride() bool {
 		return x.RecordedIsOverride
 	}
 	return false
+}
+
+func (x *LiabilityPayment) GetDecidedBy() uint64 {
+	if x != nil {
+		return x.DecidedBy
+	}
+	return 0
+}
+
+func (x *LiabilityPayment) GetDecidedAtUnix() int64 {
+	if x != nil {
+		return x.DecidedAtUnix
+	}
+	return 0
+}
+
+func (x *LiabilityPayment) GetDecidedIsOverride() bool {
+	if x != nil {
+		return x.DecidedIsOverride
+	}
+	return false
+}
+
+func (x *LiabilityPayment) GetFromAccountName() string {
+	if x != nil {
+		return x.FromAccountName
+	}
+	return ""
+}
+
+func (x *LiabilityPayment) GetFromAccountNumber() string {
+	if x != nil {
+		return x.FromAccountNumber
+	}
+	return ""
 }
 
 type LiabilityPaymentRecordRequest struct {
@@ -3576,7 +3640,11 @@ type LiabilityPaymentListFilter struct {
 	To   string `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`
 	// WHICH SIDE this team was on — the pair page's My payments and Their payments tabs, each its own page. They were
 	// one read cut in the browser, so a tab showed only the part of a 50-row page its side happened to fill.
-	Side          LiabilityPaymentSide `protobuf:"varint,5,opt,name=side,proto3,enum=warehouse.liability.v1.LiabilityPaymentSide" json:"side,omitempty"`
+	Side LiabilityPaymentSide `protobuf:"varint,5,opt,name=side,proto3,enum=warehouse.liability.v1.LiabilityPaymentSide" json:"side,omitempty"`
+	// ONE STATUS — the Pembayaran page's status tabs (each-payment-tab-splits-by-status): Semua is UNSPECIFIED (every
+	// status, the waiting ones included), Diterima CONFIRMED, Ditolak REJECTED, Dibatalkan CANCELLED. Applied before the
+	// page, so each tab is the server's own page and count.
+	Status        LiabilityPaymentStatus `protobuf:"varint,6,opt,name=status,proto3,enum=warehouse.liability.v1.LiabilityPaymentStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3644,6 +3712,13 @@ func (x *LiabilityPaymentListFilter) GetSide() LiabilityPaymentSide {
 		return x.Side
 	}
 	return LiabilityPaymentSide_LIABILITY_PAYMENT_SIDE_UNSPECIFIED
+}
+
+func (x *LiabilityPaymentListFilter) GetStatus() LiabilityPaymentStatus {
+	if x != nil {
+		return x.Status
+	}
+	return LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 type LiabilityPaymentListRequest struct {
@@ -4932,13 +5007,14 @@ const file_warehouse_liability_v1_liability_proto_rawDesc = "" +
 	"\x0edebtor_team_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\fdebtorTeamId:\f\x92\xb5\x18\b\n" +
 	"\x06\x01\x02\x03\x04\x06\t\"p\n" +
 	"#LiabilityPaymentRequestSendResponse\x12I\n" +
-	"\arequest\x18\x01 \x01(\v2/.warehouse.liability.v1.LiabilityPaymentRequestR\arequest\"\xfd\x01\n" +
+	"\arequest\x18\x01 \x01(\v2/.warehouse.liability.v1.LiabilityPaymentRequestR\arequest\"\x9a\x02\n" +
 	"\x1bLiabilityPositionListFilter\x12'\n" +
 	"\x0fcounterparty_id\x18\x01 \x01(\x04R\x0ecounterpartyId\x12%\n" +
 	"\x0eunsettled_only\x18\x02 \x01(\bR\runsettledOnly\x12\x15\n" +
 	"\x01q\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12R\n" +
 	"\x11counterparty_type\x18\x04 \x01(\x0e2\x1b.warehouse.team.v1.TeamTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x10counterpartyType\x12#\n" +
-	"\rawaiting_only\x18\x05 \x01(\bR\fawaitingOnly\"\xf3\x01\n" +
+	"\rawaiting_only\x18\x05 \x01(\bR\fawaitingOnly\x12\x1b\n" +
+	"\towed_only\x18\x06 \x01(\bR\bowedOnly\"\xf3\x01\n" +
 	"\x1fLiabilityPositionListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12K\n" +
@@ -5057,7 +5133,7 @@ const file_warehouse_liability_v1_liability_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x12N\n" +
-	"\x05value\x18\x02 \x01(\v28.warehouse.liability.v1.LiabilityCreditByIdsResponseListR\x05value:\x028\x01\"\xb5\x04\n" +
+	"\x05value\x18\x02 \x01(\v28.warehouse.liability.v1.LiabilityCreditByIdsResponseListR\x05value:\x028\x01\"\x88\x06\n" +
 	"\x10LiabilityPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\"\n" +
 	"\rpayer_team_id\x18\x02 \x01(\x04R\vpayerTeamId\x12(\n" +
@@ -5075,7 +5151,13 @@ const file_warehouse_liability_v1_liability_proto_rawDesc = "" +
 	"\x06reason\x18\f \x01(\tR\x06reason\x12&\n" +
 	"\x0ffrom_account_id\x18\r \x01(\x04R\rfromAccountId\x12\"\n" +
 	"\rto_account_id\x18\x0e \x01(\x04R\vtoAccountId\x120\n" +
-	"\x14recorded_is_override\x18\x0f \x01(\bR\x12recordedIsOverride\"\xb6\x02\n" +
+	"\x14recorded_is_override\x18\x0f \x01(\bR\x12recordedIsOverride\x12\x1d\n" +
+	"\n" +
+	"decided_by\x18\x10 \x01(\x04R\tdecidedBy\x12&\n" +
+	"\x0fdecided_at_unix\x18\x11 \x01(\x03R\rdecidedAtUnix\x12.\n" +
+	"\x13decided_is_override\x18\x12 \x01(\bR\x11decidedIsOverride\x12*\n" +
+	"\x11from_account_name\x18\x13 \x01(\tR\x0ffromAccountName\x12.\n" +
+	"\x13from_account_number\x18\x14 \x01(\tR\x11fromAccountNumber\"\xb6\x02\n" +
 	"\x1dLiabilityPaymentRecordRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x121\n" +
 	"\x10creditor_team_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x0ecreditorTeamId\x12(\n" +
@@ -5111,13 +5193,14 @@ const file_warehouse_liability_v1_liability_proto_rawDesc = "" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x03\x04\"d\n" +
 	"\x1eLiabilityPaymentCancelResponse\x12B\n" +
-	"\apayment\x18\x01 \x01(\v2(.warehouse.liability.v1.LiabilityPaymentR\apayment\"\xbf\x02\n" +
+	"\apayment\x18\x01 \x01(\v2(.warehouse.liability.v1.LiabilityPaymentR\apayment\"\x91\x03\n" +
 	"\x1aLiabilityPaymentListFilter\x12'\n" +
 	"\x0fcounterparty_id\x18\x01 \x01(\x04R\x0ecounterpartyId\x128\n" +
 	"\x18awaiting_my_confirmation\x18\x02 \x01(\bR\x16awaitingMyConfirmation\x12:\n" +
 	"\x04from\x18\x03 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\x04from\x126\n" +
 	"\x02to\x18\x04 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\x02to\x12J\n" +
-	"\x04side\x18\x05 \x01(\x0e2,.warehouse.liability.v1.LiabilityPaymentSideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\"\xb9\x02\n" +
+	"\x04side\x18\x05 \x01(\x0e2,.warehouse.liability.v1.LiabilityPaymentSideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12P\n" +
+	"\x06status\x18\x06 \x01(\x0e2..warehouse.liability.v1.LiabilityPaymentStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\"\xb9\x02\n" +
 	"\x1bLiabilityPaymentListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12J\n" +
 	"\x06filter\x18\x02 \x01(\v22.warehouse.liability.v1.LiabilityPaymentListFilterR\x06filter\x12W\n" +
@@ -5441,72 +5524,73 @@ var file_warehouse_liability_v1_liability_proto_depIdxs = []int32{
 	42, // 42: warehouse.liability.v1.LiabilityPaymentRejectResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
 	42, // 43: warehouse.liability.v1.LiabilityPaymentCancelResponse.payment:type_name -> warehouse.liability.v1.LiabilityPayment
 	8,  // 44: warehouse.liability.v1.LiabilityPaymentListFilter.side:type_name -> warehouse.liability.v1.LiabilityPaymentSide
-	51, // 45: warehouse.liability.v1.LiabilityPaymentListRequest.filter:type_name -> warehouse.liability.v1.LiabilityPaymentListFilter
-	9,  // 46: warehouse.liability.v1.LiabilityPaymentListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityPaymentListDataType
-	83, // 47: warehouse.liability.v1.LiabilityPaymentListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	77, // 48: warehouse.liability.v1.LiabilityPaymentMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry
-	84, // 49: warehouse.liability.v1.LiabilityPaymentListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	53, // 50: warehouse.liability.v1.LiabilityPaymentListResponseItem.payment:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem
-	54, // 51: warehouse.liability.v1.LiabilityPaymentListResponse.items:type_name -> warehouse.liability.v1.LiabilityPaymentListResponseItem
-	85, // 52: warehouse.liability.v1.LiabilityPaymentListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	10, // 53: warehouse.liability.v1.LiabilityTermsListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityTermsListDataType
-	83, // 54: warehouse.liability.v1.LiabilityTermsListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	78, // 55: warehouse.liability.v1.LiabilityTermsMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry
-	84, // 56: warehouse.liability.v1.LiabilityTermsListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	58, // 57: warehouse.liability.v1.LiabilityTermsListResponseItem.terms:type_name -> warehouse.liability.v1.LiabilityTermsMapItem
-	59, // 58: warehouse.liability.v1.LiabilityTermsListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsListResponseItem
-	85, // 59: warehouse.liability.v1.LiabilityTermsListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	56, // 60: warehouse.liability.v1.LiabilityTermsSetResponse.terms:type_name -> warehouse.liability.v1.LiabilityTerms
-	79, // 61: warehouse.liability.v1.LiabilityTermsChangeMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry
-	67, // 62: warehouse.liability.v1.LiabilityTermsHistoryListRequest.filter:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListFilter
-	11, // 63: warehouse.liability.v1.LiabilityTermsHistoryListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListDataType
-	83, // 64: warehouse.liability.v1.LiabilityTermsHistoryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	84, // 65: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	66, // 66: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.change:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem
-	69, // 67: warehouse.liability.v1.LiabilityTermsHistoryListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListResponseItem
-	85, // 68: warehouse.liability.v1.LiabilityTermsHistoryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	13, // 69: warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPosition
-	12, // 70: warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityLog
-	35, // 71: warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityCredit
-	40, // 72: warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry.value:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponseList
-	42, // 73: warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPayment
-	56, // 74: warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTerms
-	65, // 75: warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTermsChange
-	19, // 76: warehouse.liability.v1.LiabilityService.LiabilityPositionList:input_type -> warehouse.liability.v1.LiabilityPositionListRequest
-	24, // 77: warehouse.liability.v1.LiabilityService.LiabilityLogList:input_type -> warehouse.liability.v1.LiabilityLogListRequest
-	29, // 78: warehouse.liability.v1.LiabilityService.LiabilityDaily:input_type -> warehouse.liability.v1.LiabilityDailyRequest
-	38, // 79: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:input_type -> warehouse.liability.v1.LiabilityCreditByIdsRequest
-	33, // 80: warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf:input_type -> warehouse.liability.v1.LiabilityPositionAsOfRequest
-	43, // 81: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:input_type -> warehouse.liability.v1.LiabilityPaymentRecordRequest
-	45, // 82: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:input_type -> warehouse.liability.v1.LiabilityPaymentConfirmRequest
-	47, // 83: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:input_type -> warehouse.liability.v1.LiabilityPaymentRejectRequest
-	49, // 84: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:input_type -> warehouse.liability.v1.LiabilityPaymentCancelRequest
-	52, // 85: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:input_type -> warehouse.liability.v1.LiabilityPaymentListRequest
-	15, // 86: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:input_type -> warehouse.liability.v1.LiabilityPaymentRequestSendRequest
-	57, // 87: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:input_type -> warehouse.liability.v1.LiabilityTermsListRequest
-	61, // 88: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:input_type -> warehouse.liability.v1.LiabilityTermsSetRequest
-	63, // 89: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:input_type -> warehouse.liability.v1.LiabilityTermsDeleteRequest
-	68, // 90: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:input_type -> warehouse.liability.v1.LiabilityTermsHistoryListRequest
-	22, // 91: warehouse.liability.v1.LiabilityService.LiabilityPositionList:output_type -> warehouse.liability.v1.LiabilityPositionListResponse
-	27, // 92: warehouse.liability.v1.LiabilityService.LiabilityLogList:output_type -> warehouse.liability.v1.LiabilityLogListResponse
-	32, // 93: warehouse.liability.v1.LiabilityService.LiabilityDaily:output_type -> warehouse.liability.v1.LiabilityDailyResponse
-	41, // 94: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:output_type -> warehouse.liability.v1.LiabilityCreditByIdsResponse
-	34, // 95: warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf:output_type -> warehouse.liability.v1.LiabilityPositionAsOfResponse
-	44, // 96: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:output_type -> warehouse.liability.v1.LiabilityPaymentRecordResponse
-	46, // 97: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:output_type -> warehouse.liability.v1.LiabilityPaymentConfirmResponse
-	48, // 98: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:output_type -> warehouse.liability.v1.LiabilityPaymentRejectResponse
-	50, // 99: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:output_type -> warehouse.liability.v1.LiabilityPaymentCancelResponse
-	55, // 100: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:output_type -> warehouse.liability.v1.LiabilityPaymentListResponse
-	16, // 101: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:output_type -> warehouse.liability.v1.LiabilityPaymentRequestSendResponse
-	60, // 102: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:output_type -> warehouse.liability.v1.LiabilityTermsListResponse
-	62, // 103: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:output_type -> warehouse.liability.v1.LiabilityTermsSetResponse
-	64, // 104: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:output_type -> warehouse.liability.v1.LiabilityTermsDeleteResponse
-	70, // 105: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:output_type -> warehouse.liability.v1.LiabilityTermsHistoryListResponse
-	91, // [91:106] is the sub-list for method output_type
-	76, // [76:91] is the sub-list for method input_type
-	76, // [76:76] is the sub-list for extension type_name
-	76, // [76:76] is the sub-list for extension extendee
-	0,  // [0:76] is the sub-list for field type_name
+	7,  // 45: warehouse.liability.v1.LiabilityPaymentListFilter.status:type_name -> warehouse.liability.v1.LiabilityPaymentStatus
+	51, // 46: warehouse.liability.v1.LiabilityPaymentListRequest.filter:type_name -> warehouse.liability.v1.LiabilityPaymentListFilter
+	9,  // 47: warehouse.liability.v1.LiabilityPaymentListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityPaymentListDataType
+	83, // 48: warehouse.liability.v1.LiabilityPaymentListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	77, // 49: warehouse.liability.v1.LiabilityPaymentMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry
+	84, // 50: warehouse.liability.v1.LiabilityPaymentListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	53, // 51: warehouse.liability.v1.LiabilityPaymentListResponseItem.payment:type_name -> warehouse.liability.v1.LiabilityPaymentMapItem
+	54, // 52: warehouse.liability.v1.LiabilityPaymentListResponse.items:type_name -> warehouse.liability.v1.LiabilityPaymentListResponseItem
+	85, // 53: warehouse.liability.v1.LiabilityPaymentListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	10, // 54: warehouse.liability.v1.LiabilityTermsListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityTermsListDataType
+	83, // 55: warehouse.liability.v1.LiabilityTermsListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	78, // 56: warehouse.liability.v1.LiabilityTermsMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry
+	84, // 57: warehouse.liability.v1.LiabilityTermsListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	58, // 58: warehouse.liability.v1.LiabilityTermsListResponseItem.terms:type_name -> warehouse.liability.v1.LiabilityTermsMapItem
+	59, // 59: warehouse.liability.v1.LiabilityTermsListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsListResponseItem
+	85, // 60: warehouse.liability.v1.LiabilityTermsListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	56, // 61: warehouse.liability.v1.LiabilityTermsSetResponse.terms:type_name -> warehouse.liability.v1.LiabilityTerms
+	79, // 62: warehouse.liability.v1.LiabilityTermsChangeMapItem.map_data:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry
+	67, // 63: warehouse.liability.v1.LiabilityTermsHistoryListRequest.filter:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListFilter
+	11, // 64: warehouse.liability.v1.LiabilityTermsHistoryListRequest.data_request:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListDataType
+	83, // 65: warehouse.liability.v1.LiabilityTermsHistoryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	84, // 66: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	66, // 67: warehouse.liability.v1.LiabilityTermsHistoryListResponseItem.change:type_name -> warehouse.liability.v1.LiabilityTermsChangeMapItem
+	69, // 68: warehouse.liability.v1.LiabilityTermsHistoryListResponse.items:type_name -> warehouse.liability.v1.LiabilityTermsHistoryListResponseItem
+	85, // 69: warehouse.liability.v1.LiabilityTermsHistoryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	13, // 70: warehouse.liability.v1.LiabilityPositionMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPosition
+	12, // 71: warehouse.liability.v1.LiabilityLogMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityLog
+	35, // 72: warehouse.liability.v1.LiabilityCreditMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityCredit
+	40, // 73: warehouse.liability.v1.LiabilityCreditByIdsResponse.ItemsEntry.value:type_name -> warehouse.liability.v1.LiabilityCreditByIdsResponseList
+	42, // 74: warehouse.liability.v1.LiabilityPaymentMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityPayment
+	56, // 75: warehouse.liability.v1.LiabilityTermsMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTerms
+	65, // 76: warehouse.liability.v1.LiabilityTermsChangeMapItem.MapDataEntry.value:type_name -> warehouse.liability.v1.LiabilityTermsChange
+	19, // 77: warehouse.liability.v1.LiabilityService.LiabilityPositionList:input_type -> warehouse.liability.v1.LiabilityPositionListRequest
+	24, // 78: warehouse.liability.v1.LiabilityService.LiabilityLogList:input_type -> warehouse.liability.v1.LiabilityLogListRequest
+	29, // 79: warehouse.liability.v1.LiabilityService.LiabilityDaily:input_type -> warehouse.liability.v1.LiabilityDailyRequest
+	38, // 80: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:input_type -> warehouse.liability.v1.LiabilityCreditByIdsRequest
+	33, // 81: warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf:input_type -> warehouse.liability.v1.LiabilityPositionAsOfRequest
+	43, // 82: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:input_type -> warehouse.liability.v1.LiabilityPaymentRecordRequest
+	45, // 83: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:input_type -> warehouse.liability.v1.LiabilityPaymentConfirmRequest
+	47, // 84: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:input_type -> warehouse.liability.v1.LiabilityPaymentRejectRequest
+	49, // 85: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:input_type -> warehouse.liability.v1.LiabilityPaymentCancelRequest
+	52, // 86: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:input_type -> warehouse.liability.v1.LiabilityPaymentListRequest
+	15, // 87: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:input_type -> warehouse.liability.v1.LiabilityPaymentRequestSendRequest
+	57, // 88: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:input_type -> warehouse.liability.v1.LiabilityTermsListRequest
+	61, // 89: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:input_type -> warehouse.liability.v1.LiabilityTermsSetRequest
+	63, // 90: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:input_type -> warehouse.liability.v1.LiabilityTermsDeleteRequest
+	68, // 91: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:input_type -> warehouse.liability.v1.LiabilityTermsHistoryListRequest
+	22, // 92: warehouse.liability.v1.LiabilityService.LiabilityPositionList:output_type -> warehouse.liability.v1.LiabilityPositionListResponse
+	27, // 93: warehouse.liability.v1.LiabilityService.LiabilityLogList:output_type -> warehouse.liability.v1.LiabilityLogListResponse
+	32, // 94: warehouse.liability.v1.LiabilityService.LiabilityDaily:output_type -> warehouse.liability.v1.LiabilityDailyResponse
+	41, // 95: warehouse.liability.v1.LiabilityService.LiabilityCreditByIds:output_type -> warehouse.liability.v1.LiabilityCreditByIdsResponse
+	34, // 96: warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf:output_type -> warehouse.liability.v1.LiabilityPositionAsOfResponse
+	44, // 97: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRecord:output_type -> warehouse.liability.v1.LiabilityPaymentRecordResponse
+	46, // 98: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentConfirm:output_type -> warehouse.liability.v1.LiabilityPaymentConfirmResponse
+	48, // 99: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentReject:output_type -> warehouse.liability.v1.LiabilityPaymentRejectResponse
+	50, // 100: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentCancel:output_type -> warehouse.liability.v1.LiabilityPaymentCancelResponse
+	55, // 101: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentList:output_type -> warehouse.liability.v1.LiabilityPaymentListResponse
+	16, // 102: warehouse.liability.v1.LiabilityPaymentService.LiabilityPaymentRequestSend:output_type -> warehouse.liability.v1.LiabilityPaymentRequestSendResponse
+	60, // 103: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsList:output_type -> warehouse.liability.v1.LiabilityTermsListResponse
+	62, // 104: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsSet:output_type -> warehouse.liability.v1.LiabilityTermsSetResponse
+	64, // 105: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsDelete:output_type -> warehouse.liability.v1.LiabilityTermsDeleteResponse
+	70, // 106: warehouse.liability.v1.LiabilityTermsService.LiabilityTermsHistoryList:output_type -> warehouse.liability.v1.LiabilityTermsHistoryListResponse
+	92, // [92:107] is the sub-list for method output_type
+	77, // [77:92] is the sub-list for method input_type
+	77, // [77:77] is the sub-list for extension type_name
+	77, // [77:77] is the sub-list for extension extendee
+	0,  // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_liability_v1_liability_proto_init() }

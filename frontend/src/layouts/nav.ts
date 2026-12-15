@@ -205,6 +205,8 @@ const INVENTORY: MenuItem = { to: "/inventory", label: "nav.inventory", icon: Bo
 // role-gated; what each reader sees is the service's answer (a-warehouse-reads-the-orders-it-ships). It sits right
 // after Home, in the lead section (the-analytic-entry-follows-home).
 const ANALYTIC: MenuItem = { to: "/analytic", label: "nav.analytic", icon: ChartLine };
+// BIAYA — a line of its own in Keuangan, right after Akun Keuangan (biaya-is-a-menu-of-its-own); who is offered it:
+// offersExpenses below.
 const EXPENSES: MenuItem = { to: "/expenses", label: "nav.expenses", icon: Receipt };
 // The WAREHOUSE's money screen, read day by day: the handling fees it charged, less its expenses.
 // ⚠ It used to serve a SELLING team too, reading expected margin from `revenue_service`. That service
@@ -218,7 +220,8 @@ const LIABILITY: MenuItem = { to: "/liability", label: "nav.liability", icon: Ha
 //
 //   Keuangan
 //     Kewajiban ▸     Pembayaran (N) · Piutang & Hutang · Batas & Ketentuan
-//     Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya
+//     Akun Keuangan ▸ Daftar Akun · Laporan Akun
+//     Biaya
 //
 // Pembayaran — the payments with every team, My Payment / Other Team Payment; its count is the one Kewajiban carried
 // (payments waiting for this team to accept). Piutang & Hutang — the /liability team list, its address kept, so every
@@ -248,7 +251,8 @@ function liabilityFor(teamType: TeamType | undefined, role: Role | undefined): M
 //   Keuangan
 //     Laporan Keuangan
 //     Kewajiban ▸     Pembayaran (N) · Piutang & Hutang · Batas & Ketentuan
-//     Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya
+//     Akun Keuangan ▸ Daftar Akun · Laporan Akun
+//     Biaya
 //     Penyelesaian ▸ … (a selling team) / Laporan (a warehouse)
 const FINANCIAL_REPORT: MenuItem = { to: "/financial-report", label: "nav.financialReport", icon: FileChartColumn };
 
@@ -327,35 +331,37 @@ function rootTeamHoldsMoney(teamType: TeamType | undefined, role: Role | undefin
   return teamType === TeamType.ROOT && (role === Role.ROOT || role === Role.ADMINISTRATOR);
 }
 
-// THE ACCOUNTS AND WHAT MOVES THEM, ONE SUB-MENU (owner: *"ketiganya jadi 1 menu dan submenu apa bisa?"* — on the
-// proposal: *"pakai usulanmu, kedepannya kita ingin menu di samping tidak kepanjangan"*, `the-accounts-hold-what-moves-them`).
-// An account is where the money sits; an expense is paid FROM one (an-expense-must-name-the-account-that-paid) — so
-// Biaya sits under it, with the account report the menu never offered before:
+// THE ACCOUNTS, ONE SUB-MENU (owner: *"ketiganya jadi 1 menu dan submenu apa bisa?"* — on the proposal: *"pakai usulanmu,
+// kedepannya kita ingin menu di samping tidak kepanjangan"*, `the-accounts-hold-what-moves-them`): the accounts and the
+// account report the menu never offered before.
 //
-//   Akun Keuangan ▸  Daftar Akun · Laporan Akun · Biaya
+//   Akun Keuangan ▸  Daftar Akun · Laporan Akun
+//   Biaya
 //
-// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up); Biaya is both team
-// types' managers' — a warehouse records its expenses too since a-warehouse-records-its-expenses, in the same place as
-// a selling team's. Kewajiban left this group for one of its own, above it (liability-is-its-own-menu-of-three).
-// Settlement stays a group of its own: its withdrawals do reach an account, but its job — matching what a
-// marketplace paid per order — is another.
-function accountsFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
-  const children: MenuItem[] = [
+// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up). The flows that move them
+// left one by one: Kewajiban for a group of its own above it (liability-is-its-own-menu-of-three), then Biaya for a line
+// of its own RIGHT AFTER it (owner: *"make expense in parent menu"*, biaya-is-a-menu-of-its-own) — where it sat as the
+// group's last child, so the reading order is unchanged. Settlement stays a group of its own: its withdrawals do reach
+// an account, but its job — matching what a marketplace paid per order — is another.
+const ACCOUNTS_GROUP: MenuGroup = {
+  label: "nav.financialAccounts",
+  icon: Landmark,
+  children: [
     { ...FINANCIAL_ACCOUNTS, label: "nav.accountsList" },
     { to: "/financial-accounts/report", label: "nav.accountsReport", icon: ChartColumn },
-  ];
-  // Costs (#170) are the MANAGER's: ExpenseList is scoped to the team's managers on the server too — a selling team's,
-  // and a warehouse's since it records its own (a-warehouse-records-its-expenses). Its staff, like a selling CS, never.
-  // The ROOT team's too — head office records its own costs (the-root-team-manages-its-own-and-every-teams-money), for
-  // its two roles, Root and the Administrator.
-  if (
+  ],
+};
+
+// BIAYA — who is offered it, unchanged by its move out of the accounts group (biaya-is-a-menu-of-its-own, *who sees it*).
+// Costs (#170) are the MANAGER's: ExpenseList is scoped to the team's managers on the server too — a selling team's, and
+// a warehouse's since it records its own (a-warehouse-records-its-expenses). Its staff, like a selling CS, never. The
+// ROOT team's too — head office records its own costs (the-root-team-manages-its-own-and-every-teams-money), for its two
+// roles, Root and the Administrator. The admin team: never.
+function offersExpenses(teamType: TeamType | undefined, role: Role | undefined): boolean {
+  return (
     ((teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) && isTeamManager(role)) ||
     rootTeamHoldsMoney(teamType, role)
-  ) {
-    children.push(EXPENSES);
-  }
-
-  return { label: "nav.financialAccounts", icon: Landmark, children };
+  );
 }
 const USERS: MenuItem = { to: "/users", label: "nav.users", icon: Users };
 const SETTINGS: MenuItem = { to: "/settings", label: "nav.settings", icon: Settings };
@@ -549,14 +555,14 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
 
     // ⚠ NO Revenue, Profit or Statement item for a selling team any more. All three were made
     // ENTIRELY of `revenue_service`'s expected margin, and that service has been removed with its
-    // statistics deferred. Expenses stays because it never read revenue at all — it is in the accounts group.
+    // statistics deferred. Expenses stays because it never read revenue at all — a line of its own in Keuangan.
   }
 
   // THE MONEY SECTION (`the-accounts-hold-what-moves-them`, `the-sidebar-stays-short`): LAPORAN KEUANGAN FIRST, one line
   // (the-financial-report-prototype-is-accepted), then KEWAJIBAN, its own group of three (liability-is-its-own-menu-of-three
-  // — *"it before accounts menu"*), then the accounts with what moves them, then settlement for a selling team. The ROOT
-  // team's own accounts, Biaya and Laporan Keuangan too, for Root and the Administrator (rootTeamHoldsMoney) — no
-  // Kewajiban there.
+  // — *"it before accounts menu"*), then the accounts, then BIAYA, a line of its own right after them
+  // (biaya-is-a-menu-of-its-own), then settlement for a selling team. The ROOT team's own accounts, Biaya and Laporan
+  // Keuangan too, for Root and the Administrator (rootTeamHoldsMoney) — no Kewajiban there.
   if (readsFinancialReport(teamType, role)) {
     finance.push(FINANCIAL_REPORT);
   }
@@ -565,7 +571,10 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     finance.push(liability);
   }
   if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE || rootTeamHoldsMoney(teamType, role)) {
-    finance.push(accountsFor(teamType, role));
+    finance.push(ACCOUNTS_GROUP);
+  }
+  if (offersExpenses(teamType, role)) {
+    finance.push(EXPENSES);
   }
 
   // A WAREHOUSE gets the daily statement too (owner, 2026-08-14), even though it has none of the

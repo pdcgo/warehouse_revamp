@@ -183,3 +183,44 @@ export const TheRejectReasonReachesThePayer: Story = {
     );
   },
 };
+
+/**
+ * A ROW OPENS ITS PAYMENT'S POPUP on the team page too (a-payment-opens-in-a-popup — the rows opened nothing here
+ * before): Melati's refused 750.000 — who refused it and why, at its foot only *Close*.
+ */
+export const ARowOpensItsPopup: Story = {
+  name: "A row opens its payment's popup",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const mine = await myPaymentRow(canvas, 603, "Rejected");
+
+    await userEvent.click(within(mine).getByTestId("liability-detail-payment-status-603"));
+    const popup = await screen.findByTestId("payment-detail");
+    await waitFor(() => expect(popup).toBeVisible());
+    await expect(within(popup).getByTestId("payment-detail-route")).toHaveTextContent(/Toko Melati.*Gudang Pusat/);
+    await expect(within(popup).getByTestId("payment-detail-step-decided-by")).toHaveTextContent("Budi Santoso");
+    await expect(within(popup).getByTestId("payment-detail-reason")).toHaveTextContent(
+      "no transfer of this amount reached our account",
+    );
+    await expect(within(popup).getByTestId("payment-detail-close")).toBeVisible();
+  },
+};
+
+/**
+ * ON A PHONE, *Buat Pembayaran* is a BOTTOM SHEET here too (the #452 accept's README row 15: one form on both pages, *a
+ * phone gets a bottom sheet*) — Batal | Buat Pembayaran as two halves under the thumb, never the centred dialog.
+ */
+export const PhoneCreatePaymentIsASheet: Story = {
+  name: "Phone · Create Payment is a bottom sheet",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(await canvas.findByTestId("liability-detail-make-payment", {}, { timeout: 5000 }));
+    const sheet = await screen.findByTestId("record-payment-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await expect(screen.queryByTestId("record-payment-dialog")).toBeNull();
+    await expect(within(sheet).getByTestId("record-cancel")).toBeVisible();
+    await expect(within(sheet).getByTestId("record-submit")).toHaveTextContent("Create Payment");
+  },
+};

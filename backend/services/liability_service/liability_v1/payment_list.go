@@ -2,6 +2,8 @@ package liability_v1
 
 import (
 	"context"
+	"errors"
+	"slices"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -69,6 +71,15 @@ func (s *Service) LiabilityPaymentList(
 		out = append(out, paymentToProto(&rows[i]))
 	}
 
+	// *PAID FROM* BY NAME AND NUMBER (a-payment-opens-in-a-popup) — asked of financial_account_service once for the
+	// page, only when the PAYMENT slice is asked for: the GENERAL slice carries ids alone and would throw it away.
+	if wantsPaymentSlice(req.Msg.GetDataRequest()) {
+		err = s.namePayingAccounts(ctx, rows, out)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	items, ids := paymentListItems(out, req.Msg.GetDataRequest())
 
 	return connect.NewResponse(&liabilityv1.LiabilityPaymentListResponse{
@@ -125,6 +136,13 @@ func (s *Service) paymentScope(
 		query = query.Where("creditor_team_id = ?", teamID)
 	}
 
+	// ONE STATUS — the Pembayaran page's status tabs (each-payment-tab-splits-by-status). UNSPECIFIED is *Semua*: every
+	// status, the waiting ones included. Narrowed here, inside the scope the count and the page share, so each tab is
+	// the server's own page and `page_info` counts the tab, never the side.
+	if status := paymentStatusText(filter.GetStatus()); status != "" {
+		query = query.Where("status = ?", status)
+	}
+
 	// The day it was RECORDED, as the rows show it — Jakarta days (the-liability-day-is-the-jakarta-day).
 	if start != nil {
 		query = query.Where("created_at >= ?", *start)
@@ -135,4 +153,62 @@ func (s *Service) paymentScope(
 	}
 
 	return query, nil
+}
+
+// wantsPaymentSlice is whether a list request asks for the PAYMENT slice — what an empty data_request means too
+// (paymentListItems' default).
+func wantsPaymentSlice(types []liabilityv1.LiabilityPaymentListDataType) bool {
+	if len(types) == 0 {
+		return true
+	}
+
+	return slices.Contains(types, liabilityv1.LiabilityPaymentListDataType_LIABILITY_PAYMENT_LIST_DATA_TYPE_PAYMENT)
+}
+
+// namePayingAccounts fills each payment's `from_account_name` / `from_account_number` from the AccountChecker — ONE
+// question for the page, carrying each row's non-zero paying account WITH ITS PAYER TEAM, so an account is only
+// ever named as the payer's own. A row with no account (recorded before the column, 00009) or one the payer team does
+// not hold is left empty — absent from the answer, never an error.
+func (s *Service) namePayingAccounts(
+	ctx context.Context,
+	rows []liability_service_models.LiabilityPayment,
+	out []*liabilityv1.LiabilityPayment,
+) error {
+	refs := make([]AccountRef, 0, len(rows))
+	seen := make(map[AccountRef]bool, len(rows))
+
+	for i := range rows {
+		ref := AccountRef{TeamID: rows[i].PayerTeamID, AccountID: rows[i].FromAccountID}
+		if ref.AccountID == 0 || seen[ref] {
+			continue
+		}
+
+		seen[ref] = true
+		refs = append(refs, ref)
+	}
+
+	if len(refs) == 0 {
+		return nil
+	}
+
+	labels, err := s.accounts.PaymentAccountLabels(ctx, refs)
+	if err != nil {
+		// financial_account_service's own refusal reaches the caller with its own code, as checkAccount does.
+		var connectErr *connect.Error
+		if errors.As(err, &connectErr) {
+			return connectErr
+		}
+
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
+
+	// An account absent from the answer reads empty — the zero label.
+	for i := range rows {
+		label := labels[AccountRef{TeamID: rows[i].PayerTeamID, AccountID: rows[i].FromAccountID}]
+
+		out[i].FromAccountName = label.Name
+		out[i].FromAccountNumber = label.Number
+	}
+
+	return nil
 }
