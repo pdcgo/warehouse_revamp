@@ -19,6 +19,10 @@ erDiagram
     TRANSACTIONS ||--o{ SKU_LOST_SLOT : "menghasilkan"
     RACKS ||--o{ SKU_SLOT : "menyimpan"
     RACKS ||--o{ SKU_BROKEN_SLOT : "menyimpan"
+    RACKS ||--o{ SLOT_MOVES : "asal dan tujuan"
+    SLOT_MOVES ||--|{ SLOT_MOVE_ITEMS : "berisi"
+    SKU_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind good"
+    SKU_BROKEN_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind broken"
     SKU_SLOT |o--o{ TRANSACTION_ITEMS : "asal item retur"
     ORDER_TAKES ||--o{ ORDER_SLOT_MAP : "dirinci per slot"
     SKU_SLOT ||--o{ ORDER_SLOT_MAP : "diambil lewat"
@@ -135,6 +139,10 @@ erDiagram
     TRANSACTIONS ||--o{ SKU_LOST_SLOT : "menghasilkan"
     RACKS ||--o{ SKU_SLOT : "menyimpan"
     RACKS ||--o{ SKU_BROKEN_SLOT : "menyimpan"
+    RACKS ||--o{ SLOT_MOVES : "asal dan tujuan"
+    SLOT_MOVES ||--|{ SLOT_MOVE_ITEMS : "berisi"
+    SKU_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind good"
+    SKU_BROKEN_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind broken"
 
     RACKS {
         int id pk
@@ -190,6 +198,25 @@ erDiagram
         string notes "nullable"
         timestamptz created_at
     }
+
+    SLOT_MOVES {
+        int id pk
+        int warehouse_id
+        int from_rack_id fk
+        int to_rack_id fk "beda dari from_rack_id"
+        int created_by
+        timestamptz created_at
+    }
+
+    SLOT_MOVE_ITEMS {
+        int id pk
+        int move_id fk
+        int sku_id
+        string kind "good atau broken"
+        int from_slot_id "tanpa FK, menurut kind"
+        int to_slot_id "slot baru, tanpa FK"
+        int count
+    }
 ```
 
 **`SKU_SLOT`** — unit **baik** satu SKU di satu rak, dari satu transaksi stok. Dibuat saat barang **ditempatkan** di rak
@@ -210,6 +237,18 @@ Harga per unit keduanya dihitung sama seperti `SKU_SLOT`.
 
 **`RACKS`** — rak di satu gudang. Nama unik per gudang, huruf besar dan kecil dianggap sama. Gambar boleh kosong. Aturannya
 di [rack_flow.md](./rack_flow.md).
+
+**`SLOT_MOVES`**: satu kali pindah rak, dari satu rak asal ke satu rak tujuan di gudang yang sama. Boleh memuat banyak SKU.
+`created_by` = staf yang memindah. Aturannya di [rack_flow.md](./rack_flow.md#pindah-rak).
+
+**`SLOT_MOVE_ITEMS`**: satu baris per slot asal yang diambil. Satu SKU yang diambil dari dua slot menjadi dua baris.
+
+| kolom          | artinya                                                                         |
+| -------------- | ------------------------------------------------------------------------------- |
+| `kind`         | tabel slotnya: `good` = `SKU_SLOT`, `broken` = `SKU_BROKEN_SLOT`                |
+| `from_slot_id` | slot asal. Tanpa foreign key, karena tabelnya tergantung `kind`                 |
+| `to_slot_id`   | slot baru di rak tujuan. Tanpa foreign key, dan selalu sejenis dengan slot asal |
+| `count`        | jumlah unit yang pindah dari slot asal itu                                      |
 
 ## Order
 

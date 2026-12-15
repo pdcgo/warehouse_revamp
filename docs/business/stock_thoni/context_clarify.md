@@ -7,6 +7,10 @@ Kritik, pertanyaan dan peringatan untuk [context.md](./context.md) dan ERD-nya, 
 Tetangga: [order_creation](../order/order_creation_clarify.md) · [order_return](../order/order_return_clarify.md) ·
 [product](../product/context_clarify.md). 
 
+> **2026-12-15 (pindah rak)** — chat: *"point 1-3 saya ikut saranmu, untuk poin 4 saya setuju untuk tunda dulu"*. ✅ Dicatat:
+> [pindah-rak-dicatat-kepala-dan-baris](./context_decision.md#pindah-rak-dicatat-kepala-dan-baris). Selesai dan dihapus: kritik
+> *pindah-rak-tanpa-jejak* · pertanyaan *pindah-rak-dicatat*.
+>
 > **2026-10-24 (retur dicatat)** — Anda: *"catat"*. ✅ Dicatat:
 > [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin) (🔄 membalik
 > [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama)) ·
@@ -1058,7 +1062,6 @@ erDiagram
 | --- | --- | --- |
 | **satu-log-untuk-semua** | Slot dan anomali sama-sama menyimpan **jumlah** — `count` — tanpa satu baris pun yang bilang **kenapa jumlah itu berubah, oleh siapa, dari slot mana**. Take, pecah di rak, dan ketemu saat opname semuanya tersandung di lubang yang sama ([uji-erd-terbaru](#uji-erd-terbaru)). Dan opname yang menemukan selisih tidak punya apa pun untuk dibaca selain angka. | **`SLOT_LOGS`**: satu baris per perubahan jumlah di slot atau anomali, dengan alasan dan rujukannya — transaksi, take, atau adjustment. Satu keputusan menutup tiga pertanyaan. |
 | **tim-di-item-berlebih** | 10-02 14:12: `team_id` kini di `TRANSACTIONS`, `TRANSACTION_ITEMS` (baris 60), `SKU_SLOT` (baris 75), dan sejak 15:17 `SKU_LOST_SLOT` (baris 87) dan `SKU_BROKEN_SLOT` (baris 106). Di item ia **selalu** sama dengan transaksinya — SKU tim lain ditolak ([sku-tim-lain-ditolak-saat-dibuat](./context_decision.md#sku-tim-lain-ditolak-saat-dibuat)) — jadi tidak menambah apa pun, hanya satu tempat lagi yang bisa berbeda. Di slot, rusak dan hilang ia berguna — *stok tim 2 di gudang 3* terbaca tanpa melewati transaksi — asal diisi dari transaksi, bukan dari kiriman staff. | ⚠ 10-24: restock dan retur kini sama-sama mengisinya dari tim transaksi ([restock_flow.md](./restock_flow.md) baris 166, [return_flow.md](./return_flow.md) baris 226). **Tunda sampai adjustment** — kalau satu adjustment (opname satu gudang) memuat SKU beberapa tim, kolom ini tempatnya; kalau tidak, hapus dari `TRANSACTION_ITEMS`. Di slot, rusak dan hilang tetap, diisi dari transaksi. |
-| **pindah-rak-tanpa-jejak** | ⏸ ditunda bersama mekanisme adjustment. `move` tidak masuk daftar type. Slot membawa `rack_id`, jadi memindah tumpukan = mengubah `rack_id` — tanpa jejak. Memindah **sebagian** (30 dari 90 ke Rak B) butuh slot baru dengan asal yang sama — [slot-lahir-saat-barang-tiba](./context_decision.md#slot-lahir-saat-barang-tiba) sudah menulis *slot dipecah jadi dua baris* — dan tidak ada type yang mencatatnya. Kalau dipindah tanpa dicatat: instruksi petik tetap menunjuk Rak A, pemetik tidak menemukan barangnya, dan opname Rak A mencatat **kurang 30** — uang gudang — sampai Rak B dihitung. | 🔄 10-24, saran saya berubah: pindah rak jadi **alur sendiri**, bukan type adjustment — tanpa uang dan tanpa status, tapi dengan riwayat per perpindahan (`SLOT_MOVES`: slot asal, slot tujuan, jumlah, siapa, kapan), karena Anda membutuhkan riwayatnya. Dibahas bersama adjustment. |
 | **status-akhir-dua-kali** | ✅ 17:27: aturannya tertulis — *"tidak boleh status log nya double"* ([approved-sekali-dan-final](./context_decision.md#approved-sekali-dan-final)). ✅ 10-03 12:54: alur kini **mengunci** baris transaksi dan memeriksa `ongoing` sebelum menerima atau membatalkan ([kunci-transaksi-lalu-periksa-ongoing](./context_decision.md#kunci-transaksi-lalu-periksa-ongoing)) — dua petugas yang menekan *terima* bersamaan tidak lagi melahirkan slot dua kali. Yang tersisa hanya cadangan: kunci itu dijaga **kode** di dua tempat, dan kelak return serta adjustment juga menulis log status — satu jalur baru yang lupa mengunci membuka lubang yang sama. ✅ 10-03 14:09: setelah sempat dihapus 13:54, kunci dan periksa `ongoing` kembali — kini pada baris statement ([kunci-statement-lalu-periksa-ongoing](./context_decision.md#kunci-statement-lalu-periksa-ongoing)). Penjaga di bawah ini kembali menjadi **cadangan**. | **Penjaga cadangan di database**, ditulis di bawah ERD: satu status akhir per `tx_id` — indeks unik parsial `UNIQUE (tx_id) WHERE status IN (approved, cancelled)` di `TRANSACTION_STATUS_LOGS`. Jalur yang lupa mengunci ditolak database, bukan diam-diam menulis dua kali. |
 | **nama-kolom** | ✅ `shipping_fee` kini `float` (14:38). Tersisa: `order_id` di sistem yang punya tabel `orders` akan dibaca *order kita* — catatan di bawah ERD menjelaskannya, tapi kolom dibaca di kode dan query, bukan di catatan. ✅ 10-24: `ORDER_SLOT_MAP.order_id` kini `take_id`, jadi tidak ada lagi dua `order_id` di satu ERD. Tersisa `TRANSACTIONS.order_id` (string, nomor pesanan di supplier) di samping `TRANSACTIONS.ref_order_id` (order kita) — dua nama mirip di satu tabel, dengan arti yang jauh berbeda. | `supplier_order_ref`. |
 
@@ -1083,10 +1086,6 @@ Satu adjustment boleh melahirkan nol, satu, atau banyak baris rusak dan hilang
 [adjustment-boleh-tanpa-baris-anomali](./context_decision.md#adjustment-boleh-tanpa-baris-anomali)). Sisanya:
 `ADJUSTMENTS` jadi **kepala**, barisnya per **slot** di `ADJUSTMENT_ITEMS`, dan akibatnya baru ditulis saat `final`?
 **→ Saran: ya** ([adjustment-satu-sku](#critique--barang-ketemu)).
-
-### pindah-rak-dicatat
-Kalau tumpukan pernah dipindah rak, seluruhnya atau sebagian, di mana dicatat? **→ Saran:** 🔄 10-24 — alur pindah rak
-sendiri dengan riwayatnya, bukan `move` sebagai jenis adjustment ([pindah-rak-tanpa-jejak](#critique)).
 
 ### ketemu-dicocokkan-ke-kehilangan-tertua
 Hitungan lebih menutup kehilangan terbuka **tertua** untuk SKU dan gudang yang sama — bukan dipilih petugas — dan

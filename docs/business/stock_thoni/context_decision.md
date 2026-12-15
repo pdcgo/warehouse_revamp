@@ -220,6 +220,8 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [pindah-rak-mengambil-slot-tertua](#pindah-rak-mengambil-slot-tertua) | pindah rak memindah SKU sejumlah yang diminta dari rak asal, slot tertua dulu; tanggal dan harga ikut slot asal |
 | [dokumen-menyebutnya-inventory-service](#dokumen-menyebutnya-inventory-service) | di dokumen bisnis service ini bernama Inventory Service; di kode masih `stock_service` sampai menggantikan `inventory_service` |
 | [semua-rekening-aktif-tim-boleh-membayar](#semua-rekening-aktif-tim-boleh-membayar) | rekening aktif mana pun milik tim boleh membayar restock; tanda operasional sudah tidak ada |
+| [pindah-rak-dicatat-kepala-dan-baris](#pindah-rak-dicatat-kepala-dan-baris) | pindah rak = `SLOT_MOVES` (kepala, satu pasang rak) + `SLOT_MOVE_ITEMS` (satu baris per slot asal, `kind` baik/rusak); selalu slot baru; barang rusak ikut; barang ter-take belum dipacking ditunda |
+| [pindah-rak-oleh-semua-anggota-utuh-atau-ditolak](#pindah-rak-oleh-semua-anggota-utuh-atau-ditolak) | semua anggota gudang boleh memindah; satu `sku` kurang = semua ditolak; baik dan rusak diisi terpisah; semua data slot ikut disalin |
 
 ---
 
@@ -6467,3 +6469,82 @@ flowchart LR
 
 ✅ Dibangun 2026-12-14 — `stock_v1.PayingAccount` tanpa `Operational`, `restock_create.go` hanya memeriksa aktif;
 form buat restock tanpa `operationalOnly`.
+
+---
+
+## pindah-rak-dicatat-kepala-dan-baris
+
+> Chat 2026-12-15 — *"point 1-3 saya ikut saranmu, untuk poin 4 saya setuju untuk tunda dulu"*, lalu untuk satu tabel baris
+> dengan `kind`: *"oke, untuk kasus ini saya setuju dengan saranmu"*. Melanjutkan
+> [pindah-rak-mengambil-slot-tertua](#pindah-rak-mengambil-slot-tertua).
+
+**Putusannya.** Satu perpindahan dicatat sebagai **kepala + baris**. Kepala menyimpan satu pasang rak (asal → tujuan, satu
+gudang) dan boleh memuat banyak SKU; barisnya satu per **slot asal yang terpotong**.
+
+| poin | aturan |
+| --- | --- |
+| bentuk catatan | `SLOT_MOVES` kepala + `SLOT_MOVE_ITEMS` baris |
+| slot kembar | **selalu slot baru** di rak tujuan — tidak digabung, mewarisi `tx_id`, harga, ongkir, `supplier_id`, `team_id`, `created_at` slot asal |
+| barang rusak | **ikut bisa dipindah**, aturan sama, tertua dulu; `kind` di baris memberi tahu tabel slotnya |
+| satu tabel baris | `from_slot_id` / `to_slot_id` menunjuk `SKU_SLOT` atau `SKU_BROKEN_SLOT` menurut `kind` — **tanpa FK** di database, kebenarannya dijaga RPC pindah rak |
+| ⏸ ditunda | unit yang sudah di-take order tapi belum dipacking — menunggu langkah pengambilan barang ditulis; untuk sekarang yang dipindah hanya sisa `count` |
+
+| tabel | kolom |
+| --- | --- |
+| `SLOT_MOVES` | `id` PK · `warehouse_id` · `from_rack_id` FK · `to_rack_id` FK (beda dari asal) · `created_by` · `created_at` |
+| `SLOT_MOVE_ITEMS` | `id` PK · `move_id` FK · `sku_id` · `kind` (`good`/`broken`) · `from_slot_id` · `to_slot_id` · `count` |
+
+```mermaid
+erDiagram
+  RACKS ||--o{ SLOT_MOVES : "asal dan tujuan"
+  SLOT_MOVES ||--|{ SLOT_MOVE_ITEMS : "berisi"
+  SKU_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind good"
+  SKU_BROKEN_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind broken"
+  SLOT_MOVES {
+    int id PK
+    int warehouse_id
+    int from_rack_id FK
+    int to_rack_id FK "beda dari asal"
+    int created_by
+    timestamptz created_at
+  }
+  SLOT_MOVE_ITEMS {
+    int id PK
+    int move_id FK
+    int sku_id
+    string kind "good atau broken"
+    int from_slot_id "tanpa FK, menurut kind"
+    int to_slot_id "slot baru, tanpa FK"
+    int count
+  }
+```
+
+Contoh — pindah 70 Kaos A-01 → B-02, slot #11 Okt 50 dan #12 Nov 50: baris 1 `#11 → #31` 50, baris 2 `#12 → #32` 20.
+
+⛔ Belum dibangun. Belum ditulis di [model.md](./model.md) dan [rack_flow.md](./rack_flow.md).
+
+---
+
+## pindah-rak-oleh-semua-anggota-utuh-atau-ditolak
+
+> Chat 2026-12-15, setelah menempel bagian *Pindah rak* — *"oke sudah saya tempel, dan saya setuju dengan saranmu"*.
+> Melengkapi [pindah-rak-dicatat-kepala-dan-baris](#pindah-rak-dicatat-kepala-dan-baris).
+
+**Putusannya.** Empat aturan yang sebelumnya masih usulan, kini ditulis di [rack_flow.md](./rack_flow.md#pindah-rak) dan
+[model.md](./model.md#stok-di-rak).
+
+| | aturan | alasan |
+| --- | --- | --- |
+| siapa | **semua anggota gudang**, bukan hanya admin | staf yang memindahkan barangnya sehari-hari, dan `created_by` mencatat pelakunya |
+| jumlah kurang | satu `sku` melebihi sisa di rak asal → **seluruh perpindahan ditolak** | catatan selalu sama dengan yang diminta staf |
+| baik dan rusak | jumlahnya **diisi terpisah** | sistem tidak bisa menebak mana yang dipindah staf |
+| isi slot baru | **semua data slot asal disalin** kecuali rak dan jumlah — termasuk catatan dan foto barang rusak | bukti kerusakan ikut barangnya |
+
+```mermaid
+flowchart LR
+  S["anggota gudang — rak asal, rak tujuan, sku, jumlah baik, jumlah rusak"] --> C{"semua sku cukup di rak asal?"}
+  C -->|"tidak"| N["semua ditolak, tidak ada yang pindah"]
+  C -->|"ya"| M["slot tertua dulu, slot baru di rak tujuan, dicatat di SLOT_MOVES"]
+```
+
+⛔ Belum dibangun.

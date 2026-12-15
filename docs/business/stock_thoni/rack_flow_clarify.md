@@ -4,6 +4,10 @@ Kritik dan pertanyaan untuk [rack_flow.md](./rack_flow.md). **Dokumen itu milik 
 dijawab **dihapus**. Keputusan dicatat di [context_decision.md](./context_decision.md); tabel `RACKS` sendiri diuji di
 [context_clarify](./context_clarify.md#uji-racks).
 
+> **2026-12-15 (pindah rak)** — bagian *Pindah rak* ditulis di dokumen; chat: *"saya setuju dengan saranmu"*. ✅ Dicatat:
+> [pindah-rak-dicatat-kepala-dan-baris](./context_decision.md#pindah-rak-dicatat-kepala-dan-baris) ·
+> [pindah-rak-oleh-semua-anggota-utuh-atau-ditolak](./context_decision.md#pindah-rak-oleh-semua-anggota-utuh-atau-ditolak).
+>
 > **2026-10-19 (nama persis)** — chat: *"saya ikuti saranmu"*. ✅ Dicatat:
 > [nama-persis-selalu-pertama](./context_decision.md#nama-persis-selalu-pertama) — kritik *nama-persis-tenggelam* selesai.
 > **Nol pertanyaan, nol kritik.**
@@ -37,6 +41,7 @@ dijawab **dihapus**. Keputusan dicatat di [context_decision.md](./context_decisi
 | 19–22 — urutan diakhiri `id`; baik dan rusak dijumlah, slot 0 diabaikan | ✅ [urutan-rak-diakhiri-id](./context_decision.md#urutan-rak-diakhiri-id) · [isi-rak-menjumlah-baik-dan-rusak](./context_decision.md#isi-rak-menjumlah-baik-dan-rusak) |
 | 25 — nama | ✅ dicocokkan lewat `rack_name_key`, hanya untuk pencarian ([nama-rak-dicari-lewat-kunci](./context_decision.md#nama-rak-dicari-lewat-kunci)) · nama persis pertama ([nama-persis-selalu-pertama](./context_decision.md#nama-persis-selalu-pertama)) |
 | 26 — hanya rak yang kosong | ✅ kosong = `sku_count` 0, slot baik dan rusak — rak berisi barang rusak saja tidak kosong |
+| 29, 31–58 — pindah rak | ✅ [pindah-rak-mengambil-slot-tertua](./context_decision.md#pindah-rak-mengambil-slot-tertua) · [pindah-rak-dicatat-kepala-dan-baris](./context_decision.md#pindah-rak-dicatat-kepala-dan-baris) · [pindah-rak-oleh-semua-anggota-utuh-atau-ditolak](./context_decision.md#pindah-rak-oleh-semua-anggota-utuh-atau-ditolak) |
 
 ## Critique
 
