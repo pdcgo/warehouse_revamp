@@ -106,6 +106,15 @@ export function useScopedPath(): (path: string) => string {
   return (path: string) => withTeamPick(path, pick);
 }
 
+/**
+ * The root team's pick itself — 0n outside a scope. For a screen that must know it is read THROUGH the root team
+ * rather than inside the team: Laporan Keuangan links a line only to a page of this family under a pick, since a page
+ * outside it would read the root team, not the picked one.
+ */
+export function useTeamPick(): bigint {
+  return useContext(TeamPickContext);
+}
+
 /** The layout route over a family of screens: the screens themselves in any team but the root team's, else the scope. */
 export function RootTeamScope({ spec }: { spec: RootTeamScopeSpec }) {
   const { current, ready } = useTeam();

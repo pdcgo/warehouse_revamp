@@ -13,6 +13,7 @@ import {
   ClipboardList,
   Compass,
   Factory,
+  FileChartColumn,
   FilePen,
   FileUp,
   FolderTree,
@@ -237,6 +238,28 @@ function liabilityFor(teamType: TeamType | undefined, role: Role | undefined): M
   }
 
   return { label: "nav.liability", icon: Handshake, children: [LIABILITY_PAYMENTS, LIABILITY_BALANCES, LIABILITY_LIMITS] };
+}
+
+// ── LAPORAN KEUANGAN — THE TEAM'S LABA RUGI AND NERACA (the-financial-report-is-laba-rugi-and-neraca) ──────────────────
+//
+// One FLAT line, the FIRST of Keuangan (the-financial-report-prototype-is-accepted, *As drawn* 2) — it reads across the
+// section's screens, as Analitik sits above every section (the-sidebar-stays-short: one line, not a group):
+//
+//   Keuangan
+//     Laporan Keuangan
+//     Kewajiban ▸     Pembayaran (N) · Piutang & Hutang · Batas & Ketentuan
+//     Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya
+//     Penyelesaian ▸ … (a selling team) / Laporan (a warehouse)
+const FINANCIAL_REPORT: MenuItem = { to: "/financial-report", label: "nav.financialReport", icon: FileChartColumn };
+
+// Who reads it — the statement shows the team's costs, so the Biaya audience: a selling or warehouse team's managers,
+// and the root team's Root and Administrator for their own money and a team they pick (the decision's *who reads it*
+// row; FinancialReportIncomeStatement's policy). A member or the warehouse's staff: no line.
+function readsFinancialReport(teamType: TeamType | undefined, role: Role | undefined): boolean {
+  return (
+    ((teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) && isTeamManager(role)) ||
+    rootTeamHoldsMoney(teamType, role)
+  );
 }
 
 // The MARKETPLACE payout ledger — what the platform actually paid us for each order, ranked by loss.
@@ -529,10 +552,14 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     // statistics deferred. Expenses stays because it never read revenue at all — it is in the accounts group.
   }
 
-  // THE MONEY SECTION (`the-accounts-hold-what-moves-them`, `the-sidebar-stays-short`): KEWAJIBAN FIRST, its own group of
-  // three (liability-is-its-own-menu-of-three — *"it before accounts menu"*), then the accounts with what moves them, then
-  // settlement for a selling team. The ROOT team's own accounts and Biaya too, for Root and the Administrator
-  // (rootTeamHoldsMoney) — no Kewajiban there.
+  // THE MONEY SECTION (`the-accounts-hold-what-moves-them`, `the-sidebar-stays-short`): LAPORAN KEUANGAN FIRST, one line
+  // (the-financial-report-prototype-is-accepted), then KEWAJIBAN, its own group of three (liability-is-its-own-menu-of-three
+  // — *"it before accounts menu"*), then the accounts with what moves them, then settlement for a selling team. The ROOT
+  // team's own accounts, Biaya and Laporan Keuangan too, for Root and the Administrator (rootTeamHoldsMoney) — no
+  // Kewajiban there.
+  if (readsFinancialReport(teamType, role)) {
+    finance.push(FINANCIAL_REPORT);
+  }
   const liability = liabilityFor(teamType, role);
   if (liability) {
     finance.push(liability);

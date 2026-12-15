@@ -188,6 +188,9 @@ export const key = {
   // under ONE prefix: a tap or *Tandai semua dibaca* moves both. Its own prefix: no other write changes it — another
   // team's act reaches it through the domain events, and the count is read again every 60 s for that.
   notifications: (teamId: bigint | undefined, params?: Params) => scope("notifications", teamId, params),
+  // A team's Laporan Keuangan (pages/financial-report/queries.ts) — a read of every money service at once, so no one
+  // write owns it: it is read again on every mount, tab and period (always fresh), and invalidated by nothing.
+  financialReport: (teamId: bigint | undefined, params?: Params) => scope("financialReport", teamId, params),
 
   // No team: global reference data (see `global` above).
   regions: (params?: Params) => global("regions", params),

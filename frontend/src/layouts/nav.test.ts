@@ -1,3 +1,4 @@
+import { FileChartColumn } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
@@ -196,8 +197,8 @@ describe("the Expenses (Biaya) menu line", () => {
 
 // THE ROOT TEAM HOLDS ITS OWN MONEY (the-root-team-manages-its-own-and-every-teams-money, its first row): its two roles,
 // Root and the Administrator, find the accounts group — Daftar Akun, Laporan Akun, Biaya — in the root team's menu, in
-// the Finance section after its operations; no Kewajiban (no liability names the root team). The admin team is not named
-// by the decision and keeps no accounts group.
+// the Finance section after its operations, under the Laporan Keuangan line (pinned below); no Kewajiban (no liability
+// names the root team). The admin team is not named by the decision and keeps no accounts group.
 function financeOf(teamType: TeamType, role: Role) {
   return menuSectionsFor(teamType, role).find((section) => section.label === "nav.sectionFinance");
 }
@@ -208,7 +209,10 @@ describe("the root team's own accounts and Biaya", () => {
     ["the Administrator", Role.ADMINISTRATOR],
   ])("are offered to %s in the root team, without Liability", (_who, role) => {
     expect(accountsOf(TeamType.ROOT, role)).toEqual(["/financial-accounts", "/financial-accounts/report", "/expenses"]);
-    expect(financeOf(TeamType.ROOT, role)?.entries).toHaveLength(1);
+    expect(financeOf(TeamType.ROOT, role)?.entries.map((entry) => (isMenuGroup(entry) ? entry.label : entry.to))).toEqual([
+      "/financial-report",
+      "nav.financialAccounts",
+    ]);
   });
 
   it("stays lit on the Expenses page and the account report in the root team", () => {
@@ -243,7 +247,7 @@ describe("the root team's own accounts and Biaya", () => {
 });
 
 // KEWAJIBAN IS ITS OWN GROUP OF THREE (owner B, liability-is-its-own-menu-of-three; the prototype accepted): the FIRST group
-// of the Finance section, above Akun Keuangan, for both team types' managers — Pembayaran · Piutang & Hutang · Batas &
+// of the Finance section — under its one line, Laporan Keuangan — above Akun Keuangan, for both team types' managers — Pembayaran · Piutang & Hutang · Batas &
 // Ketentuan, in the owner's order. A member sees none; the root team and the admin team none.
 function liabilityGroupOf(teamType: TeamType, role: Role) {
   const group = menuFor(teamType, role).find((entry) => isMenuGroup(entry) && entry.label === "nav.liability");
@@ -257,13 +261,14 @@ describe("the Kewajiban group", () => {
     ["a warehouse's admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
     ["a selling team's owner", TeamType.SELLING, Role.SELLING_OWNER],
     ["a selling team's admin", TeamType.SELLING, Role.SELLING_ADMIN],
-  ])("is offered to %s — its three pages, first in Finance, above the accounts", (_who, teamType, role) => {
+  ])("is offered to %s — its three pages, the first group in Finance, above the accounts", (_who, teamType, role) => {
     expect(liabilityGroupOf(teamType, role)).toEqual([
       ["/liability/payments", "nav.liabilityPayments"],
       ["/liability", "nav.liabilityBalances"],
       ["/liability/limits", "nav.liabilityLimits"],
     ]);
-    expect(financeOf(teamType, role)?.entries.slice(0, 2).map((entry) => (isMenuGroup(entry) ? entry.label : entry.to))).toEqual([
+    expect(financeOf(teamType, role)?.entries.slice(0, 3).map((entry) => (isMenuGroup(entry) ? entry.label : entry.to))).toEqual([
+      "/financial-report",
       "nav.liability",
       "nav.financialAccounts",
     ]);
@@ -413,5 +418,55 @@ describe("the Notifikasi menu line", () => {
   it("takes no bottom-bar tab", () => {
     expect(bottomBarFor(TeamType.SELLING, Role.SELLING_OWNER).map((item) => item.to)).not.toContain("/notifications");
     expect(bottomBarFor(TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN).map((item) => item.to)).not.toContain("/notifications");
+  });
+});
+
+// THE LAPORAN KEUANGAN LINE (the-financial-report-prototype-is-accepted, *As drawn* 1–3; backlog #451): one flat line,
+// FIRST in Keuangan — above Kewajiban — for the Biaya audience: a selling or warehouse team's managers and the root
+// team's Root and Administrator. A member or the warehouse's staff sees none; it takes no bottom-bar tab.
+describe("the Laporan Keuangan line", () => {
+  const managers = [
+    ["a selling owner", TeamType.SELLING, Role.SELLING_OWNER],
+    ["a selling admin", TeamType.SELLING, Role.SELLING_ADMIN],
+    ["a warehouse owner", TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER],
+    ["a warehouse admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+  ] as const;
+  const financeEntries = (teamType: TeamType, role: Role) =>
+    financeOf(teamType, role)?.entries.map((entry) => (isMenuGroup(entry) ? entry.label : entry.to));
+
+  it.each(managers)("leads Keuangan for %s, one flat line above Kewajiban", (_who, teamType, role) => {
+    const entries = financeEntries(teamType, role);
+
+    expect(entries?.slice(0, 2)).toEqual(["/financial-report", "nav.liability"]);
+    const line = financeOf(teamType, role)?.entries[0];
+    expect(line && !isMenuGroup(line) ? [line.label, line.icon] : undefined).toEqual(["nav.financialReport", FileChartColumn]);
+    expect(activeRoute(menuFor(teamType, role), "/financial-report")).toBe("/financial-report");
+  });
+
+  it.each([
+    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS],
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
+  ])("is not offered to %s", (_who, teamType, role) => {
+    expect(flattenMenu(menuFor(teamType, role)).map((item) => item.to)).not.toContain("/financial-report");
+  });
+
+  it.each([
+    ["Root", Role.ROOT],
+    ["the Administrator", Role.ADMINISTRATOR],
+  ])("is offered to the root team's %s — its own money, and a team it picks", (_who, role) => {
+    expect(financeEntries(TeamType.ROOT, role)?.[0]).toBe("/financial-report");
+  });
+
+  it.each([
+    ["the admin team's owner", Role.ADMIN_OWNER],
+    ["the admin team's administrator", Role.ADMIN_ADMINISTRATOR],
+  ])("is not offered to %s", (_who, role) => {
+    expect(flattenMenu(menuFor(TeamType.ADMIN, role)).map((item) => item.to)).not.toContain("/financial-report");
+  });
+
+  it("takes no bottom-bar tab", () => {
+    for (const [, teamType, role] of managers) {
+      expect(bottomBarFor(teamType, role).map((item) => item.to)).not.toContain("/financial-report");
+    }
   });
 });

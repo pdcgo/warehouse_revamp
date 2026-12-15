@@ -1,15 +1,17 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Box, Button, Flex, Icon, Stack } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Icon, Stack } from "@chakra-ui/react";
 
 export const description =
-  "The left navigation of a detail page — one item per section, the one being read lit by a rule on its left edge; a click scrolls to it. On a phone it is a strip of chips under the sticky header instead (`compact`), the lit chip kept in view. The page passes its sections, in order, and the active key from `useScrollSpy`.";
+  "The left navigation of a detail page — one item per section, the one being read lit by a rule on its left edge; a click scrolls to it. On a phone it is a strip of chips under the sticky header instead (`compact`), the lit chip kept in view. The page passes its sections, in order, and the active key from `useScrollSpy`. With `select` the items SWITCH what the page shows instead (the team page's ledger cuts and payment lists): a `tablist` of `tab`s, `aria-selected` on the chosen one, the arrow keys moving between them. An item may carry a `count` — what waits there.";
 
 /** One item: the section's key, its SHORT label (already translated), and the icon its card shows. */
 export interface NavSection<K extends string> {
   key: K;
   label: string;
   icon: LucideIcon;
+  /** What waits behind the item (a team page's payments to accept) — drawn at its end; none when absent or 0. */
+  count?: number;
 }
 
 // THE LEFT NAVIGATION — one item per section, and the one you are reading lit (owner: *"navigasi di
@@ -22,6 +24,12 @@ export interface NavSection<K extends string> {
 //
 // ⚠ THE ITEMS ARE BUTTONS, NOT LINKS. They scroll within the page and change no URL; an `<a href="#…">`
 // would add a history entry per click and fight the data router over the hash.
+//
+// ⚠ `select` — THE SAME NAV, SWITCHING RATHER THAN SCROLLING (the-team-page-tabs-are-a-left-nav: the team page's five
+// tabs laid out as the other details' nav). Its items are cuts of one ledger and two payment lists, one shown at a time,
+// so they are TABS to a screen reader and to the e2e (`aria-selected`), not places on the page (`aria-current`): the
+// list is a `tablist`, each item a `tab` whose id is its test id (the page's `tabpanel` names it), and only the chosen
+// one takes Tab — the arrow keys move between them, choosing as they go, as the Chakra tabs they replace did.
 
 export function SectionNav<K extends string>({
   sections,
@@ -29,6 +37,8 @@ export function SectionNav<K extends string>({
   onSelect,
   ariaLabel,
   compact = false,
+  select = false,
+  testIdOf = (key) => `section-nav-${key}`,
 }: {
   /** The sections, in the page's order — the one list the nav and the page both read. */
   sections: NavSection<K>[];
@@ -38,8 +48,13 @@ export function SectionNav<K extends string>({
   ariaLabel: string;
   /** The phone's horizontal strip rather than the desktop column. */
   compact?: boolean;
+  /** The items switch the page's one view (tabs) rather than scroll to a section. */
+  select?: boolean;
+  /** Each item's test id — `section-nav-<key>` unless the page keeps the ids its tests already read. */
+  testIdOf?: (key: K) => string;
 }) {
   const strip = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   // ⚠ ON A PHONE THE ACTIVE CHIP IS KEPT IN VIEW, by scrolling the STRIP rather than the chip. A chip's
   // own `scrollIntoView` would also scroll every ancestor — and in Chrome that cancels the page's smooth
@@ -56,10 +71,72 @@ export function SectionNav<K extends string>({
     }
   }, [active, compact]);
 
+  // THE ARROW KEYS (select only) — the next or previous tab, wrapping; Home and End the first and last. The tab is
+  // chosen and focused together.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step: Record<string, number> = compact
+      ? { ArrowRight: 1, ArrowLeft: -1 }
+      : { ArrowDown: 1, ArrowUp: -1 };
+    const at = sections.findIndex((section) => section.key === active);
+    let next = -1;
+
+    if (event.key in step) {
+      next = (at + step[event.key] + sections.length) % sections.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = sections.length - 1;
+    }
+
+    if (next < 0) {
+      return;
+    }
+
+    event.preventDefault();
+    onSelect(sections[next].key);
+    (compact ? strip : list).current?.querySelector<HTMLElement>(`[data-section="${sections[next].key}"]`)?.focus();
+  };
+
+  // What an item says it is: a place on the page (scroll), or a tab (select).
+  const itemRole = (on: boolean, key: K) =>
+    select
+      ? { role: "tab", id: testIdOf(key), "aria-selected": on, tabIndex: on ? 0 : -1 }
+      : { "aria-current": on ? ("location" as const) : undefined };
+  const listRole = select
+    ? { role: "tablist", "aria-orientation": compact ? ("horizontal" as const) : ("vertical" as const), onKeyDown }
+    : {};
+  // ⚠ A LONG LABEL WRAPS IN THE COLUMN (select only): the team page's *Riwayat pembayaran tim* and its count are wider
+  // than the 13rem column, and a button keeps its one line — it ran past the column's edge. Two lines, the count still
+  // at the end; a short label keeps the one-line height (`minH`).
+  const wrap = select ? { h: "auto", minH: "9", py: "1.5", whiteSpace: "normal" as const, textAlign: "start" as const } : {};
+
+  // The count, at the item's end — the Pembayaran page's tab badge. ⚠ On the LIT CHIP it is the light pill: the chip is
+  // solid in the main tone itself, and a solid badge on it drew the bare number.
+  const count = (section: NavSection<K>, on: boolean) =>
+    section.count !== undefined && section.count > 0 ? (
+      <Badge
+        size="sm"
+        variant={compact && on ? "surface" : "solid"}
+        rounded="full"
+        colorPalette="brand"
+        ms={compact ? undefined : "auto"}
+        data-testid={`${testIdOf(section.key)}-count`}
+      >
+        {section.count}
+      </Badge>
+    ) : null;
+
   if (compact) {
     return (
       <Box as="nav" aria-label={ariaLabel} data-testid="section-nav-strip">
-        <Flex ref={strip} gap="2" overflowX="auto" pb="1" css={{ scrollbarWidth: "none" }}>
+        <Flex
+          ref={strip}
+          gap="2"
+          overflowX="auto"
+          pb="1"
+          css={{ scrollbarWidth: "none" }}
+          {...listRole}
+        >
           {sections.map((section) => {
             const on = section.key === active;
 
@@ -71,13 +148,14 @@ export function SectionNav<K extends string>({
                 flexShrink="0"
                 variant={on ? "solid" : "outline"}
                 colorPalette={on ? "brand" : "gray"}
-                aria-current={on ? "location" : undefined}
+                {...itemRole(on, section.key)}
                 data-section={section.key}
-                data-testid={`section-nav-${section.key}`}
+                data-testid={testIdOf(section.key)}
                 onClick={() => onSelect(section.key)}
               >
                 <Icon as={section.icon} boxSize="3.5" />
                 {section.label}
+                {count(section, on)}
               </Button>
             );
           })}
@@ -88,7 +166,7 @@ export function SectionNav<K extends string>({
 
   return (
     <Box as="nav" aria-label={ariaLabel} data-testid="section-nav">
-      <Stack gap="0.5">
+      <Stack ref={list} gap="0.5" {...listRole}>
         {sections.map((section) => {
           const on = section.key === active;
 
@@ -109,13 +187,15 @@ export function SectionNav<K extends string>({
               bg={on ? "bg.muted" : undefined}
               color={on ? "fg" : "fg.muted"}
               fontWeight={on ? "bold" : undefined}
-              aria-current={on ? "location" : undefined}
+              {...wrap}
+              {...itemRole(on, section.key)}
               data-section={section.key}
-              data-testid={`section-nav-${section.key}`}
+              data-testid={testIdOf(section.key)}
               onClick={() => onSelect(section.key)}
             >
               <Icon as={section.icon} boxSize="4" color={on ? "brand.fg" : "fg.subtle"} />
               {section.label}
+              {count(section, on)}
             </Button>
           );
         })}

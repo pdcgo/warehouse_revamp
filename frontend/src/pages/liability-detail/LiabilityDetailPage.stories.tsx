@@ -889,9 +889,10 @@ export const Mobile: Story = {
     await expect(ledger).toHaveAttribute("data-layout", "blocks");
     await expect(canvas.getByTestId("liability-detail-balance-after-501")).toHaveTextContent("Balance after Rp 8.700.000");
 
-    // The tabs scroll in ONE row rather than overlap: every trigger on the first one's line, the row wider than the screen.
+    // The views scroll in ONE row rather than overlap — the other details' chip strip under the header
+    // (the-team-page-tabs-are-a-left-nav): every chip on the first one's line, the row wider than the screen.
     const list = canvas.getByTestId("liability-detail-tab-all").parentElement!;
-    await expect(list).toHaveAttribute("data-scroll", "x");
+    await expect(list).toHaveAttribute("role", "tablist");
     await expect(list.scrollWidth).toBeGreaterThan(list.clientWidth);
     const top = canvas.getByTestId("liability-detail-tab-all").getBoundingClientRect().top;
     await expect(Math.abs(canvas.getByTestId("liability-detail-tab-team").getBoundingClientRect().top - top)).toBeLessThan(2);

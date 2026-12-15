@@ -54,6 +54,8 @@ read or live screen.
 
 ✅ **Built 2026-12-14 (backlog #450 — the server read; the live page is #451).** A new `financial_report_service`, owning no table, answers `FinancialReportIncomeStatement` (Laba Rugi) and `FinancialReportBalanceSheet` (Neraca) for a team, a Bulanan / Tahunan period and the period before. Every line is read live, in-process, from the service that owns it — settlement, expense, liability, selling, inventory, financial_account, team — no central book and no copy. The line-by-line source map and its timing: [the source map](../../services/financial_report_service/rpc.md#the-source-map). Who reads it, as the *who reads it* row: a selling or warehouse team's owner and admin, the root team's Root and Administrator (their own team and any team), the admin team's monitor (read-only, in a selling or warehouse team); every other role is refused — a role × team-type matrix test pins it. The three *belum ada sumber* lines (Admin & komisi, Saldo marketplace, Utang pemasok & luar) are sent marked `no_source` and counted 0.
 
+✅ **Built 2026-12-15 (backlog #451 — the live page).** Laporan Keuangan is live at `/financial-report`, the first line of the sidebar's Keuangan (above Kewajiban, live since #448) and of the phone's More sheet, for the Biaya audience — a selling or warehouse team's managers, the root team's Root and Administrator (and the admin team's monitor, whom `isTeamManager` counts and the read admits); a member sees no line. The page is #449's accepted view, unchanged in look, fed by #450's read: only the OPEN tab's statement is read (the Neraca, the heavy read, only on its tab), the figures as the server sent them, totals included. The tab and the period live in the address (`?tab=` `?grain=` `?range=`). Each line links to its rows' page; Unduh writes the open tab as an xlsx in the browser. Under the root team it is one of the money family's screens (RootTeamScope, `ROOT_MONEY_SCOPE`): its own statement by default, a picked team's after a pick. The live build's defaults: [the-financial-report-prototype-is-accepted](#the-financial-report-prototype-is-accepted).
+
 ---
 
 ## a-neraca-that-does-not-balance-shows-its-selisih
@@ -82,6 +84,8 @@ As drawn: [#449](../../development_state/backlog.md) picture 06. ⛔ Not built �
 ✅ **Built 2026-12-14 (backlog #450 — the read computes it; #451 draws it).** Every Neraca carries `SELISIH` = Jumlah Aset − (Jumlah Kewajiban + Jumlah Ekuitas) — 0 when the sides meet — and Jumlah Kewajiban dan Ekuitas includes it; Modal is read (setoran − prive + the accounts' opening balances), never stretched. The causes, restated in the repo: [why a Neraca can show a Selisih](../../services/financial_report_service/rpc.md#why-a-neraca-can-show-a-selisih).
 
 🔄 *(2026-12-14, #450)* The *why it matters* row's *"mostly the opening balances"* does not hold: this entry's own Modal row puts the accounts' opening balances INTO Modal, so they open no gap. What remains is listed at the link above — among them the unread marketplace wallet, restocks in flight, reconcile adjustments, and goods sold for another team (the owning team's markup reaches its Piutang antar tim but no Laba Rugi line).
+
+✅ **Built 2026-12-15 (backlog #451 — the page draws it).** The Selisih line is drawn last under Ekuitas, amber, its figure in both columns and its one line of why, whenever either column has a gap, and is a row of the Unduh file like any other; a balanced Neraca draws none. Options B and C of the prototype are gone from the code.
 
 ---
 
@@ -154,3 +158,19 @@ components/StatementTable + PeriodPicker, sample.ts with `statementTotals`, peri
 | a burst of readers | each read runs at most 4 source reads at once (`sourcesInFlight`), so readers cannot exhaust the database's connections |
 
 ⚠ **Measured heavy — for the owner, nothing built:** a busy selling team's Laba Rugi 0.2 s a month / 2.2 s a year, its Neraca 5–7 s on this machine, mostly cold pages; the fixes (a goods column in the order metrics' daily rows, a dated *Belum cair*, the app-wide connection cap) are in [FinancialReportIncomeStatement.md](../../../audits/services/financial_report_service/performances/FinancialReportIncomeStatement.md) and [FinancialReportBalanceSheet.md](../../../audits/services/financial_report_service/performances/FinancialReportBalanceSheet.md).
+
+✅ **Built 2026-12-15 (backlog #451 — the live page, on #449's files and #450's read).** `frontend/src/pages/financial-report/`: `index.tsx` (the page: the address and the read), `FinancialReportView.tsx` (the accepted view, now fed one statement), `queries.ts` (`useFinancialStatement` — one hook per statement), `statement.ts` (the rows, `statementTotals`, the root team's rows, and `LINE_KEY`, the read's lines → the rows, pinned 1:1 by `statement.test.ts`), `sample.ts` (the made-up book, now only Storybook's: `.storybook/financialReportStub.ts` answers the read from it). The menu line is live in `nav.ts` — #448 went live with no option of its own, so the optional prop is simply gone (no `MenuOptions` at all). Stories: *Pages/Every Team/Financial Report* — the accepted pictures' plays (01–18 but the BEFORE and the HELD B/C) on the live page over the stubbed read, plus the first load answering, only the open tab read, a failed read, and the root team (own statement, a pick).
+
+🔄 *(2026-12-15, #451)* The *shared files* row above (*"#451 merges the two shapes into one `MenuOptions`"*) no longer applies: #448 landed live without its optional prop, so the live line needed no option either.
+
+⚠ **My spec — the live build's defaults (#451; not asked, he can change any row).**
+
+| | built |
+| --- | --- |
+| the root team's links | read through the root team (its own statement, or a picked team's), a line links only to a page of the money family — Akun, Laporan Akun, Biaya, this page — and carries the pick (`?team=`); Penjualan, Biaya marketplace, HPP, Biaya gudang, Piutang/Utang antar tim, Belum cair, Persediaan and Jasa gudang are drawn WITHOUT a link there, since those pages would read the root team itself |
+| the root team's footnotes | its Laba Rugi none (it bills no courier fees); its Neraca only *each column is the balance at its period's last day* |
+| a pick on this page | opens this page for the picked team (`ROOT_MONEY_SCOPE`'s home), as Biaya and Laporan Akun do |
+| a period change | the figures on screen stay, dimmed by the RefreshOverlay, until the new period answers (`listQuery`, CLAUDE.md rule 10) |
+| a read that fails | its reason in red under the period, no statement, no zeros, Unduh off |
+| Unduh | written in the browser by `lib/xlsxFile.ts`, as drawn — it stores nothing, so a monitoring reader keeps it |
+| the BEFORE picture and HELD B/C | not carried into the live stories; the decision picked A |

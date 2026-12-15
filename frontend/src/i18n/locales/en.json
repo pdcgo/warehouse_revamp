@@ -39,6 +39,7 @@
     "financialAccounts": "Accounts",
     "accountsList": "Accounts",
     "accountsReport": "Account Report",
+    "financialReport": "Financial Statements",
     "suppliers": "Suppliers",
     "mySupplier": "My Supplier",
     "discoverSupplier": "Discover Supplier",
@@ -142,13 +143,14 @@
     "limitOnYouHint": "Set by {{name}} — only they can change it",
     "limitOnYouError": "Could not read the limit {{name}} set on you.",
     "history": "History",
+    "navLabel": "Ledger and payments",
     "dateFrom": "From date",
     "dateTo": "To date",
     "clearDates": "Clear",
     "tabReceivable": "Receivable",
     "tabPayable": "Payable",
-    "tabMine": "My payments",
-    "tabTeam": "Team payments",
+    "tabMine": "My payment history",
+    "tabTeam": "Team payment history",
     "colDate": "Date",
     "colCause": "What caused it",
     "colAmount": "Amount",
@@ -5034,6 +5036,84 @@
       "teamLabel": "Team",
       "pickPlaceholder": "Pick a team",
       "pickPrompt": "Pick Root team, a selling team or a warehouse to see and manage its money."
+    }
+  },
+  "financialReport": {
+    "title": "Financial Statements",
+    "subtitle": "The team's income statement and balance sheet — each figure read from the service that records it.",
+    "export": "Download",
+    "cashFlow": "Cash flow → Account Report",
+    "tabs": {
+      "labaRugi": "Income Statement",
+      "neraca": "Balance Sheet"
+    },
+    "period": {
+      "pickMonth": "Pick a month",
+      "pickYear": "Pick a year"
+    },
+    "columns": {
+      "line": "Line",
+      "money": "Amounts in Rupiah (Rp)"
+    },
+    "lines": {
+      "pendapatan": "Revenue",
+      "penjualan": "Sales",
+      "pendapatanLain": "Other income",
+      "jumlahPendapatan": "Total Revenue",
+      "hpp": "Cost of Goods Sold (HPP)",
+      "labaKotor": "Gross Profit",
+      "beban": "Expenses",
+      "biayaMarketplace": "Marketplace fees",
+      "adminKomisi": "Admin & commission",
+      "iklan": "Advertising",
+      "ongkosKirim": "Shipping",
+      "biayaGudang": "Warehouse fees",
+      "gaji": "Payroll",
+      "operasional": "Operational",
+      "lainnya": "Other",
+      "jumlahBeban": "Total Expenses",
+      "labaBersih": "Net Profit",
+      "jasaGudang": "Warehouse services",
+      "stokHilang": "Stock lost/damaged",
+      "aset": "Assets",
+      "kasBank": "Cash & bank",
+      "saldoMarketplace": "Marketplace balance",
+      "piutangAntarTim": "Receivable from teams",
+      "piutangMarketplace": "Marketplace receivable (not paid out)",
+      "persediaan": "Inventory (ready + in transit)",
+      "jumlahAset": "Total Assets",
+      "kewajiban": "Liabilities",
+      "utangAntarTim": "Payable to teams",
+      "utangPemasok": "Payable to suppliers & outside",
+      "utangAntarTimBarang": "Payable to teams (goods broken or lost)",
+      "jumlahKewajiban": "Total Liabilities",
+      "ekuitas": "Equity",
+      "modal": "Capital",
+      "labaDitahan": "Retained earnings",
+      "labaPeriodeIni": "Profit this period",
+      "jumlahEkuitas": "Total Equity",
+      "selisih": "Difference",
+      "jumlahKewajibanEkuitas": "Total Liabilities and Equity"
+    },
+    "noSource": {
+      "badge": "no source yet",
+      "hint": "Nothing in the app records this yet — it is drawn so it is not forgotten, and counts as 0 in every total."
+    },
+    "opens": "Open {{page}} — {{period}}",
+    "opensNow": "Open {{page}} — as it stands today",
+    "selisihWhy": "The figures come from separate services and do not meet yet — e.g. the marketplace balance and its admin fees are not recorded.",
+    "footnotes": {
+      "sellingTiming": "Sales, cost of goods sold and warehouse fees count on the day the order is placed; cash & bank on the day the money moved.",
+      "warehouseCourier": "Courier fees paid for other teams and billed back to them are not income — they come back as a receivable, as the daily statement shows.",
+      "warehouseNoStock": "No inventory line: the goods a warehouse holds belong to other teams.",
+      "asOf": "Each column is the balance at its period's last day."
+    },
+    "empty": {
+      "title": "No financial records yet",
+      "description": "The statements fill in as the team records sales, expenses and account balances."
+    },
+    "pages": {
+      "settlementAwaiting": "Settlement — Not paid out"
     }
   },
   "pending": {

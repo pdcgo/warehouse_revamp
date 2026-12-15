@@ -163,6 +163,16 @@ describe("remembering", () => {
     expect(loadRemembered(KEY, store)?.metricIds).toEqual(["metrics/orders/created", "metrics/ads"]);
   });
 
+  it("keeps a month range — Last 1 year comes back as a year, not the last 30 days (backlog #457)", () => {
+    const store = memoryStore();
+    rememberReport(KEY, state("g=product&m=metrics/inventory/lost&r=12m"), TeamType.SELLING, store);
+
+    expect(store.data.get(KEY)).toBe("g=product&m=metrics%2Finventory%2Flost&r=12m");
+    expect(loadRemembered(KEY, store)?.range).toEqual({ kind: "relative", months: 12 });
+    // The default's own report over the last month is not the default (its 30 days): it is remembered too.
+    expect(isTeamDefault(state("g=shop&m=metrics/orders/created&r=1m"), TeamType.SELLING)).toBe(false);
+  });
+
   it("stores nothing for the team's default, and forgets what was stored", () => {
     const store = memoryStore();
     rememberReport(KEY, state("g=daily&m=metrics/orders/created"), TeamType.SELLING, store);
