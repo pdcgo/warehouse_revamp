@@ -3,6 +3,7 @@ package liability_v1_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -142,6 +143,57 @@ func TestPaymentList_CounterpartyFilterNarrows(t *testing.T) {
 	if len(msg.GetIds()) != 1 {
 		t.Fatalf("%d payments for one counterparty, want 1 — the filter widened the scope",
 			len(msg.GetIds()))
+	}
+}
+
+// ⚠ ONE COUNTERPARTY, BOTH SIDES (docs/acceptances/balance/payment.md, given 34: "only that team's payments, on both
+// sides"). The base scope is an OR over this team's two sides, so the filter has two halves too: the payments this team
+// MADE to the counterparty and the ones it RECEIVED from it. A filter matching only the creditor would still pass the
+// test above while hiding every payment the team was paid. Another team's payments, either way, stay out — and so does
+// the counterparty's own payment with a third team.
+func TestPaymentList_CounterpartyFilterKeepsBothSides(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := liability_v1.NewService(db, nil, nil, nil)
+
+	// Each claim is made while its payer owes (the-debtor-claims-the-creditor-decides). A pending payment moves no
+	// balance, so the next debt turns the pair and the other side can pay.
+	owes(t, svc, db, warehouse, selling, 3000, 1)
+	fromWarehouse := recordPayment(t, svc, warehouse, selling, 3000)
+
+	owes(t, svc, db, selling, warehouse, 8000, 2)
+	toWarehouse := recordPayment(t, svc, selling, warehouse, 5000)
+
+	owes(t, svc, db, productOwner, selling, 2000, 3)
+	fromOther := recordPayment(t, svc, productOwner, selling, 2000)
+
+	owes(t, svc, db, selling, productOwner, 6000, 4)
+	toOther := recordPayment(t, svc, selling, productOwner, 4000)
+
+	// The counterparty paying a third team: in neither filtered list.
+	owes(t, svc, db, productOwner, warehouse, 1000, 5)
+	recordPayment(t, svc, productOwner, warehouse, 1000)
+
+	cases := []struct {
+		name               string
+		team, counterparty uint64
+		want               []uint64 // newest first, as the list orders them
+	}{
+		{"selling, filtered by the warehouse", selling, warehouse,
+			[]uint64{toWarehouse.GetId(), fromWarehouse.GetId()}},
+		{"selling, filtered by the other team", selling, productOwner,
+			[]uint64{toOther.GetId(), fromOther.GetId()}},
+		{"the warehouse, filtered by selling", warehouse, selling,
+			[]uint64{toWarehouse.GetId(), fromWarehouse.GetId()}},
+	}
+
+	for _, c := range cases {
+		msg := paymentList(t, svc, c.team,
+			&liabilityv1.LiabilityPaymentListFilter{CounterpartyId: c.counterparty})
+
+		if !slices.Equal(msg.GetIds(), c.want) || msg.GetPageInfo().GetTotalItems() != uint64(len(c.want)) {
+			t.Errorf("%s: ids %v (total %d), want %v — the one made and the one received, nothing of another team",
+				c.name, msg.GetIds(), msg.GetPageInfo().GetTotalItems(), c.want)
+		}
 	}
 }
 
