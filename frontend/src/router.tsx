@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import type { ReactElement } from "react";
 import { Center, Spinner } from "@chakra-ui/react";
-import { Navigate, createBrowserRouter, redirect, useLocation } from "react-router-dom";
+import { Navigate, createBrowserRouter, redirect, useLocation, useParams } from "react-router-dom";
 import type { LoaderFunctionArgs } from "react-router-dom";
 import { AuthGate, ProtectedRoute } from "./features/auth/AuthGate";
 import { LoginPage } from "./pages/login/index";
@@ -158,6 +158,12 @@ const SupplierReportPage = lazy(() =>
 );
 const RacksPage = lazy(() => import("./pages/racks").then((m) => ({ default: m.RacksPage })));
 const BatchesPage = lazy(() => import("./pages/batches").then((m) => ({ default: m.BatchesPage })));
+const SellingBatchesPage = lazy(() =>
+  import("./pages/selling-batches").then((m) => ({ default: m.SellingBatchesPage })),
+);
+const SellingBatchDetailPage = lazy(() =>
+  import("./pages/selling-batch-detail").then((m) => ({ default: m.SellingBatchDetailPage })),
+);
 const BatchDetailPage = lazy(() =>
   import("./pages/batch-detail").then((m) => ({ default: m.BatchDetailPage })),
 );
@@ -394,6 +400,23 @@ function CustomShipmentDetailRoute() {
   return <ByTeamType warehouse={<CustomShipmentPickPage />} other={<CustomShipmentDetailPage />} />;
 }
 
+// A SELLING TEAM'S BATCH LIST (the-selling-team-has-a-batch-list), under its Produk. A warehouse has its own, under
+// Inventaris — an address of this one in a warehouse lands there.
+function SellingBatchesRoute() {
+  return <ByTeamType warehouse={<Navigate to="/inventories/batches" replace />} other={<SellingBatchesPage />} />;
+}
+
+// …and one of its batches (owner: *"sesuaikan juga detailnya"*): the team's page of it; in a warehouse, the warehouse's.
+function SellingBatchDetailRoute() {
+  const { batchId } = useParams();
+  return (
+    <ByTeamType
+      warehouse={<Navigate to={`/inventories/batches/${batchId ?? ""}`} replace />}
+      other={<SellingBatchDetailPage />}
+    />
+  );
+}
+
 // WHERE THE SCREENS LIVED FROM 12-05 TO 12-11 (the-routes-are-back-under-inventories): while the menu was Barang Masuk,
 // Barang Keluar and Penyesuaian & Audit, every path started with its group's (/inbound, /outbound, /adjustment,
 // /suppliers). The paths went back with the menu; an address of those days — a bookmark, a link in a message, the
@@ -490,6 +513,9 @@ export const router = createBrowserRouter([
       { path: "products/bundles/new", element: write(<BundleEditPage />) },
       { path: "products/bundles/:bundleId", element: <BundleDetailPage /> },
       { path: "products/bundles/:bundleId/edit", element: write(<BundleEditPage />) },
+      // A selling team's batches (the-selling-team-has-a-batch-list) — the static segment outranks `products/:productId`.
+      { path: "products/batches", element: <SellingBatchesRoute /> },
+      { path: "products/batches/:batchId", element: <SellingBatchDetailRoute /> },
       // A warehouse's reprint of changed codes (backlog #151) — read by a monitor too, so no write() gate: Cetak is the
       // page's own, for the warehouse's people. The static segment outranks `products/:productId`.
       { path: "products/reprint-labels", element: <ProductReprintLabelsPage /> },

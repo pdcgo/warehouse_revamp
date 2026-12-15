@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Badge, HStack, Icon, Span } from "@chakra-ui/react";
 import { Hourglass } from "lucide-react";
 
-import { IconHint } from "../../../components/feedback/IconHint";
-import { ExpiryLeft, expiryBand, expiryLeftWords } from "../../../features/inventory/ExpiryCell";
-import { formatUnixDate, formatUnixDateShort } from "../../../lib/datetime";
+import { IconHint } from "../../components/feedback/IconHint";
+import { ExpiryLeft, expiryBand, expiryLeftWords } from "./ExpiryCell";
+import { formatUnixDate, formatUnixDateShort } from "../../lib/datetime";
 
 // A BATCH'S EXPIRY ON THE LIST (the-batch-expiry-is-an-icon-under-tiba) — the list has no Kedaluwarsa column. The ICON
 // says "kedaluwarsa" where the word was, the DATE beside it; quiet while it is far off, in a badge once it needs looking

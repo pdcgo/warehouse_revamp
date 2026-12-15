@@ -588,6 +588,8 @@ const preview: Preview = {
                 ["List", "Detail", "*"],
                 "Bundles",
                 ["List", "Detail", "Edit", "*"],
+                "Batches",
+                ["List", "Detail", "*"],
                 "*",
               ],
               "Inventories",

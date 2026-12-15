@@ -3714,6 +3714,48 @@
     },
     "colRacks": "Racks"
   },
+  "sellingBatches": {
+    "selectTeam": "Select a team to see its batches.",
+    "subtitle": "Your team's stock that came in together at one price — one per product of each accepted restock, in any warehouse.",
+    "warehouseAll": "All warehouses",
+    "colWarehouse": "Warehouse",
+    "noneHint": "A batch is made when a warehouse accepts your restock — one for each product with good units.",
+    "pending": {
+      "search": {
+        "label": "Search",
+        "reason": "Typing narrows nothing yet — your team's batches cannot be searched by batch, receipt or product, so the list stays whole."
+      },
+      "expiry": {
+        "label": "Expiry filter",
+        "reason": "Picking an expiry narrows nothing yet — your team's batches cannot be read by their expiry, so every batch stays on the list."
+      },
+      "dateRange": {
+        "label": "Date range",
+        "reason": "Picking dates narrows nothing yet — your team's batches cannot be read by the day they arrived or expire, so the window is left out."
+      },
+      "expiringCount": {
+        "label": "Expiring ≤ 30 days",
+        "reason": "The 0 is a stand-in, not a count — the read of your team's batches does not say how many expire within 30 days yet."
+      }
+    }
+  },
+  "sellingBatchDetail": {
+    "warehouse": "Warehouse",
+    "pending": {
+      "batchRead": {
+        "label": "Batch read",
+        "reason": "The batch is found through its product's batches — the address carries the product, and without it the batch cannot be read."
+      },
+      "figureValues": {
+        "label": "Damaged, lost and used worth",
+        "reason": "Damaged, Lost and Used show their units only — what each was worth is not read for the owning team yet."
+      },
+      "historyRead": {
+        "label": "History read",
+        "reason": "History reads the product's newest 200 movements in this warehouse and keeps this batch's — an older one past them is not shown."
+      }
+    }
+  },
   "batchDetail": {
     "title": "Batch",
     "back": "Batches",

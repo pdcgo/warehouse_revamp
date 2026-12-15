@@ -5,13 +5,15 @@ import { ArrowLeft } from "lucide-react";
 // A BATCH PAGE'S TITLE ROW — back as an icon, the batch's OWN number as the heading (the one in a label's QR) with its
 // badges beside it, and the acts held to the right. ONE builder, drawn twice: as the page's title, and as the sticky bar
 // once that title has scrolled behind it (the-title-row-is-the-sticky-bar) — so nothing can be done from one that the
-// other lacks. The rack page's row (RackTitleRow) with a batch's facts in it.
+// other lacks. The rack page's row (RackTitleRow) with a batch's facts in it. Two pages draw it: the warehouse's batch page and
+// a selling team's (the-selling-team-has-a-batch-list), each under its own test-id prefix.
 //
 // The bar names the PRODUCT under the number: on the page the product sits under the title row, but once that has
 // scrolled away *Batch #5031* alone says nothing about what is being read. So the page watches the whole heading — the
 // row AND the product under it — and the bar shows only once both are gone, never the product twice.
 //
-// Test ids: `batch-detail-back`, `batch-detail-name` on the page's row; `batch-detail-sticky-back` on the bar's. The
+// Test ids: `<prefix>-back`, `<prefix>-name` on the page's row; `<prefix>-sticky-back` on the bar's (`batch-detail` unless
+// told). The
 // badges and the actions are the caller's, built per row with their own ids.
 export function BatchTitleRow({
   stuck,
@@ -21,6 +23,7 @@ export function BatchTitleRow({
   backLabel,
   onBack,
   actions,
+  testIdPrefix = "batch-detail",
 }: {
   /** The bar's copy — smaller, cut to one line, the product under the number. */
   stuck: boolean;
@@ -33,6 +36,8 @@ export function BatchTitleRow({
   onBack: () => void;
   /** Held to the right. On a phone, `CompactActions` (a-phone-header-action-is-an-icon). */
   actions?: ReactNode;
+  /** The row's test ids start with it — the warehouse's page keeps `batch-detail`. */
+  testIdPrefix?: string;
 }) {
   return (
     // On a phone the row is as tight as the bar's (every-phone-title-is-20px).
@@ -43,7 +48,7 @@ export function BatchTitleRow({
         flexShrink={0}
         aria-label={backLabel}
         title={backLabel}
-        data-testid={stuck ? "batch-detail-sticky-back" : "batch-detail-back"}
+        data-testid={stuck ? `${testIdPrefix}-sticky-back` : `${testIdPrefix}-back`}
         onClick={onBack}
       >
         <Icon as={ArrowLeft} boxSize="4" />
@@ -62,7 +67,7 @@ export function BatchTitleRow({
         </Stack>
       ) : (
         <Flex align="center" gap="2" wrap="wrap" flex="1" minW="0">
-          <Heading size="lg" data-testid="batch-detail-name">
+          <Heading size="lg" data-testid={`${testIdPrefix}-name`}>
             {title}
           </Heading>
           {badges}

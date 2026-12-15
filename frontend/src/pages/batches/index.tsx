@@ -33,8 +33,8 @@ import { PRESSABLE } from "../../lib/motion";
 import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { RackPill } from "../../features/inventory/RackPill";
-import { ExpiryLine, ExpiryMark } from "./components/BatchExpiry";
-import { ExpirySelect } from "./components/ExpirySelect";
+import { ExpiryLine, ExpiryMark } from "../../features/inventory/BatchExpiry";
+import { ExpirySelect } from "../../features/inventory/ExpirySelect";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 

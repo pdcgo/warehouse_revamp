@@ -86,6 +86,8 @@ export const ASellingTeamGetsTheSellingMenu: Story = {
     await expect(canvas.getByRole("link", { name: "Discover Product" })).toBeVisible();
     // …and the team's bundles — picking recipes, a catalogue thing (docs/business/product/product_bundle.md).
     await expect(canvas.getByRole("link", { name: "Bundles" })).toHaveAttribute("href", "/products/bundles");
+    // …and its batches — every delivery of its goods, in every warehouse (the-selling-team-has-a-batch-list).
+    await expect(canvas.getByRole("link", { name: "Batches" })).toHaveAttribute("href", "/products/batches");
 
     // Its Inventaris: the restock it asks for, the transfer it opens, the parcel it asks a warehouse to send. A rack belongs
     // to the building that holds it, not to the team that raises the restock — so a selling team gets no placement screen

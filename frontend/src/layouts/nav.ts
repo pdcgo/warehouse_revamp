@@ -353,6 +353,9 @@ const PRODUCTS_GROUP: MenuGroup = {
     // The team's picking recipes (docs/business/product/product_bundle.md) — a catalogue thing: which products go
     // together, never stock.
     { to: "/products/bundles", label: "nav.bundles", icon: PackageOpen },
+    // The team's batches — every delivery of its goods, in every warehouse holding them (owner: *"di selling product ada
+    // batch"*, the-selling-team-has-a-batch-list): the warehouse's Batch list, read by the team that owns the goods.
+    { to: "/products/batches", label: "nav.batches", icon: Layers },
   ],
 };
 

@@ -56,6 +56,8 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [a-phone-batch-block-is-short](#a-phone-batch-block-is-short) | on a phone a batch's block is its number, Habis/Tersedia and date, whose goods, *Siap 7 · Rp 463.169*, its source and how long until it expires — no product name, no SKU, no racks, no price × count, no expiry day |
 | [the-batch-source-is-a-badge](#the-batch-source-is-a-badge) | on the batch list where a batch came from is a badge under its number — a restock blue with a truck, a return purple with the undo arrow — still opening it; a batch's page keeps its link |
 | [habis-is-red-and-tersedia-green](#habis-is-red-and-tersedia-green) | every batch list row says whether anything is left — *Habis* in red at 0 Siap, *Tersedia* in green otherwise; under Siap on a desktop, beside the number on a phone |
+| [the-selling-team-has-a-batch-list](#the-selling-team-has-a-batch-list) | a selling team has a Batch list too — under Produk, after Bundel, at `/products/batches`: the warehouse list drawn for the team that owns the goods — Gudang where it had Tim, no Rak, Koreksi Harga in the ⋯, a row opens [its own page](#a-selling-teams-batch-has-its-own-page); the search, the expiry and the dates held and marked |
+| [a-selling-teams-batch-has-its-own-page](#a-selling-teams-batch-has-its-own-page) | the selling team's Batch row opens a page of its own, `/products/batches/:batchId?product=` — the warehouse's batch page without Penempatan or Sesuaikan Stok, Koreksi Harga in the heading, the warehouse in the product card; read through its product, marked |
 
 ## the-batches-follow-the-screen-rules
 
@@ -1187,6 +1189,122 @@ the crew's expiry report is this list filtered *Kedaluwarsa ≤ 30 hari*, *"each
 see where it is. A desktop row still does. Not marked on the screen: the mark is a pending entry and nothing here is
 unfinished ([a-conflict-with-a-business-decision-is-said-in-its-mark](context_decision.md#a-conflict-with-a-business-decision-is-said-in-its-mark) —
 *"a conflict alone, with nothing unfinished, has not come up"*).
+
+## the-selling-team-has-a-batch-list
+
+> Owner, in chat (2026-12-11): *"di selling product ada batch"*, then, asked what was meant — *"halaman yang mirip dengan
+> batch di gudang"*. On the marks, offered to drop the filters that narrow nothing: *"tidak usah"*; on the expiring card,
+> offered it back with a dash: *"pasang, tapi 0 saja"*.
+
+A SELLING team gets a Batch list of its own: the warehouse's list ([the-batches-follow-the-screen-rules](#the-batches-follow-the-screen-rules)),
+drawn for the team that OWNS the goods — every delivery of them, in every warehouse holding them.
+
+```
+Produk ▸ Produk Saya · Temukan Produk · Bundel · Batch          ← the menu line, /products/batches
+
+Batch ?
+Stok tim ini yang masuk bersamaan dengan harga yang sama — … di gudang mana pun.
+[⚠ what it cannot do yet ⌄]
+[Batch 82] [Nilai siap Rp 59.576.190] [Kedaluwarsa ≤ 30 hari ⚠4  0]
+[⌕ Cari batch, resi, atau produk  ⚠1] [Semua gudang ⌄] [Semua kedaluwarsa ⌄ ⚠2] [📅 Tiba ⌄ ⚠3] [↺ Reset]
+Batch              Produk                  Gudang         Tiba          Siap   Biaya/pcs   Nilai siap   ⋯
+#7003              Minyak Goreng Sawit …   Gudang Pusat   5 Okt 13:05     24   Rp 46.500   Rp 1.116.000
+(🚚 Restok #7003)  SL-03-ANG-001                          ⧗ 5 Okt 2027  Tersedia
+```
+
+| | the warehouse's list | the selling team's |
+| --- | --- | --- |
+| where | Inventaris ▸ Batch, `/inventories/batches` | Produk ▸ Batch (after Bundel), `/products/batches`; a warehouse at this address lands on its own |
+| read | BatchList — one warehouse | OwnerBatchList with no product — every batch the team owns |
+| whose goods | the **Tim** column and filter | always this team — gone; **Gudang** in their place, column and filter (narrows the list) |
+| racks | the **Rak** column | none — the racks are the warehouse's |
+| a row's ⋯ | the four adjust reasons | **Koreksi Harga** — the owner's act on a batch, to its Owner and Admin, Root and the Administrator, as on its product's page; a CS reads only |
+| a row opens | the batch's page | the batch's **own page**, the selling team's ([a-selling-teams-batch-has-its-own-page](#a-selling-teams-batch-has-its-own-page)), Back here |
+| the cards | Batch · Nilai siap · Kedaluwarsa ≤ 30 hari | the same three — Kedaluwarsa ≤ 30 hari a **0** standing in, ⚠ on the card |
+| a phone's block | whose goods on its second line | the product and its warehouse there |
+| unchanged | | the title with its ?, the source badge, Habis/Tersedia, the expiry icon under Tiba, the growing pager, the filters in the URL |
+
+**Marked, not built** ([features/pending](../../../frontend/src/pages/selling-batches/pending.ts)): the search, the expiry
+filter and the date range are held in the URL as the warehouse list's and narrow nothing (`dropped`) — kept, not
+dropped from the screen (*"tidak usah"*); the *Kedaluwarsa ≤ 30 hari* card shows **0**, a stand-in rather than a count
+(`sample`, *"pasang, tapi 0 saja"*) — never a count of the page's rows, which would be wrong for the list.
+
+**No row lights up under the pointer** — [a-table-row-lights-up](context_decision.md#a-table-row-lights-up) holds here;
+[a-batch-row-lights-up](#a-batch-row-lights-up) is the warehouse list's, and whether it is every plain table's is the
+open question under # Contradiction.
+
+| | |
+| --- | --- |
+| built | `pages/selling-batches/` (`SellingBatchesPage`, `pending.ts`), `useTeamBatches` (features/products/queries.ts), the menu line (nav.ts `PRODUCTS_GROUP`), the route (router.tsx `SellingBatchesRoute`); `ExpirySelect` and `BatchExpiry` moved to `features/inventory/` — two pages read them now |
+| pinned by | *Pages/Selling/Products/Batches/List* — Default, Mobile, the warehouse filter, the marked filters, the source badge, a row opening its batch, Koreksi Harga, a CS, no batches yet; *Layouts/Desktop/Menu* › *Selling menu* |
+
+```mermaid
+flowchart LR
+  M["Produk ▸ Batch"] --> L["/products/batches"]
+  L -->|"a warehouse"| W["/inventories/batches"]
+  L -->|"a selling team"| R["OwnerBatchList, no product"]
+  R --> row["a row"]
+  row -->|"click"| P["/products/batches/:batchId?product="]
+  row -->|"source badge"| S["/inventories/restock/:id"]
+  row -->|"⋯"| K["Koreksi Harga"]
+```
+
+## a-selling-teams-batch-has-its-own-page
+
+> Owner, in chat (2026-12-11): a row opened its product's page — *"detailnya kok produk?"*; offered a batch page of the
+> team's own: *"sesuaikan juga detailnya"*.
+
+The selling team's Batch row opens a page of ITS batch — the warehouse's batch page
+([a-batch-page-is-one-page-of-sections](#a-batch-page-is-one-page-of-sections)) drawn for the team that owns the goods, at
+`/products/batches/:batchId?product=<its product>`; Back returns to the list with its filters.
+
+```
+┌ Riwayat ┐   ←  Batch #7003  [Restok] ⚠1                                            [🏷 Koreksi Harga]
+└ Info    ┘   ┌───────────────────────────────────────────────────────────────────────────────────────┐
+              │ [img] Minyak Goreng Sawit 2L — Satuan · SL-03-ANG-001   │ [GP] Gudang Pusat  Gudang    │
+              └───────────────────────────────────────────────────────────────────────────────────────┘
+              [Siap 24] [Tiba 24] [Rusak 0 ⚠2] [Hilang 0 ⚠2] [Terpakai 0 ⚠2]
+              ┌ Riwayat ⚠3 ── (Tanggal) (Kegiatan) ─────────────┐   ┌ Info Batch ── Dari · Diterima oleh ─────┐
+              └─────────────────────────────────────────────────┘   │ Tiba pada · Harga satuan · Kedaluwarsa  │
+```
+
+| | the warehouse's page | the selling team's |
+| --- | --- | --- |
+| where | `/inventories/batches/:batchId` | `/products/batches/:batchId?product=`; a warehouse at this address lands on its own |
+| the product card's right side | the team that owns it | the **warehouse** holding it |
+| Penempatan | the racks it was put on | none — the racks are the warehouse's |
+| the heading's act | Sesuaikan Stok | **Koreksi Harga** (to the Owner and Admin, Root and the Administrator, a batch whose cost is known); on a phone its icon alone; a CS reads only |
+| the strip | Siap · Tiba · Rusak · Hilang · Terpakai, each with its worth | the same five — Siap and Tiba with their worth, Rusak, Hilang and Terpakai their count only, ⚠ |
+| Riwayat | the batch's ledger | the product's ledger in the batch's warehouse, this batch's rows kept, the date and the kind filters as the warehouse's |
+| Info | Dari · Diterima oleh · Tiba pada · Harga satuan · Kedaluwarsa | the same |
+
+**Why `?product=` rides in the address.** The team reads its batches through its PRODUCT (`OwnerBatchList`,
+`OwnerStockHistory`); a batch's own read is the warehouse's. So the list puts the product in the link, and a link
+without it finds nothing — the page says *not found* rather than guess.
+
+**Marked, not built** ([pending.ts](../../../frontend/src/pages/selling-batch-detail/pending.ts)):
+
+| mark | kind | what |
+| --- | --- | --- |
+| batchRead | interim | the batch is found among its product's batches (at most 200) — one read for one batch does not exist for this team |
+| figureValues | missing | Rusak, Hilang and Terpakai show their count, not their worth — never units × today's price |
+| historyRead | interim | Riwayat reads the product's last 200 movements in that warehouse and keeps this batch's — an older row is not there |
+
+| | |
+| --- | --- |
+| built | `pages/selling-batch-detail/` (`SellingBatchDetailPage`, `sections.ts`, `pending.ts`), `useOwnerBatch` and `useOwnerBatchHistory` (features/products/queries.ts), the route (router.tsx `SellingBatchDetailRoute`); `BatchTitleRow` moved to `features/inventory/` with a `testIdPrefix` — two pages draw it now; the Storybook stub's `ownerStockHistory` filters by kind and date |
+| pinned by | *Pages/Selling/Products/Batches/Detail* — Default, Mobile, the marks, Koreksi Harga, a CS, Back to the list, no product in the address; *…/List* › *a row opens its batch* |
+
+```mermaid
+flowchart LR
+  row["a row of /products/batches"] -->|"click"| D["/products/batches/:batchId?product="]
+  D --> B["OwnerBatchList of the product — find the batch"]
+  D --> H["OwnerStockHistory of the product in its warehouse — keep the batch's rows"]
+  D -->|"no product"| N["not found"]
+  D -->|"Back"| row
+  D -->|"Koreksi Harga"| K["the dialog on this batch"]
+  D -->|"a warehouse"| W["/inventories/batches/:batchId"]
+```
 
 # Contradiction
 

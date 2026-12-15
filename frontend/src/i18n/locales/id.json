@@ -3691,6 +3691,48 @@
     },
     "colRacks": "Rak"
   },
+  "sellingBatches": {
+    "selectTeam": "Pilih tim untuk melihat batch-nya.",
+    "subtitle": "Stok tim ini yang masuk bersamaan dengan harga yang sama — satu per produk di tiap restok yang diterima, di gudang mana pun.",
+    "warehouseAll": "Semua gudang",
+    "colWarehouse": "Gudang",
+    "noneHint": "Batch dibuat saat gudang menerima restok tim ini — satu untuk tiap produk yang ada unit bagusnya.",
+    "pending": {
+      "search": {
+        "label": "Pencarian",
+        "reason": "Mengetik belum menyaring apa pun — batch tim ini belum bisa dicari menurut batch, resi, atau produk, jadi daftarnya tetap utuh."
+      },
+      "expiry": {
+        "label": "Filter kedaluwarsa",
+        "reason": "Memilih kedaluwarsa belum menyaring daftar — batch tim ini belum bisa dibaca menurut kedaluwarsanya, jadi semua batch tetap tampil."
+      },
+      "dateRange": {
+        "label": "Rentang tanggal",
+        "reason": "Memilih tanggal belum menyaring daftar — batch tim ini belum bisa dibaca menurut tanggal tiba atau kedaluwarsanya, jadi rentangnya diabaikan."
+      },
+      "expiringCount": {
+        "label": "Kedaluwarsa ≤ 30 hari",
+        "reason": "Angka 0 hanya pengganti, bukan hitungan — bacaan batch tim ini belum memberi jumlah batch yang kedaluwarsa dalam 30 hari."
+      }
+    }
+  },
+  "sellingBatchDetail": {
+    "warehouse": "Gudang",
+    "pending": {
+      "batchRead": {
+        "label": "Bacaan batch",
+        "reason": "Batch dicari lewat daftar batch produknya — alamatnya membawa produk, dan tanpa itu batch tidak bisa dibaca."
+      },
+      "figureValues": {
+        "label": "Nilai rusak, hilang, dan terpakai",
+        "reason": "Rusak, Hilang, dan Terpakai hanya menampilkan jumlah unitnya — nilainya belum dibaca untuk tim pemilik batch."
+      },
+      "historyRead": {
+        "label": "Bacaan riwayat",
+        "reason": "Riwayat membaca 200 pergerakan terbaru produk ini di gudangnya dan menyimpan milik batch ini — yang lebih lama dari itu tidak tampil."
+      }
+    }
+  },
   "batchDetail": {
     "title": "Batch",
     "back": "Batch",
