@@ -77,9 +77,35 @@ export const expenseScenario = {
   lastAdjust: undefined as undefined | { teamId: bigint; expenseId: bigint; amount: number; note: string },
   /** How many times ExpenseList was asked — a read-only story pins that the screen still reads. */
   listCalls: 0,
+  /**
+   * EVERY ExpenseList request, in order, as the server received it — a story pins what the page SENT: each filter's
+   * field, `skipTotals` while a phone's statistics are shut, and the pages Ekspor walked. An unset proto3 field is the
+   * message's default here (`financeAccountId` 0n, `search` ""), never absent.
+   */
+  listRequests: [] as ExpenseListSent[],
+  /** Set by a story: the ExpenseList read of THIS page (1-based) fails once as a server fault — Ekspor's error toast. */
+  faultListPage: 0,
   /** Set by a story: the next ExpenseAdjust fails as a server FAULT (Unavailable, a Go error's text) — not a refusal. */
   faultNextAdjust: false,
 };
+
+/** One ExpenseList request as the stub received it (expenseScenario.listRequests). */
+export interface ExpenseListSent {
+  teamId: bigint;
+  from: string;
+  to: string;
+  kind: ExpenseKind;
+  type: ExpenseType;
+  shopId: bigint;
+  financeAccountId: bigint;
+  search: string;
+  page: number;
+  limit: number;
+  skipTotals: boolean;
+}
+
+/** A STORY'S CHECK: the ExpenseList requests sent since the story began (the page's reads and Ekspor's walk). */
+export const expenseListRequests = (): readonly ExpenseListSent[] => expenseScenario.listRequests;
 
 /**
  * A STORY'S SETUP: more rows on the book, as the server stored them — the typed month the expense-types stories read
@@ -100,6 +126,8 @@ export function resetExpenseStub() {
   expenseScenario.lastCreate = undefined;
   expenseScenario.lastAdjust = undefined;
   expenseScenario.listCalls = 0;
+  expenseScenario.listRequests = [];
+  expenseScenario.faultListPage = 0;
   expenseScenario.faultNextAdjust = false;
 }
 
@@ -238,27 +266,59 @@ function totalsOf(matched: ExpenseFixture[]) {
 export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
   expenseList: (req) => {
     expenseScenario.listCalls++;
+    expenseScenario.listRequests.push({
+      teamId: req.teamId,
+      from: req.filter?.from ?? "",
+      to: req.filter?.to ?? "",
+      kind: req.filter?.kind ?? ExpenseKind.UNSPECIFIED,
+      type: req.filter?.type ?? ExpenseType.UNSPECIFIED,
+      shopId: req.filter?.shopId ?? 0n,
+      financeAccountId: req.filter?.financeAccountId ?? 0n,
+      search: req.filter?.search ?? "",
+      page: req.page?.page ?? 0,
+      limit: req.page?.limit ?? 0,
+      skipTotals: req.skipTotals === true,
+    });
     mayRead();
     if (req.teamId === 0n) throw invalid("team_id: value must be greater than 0");
     if (!req.page) throw invalid("page: value is required");
+    if (expenseScenario.faultListPage !== 0 && req.page.page === expenseScenario.faultListPage) {
+      expenseScenario.faultListPage = 0;
+      throw new ConnectError("expense_service: dial tcp 127.0.0.1:5433: connect: connection refused", Code.Unavailable);
+    }
 
     const from = req.filter?.from ?? "";
     const to = req.filter?.to ?? "";
     const kind = req.filter?.kind ?? ExpenseKind.UNSPECIFIED;
     const type = req.filter?.type ?? ExpenseType.UNSPECIFIED;
     const shopId = req.filter?.shopId ?? 0n;
+    const accountId = req.filter?.financeAccountId ?? 0n;
+    const words = (req.filter?.search ?? "").trim().toLocaleLowerCase("id");
 
-    const matched = rows
+    // The team and the period — the scope every read starts from (expense_list.go's teamPeriod).
+    const scoped = rows
       .filter((r) => r.teamId === req.teamId)
-      .filter((r) => (from === "" || r.occurredAt >= from) && (to === "" || r.occurredAt <= to))
+      .filter((r) => (from === "" || r.occurredAt >= from) && (to === "" || r.occurredAt <= to));
+    // WORDS IN THE NOTE — an expense and its corrections MATCH TOGETHER: the words in the expense's note or any
+    // correction's bring the expense and every correction of it (expenseOfRow), case-insensitive, within the period.
+    const familyOf = (r: ExpenseFixture) => (r.adjustsExpenseId === 0n ? r.id : r.adjustsExpenseId);
+    const found = new Set(scoped.filter((r) => r.note.toLocaleLowerCase("id").includes(words)).map(familyOf));
+
+    // THE STRIP'S ROWS — every filter BUT Jenis (filteredBy(…, false)): the cards keep every group's figure while one is
+    // chosen. The account that paid: a correction carries its expense's; an old expense (0) only with none picked.
+    const base = scoped
+      .filter((r) => shopId === 0n || r.shopId === shopId)
+      .filter((r) => accountId === 0n || r.financeAccountId === accountId)
+      .filter((r) => words === "" || found.has(familyOf(r)));
+    const matched = base
       .filter((r) => kind === ExpenseKind.UNSPECIFIED || r.kind === kind)
       .filter((r) => type === ExpenseType.UNSPECIFIED || r.type === type)
-      .filter((r) => shopId === 0n || r.shopId === shopId)
       // occurred_at DESC, id DESC — an adjustment sits just above the expense it corrects.
       .sort((a, b) => (a.occurredAt === b.occurredAt ? (a.id > b.id ? -1 : 1) : a.occurredAt > b.occurredAt ? -1 : 1));
 
-    // The WHOLE period, adjustments included (each carries its expense's kind and type) — never the page.
-    const totals = totalsOf(matched);
+    // The WHOLE period, adjustments included (each carries its expense's kind and type) — never the page; Jenis aside
+    // (stripTotals). None at all on `skip_totals` — a phone's shut statistics, Ekspor's walk.
+    const totals = req.skipTotals ? undefined : totalsOf(base);
 
     const limit = req.page.limit || 20;
     const current = req.page.page || 1;

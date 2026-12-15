@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { expenseCardValue } from "../shared/expense_strip";
 
 // ── adjust expense — docs/acceptances/financial_account/expense.md (§ adjust and cancel), its e2e given as selling:owner
 //
@@ -49,7 +50,8 @@ import { API_URL } from "../env";
 //   (three days ago, not today) and signed −100.000; the list gains exactly that row: the Adjustment badge
 //   (`expense-adjustment-<id>`), −Rp 100.000, and the SAME date cell as the expense's own row.
 // - `expense shows now Rp 400.000` — the expense row keeps Rp 500.000 (`expense-amount-<id>`) and reads
-//   "now Rp 400.000" (`expense-net-<id>`); the month's Total reads Rp 400.000.
+//   "now Rp 400.000" (`expense-net-<id>`); the Total card of the expense's month (`expenses-card-total-value`, the month
+//   card's Total until #460 — the-expenses-list-takes-the-list-shape) reads Rp 400.000.
 // - `paying account gets Rp 100.000 back` — the account's own page, polled: Rp 9.500.000 before the WHEN → Rp 9.600.000.
 // - `correction counted in expense analytic metric on the day it was made` — Analytic › Expenses by day (7 days), read
 //   as the owner: before the WHEN the expense's day reads Rp 500.000 and today has nothing; after it today reads
@@ -192,13 +194,13 @@ async function signInAs(page: Page, s: Seat) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), s.team);
 }
 
-// Biaya on the month that holds `on` (it opens on this month; the expense may sit in the last one).
+// Biaya on the month that holds `on` — it opens on this month; the expense may sit in the last one, opened by its month
+// link `?month=YYYY-MM` (since #460 the period is a date range picker, and an old month link still opens that month —
+// the-expenses-list-takes-the-list-shape).
 async function openExpenses(page: Page, on: string) {
-  await page.goto("/expenses");
+  const month = on.slice(0, 7);
+  await page.goto(month === TODAY.slice(0, 7) ? "/expenses" : `/expenses?month=${month}`);
   await expect(page.getByTestId("expenses-table")).toBeVisible();
-  if (on.slice(0, 7) !== TODAY.slice(0, 7)) {
-    await page.getByTestId("expenses-month").fill(on.slice(0, 7));
-  }
 }
 
 // The account's own page, re-read until the listener's post has landed.
@@ -301,7 +303,7 @@ test.describe("selling:owner wants to correct a cost (expense Rp 500.000 · redu
       const row = page.getByTestId(`expense-row-${s.expense}`);
       await expect.soft(row.getByTestId(`expense-amount-${s.expense}`)).toHaveText(rp(500_000));
       await expect.soft(row.getByTestId(`expense-net-${s.expense}`)).toHaveText(`now ${rp(400_000)}`);
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText(rp(400_000));
+      await expect.soft(expenseCardValue(page, "total")).toHaveText(rp(400_000));
     });
 
     await test.step("then: paying account gets Rp 100.000 back", async () => {

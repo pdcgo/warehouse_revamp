@@ -3,11 +3,12 @@ import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { asRoot, call, login, rupiah, signInAs, today } from "../shared/metric_ground";
 import { SUFFIX } from "../shared/restock_helpers";
+import { expenseCardValue, inExpenseDetails } from "../shared/expense_strip";
 
 // ── record expense, the five types for a warehouse's costs — a SELLING team's side (backlog #175) ─────────────────────
 //
 // Regression coverage of what backlog #175 built; no acceptance row names the five yet, so every check is a step named
-// `regression: …` (docs/acceptances/guide.md). The warehouse team's own Biaya (its card and filter without Iklan / Modal)
+// `regression: …` (docs/acceptances/guide.md). The warehouse team's own Biaya (its cards and filter without Iklan / Modal)
 // is another spec's.
 //
 // Business rule (docs/business/financial_account/context_decision.md):
@@ -18,7 +19,8 @@ import { SUFFIX } from "../shared/restock_helpers";
 //   air* (en *Electricity · water*). The picker places them among the older types, which keep their order — Gaji: Gaji
 //   pokok, Upah harian · lembur, Bonus, Iuran; Operasional: Sewa tempat, Listrik · air, Internet, Dapur, Alat,
 //   Perlengkapan, Bahan packing, Transport, Perbaikan, Biaya bank, Selisih. Everything that lists the types takes them
-//   from that one table: Biaya's month card, the rows' *Grup › Jenis*, and Analytic's Expenses — five fields appended
+//   from that one table: Biaya's cards (each group's types behind its card's Rincian › since #460,
+//   the-expenses-list-takes-the-list-shape), the rows' *Grup › Jenis*, and Analytic's Expenses — five fields appended
 //   (ExpensesMetric 27–31: rent, packing_material, transport, repairs, daily_wages), shown under their groups in Biaya's
 //   order, so it offers 28 figures (23 before).
 // The UI under test is English: the labels are en.json's expenses.types.type.*; the test ids are the type's key
@@ -29,9 +31,9 @@ import { SUFFIX } from "../shared/restock_helpers";
 // owner user, one operational account opened today at Rp 10.000.000 — so every figure read is exactly this spec's.
 // THE WHEN, as the owner does it: Biaya › Record, the picker read, Daily wages · overtime recorded through the dialog;
 // the other four (Rent, Packing material, Transport, Repairs) recorded by ExpenseCreate under the OWNER's own token, each
-// its own amount, today. Then Biaya's month card, the account, and Analytic › Expenses by day are read.
+// its own amount, today. Then Biaya's cards and their Rincian, the account, and Analytic › Expenses by day are read.
 
-test.use({ timezoneId: "Asia/Jakarta" }); // the runner's browser is UTC; Biaya's month and the dialog's day are Jakarta's
+test.use({ timezoneId: "Asia/Jakarta" }); // the runner's browser is UTC; Biaya's period and the dialog's day are Jakarta's
 test.describe.configure({ timeout: 180_000 });
 
 const PASSWORD = "e2e-warehouse-costs-pass-1";
@@ -42,7 +44,8 @@ const ACCOUNT_NAME = `E2E TY5 BCA ${SUFFIX}`;
 const CREATE = "expense.v1.ExpenseService/ExpenseCreate";
 const ANALYTIC = "/analytic?g=daily&m=metrics/expenses&r=7d";
 
-// ExpenseKind's numbers — the card's and the picker's group ids.
+// ExpenseKind's numbers — the picker's group ids (`expense-type-select-group-<n>`). A card's key is the group's WORD
+// since #460 (`expenses-card-<kind>` — the `kind` of each type below).
 const KIND = { payroll: 2, operational: 3 } as const;
 
 // The picker's groups, in the order #175 set (en.json's words, the type's key).
@@ -241,7 +244,7 @@ test.describe("selling:owner wants to record a warehouse's costs (rent, packing 
   test("selling:owner record expense — the five, on Biaya, the account and Analytic", async ({ page }) => {
     await openBiaya(page);
     await expect(page.getByTestId("expenses-empty")).toBeVisible();
-    await expect(page.getByTestId("expenses-total")).toHaveText("Rp 0");
+    await expect(expenseCardValue(page, "total")).toHaveText("Rp 0");
 
     // WHEN — Daily wages · overtime, through the dialog.
     await page.getByTestId("open-record-cost").click();
@@ -268,11 +271,14 @@ test.describe("selling:owner wants to record a warehouse's costs (rent, packing 
       expect.soft(recorded.type).toBe(WAGES.type);
       expect.soft(recorded.kind).toBe("EXPENSE_KIND_PAYROLL");
       await expect.soft(page.getByTestId(`expense-type-${recorded.id}`)).toHaveText(`Payroll › ${WAGES.label}`);
-      const line = page.getByTestId(`expenses-group-${KIND.payroll}`).getByTestId(`expenses-total-type-${WAGES.key}`);
-      await expect.soft(line).toContainText(WAGES.label);
-      await expect.soft(line.locator("xpath=./p")).toHaveText(rupiah(WAGES.amount));
-      await expect.soft(page.getByTestId(`expenses-total-kind-${KIND.payroll}`)).toHaveText(rupiah(WAGES.amount));
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText(rupiah(WAGES.amount));
+      await expect.soft(expenseCardValue(page, WAGES.kind)).toHaveText(rupiah(WAGES.amount));
+      await expect.soft(expenseCardValue(page, "total")).toHaveText(rupiah(WAGES.amount));
+      // Its line sits behind the Payroll card's Rincian › (a-breakdown-opens-from-rincian, #460).
+      await inExpenseDetails(page, WAGES.kind, async (dialog) => {
+        const line = dialog.getByTestId(`expenses-total-type-${WAGES.key}`);
+        await expect.soft(line).toContainText(WAGES.label);
+        await expect.soft(line.locator("xpath=./p")).toHaveText(rupiah(WAGES.amount));
+      });
     });
 
     // WHEN — the other four, by ExpenseCreate under the owner's own token, each its own amount, today.
@@ -291,28 +297,31 @@ test.describe("selling:owner wants to record a warehouse's costs (rent, packing 
       ).expense.id;
     }
     await page.reload();
-    await expect(page.getByTestId("expenses-total")).toHaveText(rupiah(SUM));
+    await expect(expenseCardValue(page, "total")).toHaveText(rupiah(SUM));
 
     await test.step(
-      "regression: Biaya's month card shows each of the five its own figure, and Operational, Payroll and the month total add them",
+      "regression: Biaya's Rincian shows each of the five its own figure, and the Operational, Payroll and Total cards add them",
       async () => {
-        for (const f of FIVE) {
-          const line = page.getByTestId(`expenses-group-${KIND[f.kind]}`).getByTestId(`expenses-total-type-${f.key}`);
-          await expect.soft(line, f.key).toContainText(f.label);
-          await expect.soft(line.locator("xpath=./p"), f.key).toHaveText(rupiah(f.amount));
+        // Each group's types sit behind its card's Rincian › (a-breakdown-opens-from-rincian, #460) — one dialog at a time.
+        for (const group of ["operational", "payroll"] as const) {
+          const five = FIVE.filter((f) => f.kind === group);
+          await inExpenseDetails(page, group, async (dialog) => {
+            for (const f of five) {
+              const line = dialog.getByTestId(`expenses-total-type-${f.key}`);
+              await expect.soft(line, f.key).toContainText(f.label);
+              await expect.soft(line.locator("xpath=./p"), f.key).toHaveText(rupiah(f.amount));
+            }
+            // Under each group only the types with a figure, in the picker's order.
+            expect
+              .soft(await idsIn(page, "expenses-breakdown", "expenses-total-type-"), group)
+              .toEqual(five.map((f) => `expenses-total-type-${f.key}`));
+          });
         }
-        // Under each group only the types with a figure, in the picker's order.
-        expect
-          .soft(await idsIn(page, `expenses-group-${KIND.operational}`, "expenses-total-type-"))
-          .toEqual(FOUR.map((f) => `expenses-total-type-${f.key}`));
-        expect.soft(await idsIn(page, `expenses-group-${KIND.payroll}`, "expenses-total-type-")).toEqual([
-          `expenses-total-type-${WAGES.key}`,
-        ]);
-        await expect.soft(page.getByTestId(`expenses-total-kind-${KIND.operational}`)).toHaveText(rupiah(OPERATIONAL_SUM));
-        await expect.soft(page.getByTestId(`expenses-total-kind-${KIND.payroll}`)).toHaveText(rupiah(WAGES.amount));
-        // All five are spending (money out, not capital): the month's Spending and its total are their sum.
-        await expect.soft(page.getByTestId("expenses-total-spending")).toHaveText(rupiah(SUM));
-        await expect.soft(page.getByTestId("expenses-total")).toHaveText(rupiah(SUM));
+        await expect.soft(expenseCardValue(page, "operational")).toHaveText(rupiah(OPERATIONAL_SUM));
+        await expect.soft(expenseCardValue(page, "payroll")).toHaveText(rupiah(WAGES.amount));
+        // All five are spending (money out, not capital): the Spending card and the Total card are their sum.
+        await expect.soft(expenseCardValue(page, "spending")).toHaveText(rupiah(SUM));
+        await expect.soft(expenseCardValue(page, "total")).toHaveText(rupiah(SUM));
         // Each row reads Group › Type.
         for (const f of FOUR) {
           await expect.soft(page.getByTestId(`expense-type-${ids[f.key]}`)).toHaveText(`Operational › ${f.label}`);

@@ -4,6 +4,7 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { SUFFIX } from "../shared/restock_helpers";
 import { asRoot, root, signInAs, today } from "../shared/metric_ground";
+import { expenseCard, expenseCardValue } from "../shared/expense_strip";
 
 // ── the root team holds its own accounts and records its own expenses — #176 ─────────────────────────────────────────
 //
@@ -21,8 +22,12 @@ import { asRoot, root, signInAs, today } from "../shared/metric_ground";
 //   warehouse's: Gaji, Operasional, Lainnya — no Iklan (head office has no shops), no Prive / Setoran modal (its
 //   capital stays on its account page); the server refuses those from a team that does not sell (InvalidArgument,
 //   "only a selling team records …"). The team picker (#177) is NOT in this slice.
-// - a-warehouse-records-its-expenses / five-types-for-a-warehouses-costs — the picker, the month card and the filter
+// - a-warehouse-records-its-expenses / five-types-for-a-warehouses-costs — the picker, the card strip and the filter
 //   a warehouse's Biaya draws (recordableTypes), with the five new types.
+// - the-expenses-list-takes-the-list-shape (docs/technical/frontend/financial_accounts_decision.md, #460) — the month
+//   card is gone: the period's figures are READ-ONLY cards (`expenses-strip`: Total · Biaya · Uang masuk, then one card
+//   per group the team may use — no Iklan here, no Modal at Rp 0), and Jenis is the filter bar's `expenses-filter-kind`.
+//   Read through ../shared/expense_strip.
 //
 // ⚠ TEAM 1 IS SHARED by every spec of a batch (statement_wants_to_read_day_by_day.spec.ts records its costs there, restock_helpers' payingAccount
 // opens operational accounts there): every read
@@ -49,7 +54,8 @@ const LIST = "expense.v1.ExpenseService/ExpenseList";
 const ADMINISTRATOR = { username: `e2ekpadm${SUFFIX}`, name: `Kantor Pusat Administrator ${SUFFIX}` };
 const ADMIN_OWNER = { username: `e2ekpmon${SUFFIX}`, name: `Kantor Pusat Admin Owner ${SUFFIX}` };
 
-// ExpenseKind — the group ids the picker's, the card's and the filter's test ids carry.
+// ExpenseKind — the group ids the picker's and the filter's test ids carry (a group card's id carries its word —
+// expense_strip's `expenseCard(page, kind)` maps the number).
 const KIND = { ads: 1, payroll: 2, operational: 3, other: 4 } as const;
 // What the root team never records (its types are a warehouse's): the Iklan group's types and the capital pair.
 const NEVER = ["adsMarketplace", "contentEndorse", "prive", "capitalDeposit"] as const;
@@ -204,7 +210,7 @@ async function follow(page: Page, href: string) {
 async function openBiayaFromMenu(page: Page) {
   await follow(page, "/expenses");
   await expect(page).toHaveURL(/\/expenses(\?|$)/);
-  await expect(page.getByTestId("expenses-totals")).toBeVisible();
+  await expect(page.getByTestId("expenses-strip")).toBeVisible();
 }
 
 /** A figure on the screen, once drawn, as a number. */
@@ -303,7 +309,7 @@ test.describe("regression: the root team holds its own accounts and records its 
     await test.step("regression: Expenses opens from the root team's Finance line after the accounts group", async () => {
       await openBiayaFromMenu(page);
     });
-    const operationalBefore = await figure(page, `expenses-total-kind-${KIND.operational}`);
+    const operationalBefore = await figure(page, "expenses-card-operational-value");
 
     const expense = await test.step("regression: root records Operational › Internet paid from the account it opened", async () => {
       return record(page, "internet", amount, note, accountId);
@@ -311,9 +317,8 @@ test.describe("regression: the root team holds its own accounts and records its 
 
     await test.step("regression: the row lists under root's name with no by Root team badge — not an override", async () => {
       await listedWithoutBadge(page, expense.id, note, "Internet", /root/i);
-      await expect(page.getByTestId(`expenses-group-${KIND.operational}`).getByTestId(`expenses-total-kind-${KIND.operational}`)).toHaveText(
-        rp(operationalBefore + amount),
-      );
+      // Operasional's figure — its card on the strip now (the-expenses-list-takes-the-list-shape, #460).
+      await expect(expenseCardValue(page, KIND.operational)).toHaveText(rp(operationalBefore + amount));
       // The read the screen draws from says it too: root made it, and it is no override.
       const row = await listedRow(expense.id);
       expect(row?.createdBy).toBe(ROOT_USER_ID);
@@ -352,27 +357,29 @@ test.describe("regression: the root team holds its own accounts and records its 
       await expect(page.getByRole("dialog")).toBeHidden();
     });
 
-    await test.step("regression: the month card draws Gaji, Operasional and Lainnya — no Iklan group and no Modal", async () => {
+    await test.step("regression: the card strip draws Gaji, Operasional and Lainnya — no Iklan card and no Modal", async () => {
+      // The month card's groups are the strip's group cards now (the-expenses-list-takes-the-list-shape, #460).
       for (const kind of [KIND.payroll, KIND.operational, KIND.other]) {
-        await expect(page.getByTestId(`expenses-group-${kind}`), `group ${kind}`).toBeVisible();
-        await expect(page.getByTestId(`expenses-total-kind-${kind}`), `group ${kind}'s figure`).toBeVisible();
+        await expect(expenseCard(page, kind), `group ${kind}`).toBeVisible();
+        await expect(expenseCardValue(page, kind), `group ${kind}'s figure`).toBeVisible();
       }
-      await expect(page.getByTestId("expenses-total-spending")).toBeVisible();
-      await expect(page.getByTestId(`expenses-group-${KIND.ads}`), "the Iklan group").toHaveCount(0);
-      await expect(page.getByTestId(`expenses-total-kind-${KIND.ads}`), "the Iklan figure").toHaveCount(0);
-      await expect(page.getByTestId("expenses-total-capital"), "Modal").toHaveCount(0);
+      await expect(expenseCardValue(page, "spending")).toBeVisible();
+      await expect(expenseCard(page, KIND.ads), "the Iklan card").toHaveCount(0);
+      await expect(expenseCardValue(page, KIND.ads), "the Iklan figure").toHaveCount(0);
+      await expect(expenseCard(page, "capital"), "Modal").toHaveCount(0);
     });
 
     await test.step("regression: the filter offers no Iklan group, Prive or Setoran modal", async () => {
-      await page.getByTestId("expenses-kind-filter").click();
-      await expect(page.getByTestId("expenses-kind-filter-type-internet")).toBeVisible();
-      await expect(page.getByTestId(`expenses-kind-filter-${KIND.operational}`)).toBeVisible();
-      await expect(page.getByTestId(`expenses-kind-filter-group-${KIND.payroll}`)).toBeVisible();
-      await expect(page.getByTestId(`expenses-kind-filter-group-${KIND.ads}`), "the Iklan heading").toHaveCount(0);
-      await expect(page.getByTestId(`expenses-kind-filter-${KIND.ads}`), "the Iklan group option").toHaveCount(0);
-      for (const key of NEVER) await expect(page.getByTestId(`expenses-kind-filter-type-${key}`), key).toHaveCount(0);
+      // Jenis — the filter bar's since #460 (the-expenses-list-takes-the-list-shape); the same groups and types.
+      await page.getByTestId("expenses-filter-kind").click();
+      await expect(page.getByTestId("expenses-filter-kind-type-internet")).toBeVisible();
+      await expect(page.getByTestId(`expenses-filter-kind-${KIND.operational}`)).toBeVisible();
+      await expect(page.getByTestId(`expenses-filter-kind-group-${KIND.payroll}`)).toBeVisible();
+      await expect(page.getByTestId(`expenses-filter-kind-group-${KIND.ads}`), "the Iklan heading").toHaveCount(0);
+      await expect(page.getByTestId(`expenses-filter-kind-${KIND.ads}`), "the Iklan group option").toHaveCount(0);
+      for (const key of NEVER) await expect(page.getByTestId(`expenses-filter-kind-type-${key}`), key).toHaveCount(0);
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("expenses-kind-filter-type-internet")).toBeHidden();
+      await expect(page.getByTestId("expenses-filter-kind-type-internet")).toBeHidden();
     });
   });
 

@@ -14,6 +14,7 @@ import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expe
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
+import { monthRange } from "../../../lib/period";
 import { useExpenses } from "../queries";
 import { RecordExpenseDialog } from "./RecordExpenseDialog";
 
@@ -45,7 +46,18 @@ const BCA_GAJI = account("BCA Gaji").id;
 // invalidates it (queries.ts declares that, not the page).
 
 function MonthProbe() {
-  const query = useExpenses({ teamId: EXPENSE_TEAM, month: CURRENT_MONTH, kind: ExpenseKind.UNSPECIFIED, type: ExpenseType.UNSPECIFIED, page: 1, pageSize: 50 });
+  const query = useExpenses({
+    teamId: EXPENSE_TEAM,
+    ...monthRange(CURRENT_MONTH),
+    kind: ExpenseKind.UNSPECIFIED,
+    type: ExpenseType.UNSPECIFIED,
+    shopId: 0n,
+    accountId: 0n,
+    search: "",
+    page: 1,
+    pageSize: 50,
+    withTotals: true,
+  });
 
   return (
     <Stack gap="0" fontSize="sm" color="fg.muted">

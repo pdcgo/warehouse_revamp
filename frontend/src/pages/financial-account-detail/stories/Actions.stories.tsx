@@ -295,8 +295,8 @@ export const ASetorModalShowsOnBiaya: Story = {
     await expect(canvas.getByTestId(`expense-type-${id}`)).toHaveTextContent("Other › Deposit · owner adds capital");
     await expect(canvas.getByTestId(`expense-origin-${id}`)).toHaveTextContent("Recorded on the account page");
     await expect(canvas.getByTestId(`expense-mark-${id}-capital`)).toBeInTheDocument();
-    await expect(canvas.getByTestId("expenses-total-capital")).toHaveTextContent(formatRupiah(-1_000_000));
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(formatRupiah(MELATI_MONTH - 1_000_000));
+    await expect(canvas.getByTestId("expenses-card-capital-value")).toHaveTextContent(formatRupiah(-1_000_000));
+    await expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(formatRupiah(MELATI_MONTH - 1_000_000));
     // The rows from before stay as they were.
     await expect(canvas.queryByTestId(`expense-origin-${expenseFixtures[0]!.id}`)).toBeNull();
   },

@@ -52,6 +52,8 @@ export interface ShopSelectProps {
   /** The caller's own words for the empty field; omitted = the app's `shops.select.placeholder` ("Select a shop"). */
   placeholder?: string;
   disabled?: boolean;
+  /** The input's test id — a page's filter names its own (Biaya's `expenses-filter-shop`); option ids stay `shop-select-option-<id>`. */
+  testId?: string;
 }
 
 interface ShopItem {
@@ -89,6 +91,7 @@ export function ShopSelect({
   asFilter = false,
   placeholder,
   disabled,
+  testId = "shop-select",
 }: ShopSelectProps) {
   const { t } = useTranslation();
   // Read through the cache rather than fetching here (#176's gap, found via a flaky e2e).
@@ -263,7 +266,7 @@ export function ShopSelect({
             (shops.select.*), so the extension's Indonesian panel reads "Tidak ada toko Shopee"; the storefront's name
             is marketplaceLabel's. A caller's own placeholder still wins over the default one. */}
         <Combobox.Input
-          data-testid="shop-select"
+          data-testid={testId}
           // Room for the badge beside the indicators, so a long name stops before it rather than running under it.
           pe={pickedClosed ? "calc(var(--combobox-input-height) * 1.5 + 4.5rem)" : undefined}
           placeholder={

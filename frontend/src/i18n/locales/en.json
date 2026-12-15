@@ -3975,7 +3975,6 @@
   "expenses": {
     "title": "Expenses",
     "selectTeam": "Select a team to view its expenses.",
-    "empty": "No expenses recorded this month.",
     "total": "Total",
     "record": "Record Expense",
     "recordTitle": "Record Expense",
@@ -4089,12 +4088,38 @@
       "capitalAccountHelp": "Any of the team's accounts — as Add / Withdraw Capital on the account page.",
       "fromAccountPage": "Recorded on the account page",
       "spending": "Spending",
-      "capitalNet": "Capital (prive − deposit)",
       "capitalHint": "Not an expense in the profit",
-      "monthTotal": "Month total",
-      "monthTotalHint": "spending − money in + capital",
       "viaExpenses": "from Expenses #{{id}} · {{name}}",
       "capitalOnExpenses": "Also shown on Expenses — Withdraw as Prive, Add as Deposit. One record."
+    },
+    "shape": {
+      "total": "Total",
+      "totalHint": "spending − money in + capital",
+      "untyped": "No type {{amount}}",
+      "search": "Search the note…",
+      "anyAccount": "Any account",
+      "anyShop": "Any shop",
+      "export": "Export",
+      "exportFailed": "Could not export the expenses",
+      "details": "Details",
+      "breakdownTitle": "{{group}} — details",
+      "statistics": "Statistics",
+      "empty": "No expenses in this period.",
+      "emptyFiltered": "No expense matches these filters.",
+      "exported": "{{count}} rows downloaded as Excel",
+      "file": {
+        "sheet": "Expenses",
+        "id": "ID",
+        "date": "Date",
+        "group": "Group",
+        "type": "Type",
+        "shop": "Shop",
+        "paidFrom": "Paid from",
+        "note": "Note",
+        "recordedBy": "Recorded by",
+        "amount": "Amount",
+        "corrects": "Corrects #"
+      }
     }
   },
   "periodGrain": {

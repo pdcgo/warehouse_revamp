@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { expenseCard, expenseCardValue } from "../shared/expense_strip";
 
 // ── open expenses — docs/acceptances/financial_account/expense.md (§ read), its e2e given as selling:owner ────────────
 //
@@ -18,9 +19,11 @@ import { API_URL } from "../env";
 // seat's "E2E Open BCA 54o <suffix>" (bank BCA, operational) · User 1 = the seat's selling:owner user.
 //
 // Business rules (docs/business/financial_account/context_decision.md):
-// - expense-types-sit-under-groups / the-expense-types-prototype-is-accepted (*as drawn*): Biaya's month card reads each
-//   group (Iklan / Ads, Gaji / Payroll, Operasional / Operational, Lainnya / Other) with its types under it, and the
-//   month's total; every figure is the server's (ExpenseList.totals).
+// - expense-types-sit-under-groups / the-expense-types-prototype-is-accepted (*as drawn*), drawn since #460 in the list
+//   shape (docs/technical/frontend/financial_accounts_decision.md#the-expenses-list-takes-the-list-shape): Biaya's
+//   read-only card strip reads the period's Total and one card per group (Iklan / Ads, Gaji / Payroll, Operasional /
+//   Operational, Lainnya / Other), each group's types behind its Rincian ›; every figure is the server's
+//   (ExpenseList.totals). The month card that drew the groups and their types in one block is gone.
 // - every-correction-is-a-signed-adjustment: the expense keeps the amount typed and says what it counts for now; the
 //   correction is a row of its own, muted, with no actions (a mistaken one is fixed by correcting the expense again).
 //
@@ -34,8 +37,10 @@ import { API_URL } from "../env";
 // that shop; Gaji › Gaji pokok Rp 500.000; ExpenseAdjust −Rp 100.000 on the payroll — all today (Jakarta).
 //
 // How each then is read:
-// - `totals shown per kind and for the month` — the month card: Ads Rp 300.000, Payroll Rp 400.000 (the net after the
-//   correction), Operational and Other Rp 0 (`expenses-total-kind-<kind>`), Total bulan ini Rp 700.000 (`expenses-total`).
+// - `totals shown per kind and for the month` — this month's card strip (#460, the-expenses-list-takes-the-list-shape):
+//   each group's card (`expenses-card-<ads|payroll|operational|other>`, its figure `-value`) — Ads Rp 300.000, Payroll
+//   Rp 400.000 (the net after the correction), Operational and Other Rp 0, each card named by its group — and the Total
+//   card (`expenses-card-total-value`) Rp 700.000.
 // - `corrected expense shows Rp 500.000 and now Rp 400.000` — the payroll row: `expense-amount-<id>` Rp 500.000,
 //   `expense-net-<id>` "now Rp 400.000".
 // - `adjustment shown muted with no actions` — the adjustment's own row carries the Adjustment badge
@@ -198,7 +203,8 @@ async function openMenuExpenses(page: Page) {
 
   await expect(page).toHaveURL(/\/expenses(\?|$)/);
   await expect(page.getByTestId("expenses-table")).toBeVisible();
-  await expect(page.getByTestId("expenses-totals")).toBeVisible();
+  // The period's card strip — the month card's place since #460.
+  await expect(page.getByTestId("expenses-strip")).toBeVisible();
 }
 
 /** The computed text colour of an element. */
@@ -227,13 +233,17 @@ test.describe("selling:owner wants to see what was spent in a month (ads and pay
     await openMenuExpenses(page);
 
     await test.step("then: totals shown per kind and for the month", async () => {
-      await expect.soft(page.getByTestId("expenses-total-kind-1")).toHaveText(rp(ADS));
-      await expect.soft(page.getByTestId("expenses-total-kind-2")).toHaveText(rp(PAYROLL - PAYROLL_CUT));
-      await expect.soft(page.getByTestId("expenses-total-kind-3")).toHaveText(rp(0));
-      await expect.soft(page.getByTestId("expenses-total-kind-4")).toHaveText(rp(0));
-      await expect.soft(page.getByTestId("expenses-group-1")).toContainText("Ads");
-      await expect.soft(page.getByTestId("expenses-group-2")).toContainText("Payroll");
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText(rp(ADS + PAYROLL - PAYROLL_CUT));
+      // Per kind — each group's card (the-expenses-list-takes-the-list-shape): its figure, and the card named by its group.
+      await expect.soft(expenseCardValue(page, "ads")).toHaveText(rp(ADS));
+      await expect.soft(expenseCardValue(page, "payroll")).toHaveText(rp(PAYROLL - PAYROLL_CUT));
+      await expect.soft(expenseCardValue(page, "operational")).toHaveText(rp(0));
+      await expect.soft(expenseCardValue(page, "other")).toHaveText(rp(0));
+      await expect.soft(expenseCard(page, "ads")).toContainText("Ads");
+      await expect.soft(expenseCard(page, "payroll")).toContainText("Payroll");
+      await expect.soft(expenseCard(page, "operational")).toContainText("Operational");
+      await expect.soft(expenseCard(page, "other")).toContainText("Other");
+      // For the month — the Total card.
+      await expect.soft(expenseCardValue(page, "total")).toHaveText(rp(ADS + PAYROLL - PAYROLL_CUT));
     });
 
     await test.step("then: corrected expense shows Rp 500.000 and now Rp 400.000", async () => {

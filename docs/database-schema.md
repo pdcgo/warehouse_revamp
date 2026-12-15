@@ -2866,6 +2866,12 @@ erDiagram
   - Indexed on `(team_id, occurred_at DESC, id DESC)` — every screen and every total asks for one team's rows over a
     period — and on `adjusts_expense_id` where it is set, for an expense's net and the floor. Migration `00002` turned
     every row voided until then into its expense plus an adjustment of minus its amount.
+  - **`expense_records_team_expense_idx`** (`00010`, #460) on `(team_id, (CASE WHEN adjusts_expense_id > 0 THEN
+    adjusts_expense_id ELSE id END))` — the EXPENSE a row belongs to (`expenseOfRow` in `expense_v1/expense_list.go`):
+    Biaya's note search brings an expense and its corrections together by matching on it, and the index turns an
+    all-time search's semi join into one lookup per row (540–580 → 145 ms at 548 000 rows, `TestPerf_ExpenseListShape`;
+    its writers within noise). A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking));
+    the expression must stay the query's byte for byte or the planner stops using it.
 - **`expense_metric_daily_reports`** (`00006`, 2026-11-06) — the Analytic expense metrics, *Ads expense* `metrics/ads` and
   *Expenses* `metrics/expenses`, served by `ExpenseAnalyticService`
   ([expense-has-ads-and-expenses](business/analytic/rpc_provide_decision.md#expense-has-ads-and-expenses),

@@ -3950,7 +3950,6 @@
   "expenses": {
     "title": "Biaya",
     "selectTeam": "Pilih tim untuk melihat biayanya.",
-    "empty": "Belum ada biaya bulan ini.",
     "total": "Total",
     "record": "Catat Biaya",
     "recordTitle": "Catat Biaya",
@@ -4064,12 +4063,38 @@
       "capitalAccountHelp": "Rekening tim mana pun — seperti Setor / Tarik Modal di halaman akun.",
       "fromAccountPage": "Dicatat di halaman akun",
       "spending": "Biaya",
-      "capitalNet": "Modal (prive − setoran)",
       "capitalHint": "Bukan biaya di laba",
-      "monthTotal": "Total bulan ini",
-      "monthTotalHint": "biaya − uang masuk + modal",
       "viaExpenses": "dari Biaya #{{id}} · {{name}}",
       "capitalOnExpenses": "Juga tampil di Biaya — Tarik sebagai Prive, Setor sebagai Setoran modal. Satu catatan."
+    },
+    "shape": {
+      "total": "Total",
+      "totalHint": "biaya − uang masuk + modal",
+      "untyped": "Tanpa jenis {{amount}}",
+      "search": "Cari catatan…",
+      "anyAccount": "Semua akun",
+      "anyShop": "Semua toko",
+      "export": "Ekspor",
+      "exportFailed": "Biaya tidak dapat diekspor",
+      "details": "Rincian",
+      "breakdownTitle": "Rincian {{group}}",
+      "statistics": "Statistik",
+      "empty": "Tidak ada biaya pada periode ini.",
+      "emptyFiltered": "Tidak ada biaya yang cocok dengan filter ini.",
+      "exported": "{{count}} baris diunduh sebagai Excel",
+      "file": {
+        "sheet": "Biaya",
+        "id": "ID",
+        "date": "Tanggal",
+        "group": "Grup",
+        "type": "Jenis",
+        "shop": "Toko",
+        "paidFrom": "Dibayar dari",
+        "note": "Catatan",
+        "recordedBy": "Dicatat oleh",
+        "amount": "Jumlah",
+        "corrects": "Koreksi untuk #"
+      }
     }
   },
   "periodGrain": {

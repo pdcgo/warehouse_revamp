@@ -47,12 +47,17 @@ func TestExpensePoster_FilesAStockWriteOffUnderItsOwnKind(t *testing.T) {
 		t.Fatalf("ExpenseList: %v", err)
 	}
 
-	if got := res.Msg.GetTotals().GetTotal(); got != 1_250_000 {
-		t.Fatalf("stock-loss total = %v, want 1250000 — the write-off did not land under STOCK_LOSS", got)
+	if got := res.Msg.GetTotals().GetByKind()[int32(expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS)]; got != 1_250_000 {
+		t.Fatalf("stock-loss figure = %v, want 1250000 — the write-off did not land under STOCK_LOSS", got)
+	}
+
+	if n := res.Msg.GetPageInfo().GetTotalItems(); n != 1 {
+		t.Fatalf("the stock-loss filter lists %d rows, want the write-off", n)
 	}
 
 	// And it is NOT ALSO sitting in Operational. The two must be disjoint, or the statement's
-	// "of which stock written off" line would double-count against its own expenses total.
+	// "of which stock written off" line would double-count against its own expenses total. The totals count every
+	// filter but the kind (the-expenses-list-takes-the-list-shape), so Operational's own figure and rows are read.
 	res, err = expenses.ExpenseList(context.Background(), connect.NewRequest(&expensev1.ExpenseListRequest{
 		TeamId: warehouse,
 		Filter: &expensev1.ExpenseListFilter{Kind: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
@@ -62,8 +67,12 @@ func TestExpensePoster_FilesAStockWriteOffUnderItsOwnKind(t *testing.T) {
 		t.Fatalf("ExpenseList(operational): %v", err)
 	}
 
-	if got := res.Msg.GetTotals().GetTotal(); got != 0 {
-		t.Fatalf("operational total = %v, want 0 — a stock write-off must not also count as operational", got)
+	if got := res.Msg.GetTotals().GetByKind()[int32(expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL)]; got != 0 {
+		t.Fatalf("operational figure = %v, want 0 — a stock write-off must not also count as operational", got)
+	}
+
+	if n := res.Msg.GetPageInfo().GetTotalItems(); n != 0 {
+		t.Fatalf("the operational filter lists %d rows, want none — a stock write-off is not operational", n)
 	}
 }
 
@@ -162,7 +171,7 @@ func TestExpensePoster_AWriteOffAt0030WIBLandsOnItsJakartaDay(t *testing.T) {
 			t.Fatalf("ExpenseList(%s): %v", day, err)
 		}
 
-		if got := res.Msg.GetTotals().GetTotal(); got != want {
+		if got := res.Msg.GetTotals().GetByKind()[int32(expensev1.ExpenseKind_EXPENSE_KIND_STOCK_LOSS)]; got != want {
 			t.Fatalf("stock loss on %s = %v, want %v — the 00:30 WIB write-off belongs to 6 Nov, not the UTC 5 Nov", day, got, want)
 		}
 	}

@@ -144,11 +144,20 @@ export function useNamedPeople(
 export function useActors(userIds: bigint[]) {
   const wanted = [...new Set(userIds.filter((id) => id > 0n))].sort();
 
-  return useQuery({
+  return useQuery({ ...actorsQuery(wanted), enabled: wanted.length > 0 });
+}
+
+/**
+ * The same read as an options object, for a reader that names rows outside a component — Biaya's Ekspor names every
+ * row of its file through `queryClient.fetchQuery(actorsQuery(ids))`, sharing useActors' cache entry.
+ */
+export function actorsQuery(userIds: bigint[]) {
+  const wanted = [...new Set(userIds.filter((id) => id > 0n))].sort();
+
+  return {
     queryKey: key.users(undefined, { actors: wanted.join(",") }),
-    enabled: wanted.length > 0,
     queryFn: () => fetchActors(wanted),
-  });
+  };
 }
 
 interface UserListArgs {
