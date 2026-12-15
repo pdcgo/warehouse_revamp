@@ -64,6 +64,7 @@ export function SummaryCard({
   emphasis = false,
   wide = false,
   double = false,
+  extra,
   tone,
   testId,
 }: {
@@ -105,6 +106,12 @@ export function SummaryCard({
   wide?: boolean;
   /** Take two columns of a crowded strip, so a long figure is never cut — the lead card of a wide table's headline. */
   double?: boolean;
+  /**
+   * A BLOCK UNDER THE QUIET LINES, for a figure that needs more than words — the team page's limit card draws its thin
+   * bar, its usage and its badges there (the-team-page-links-its-payments-to-pembayaran: *the credit limit is a stat
+   * card*). Nothing by default; a phone keeps it.
+   */
+  extra?: ReactNode;
   /**
    * A STATUS TONE, for a figure that IS a status — found is success, still missing warning (Cari di Tumpukan,
    * find-in-the-pile-is-a-list-of-resi): the card's ground, line, label and figure in that tone. Still not a control.
@@ -173,6 +180,8 @@ export function SummaryCard({
           {note}
         </Text>
       )}
+
+      {extra}
     </Box>
   );
 }

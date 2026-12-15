@@ -21,7 +21,6 @@ import { GetDownloadUrlResponseSchema } from "../../../gen/warehouse/document/v1
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { Sidebar } from "../../../layouts/desktop/Sidebar";
 import { layerHears } from "../../../components/chrome/layerStory";
-import { LiabilityDetailPage } from "../../liability-detail/index";
 import { LiabilityPaymentsPage } from "../index";
 
 // KEWAJIBAN ▸ PEMBAYARAN'S STORIES — what the page's story files share (stories-are-grouped-by-the-part-of-the-screen):
@@ -370,13 +369,6 @@ export const inTheFrame = (entry = "/liability/payments") =>
 
 /** Pembayaran on a phone — no sidebar (the phone's shell has none), the phone shell's gutter around it. */
 export const onAPhone = (entry = "/liability/payments") => routedPage(pages((page) => <PhoneGutter>{page}</PhoneGutter>), entry);
-
-/** THE TEAM PAGE (`/liability/<counterparty>`) in the app's frame — its payment rows open the same popup. */
-export const teamPageInTheFrame = (counterparty: bigint) =>
-  routedPage(
-    [{ path: "/", element: <Frame />, children: [{ path: "/liability/:counterpartyId", element: <LiabilityDetailPage /> }] }],
-    `/liability/${counterparty}`,
-  );
 
 /** Everything in a part's meta but its title (and tags) — the mock's parts, in the app's frame at 1440. */
 export const PAGE_META = {

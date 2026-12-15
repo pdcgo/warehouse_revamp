@@ -5,7 +5,6 @@ import i18n from "../../../i18n/config";
 import { formatRupiah } from "../../../lib/money";
 import {
   FROM_THE_CASH_BOX,
-  GUDANG_PUSAT,
   MELATI_BCA,
   OLD_REFUSED,
   PAGE_META,
@@ -15,7 +14,6 @@ import {
   listed,
   onAPhone,
   openPopup,
-  teamPageInTheFrame,
   withPayments,
 } from "./kit";
 
@@ -32,7 +30,6 @@ const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, optio
 const AtPayments = inTheFrame();
 const AtRejected = inTheFrame("/liability/payments?status=rejected");
 const OnAPhone = onAPhone();
-const MelatiAtGudangPusat = teamPageInTheFrame(GUDANG_PUSAT);
 
 const meta = {
   title: "Pages/Every Team/Liability/Payments/Payment Popup",
@@ -254,27 +251,6 @@ export const Phone: Story = {
     await expect(screen.queryByTestId("payment-detail")).toBeNull();
     await expect(popup.getByTestId("payment-detail-accept")).toBeVisible();
     await expect(popup.getByTestId("payment-detail-reject")).toBeVisible();
-    (document.activeElement as HTMLElement | null)?.blur();
-  },
-};
-
-/**
- * THE TEAM PAGE — Melati at Gudang Pusat's page, *Pembayaran saya*: its payment rows open the same popup (one row
- * component). Here the accepted Rp 2.500.000.
- */
-export const OnTheTeamPage: Story = {
-  name: "The team page — the same popup",
-  render: () => <MelatiAtGudangPusat />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByTestId("liability-detail-tab-mine", {}, { timeout: 8000 }));
-    const badge = await canvas.findByTestId("liability-detail-payment-status-612", {}, { timeout: 8000 });
-    const layer = await openPopup(badge);
-    const popup = within(layer);
-
-    await expect(popup.getByTestId("payment-detail-amount")).toHaveTextContent(formatRupiah(2_500_000));
-    await expect(popup.getByTestId("payment-detail-route")).toHaveTextContent(/Toko Melati.*Gudang Pusat/);
-    await expect(popup.getByTestId("payment-detail-step-decided-by")).toHaveTextContent("Budi Santoso");
     (document.activeElement as HTMLElement | null)?.blur();
   },
 };

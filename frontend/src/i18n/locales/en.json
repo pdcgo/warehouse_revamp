@@ -140,17 +140,15 @@
     "payableLabel": "Payable",
     "payableHint": "You owe them",
     "limitOnYouLabel": "Limit set on you",
-    "limitOnYouHint": "Set by {{name}} — only they can change it",
+    "limitOnYouHint": "Set by {{name}}",
     "limitOnYouError": "Could not read the limit {{name}} set on you.",
     "history": "History",
-    "navLabel": "Ledger and payments",
+    "navLabel": "Ledger and limit changes",
     "dateFrom": "From date",
     "dateTo": "To date",
     "clearDates": "Clear",
     "tabReceivable": "Receivable",
     "tabPayable": "Payable",
-    "tabMine": "My payment history",
-    "tabTeam": "Team payment history",
     "colDate": "Date",
     "colCause": "What caused it",
     "colAmount": "Amount",
@@ -177,8 +175,6 @@
     "kindOther": "Team",
     "emptyReceivable": "Nothing they owe you in this range.",
     "emptyPayable": "Nothing you owe them in this range.",
-    "emptyMine": "You have not recorded any payments.",
-    "emptyTeam": "No payments from them to confirm.",
     "confirmTitle": "Accept Payment",
     "confirmMessage": "Accept this payment of {{amount}} only if the money reached your account. It posts a settling entry to the ledger and reduces the balance — and it is final: it cannot be changed or reversed.",
     "confirmLabel": "Accept Payment",
@@ -245,7 +241,15 @@
     "colRecordedBy": "Recorded by",
     "recordedBy": "Recorded by {{name}}",
     "limitYouSetLabel": "Credit limit you set",
-    "limitYouSetLink": "Change it in Limits & Terms"
+    "limitYouSetLink": "Change it in Limits & Terms",
+    "waitingMineLabel": "My payments waiting",
+    "waitingTheirsLabel": "Waiting for your accept",
+    "waitingView": "View",
+    "waitingCount_one": "{{count}} payment",
+    "waitingCount_other": "{{count}} payments",
+    "limitUsed": "{{used}} used",
+    "limitFrozenShort": "Frozen",
+    "limitChange": "Change"
   },
   "common": {
     "perPage": "Per page",
@@ -5083,8 +5087,11 @@
       "neraca": "Balance Sheet"
     },
     "period": {
+      "pickDay": "Pick a day",
       "pickMonth": "Pick a month",
-      "pickYear": "Pick a year"
+      "pickYear": "Pick a year",
+      "running": "so far",
+      "todayRunning": "Today, {{day}}, is still running — its figures are the day so far."
     },
     "columns": {
       "line": "Line",
@@ -7478,7 +7485,10 @@
     "detailRecorded": "Recorded",
     "detailWaiting": "Waiting for {{name}} to accept it",
     "detailReason": "Reason: {{reason}}",
-    "detailOpenTeam": "Open {{name}}"
+    "detailOpenTeam": "Open {{name}}",
+    "emptyMineWaiting": "None of your payments is waiting in this range.",
+    "emptyOtherWaiting": "No payment is waiting for your accept in this range.",
+    "teamAll": "All teams"
   },
   "liabilityLimits": {
     "title": "Limits & Terms",

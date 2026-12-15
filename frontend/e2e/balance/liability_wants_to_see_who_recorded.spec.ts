@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { openPayments } from "../shared/payments_page";
 
 // THE TEAM BALANCE NAMES WHO RECORDED EACH ROW, END TO END (docs/technical/balance/team_balance_design_decision.md —
 // the-team-balance-recorded-by-is-accepted, every-entry-names-who-posted-it; docs/business/user/context_decision.md —
@@ -335,9 +336,9 @@ test("Dewi sees who recorded each ledger row and payment, the badge on root's on
   await expect(paymentBy.getByTestId("root-team-badge")).toHaveText("by Root team");
   await expect(all.getByTestId("root-team-badge")).toHaveCount(1);
 
-  // My payments: the claim names who recorded it — root, from outside the team.
-  await page.getByTestId("liability-detail-tab-mine").click();
-  const recordedBy = page.getByTestId("liability-detail-mine").getByTestId(`liability-detail-payment-by-${state.payment}`);
+  // My Payment (Pembayaran, by the warehouse — #458: the team page lists no payment): the claim names who recorded it —
+  // root, from outside the team.
+  const recordedBy = (await openPayments(page, "mine", state.warehouse)).getByTestId(`liability-payments-by-${state.payment}`);
   await expect(recordedBy).toContainText("Root");
   await expect(recordedBy.getByTestId("root-team-badge")).toHaveText("by Root team");
 });
@@ -355,8 +356,8 @@ test("On a phone each block carries a Recorded by line, the badge on root's", as
   await expect(paymentBy).toContainText("Recorded by Root");
   await expect(paymentBy.getByTestId("root-team-badge")).toBeVisible();
 
-  await page.getByTestId("liability-detail-tab-mine").click();
-  const recordedBy = page.getByTestId("liability-detail-mine").getByTestId(`liability-detail-payment-by-${state.payment}`);
+  // …and so does the payment's block on Pembayaran, on the phone too.
+  const recordedBy = (await openPayments(page, "mine", state.warehouse)).getByTestId(`liability-payments-by-${state.payment}`);
   await expect(recordedBy).toContainText("Recorded by Root");
   await expect(recordedBy.getByTestId("root-team-badge")).toBeVisible();
 });

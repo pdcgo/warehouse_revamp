@@ -2,13 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
-import { asRole } from "../../../../.storybook/sessionScenario";
+import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
+import { liabilityPaymentScenario } from "../../../../.storybook/liabilityScenario";
 import { openRowMenu, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { LiabilityPaymentsPage } from "../index";
-import { AtPayments, MELATI, ROWS_META, listedAt, openPopup, rowIds } from "./kit";
+import { AtPayments, GUDANG_PUSAT, MELATI, ROWS_META, listedAt, openPopup, rowIds } from "./kit";
 
 // KEWAJIBAN ▸ PEMBAYARAN — THE ROWS: the Team column, the row's step and ⋯ (Accept · Reject on a payment waiting for this
 // team, Cancel on its own pending one), who may act, the row's click and its team's link. Gudang Pusat's Owner reads
@@ -181,5 +182,129 @@ export const At1024TheMenuHoldsAccept: Story = {
     await expect(canvas.queryByTestId("liability-payments-step-602")).toBeNull();
     const { menu } = await openRowMenu(canvas.getByTestId("liability-payments-row-602"), "liability-payments-row-menu-602");
     await expect(within(menu).getByTestId("liability-payments-accept-602")).toBeVisible();
+  },
+};
+
+// ── WHO MAY TAKE A PENDING PAYMENT BACK (a-pending-payment-is-cancelled-by-its-selling-team) ───────────────────────────
+//
+// These read the same rules on the team page's payment tabs until the team page stopped listing payments
+// (the-team-page-links-its-payments-to-pembayaran): the paying selling team's Owner or Admin cancels its pending claim
+// through a confirmation — never its CS, never a warehouse payer, never a monitor, never the creditor. Toko Melati's (12)
+// pending 2.000.000 to Gudang Pusat is payment 602.
+
+const asMelati = (role: Role) => () => {
+  asTeam(MELATI)();
+  asRole(role)();
+};
+
+/** The selling ADMIN may too — the decision names the owner or admin. */
+export const ASellingAdminMayCancel: Story = {
+  name: "Selling Admin — may cancel",
+  beforeEach: asMelati(Role.SELLING_ADMIN),
+  play: async ({ canvasElement }) => {
+    const canvas = await listedAt(canvasElement, 602);
+
+    const { menu } = await openRowMenu(canvas.getByTestId("liability-payments-row-602"), "liability-payments-row-menu-602");
+    await expect(within(menu).getByTestId("liability-payments-cancel-602")).toBeVisible();
+  },
+};
+
+/** Keeping it changes nothing: the dismiss closes the dialog, and the claim is still pending with its ⋯. */
+export const KeepingThePaymentChangesNothing: Story = {
+  name: "Selling — keeping the payment changes nothing",
+  beforeEach: asMelati(Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    const canvas = await listedAt(canvasElement, 602);
+
+    const { menu } = await openRowMenu(canvas.getByTestId("liability-payments-row-602"), "liability-payments-row-menu-602");
+    await pickRowMenuItem(menu, "liability-payments-cancel-602");
+    const keep = await screen.findByTestId("confirm-dismiss");
+    await waitFor(() => expect(keep).toBeVisible());
+    await expect(screen.getByRole("alertdialog")).toHaveTextContent("Rp 2.000.000");
+    await userEvent.click(keep);
+
+    await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull());
+    await expect(canvas.getByTestId("liability-payments-status-602")).toHaveTextContent("Pending");
+    await expect(canvas.getByTestId("liability-payments-actions-602")).toBeInTheDocument();
+  },
+};
+
+/** The admin team MONITORS Toko Melati, read-only: the pending claim is there, and nothing to do with it. */
+export const AMonitorIsOfferedNothing: Story = {
+  name: "Monitor — offered nothing",
+  beforeEach: [asAdminTeam(), asTeam(MELATI)],
+  play: async ({ canvasElement }) => {
+    const canvas = await listedAt(canvasElement, 602);
+
+    await expect(canvas.getByTestId("liability-payments-status-602")).toHaveTextContent("Pending");
+    await expect(canvas.queryByTestId("liability-payments-actions-602")).toBeNull();
+  },
+};
+
+/** NOT A WAREHOUSE PAYER — Root acting inside Gudang Pusat, its own claim to Melati (601, made pending) offers no Cancel. */
+export const RootInAWarehouseIsNotOfferedCancel: Story = {
+  name: "Root in a warehouse — no cancel",
+  beforeEach: () => {
+    asTeam(GUDANG_PUSAT)();
+    asRole(Role.ROOT)();
+    liabilityPaymentScenario.statusOf["601"] = 1;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await listedAt(canvasElement, 602);
+
+    await userEvent.click(canvas.getByTestId("liability-payments-tab-mine"));
+    await waitFor(() => expect(canvas.getByTestId("liability-payments-status-601")).toHaveTextContent("Pending"));
+    await expect(canvas.queryByTestId("liability-payments-actions-601")).toBeNull();
+  },
+};
+
+/**
+ * THE CREDITOR'S SIDE: once Melati has cancelled it, Gudang Pusat no longer has it to accept — the row stays in its
+ * history, marked Cancelled, with neither step nor ⋯.
+ */
+export const ACancelledClaimLeavesTheCreditorNothingToDo: Story = {
+  name: "Creditor — a cancelled claim, nothing to do",
+  beforeEach: () => {
+    liabilityPaymentScenario.statusOf["602"] = 5;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(await canvas.findByTestId("liability-payments-tab-other", {}, { timeout: 5000 }));
+    await waitFor(() => expect(canvas.getByTestId("liability-payments-status-602")).toHaveTextContent("Cancelled"));
+    await expect(canvas.queryByTestId("liability-payments-actions-602")).toBeNull();
+    await expect(canvas.queryByTestId("liability-payments-step-602")).toBeNull();
+  },
+};
+
+/**
+ * payment.md 2 — `selling:owner` makes a payment → payment can be cancelled UNTIL ACCEPTED: once Gudang Pusat accepted
+ * Melati's 2.000.000 (602) the row reads Accepted and offers no Cancel (no step, no ⋯).
+ */
+export const AnAcceptedPaymentCannotBeCancelled: Story = {
+  name: "2 · An accepted payment cannot be cancelled",
+  beforeEach: [asMelati(Role.SELLING_OWNER), () => void (liabilityPaymentScenario.statusOf["602"] = 2)],
+  play: async ({ canvasElement }) => {
+    const canvas = await listedAt(canvasElement, 602);
+
+    await waitFor(() => expect(canvas.getByTestId("liability-payments-status-602")).toHaveTextContent("Accepted"));
+    await expect(canvas.queryByTestId("liability-payments-actions-602")).toBeNull();
+  },
+};
+
+/**
+ * payment.md 21 — `warehouse:owner` rejected Melati's payment with a reason → reason shown to the selling team: on
+ * Melati's own Pembayaran Saya the claim reads Rejected with Gudang Pusat's words.
+ */
+export const TheRejectReasonReachesThePayer: Story = {
+  name: "21 · The reject reason reaches the payer",
+  beforeEach: asMelati(Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    const canvas = await listedAt(canvasElement, 603);
+
+    await expect(canvas.getByTestId("liability-payments-status-603")).toHaveTextContent("Rejected");
+    await expect(canvas.getByTestId("liability-payments-reason-603")).toHaveTextContent(
+      "no transfer of this amount reached our account",
+    );
   },
 };

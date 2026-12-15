@@ -140,17 +140,15 @@
     "payableLabel": "Hutang",
     "payableHint": "Anda berutang pada mereka",
     "limitOnYouLabel": "Batas untuk Anda",
-    "limitOnYouHint": "Ditetapkan oleh {{name}} — hanya mereka yang bisa mengubahnya",
+    "limitOnYouHint": "Ditetapkan oleh {{name}}",
     "limitOnYouError": "Gagal membaca batas yang ditetapkan {{name}} untuk Anda.",
     "history": "Riwayat",
-    "navLabel": "Riwayat dan pembayaran",
+    "navLabel": "Riwayat dan perubahan batas",
     "dateFrom": "Dari tanggal",
     "dateTo": "Sampai tanggal",
     "clearDates": "Hapus",
     "tabReceivable": "Piutang",
     "tabPayable": "Hutang",
-    "tabMine": "Riwayat pembayaran saya",
-    "tabTeam": "Riwayat pembayaran tim",
     "colDate": "Tanggal",
     "colCause": "Penyebab",
     "colAmount": "Jumlah",
@@ -177,8 +175,6 @@
     "kindOther": "Tim",
     "emptyReceivable": "Tidak ada piutang mereka dalam rentang ini.",
     "emptyPayable": "Tidak ada hutang Anda dalam rentang ini.",
-    "emptyMine": "Anda belum mencatat pembayaran apa pun.",
-    "emptyTeam": "Tidak ada pembayaran dari mereka untuk dikonfirmasi.",
     "confirmTitle": "Terima Pembayaran",
     "confirmMessage": "Terima pembayaran sebesar {{amount}} ini hanya jika uangnya sudah masuk ke rekening Anda. Ini mencatat entri pelunasan ke buku besar dan mengurangi saldo — dan bersifat final: tidak bisa diubah atau dibalik.",
     "confirmLabel": "Terima Pembayaran",
@@ -245,7 +241,15 @@
     "colRecordedBy": "Dicatat oleh",
     "recordedBy": "Dicatat oleh {{name}}",
     "limitYouSetLabel": "Batas kredit yang Anda tetapkan",
-    "limitYouSetLink": "Ubah di Batas & Ketentuan"
+    "limitYouSetLink": "Ubah di Batas & Ketentuan",
+    "waitingMineLabel": "Pembayaran saya menunggu",
+    "waitingTheirsLabel": "Menunggu persetujuan Anda",
+    "waitingView": "Lihat",
+    "waitingCount_one": "{{count}} pembayaran",
+    "waitingCount_other": "{{count}} pembayaran",
+    "limitUsed": "{{used}} terpakai",
+    "limitFrozenShort": "Dibekukan",
+    "limitChange": "Ubah"
   },
   "common": {
     "perPage": "Per halaman",
@@ -5050,8 +5054,11 @@
       "neraca": "Neraca"
     },
     "period": {
+      "pickDay": "Pilih hari",
       "pickMonth": "Pilih bulan",
-      "pickYear": "Pilih tahun"
+      "pickYear": "Pilih tahun",
+      "running": "berjalan",
+      "todayRunning": "Hari ini, {{day}}, masih berjalan — angkanya hari ini sejauh ini."
     },
     "columns": {
       "line": "Pos",
@@ -7437,7 +7444,10 @@
     "detailRecorded": "Dicatat",
     "detailWaiting": "Menunggu {{name}} menerimanya",
     "detailReason": "Alasan: {{reason}}",
-    "detailOpenTeam": "Buka {{name}}"
+    "detailOpenTeam": "Buka {{name}}",
+    "emptyMineWaiting": "Tidak ada pembayaran Anda yang menunggu dalam rentang ini.",
+    "emptyOtherWaiting": "Tidak ada pembayaran yang menunggu persetujuan Anda dalam rentang ini.",
+    "teamAll": "Semua tim"
   },
   "liabilityLimits": {
     "title": "Batas & Ketentuan",

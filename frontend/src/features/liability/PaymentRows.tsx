@@ -29,8 +29,8 @@ export function counterpartyOf(payment: LiabilityPayment, teamId: bigint): bigin
 
 /**
  * Each part's test id, as a PREFIX — the payment's id is appended (`<row>-<id>`), except `list`, the container's own.
- * Two pages draw these rows and each keeps its own names: the team page the ones its specs already read
- * (`liability-detail-payment-<id>`, `-status-`, `-by-`, `liability-detail-reason-<id>`), Pembayaran `liability-payments-*`.
+ * Kewajiban ▸ Pembayaran's are `liability-payments-*`; the team page drew these rows under its own names until it
+ * stopped listing payments (the-team-page-links-its-payments-to-pembayaran).
  */
 export interface PaymentRowIds {
   list: string;
@@ -61,25 +61,6 @@ export const PAYMENTS_PAGE_IDS: PaymentRowIds = {
   accept: "liability-payments-accept",
   reject: "liability-payments-reject",
   cancel: "liability-payments-cancel",
-};
-
-/**
- * The team page's names — the row, its status, who recorded it and a refusal's reason keep the ids they had; the acts
- * are new parts (the step and the ⋯'s items), so they carry new names, never the old inline buttons'.
- */
-export const TEAM_PAGE_PAYMENT_IDS: PaymentRowIds = {
-  list: "liability-detail-payments",
-  row: "liability-detail-payment",
-  status: "liability-detail-payment-status",
-  by: "liability-detail-payment-by",
-  reason: "liability-detail-reason",
-  team: "liability-detail-payment-team",
-  step: "liability-detail-payment-step",
-  actions: "liability-detail-payment-actions",
-  menu: "liability-detail-payment-menu",
-  accept: "liability-detail-payment-accept",
-  reject: "liability-detail-payment-reject",
-  cancel: "liability-detail-payment-cancel",
 };
 
 export interface PaymentRowsProps {
@@ -113,13 +94,11 @@ export interface PaymentRowsProps {
   ids: PaymentRowIds;
 }
 
-// THE PAYMENT ROWS — ONE table for the two pages that list payments (owner A, liability-is-its-own-menu-of-three's
-// accept: *"the team page's two payment tabs take the new page's rows … one table for both pages"*): Kewajiban ▸
-// Pembayaran (every team, a Team column whose name links to the pair's team page) and the team page's *Pembayaran saya*
-// / *Pembayaran tim* tabs (one pair).
+// THE PAYMENT ROWS — Kewajiban ▸ Pembayaran's table (every team, a Team column whose name links to the pair's team page).
+// The team page drew the same rows on its two payment tabs (owner A, liability-is-its-own-menu-of-three's accept) until
+// it stopped listing payments: it now links here by team (the-team-page-links-its-payments-to-pembayaran).
 //
-// A ROW OPENS ITS PAYMENT'S POPUP, on both pages (owner, a-payment-opens-in-a-popup: *"use popup"*) — one popup, mounted
-// here, so both pages draw the same one.
+// A ROW OPENS ITS PAYMENT'S POPUP (owner, a-payment-opens-in-a-popup: *"use popup"*) — mounted here, with the rows.
 //
 // The acts sit on the row (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): a pending payment
 // another team recorded carries ONE step, *Terima* — this team's next step on it, drawn from 1440

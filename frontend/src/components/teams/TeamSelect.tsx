@@ -69,8 +69,18 @@ export interface TeamSelectProps {
    * without a limit of their own. Their names and types are read for THESE ids only — the app's shared by-ids read
    * (TeamByIds, `useTeamsByIds`), never the whole team list. An EMPTY list offers nothing and says so. It composes with
    * `excludeTeamIds`, `teamTypes`, `leadingTeams` and `optionNote`. Omit it (the default) for today's whole list.
+   *
+   * `null` — the page is STILL READING the list (Pembayaran's team filter reads its pairs only once the list is first
+   * opened — `onOpen`): the list shows its spinner and asks nothing, never the whole team list in the meantime nor a
+   * *nothing offered* that is not true yet.
    */
-  onlyTeamIds?: bigint[];
+  onlyTeamIds?: bigint[] | null;
+  /**
+   * Told each time the list opens — for a page that reads `onlyTeamIds` itself only when it is needed, as `loadOnOpen`
+   * does for the whole list (a-slice-fixes-the-speed-regression-it-caused: a filter most loads never touch reads
+   * nothing on load).
+   */
+  onOpen?: () => void;
   /**
    * The field's test id — `team-select` unless a form names its own (Buat Pembayaran's `record-team`). The options keep
    * `team-select-option-<code>` whatever it is, so one way of picking a team serves every TeamSelect.
@@ -110,6 +120,7 @@ export function TeamSelect({
   optionNote,
   loadOnOpen = false,
   onlyTeamIds,
+  onOpen,
   testId = "team-select",
 }: TeamSelectProps) {
   const { t } = useTranslation();
@@ -143,8 +154,9 @@ export function TeamSelect({
   // ONLY THESE TEAMS (`onlyTeamIds`) never ask for the whole list: their names and types are read for those ids alone,
   // through the app's shared by-ids read — so a page that has already named them (Pembayaran names its owed teams) is a
   // cache hit, not a second request. An empty list asks nothing at all. Without the option that read is handed no ids
-  // and sends nothing, and the list read below is exactly today's.
-  const onlyIds = onlyTeamIds?.filter((id) => id > 0n);
+  // and sends nothing, and the list read below is exactly today's. `null` (the page still reading its ids) asks nothing
+  // at all, and the list waits on its spinner.
+  const onlyIds = onlyTeamIds === null ? null : onlyTeamIds?.filter((id) => id > 0n);
   const query = useTeams({
     teamType: teamTypes ? undefined : teamType,
     page: 1,
@@ -152,9 +164,10 @@ export function TeamSelect({
     reference: true,
     enabled: wanted && onlyIds === undefined,
   });
-  const named = useTeamsByIds({ ids: onlyIds !== undefined && wanted ? onlyIds : [] });
-  const onlyKey = onlyIds?.join(",");
+  const named = useTeamsByIds({ ids: onlyIds && wanted ? onlyIds : [] });
+  const onlyKey = onlyIds === null ? "pending" : onlyIds?.join(",");
   const fetched = useMemo(() => {
+    if (onlyIds === null) return undefined;
     if (onlyIds === undefined) return query.data?.teams;
     if (onlyIds.length === 0) return [];
 
@@ -206,7 +219,7 @@ export function TeamSelect({
 
   const loading = !filled;
   // `onlyTeamIds` given and nothing left to offer — the list's own empty line, not a search's.
-  const nothingOffered = onlyIds !== undefined && teams !== undefined && teams.length === 0;
+  const nothingOffered = onlyIds !== undefined && onlyIds !== null && teams !== undefined && teams.length === 0;
 
   // The selected team, read from the FETCHED list rather than from `collection.items` — the
   // collection is what the filter narrows as somebody types, so a search that excludes the current
@@ -281,7 +294,10 @@ export function TeamSelect({
       onInputValueChange={search.onInputValueChange}
       onOpenChange={(e) => {
         setOpen(e.open);
-        if (e.open) setOpened(true);
+        if (e.open) {
+          setOpened(true);
+          onOpen?.();
+        }
         search.onOpenChange(e);
       }}
       data-testid={testId}

@@ -1,10 +1,15 @@
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { jakartaToday } from "../../lib/jakartaDay";
+import { daySpine, monthRange } from "../../lib/period";
 import { type Figures, statementRows, statementTotals } from "./statement";
 
 // LAPORAN KEUANGAN's MADE-UP BOOK — the figures the #449 prototype was accepted on (the-financial-report-prototype-is-
 // accepted, pictures 01–18), kept for the page's stories: Storybook's stub of the server read
 // (.storybook/financialReportStub.ts) answers from it, through the statements' own rows and rule (./statement.ts), so a
 // story drives the real page over the real wire shape. Nothing in the app reads it.
+//
+// It answers a DAY too (harian-is-a-period-beside-bulanan-and-tahunan, drawn in #454): each month's lines split over
+// its days, so a month's days add up to exactly its Bulanan figures (see THE DAYS, below).
 
 // ── The made-up book ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -14,8 +19,8 @@ export interface PeriodFigures {
   neraca: Figures;
 }
 
-/** A team's whole book, asked by period — what #450's server read answers. */
-export type FiguresFor = (period: { grain: "month" | "year"; key: string }) => PeriodFigures | null;
+/** A team's whole book, asked by period — what #450's server read answers (a day: #455's). */
+export type FiguresFor = (period: { grain: "day" | "month" | "year"; key: string }) => PeriodFigures | null;
 
 interface SampleTeam {
   teamType: TeamType;
@@ -27,6 +32,8 @@ interface SampleTeam {
   position: (m: string, i: number) => Figures;
   /** What Aset exceeds Kewajiban + Ekuitas by, as of a month's last day (the HELD sample) — 0 for a book that balances. */
   gap?: (m: string) => number;
+  /** The days the team recorded nothing at all. */
+  quiet?: string[];
 }
 
 /** `yyyy-mm` + n months. */
@@ -64,7 +71,47 @@ function bookOf(team: SampleTeam, lastMonth: string): FiguresFor {
   const neraca = statementRows(team.teamType, "neraca");
   const labaBersih = (m: string) => statementTotals(laba, team.month(m, index(m))).labaBersih ?? 0;
 
+  // KAS & BANK is the line the made-up book derives, so the book balances as a real one would: what Kewajiban and
+  // Ekuitas hold, less every other Aset — computed by the same rule, never typed. The HELD sample adds its gap.
+  const balanced = (position: Figures, gap: number): Figures => {
+    const short = statementTotals(neraca, { ...position, kasBank: 0 });
+    const kasBank = (short.jumlahKewajiban ?? 0) + (short.jumlahEkuitas ?? 0) - (short.jumlahAset ?? 0) + gap;
+
+    return { ...position, kasBank };
+  };
+
+  // ONE DAY: its share of its month's lines (splitMonth), and the Neraca at its END — the position
+  // moved from the month before's end toward this month's by the share of the month's business done by then (a quiet day
+  // moves nothing), Modal as the month's; Laba ditahan every earlier month's and day's Laba Bersih, Laba periode ini the
+  // day's own. So the last day's Neraca is the month's, and its days' Laba Rugi add up to the month's.
+  const dayOf = (day: string): PeriodFigures | null => {
+    const m = day.slice(0, 7);
+    if (m < team.firstMonth || m > lastMonth) return null;
+    const split = splitMonth(team.month(m, index(m)), m, jakartaToday(), team.quiet ?? []);
+    const i = split.days.indexOf(day);
+    if (i < 0) return null;
+
+    const labaRugi = split.lines[i]!;
+    const end = team.position(m, index(m));
+    const start = m > team.firstMonth ? team.position(addMonth(m, -1), index(m) - 1) : {};
+    const position: Figures = { modal: end.modal ?? 0 };
+    for (const [key, value] of Object.entries(end)) {
+      if (key !== "modal") position[key] = k((start[key] ?? 0) + (value - (start[key] ?? 0)) * split.reached[i]!);
+    }
+    const before = monthsBetween(team.firstMonth, addMonth(m, -1)).reduce((acc, mm) => acc + labaBersih(mm), 0);
+    const earlierDays = split.lines.slice(0, i).reduce((acc, lines) => acc + (statementTotals(laba, lines).labaBersih ?? 0), 0);
+
+    return {
+      labaRugi,
+      neraca: balanced(
+        { ...position, labaDitahan: before + earlierDays, labaPeriodeIni: statementTotals(laba, labaRugi).labaBersih ?? 0 },
+        team.gap?.(m) ?? 0,
+      ),
+    };
+  };
+
   return (period) => {
+    if (period.grain === "day") return dayOf(period.key);
     const months = period.grain === "year" ? monthsBetween(`${period.key}-01`, `${period.key}-12`) : [period.key];
     const held = months.filter((m) => m >= team.firstMonth && m <= lastMonth);
     if (held.length === 0) return null;
@@ -77,13 +124,90 @@ function bookOf(team: SampleTeam, lastMonth: string): FiguresFor {
       labaDitahan: before.reduce((acc, m) => acc + labaBersih(m), 0),
       labaPeriodeIni: statementTotals(laba, labaRugi).labaBersih ?? 0,
     };
-    // KAS & BANK is the line the made-up book derives, so the book balances as a real one would: what Kewajiban and
-    // Ekuitas hold, less every other Aset — computed by the same rule, never typed. The HELD sample adds its gap.
-    const short = statementTotals(neraca, { ...position, kasBank: 0 });
-    const kasBank = (short.jumlahKewajiban ?? 0) + (short.jumlahEkuitas ?? 0) - (short.jumlahAset ?? 0) + (team.gap?.(end) ?? 0);
 
-    return { labaRugi, neraca: { ...position, kasBank } };
+    return { labaRugi, neraca: balanced(position, team.gap?.(end) ?? 0) };
   };
+}
+
+// ── THE DAYS (#454) ──────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// A month's lines split over its days — made up, but shaped like a shop's month:
+//   every day, by the day's weight    Penjualan, HPP, Biaya marketplace, Iklan, Biaya gudang · Jasa gudang
+//                                      — weekends heavier, the platforms' sale days (10.10, 11.11, 12.12) much heavier
+//   on its own days                   Gaji the 1st · Operasional every fifth day from the 3rd · Ongkos kirim every third
+//                                      day · Lainnya the 6th and 20th · Pendapatan lain-lain the 10th and 24th · Stok
+//                                      hilang/rusak the 9th and (three times as much) the 18th
+//   today                             about half a day — the stories' clock stands at noon
+//   a quiet day                       nothing at all (Toko Melati paused its shops on Sunday 15 November 2026)
+// Rounded to the thousand; what rounding leaves goes to the line's heaviest day, so a month's days sum exactly to it.
+// This month is split over the days up to today, so they add up to the month's figure as the book holds it.
+
+/** Which day of the week weighs what — a shop sells most at the weekend. 0 = Sunday. */
+const WEEKDAY = [1.18, 1.06, 0.94, 0.92, 0.96, 1.0, 1.12];
+/** The platforms' sale days. */
+const SALE_DAY: Record<string, number> = { "10-10": 1.8, "11-11": 2.4, "12-12": 3.1 };
+const EVERY_DAY = new Set(["penjualan", "hpp", "biayaMarketplace", "iklan", "biayaGudang", "jasaGudang"]);
+/** The lines booked on their own days of the month — each day's share of the line. */
+const ON_DAYS: Record<string, Record<number, number>> = {
+  gaji: { 1: 1 },
+  operasional: { 3: 1, 8: 1, 13: 1, 18: 1, 23: 1, 28: 1 },
+  ongkosKirim: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [2 + 3 * i, 1])),
+  lainnya: { 6: 1, 20: 1 },
+  pendapatanLain: { 10: 1, 24: 1 },
+  stokHilang: { 9: 1, 18: 3 },
+};
+
+const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+
+function dayWeight(day: string, today: string): number {
+  const d = Number(day.slice(8));
+  const w = WEEKDAY[weekdayOf(day)]! * (SALE_DAY[day.slice(5)] ?? 1) * (1 + 0.06 * Math.sin(d * 1.3));
+
+  return day === today ? w * 0.45 : w;
+}
+
+/** `total` split over `weights` in whole thousands; what rounding leaves goes to the heaviest day. */
+function splitTotal(total: number, weights: number[]): number[] {
+  const all = weights.reduce((a, b) => a + b, 0);
+  if (all === 0) return weights.map(() => 0);
+  const out = weights.map((w) => Math.floor((total * w) / all / 1000) * 1000);
+  const heaviest = weights.indexOf(Math.max(...weights));
+  out[heaviest] = (out[heaviest] ?? 0) + total - out.reduce((a, b) => a + b, 0);
+
+  return out;
+}
+
+/**
+ * A month's lines over its days that have begun by `today`: each day's lines, and how much of the month's business was
+ * done by each day's end (0 → 1, the last day 1) — what the made-up Neraca moves by.
+ */
+function splitMonth(month: Figures, m: string, today: string, quietDays: string[]) {
+  const { from, to } = monthRange(m);
+  const days = daySpine(from, to < today ? to : today);
+  const quiet = new Set(quietDays);
+  const lines: Figures[] = days.map(() => ({}));
+  for (const [line, total] of Object.entries(month)) {
+    const own = ON_DAYS[line];
+    let weights = days.map((day) => {
+      if (quiet.has(day)) return 0;
+      if (EVERY_DAY.has(line) || !own) return dayWeight(day, today);
+      return own[Number(day.slice(8))] ?? 0;
+    });
+    // A line whose own days have not come yet this month falls on the days that have.
+    if (weights.every((w) => w === 0)) weights = days.map((day) => (quiet.has(day) ? 0 : 1));
+    splitTotal(total, weights).forEach((amount, i) => {
+      lines[i]![line] = amount;
+    });
+  }
+  const business = days.map((day) => (quiet.has(day) ? 0 : dayWeight(day, today)));
+  const all = business.reduce((a, b) => a + b, 0);
+  let done = 0;
+  const reached = business.map((w) => {
+    done += w;
+    return all === 0 ? 1 : done / all;
+  });
+
+  return { days, lines, reached };
 }
 
 /** The month every sample book runs to — the stories' "this month". */
@@ -121,6 +245,8 @@ const MELATI: SampleTeam = {
   teamType: TeamType.SELLING,
   firstMonth: "2025-03",
   month: sellingMonth(186_450_000, 12_000_000),
+  // It paused its shops on Sunday 15 November 2026 — a day with nothing recorded.
+  quiet: ["2026-11-15"],
   position: (m, i) => ({
     ...sellingPosition(186_450_000, i),
     // Setoran modal 100 jt + the accounts' opening balances 25 jt (⚠ as drawn: opening balances are equity), 20 jt

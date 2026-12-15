@@ -143,3 +143,9 @@ frontend/src/pages/financial-report/** -> financial_report/report_wants_to_open_
 backend/services/financial_report_service/** -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the figures the page draws
 backend/cmd/app_development/financial_report_*.go -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the port adapters behind them
 proto/warehouse/financial_report/** -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the contract the page reads
+#
+# The phone's More sheet in the sidebar's sections (#462): both shells draw nav.ts's menuSectionsFor — the sheet is
+# compared with the same person's desktop sidebar, so a change to either shell or to the menu reaches it.
+frontend/src/layouts/mobile/** -> app/menu_sheet_wants_to_read_the_sidebars_sections.spec.ts   # the sheet: sections, headings, groups under a rail, Biaya's line
+frontend/src/layouts/desktop/Sidebar.tsx -> app/menu_sheet_wants_to_read_the_sidebars_sections.spec.ts   # the sidebar the sheet is compared with
+frontend/src/layouts/nav.ts -> app/menu_sheet_wants_to_read_the_sidebars_sections.spec.ts   # the menu both draw

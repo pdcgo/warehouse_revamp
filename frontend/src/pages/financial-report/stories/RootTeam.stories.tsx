@@ -31,6 +31,7 @@ const routes = [
 ];
 const AtItsOwn = routedPage(routes, "/financial-report");
 const AtMelatis = routedPage(routes, "/financial-report?team=12");
+const AtMelatisDay = routedPage(routes, "/financial-report?team=12&grain=day&range=2026-12-12..2026-12-12");
 
 const meta = {
   title: "Pages/Every Team/Financial Report/Root team",
@@ -113,6 +114,29 @@ export const APickedTeam: Story = {
     await expect(canvas.queryByTestId("statement-link-hpp")).toBeNull();
     await expect(canvas.queryByTestId("statement-link-biayaGudang")).toBeNull();
     await expect(canvas.getByTestId("statement-row-penjualan")).toBeVisible();
+  },
+};
+
+/**
+ * A PICKED TEAM ON A DAY (harian-is-a-period-beside-bulanan-and-tahunan, *As drawn* 16 — not drawn in #454): its rows
+ * per day, as on Bulanan; Biaya and Laporan Akun open on the same day — both carrying the pick.
+ */
+export const APickedTeamOnADay: Story = {
+  name: "Root — Toko Melati picked, on Harian",
+  render: () => <AtMelatisDay />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await actingAs(canvasElement);
+    await statementShown(canvasElement, "laba-rugi");
+    await bookAddsUp(canvasElement, TeamType.SELLING, "laba-rugi");
+
+    await expect(canvas.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked");
+    await expect(canvas.getByTestId("statement-link-iklan")).toHaveAttribute("href", "/expenses?range=2026-12-12..2026-12-12&kind=1&team=12");
+    await expect(canvas.getByTestId("statement-link-ongkosKirim")).toHaveAttribute(
+      "href",
+      "/financial-accounts/report?range=2026-12-12..2026-12-12&team=12",
+    );
+    await expect(canvas.queryByTestId("statement-link-penjualan")).toBeNull();
   },
 };
 

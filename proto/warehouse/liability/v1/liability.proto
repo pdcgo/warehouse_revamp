@@ -408,6 +408,27 @@ enum LiabilityPositionListDataType {
   LIABILITY_POSITION_LIST_DATA_TYPE_UNSPECIFIED = 0;
   LIABILITY_POSITION_LIST_DATA_TYPE_GENERAL = 1;
   LIABILITY_POSITION_LIST_DATA_TYPE_POSITION = 2;
+  // THE PAYMENTS STILL WAITING ON EACH PAIR OF THE PAGE, both ways (LiabilityPairWaiting) — the team page's two cards
+  // (the-team-page-links-its-payments-to-pembayaran). Only a read that shows them asks: it costs one more query, bounded
+  // by the page's counterparties.
+  LIABILITY_POSITION_LIST_DATA_TYPE_WAITING = 3;
+}
+
+// THE PAYMENTS STILL WAITING ON ONE PAIR, BOTH WAYS — recorded and not yet accepted, rejected or cancelled. The team
+// page's two cards read it (the-team-page-links-its-payments-to-pembayaran): *Pembayaran saya menunggu* and *Menunggu
+// persetujuan Anda*, each a count and a total, summed by the SERVER over every waiting payment of the pair — never a
+// sum of a loaded page.
+message LiabilityPairWaiting {
+  // The other team of the pair — the key.
+  uint64 counterparty_id = 1;
+  // THIS team's payments to the counterparty, waiting for the counterparty to accept or reject them.
+  uint32 mine_count = 2;
+  // Their total, exact (the-backend-never-rounds-money).
+  double mine_amount = 3;
+  // The counterparty's payments to THIS team, waiting for this team's accept — the pair's `awaiting_confirmation`.
+  uint32 theirs_count = 4;
+  // Their total, exact.
+  double theirs_amount = 5;
 }
 
 enum LiabilityPositionSort {
@@ -454,10 +475,16 @@ message LiabilityPositionMapItem {
   map<uint64, LiabilityPosition> map_data = 1;
 }
 
+// The WAITING slice, keyed by counterparty_id — every pair of the page, one with nothing waiting at zeros.
+message LiabilityPairWaitingMapItem {
+  map<uint64, LiabilityPairWaiting> map_data = 1;
+}
+
 message LiabilityPositionListResponseItem {
   oneof d {
     warehouse.common.v1.GeneralMapItem general = 1;
     LiabilityPositionMapItem position = 2;
+    LiabilityPairWaitingMapItem waiting = 3;
   }
 }
 
@@ -1129,8 +1156,8 @@ message LiabilityPaymentListFilter {
   LiabilityPaymentSide side = 5 [(buf.validate.field).enum.defined_only = true];
 
   // ONE STATUS — the Pembayaran page's status tabs (each-payment-tab-splits-by-status): Semua is UNSPECIFIED (every
-  // status, the waiting ones included), Diterima CONFIRMED, Ditolak REJECTED, Dibatalkan CANCELLED. Applied before the
-  // page, so each tab is the server's own page and count.
+  // status, the waiting ones included), Menunggu RECORDED, Diterima CONFIRMED, Ditolak REJECTED, Dibatalkan CANCELLED.
+  // Applied before the page, so each tab is the server's own page and count.
   LiabilityPaymentStatus status = 6 [(buf.validate.field).enum.defined_only = true];
 }
 

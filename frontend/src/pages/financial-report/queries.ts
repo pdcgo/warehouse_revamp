@@ -36,7 +36,8 @@ interface StatementArgs {
  */
 export function useFinancialStatement({ teamId, kind, period, enabled }: StatementArgs) {
   const { from } = periodRange(period);
-  const groupBy = period.grain === "year" ? GroupType.YEARLY : GroupType.MONTHLY;
+  // Harian · Bulanan · Tahunan → #450's read's DAILY (#455) · MONTHLY · YEARLY.
+  const groupBy = period.grain === "year" ? GroupType.YEARLY : period.grain === "day" ? GroupType.DAILY : GroupType.MONTHLY;
 
   return useQuery({
     queryKey: key.financialReport(teamId, { kind, grain: period.grain, from }),

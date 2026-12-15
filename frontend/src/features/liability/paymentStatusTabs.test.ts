@@ -22,14 +22,18 @@ describe("paymentStatusTabs", () => {
     expect(statusOfTab("all")).toBe(LiabilityPaymentStatus.UNSPECIFIED);
   });
 
+  it("Menunggu asks for the waiting ones — recorded, not yet decided", () => {
+    expect(statusOfTab("waiting")).toBe(LiabilityPaymentStatus.RECORDED);
+  });
+
   it("each other tab asks for its one decided status, never the waiting one", () => {
     expect(statusOfTab("accepted")).toBe(LiabilityPaymentStatus.CONFIRMED);
     expect(statusOfTab("rejected")).toBe(LiabilityPaymentStatus.REJECTED);
     expect(statusOfTab("cancelled")).toBe(LiabilityPaymentStatus.CANCELLED);
   });
 
-  it("the tabs are the owner's four, in his order", () => {
-    expect(PAYMENT_STATUS_TABS.map((t) => t.value)).toEqual(["all", "accepted", "rejected", "cancelled"]);
+  it("the tabs are the owner's five, in his order — Menunggu after Semua", () => {
+    expect(PAYMENT_STATUS_TABS.map((t) => t.value)).toEqual(["all", "waiting", "accepted", "rejected", "cancelled"]);
   });
 
   it("the address reads each tab back, and anything else as Semua", () => {
@@ -54,7 +58,7 @@ describe("paymentStatusTabs", () => {
       const lines = (["mine", "other"] as const).flatMap((side) =>
         PAYMENT_STATUS_TABS.map((t) => emptyKeyOf(side, t.value)),
       );
-      expect(new Set(lines).size).toBe(8);
+      expect(new Set(lines).size).toBe(10);
     });
   }
 });

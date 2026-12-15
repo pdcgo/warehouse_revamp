@@ -643,8 +643,9 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
   return sections.filter((section) => section.entries.length > 0);
 }
 
-// The whole menu as one list — what "where am I" matches against, the phone's sheet draws and the bottom bar is
-// filtered by. The sections in order, then PROFILE: the desktop offers it from the user card rather than the
+// The whole menu as one list — what "where am I" matches against and the bottom bar is filtered by (both shells'
+// menus DRAW `menuSectionsFor`: the sidebar, and the phone's More sheet since #462). The sections in order, then
+// PROFILE: the desktop offers it from the user card rather than the
 // menu (`the-sidebar-is-in-sections` — it is the person's, not the team's), but it is still a screen of this app
 // and has to light up and be named when you stand on it.
 export function menuFor(teamType: TeamType | undefined, role: Role | undefined): MenuEntry[] {

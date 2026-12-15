@@ -3,6 +3,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { openPayments } from "../shared/payments_page";
 
 // ── confirm payment — the check behind docs/acceptances/balance/payment.md, given 12 ───────────────────────────────────
 //
@@ -32,7 +33,7 @@ import { API_URL } from "../env";
 //   the money landed in; *Liability Payment Accepted* posts a `team_payment` row on BOTH accounts: the payer's goes down,
 //   the creditor's goes up.
 //
-// The WHEN, as the person does it: W's /liability/<Selling 1> page → Their payments → the pending row's ⋯ → Accept
+// The WHEN, as the person does it: W's Pembayaran, Other Team Payment filtered by Selling 1 (#458: the team page lists no payment) → the pending row's ⋯ → Accept
 // Payment, into W's one operational account (pre-picked). Since #448 the row carries its acts (one table with Kewajiban ▸
 // Pembayaran, features/liability/PaymentRows.tsx): the step button only from 1440 (the run's 1280 viewport reads the ⋯
 // alone), and a row with nothing left to do draws no ⋯. The payment itself is recorded beforehand (the
@@ -43,8 +44,8 @@ import { API_URL } from "../env";
 // at the door, *Restock Accepted* pushed to liability as the broker would — and its pending payment of Rp 50.000.
 //
 // Where each then is read:
-// - `payment accepted` — W's Their payments: the row reads Accepted and offers no Accept / Reject any more; the server
-//   lists it CONFIRMED, into W's account, by the owner; the payer's My payments reads Accepted too.
+// - `payment accepted` — W's Other Team Payment: the row reads Accepted and offers no Accept / Reject any more; the server
+//   lists it CONFIRMED, into W's account, by the owner; the payer's My Payment reads Accepted too.
 // - `liability balance decreases by payment` — the pair balance on W's page (and the payer's), before and after, and
 //   the server's position.
 // - `selling team's account decreases by payment` / `warehouse's operational account increases by payment` — each
@@ -280,20 +281,15 @@ async function openPair(page: Page, counterpartyId: string) {
   await expect(page.getByTestId("liability-detail-balance")).toBeVisible();
 }
 
-// The payer's view of its own payments: the pair page, My payments.
+// The payer's view of its own payments with the creditor: Pembayaran ▸ My Payment, filtered by that team. Since #458
+// (the-team-page-links-its-payments-to-pembayaran) the team page lists no payment — shared/payments_page.ts.
 async function openMine(page: Page, counterpartyId: string) {
-  await openPair(page, counterpartyId);
-  await page.getByTestId("liability-detail-tab-mine").click();
-
-  return page.getByTestId("liability-detail-mine");
+  return openPayments(page, "mine", counterpartyId);
 }
 
-// The creditor's view of the payer's payments: the pair page, Their payments.
+// The creditor's view of the payer's payments: Pembayaran ▸ Other Team Payment, filtered by the payer.
 async function openTheirs(page: Page, counterpartyId: string) {
-  await openPair(page, counterpartyId);
-  await page.getByTestId("liability-detail-tab-team").click();
-
-  return page.getByTestId("liability-detail-team");
+  return openPayments(page, "other", counterpartyId);
 }
 
 // The pair balance as the page shows it — the figure and which way it runs.
@@ -304,13 +300,13 @@ async function pairReads(page: Page, amount: number, direction: "They owe you" |
 
 const isConfirm = (url: string) => url.endsWith("/warehouse.liability.v1.LiabilityPaymentService/LiabilityPaymentConfirm");
 
-// Up to the press: Their payments → Accept on the pending row → the dialog, its account (the team's one operational
+// Up to the press: Other Team Payment → Accept on the pending row → the dialog, its account (the team's one operational
 // account) pre-picked. Returns Accept Payment, ready.
 async function openAccept(page: Page, payerTeam: string, paymentId: string, accountName: string) {
   const theirs = await openTheirs(page, payerTeam);
-  await expect(theirs.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Pending");
-  await theirs.getByTestId(`liability-detail-payment-actions-${paymentId}`).click();
-  await page.getByTestId(`liability-detail-payment-accept-${paymentId}`).click();
+  await expect(theirs.getByTestId(`liability-payments-status-${paymentId}`)).toHaveText("Pending");
+  await theirs.getByTestId(`liability-payments-actions-${paymentId}`).click();
+  await page.getByTestId(`liability-payments-accept-${paymentId}`).click();
 
   await expect(page.getByTestId("liability-detail-confirm-account")).toContainText(accountName);
   const submit = page.getByTestId("liability-detail-confirm-submit");
@@ -334,24 +330,24 @@ async function accept(page: Page, creditorTeam: string, payerTeam: string, payme
   return paid;
 }
 
-// `payment accepted`, on the creditor's Their payments and the server's record.
+// `payment accepted`, on the creditor's Other Team Payment and the server's record.
 async function acceptedOnTheirs(page: Page, payerTeam: string, paid: Record<string, any>, into: string, by: string) {
   expect.soft(paid.status).toBe("LIABILITY_PAYMENT_STATUS_CONFIRMED");
   expect.soft(String(paid.toAccountId)).toBe(into);
   expect.soft(String(paid.confirmedBy)).toBe(ground.userIds[by]);
 
   const theirs = await openTheirs(page, payerTeam);
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-status-${paid.id}`)).toHaveText("Accepted");
+  await expect.soft(theirs.getByTestId(`liability-payments-status-${paid.id}`)).toHaveText("Accepted");
   // Nothing left to decide: no step, and no ⋯ at all (Accept / Reject lived there).
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-step-${paid.id}`)).toHaveCount(0);
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-actions-${paid.id}`)).toHaveCount(0);
+  await expect.soft(theirs.getByTestId(`liability-payments-step-${paid.id}`)).toHaveCount(0);
+  await expect.soft(theirs.getByTestId(`liability-payments-actions-${paid.id}`)).toHaveCount(0);
 }
 
-// …and on the payer's My payments.
+// …and on the payer's My Payment.
 async function acceptedOnMine(page: Page, creditorTeam: string, paymentId: string) {
   const mine = await openMine(page, creditorTeam);
-  await expect.soft(mine.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Accepted");
-  await expect.soft(mine.getByTestId(`liability-detail-payment-actions-${paymentId}`)).toHaveCount(0);
+  await expect.soft(mine.getByTestId(`liability-payments-status-${paymentId}`)).toHaveText("Accepted");
+  await expect.soft(mine.getByTestId(`liability-payments-actions-${paymentId}`)).toHaveCount(0);
 }
 
 // The payment's entry on a pair's ledger (All).

@@ -17,8 +17,9 @@ import {
 } from "./kit";
 
 // KEWAJIBAN ▸ PEMBAYARAN, EACH TAB SPLIT BY STATUS (owner, each-payment-tab-splits-by-status: *"in my payment and other
-// team payment, we have tab all, accepted, rejected, and cancel"*; the mock accepted as drawn). Under both tabs a second
-// row — Semua · Diterima · Ditolak · Dibatalkan — Semua the default, holding every status, the waiting ones too; the two
+// team payment, we have tab all, accepted, rejected, and cancel"*; the mock accepted as drawn; then *"A"* — a fifth,
+// *Menunggu*, right after Semua, where the team page's waiting cards land). Under both tabs a second row — Semua ·
+// Menunggu · Diterima · Ditolak · Dibatalkan — Semua the default, holding every status, the waiting ones too; the two
 // tabs ENCLOSED over it (the transfer list's Keluar · Masuk over its status row). Each status tab is the SERVER's own
 // page: the page SENDS `filter.status` (Semua UNSPECIFIED), and the stub answers it — each play checks what was sent.
 
@@ -43,12 +44,15 @@ async function asked(tab: PaymentStatusTab, side: LiabilityPaymentSide) {
   await expect(lastPaymentAsk()?.side).toBe(side);
 }
 
+/** The address's `status` — none for Semua. The outer tab, once picked, is in it too (`?tab=`). */
+const statusInTheAddress = (canvasElement: HTMLElement) => new URLSearchParams(search(canvasElement)).get("status");
+
 /** Opens a status tab and waits for its rows (or its empty line) — the URL saying it, Semua saying nothing. */
 async function openTab(canvasElement: HTMLElement, value: PaymentStatusTab) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByTestId(`liability-payments-status-${value}`));
   await waitFor(() => expect(openStatus(canvasElement)).toBe(`liability-payments-status-${value}`));
-  await waitFor(() => expect(search(canvasElement)).toBe(value === "all" ? "" : `?status=${value}`));
+  await waitFor(() => expect(statusInTheAddress(canvasElement)).toBe(value === "all" ? null : value));
   // The tab's focus ring off the picture.
   (document.activeElement as HTMLElement | null)?.blur();
   return canvas;
@@ -67,16 +71,32 @@ export const MineAll: Story = {
     await waitFor(() => expect(rowIds(canvasElement)).toEqual(["613", "612", "611", "603", "602"]));
     await expect(openStatus(canvasElement)).toBe("liability-payments-status-all");
     await asked("all", LiabilityPaymentSide.PAID);
-    // The four tabs, in the owner's order, each the word its rows' badge says.
+    // The five tabs, in the owner's order — Menunggu after Semua — each the word its rows' badge says.
     const tabs = within(canvas.getByTestId("liability-payments-mine-status-tabs")).getAllByRole("tab");
     await expect(tabs.map((tab) => tab.textContent)).toEqual([
       tr("liabilityDetail.tabAll"),
+      tr("liabilityDetail.statusRecorded"),
       tr("liabilityDetail.statusConfirmed"),
       tr("liabilityDetail.statusRejected"),
       tr("liabilityDetail.statusCancelled"),
     ]);
     await expect(canvas.getByTestId("liability-payments-status-602")).toHaveTextContent(tr("liabilityDetail.statusRecorded"));
     await expect(search(canvasElement)).toBe("");
+  },
+};
+
+/**
+ * 01b · MY PAYMENT, MENUNGGU — what Melati paid that its creditor has not decided yet (602); the server is asked for
+ * RECORDED, and the address says it.
+ */
+export const MineWaiting: Story = {
+  name: "My Payment — Menunggu",
+  play: async ({ canvasElement }) => {
+    const canvas = await listed(canvasElement);
+    await openTab(canvasElement, "waiting");
+    await asked("waiting", LiabilityPaymentSide.PAID);
+    await waitFor(() => expect(rowIds(canvasElement)).toEqual(["602"]));
+    await expect(canvas.getByTestId("liability-payments-status-602")).toHaveTextContent(tr("liabilityDetail.statusRecorded"));
   },
 };
 
@@ -132,6 +152,19 @@ export const OtherAll: Story = {
     await expect(canvas.getByTestId("liability-payments-step-602")).toBeVisible();
     // No Buat Pembayaran here — it is My Payment's.
     await expect(canvas.queryByTestId("liability-payments-add")).toBeNull();
+  },
+};
+
+/** 05b · OTHER TEAM PAYMENT, MENUNGGU — what waits for Gudang Pusat's accept, its *Terima* on the row. */
+export const OtherWaiting: Story = {
+  name: "Other Team Payment — Menunggu",
+  beforeEach: asGudangPusatOwner,
+  play: async ({ canvasElement }) => {
+    const canvas = await listed(canvasElement);
+    await openTab(canvasElement, "waiting");
+    await asked("waiting", LiabilityPaymentSide.RECEIVED);
+    await waitFor(() => expect(rowIds(canvasElement)).toEqual(["602"]));
+    await expect(canvas.getByTestId("liability-payments-step-602")).toBeVisible();
   },
 };
 
@@ -204,7 +237,10 @@ export const TheStatusIsInTheAddress: Story = {
     await waitFor(() => expect(rowIds(canvasElement)).toEqual(["614"]));
     await asked("rejected", LiabilityPaymentSide.RECEIVED);
     await expect(openStatus(canvasElement)).toBe("liability-payments-status-rejected");
-    await expect(search(canvasElement)).toBe("?status=rejected");
+    // The status stays; the outer tab picked joins it in the address.
+    await waitFor(() =>
+      expect(Object.fromEntries(new URLSearchParams(search(canvasElement)))).toEqual({ status: "rejected", tab: "other" }),
+    );
 
     await openTab(canvasElement, "all");
     await waitFor(() => expect(rowIds(canvasElement)).toEqual(["614", "601"]));
@@ -238,7 +274,7 @@ export const PhoneOther: Story = {
   },
 };
 
-/** 13 · IN INDONESIAN — the owner's words: *Pembayaran Saya · Pembayaran Tim Lain*, *Semua · Diterima · Ditolak · Dibatalkan*. */
+/** 13 · IN INDONESIAN — the owner's words: *Pembayaran Saya · Pembayaran Tim Lain*, *Semua · Menunggu · Diterima · Ditolak · Dibatalkan*. */
 export const InIndonesian: Story = {
   name: "In Indonesian",
   globals: { viewport: { value: "desktop1440" }, locale: "id" },
@@ -247,7 +283,7 @@ export const InIndonesian: Story = {
     await expect(canvas.getByTestId("liability-payments-tab-mine")).toHaveTextContent("Pembayaran Saya");
     await expect(canvas.getByTestId("liability-payments-tab-other")).toHaveTextContent("Pembayaran Tim Lain");
     const tabs = within(canvas.getByTestId("liability-payments-mine-status-tabs")).getAllByRole("tab");
-    await expect(tabs.map((tab) => tab.textContent)).toEqual(["Semua", "Diterima", "Ditolak", "Dibatalkan"]);
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(["Semua", "Menunggu", "Diterima", "Ditolak", "Dibatalkan"]);
     await waitFor(() => expect(canvas.getByTestId("liability-payments-add")).toHaveTextContent("Buat Pembayaran"));
   },
 };

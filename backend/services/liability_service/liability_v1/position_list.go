@@ -137,7 +137,23 @@ func (s *Service) LiabilityPositionList(
 		totalWaiting += count
 	}
 
-	items, ids := positionListItems(positions, req.Msg.GetDataRequest())
+	// THE PAYMENTS WAITING ON EACH PAIR, both ways — only when asked (the team page's two cards); the list and the
+	// menu's count never pay for the query.
+	var pairs map[uint64]*liabilityv1.LiabilityPairWaiting
+
+	if wantsWaitingSlice(req.Msg.GetDataRequest()) {
+		ids := make([]uint64, 0, len(balances))
+		for i := range balances {
+			ids = append(ids, balances[i].CounterpartyID)
+		}
+
+		pairs, err = s.pairWaiting(ctx, teamID, ids)
+		if err != nil {
+			return nil, dbError(err)
+		}
+	}
+
+	items, ids := positionListItems(positions, pairs, req.Msg.GetDataRequest())
 
 	return connect.NewResponse(&liabilityv1.LiabilityPositionListResponse{
 		Items: items,

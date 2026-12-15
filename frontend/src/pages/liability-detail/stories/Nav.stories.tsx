@@ -3,20 +3,19 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { liabilityPairScenario } from "../../../../.storybook/liabilityScenario";
-import { daysAgo } from "../../../../.storybook/fixtures";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { LiabilityDetailPage } from "../index";
 
-// THE FIVE VIEWS ARE A LEFT NAV (the-team-page-tabs-are-a-left-nav — owner: *"layouting vertical tab like other
-// detail"*). The other details' SectionNav, in its `select` shape:
+// THE FOUR VIEWS ARE A LEFT NAV (the-team-page-tabs-are-a-left-nav — owner: *"layouting vertical tab like other
+// detail"*): Semua · Piutang · Hutang · Perubahan batas since the payment views left for Kewajiban ▸ Pembayaran
+// (the-team-page-links-its-payments-to-pembayaran). The other details' SectionNav, in its `select` shape:
 //
 //   | story                                   | rule                                                                     |
 //   | --------------------------------------- | ------------------------------------------------------------------------ |
 //   | TheViewsAreALeftNav / At1024            | the nav the page's left column from the top; right of it the header, the |
 //   |                                         | cards, the date range and the chosen view — one at a time; the labels    |
 //   | TheChosenItemIsLit                      | SectionNav's look: the chosen item's left line, the others clear         |
-//   | AWaitingCountSitsOnItsItem / …3 / NoCount | the position row's waiting count on Team payment history, none when 0  |
+//   | NoItemCarriesACount                     | what waits is the waiting CARDS' now (stories/Waiting) — no item counts  |
 //   | TheViewIsNotWrittenToTheAddress         | as the tabs never were: the range stays in the URL, the view does not    |
 //   | TheArrowKeysMoveBetweenViews            | the tabs' keyboard: ↓ ↑ wrap, Home, End                                  |
 //   | APickFromDeepOpensAtItsTop (+ Mobile)   | the sticky nav picked far down a table opens the new view at its top     |
@@ -24,9 +23,10 @@ import { LiabilityDetailPage } from "../index";
 //   | InIndonesian / MobileInIndonesian       | the labels and the nav's name in Bahasa Indonesia                        |
 //
 // Gudang Pusat (11, the warehouse) reads its pair with Toko Melati (12), which owes it and has one payment waiting.
+// ⚠ The phone's chips no longer scroll: four fit the row — the rule kept is ONE row, never a wrap.
 
 const COUNTERPARTY = 12n;
-const VIEWS = ["all", "receivable", "payable", "mine", "team"] as const;
+const VIEWS = ["all", "receivable", "payable", "limits"] as const;
 const PANELS = VIEWS.map((view) => `liability-detail-${view}`);
 
 const Routed = routedPage(
@@ -43,15 +43,6 @@ const AtAWeek = routedPage(
     marker("/liability", "at-liability-list"),
   ],
   `/liability/${COUNTERPARTY}?range=7d`,
-);
-
-// Toko Melati's side of the same pair — it owes, so nothing waits for it to accept.
-const MelatiAtGudangPusat = routedPage(
-  [
-    { path: "/liability/:counterpartyId", element: <LiabilityDetailPage /> },
-    marker("/liability", "at-liability-list"),
-  ],
-  "/liability/11",
 );
 
 const meta = {
@@ -117,7 +108,7 @@ async function laidOutAsTheOtherDetails(canvas: Canvas) {
   await expect(history.bottom).toBeLessThanOrEqual(view.top);
   await expect(canvas.getByTestId("liability-detail-history")).toContainElement(canvas.getByTestId("liability-detail-range"));
 
-  // A vertical list of five tabs, in the tabs' order, All chosen.
+  // A vertical list of four tabs, in the tabs' order, All chosen.
   const list = within(canvas.getByTestId("section-nav")).getByRole("tablist");
   await expect(list).toHaveAttribute("aria-orientation", "vertical");
   await expect(within(list).getAllByRole("tab").map((tab) => tab.dataset.testid)).toEqual(VIEWS.map((v) => `liability-detail-tab-${v}`));
@@ -126,7 +117,7 @@ async function laidOutAsTheOtherDetails(canvas: Canvas) {
 }
 
 // The page as the app draws it at 1440, beside the open sidebar. Every item switches the ONE view on the right — never a
-// long page of five tables (three are cuts of one ledger, so every entry would be listed twice).
+// long page of four tables (three are cuts of one ledger, so every entry would be listed twice).
 export const TheViewsAreALeftNav: Story = {
   name: "The views are a left nav",
   globals: { viewport: { value: "desktop1440" } },
@@ -135,16 +126,19 @@ export const TheViewsAreALeftNav: Story = {
     const canvas = await loaded(canvasElement);
     await laidOutAsTheOtherDetails(canvas);
     await expect(mounted(canvas)).toEqual(["liability-detail-all"]);
-    // The two payment items are HISTORIES (owner: *"name it My payment history, and team payment history"*).
-    await expect(
-      VIEWS.map((view) => canvas.getByTestId(`liability-detail-tab-${view}`).textContent?.replace(/\d+$/, "")),
-    ).toEqual(["All", "Receivable", "Payable", "My payment history", "Team payment history"]);
+    // The fourth is the pair's limit log (the-team-page-links-its-payments-to-pembayaran's point 3).
+    await expect(VIEWS.map((view) => canvas.getByTestId(`liability-detail-tab-${view}`).textContent)).toEqual([
+      "All",
+      "Receivable",
+      "Payable",
+      "Limit changes",
+    ]);
     await itemsFitTheColumn(canvas);
-    // At 1440 the column is wide: the cards and the meter draw as they always did — the meter a third of the row.
+    // At 1440 the column is wide: the figures and the limit card share one row, the two waiting cards a row under it.
     await figuresAreWhole(canvas);
-    await waitFor(() => expect(rect(canvas, "limit-you-set").width).toBeLessThan(rect(canvas, "liability-detail-main").width * 0.4));
+    await waitFor(() => expect(Math.abs(rect(canvas, "limit-you-set").top - rect(canvas, "liability-detail-position").top)).toBeLessThan(2));
 
-    for (const view of ["receivable", "payable", "mine", "team", "all"] as const) {
+    for (const view of ["receivable", "payable", "limits", "all"] as const) {
       await pick(canvas, view);
       const panel = canvas.getByTestId(`liability-detail-${view}`);
       await expect(panel).toHaveAttribute("role", "tabpanel");
@@ -158,7 +152,7 @@ export const TheViewsAreALeftNav: Story = {
 
 // A 1024 screen beside the open sidebar — the narrowest desktop: the same arrangement, and nothing runs past the page
 // (the ledger, ~560px wide, scrolls in its own box beside the nav). The column there is under 44rem, so the cards fit
-// their figures to it — *Rp 8.700.000* whole, never "Rp…" — and the meter takes the column's row.
+// their figures to it — *Rp 8.700.000* and the limit whole, never "Rp…" — wrapping to a second row.
 export const At1024: Story = {
   name: "At 1024",
   globals: { viewport: { value: "desktop1024" } },
@@ -170,16 +164,24 @@ export const At1024: Story = {
     const page = canvas.getByTestId("liability-detail-page");
     await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
     await figuresAreWhole(canvas);
-    await waitFor(() => expect(rect(canvas, "limit-you-set").width).toBeGreaterThan(rect(canvas, "liability-detail-main").width * 0.9));
 
-    await pick(canvas, "team");
+    await pick(canvas, "limits");
     await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
   },
 };
 
-// No card's figure is cut: each value fits its line, in both directions.
+// No card's figure is cut — the pair's three, the limit and the two waiting cards: each value fits its line, in both
+// directions.
 async function figuresAreWhole(canvas: Canvas) {
-  for (const id of ["liability-detail-position", "liability-detail-receivable-card", "liability-detail-payable-card"]) {
+  await canvas.findByTestId("limit-you-set", {}, { timeout: 4000 });
+  for (const id of [
+    "liability-detail-position",
+    "liability-detail-receivable-card",
+    "liability-detail-payable-card",
+    "limit-you-set",
+    "liability-detail-waiting-mine",
+    "liability-detail-waiting-theirs",
+  ]) {
     const card: HTMLElement = canvas.getByTestId(id);
     await waitFor(() => expect(card).toHaveTextContent("Rp"));
     for (const line of Array.from(card.querySelectorAll("p"))) {
@@ -211,56 +213,17 @@ export const TheChosenItemIsLit: Story = {
   },
 };
 
-// WHAT WAITS FOR THIS TEAM stays on the item it is answered in — the position row's count (no read of its own), on
-// *Team payments* only.
-export const AWaitingCountSitsOnItsItem: Story = {
-  name: "A waiting count sits on its item",
+// WHAT WAITS FOR THIS TEAM IS A CARD NOW (the-team-page-links-its-payments-to-pembayaran) — the waiting count that sat on
+// *Team payment history* left with it; no item carries a count.
+export const NoItemCarriesACount: Story = {
+  name: "No item carries a count",
   globals: { viewport: { value: "desktop1440" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-
-    const count = await canvas.findByTestId("liability-detail-tab-team-count", {}, { timeout: 4000 });
-    await expect(count).toHaveTextContent("1");
-    await expect(canvas.getByTestId("liability-detail-tab-team")).toContainElement(count);
-    for (const view of ["all", "receivable", "payable", "mine"]) {
+    await waitFor(() => expect(canvas.getByTestId("liability-detail-waiting-theirs-count")).toHaveTextContent("1 payment"));
+    for (const view of VIEWS) {
       await expect(canvas.queryByTestId(`liability-detail-tab-${view}-count`)).toBeNull();
     }
-
-    // Picking the item keeps it there.
-    await pick(canvas, "team");
-    await expect(canvas.getByTestId("liability-detail-tab-team-count")).toHaveTextContent("1");
-  },
-};
-
-// Three waiting — the figure is the pair's, as the server counts it.
-export const AWaitingCountOfThree: Story = {
-  name: "A waiting count of three",
-  globals: { viewport: { value: "desktop1440" } },
-  beforeEach: () => {
-    liabilityPairScenario.positionsOf["11"] = [
-      { counterpartyId: COUNTERPARTY, balance: 8_700_000, oldestUnsettledAtUnix: daysAgo(12), awaitingConfirmation: 3 },
-    ];
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("liability-detail-tab-team-count")).toHaveTextContent("3"));
-  },
-};
-
-// The debtor's side: nothing waits for it to accept, so no item carries a count.
-export const NoCountWhenNothingWaits: Story = {
-  name: "No count when nothing waits",
-  globals: { viewport: { value: "desktop1440" } },
-  render: () => <MelatiAtGudangPusat />,
-  beforeEach: () => {
-    asTeam(12n)();
-    asRole(Role.SELLING_OWNER)();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("liability-detail-direction")).toHaveTextContent("You owe them"), { timeout: 5000 });
-    await pick(canvas, "team");
-    await expect(canvas.queryByTestId("liability-detail-tab-team-count")).toBeNull();
   },
 };
 
@@ -276,7 +239,7 @@ export const TheViewIsNotWrittenToTheAddress: Story = {
     const location = canvas.getByTestId("location-search");
     await expect(location).toHaveTextContent("?range=7d");
 
-    for (const view of ["payable", "team", "mine"] as const) {
+    for (const view of ["payable", "limits", "receivable"] as const) {
       await pick(canvas, view);
       await expect(location.textContent).toBe("?range=7d");
       await expect(canvas.getByTestId("liability-detail-range")).toHaveTextContent("Last 7 days");
@@ -303,14 +266,14 @@ export const TheArrowKeysMoveBetweenViews: Story = {
     await waitFor(() => expect(mounted(canvas)).toEqual(["liability-detail-receivable"]));
 
     await userEvent.keyboard("{ArrowUp}{ArrowUp}");
-    await waitFor(() => expect(tab("team")).toHaveAttribute("aria-selected", "true"));
-    await expect(tab("team")).toHaveFocus();
+    await waitFor(() => expect(tab("limits")).toHaveAttribute("aria-selected", "true"));
+    await expect(tab("limits")).toHaveFocus();
 
     await userEvent.keyboard("{Home}");
     await waitFor(() => expect(tab("all")).toHaveAttribute("aria-selected", "true"));
     await userEvent.keyboard("{End}");
-    await waitFor(() => expect(tab("team")).toHaveAttribute("aria-selected", "true"));
-    await waitFor(() => expect(mounted(canvas)).toEqual(["liability-detail-team"]));
+    await waitFor(() => expect(tab("limits")).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(mounted(canvas)).toEqual(["liability-detail-limits"]));
   },
 };
 
@@ -328,8 +291,8 @@ async function pickFromDeep(canvasElement: HTMLElement, line: (canvas: Canvas) =
     scroller.scrollTop += rect(canvas, "liability-detail-history").top + 200;
     await waitFor(() => expect(rect(canvas, "liability-detail-history").top).toBeLessThan(line(canvas) - 100));
 
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-team"));
-    await waitFor(() => expect(mounted(canvas)).toEqual(["liability-detail-team"]));
+    await userEvent.click(canvas.getByTestId("liability-detail-tab-limits"));
+    await waitFor(() => expect(mounted(canvas)).toEqual(["liability-detail-limits"]));
     const top = rect(canvas, "liability-detail-history").top;
     await expect(top).toBeGreaterThanOrEqual(line(canvas) - 1);
     await expect(top).toBeLessThan(line(canvas) + 40);
@@ -351,8 +314,8 @@ export const MobileAPickFromDeepOpensAtItsTop: Story = {
   play: async ({ canvasElement }) => pickFromDeep(canvasElement, (canvas) => rect(canvas, "liability-detail-nav-strip").bottom),
 };
 
-// A PHONE has no left: the views are the other details' chip strip under the header (SectionNav `compact`), scrolling in
-// one row, above the position — and a chip switches the one view as the column does.
+// A PHONE has no left: the views are the other details' chip strip under the header (SectionNav `compact`), in one row,
+// above the position — and a chip switches the one view as the column does.
 export const MobileTheViewsAreChipsUnderTheHeader: Story = {
   name: "Mobile: the views are chips under the header",
   globals: { viewport: { value: "mobile2" } },
@@ -367,23 +330,27 @@ export const MobileTheViewsAreChipsUnderTheHeader: Story = {
 
     const list = within(canvas.getByTestId("section-nav-strip")).getByRole("tablist");
     await expect(list).toHaveAttribute("aria-orientation", "horizontal");
-    await expect(list.scrollWidth).toBeGreaterThan(list.clientWidth);
     const first = canvas.getByTestId("liability-detail-tab-all").getBoundingClientRect().top;
-    await expect(Math.abs(canvas.getByTestId("liability-detail-tab-team").getBoundingClientRect().top - first)).toBeLessThan(2);
+    await expect(Math.abs(canvas.getByTestId("liability-detail-tab-limits").getBoundingClientRect().top - first)).toBeLessThan(2);
+    // …and nothing runs past the screen.
+    const page = canvas.getByTestId("liability-detail-page");
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
 
-    await pick(canvas, "mine");
-    await expect(canvas.getByTestId("liability-detail-tab-team-count")).toHaveTextContent("1");
+    await pick(canvas, "limits");
   },
 };
 
-// BAHASA INDONESIA — the five labels and the nav's spoken name.
+// BAHASA INDONESIA — the four labels and the nav's spoken name.
 async function inIndonesian(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await waitFor(() => expect(canvas.getByTestId("liability-detail-tab-all")).toHaveTextContent("Semua"), { timeout: 4000 });
-  await expect(canvas.getByRole("navigation", { name: "Riwayat dan pembayaran" })).toBeInTheDocument();
-  await expect(
-    VIEWS.map((view) => canvas.getByTestId(`liability-detail-tab-${view}`).textContent?.replace(/\d+$/, "")),
-  ).toEqual(["Semua", "Piutang", "Hutang", "Riwayat pembayaran saya", "Riwayat pembayaran tim"]);
+  await expect(canvas.getByRole("navigation", { name: "Riwayat dan perubahan batas" })).toBeInTheDocument();
+  await expect(VIEWS.map((view) => canvas.getByTestId(`liability-detail-tab-${view}`).textContent)).toEqual([
+    "Semua",
+    "Piutang",
+    "Hutang",
+    "Perubahan batas",
+  ]);
 }
 
 export const InIndonesian: Story = {
@@ -396,8 +363,7 @@ export const InIndonesian: Story = {
   },
 };
 
-// Every item stays inside the 13rem column — *Riwayat pembayaran tim* and its count wrap onto a second line rather than
-// run past the column's edge.
+// Every item stays inside the 13rem column — a long label wraps onto a second line rather than run past its edge.
 async function itemsFitTheColumn(canvas: Canvas) {
   const column = rect(canvas, "section-nav");
   for (const view of VIEWS) {
@@ -405,8 +371,6 @@ async function itemsFitTheColumn(canvas: Canvas) {
     await expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth + 1);
     await expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(column.right + 1);
   }
-  const count = canvas.getByTestId("liability-detail-tab-team-count").getBoundingClientRect();
-  await expect(count.right).toBeLessThanOrEqual(column.right + 1);
 }
 
 export const MobileInIndonesian: Story = {

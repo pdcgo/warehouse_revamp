@@ -3,6 +3,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { openPayments } from "../shared/payments_page";
 
 // ── reject payment — the check behind docs/acceptances/balance/payment.md, given 20 ────────────────────────────────────
 //
@@ -30,7 +31,7 @@ import { API_URL } from "../env";
 // - a rejected claim is history, not a deletion — the row stays, marked rejected, with the creditor's reason, which
 //   the payer must be able to read; a rejected payment is not reopened — the payer records a NEW one.
 //
-// The WHEN, as the person does it: W's /liability/<Selling 1> page → Their payments → the pending row's ⋯ → Reject (#448:
+// The WHEN, as the person does it: W's Pembayaran, Other Team Payment filtered by Selling 1 (#458: the team page lists no payment) → the pending row's ⋯ → Reject (#448:
 // the row carries its acts, one table with Kewajiban ▸ Pembayaran) → the
 // reason typed (required) → Reject Payment. The payment itself is recorded beforehand (the case's "pending"), through
 // the API.
@@ -41,10 +42,10 @@ import { API_URL } from "../env";
 // (the case) only Rp 45.000 reached W.
 //
 // Where each then is read:
-// - `payment rejected` — W's Their payments: the row reads Rejected and offers no Accept / Reject any more; the server
-//   lists it REJECTED with the reason, never confirmed by anybody and into no account; the payer's My payments reads
+// - `payment rejected` — W's Other Team Payment: the row reads Rejected and offers no Accept / Reject any more; the server
+//   lists it REJECTED with the reason, never confirmed by anybody and into no account; the payer's My Payment reads
 //   Rejected too, with no Cancel.
-// - `reason shown to selling team` — the payer's own My payments: the row carries the reason W typed, word for word.
+// - `reason shown to selling team` — the payer's own My Payment: the row carries the reason W typed, word for word.
 // - `liability balance unchanged` — the pair balance on W's page and the payer's, before and after, the server's
 //   position, and no `Payment #<id>` entry on either side's ledger.
 // - `selling team's account unchanged` — the payer's account balance before and after, and no `Team payment #<id>` row
@@ -259,20 +260,15 @@ async function openPair(page: Page, counterpartyId: string) {
   await expect(page.getByTestId("liability-detail-balance")).toBeVisible();
 }
 
-// The payer's view of its own payments: the pair page, My payments.
+// The payer's view of its own payments with the creditor: Pembayaran ▸ My Payment, filtered by that team. Since #458
+// (the-team-page-links-its-payments-to-pembayaran) the team page lists no payment — shared/payments_page.ts.
 async function openMine(page: Page, counterpartyId: string) {
-  await openPair(page, counterpartyId);
-  await page.getByTestId("liability-detail-tab-mine").click();
-
-  return page.getByTestId("liability-detail-mine");
+  return openPayments(page, "mine", counterpartyId);
 }
 
-// The creditor's view of the payer's payments: the pair page, Their payments.
+// The creditor's view of the payer's payments: Pembayaran ▸ Other Team Payment, filtered by the payer.
 async function openTheirs(page: Page, counterpartyId: string) {
-  await openPair(page, counterpartyId);
-  await page.getByTestId("liability-detail-tab-team").click();
-
-  return page.getByTestId("liability-detail-team");
+  return openPayments(page, "other", counterpartyId);
 }
 
 // The pair balance as the page shows it — the figure and which way it runs.
@@ -283,13 +279,13 @@ async function pairReads(page: Page, amount: number, direction: "They owe you" |
 
 const isReject = (url: string) => url.endsWith("/warehouse.liability.v1.LiabilityPaymentService/LiabilityPaymentReject");
 
-// THE WHEN — the creditor refuses the pending payment: Their payments → Reject → the reason → Reject Payment. Returns the
+// THE WHEN — the creditor refuses the pending payment: Other Team Payment → Reject → the reason → Reject Payment. Returns the
 // payment as the server then lists it.
 async function reject(page: Page, creditorTeam: string, payerTeam: string, paymentId: string, reason: string) {
   const theirs = await openTheirs(page, payerTeam);
-  await expect(theirs.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Pending");
-  await theirs.getByTestId(`liability-detail-payment-actions-${paymentId}`).click();
-  await page.getByTestId(`liability-detail-payment-reject-${paymentId}`).click();
+  await expect(theirs.getByTestId(`liability-payments-status-${paymentId}`)).toHaveText("Pending");
+  await theirs.getByTestId(`liability-payments-actions-${paymentId}`).click();
+  await page.getByTestId(`liability-payments-reject-${paymentId}`).click();
 
   // The reason is required: Reject Payment waits for it.
   const submit = page.getByTestId("liability-detail-reject-submit");
@@ -305,7 +301,7 @@ async function reject(page: Page, creditorTeam: string, payerTeam: string, payme
   return paymentOn(page, creditorTeam, payerTeam, paymentId);
 }
 
-// `payment rejected`, on the creditor's Their payments and the server's record: refused with the reason, accepted by
+// `payment rejected`, on the creditor's Other Team Payment and the server's record: refused with the reason, accepted by
 // nobody, into no account.
 async function rejectedOnTheirs(page: Page, payerTeam: string, refused: Record<string, any>, reason: string) {
   expect.soft(refused.status).toBe("LIABILITY_PAYMENT_STATUS_REJECTED");
@@ -314,23 +310,23 @@ async function rejectedOnTheirs(page: Page, payerTeam: string, refused: Record<s
   expect.soft(Number(refused.toAccountId ?? 0)).toBe(0);
 
   const theirs = await openTheirs(page, payerTeam);
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-status-${refused.id}`)).toHaveText("Rejected");
+  await expect.soft(theirs.getByTestId(`liability-payments-status-${refused.id}`)).toHaveText("Rejected");
   // Nothing left to decide: no step, and no ⋯ at all (Accept / Reject lived there).
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-step-${refused.id}`)).toHaveCount(0);
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-actions-${refused.id}`)).toHaveCount(0);
+  await expect.soft(theirs.getByTestId(`liability-payments-step-${refused.id}`)).toHaveCount(0);
+  await expect.soft(theirs.getByTestId(`liability-payments-actions-${refused.id}`)).toHaveCount(0);
 }
 
-// …and on the payer's My payments: Rejected, nothing left to take back.
+// …and on the payer's My Payment: Rejected, nothing left to take back.
 async function rejectedOnMine(page: Page, creditorTeam: string, paymentId: string) {
   const mine = await openMine(page, creditorTeam);
-  await expect.soft(mine.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Rejected");
-  await expect.soft(mine.getByTestId(`liability-detail-payment-actions-${paymentId}`)).toHaveCount(0);
+  await expect.soft(mine.getByTestId(`liability-payments-status-${paymentId}`)).toHaveText("Rejected");
+  await expect.soft(mine.getByTestId(`liability-payments-actions-${paymentId}`)).toHaveCount(0);
 }
 
-// `reason shown to …` — the payer's own My payments carries the creditor's words.
+// `reason shown to …` — the payer's own My Payment carries the creditor's words.
 async function reasonOnMine(page: Page, creditorTeam: string, paymentId: string, reason: string) {
   const mine = await openMine(page, creditorTeam);
-  await expect.soft(mine.getByTestId(`liability-detail-reason-${paymentId}`)).toHaveText(reason);
+  await expect.soft(mine.getByTestId(`liability-payments-reason-${paymentId}`)).toHaveText(reason);
 }
 
 // The payment's entries on a pair's ledger (All).
@@ -551,17 +547,17 @@ test.describe('warehouse:owner wants to refuse a wrong payment (Selling 1 owes u
       expect.soft(again.status).toBe("LIABILITY_PAYMENT_STATUS_RECORDED");
       expect.soft(Number(again.amount)).toBe(DEBT);
 
-      // The payer's My payments: the new claim pending beside the rejected one, which stays.
+      // The payer's My Payment: the new claim pending beside the rejected one, which stays.
       const mine = await openMine(seller, ground.wh);
-      await expect.soft(mine.getByTestId(`liability-detail-payment-status-${again.id}`)).toHaveText("Pending");
-      await expect.soft(mine.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Rejected");
+      await expect.soft(mine.getByTestId(`liability-payments-status-${again.id}`)).toHaveText("Pending");
+      await expect.soft(mine.getByTestId(`liability-payments-status-${paymentId}`)).toHaveText("Rejected");
 
       // W sees the new one to decide on: on the pair's page, its ⋯ holds Accept and Reject (#448: the row's acts).
       const theirs = await openTheirs(page, t.team);
-      await expect.soft(theirs.getByTestId(`liability-detail-payment-status-${again.id}`)).toHaveText("Pending");
-      await theirs.getByTestId(`liability-detail-payment-actions-${again.id}`).click();
-      await expect.soft(page.getByTestId(`liability-detail-payment-accept-${again.id}`)).toBeVisible();
-      await expect.soft(page.getByTestId(`liability-detail-payment-reject-${again.id}`)).toBeVisible();
+      await expect.soft(theirs.getByTestId(`liability-payments-status-${again.id}`)).toHaveText("Pending");
+      await theirs.getByTestId(`liability-payments-actions-${again.id}`).click();
+      await expect.soft(page.getByTestId(`liability-payments-accept-${again.id}`)).toBeVisible();
+      await expect.soft(page.getByTestId(`liability-payments-reject-${again.id}`)).toBeVisible();
       await page.keyboard.press("Escape");
 
       // regression (#448, liability-is-its-own-menu-of-three): …and on Kewajiban ▸ Pembayaran, the payments with every

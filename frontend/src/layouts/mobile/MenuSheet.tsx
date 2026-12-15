@@ -24,7 +24,7 @@ import { NotificationsMenuLine } from "../../features/notifications/Notification
 import { useCurrentRoleLabel, useTeam } from "../../features/team/TeamContext";
 import { LanguageSwitch, ThemeSwitch } from "../PreferenceSwitches";
 import { NOTIFICATIONS, PROFILE, activeRoute, flattenMenu, isMenuGroup, menuFor, menuSectionsFor } from "../nav";
-import type { MenuEntry, MenuItem } from "../nav";
+import type { MenuGroup, MenuItem } from "../nav";
 
 // THE MORE SHEET — the whole menu, behind the bottom bar's last tab.
 //
@@ -33,7 +33,7 @@ import type { MenuEntry, MenuItem } from "../nav";
 //
 //   | desktop sidebar                       | here                                              |
 //   | ------------------------------------- | ------------------------------------------------- |
-//   | groups are an ACCORDION, one open     | groups are OPEN SECTIONS — the sheet scrolls       |
+//   | groups are an ACCORDION, one open     | groups are always OPEN, nested — the sheet scrolls |
 //   | the person and their preferences in a | their own VIEW of the sheet, a tap away            |
 //   | Menu on the user card                 |                                                   |
 //
@@ -52,6 +52,11 @@ import type { MenuEntry, MenuItem } from "../nav";
 //
 // The search and the switch sit at the foot, where the thumb is. Profil is no longer a menu line — Edit Profil in the
 // profile view is its door. The sheet opens on the menu every time, its search empty.
+//
+// THE MENU IS IN THE SIDEBAR'S SECTIONS (owner A on #462's mock — the-sidebar-is-in-sections, its 2026-12-15 line): the
+// same small uppercase headings (Operasional · Keuangan · Tim, the lead and Aplikasi headless), each group as an
+// icon-and-name heading over its children, nested under a rail — so a top-level line after a group (Biaya after Akun
+// Keuangan, biaya-is-a-menu-of-its-own) reads as a line of its section and not as the group's last row.
 export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { identity, logout } = useAuth();
   const { current } = useTeam();
@@ -75,10 +80,9 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const notifications = useNotificationFeed();
 
   const menu = menuFor(current?.teamType, current?.role);
+  const sections = menuSectionsFor(current?.teamType, current?.role);
   const activeTo = activeRoute(menu, location.pathname);
   const offersNotifications = flattenMenu(menu).some((item) => item.to === NOTIFICATIONS.to);
-  // Profil is the profile view's Edit Profil now, not a line of the menu; Notifikasi is the line above the menu.
-  const entries = menu.filter((entry) => isMenuGroup(entry) || (entry.to !== PROFILE.to && entry.to !== NOTIFICATIONS.to));
 
   // One row. EVERY link closes the sheet itself rather than leaving it to a route effect: tapping
   // the screen you are already on changes no route, and a sheet that stays open after a deliberate
@@ -115,29 +119,82 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
     );
   };
 
-  // A group is a labelled SECTION with all of its children showing — see the note above.
-  const section = (entry: MenuEntry) => {
-    if (!isMenuGroup(entry)) {
-      return row(entry);
-    }
-
-    return (
-      <Stack key={entry.label} gap="1" pt="2" data-testid={`sheet-section-${entry.label}`}>
-        <Flex align="center" gap="2" px="3" color="fg.subtle">
-          <Icon as={entry.icon} boxSize="3.5" flexShrink={0} />
-          <Text fontSize="xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="wide">
-            {t(entry.label)}
-          </Text>
-        </Flex>
-        {entry.children.map((child) => row(child))}
+  // THE MENU IN THE SIDEBAR'S SECTIONS (the-sidebar-is-in-sections, its 2026-12-15 line — owner A on #462's mock)
+  //
+  //   Beranda · Analitik                ← the lead: no heading
+  //   KEUANGAN                          ← the section heading, as the sidebar draws it
+  //   ▣ Laporan Keuangan
+  //   ▣ Akun Keuangan                   ← a group: its icon and name, a label (it is always open here — no chevron)
+  //     │ ▣ Daftar Akun                 ← its children under a rail, a step in
+  //     │ ▣ Laporan Akun
+  //   ▣ Biaya                           ← a line of the section, flush with the group's heading
+  //   (gap)
+  //   ▣ Aplikasi                        ← a headless section after the lead: a small gap above, as in the sidebar
+  //
+  // A group's children keep their icons on the phone (a-submenu-item-has-no-icon, its *the phone* row). A group keeps its
+  // sheet test id (`sheet-section-<label>`, now the group's whole block), so a section is `menu-sheet-section-<id>` —
+  // the sidebar's `nav-section-<id>` naming.
+  const nestedGroup = (group: MenuGroup) => (
+    <Stack key={group.label} gap="1" data-testid={`sheet-section-${group.label}`}>
+      <Flex
+        align="center"
+        gap="3"
+        px="3"
+        py="2"
+        fontSize="sm"
+        fontWeight="semibold"
+        color="fg"
+        data-testid={`sheet-group-heading-${group.label}`}
+      >
+        <Icon as={group.icon} boxSize="4" flexShrink={0} />
+        <Text flex="1">{t(group.label)}</Text>
+      </Flex>
+      {/* The rail sits under the group's icon (12px of padding + half the 16px icon); the children step in from it. */}
+      <Stack gap="1" ml="5" pl="2" borderLeftWidth="1px" borderColor="border" data-testid={`sheet-group-children-${group.label}`}>
+        {group.children.map((child) => row(child))}
       </Stack>
-    );
-  };
+    </Stack>
+  );
+
+  const sectionedMenu = (
+    <Stack as="nav" gap="1">
+      {sections.map((sec, index) => {
+        // Notifikasi is the line above the menu (see THE NOTIFICATIONS), not a row of the lead.
+        const shown = sec.entries.filter((entry) => isMenuGroup(entry) || entry.to !== NOTIFICATIONS.to);
+        if (shown.length === 0) {
+          return null;
+        }
+        const id = sec.label ?? sec.id ?? "lead";
+        const gapAbove = !sec.label && index > 0;
+
+        return (
+          <Stack key={id} gap="1" pt={gapAbove ? "3" : undefined} data-testid={`menu-sheet-section-${id}`}>
+            {sec.label && (
+              <Text
+                px="3"
+                pt="3"
+                pb="0.5"
+                fontSize="xs"
+                fontWeight="bold"
+                color="fg.subtle"
+                textTransform="uppercase"
+                letterSpacing="wider"
+                data-testid={`menu-sheet-heading-${sec.label}`}
+              >
+                {t(sec.label)}
+              </Text>
+            )}
+            {shown.map((entry) => (isMenuGroup(entry) ? nestedGroup(entry) : row(entry)))}
+          </Stack>
+        );
+      })}
+    </Stack>
+  );
 
   // THE SEARCH — every screen of the menu with where it lives: a group's child under its group's name (its own name is
   // only "Daftar" or "Laporan"), a top-level line under its section's. A word matches either, so "penyelesaian" finds
   // the three screens of that group.
-  const searchable = menuSectionsFor(current?.teamType, current?.role).flatMap((sec) =>
+  const searchable = sections.flatMap((sec) =>
     sec.entries.flatMap((entry) =>
       isMenuGroup(entry)
         ? entry.children.map((item) => ({ item, context: t(entry.label) }))
@@ -166,9 +223,7 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
       {notifications && offersNotifications && (
         <NotificationsMenuLine feed={notifications} active={activeTo === NOTIFICATIONS.to} onOpen={onClose} />
       )}
-      <Stack as="nav" gap="1">
-        {entries.map((entry) => section(entry))}
-      </Stack>
+      {sectionedMenu}
     </>
   );
 

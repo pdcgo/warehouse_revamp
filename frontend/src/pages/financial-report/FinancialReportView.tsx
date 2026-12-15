@@ -38,7 +38,7 @@ import { type StatementKind, type StatementRow, statementFootnotes, statementRow
 //   Laba rugi dan neraca tim — …
 //   Arus kas → Laporan Akun
 //   Laba Rugi | Neraca
-//   [Bulanan | Tahunan] [📅 Desember 2026]
+//   [Harian | Bulanan | Tahunan] [📅 Desember 2026]          Harian: [📅 15 Des 2026 (berjalan)]
 //   Pos                                   Desember 2026   November 2026
 //   PENDAPATAN …
 
@@ -70,9 +70,14 @@ export interface FinancialReportViewProps {
   refreshing: boolean;
   /** The read failed — the reason, in a person's words (rpcError). */
   error?: string;
+  /**
+   * Today, in Jakarta (`yyyy-mm-dd`) — the last day Harian offers, and the day still running: its column reads
+   * *· berjalan* (harian-is-a-period-beside-bulanan-and-tahunan, *As drawn* 6).
+   */
+  today: string;
 }
 
-export function FinancialReportView({ team, address, thisMonth, statement, loading, refreshing, error }: FinancialReportViewProps) {
+export function FinancialReportView({ team, address, thisMonth, statement, loading, refreshing, error, today }: FinancialReportViewProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const { current: reader } = useTeam();
@@ -91,8 +96,12 @@ export function FinancialReportView({ team, address, thisMonth, statement, loadi
   const current = statement?.current ?? null;
   const previous = statement?.previous ?? null;
   const empty = !loading && statement !== undefined && current === null;
+  // A day still running — today — says so on its column (*As drawn* 6): its figures are the day so far.
+  const running = period.grain === "day" && period.key === today ? ` · ${t("financialReport.period.running")}` : "";
   const labels: [string, string] =
-    kind === "neraca" ? [periodEndLabel(period), periodEndLabel(before)] : [periodLabel(period), periodLabel(before)];
+    kind === "neraca"
+      ? [periodEndLabel(period) + running, periodEndLabel(before)]
+      : [periodLabel(period) + running, periodLabel(before)];
 
   // A LINE'S ROWS (a-line-opens-its-rows) — the page, and the period it opens on where that page reads one.
   const linkOf = (row: Extract<StatementRow, { kind: "line" }>): LineLink | undefined => {
@@ -101,9 +110,8 @@ export function FinancialReportView({ team, address, thisMonth, statement, loadi
     const page = t(ROWS_PAGE_NAME[row.link]);
     const href = scoped(rowsPageHref(row.link, period));
     if (POSITION_PAGES.includes(row.link)) return { href, hint: t("financialReport.opensNow", { page }) };
-    // Biaya has no year: a year opens its December.
-    const opensOn =
-      period.grain === "year" && EXPENSE_PAGES.includes(row.link) ? { grain: "month" as const, key: `${period.key}-12` } : period;
+    // A year opens Biaya on its December (#451's `?month=` link); a day, on the same day (its `?range=`, since #460).
+    const opensOn = period.grain === "year" && EXPENSE_PAGES.includes(row.link) ? { grain: "month" as const, key: `${period.key}-12` } : period;
 
     return { href, hint: t("financialReport.opens", { page, period: periodLabel(opensOn) }) };
   };
@@ -181,7 +189,7 @@ export function FinancialReportView({ team, address, thisMonth, statement, loadi
             <Tabs.Indicator />
           </Tabs.List>
 
-          <PeriodPicker period={period} thisMonth={thisMonth} onChange={pickPeriod} />
+          <PeriodPicker period={period} thisMonth={thisMonth} today={today} onChange={pickPeriod} />
 
           {error && (
             <Text fontSize="sm" color="fg.error" data-testid="financial-report-error">

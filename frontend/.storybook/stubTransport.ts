@@ -2457,8 +2457,32 @@ export const transport = createRouterTransport(({ service }) => {
         .filter((p) => p.oldestUnsettledAtUnix > 0n)
         .sort((a, b) => Number(a.oldestUnsettledAtUnix - b.oldestUnsettledAtUnix))[0];
 
+      const paged = pagedColumnarBy("position", rows, (p) => p.counterpartyId, req.page);
+
+      // THE WAITING SLICE (data type 3 — the team page's two waiting cards, the-team-page-links-its-payments-to-
+      // pembayaran): for each pair of the page, the payments still waiting either way, counted and summed over the
+      // WHOLE payments table, as pair_waiting.go answers it — never only when the screen happens to have them loaded.
+      if (req.dataRequest.includes(3)) {
+        applyPaymentScenario();
+        const mapData: Record<string, unknown> = {};
+        for (const id of paged.ids) {
+          const mine = paymentsTable.filter((x) => x.payerTeamId === req.teamId && x.creditorTeamId === id && x.status === 1);
+          const theirs = paymentsTable.filter((x) => x.creditorTeamId === req.teamId && x.payerTeamId === id && x.status === 1);
+          mapData[id.toString()] = {
+            counterpartyId: id,
+            mineCount: mine.length,
+            mineAmount: mine.reduce((s, x) => s + x.amount, 0),
+            theirsCount: theirs.length,
+            theirsAmount: theirs.reduce((s, x) => s + x.amount, 0),
+          };
+        }
+        (paged.items as { d: { case: string; value: { mapData: Record<string, unknown> } } }[]).push({
+          d: { case: "waiting", value: { mapData } },
+        });
+      }
+
       return {
-        ...pagedColumnarBy("position", rows, (p) => p.counterpartyId, req.page),
+        ...paged,
         // Whole-set, as the server counts it: every payment recorded TO this team and not yet confirmed or
         // refused — the menu's count on Kewajiban reads it (`the-sidebar-is-in-sections`).
         awaitingConfirmation: paymentsTable.filter((p) => p.creditorTeamId === req.teamId && p.status === 1).length,
@@ -2595,8 +2619,9 @@ export const transport = createRouterTransport(({ service }) => {
               (!status || p.status === status) &&
               inLiabilityPeriod(p.createdAtUnix, req.filter),
           )
-          // Every team's list newest first, as the server's `id DESC` — a pair's keeps the fixture's order.
-          .sort((a, b) => (req.filter?.counterpartyId ? 0 : Number(b.id - a.id)))
+          // Newest first, as the server's `id DESC` — every team's list and one team's alike (the team filter,
+          // the-team-page-links-its-payments-to-pembayaran: the new payment on top).
+          .sort((a, b) => Number(b.id - a.id))
           .map(withPaidFrom),
         req.page,
       );
