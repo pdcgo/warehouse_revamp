@@ -3,6 +3,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { dayKey } from "../../../.storybook/fixtures";
+import { inventoryLostCalls } from "../../../.storybook/inventoryAnalyticStub";
 import { settlementWindowCalls } from "../../../.storybook/settlementAnalyticStub";
 import { closeShopForStory } from "../../../.storybook/shopStub";
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
@@ -630,6 +631,72 @@ export const ARangeOverAYearDrawsNoReportIndonesian: Story = {
       canvasElement,
       "Rentang itu mencakup 401 hari. Laporan membaca maksimal 366 hari — pilih paling lama setahun.",
     ),
+};
+
+// A MONTH PRESET STICKS (the-quick-ranges-are-days-then-months-then-years; backlog #457, the owner's own report): grouped
+// by Product, Last 1 year picked — the picker keeps it, the link says `r=12m`, and the service is asked from the day after
+// the same date a year back through today. A month preset used to be written into the link as `undefinedd`, which reads
+// as nothing, so the picker and the report snapped back to the last 30 days (Last 7 days, a day count, always stuck).
+const LostByProductProbed = routedPage(
+  [
+    {
+      path: "/analytic",
+      element: (
+        <>
+          <AnalyticPage />
+          <LocationProbe />
+        </>
+      ),
+    },
+  ],
+  "/analytic?g=product&m=metrics/inventory/lost",
+);
+
+/** The day after the same date `months` back — counted here on the calendar (the 31st clamps to a shorter month's end),
+ *  not by the page's own helper. */
+function dayAfterMonthsBack(day: string, months: number): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  const lastDay = new Date(Date.UTC(y, m - 1 - months + 1, 0)).getUTCDate();
+  const back = new Date(Date.UTC(y, m - 1 - months, Math.min(d, lastDay) + 1));
+
+  return back.toISOString().slice(0, 10);
+}
+
+/** Every window Lost stock's search was asked for, oldest first. */
+const lostSearchWindows = () =>
+  inventoryLostCalls
+    .filter((call) => call.rpc === "metricSearch")
+    .map(({ filters }) => {
+      const range = filters.find((item) => item.f.case === "dateRangeFilter")?.f;
+      return range?.case === "dateRangeFilter" ? { from: range.value.dateMin, to: range.value.dateMax } : undefined;
+    });
+
+export const LastOneYearSticks: Story = {
+  name: "Last 1 Year Sticks",
+  render: () => <LostByProductProbed />,
+  beforeEach: () => {
+    inventoryLostCalls.splice(0);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByTestId("analytic-range");
+    await waitFor(() => expect(trigger).toHaveTextContent("Last 30 days"));
+
+    await userEvent.click(trigger);
+    // The panel portals — it is on `screen` — and animates in before it takes a click.
+    const year = await screen.findByTestId("analytic-range-quick-12m");
+    await waitFor(() => expect(year).toBeVisible());
+    await userEvent.click(year);
+
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("r=12m"));
+    await waitFor(() => expect(canvas.getByTestId("analytic-range")).toHaveTextContent("Last 1 year"));
+    await waitFor(() =>
+      expect(lostSearchWindows()).toContainEqual({ from: dayAfterMonthsBack(TODAY, 12), to: TODAY }),
+    );
+    // A year is not the default's 30 days: the bar says a filter narrows the report.
+    await expect(canvas.getByTestId("analytic-filters")).toHaveAttribute("data-filtering", "true");
+    await expect(canvas.queryByTestId("analytic-range-invalid")).toBeNull();
+  },
 };
 
 // AS OF WHEN (a-money-metric-says-as-of-when): orders and settlement are two folds, so the table says the OLDER of their

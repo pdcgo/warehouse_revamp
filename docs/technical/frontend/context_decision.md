@@ -1605,6 +1605,8 @@ Hari ini               Hari ini
 | still live | stored as the count (`{ months: 3 }`), never as dates, like the day presets: opened tomorrow it is still the last three months |
 | the label | *N bulan terakhir* / *N tahun terakhir*; a twelve-month window reads as years |
 
+✅ **Built 2026-12-15 — Analytic keeps a month preset (backlog #457, the owner's own report).** Analytic's link carries a month range as `r=<n>m` (`r=12m` = Last 1 year), the text the lists' `dateRangeCodec` writes. It was written `r=undefinedd`, which reads as nothing, so Last 1 month to Last 1 year snapped back to the last 30 days under every group. The remembered report goes through the same link text, so it keeps the pick too. Old `r=<n>d` and `from..to` links read as before; `all` and an open end still open on the default (a report has no All dates); Analytic's own default (`r=30d`) is untouched. `frontend/src/features/analytic/url.ts`; checked by `url.test.ts`, `remembered.test.ts` and the story *Last 1 Year Sticks* (`pages/analytic/index.stories.tsx`).
+
 ## a-lists-filters-live-in-the-url
 
 > Owner, in chat (2026-10-15): *"untuk halaman tabel dan list pakai filter, filternya disimpan ke querystring biar tidak hilang

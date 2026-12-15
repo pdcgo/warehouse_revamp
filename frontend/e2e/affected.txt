@@ -136,3 +136,10 @@ backend/services/settlement_service/settlement_v1/settlement_awaiting_as_of.go -
 backend/services/financial_account_service/financial_account_v1/financial_account_shipping_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Ongkos kirim's account-only shipping
 backend/services/selling_service/selling_v1/order_goods_cost_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # HPP
 proto/warehouse/events/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the listeners that write the figures it reads
+
+# Laporan Keuangan's page (#451): it draws #450's read through the same ports - a change to the read or to what the
+# listeners write reaches the page's figures, its links and its Unduh file too.
+frontend/src/pages/financial-report/** -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the page: tabs, period, figures, links, Unduh
+backend/services/financial_report_service/** -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the figures the page draws
+backend/cmd/app_development/financial_report_*.go -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the port adapters behind them
+proto/warehouse/financial_report/** -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the contract the page reads

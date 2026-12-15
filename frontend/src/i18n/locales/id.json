@@ -39,6 +39,7 @@
     "financialAccounts": "Akun Keuangan",
     "accountsList": "Daftar Akun",
     "accountsReport": "Laporan Akun",
+    "financialReport": "Laporan Keuangan",
     "suppliers": "Pemasok",
     "mySupplier": "Pemasok Saya",
     "discoverSupplier": "Temukan Pemasok",
@@ -142,13 +143,14 @@
     "limitOnYouHint": "Ditetapkan oleh {{name}} — hanya mereka yang bisa mengubahnya",
     "limitOnYouError": "Gagal membaca batas yang ditetapkan {{name}} untuk Anda.",
     "history": "Riwayat",
+    "navLabel": "Riwayat dan pembayaran",
     "dateFrom": "Dari tanggal",
     "dateTo": "Sampai tanggal",
     "clearDates": "Hapus",
     "tabReceivable": "Piutang",
     "tabPayable": "Hutang",
-    "tabMine": "Pembayaran saya",
-    "tabTeam": "Pembayaran tim",
+    "tabMine": "Riwayat pembayaran saya",
+    "tabTeam": "Riwayat pembayaran tim",
     "colDate": "Tanggal",
     "colCause": "Penyebab",
     "colAmount": "Jumlah",
@@ -5043,6 +5045,84 @@
       "teamLabel": "Tim",
       "pickPlaceholder": "Pilih tim",
       "pickPrompt": "Pilih Tim Root, tim penjual, atau gudang untuk melihat dan mengelola uangnya."
+    }
+  },
+  "financialReport": {
+    "title": "Laporan Keuangan",
+    "subtitle": "Laba rugi dan neraca tim — setiap angka dibaca dari layanan yang mencatatnya.",
+    "export": "Unduh",
+    "cashFlow": "Arus kas → Laporan Akun",
+    "tabs": {
+      "labaRugi": "Laba Rugi",
+      "neraca": "Neraca"
+    },
+    "period": {
+      "pickMonth": "Pilih bulan",
+      "pickYear": "Pilih tahun"
+    },
+    "columns": {
+      "line": "Pos",
+      "money": "Nilai dalam Rupiah (Rp)"
+    },
+    "lines": {
+      "pendapatan": "Pendapatan",
+      "penjualan": "Penjualan",
+      "pendapatanLain": "Pendapatan lain-lain",
+      "jumlahPendapatan": "Jumlah Pendapatan",
+      "hpp": "Harga Pokok Penjualan (HPP)",
+      "labaKotor": "Laba Kotor",
+      "beban": "Beban",
+      "biayaMarketplace": "Biaya marketplace",
+      "adminKomisi": "Admin & komisi",
+      "iklan": "Iklan",
+      "ongkosKirim": "Ongkos kirim",
+      "biayaGudang": "Biaya gudang",
+      "gaji": "Gaji",
+      "operasional": "Operasional",
+      "lainnya": "Lainnya",
+      "jumlahBeban": "Jumlah Beban",
+      "labaBersih": "Laba Bersih",
+      "jasaGudang": "Jasa gudang",
+      "stokHilang": "Stok hilang/rusak",
+      "aset": "Aset",
+      "kasBank": "Kas & Bank",
+      "saldoMarketplace": "Saldo marketplace",
+      "piutangAntarTim": "Piutang antar tim",
+      "piutangMarketplace": "Piutang marketplace (belum cair)",
+      "persediaan": "Persediaan (siap + dalam perjalanan)",
+      "jumlahAset": "Jumlah Aset",
+      "kewajiban": "Kewajiban",
+      "utangAntarTim": "Utang antar tim",
+      "utangPemasok": "Utang pemasok & luar",
+      "utangAntarTimBarang": "Utang antar tim (barang rusak/hilang)",
+      "jumlahKewajiban": "Jumlah Kewajiban",
+      "ekuitas": "Ekuitas",
+      "modal": "Modal",
+      "labaDitahan": "Laba ditahan",
+      "labaPeriodeIni": "Laba periode ini",
+      "jumlahEkuitas": "Jumlah Ekuitas",
+      "selisih": "Selisih",
+      "jumlahKewajibanEkuitas": "Jumlah Kewajiban dan Ekuitas"
+    },
+    "noSource": {
+      "badge": "belum ada sumber",
+      "hint": "Belum ada yang mencatat angka ini di aplikasi — ditampilkan agar tidak terlupa, dan dihitung 0 dalam setiap jumlah."
+    },
+    "opens": "Buka {{page}} — {{period}}",
+    "opensNow": "Buka {{page}} — posisi hari ini",
+    "selisihWhy": "Angka dari layanan yang terpisah belum cocok — mis. saldo marketplace dan biaya admin-nya belum tercatat.",
+    "footnotes": {
+      "sellingTiming": "Penjualan, HPP dan biaya gudang dihitung saat pesanan dibuat; Kas & Bank saat uangnya berpindah.",
+      "warehouseCourier": "Ongkir kurir yang dibayarkan untuk tim lain lalu ditagihkan kembali bukan pendapatan — kembali sebagai piutang, seperti di Laporan harian.",
+      "warehouseNoStock": "Tidak ada Persediaan: barang yang disimpan gudang adalah milik tim lain.",
+      "asOf": "Setiap kolom adalah saldo pada hari terakhir periodenya."
+    },
+    "empty": {
+      "title": "Belum ada catatan keuangan",
+      "description": "Laporan terisi saat tim mencatat penjualan, biaya, dan saldo akun."
+    },
+    "pages": {
+      "settlementAwaiting": "Penyelesaian — Belum cair"
     }
   },
   "pending": {

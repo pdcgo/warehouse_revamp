@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Box, Button, Flex, Heading, Icon, IconButton, Spacer, Stack, Tabs, Text } from "@chakra-ui/react";
-import { ArrowLeft, BellRing, Plus } from "lucide-react";
+import { Box, Button, Flex, Grid, Heading, Icon, IconButton, Spacer, Stack, Text } from "@chakra-ui/react";
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, BellRing, Inbox, Plus, ScrollText, Send } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { LimitSetOnYou } from "./components/LimitSetOnYou";
@@ -42,9 +42,35 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile, useIsWide } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { SectionNav, type NavSection } from "../../components/chrome/SectionNav";
 
 const ENTRY_PAGE_SIZE = 50;
 const PAYMENT_PAGE_SIZE = 50;
+
+// THE FIVE VIEWS OF THE PAIR, in the nav's order — All first and the default (the-team-balance-screens-are-accepted).
+type View = "all" | "receivable" | "payable" | "mine" | "team";
+
+// What each view says when it has nothing.
+const EMPTY_KEY: Record<View, string> = {
+  all: "liabilityDetail.emptyAll",
+  receivable: "liabilityDetail.emptyReceivable",
+  payable: "liabilityDetail.emptyPayable",
+  mine: "liabilityDetail.emptyMine",
+  team: "liabilityDetail.emptyTeam",
+};
+
+// ⚠ THE COLUMN BESIDE THE NAV IS NARROWER THAN THE SCREEN the cards and the meter size themselves by — SummaryStrip
+// takes four shares from `lg`, LimitYouSet a third from `md`, both read off the SCREEN's width. At 1024 beside the open
+// sidebar the column is ~490px: four shares cut *Rp 8.700.000* to "Rp…" and the meter wrapped every line. So the column
+// is a size container, and below 44rem OF COLUMN the strip fits its cards to the room (auto-fit of 9rem — three across)
+// and the meter takes the row. From ~1280 beside the open sidebar the column is wider, and both draw as they always did.
+const NARROW_COLUMN = {
+  containerType: "inline-size",
+  "@container (max-width: 44rem)": {
+    "& [data-testid='liability-detail-summary']": { gridTemplateColumns: "repeat(auto-fit, minmax(9rem, 1fr))" },
+    "& [data-limit-meter] > *": { gridTemplateColumns: "minmax(0, 1fr)" },
+  },
+} as const;
 
 // WHICH CUT EACH TAB READS (backlog #34) — a ledger tab's direction and a payment tab's side, sent to the server, so each
 // tab is its own filtered page rather than a cut of one loaded page. A tab with no cut of its own reads All / both.
@@ -83,8 +109,16 @@ function teamKindKey(type: TeamType): string {
 // METER under the position cards (LimitYouSet), so credit_limit.md's *limit shown on the team* still holds.
 //
 // A PHONE GETS ITS OWN ARRANGEMENT (the-team-balance-phone-layout-is-accepted) — a JS breakpoint, never CSS hiding: a
-// one-row header, the position card full width, the date range in the Filter sheet, the five tabs scrolling in one
-// row, and every ledger entry and payment a block.
+// one-row header, the position card full width, the date range in the Filter sheet, the five views as chips scrolling
+// in one row, and every ledger entry and payment a block.
+//
+// THE FIVE VIEWS ARE A LEFT NAV, like the other detail pages (owner: *"layouting vertical tab like other detail"* —
+// the-team-page-tabs-are-a-left-nav): SectionNav in its `select` shape as the page's left column FROM THE TOP, as rack,
+// batch and order detail place theirs (owner *"yes"* to it beside rack detail's), and to its right the header, the
+// position cards and the limit meter, then the date range and the chosen view. ⚠ my spec: an item SWITCHES the view —
+// one table at a time, each its own server page — and never scrolls one long page: All, Receivable and Payable are cuts
+// of ONE ledger, so stacked they would list every entry twice. On a phone the nav is the other details' chip strip under
+// the header.
 //
 // THE PAYMENT TABS DRAW KEWAJIBAN ▸ PEMBAYARAN'S ROWS (owner A, the prototype's accept): one table for both pages
 // (features/liability/PaymentRows) — a waiting payment's *Terima* on the row from 1440, its ⋯ *Terima* · *Tolak*; our
@@ -108,7 +142,9 @@ export function LiabilityDetailPage() {
   const [dateRange, setDateRangeRaw] = useUrlState("range", ALL_DATES, dateRangeCodec);
   // ALL IS FIRST AND THE DEFAULT (the-team-balance-screens-are-accepted) — the whole running ledger, so a payment and a
   // reversal sit in their place and *Balance after* runs row to row.
-  const [tab, setTabRaw] = useState("all");
+  // ⚠ NOT IN THE ADDRESS, as the tabs never were: the views switch to a different list, not narrow one
+  // (a-lists-filters-live-in-the-url's *not in the URL*), and the nav changes no URL, as the other details' does not.
+  const [tab, setTabRaw] = useState<View>("all");
 
   // A NEW RANGE OR A NEW TAB IS A NEW RESULT SET (backlog #34), so every pager it narrows starts again at page 1 — page 3
   // of the unfiltered ledger is not page 3 of one week of it.
@@ -117,7 +153,7 @@ export function LiabilityDetailPage() {
     setEntryPage(1);
     setPaymentPage(1);
   };
-  const setTab = (next: string) => {
+  const setTab = (next: View) => {
     setTabRaw(next);
     setEntryPage(1);
     setPaymentPage(1);
@@ -125,7 +161,10 @@ export function LiabilityDetailPage() {
   const { from, to } = liabilityPeriod(dateRange);
   const direction = directionOf(tab);
   const side = sideOf(tab);
-  const tabList = useRef<HTMLDivElement>(null);
+  // Where the chosen view starts — its History row, over the date range and the table.
+  const viewTop = useRef<HTMLDivElement>(null);
+  // The nav's own box — the sticky column on a desktop, the sticky strip on a phone.
+  const navBox = useRef<HTMLDivElement>(null);
 
   const [recordOpen, setRecordOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<LiabilityPayment | null>(null);
@@ -178,15 +217,6 @@ export function LiabilityDetailPage() {
   // heading draws it, once its lookup has answered; the section alone while it loads, when it fails or finds no team
   // (the heading's *Team #<id>* fallback is not a name), and with no current team.
   usePageTitle({ record: current && counterparty ? counterparty.name : undefined });
-
-  // ON A PHONE THE TABS SCROLL IN ONE ROW, and the picked one is kept in view — as the order page's section
-  // chips are (SectionNav `compact`).
-  useEffect(() => {
-    if (!phone) return;
-    tabList.current
-      ?.querySelector<HTMLElement>("[data-selected]")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [phone, tab]);
 
   if (!current) {
     return (
@@ -280,11 +310,18 @@ export function LiabilityDetailPage() {
       />
     );
 
+  // ⚠ THE LEDGER SCROLLS IN ITS OWN BOX, as the payment table does (PaymentRows): beside the nav, a 1024 screen with the
+  // sidebar open leaves the view ~490px, under the table's ~560px — without the box it ran past the page's edge. A phone
+  // draws blocks, which wrap.
   const ledgerTable = (emptyKey: string) =>
     entries === undefined ? (
       <ListSkeleton testId="liability-detail-tab-loading" />
+    ) : phone ? (
+      <LiabilityLedgerTable rows={entries} emptyText={t(emptyKey)} phone />
     ) : (
-      <LiabilityLedgerTable rows={entries} emptyText={t(emptyKey)} phone={phone} />
+      <Box overflowX="auto" w="full" maxW="full" minW="0" data-testid="liability-detail-ledger-scroll">
+        <LiabilityLedgerTable rows={entries} emptyText={t(emptyKey)} />
+      </Box>
     );
 
   // Each tab's pager over its own filtered page; a new pair, range or cut starts it over.
@@ -309,8 +346,50 @@ export function LiabilityDetailPage() {
     />
   );
 
-  // A phone's tab keeps its width and the row scrolls; the desktop's tabs sit in one row as they always did.
-  const trigger = phone ? { flexShrink: "0" } : {};
+  // THE NAV'S ITEMS — the five views, each with its icon. The waiting count rides on *Pembayaran tim*, where those
+  // payments are accepted (⚠ my spec, the-team-page-tabs-are-a-left-nav): the position row's `awaiting_confirmation` —
+  // the read the request notice already makes, so the count costs no request of its own.
+  const waiting = positionQuery.data?.awaitingConfirmation ?? 0;
+  const views: NavSection<View>[] = [
+    { key: "all", label: t("liabilityDetail.tabAll"), icon: ScrollText },
+    { key: "receivable", label: t("liabilityDetail.tabReceivable"), icon: ArrowDownLeft },
+    { key: "payable", label: t("liabilityDetail.tabPayable"), icon: ArrowUpRight },
+    { key: "mine", label: t("liabilityDetail.tabMine"), icon: Send },
+    { key: "team", label: t("liabilityDetail.tabTeam"), icon: Inbox, count: waiting },
+  ];
+
+  // A VIEW PICKED FROM DEEP IN A LONG TABLE OPENS AT ITS TOP (⚠ my spec). The nav stays in reach while the page scrolls
+  // (sticky, as the other details' does), so it can be clicked with the table's head scrolled away — the new view would
+  // then open part-way down its list. Only when that top is out of sight, under the stuck nav: a click beside the cards
+  // moves nothing.
+  const pick = (next: View) => {
+    setTab(next);
+
+    const top = viewTop.current;
+    const nav = navBox.current;
+    if (!top || !nav) return;
+
+    const box = nav.getBoundingClientRect();
+    if (top.getBoundingClientRect().top < (phone ? box.bottom : box.top)) {
+      top.style.scrollMarginTop = `${(phone ? box.height : 0) + 16}px`;
+      top.scrollIntoView({ block: "start" });
+    }
+  };
+
+  // The one nav — a column on a desktop, the chip strip on a phone (exactly one mounted, SectionNav's rule). Its items keep
+  // the tabs' test ids, which the e2e and the stories read.
+  const nav = (
+    <SectionNav
+      select
+      compact={phone}
+      sections={views}
+      active={tab}
+      onSelect={pick}
+      ariaLabel={t("liabilityDetail.navLabel")}
+      testIdOf={(key) => `liability-detail-tab-${key}`}
+    />
+  );
+  const paymentView = tab === "mine" || tab === "team";
 
   const back = (
     <IconButton
@@ -335,178 +414,169 @@ export function LiabilityDetailPage() {
     />
   );
 
-  return (
-    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
-    <Stack gap="section" animationStyle="enter" data-testid="liability-detail-page" data-layout={phone ? "phone" : undefined}>
-      {phone ? (
-        // THE PHONE HEADER IS ONE ROW (the-phone-header-is-one-row) — back, the name and its kind, the actions' icons.
-        <Flex align="center" gap="2" wrap="nowrap" data-testid="liability-detail-header">
-          {back}
-          <Stack gap="0" flex="1" minW="0">
-            <Heading size="md" truncate>
-              {name}
-            </Heading>
-            {counterparty && (
-              <Text color="fg.subtle" fontSize="xs" truncate>
-                {t(teamKindKey(counterparty.type))}
-              </Text>
-            )}
-          </Stack>
-          {writable && compactActions}
-        </Flex>
-      ) : (
-        <Flex align="flex-start" gap="card" wrap="wrap" data-testid="liability-detail-header">
-          {back}
-          <Stack gap="0">
-            <Heading size="md">{name}</Heading>
-            {counterparty && (
-              <Text color="fg.subtle" fontSize="sm">
-                {t(teamKindKey(counterparty.type))}
-              </Text>
-            )}
-          </Stack>
-          <Spacer />
-          {writable && (
-            <Flex gap="field">
-              {mayRequest && (
-                <Button variant="outline" data-testid="liability-detail-request-payment" onClick={() => setRequestOpen(true)}>
-                  <Icon as={BellRing} boxSize="4" />
-                  {t("liabilityDetail.requestPayment")}
-                </Button>
-              )}
-              {mayPay && (
-                <Button colorPalette="brand" data-testid="liability-detail-make-payment" onClick={() => setRecordOpen(true)}>
-                  <Icon as={Plus} boxSize="4" />
-                  {t("liabilityDetail.makePayment")}
-                </Button>
-              )}
-            </Flex>
+  const header = phone ? (
+    // THE PHONE HEADER IS ONE ROW (the-phone-header-is-one-row) — back, the name and its kind, the actions' icons.
+    <Flex align="center" gap="2" wrap="nowrap" data-testid="liability-detail-header">
+      {back}
+      <Stack gap="0" flex="1" minW="0">
+        <Heading size="md" truncate>
+          {name}
+        </Heading>
+        {counterparty && (
+          <Text color="fg.subtle" fontSize="xs" truncate>
+            {t(teamKindKey(counterparty.type))}
+          </Text>
+        )}
+      </Stack>
+      {writable && compactActions}
+    </Flex>
+  ) : (
+    <Flex align="flex-start" gap="card" wrap="wrap" data-testid="liability-detail-header">
+      {back}
+      <Stack gap="0">
+        <Heading size="md">{name}</Heading>
+        {counterparty && (
+          <Text color="fg.subtle" fontSize="sm">
+            {t(teamKindKey(counterparty.type))}
+          </Text>
+        )}
+      </Stack>
+      <Spacer />
+      {writable && (
+        <Flex gap="field">
+          {mayRequest && (
+            <Button variant="outline" data-testid="liability-detail-request-payment" onClick={() => setRequestOpen(true)}>
+              <Icon as={BellRing} boxSize="4" />
+              {t("liabilityDetail.requestPayment")}
+            </Button>
+          )}
+          {mayPay && (
+            <Button colorPalette="brand" data-testid="liability-detail-make-payment" onClick={() => setRecordOpen(true)}>
+              <Icon as={Plus} boxSize="4" />
+              {t("liabilityDetail.makePayment")}
+            </Button>
           )}
         </Flex>
       )}
+    </Flex>
+  );
 
-      <PaymentRequestNotice request={positionQuery.data?.paymentRequest} teamId={current.teamId} counterpartyName={name} />
+  const notice = <PaymentRequestNotice request={positionQuery.data?.paymentRequest} teamId={current.teamId} counterpartyName={name} />;
 
-      {/* The position, as the order list's cards: the net figure leading, its two gross sides beside it. */}
-      <Stack gap="card">
-        <PairSummary balance={balance} phone={phone} />
-        {/* THE LIMIT THEY SET ON YOU — only when this team is the debtor on the pair, so the creditor's
-            view is untouched (the-debtor-sees-the-limits-set-on-it). */}
-        <LimitSetOnYou teamId={current.teamId} creditorId={counterpartyId} creditorName={name} />
-        {/* THE LIMIT THIS TEAM SET ON THEM — the meter the Terms tab drew, kept on the page now that the limits live on
-            Batas & Ketentuan (liability-is-its-own-menu-of-three). */}
-        <LimitYouSet
-          teamId={current.teamId}
-          counterpartyId={counterpartyId}
-          debt={balance > 0 ? balance : 0}
-          mayEdit={writable && canSetLiabilityTerms(current.role)}
-        />
-      </Stack>
-      {/* The position row carries no oldest-unsettled timestamp — LiabilityLogList returns only the
-          balance, so "oldest unsettled N days" is omitted here (it lives on the list's position row). */}
+  return (
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter" data-testid="liability-detail-page" data-layout={phone ? "phone" : undefined}>
+      {/* ON A PHONE: the header, then the views as CHIPS UNDER IT (the other details' `SectionNav compact`) — there is no
+          left — the strip STICKING to the top while a long table scrolls, as the shop page's does. ⚠ Its background is
+          opaque, or the rows scroll visibly through it. A JS branch: exactly one nav is mounted. */}
+      {phone && header}
+      {phone && (
+        <Box ref={navBox} position="sticky" top="0" zIndex={10} bg="bg" py="2" data-testid="liability-detail-nav-strip">
+          {nav}
+        </Box>
+      )}
+      {phone && notice}
 
-      {/* Date range — OUTSIDE the tabs: one filter over whichever tab is open. On a phone it opens from the sheet
-          (a-phone-filters-from-a-sheet), the history's title beside the Filter button. */}
-      <Flex align="center" gap="card" wrap="wrap">
-        <Text fontSize="sm" fontWeight="medium" color="fg.muted">
-          {t("liabilityDetail.history")}
-        </Text>
-        <Spacer />
-        {phone ? (
-          <Box>
-            <FilterBar
-              active={!isAllDates(dateRange)}
-              count={isAllDates(dateRange) ? 0 : 1}
-              onClear={() => setDateRange(ALL_DATES)}
-              testId="liability-detail-filters"
-            >
-              <FilterField w="auto">
-                <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
-              </FilterField>
-            </FilterBar>
+      {/* THE NAV IS THE PAGE'S LEFT COLUMN FROM THE TOP (the-team-page-tabs-are-a-left-nav, owner *"yes"* to it beside
+          rack detail's) — the other details' 13rem column, sticky; to its right the header, the request notice, the
+          position, then the history: the date range over the chosen view. On a phone the chips above stand in for it.
+
+          ⚠ `minmax(0, 1fr)`, NOT `1fr`, so a wide table scrolls in its own box rather than pushing the page; and
+          `alignItems="start"`, or the nav's cell stretches to the column's full height and `position: sticky` has
+          nothing to stick within. */}
+      <Grid
+        templateColumns={phone ? "minmax(0, 1fr)" : "13rem minmax(0, 1fr)"}
+        gap="section"
+        alignItems="start"
+        data-testid="liability-detail-body"
+      >
+        {!phone && (
+          <Box ref={navBox} position="sticky" top="1rem">
+            {nav}
           </Box>
-        ) : (
-          <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
         )}
-      </Flex>
 
-      {error && (
-        <Text color="error.fg" data-testid="liability-detail-error">
-          {error}
-        </Text>
-      )}
+        <Stack gap="section" minW="0" css={phone ? undefined : NARROW_COLUMN} data-testid="liability-detail-main">
+          {!phone && header}
+          {!phone && notice}
+          {/* The position, as the order list's cards: the net figure leading, its two gross sides beside it. */}
+          <Stack gap="card">
+            <PairSummary balance={balance} phone={phone} />
+            {/* THE LIMIT THEY SET ON YOU — only when this team is the debtor on the pair, so the creditor's
+                view is untouched (the-debtor-sees-the-limits-set-on-it). */}
+            <LimitSetOnYou teamId={current.teamId} creditorId={counterpartyId} creditorName={name} />
+            {/* THE LIMIT THIS TEAM SET ON THEM — the meter the Terms tab drew, kept on the page now that the limits live
+                on Batas & Ketentuan (liability-is-its-own-menu-of-three). A box of no box of its own (`contents`): the
+                narrow column's rule finds the meter's grid under it, and an absent meter leaves no gap. */}
+            <Box display="contents" data-limit-meter>
+              <LimitYouSet
+                teamId={current.teamId}
+                counterpartyId={counterpartyId}
+                debt={balance > 0 ? balance : 0}
+                mayEdit={writable && canSetLiabilityTerms(current.role)}
+              />
+            </Box>
+          </Stack>
+          {/* The position row carries no oldest-unsettled timestamp — LiabilityLogList returns only the
+              balance, so "oldest unsettled N days" is omitted here (it lives on the list's position row). */}
 
-      {/* The ledger's shape while it loads; then one underline slides to the picked tab, and the tab fades in where
-          the last one was (motion-is-small-quick-and-shared). */}
-      {loading ? (
-        <ListSkeleton testId="liability-detail-loading" />
-      ) : (
-        // Only the open tab is mounted (a-page-picks-its-view-over-its-filters' `lazyMount` / `unmountOnExit`): All and
-        // the two cuts draw the same entries, and each panel reads only when it is opened.
-        <Tabs.Root value={tab} onValueChange={(e) => setTab(e.value)} variant="line" lazyMount unmountOnExit>
-          <Tabs.List
-            ref={tabList}
-            // Five tabs do not fit 390px, so on a phone they SCROLL in one row rather than overlap.
-            {...(phone ? { overflowX: "auto", flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}
-            data-scroll={phone ? "x" : undefined}
-          >
-            <Tabs.Trigger value="all" {...trigger} data-testid="liability-detail-tab-all">
-              {t("liabilityDetail.tabAll")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="receivable" {...trigger} data-testid="liability-detail-tab-receivable">
-              {t("liabilityDetail.tabReceivable")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="payable" {...trigger} data-testid="liability-detail-tab-payable">
-              {t("liabilityDetail.tabPayable")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="mine" {...trigger} data-testid="liability-detail-tab-mine">
-              {t("liabilityDetail.tabMine")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="team" {...trigger} data-testid="liability-detail-tab-team">
-              {t("liabilityDetail.tabTeam")}
-            </Tabs.Trigger>
-            {/* ⚠ NO *Limit changes* AND NO *Terms* TAB any more — both live on Kewajiban ▸ Batas & Ketentuan (owner B,
-                liability-is-its-own-menu-of-three, reversing terms-live-on-the-pair-detail). The limit's meter stays above
-                (LimitYouSet), linking there for those who may set it. */}
-            <Tabs.Indicator />
-          </Tabs.List>
+          {/* Date range — OUTSIDE the views: one filter over whichever is open. On a phone it opens from the sheet
+              (a-phone-filters-from-a-sheet), the history's title beside the Filter button. */}
+          <Flex ref={viewTop} align="center" gap="card" wrap="wrap" data-testid="liability-detail-history">
+            <Text fontSize="sm" fontWeight="medium" color="fg.muted">
+              {t("liabilityDetail.history")}
+            </Text>
+            <Spacer />
+            {phone ? (
+              <Box>
+                <FilterBar
+                  active={!isAllDates(dateRange)}
+                  count={isAllDates(dateRange) ? 0 : 1}
+                  onClear={() => setDateRange(ALL_DATES)}
+                  testId="liability-detail-filters"
+                >
+                  <FilterField w="auto">
+                    <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
+                  </FilterField>
+                </FilterBar>
+              </Box>
+            ) : (
+              <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
+            )}
+          </Flex>
 
-          <Tabs.Content value="all" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-all">
-              {ledgerTable("liabilityDetail.emptyAll")}
-              {entryPager("liability-detail-all-pager")}
+          {error && (
+            <Text color="error.fg" data-testid="liability-detail-error">
+              {error}
+            </Text>
+          )}
+
+          {/* The ledger's shape while it loads; then the chosen view fades in where the last one was
+              (motion-is-small-quick-and-shared). ONLY THE CHOSEN VIEW IS MOUNTED (a-page-picks-its-view-over-its-filters'
+              mounting): All and the two cuts draw the same entries, and each reads only when it is opened. Keyed by the
+              view, so a switch is a new panel — the fade, and nothing of the last view left in it.
+              ⚠ NO *Limit changes* AND NO *Terms* VIEW any more — both live on Kewajiban ▸ Batas & Ketentuan (owner B,
+              liability-is-its-own-menu-of-three, reversing terms-live-on-the-pair-detail). The limit's meter stays above
+              (LimitYouSet), linking there for those who may set it. */}
+          {loading ? (
+            <ListSkeleton testId="liability-detail-loading" />
+          ) : (
+            <Stack
+              key={tab}
+              gap="card"
+              role="tabpanel"
+              aria-labelledby={`liability-detail-tab-${tab}`}
+              animationStyle="swap"
+              data-testid={`liability-detail-${tab}`}
+            >
+              {paymentView
+                ? paymentTable(payments, EMPTY_KEY[tab], tab === "mine" ? "mine" : "other")
+                : ledgerTable(EMPTY_KEY[tab])}
+              {paymentView ? paymentPager(`liability-detail-${tab}-pager`) : entryPager(`liability-detail-${tab}-pager`)}
             </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="receivable" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-receivable">
-              {ledgerTable("liabilityDetail.emptyReceivable")}
-              {entryPager("liability-detail-receivable-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="payable" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-payable">
-              {ledgerTable("liabilityDetail.emptyPayable")}
-              {entryPager("liability-detail-payable-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="mine" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-mine">
-              {paymentTable(payments, "liabilityDetail.emptyMine", "mine")}
-              {paymentPager("liability-detail-mine-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="team" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-team">
-              {paymentTable(payments, "liabilityDetail.emptyTeam", "other")}
-              {paymentPager("liability-detail-team-pager")}
-            </Stack>
-          </Tabs.Content>
-        </Tabs.Root>
-      )}
+          )}
+        </Stack>
+      </Grid>
 
       {/* ACCEPT PAYMENT — it posts to the ledger and is final, and it names the account the money
           landed in (a-team-payment-posts-on-accept), so it is a dialog with a field, not a yes/no. */}

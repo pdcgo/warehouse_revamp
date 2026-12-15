@@ -7,7 +7,17 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
-## 2026-12-14 · the Analytic table's metric names sit centred over their fields · Kewajiban becomes its own menu · the server works out Laba Rugi and Neraca
+## 2026-12-15 · Laporan Keuangan goes live
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Built today: Pembayaran splits by status, records a payment in a modal, and opens each payment in a popup (#452)** | The design you accepted is live. On Kewajiban ▸ Pembayaran, each tab has *Semua · Diterima · Ditolak · Dibatalkan*, so a finance manager sees, say, only the payments the other team refused, in one click. *Buat Pembayaran* on Pembayaran Saya records a payment to any team you owe without opening that team's page — its team list is only the teams you owe, with what you owe each. A click on any payment, here or on a team's page, opens its detail: the account it left, the slips, who recorded it, and who accepted, refused or cancelled it and when (the server now records who refused or cancelled, too). Picking a team in Buat Pembayaran and Atur Ketentuan uses the app's searchable team picker. The tester tests it next. |
+| **Tested: the team page's views are a menu down the left (#453)** | Your instruction: on a team's page (Kewajiban ▸ Piutang & Hutang ▸ a team) the five tabs — Semua, Piutang, Hutang, Riwayat pembayaran saya, Riwayat pembayaran tim — now sit as a menu down the left of the page, from its top, like the rack and order pages; the team's name, the position cards and the history sit to its right, and picking an item swaps the one table shown. A number on Riwayat pembayaran tim says how many of that team's payments wait for you to accept. On a phone they stay a row of chips under the title. Waiting for your look at the pictures; the tester tests it next. |
+| **Built today: Laporan Keuangan reads one day — the server's Harian (#455)** | The period you accepted this afternoon (Harian beside Bulanan and Tahunan): the server now answers a team's Laba Rugi for one day beside the day before, and its Neraca at the end of that day beside the end of the day before — the same lines, from the same places a month's figures come from. Today is read as it stands so far; a day after today is refused. Checked: the days of a month add up, line by line, to that month's figures. The page gets its Harian button next (#456); the tester tests it next. |
+| **Tested: on Analytic, Last 1 month to Last 1 year stay picked (#457)** | Your report: on Analytic, grouped by Product, picking *Last 1 year* (or 1, 3 or 6 months) left the picker on *Last 30 days* and the report on the last 30 days — under every group. Now the pick stays: the report reads the whole window (Last 1 year is the day after the same date a year back through today), and a refresh, a sent link and the report Analytic remembers for you all keep it. Last 7 and 14 days worked before and still do. The tester tests it next. |
+| **Tested: Laporan Keuangan — Laba Rugi and Neraca — is a live page (#451)** | The prototype you accepted yesterday is now a real page: *Laporan Keuangan* is the first line under Keuangan for a team's owner and admin (and for Root and the Administrator, for the root team's own money or a team they pick). It shows the team's Laba Rugi and Neraca for a month or a year beside the one before, worked out by the server from what the app already records; each line opens the page its figures come from, and Unduh saves the open statement as an Excel file. Built and checked on the stories; Tested. |
+
+## 2026-12-14 · the Analytic table's metric names sit centred over their fields · Kewajiban becomes its own menu
 
 | What shipped | What it means for a person |
 | --- | --- |

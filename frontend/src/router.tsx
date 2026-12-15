@@ -102,6 +102,9 @@ const FinancialAccountDetailPage = lazy(() =>
 const FinancialAccountReportPage = lazy(() =>
   import("./pages/financial-account-report").then((m) => ({ default: m.FinancialAccountReportPage })),
 );
+const FinancialReportPage = lazy(() =>
+  import("./pages/financial-report").then((m) => ({ default: m.FinancialReportPage })),
+);
 const LiabilityDetailPage = lazy(() =>
   import("./pages/liability-detail").then((m) => ({ default: m.LiabilityDetailPage })),
 );
@@ -600,11 +603,11 @@ export const router = createBrowserRouter([
       { path: "settlement/shop-entries", element: <SettlementShopEntriesPage /> },
       { path: "settlement/imports", element: <SettlementImportsPage /> },
       { path: "settlement/imports/:fileId", element: <SettlementImportDetailPage /> },
-      // A TEAM'S MONEY — its accounts, the account report, an account's page, and Biaya. Under the ROOT team they are its
-      // own by default, or the scope of a picked selling team or warehouse (RootTeamScope, #177,
-      // the-root-team-manages-its-own-and-every-teams-money): the picker over the screens, the pick in the address
-      // (`?team=12`); in every other team, the screens alone. One layout over all four, so moving between them keeps the
-      // picked team's context.
+      // A TEAM'S MONEY — its accounts, the account report, an account's page, Biaya, and Laporan Keuangan (#451). Under the
+      // ROOT team they are its own by default, or the scope of a picked selling team or warehouse (RootTeamScope, #177,
+      // the-root-team-manages-its-own-and-every-teams-money; the financial report's *who reads it*: *a team picked as on
+      // the other reports*): the picker over the screens, the pick in the address (`?team=12`); in every other team, the
+      // screens alone. One layout over all five, so moving between them keeps the picked team's context.
       {
         element: <RootTeamScope spec={ROOT_MONEY_SCOPE} />,
         children: [
@@ -613,6 +616,8 @@ export const router = createBrowserRouter([
           { path: "financial-accounts/report", element: <FinancialAccountReportPage /> },
           { path: "financial-accounts/:accountId", element: <FinancialAccountDetailPage /> },
           { path: "expenses", element: <ExpensesPage /> },
+          // LAPORAN KEUANGAN — the team's Laba Rugi and Neraca (the-financial-report-prototype-is-accepted).
+          { path: "financial-report", element: <FinancialReportPage /> },
         ],
       },
       // KEWAJIBAN'S OTHER TWO PAGES (liability-is-its-own-menu-of-three; a-route-follows-its-menu-group): Pembayaran — the

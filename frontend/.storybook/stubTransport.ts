@@ -108,6 +108,8 @@ import {
 import { userStub } from "./userStub";
 import { FinancialAccountService } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { FinancialAccountAnalyticService } from "../src/gen/warehouse/financial_account/v1/financial_account_analytic_pb";
+import { FinancialReportService } from "../src/gen/warehouse/financial_report/v1/financial_report_pb";
+import { financialReportService } from "./financialReportStub";
 import { financialAccountAnalyticService, financialAccountService } from "./financialAccountStub";
 import { supplierAnalyticService, supplierChannelService, supplierService } from "./supplierStub";
 import { orderAnalyticService } from "./orderAnalyticStub";
@@ -2989,6 +2991,8 @@ export const transport = createRouterTransport(({ service }) => {
   // (financialAccountStub.ts): a writeable ledger plus the reports read from it.
   service(FinancialAccountService, financialAccountService);
   service(FinancialAccountAnalyticService, financialAccountAnalyticService);
+  // Laporan Keuangan (#450's read) — played from the made-up book its prototype was accepted on (financialReportStub.ts).
+  service(FinancialReportService, financialReportService);
 
   service(SettlementImporterService, {
     uploadedFileList: (req) => {

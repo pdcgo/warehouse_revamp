@@ -91,6 +91,14 @@ var auditDailyScreens = []auditScreenDef{
 	{Name: "settlement-report", Page: "settlement-report", Route: "/settlement/report", Role: "seller", Rows: "#126",
 		Phase: "P4"},
 	{
+		Name: "financial-report", Page: "financial-report", Route: "/financial-report", Role: "seller", Rows: "#126",
+		Phase: "P4",
+		Note: "Laporan Keuangan (#451, the-financial-report-is-laba-rugi-and-neraca), audited since #451: the selling " +
+			"team's Laba Rugi of this month beside the last month — ONE read, FinancialReportIncomeStatement, which " +
+			"reads every money service in-process; the Neraca (the heavy read) is asked only on its own tab. No write: " +
+			"Unduh writes its file in the browser.",
+	},
+	{
 		Name: "settlement-imports", Page: "settlement-imports", Route: "/settlement/imports", Role: "seller",
 		Ready: `[data-testid="imports-table"]`, Rows: "#126", Phase: "P4",
 		Note: "No import seeded (an import is a platform's file). Usable waits on the table (`imports-table`) — the " +

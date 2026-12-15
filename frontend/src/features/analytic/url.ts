@@ -42,11 +42,19 @@ export const PAGE_SIZES = [10, 20, 50];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^\d+$/;
 
+// THE PERIOD IN THE LINK — `r=7d` (days), `r=3m` (months, counted on the calendar; a year is `12m`), or
+// `r=2026-10-01..2026-10-31`. A relative range stays relative, so a link opened tomorrow still means "the last 3 months"
+// (the-quick-ranges-are-days-then-months-then-years). The same text as the lists' `dateRangeCodec` (lib/urlState.ts),
+// read more strictly: a report has no All dates and no open end, so `all` and `..2026-10-31` fall back to the default,
+// as before (backlog #457: a month preset used to be written `undefinedd` and snapped back to the last 30 days).
 function parseRange(raw: string | null): DateRange {
   if (!raw) return DEFAULT_RANGE;
 
   const days = /^(\d{1,3})d$/.exec(raw);
   if (days) return { kind: "relative", days: Number(days[1]) };
+
+  const months = /^(\d{1,3})m$/.exec(raw);
+  if (months && Number(months[1]) >= 1) return { kind: "relative", months: Number(months[1]) };
 
   const [from, to] = raw.split("..");
   if (from && to && DAY.test(from) && DAY.test(to) && from <= to) return { kind: "absolute", from, to };
@@ -55,7 +63,9 @@ function parseRange(raw: string | null): DateRange {
 }
 
 function formatRange(range: DateRange): string {
-  return range.kind === "relative" ? `${range.days}d` : `${range.from}..${range.to}`;
+  if (range.kind === "absolute") return `${range.from}..${range.to}`;
+
+  return range.months !== undefined ? `${range.months}m` : `${range.days}d`;
 }
 
 function parseSort(raw: string | null, groupBy: TableGroup, metricIds: string[]): ReportSort | null {

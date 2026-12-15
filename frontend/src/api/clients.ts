@@ -42,6 +42,7 @@ import { InventoryAnalyticService } from "../gen/warehouse/inventory/v1/inventor
 import { ExpenseAnalyticService } from "../gen/warehouse/expense/v1/expense_analytic_pb";
 import { AppService } from "../gen/warehouse/app/v1/app_pb";
 import { NotificationService } from "../gen/warehouse/notification/v1/notification_pb";
+import { FinancialReportService } from "../gen/warehouse/financial_report/v1/financial_report_pb";
 import { transport } from "../transport";
 
 // One client per service, created once. The transport attaches the bearer token; the CURRENT
@@ -131,6 +132,9 @@ export const appClient = createClient(AppService, transport);
 // backend/services/notification_service. A browser only reads it and marks it read: the items are written by the
 // service's own event listeners.
 export const notificationClient = createClient(NotificationService, transport);
+// A team's Laporan Keuangan — its Laba Rugi and Neraca (the-financial-report-is-laba-rugi-and-neraca), served by
+// backend/services/financial_report_service, which owns no table: every figure is read live from the service that owns it.
+export const financialReportClient = createClient(FinancialReportService, transport);
 
 // rpcError turns a Connect error into something a human can read — the code never, the server's sentence when it was
 // written for a person, else a translated one (api/rpcError.ts).

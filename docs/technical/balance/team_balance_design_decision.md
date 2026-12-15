@@ -18,6 +18,7 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-team-balance-screens-are-accepted](#the-team-balance-screens-are-accepted) | the Team Balance desktop screens pass design_accept; the balance log gains an All tab first | owner, as recommended | — |
 | [the-team-balance-phone-layout-is-accepted](#the-team-balance-phone-layout-is-accepted) | Team Balance on a phone: blocks, filters in a sheet, the tabs scroll in one row | owner, as recommended | — |
 | [the-team-balance-recorded-by-is-accepted](#the-team-balance-recorded-by-is-accepted) | the Team Balance ledger and payments gain a "Recorded by" column, the badge on a Root-written row | owner, as recommended | — |
+| [the-team-page-tabs-are-a-left-nav](#the-team-page-tabs-are-a-left-nav) | the team page's five tabs become a left nav like the other detail pages; an item switches the table (owner, his own instruction, 2026-12-15) |
 
 ---
 
@@ -497,3 +498,36 @@ Closes the phone half left open by [the-team-balance-screens-are-accepted](#the-
 ⚠ Not built.
 
 ✅ Built 2026-11-12 — live: `LiabilityLogList` serves `actor_id` and the new `is_override` (12), `LiabilityPaymentList` `recorded_by` and the new `recorded_is_override` (15), both read off the row already loaded; the pair page's ledger and payments draw the **Recorded by** column on desktop and the *Recorded by …* line on phones with `ActorName` and the *by Root team* badge, the Storybook switch is deleted and its stories are the page's own ([development_state](../../development_state/balance/context.md)). e2e `the_team_balance_names_who_recorded.spec.ts`: root pays a debt from inside a seller and accepts it from inside the warehouse; the owner sees her own name on the courier's row and Root with the badge on the payment's.
+
+---
+
+## the-team-page-tabs-are-a-left-nav
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15): *"and liability detail need refine"* — shown the team page and offered A (match it to the Pembayaran mock), B (point by point) or C (one page of sections), he answered: **"layouting vertical tab like other detail"** — his own instruction.
+
+The other detail pages (order, product, batch, rack, shop, restock) put a **left navigation** beside their content ([the-order-detail-is-one-page-of-sections](../frontend/order_detail_decision.md#the-order-detail-is-one-page-of-sections) and its siblings, `SectionNav`).
+
+**The verdict.** The team page's five tabs — *Semua · Piutang · Hutang · Pembayaran Saya · Pembayaran Tim* — become a **vertical nav on the left**, like the other detail pages.
+
+| point | rule |
+| --- | --- |
+| the nav | owner: vertical, on the left, as the other detail pages have it |
+| what an item does | ⚠ my spec: it SWITCHES the right side — one table at a time, each still its own server page — rather than scrolling one long page: three items are cuts of ONE ledger, so stacking them would list every entry twice |
+| its look | ⚠ my spec: the other details' nav (`SectionNav`) reused, the chosen item lit; the item kept in the address as the tab is today; a waiting count stays on its item |
+| the rest | ⚠ my spec: the nav is the page's left column from the top, as rack, batch and order detail place theirs — the header, the position cards and limit meter, then the date range and the chosen table all sit to its right; Bayar, Terima / Tolak / Batalkan unchanged; nothing dropped |
+| a phone | ⚠ my spec: the other details' phone shape — the items as a chip strip under the header, as the tabs scroll today |
+| the gate | owner, after: *"give me screenshot first"* — the builder blocks with its pictures before the snapshot; built on his look |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #453** (card t_a23ebdea).
+
+🔄 *(2026-12-15)* **Yes to the left column, and the two payment items are histories.** Shown today's team page beside rack detail's left nav (`accepts/453/`), with the nav as the page's left column from the top and the header to its right, the owner answered: *"yes, and my correction, tab my payment and team payment, dont name it like that, name it My payment history, and team payment history"*. So the items read **Semua · Piutang · Hutang · Riwayat pembayaran saya · Riwayat pembayaran tim** — en *My payment history* / *Team payment history* (`liabilityDetail.tabMine` / `tabTeam`, were *My payments* / *Team payments*, *Pembayaran saya* / *Pembayaran tim*). The Pembayaran page's own tabs (*My Payment* / *Other Team Payment*) are not part of this correction. Backlog #453.
+
+🔄 *(2026-12-15)* **The Pembayaran page keeps its tab names.** Asked *"Should the Pembayaran page's own tabs (Pembayaran Saya / Pembayaran Tim Lain) get the same names? A: leave them — on that page every row is a payment and the status tabs sit under them, so 'history' adds little. B: rename them too: Riwayat Pembayaran Saya / Riwayat Pembayaran Tim Lain, in #452's mock."*, the owner answered **"A"**, as recommended. Only the team page's two items read *Riwayat …*.
+
+🔄 *(2026-12-15)* **The look is accepted — owner *"A"*, as recommended**, to the round-2 pictures `accepts/453/01–07` (BEFORE `08–09`): *"A (recommended) looks right → I queue it for the tester · B change something"*. Built as drawn: the nav the page's left column from the top, the header, cards, limit meter and the chosen table to its right; the items *Semua · Piutang · Hutang · Riwayat pembayaran saya · Riwayat pembayaran tim*; the phone's chip strip unchanged. Accepted with its measured cost: at 1024 beside the open sidebar the table gets ~500px — *Penyebab* wraps and the running balance scrolls sideways in the table's box, as on the other detail pages that use the same nav.
+
+✅ Built 2026-12-15 (#453) — the team page's five views are a left nav. `components/chrome/SectionNav.tsx` gains a `select` shape (its items SWITCH a view: a `tablist` of `tab`s with `aria-selected`, only the chosen one in the Tab order, the arrow keys moving between them, an item's `count` at its end); `pages/liability-detail/index.tsx` puts the nav in the other details' 13rem sticky column as the page's left column FROM THE TOP, and to its right the header, the payment-request notice, the position cards and the limit meter, the History row with the date range, then the ONE chosen view — each still its own server page, only it mounted. The items read *Semua · Piutang · Hutang · Riwayat pembayaran saya · Riwayat pembayaran tim* (en *All · Receivable · Payable · My payment history · Team payment history*; a label too long for the 13rem column — *Riwayat pembayaran tim* with its count — wraps onto a second line inside it). The e2e's `liability-detail-tab-<all|receivable|payable|mine|team>` ids stay on the items. A phone has the other details' chip strip under the header, sticky as the shop page's. Bayar, Terima / Tolak / Batalkan unchanged. ⚠ my spec, the build's defaults: each item's icon (ScrollText · ArrowDownLeft · ArrowUpRight · Send · Inbox); a pick made deep in a long table opens the new view at its top (the nav is sticky, so it can be clicked with the table's head scrolled away); the ledger scrolls in its own box, as the payments table already did — at 1024 beside the open sidebar the view is ~500px wide against the ledger's ~560px; and there (under 44rem of column) the position cards fit their figures to the room, three across, and the limit meter takes the row — the cards and the meter size themselves by the SCREEN, so beside the nav they cut *Rp 8.700.000* to “Rp…”. From ~1280 beside the open sidebar both draw as before.
+
+🔄 *(2026-12-15, #453)* Two ⚠ rows above rest on facts the branch disproves (base 8f7ef121). *Kept in the address as the tab is today* — the tab never was in the address (`useState("all")`, `pages/liability-detail/index.tsx:111` before #453); built as today: the view is not written to the URL, the date range stays there ([a-lists-filters-live-in-the-url](../frontend/context_decision.md#a-lists-filters-live-in-the-url): a tab that switches to a different view is *not in the URL*). *A waiting count stays on its item* — the team page's tabs carried no count; built as the row's result: *Riwayat pembayaran tim* shows the pair's waiting payments from the position row's `awaiting_confirmation` (`proto/warehouse/liability/v1/liability.proto:336`), which the page already reads for the payment-request notice — no request of its own.

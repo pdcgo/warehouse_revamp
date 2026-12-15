@@ -955,6 +955,74 @@
       }
     ]
   },
+  "financial-report": {
+    "screen": "financial-report",
+    "date": "2026-12-15",
+    "role": "seller",
+    "url": "http://localhost:5251/financial-report",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "FinancialReportService/FinancialReportIncomeStatement": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "FinancialReportService/FinancialReportIncomeStatement"
+    ],
+    "chains": [
+      [
+        "FinancialReportService/FinancialReportIncomeStatement"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "FinancialReportService/FinancialReportIncomeStatement": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 396.5,
+      "min": 387.8,
+      "max": 411.5,
+      "n": 5
+    },
+    "cold_usable_ms": 919,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-15",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 396.5,
+        "after_save": -1,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
   "found-stock": {
     "screen": "found-stock",
     "date": "2026-12-11",
