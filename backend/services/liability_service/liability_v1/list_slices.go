@@ -1,6 +1,8 @@
 package liability_v1
 
 import (
+	"slices"
+
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	liabilityv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/liability/v1"
 )
@@ -31,9 +33,11 @@ func positionOrderClause(sort *liabilityv1.LiabilityPositionListFilterSort) stri
 	return "oldest_unsettled_at ASC NULLS LAST, id ASC"
 }
 
-// positionListItems wraps already-built positions (keyed by counterparty_id, in display order).
+// positionListItems wraps already-built positions (keyed by counterparty_id, in display order). `waiting` is the WAITING
+// slice's answer (pairWaiting) — nil when the request did not ask for it.
 func positionListItems(
 	positions []*liabilityv1.LiabilityPosition,
+	waiting map[uint64]*liabilityv1.LiabilityPairWaiting,
 	types []liabilityv1.LiabilityPositionListDataType,
 ) ([]*liabilityv1.LiabilityPositionListResponseItem, []uint64) {
 	if len(types) == 0 {
@@ -66,10 +70,28 @@ func positionListItems(
 			items = append(items, &liabilityv1.LiabilityPositionListResponseItem{
 				D: &liabilityv1.LiabilityPositionListResponseItem_Position{Position: &liabilityv1.LiabilityPositionMapItem{MapData: m}},
 			})
+		case liabilityv1.LiabilityPositionListDataType_LIABILITY_POSITION_LIST_DATA_TYPE_WAITING:
+			// Every pair of the page — pairWaiting answers each id asked about, one with nothing waiting at zeros.
+			m := make(map[uint64]*liabilityv1.LiabilityPairWaiting, len(positions))
+			for _, p := range positions {
+				w, ok := waiting[p.GetCounterpartyId()]
+				if ok {
+					m[p.GetCounterpartyId()] = w
+				}
+			}
+			items = append(items, &liabilityv1.LiabilityPositionListResponseItem{
+				D: &liabilityv1.LiabilityPositionListResponseItem_Waiting{Waiting: &liabilityv1.LiabilityPairWaitingMapItem{MapData: m}},
+			})
 		}
 	}
 
 	return items, ids
+}
+
+// wantsWaitingSlice is whether a position read asks for the WAITING slice — never by default: an empty data_request
+// means POSITION alone (positionListItems), and the slice costs a query.
+func wantsWaitingSlice(types []liabilityv1.LiabilityPositionListDataType) bool {
+	return slices.Contains(types, liabilityv1.LiabilityPositionListDataType_LIABILITY_POSITION_LIST_DATA_TYPE_WAITING)
 }
 
 // entryListItems wraps already-built entries (keyed by id, in display order).

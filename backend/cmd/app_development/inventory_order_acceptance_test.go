@@ -211,9 +211,10 @@ func ioiSeed(t *testing.T) *ioiWorld {
 	w.inventory = inventory_v1.NewService(db, w.ledger, nil, ioiSuppliers{}, nil, NewInventoryProductReader(products), nil, nil, NewInventoryReturnOrders(db), ioiPeople{})
 	w.selling = selling_v1.NewService(db, NewStockPicker(w.inventory), send, NewProductCatalog(products), nil, runsEveryShop{}, nil,
 		ioiFee{}, nil, nil, ioiNames{})
-	liability := liability_v1.NewService(db, send,
-		NewLiabilityAccountChecker(financial_accountv1connect.NewFinancialAccountServiceClient(server.Client(), server.URL, forward)), nil)
 	w.accounts = financial_account_v1.NewService(db, nil, nil, nil)
+	liability := liability_v1.NewService(db, send,
+		NewLiabilityAccountChecker(financial_accountv1connect.NewFinancialAccountServiceClient(server.Client(), server.URL, forward),
+			w.accounts), nil)
 	settlement := settlement_v1.NewService(db, nil, nil, nil, NewSettlementOpenedMarker(w.selling), nil, nil)
 	supplier := supplier_v1.NewService(db, nil, nil, NewSupplierGoodsReader(w.inventory, db), nil, nil)
 	importer := settlement_importer_v1.NewService(db,

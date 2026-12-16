@@ -61,6 +61,16 @@ async function refusedWith(token: string | null, method: string, body: unknown, 
 
 const ground = {} as Story;
 
+/** The Jakarta day `n` days from TODAY, YYYY-MM-DD. */
+function dayFrom(n: number): string {
+  const d = new Date(`${TODAY}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+
+  return d.toISOString().slice(0, 10);
+}
+const YESTERDAY = dayFrom(-1);
+const TOMORROW = dayFrom(1);
+
 test.describe("financial_report_service: Laba Rugi and Neraca, each line read from the service that owns it (#450)", () => {
   test.describe.configure({ mode: "serial", timeout: 180_000 });
 
@@ -249,14 +259,82 @@ test.describe("financial_report_service: Laba Rugi and Neraca, each line read fr
     });
   });
 
-  test("A period the page never asks for is refused: no grain, a day's grain, a from that is not the period's first day, a month still to come", async () => {
+  // #455 — harian-is-a-period-beside-bulanan-and-tahunan (docs/business/financial_report/context_decision.md): DAILY is a
+  // period — `current` = d..d, `previous` = d−1..d−1, the Neraca at the END of each; on a day Laba periode ini is that
+  // day's own Laba Bersih and Laba ditahan every earlier day's. The story: last month's rows on the 5th and the 10th,
+  // EVERYTHING of this month today — so today reads as this month, and yesterday holds nothing of its own.
+  test("selling:owner — DAILY: today beside yesterday — today's Laba Rugi is this month's, yesterday's Neraca stands as last month's end", async () => {
+    const p = ground.people;
+    const nothing = amountsOf(SELLING_LABA_RUGI, {});
+
+    const income = await settled(p.sOwner.token, INCOME, ground.seller, "GROUP_TYPE_DAILY", TODAY, {
+      current: S_LABA_RUGI_THIS_MONTH,
+      previous: nothing,
+    });
+    await test.step("then: the columns are today and yesterday, both recorded (the account held rows)", async () => {
+      expect([income.current.from, income.current.to]).toEqual([TODAY, TODAY]);
+      expect([income.previous.from, income.previous.to]).toEqual([YESTERDAY, YESTERDAY]);
+      expect(income.current.recorded).toBe(true);
+      expect(income.previous.recorded).toBe(true);
+      expect(income.current.rows, "the selling rows, in the order drawn").toEqual(SELLING_LABA_RUGI);
+    });
+
+    const balance = await read(p.sOwner.token, BALANCE, ground.seller, "GROUP_TYPE_DAILY", TODAY);
+    await test.step("then: the Neraca at today's end is this month's — Laba ditahan every earlier day's, Laba periode ini today's", async () => {
+      expect([balance.current.from, balance.current.to]).toEqual([TODAY, TODAY]);
+      expect(balance.current.amounts).toEqual(S_NERACA_THIS_MONTH);
+    });
+    await test.step("then: the Neraca at yesterday's end is last month's end — its profit all in Laba ditahan, nothing in Laba periode ini", async () => {
+      expect([balance.previous.from, balance.previous.to]).toEqual([YESTERDAY, YESTERDAY]);
+      expect(balance.previous.amounts).toEqual({ ...S_NERACA_LAST_MONTH, LABA_DITAHAN: 10_000, LABA_PERIODE_INI: 0 });
+    });
+  });
+
+  test("warehouse:owner — DAILY: W's day is its month — Jasa gudang today, nothing yesterday", async () => {
+    const p = ground.people;
+    await settled(p.wOwner.token, INCOME, ground.warehouse, "GROUP_TYPE_DAILY", TODAY, {
+      current: W_LABA_RUGI_THIS_MONTH,
+      previous: amountsOf(WAREHOUSE_LABA_RUGI, {}),
+    });
+    const balance = await read(p.wOwner.token, BALANCE, ground.warehouse, "GROUP_TYPE_DAILY", TODAY);
+    expect(balance.current.amounts).toEqual(W_NERACA_THIS_MONTH);
+  });
+
+  test("DAILY — who reads a day: S's admin, root, the monitor; refused for CS, warehouse staff and another team's owner", async () => {
+    const p = ground.people;
+    const body = { teamId: ground.seller, groupBy: "GROUP_TYPE_DAILY", from: TODAY };
+    for (const [who, token] of [
+      ["selling:admin", p.sAdmin.token],
+      ["root", await root()],
+      ["the admin team's monitor", p.monitor.token],
+    ] as const) {
+      await test.step(`then: ${who} reads S's day as its owner does`, async () => {
+        for (const rpc of [INCOME, BALANCE]) {
+          const res = await send(token, rpc, body);
+          expect(res.status, `${who} · ${rpc} → ${JSON.stringify(res.json)}`).toBe(200);
+        }
+      });
+    }
+    for (const [who, token] of [
+      ["selling:cs", p.sCs.token],
+      ["warehouse:staff", p.wStaff.token],
+      ["warehouse:owner (another team)", p.wOwner.token],
+    ] as const) {
+      await test.step(`then: ${who} is refused S's day (permission_denied)`, async () => {
+        for (const rpc of [INCOME, BALANCE]) await refusedWith(token, rpc, body, 403, "permission_denied");
+      });
+    }
+  });
+
+  test("A period the page never asks for is refused: no grain, a day after today, a day that does not exist, a from that is not the period's first day, a month still to come", async () => {
     const p = ground.people;
     const nextMonth = `${NEXT.y}-${pad(NEXT.m)}-01`;
 
     for (const rpc of [INCOME, BALANCE]) {
       for (const [what, body] of [
         ["no group_by", { teamId: ground.seller, from: THIS_MONTH.from }],
-        ["DAILY", { teamId: ground.seller, groupBy: "GROUP_TYPE_DAILY", from: TODAY }],
+        ["DAILY tomorrow", { teamId: ground.seller, groupBy: "GROUP_TYPE_DAILY", from: TOMORROW }],
+        ["DAILY on a day that does not exist", { teamId: ground.seller, groupBy: "GROUP_TYPE_DAILY", from: "2026-02-31" }],
         ["MONTHLY from the 2nd", { teamId: ground.seller, groupBy: "GROUP_TYPE_MONTHLY", from: `${Y}-${pad(M)}-02` }],
         ["YEARLY from a month's 1st", { teamId: ground.seller, groupBy: "GROUP_TYPE_YEARLY", from: `${Y}-${pad(M === 1 ? 2 : M)}-01` }],
         ["MONTHLY from next month", { teamId: ground.seller, groupBy: "GROUP_TYPE_MONTHLY", from: nextMonth }],

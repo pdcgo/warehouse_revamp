@@ -470,10 +470,12 @@ found", a date range reaching past page 1 showed only what page 1 held, and *The
 | `LiabilityPositionList` | `q` (≤ 100) | the counterparty TEAM's name or code, case-insensitive, anywhere in either, trimmed |
 | | `counterparty_type` | one kind of counterparty team (warehouse / selling); UNSPECIFIED = every kind |
 | | `awaiting_only` | pairs where the counterparty recorded a payment THIS team has not yet accepted or rejected — the rows the badge counts |
+| | `owed_only` | pairs THIS team owes — `balance <= -0.00005`, exactly `LiabilityPaymentRecord`'s own refusal (`payerOwes`: `san_money.Positive(-balance)`), so *Buat Pembayaran*'s team list never offers a team the record would refuse (#452) |
 | `LiabilityLogList` | `from`, `to` | the period, inclusive, as `YYYY-MM-DD` Jakarta days |
 | | `direction` | RECEIVABLE = `amount > 0`, PAYABLE = `amount < 0`, UNSPECIFIED = all (the All tab) |
 | `LiabilityPaymentList` | `from`, `to` | the day the payment was RECORDED, as Jakarta days |
 | | `side` | PAID = this team is the payer (*My payments*), RECEIVED = it is the creditor (*Their payments*) |
+| | `status` | ONE status — the Pembayaran page's status tabs (*Diterima* CONFIRMED, *Ditolak* REJECTED, *Dibatalkan* CANCELLED); UNSPECIFIED = every status (*Semua*), inside the scope the count and the page share (#452) |
 | `LiabilityTermsHistoryList` | `from`, `to` | the day a limit CHANGED, as Jakarta days — the pair page's one range narrows its limit log too |
 
 - **A day is a Jakarta day** ([the-liability-day-is-the-jakarta-day](../../business/balance/context_decision.md#the-liability-day-is-the-jakarta-day)).
@@ -813,6 +815,48 @@ sequenceDiagram
 | the event | `LiabilityPaymentAccepted` on `liability-payment-accepted`, `event_id` `liability-payment-accepted:<payment_id>`, `occurred_at` the accept. Record and reject publish nothing |
 | a lost publish | logged with its `event_id` and **not** retried — the accept is the truth ([no-outbox-the-publish-is-trusted](../../technical/event_architecture/context_decision.md#no-outbox-the-publish-is-trusted)), and a reconcile on either account finds the gap |
 | an older payment | recorded before migration `00009`, it has `from_account_id = 0`: its acceptance posts only the creditor's leg |
+
+### The paying account by name and number — the list's in-process read (#452)
+
+[a-payment-opens-in-a-popup](../../technical/frontend/liability_list_decision.md#a-payment-opens-in-a-popup): the popup's
+*Dibayar dari* names the account a payment left by name and number, on BOTH sides. The creditor cannot read the payer's
+accounts under its own token (`FinancialAccountByIds` is `use_scope` on `team_id`), so `LiabilityPaymentList` carries
+them: `from_account_name` / `from_account_number`, filled by the list alone (the write RPCs' answers leave them empty).
+
+```mermaid
+sequenceDiagram
+    participant U as Caller, either side
+    participant S as liability_service LiabilityPaymentList
+    participant A as composition root liabilityAccounts
+    participant F as financial_account_v1 handler, in-process
+
+    U->>S: list — a team, a side, a status, a page
+    S->>S: count and page of liability_payments, its documents
+    S->>A: PaymentAccountLabels — the page's non-zero from_account_id, each with its PAYER team, once per page
+    loop each distinct payer team on the page, its ids in batches of 200
+        A->>F: FinancialAccountByIds — team_id is the payer, ACCOUNT slice
+        F-->>A: the payer's own accounts among them, archived too
+    end
+    A-->>S: name and number per payer and account, an unknown one absent
+    S-->>U: each payment with from_account_name and from_account_number, empty when 0 or absent
+```
+
+| | |
+| --- | --- |
+| the seam | `AccountChecker.PaymentAccountLabels(refs []AccountRef) map[AccountRef]AccountLabel` — keyed by (payer team, account), so an account is only ever named from its own team's books. An unknown account, one the payer does not hold, or `from_account_id = 0` reads empty — never an error |
+| why in-process | the creditor's token cannot read the payer's accounts; the liability RPC has already run its own policy on the caller's team and names only the account a payment to or from that team says it left — as `expensePayingAccounts` calls the same handler |
+| asked when | only when the PAYMENT slice is asked for (a GENERAL-only page carries ids alone), and not at all when no row names an account |
+| a failed question | the account service's own code passes through; anything else is `Unavailable` — the page fails rather than silently dropping *Dibayar dari* |
+| cost | ONE ByIds call per distinct payer team on the page, 2 statements each (accounts, shop links): a RECEIVED page of 50 rows from 50 payers is 103 statements, 40.5 ms ([audit](../../../audits/services/liability_service/performances/LiabilityPaymentList.md), finding 1 — a batched read is the open question); *My payments* has one payer, 2 statements |
+
+### Who decided a payment, and when — the decider's stamp (#452, liability `00016`)
+
+Every act that ends a claim — the creditor's **accept** or **reject**, the payer's **cancel** — stamps `decided_by`,
+`decided_is_override` and `decided_at` in the **same UPDATE as its status**, under the row lock that already settles two
+racing acts, so the stamp is always the winner's (`payment_decided_race_test.go`: a reject by Root against a cancel by
+the payer's owner, both orders). A refused act writes nothing. `confirmed_by` / `confirmed_at` stay the acceptance's
+alone. `00016` backfilled accepted payments from their acceptance's stamp; one rejected or cancelled before it reads 0 /
+0 — its outcome shows without a name.
 
 ### The proof, and who can read it
 

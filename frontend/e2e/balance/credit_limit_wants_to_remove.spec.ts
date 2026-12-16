@@ -287,7 +287,7 @@ test.describe("warehouse:owner wants to lift a team's own limit (Selling 1 limit
     await expect(page.getByTestId(`liability-limits-limit-${ground.seller}`)).toContainText(rp(OWN_LIMIT));
     await expect(page.getByTestId("liability-limits-limit-0")).toContainText(rp(DEFAULT_LIMIT));
     await openPair(page, ground.seller);
-    await expect(page.getByTestId("limit-you-set-meter")).toContainText(`of ${rp(OWN_LIMIT)}`);
+    await expect(page.getByTestId("limit-you-set-value")).toHaveText(rp(OWN_LIMIT));
     await expect(page.getByTestId("limit-you-set-inherited")).toHaveCount(0);
     // The history table fills after its own read: wait for the logged change before counting (a bare count() read 0
     // once, in the 20261119-205254 affected run, while the rows were still on their way).
@@ -306,12 +306,12 @@ test.describe("warehouse:owner wants to lift a team's own limit (Selling 1 limit
       // W1's page for S: the default's Rp 100.000, said to be the default.
       await openPair(page, ground.seller);
       await expect.soft(page.getByTestId("limit-you-set-inherited")).toBeVisible();
-      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`of ${rp(DEFAULT_LIMIT)}`);
+      await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(DEFAULT_LIMIT));
       // S's own page reads the default as set on it.
       const own = await browser.newPage();
       await signInAs(own, "s", ground.seller);
       await own.goto(`/liability/${ground.warehouses.a}`);
-      await expect.soft(own.getByTestId("limit-on-you-meter")).toContainText(rp(DEFAULT_LIMIT));
+      await expect.soft(own.getByTestId("limit-on-you-value")).toHaveText(rp(DEFAULT_LIMIT));
       // And it is what the create obeys: the credit S's order form reads for W1 carries the default's limit, not the
       // removed Rp 50.000…
       const credit = await api(own, "liability.v1.LiabilityService/LiabilityCreditByIds", {

@@ -9,7 +9,7 @@ import (
 	financial_reportv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_report/v1"
 )
 
-// FinancialReportBalanceSheet answers the NERACA at the END of a month or a year beside the period before's: each
+// FinancialReportBalanceSheet answers the NERACA at the END of a day, a month or a year beside the period before's: each
 // position read through its port as of the period's last day, Modal READ (setoran − prive + the opening balances, from
 // the books' start), and the Selisih when the sides do not meet (a-neraca-that-does-not-balance-shows-its-selisih) — all
 // by the one rule (statementTotals).

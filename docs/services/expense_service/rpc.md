@@ -74,6 +74,68 @@ because it **spans two services**.
 
 ---
 
+## ExpenseList — Biaya's list, in the list shape (#460)
+
+Biaya (`/expenses`) takes the other lists' shape
+([the-expenses-list-takes-the-list-shape](../../technical/frontend/financial_accounts_decision.md#the-expenses-list-takes-the-list-shape)):
+cards, then the filter bar, then the table. `ExpenseList` serves all three in one call — the page's rows, the pager's
+count and the card strip's `ExpenseTotals`.
+
+| filter (`ExpenseListFilter`) | rows and `page_info` | the card strip (`totals`) |
+| --- | --- | --- |
+| the period `from` / `to` (inclusive, optional) | ✔ | ✔ |
+| **Jenis** — `kind` (a group) and `type` (one type of it) | ✔ | ✘ — every group keeps its figure; the chosen one's is `by_kind[kind]`, a type's `by_type[type]` |
+| `shop_id` | ✔ | ✔ |
+| `finance_account_id` (6) — *Dibayar dari*, 0 = every account | ✔ | ✔ |
+| `search` (7) — words in the note, ≤ 100 | ✔ | ✔ |
+
+- **The account** is `finance_account_id = ?`. A correction carries its expense's account
+  ([a-correction-follows-the-expenses-account](../../business/financial_account/context_decision.md#a-correction-follows-the-expenses-account)),
+  so the mistake and its correction are found together. An expense made before *Paid from* holds 0 and is found **only**
+  with no account picked.
+- **The search** is trimmed (whitespace alone = no filter) and `ILIKE` — case-insensitive, its `%` / `_` / `\` taken
+  literally (`escapeLike`). **An expense and its corrections match together**: the words found in the expense's note OR
+  in any correction's note bring the expense AND every correction of it, so a figure never counts half an expense. The
+  matched set is the team's rows in the period whose note matches, mapped to their expense (`expenseOfRow` — a row's
+  own id, or the id it corrects); the outer read keeps every row whose expense is in that set.
+- **The totals count every filter BUT Jenis** (`stripTotals` → `filteredBy(jenis=false)`), the accepted README's point 5:
+  a group card is Jenis's own door, so while Gaji is chosen the other groups keep their figures. The account, the shop
+  and the search DO move them. `ExpenseDaily`'s footer is unchanged — it must equal its buckets, so it still follows its
+  kind (`totals` → `filteredBy(jenis=true)`).
+- **`skip_totals`** (6 on the request) answers with no `totals` at all (nil) — a phone with its statistics shut, the
+  Excel walking the pages. Rows and `page_info` are the same either way.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as "Biaya — /expenses"
+    participant E as "expense_service — ExpenseList"
+    participant DB as expense_records
+
+    UI->>E: ExpenseList(team, filter, page, skip_totals)
+    E->>E: teamPeriod — team_id and the period, the scope of every read below
+    opt search is not blank after trimming
+        E->>E: matched = expenseOfRow of the scope's rows whose note ILIKE the escaped words
+    end
+    E->>DB: COUNT — scope + Jenis + shop + account + expenseOfRow IN matched
+    E->>DB: the page — same WHERE, ORDER BY the sort then id DESC, LIMIT and OFFSET
+    E->>DB: adjustedSums — each listed expense's corrections, for its net
+    alt skip_totals
+        E-->>UI: rows, ids, page_info — totals nil
+    else the card strip
+        E->>DB: SUM per (kind, type) — the same WHERE WITHOUT Jenis
+        E-->>UI: rows, ids, page_info, ExpenseTotals folded and signed
+    end
+```
+
+**Performance** (`TestPerf_ExpenseListShape`, 548 000 rows — ten teams three years deep, a tenth of the notes holding any
+one word, every 25th expense corrected): 4 queries a call (3 with no rows). A month with the account or a search: 3–10
+ms. **All time with a search** read the matched set once per outer row (a nested-loop semi join, ≈ 1.1 M comparisons
+for 20 rows) — 540–580 ms; migration `00010`'s index on `(team_id, expenseOfRow)` makes it one index lookup per row →
+145 ms. All time with an account: 105 → 25 ms on the same index. What is left — the search's sub-select read three
+times a call (count, page, totals) over every note of the team — is a query rewrite, not built
+(`audits/services/expense_service/performances/ExpenseList.md`).
+
 ## The daily statement — `ExpenseDaily`, and whichever income half applies
 
 `ExpenseList` answers *"what did this period cost"*. `ExpenseDaily` answers *"which **day** did it"* —
@@ -146,7 +208,8 @@ members — which would then need editing every time a kind is added.
 `ExpenseDaily` builds the `ExpenseListRequest` its period and filters are equivalent to and hands it to
 the same `filtered()` helper the list uses. That is the point rather than a tidy-up: a series filtered
 to Ads beside a footer that still counted payroll would put a table and a total describing different
-things on one screen. One WHERE, three readers.
+things on one screen. One WHERE, three readers. (ExpenseList's card strip is the one reader that leaves Jenis out —
+`filteredBy(jenis=false)`, the same code with the group and type skipped, see *ExpenseList* above; this footer keeps it.)
 
 ### The grain is grouped on the server
 

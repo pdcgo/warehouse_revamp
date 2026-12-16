@@ -59,7 +59,7 @@ func (s *Service) LiabilityPositionList(
 		return q
 	}
 
-	// THE NARROWING FILTERS — the search, the kind and "awaiting only" — applied BEFORE THE PAGE (backlog #34). They
+	// THE NARROWING FILTERS — the search, the kind, "awaiting only" and "owed only" — applied BEFORE THE PAGE (#34). They
 	// were the screen's, over the 20 rows it had loaded, so a counterparty on page 2 was "not found". They narrow the
 	// rows and the count; the summary below keeps `scope`, because the summary is ALL balance and a search box is not
 	// a scope (the-summary-is-tiles-on-the-list).
@@ -137,7 +137,23 @@ func (s *Service) LiabilityPositionList(
 		totalWaiting += count
 	}
 
-	items, ids := positionListItems(positions, req.Msg.GetDataRequest())
+	// THE PAYMENTS WAITING ON EACH PAIR, both ways — only when asked (the team page's two cards); the list and the
+	// menu's count never pay for the query.
+	var pairs map[uint64]*liabilityv1.LiabilityPairWaiting
+
+	if wantsWaitingSlice(req.Msg.GetDataRequest()) {
+		ids := make([]uint64, 0, len(balances))
+		for i := range balances {
+			ids = append(ids, balances[i].CounterpartyID)
+		}
+
+		pairs, err = s.pairWaiting(ctx, teamID, ids)
+		if err != nil {
+			return nil, dbError(err)
+		}
+	}
+
+	items, ids := positionListItems(positions, pairs, req.Msg.GetDataRequest())
 
 	return connect.NewResponse(&liabilityv1.LiabilityPositionListResponse{
 		Items: items,
@@ -158,7 +174,7 @@ func (s *Service) LiabilityPositionList(
 // awaitingConfirmation lives in awaiting_confirmation.go — it grew a real query when payments landed
 // (#188).
 
-// positionRows is `scope` narrowed by the pair list's three row filters, as a function for the same reason `scope`
+// positionRows is `scope` narrowed by the pair list's four row filters, as a function for the same reason `scope`
 // is one: the count and the page must be built fresh from one definition.
 //
 // ⚠ THE SEARCH AND THE KIND ARE TEAM_SERVICE'S FACTS, never a join (HARD RULE 3). The team's own pairs are read here —
@@ -214,6 +230,7 @@ func (s *Service) positionRows(
 	}
 
 	awaitingOnly := filter.GetAwaitingOnly()
+	owedOnly := filter.GetOwedOnly()
 
 	return func() *gorm.DB {
 		query := scope()
@@ -235,6 +252,15 @@ func (s *Service) positionRows(
 				Model(&liability_service_models.LiabilityPayment{}).
 				Select("payer_team_id").
 				Where("creditor_team_id = ? AND status = ?", teamID, paymentRecorded))
+		}
+
+		if owedOnly {
+			// The pairs THIS team owes — the teams a payment can be recorded to (each-payment-tab-splits-by-status: Buat
+			// Pembayaran's team list). EXACTLY payerOwes' rule, written for SQL: it refuses unless
+			// san_money.Positive(-balance), i.e. the balance is negative and not zero to the 4-place tolerance — so
+			// `balance <= -ZeroBelow`, the same bound `unsettled_only` reads. Float dust a square pair can hold never
+			// lists a team the record would then refuse.
+			query = query.Where("balance <= -" + san_money.ZeroBelow)
 		}
 
 		return query

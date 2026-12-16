@@ -1,8 +1,11 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { HStack, Select, Span, createListCollection } from "@chakra-ui/react";
+import { Badge, HStack, Select, Span, createListCollection } from "@chakra-ui/react";
 
-import type { FinancialAccountProvider } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
+import {
+  type FinancialAccountProvider,
+  FinancialAccountStatus,
+} from "../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { ProviderBadge } from "../../features/financialAccount/badges";
 import { useFinancialAccountOptions } from "../../features/financialAccount/queries";
 import { isUnknown } from "../../features/financialAccount/vocab";
@@ -29,11 +32,22 @@ export interface FinancialAccountSelectProps {
    * helper opens Financial Accounts in a new tab (a-helper-link-opens-a-new-tab).
    */
   rereadOnReturn?: boolean;
+  /**
+   * An × on a picked account that sets it back to none (`0n`) — a list's FILTER by the account that paid
+   * (every-filter-clears-from-its-own-x). A form's required Paid from leaves it off.
+   */
+  clearable?: boolean;
+  /**
+   * The ARCHIVED accounts too, after the active ones and marked *Arsip* — a list's FILTER by the account that paid
+   * (Biaya's *Dibayar dari*, the-expenses-list-takes-the-list-shape: an old expense may be paid from an account archived
+   * since). Every form leaves it off: an archived account pays nothing.
+   */
+  includeArchived?: boolean;
   disabled?: boolean;
   testId?: string;
 }
 
-type AccountItem = { label: string; value: string; provider: FinancialAccountProvider; tail: string };
+type AccountItem = { label: string; value: string; provider: FinancialAccountProvider; tail: string; archived: boolean };
 
 // The last four of a number — enough to tell BCA Operasional's 7890 from BCA Gaji's 7891 at a glance,
 // without printing a whole account number into every dropdown.
@@ -46,12 +60,13 @@ const tailOf = (accountNumber: string) => (accountNumber.length > 4 ? `•••
 // beside each option invites "pick the one with money in it" — which is a different, wrong answer.
 // Balances are on the accounts page.
 //
-// Offers ACTIVE accounts only (an archived account is out of every picker), and NEVER an `unknown` one:
+// Offers ACTIVE accounts only (an archived account is out of every form's picker — `includeArchived` adds them for a
+// list's filter), and NEVER an `unknown` one:
 // it is nobody's Paid from and no transfer's destination until its bank is named
 // (a-shop-with-no-account-gets-an-unknown-one). Every *Paid from* offers all of them — no account is marked for paying
 // (any-active-account-pays).
 export const description =
-  "Picks one of the team's active accounts — name, provider and the number's last four, never a balance. Leaves out unknown accounts; can pre-pick a single option.";
+  "Picks one of the team's active accounts — name, provider and the number's last four, never a balance. Leaves out unknown accounts; can pre-pick a single option. `clearable` puts an × on a picked account for a list's filter; clearing emits 0.";
 
 export function FinancialAccountSelect({
   teamId,
@@ -62,11 +77,13 @@ export function FinancialAccountSelect({
   placeholder,
   emptyText: emptyTextProp,
   rereadOnReturn = false,
+  clearable = false,
+  includeArchived = false,
   disabled,
   testId = "financial-account-select",
 }: FinancialAccountSelectProps) {
   const { t } = useTranslation();
-  const query = useFinancialAccountOptions({ teamId, rereadOnReturn });
+  const query = useFinancialAccountOptions({ teamId, rereadOnReturn, includeArchived });
 
   const excluded = excludeIds.map(String).join(",");
   const accounts = useMemo(
@@ -90,6 +107,7 @@ export function FinancialAccountSelect({
           value: a.id.toString(),
           provider: a.provider,
           tail: tailOf(a.accountNumber),
+          archived: a.status === FinancialAccountStatus.ARCHIVED,
         })),
       }),
     [accounts],
@@ -124,6 +142,7 @@ export function FinancialAccountSelect({
           />
         </Select.Trigger>
         <Select.IndicatorGroup>
+          {clearable && <Select.ClearTrigger data-testid={`${testId}-clear`} />}
           <Select.Indicator />
         </Select.IndicatorGroup>
       </Select.Control>
@@ -142,6 +161,11 @@ export function FinancialAccountSelect({
                   <Span color="fg.muted" fontSize="xs">
                     {item.tail}
                   </Span>
+                )}
+                {item.archived && (
+                  <Badge colorPalette="gray" size="sm" data-testid={`${testId}-archived-${item.value}`}>
+                    {t("financialAccounts.archived")}
+                  </Badge>
                 )}
               </HStack>
               <Select.ItemIndicator />

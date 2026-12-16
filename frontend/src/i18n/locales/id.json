@@ -140,17 +140,15 @@
     "payableLabel": "Hutang",
     "payableHint": "Anda berutang pada mereka",
     "limitOnYouLabel": "Batas untuk Anda",
-    "limitOnYouHint": "Ditetapkan oleh {{name}} — hanya mereka yang bisa mengubahnya",
+    "limitOnYouHint": "Ditetapkan oleh {{name}}",
     "limitOnYouError": "Gagal membaca batas yang ditetapkan {{name}} untuk Anda.",
     "history": "Riwayat",
-    "navLabel": "Riwayat dan pembayaran",
+    "navLabel": "Riwayat dan perubahan batas",
     "dateFrom": "Dari tanggal",
     "dateTo": "Sampai tanggal",
     "clearDates": "Hapus",
     "tabReceivable": "Piutang",
     "tabPayable": "Hutang",
-    "tabMine": "Riwayat pembayaran saya",
-    "tabTeam": "Riwayat pembayaran tim",
     "colDate": "Tanggal",
     "colCause": "Penyebab",
     "colAmount": "Jumlah",
@@ -177,8 +175,6 @@
     "kindOther": "Tim",
     "emptyReceivable": "Tidak ada piutang mereka dalam rentang ini.",
     "emptyPayable": "Tidak ada hutang Anda dalam rentang ini.",
-    "emptyMine": "Anda belum mencatat pembayaran apa pun.",
-    "emptyTeam": "Tidak ada pembayaran dari mereka untuk dikonfirmasi.",
     "confirmTitle": "Terima Pembayaran",
     "confirmMessage": "Terima pembayaran sebesar {{amount}} ini hanya jika uangnya sudah masuk ke rekening Anda. Ini mencatat entri pelunasan ke buku besar dan mengurangi saldo — dan bersifat final: tidak bisa diubah atau dibalik.",
     "confirmLabel": "Terima Pembayaran",
@@ -197,6 +193,12 @@
     "cancelFailed": "Pembayaran tidak dapat dibatalkan",
     "recordTitle": "Buat Pembayaran",
     "recordDescription": "Catat pembayaran yang Anda kirim ke {{name}}. Statusnya tertunda sampai mereka mengonfirmasi telah menerimanya — mencatat saja tidak menggerakkan buku besar.",
+    "recordDescriptionPick": "Catat pembayaran yang Anda kirim ke tim yang Anda utangi. Statusnya tertunda sampai mereka mengonfirmasi telah menerimanya — mencatat saja tidak menggerakkan buku besar.",
+    "recordTeam": "Tim",
+    "recordTeamPlaceholder": "Pilih tim yang Anda utangi",
+    "recordTeamHelp": "Hanya tim yang Anda utangi, masing-masing dengan utang Anda kepadanya.",
+    "recordTeamOwed": "Utang {{amount}}",
+    "recordProofTeamFirst": "Pilih tim dulu — bukti dibagikan kepada tim itu.",
     "recordAmount": "Jumlah",
     "recordNote": "Catatan",
     "recordNoteOptional": "(opsional)",
@@ -239,7 +241,15 @@
     "colRecordedBy": "Dicatat oleh",
     "recordedBy": "Dicatat oleh {{name}}",
     "limitYouSetLabel": "Batas kredit yang Anda tetapkan",
-    "limitYouSetLink": "Ubah di Batas & Ketentuan"
+    "limitYouSetLink": "Ubah di Batas & Ketentuan",
+    "waitingMineLabel": "Pembayaran saya menunggu",
+    "waitingTheirsLabel": "Menunggu persetujuan Anda",
+    "waitingView": "Lihat",
+    "waitingCount_one": "{{count}} pembayaran",
+    "waitingCount_other": "{{count}} pembayaran",
+    "limitUsed": "{{used}} terpakai",
+    "limitFrozenShort": "Dibekukan",
+    "limitChange": "Ubah"
   },
   "common": {
     "perPage": "Per halaman",
@@ -393,6 +403,9 @@
   },
   "teamItem": {
     "viewImage": "Lihat gambar {{name}}"
+  },
+  "teamSelect": {
+    "noneOffered": "Tidak ada tim yang bisa dipilih"
   },
   "productListItem": {
     "stock": "Stok {{n}}",
@@ -4000,7 +4013,6 @@
   "expenses": {
     "title": "Biaya",
     "selectTeam": "Pilih tim untuk melihat biayanya.",
-    "empty": "Belum ada biaya bulan ini.",
     "total": "Total",
     "record": "Catat Biaya",
     "recordTitle": "Catat Biaya",
@@ -4114,12 +4126,38 @@
       "capitalAccountHelp": "Rekening tim mana pun — seperti Setor / Tarik Modal di halaman akun.",
       "fromAccountPage": "Dicatat di halaman akun",
       "spending": "Biaya",
-      "capitalNet": "Modal (prive − setoran)",
       "capitalHint": "Bukan biaya di laba",
-      "monthTotal": "Total bulan ini",
-      "monthTotalHint": "biaya − uang masuk + modal",
       "viaExpenses": "dari Biaya #{{id}} · {{name}}",
       "capitalOnExpenses": "Juga tampil di Biaya — Tarik sebagai Prive, Setor sebagai Setoran modal. Satu catatan."
+    },
+    "shape": {
+      "total": "Total",
+      "totalHint": "biaya − uang masuk + modal",
+      "untyped": "Tanpa jenis {{amount}}",
+      "search": "Cari catatan…",
+      "anyAccount": "Semua akun",
+      "anyShop": "Semua toko",
+      "export": "Ekspor",
+      "exportFailed": "Biaya tidak dapat diekspor",
+      "details": "Rincian",
+      "breakdownTitle": "Rincian {{group}}",
+      "statistics": "Statistik",
+      "empty": "Tidak ada biaya pada periode ini.",
+      "emptyFiltered": "Tidak ada biaya yang cocok dengan filter ini.",
+      "exported": "{{count}} baris diunduh sebagai Excel",
+      "file": {
+        "sheet": "Biaya",
+        "id": "ID",
+        "date": "Tanggal",
+        "group": "Grup",
+        "type": "Jenis",
+        "shop": "Toko",
+        "paidFrom": "Dibayar dari",
+        "note": "Catatan",
+        "recordedBy": "Dicatat oleh",
+        "amount": "Jumlah",
+        "corrects": "Koreksi untuk #"
+      }
     }
   },
   "periodGrain": {
@@ -4355,6 +4393,7 @@
     "setTitle": "Atur Ketentuan",
     "editTitle": "Ubah Ketentuan",
     "counterparty": "Tim",
+    "counterpartyPlaceholder": "Pilih tim",
     "defaultRow": "Bawaan — semua tim lain",
     "defaultRowHelp": "Berlaku untuk setiap tim yang belum punya ketentuan sendiri",
     "teamFallback": "Tim #{{id}}",
@@ -5072,8 +5111,11 @@
       "neraca": "Neraca"
     },
     "period": {
+      "pickDay": "Pilih hari",
       "pickMonth": "Pilih bulan",
-      "pickYear": "Pilih tahun"
+      "pickYear": "Pilih tahun",
+      "running": "berjalan",
+      "todayRunning": "Hari ini, {{day}}, masih berjalan — angkanya hari ini sejauh ini."
     },
     "columns": {
       "line": "Pos",
@@ -7440,9 +7482,29 @@
     "colTeam": "Tim",
     "emptyMine": "Anda belum mencatat pembayaran dalam rentang ini.",
     "emptyOther": "Belum ada tim yang mencatat pembayaran kepada Anda dalam rentang ini.",
+    "emptyMineAccepted": "Belum ada pembayaran Anda yang diterima dalam rentang ini.",
+    "emptyMineRejected": "Tidak ada pembayaran Anda yang ditolak dalam rentang ini.",
+    "emptyMineCancelled": "Tidak ada pembayaran yang Anda batalkan dalam rentang ini.",
+    "emptyOtherAccepted": "Belum ada pembayaran yang Anda terima dalam rentang ini.",
+    "emptyOtherRejected": "Tidak ada pembayaran yang Anda tolak dalam rentang ini.",
+    "emptyOtherCancelled": "Tidak ada tim yang membatalkan pembayarannya kepada Anda dalam rentang ini.",
+    "statusTabs": "Status pembayaran",
+    "addNothingOwed": "Tidak ada utang ke tim mana pun",
+    "addDone": "Pembayaran ke {{name}} dicatat — menunggu mereka menerimanya",
     "rowActions": "Aksi pembayaran",
     "menuTitle": "{{amount}} · {{name}}",
-    "colRecorded": "Dicatat"
+    "colRecorded": "Dicatat",
+    "detailTitle": "Detail Pembayaran",
+    "detailPaidFromNone": "Tidak dicatat",
+    "detailProof": "Bukti transfer",
+    "detailHistory": "Riwayat",
+    "detailRecorded": "Dicatat",
+    "detailWaiting": "Menunggu {{name}} menerimanya",
+    "detailReason": "Alasan: {{reason}}",
+    "detailOpenTeam": "Buka {{name}}",
+    "emptyMineWaiting": "Tidak ada pembayaran Anda yang menunggu dalam rentang ini.",
+    "emptyOtherWaiting": "Tidak ada pembayaran yang menunggu persetujuan Anda dalam rentang ini.",
+    "teamAll": "Semua tim"
   },
   "liabilityLimits": {
     "title": "Batas & Ketentuan",

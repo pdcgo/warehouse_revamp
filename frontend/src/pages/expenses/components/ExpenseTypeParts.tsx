@@ -3,21 +3,17 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Badge,
-  Card,
-  Collapsible,
   Flex,
   HStack,
   Icon,
   Portal,
   Select,
   Separator,
-  SimpleGrid,
-  Spacer,
   Stack,
   Text,
   createListCollection,
 } from "@chakra-ui/react";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, Landmark } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Landmark } from "lucide-react";
 
 import {
   ExpenseKind,
@@ -40,9 +36,9 @@ import {
 } from "../../../features/expense/expenseTypes";
 
 // THE EXPENSE TYPES ON BIAYA — backlog #99 P1, the accepted design live (the-expense-types-prototype-is-accepted,
-// expense-types-sit-under-groups): the record dialog's grouped picker and its direction line, the month card (Biaya ·
-// Uang masuk · Modal · Total bulan ini, then each group with its types), the filter by group or one type, and the rows'
-// *Grup › Jenis* with the Modal / Masuk marks. The figures are the SERVER's (ExpenseList.totals) — never summed here.
+// expense-types-sit-under-groups): the record dialog's grouped picker and its direction line, the card strip's figures
+// and each group's Rincian (its types — the month card's lines, the-expenses-list-takes-the-list-shape), the filter by
+// group or one type, and the rows' *Grup › Jenis* with the Modal / Masuk marks. The figures are the SERVER's (ExpenseList.totals) — never summed here.
 
 /** The capital colour — the account page's own *Modal* badge (vocab.ts CHANGE_TYPE_PALETTE), so both doors read alike. */
 const CAPITAL_PALETTE = CHANGE_TYPE_PALETTE[FinancialAccountChangeType.CAPITAL] ?? "teal";
@@ -256,6 +252,7 @@ export function ExpenseTypeFilter({
   type,
   onChange,
   types = EXPENSE_TYPES,
+  clearable = false,
   testId = "expenses-kind-filter",
 }: {
   kind: ExpenseKind;
@@ -263,6 +260,11 @@ export function ExpenseTypeFilter({
   onChange: (kind: ExpenseKind, type: ExpenseType) => void;
   /** The types this team may use — every type unless narrowed. */
   types?: readonly ExpenseTypeDef[];
+  /**
+   * An × on a picked group or type that sets it back to every kind (every-filter-clears-from-its-own-x) — the filter
+   * bar's Jenis (#460). Off, *Any kind* is a picked option as before.
+   */
+  clearable?: boolean;
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -293,10 +295,14 @@ export function ExpenseTypeFilter({
   return (
     <Select.Root
       collection={collection}
-      value={[selected]}
+      // Clearable, *Any kind* is the empty value — its words the placeholder — so the × shows only on a real pick.
+      value={clearable && selected === ANY ? [] : [selected]}
       onValueChange={(e) => {
         const v = e.value[0];
-        if (v === undefined) return;
+        if (v === undefined) {
+          if (clearable) onChange(ExpenseKind.UNSPECIFIED, ExpenseType.UNSPECIFIED);
+          return;
+        }
         if (v === ANY) {
           onChange(ExpenseKind.UNSPECIFIED, ExpenseType.UNSPECIFIED);
         } else if (v.startsWith("g")) {
@@ -310,9 +316,10 @@ export function ExpenseTypeFilter({
       <Select.HiddenSelect />
       <Select.Control>
         <Select.Trigger data-testid={testId}>
-          <Select.ValueText>{shown}</Select.ValueText>
+          <Select.ValueText placeholder={t("expenses.kind.any")}>{shown}</Select.ValueText>
         </Select.Trigger>
         <Select.IndicatorGroup>
+          {clearable && <Select.ClearTrigger data-testid={`${testId}-clear`} />}
           <Select.Indicator />
         </Select.IndicatorGroup>
       </Select.Control>
@@ -398,154 +405,44 @@ function monthOf(w: ExpenseTotals, types: readonly ExpenseTypeDef[]) {
   return { groups, spending: w.spending, moneyIn: w.moneyIn, capital: w.capital, total: w.total };
 }
 
-// ── Pengeluaran's month ──────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * THE CARD STRIP'S FIGURES (#460, the-expenses-list-takes-the-list-shape) — the month card's own shape, read one card
+ * each: the same groups (the team's always, another only with a figure, stock loss only with rows), Modal only for a
+ * team that may use it or when it carries a figure. Every figure the server's.
+ */
+export function expenseStripOf(w: ExpenseTotals, types: readonly ExpenseTypeDef[]) {
+  const totals = monthOf(w, types);
+
+  return { ...totals, showsCapital: types.some((d) => d.capital) || totals.capital !== 0 };
+}
+
+export type ExpenseStripGroup = GroupTotal;
+
+// ── A group's Rincian ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * THE MONTH'S TOTALS, BY GROUP WITH ITS TYPES UNDER IT (expense-types-sit-under-groups, checklist given 28).
- *
- * The top line keeps spending apart from the rest: *Biaya* is every money-out row but Prive — what the month SPENT;
- * *Uang masuk* is the money-in types, which lower the total (givens 21, 22); *Modal* is Prive − Setoran modal, never an
- * expense in the profit (prive-and-deposit-on-pengeluaran-are-the-accounts-capital); *Total bulan ini* is the
- * checklist's month total, which moves with every one of them (givens 17–22) — and is the groups' sum as well.
- *
- * A group lists only the types that have a figure this month, its rows from before the types first as *Tanpa jenis*.
- * On a phone the groups fold: the figure on the line, its types on a tap. Every figure is the server's
- * (ExpenseList.totals, signed by the type's direction): nothing is summed here.
- *
- * `types` is what THIS team may use (recordableTypes — the record dialog's own source): a group none of them reaches,
- * and *Modal* when none is capital, are not drawn at Rp 0 — a warehouse's card has no Iklan and no Modal
- * (a-warehouse-records-its-expenses); a selling team's has every group and Modal. Either is drawn after all if it
- * carries a figure, so the groups still add up to the month's total.
+ * HOW A GROUP ADDS UP — the lines the month card drew under each group (expense-types-sit-under-groups, checklist given
+ * 28), now behind the group card's *Rincian ›* (a-breakdown-opens-from-rincian): its rows from before the types first as
+ * *Tanpa jenis*, then each type with a figure, in the picker's order (monthOf's rule — a type at Rp 0 is not listed),
+ * money in signed and in the success tone; then the group's figure. Every figure the server's (ExpenseList.totals).
+ * Each line keeps the month card's test id (`expenses-total-type-<key>`, `expenses-total-type-none-<group>`).
  */
-export function ExpenseTypeTotals({
-  totals: wire,
-  isMobile,
-  types = EXPENSE_TYPES,
-}: {
-  totals: ExpenseTotals;
-  isMobile: boolean;
-  /** The types this team may use — every type unless narrowed. */
-  types?: readonly ExpenseTypeDef[];
-}) {
+export function ExpenseGroupLines({ group }: { group: ExpenseStripGroup }) {
   const { t } = useTranslation();
-  const totals = monthOf(wire, types);
-  const showsCapital = types.some((d) => d.capital) || totals.capital !== 0;
-
-  const summary: { key: string; label: string; short?: string; value: number; testId: string; tone?: string; hint?: string }[] = [
-    { key: "spending", label: t("expenses.types.spending"), value: totals.spending, testId: "expenses-total-spending" },
-    {
-      key: "moneyIn",
-      label: t("expenses.types.moneyIn"),
-      value: -totals.moneyIn,
-      testId: "expenses-total-money-in",
-      tone: totals.moneyIn !== 0 ? "success.fg" : undefined,
-    },
-    ...(showsCapital
-      ? [
-          {
-            key: "capital",
-            label: t("expenses.types.capitalNet"),
-            // A phone's three cells are narrow: the short word, its figure under it.
-            short: t("expenses.types.capital"),
-            value: totals.capital,
-            testId: "expenses-total-capital",
-            hint: t("expenses.types.capitalHint"),
-          },
-        ]
-      : []),
-  ];
-
-  if (isMobile) {
-    return (
-      <Card.Root data-testid="expenses-totals" size="sm">
-        <Card.Body>
-          <Stack gap="2">
-            <Flex align="baseline" gap="2">
-              <Text fontSize="sm" color="fg.muted">
-                {t("expenses.types.monthTotal")}
-              </Text>
-              <Spacer />
-              <Text fontWeight="bold" whiteSpace="nowrap" data-testid="expenses-total">
-                {formatRupiah(totals.total)}
-              </Text>
-            </Flex>
-            <SimpleGrid columns={summary.length} gap="2">
-              {summary.map((s) => (
-                <Stack key={s.key} gap="0" minW="0">
-                  <Text fontSize="xs" color="fg.muted" truncate>
-                    {s.short ?? s.label}
-                  </Text>
-                  <Text fontSize="sm" whiteSpace="nowrap" color={s.tone} data-testid={s.testId}>
-                    {formatRupiah(s.value)}
-                  </Text>
-                </Stack>
-              ))}
-            </SimpleGrid>
-            <Separator />
-            {totals.groups.map((g) => (
-              <PhoneGroup key={g.kind} group={g} />
-            ))}
-          </Stack>
-        </Card.Body>
-      </Card.Root>
-    );
-  }
 
   return (
-    <Card.Root data-testid="expenses-totals">
-      <Card.Body>
-        <Stack gap="card">
-          <SimpleGrid columns={summary.length + 1} gap="card" data-testid="expenses-totals-summary">
-            {summary.map((s) => (
-              <Stack key={s.key} gap="0">
-                <Text fontSize="xs" color="fg.muted">
-                  {s.label}
-                </Text>
-                <Text fontWeight="medium" color={s.tone} data-testid={s.testId}>
-                  {formatRupiah(s.value)}
-                </Text>
-                {s.hint && (
-                  <Text fontSize="xs" color="fg.muted">
-                    {s.hint}
-                  </Text>
-                )}
-              </Stack>
-            ))}
-            <Stack gap="0">
-              <Text fontSize="xs" color="fg.muted">
-                {t("expenses.types.monthTotal")}
-              </Text>
-              <Text fontWeight="bold" fontSize="lg" data-testid="expenses-total">
-                {formatRupiah(totals.total)}
-              </Text>
-              <Text fontSize="xs" color="fg.muted">
-                {t("expenses.types.monthTotalHint")}
-              </Text>
-            </Stack>
-          </SimpleGrid>
-
-          <Separator />
-
-          <SimpleGrid columns={totals.groups.length} gap="card">
-            {totals.groups.map((g) => (
-              <Stack key={g.kind} gap="1" minW="0" data-testid={`expenses-group-${g.kind}`}>
-                <Text fontSize="xs" color="fg.muted">
-                  {expenseKindLabel(t, g.kind)}
-                </Text>
-                <Text fontWeight="medium" data-testid={`expenses-total-kind-${g.kind}`}>
-                  {formatRupiah(g.total)}
-                </Text>
-                <Stack gap="0.5" pt="1">
-                  {g.lines.map((line) => (
-                    <TypeLineRow key={line.typeId} group={g.kind} line={line} />
-                  ))}
-                </Stack>
-              </Stack>
-            ))}
-          </SimpleGrid>
-        </Stack>
-      </Card.Body>
-    </Card.Root>
+    <Stack gap="2" data-testid={`expenses-breakdown-${group.kind}`}>
+      {group.lines.map((line) => (
+        <TypeLineRow key={line.typeId} group={group.kind} line={line} />
+      ))}
+      <Separator />
+      <Flex gap="2" align="baseline" fontWeight="bold">
+        <Text flex="1">{expenseKindLabel(t, group.kind)}</Text>
+        <Text whiteSpace="nowrap" data-testid="expenses-breakdown-total">
+          {formatRupiah(group.total)}
+        </Text>
+      </Flex>
+    </Stack>
   );
 }
 
@@ -555,7 +452,7 @@ function TypeLineRow({ group, line }: { group: ExpenseKind; line: TypeLine }) {
   const def = typeDef(line.typeId);
 
   return (
-    <Flex gap="2" align="start" fontSize="xs" data-testid={`expenses-total-type-${def ? def.key : `none-${group}`}`}>
+    <Flex gap="2" align="start" fontSize="sm" data-testid={`expenses-total-type-${def ? def.key : `none-${group}`}`}>
       <HStack gap="1" flex="1" minW="0" wrap="wrap" color="fg.muted">
         <Text>{def ? typeLabel(t, def) : t("expenses.types.noType")}</Text>
         {def && <TypeMarks def={def} size="xs" />}
@@ -566,40 +463,3 @@ function TypeLineRow({ group, line }: { group: ExpenseKind; line: TypeLine }) {
     </Flex>
   );
 }
-
-/** A phone's group — its figure on the line; a tap shows its types. */
-function PhoneGroup({ group }: { group: GroupTotal }) {
-  const { t } = useTranslation();
-
-  return (
-    <Collapsible.Root data-testid={`expenses-group-${group.kind}`}>
-      <Collapsible.Trigger
-        display="flex"
-        alignItems="center"
-        gap="2"
-        w="full"
-        cursor="pointer"
-        disabled={group.lines.length === 0}
-        css={{ "&[data-state=open] .group-chevron": { transform: "rotate(180deg)" } }}
-        data-testid={`expenses-group-toggle-${group.kind}`}
-      >
-        <Text fontSize="sm">{expenseKindLabel(t, group.kind)}</Text>
-        {group.lines.length > 0 && (
-          <Icon as={ChevronDown} boxSize="4" color="fg.muted" className="group-chevron" transition="transform 120ms" />
-        )}
-        <Spacer />
-        <Text fontSize="sm" whiteSpace="nowrap" data-testid={`expenses-total-kind-${group.kind}`}>
-          {formatRupiah(group.total)}
-        </Text>
-      </Collapsible.Trigger>
-      <Collapsible.Content>
-        <Stack gap="1" ps="3" pt="1.5" pb="1">
-          {group.lines.map((line) => (
-            <TypeLineRow key={line.typeId} group={group.kind} line={line} />
-          ))}
-        </Stack>
-      </Collapsible.Content>
-    </Collapsible.Root>
-  );
-}
-

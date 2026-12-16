@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { marker, routedPage, asTeam } from "../../../../.storybook/pageStory";
+import { LocationProbe, marker, routedPage, asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { liabilityPairScenario, liabilityPaymentScenario } from "../../../../.storybook/liabilityScenario";
+import { liabilityPairScenario } from "../../../../.storybook/liabilityScenario";
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { daysAgo } from "../../../../.storybook/fixtures";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
@@ -12,6 +12,10 @@ import { LiabilityDetailPage } from "../index";
 // THE PAIR PAGE'S PAYMENTS, as docs/acceptances/balance/payment.md's `frontend` givens draw them — each story names its
 // acceptance id. Toko Melati (12, selling) owes Gudang Pusat (11, warehouse): the seed's Selling 1 and Warehouse 1.
 // Gudang Cabang (14) is a warehouse Melati never traded with.
+//
+// The team page lists no payment any more (the-team-page-links-its-payments-to-pembayaran): what is MADE here is Buat
+// Pembayaran, and the app then goes to Pembayaran. A payment's own givens — 2 (cancelled until accepted) and 21 (the
+// reason reaches the payer) — are read on Pembayaran's rows now (`Payments › Rows`).
 const GUDANG_PUSAT = 11n;
 const MELATI = 12n;
 const GUDANG_CABANG = 14n;
@@ -21,6 +25,8 @@ const pairPage = (counterparty: bigint) =>
     [
       { path: "/liability/:counterpartyId", element: <LiabilityDetailPage /> },
       marker("/liability", "at-liability-list"),
+      // Where Buat Pembayaran lands — the address, for the plays.
+      { path: "/liability/payments", element: <><div data-testid="at-payments" /><LocationProbe /></> },
     ],
     `/liability/${counterparty}`,
   );
@@ -50,14 +56,6 @@ async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-// My payments, once the given payment's row is drawn with its status — an absent button on an unloaded tab proves nothing.
-async function myPaymentRow(canvas: ReturnType<typeof within>, id: number, status: string) {
-  await userEvent.click(await canvas.findByTestId("liability-detail-tab-mine"));
-  const mine = await canvas.findByTestId("liability-detail-mine");
-  await waitFor(() => expect(within(mine).getByTestId(`liability-detail-payment-status-${id}`)).toHaveTextContent(status));
-  return mine;
-}
-
 // Opens Make Payment and fills what the payer types: the amount and the account the transfer left.
 async function fillPayment(canvas: ReturnType<typeof within>, amount: string, fromAccount: bigint) {
   await userEvent.click(await canvas.findByTestId("liability-detail-make-payment"));
@@ -78,25 +76,6 @@ async function attachProof() {
   );
   await waitFor(() => expect(screen.getByTestId("record-proof-list")).toHaveTextContent("transfer.png"));
 }
-
-/**
- * payment.md 2 — `selling:owner` makes a payment → payment can be cancelled UNTIL ACCEPTED: once Gudang Pusat accepted
- * Melati's 2.000.000 (602) the row reads Accepted and offers no Cancel. The pending half — Cancel offered and taken —
- * is `PairDetail › The Payer Cancels A Pending Payment`.
- */
-export const AnAcceptedPaymentCannotBeCancelled: Story = {
-  name: "2 · An accepted payment cannot be cancelled",
-  beforeEach: () => {
-    liabilityPaymentScenario.statusOf["602"] = 2;
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPaymentRow(canvas, 602, "Accepted");
-
-    // Decided — no step and no ⋯ (PaymentRows), so no Cancel anywhere.
-    await expect(within(mine).queryByTestId("liability-detail-payment-actions-602")).toBeNull();
-  },
-};
 
 /**
  * payment.md 5 — `selling:owner` owes nothing to a warehouse (Melati and Gudang Cabang never traded) and wants to make a
@@ -139,7 +118,8 @@ const BCA_GUDANG = account("BCA Gudang");
 
 /**
  * payment.md 9 — `warehouse:owner`: Gudang Pusat owes Melati Rp 30.000 after an overpayment, pays Rp 30.000 with one
- * proof from its account → payment recorded as pending: My payments holds it, Pending.
+ * proof from its account → payment recorded as pending: the app goes to Pembayaran ▸ Pembayaran Saya on *Menunggu*,
+ * filtered by Melati, where it waits (Pembayaran's own stories read the row there).
  */
 export const AWarehousePaysASellingTeam: Story = {
   name: "9 · A warehouse pays a selling team",
@@ -163,23 +143,27 @@ export const AWarehousePaysASellingTeam: Story = {
     await userEvent.click(submit);
     await waitFor(() => expect(screen.queryByTestId("record-submit")).not.toBeInTheDocument());
 
-    const mine = await myPaymentRow(canvas, 700, "Pending");
-    await expect(within(mine).getByTestId("liability-detail-payment-700")).toHaveTextContent("30.000");
+    await expect(await canvas.findByTestId("at-payments")).toBeInTheDocument();
+    const query = new URLSearchParams(canvas.getByTestId("location-search").textContent ?? "");
+    await expect(Object.fromEntries(query)).toEqual({ tab: "mine", status: "waiting", team: MELATI.toString() });
   },
 };
 
 /**
- * payment.md 21 — `warehouse:owner` rejected Melati's payment with a reason → reason shown to the selling team: on
- * Melati's own page, My payments reads the claim Rejected with Gudang Pusat's words.
+ * ON A PHONE, *Buat Pembayaran* is a BOTTOM SHEET here too (the #452 accept's README row 15: one form on both pages, *a
+ * phone gets a bottom sheet*) — Batal | Buat Pembayaran as two halves under the thumb, never the centred dialog.
  */
-export const TheRejectReasonReachesThePayer: Story = {
-  name: "21 · The reject reason reaches the payer",
+export const PhoneCreatePaymentIsASheet: Story = {
+  name: "Phone · Create Payment is a bottom sheet",
+  globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const mine = await myPaymentRow(canvas, 603, "Rejected");
 
-    await expect(within(mine).getByTestId("liability-detail-reason-603")).toHaveTextContent(
-      "no transfer of this amount reached our account",
-    );
+    await userEvent.click(await canvas.findByTestId("liability-detail-make-payment", {}, { timeout: 5000 }));
+    const sheet = await screen.findByTestId("record-payment-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await expect(screen.queryByTestId("record-payment-dialog")).toBeNull();
+    await expect(within(sheet).getByTestId("record-cancel")).toBeVisible();
+    await expect(within(sheet).getByTestId("record-submit")).toHaveTextContent("Create Payment");
   },
 };

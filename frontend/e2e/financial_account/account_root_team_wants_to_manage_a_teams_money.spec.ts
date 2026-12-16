@@ -170,7 +170,9 @@ test.describe("regression: the root team's Akun and Biaya pick a team, and Root'
     const note = `E2E root money internet ${SUFFIX}`;
     await rootInRootTeam(page);
     await page.goto("/expenses");
-    await expect(page.getByTestId("expenses-totals")).toBeVisible();
+    // Biaya has landed: its card strip is drawn (#460, the-expenses-list-takes-the-list-shape — the strip took the
+    // month card's place).
+    await expect(page.getByTestId("expenses-strip")).toBeVisible();
 
     await test.step("regression: the bar shows on Expenses, Root team picked by default, no ?team=", async () => {
       await barOnTheRootTeamsOwn(page);
@@ -181,7 +183,7 @@ test.describe("regression: the root team's Akun and Biaya pick a team, and Root'
       await expect(page).toHaveURL(scopedAt("/expenses", ground.w));
       await expect(page.getByTestId("root-money-acting-as")).toHaveText(ACTING_AS_ROOT);
       await expect(picker(page).getByTestId("team-select-selected")).toContainText(TEAM_NAME.w);
-      await expect(page.getByTestId("expenses-totals")).toBeVisible();
+      await expect(page.getByTestId("expenses-strip")).toBeVisible();
     });
 
     const expense = await test.step("regression: Root records Operational › Internet paid from the warehouse's account — sent as the warehouse", async () => {

@@ -4,6 +4,7 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
 import { openShops } from "../shared/pickers";
+import { expenseCardValue } from "../shared/expense_strip";
 
 // SETTLEMENT AND EXPENSE ASK THE SHOP FIRST — end to end, on the real server
 // (docs/business/shop/context_decision.md#settlement-and-expense-ask-the-shop-first):
@@ -264,10 +265,11 @@ test("Expense: an ad naming another team's shop, or an unknown one, is NotFound 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 
-  // Nothing stored — the list and the total read as before.
+  // Nothing stored — the list and the Total card (#460's card strip, the-expenses-list-takes-the-list-shape) read as
+  // before.
   await page.reload();
   await expect(page.getByTestId("expenses-empty")).toBeVisible();
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 0");
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 0");
 });
 
 test("Expense: an ad on the team's CLOSED shop is taken — recorded through the form", async ({ page }) => {
@@ -293,5 +295,5 @@ test("Expense: an ad on the team's CLOSED shop is taken — recorded through the
   const row = page.locator('[data-testid^="expense-row-"]').filter({ hasText: note });
   await expect(row).toHaveCount(1);
   await expect(row.locator('[data-testid^="expense-shop-"]')).toContainText(SHOP_A2);
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 90.000");
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 90.000");
 });

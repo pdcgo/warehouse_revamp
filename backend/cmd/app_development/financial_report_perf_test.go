@@ -512,6 +512,8 @@ func frpCases() []frpCase {
 	selling := fraAs(amSellOwner, role_basev1.Role_ROLE_SELLING_OWNER)
 	warehouse := fraAs(amWhOwner, role_basev1.Role_ROLE_WAREHOUSE_OWNER)
 	month, year := fraDay(fraMonth(0)), fraDay(fraJanuary())
+	// A DAY (Harian, #455): today so far, and a busy past day — the 10th of last month.
+	today, pastDay := fraDay(fraToday()), fraDay(fraMonth(1).AddDate(0, 0, 9))
 
 	cases := []frpCase{}
 
@@ -536,6 +538,8 @@ func frpCases() []frpCase {
 			cases = append(cases,
 				frpCase{read.name + " " + team.name + " MONTHLY", team.id, team.ctx, frMonthly, month, read.balance, team.want},
 				frpCase{read.name + " " + team.name + " YEARLY", team.id, team.ctx, frYearly, year, read.balance, team.want},
+				frpCase{read.name + " " + team.name + " DAILY today", team.id, team.ctx, frDaily, today, read.balance, team.want},
+				frpCase{read.name + " " + team.name + " DAILY a past day", team.id, team.ctx, frDaily, pastDay, read.balance, team.want},
 			)
 		}
 	}

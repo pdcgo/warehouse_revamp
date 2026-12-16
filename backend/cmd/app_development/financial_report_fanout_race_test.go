@@ -120,4 +120,35 @@ func TestFinancialReportFanOutOnThePool(t *testing.T) {
 	}
 
 	wg.Wait()
+
+	// The same teams by DAY (Harian, #455) — today's two statements, every team at once.
+	today := fraDay(fraToday())
+
+	for _, c := range cases {
+		wg.Add(2)
+
+		go func() {
+			defer wg.Done()
+
+			res, err := report.FinancialReportIncomeStatement(ctx, connect.NewRequest(&financial_reportv1.FinancialReportIncomeStatementRequest{
+				TeamId: c.team, GroupBy: frDaily, From: today,
+			}))
+			if err != nil || res.Msg.GetTeamType() != c.want {
+				t.Errorf("today's Laba Rugi of %d: %v, %v", c.team, res, err)
+			}
+		}()
+
+		go func() {
+			defer wg.Done()
+
+			res, err := report.FinancialReportBalanceSheet(ctx, connect.NewRequest(&financial_reportv1.FinancialReportBalanceSheetRequest{
+				TeamId: c.team, GroupBy: frDaily, From: today,
+			}))
+			if err != nil || res.Msg.GetTeamType() != c.want {
+				t.Errorf("today's Neraca of %d: %v, %v", c.team, res, err)
+			}
+		}()
+	}
+
+	wg.Wait()
 }

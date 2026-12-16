@@ -52,6 +52,14 @@ import {
 //     tab and period in the address; a period the team did not exist in reads —; the empty state, Unduh off) and the
 //     live build's ⚠ defaults (under the root team: its own statement, or a picked team's, linking only the money
 //     family's pages with the pick; a read that fails shows its reason, no statement, Unduh off).
+//   · harian-is-a-period-beside-bulanan-and-tahunan (#456, accepted as drawn in #454 — *As drawn* 1–17) — Harian is a
+//     PERIOD, the first of Harian · Bulanan · Tahunan (the page still opens on Bulanan, this month); `?grain=day` and
+//     `?range=<d>..<d>`, a day it cannot read or one after today opens today; the calendar's day grid stops at today,
+//     today marked *berjalan* (the button's badge, the line under the grid, its column); Laba Rugi = the day beside
+//     the day before, Neraca = the end of the day beside the end of the day before, its Laba periode ini that day's own
+//     profit; switching lands per *As drawn* 9; a line opens its page on the same day — Biaya too, by `?range=` since
+//     #460 (the decision's 🔄 line) — the position pages as they stand today; Unduh = the view's two day columns. The
+//     warehouse's Laporan (/statement) and its menu line stay.
 // The page draws the figures AS THE SERVER SENT THEM: every figure is compared with the same read made through the API.
 //
 // GROUND — shared/financial_report_ground.ts's story under the tag FP (S selling, W its warehouse, their people), plus
@@ -209,6 +217,35 @@ const YM = `${Y}-${pad(M)}`;
 const RANGE = `${THIS_MONTH.from}..${THIS_MONTH.to}`;
 const YEAR_RANGE = `${Y}-01-01..${Y}-12-31`;
 
+// ── a DAY (#456) — Jakarta days, as the report counts them ───────────────────────────────────────────────────────────
+
+const DAILY = "GROUP_TYPE_DAILY";
+/** `d` moved by `n` calendar days, `yyyy-mm-dd`. */
+const addDays = (d: string, n: number) => {
+  const [y, m, dd] = d.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10);
+};
+const YESTERDAY = addDays(TODAY, -1);
+const DAY_BEFORE_YESTERDAY = addDays(TODAY, -2);
+const TOMORROW = addDays(TODAY, 1);
+/** A day's `?range=`: `2026-12-15..2026-12-15`. */
+const dayRange = (d: string) => `${d}..${d}`;
+/** A day as the page writes it — its column, the date button, a link's hint: `Dec 15, 2026`. */
+const dayLabel = (d: string) => {
+  const [y, m, dd] = d.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, dd, 5)).toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+};
+/** Today's column heading: the day still running — *berjalan*, in English *so far* (*As drawn* 6). */
+const TODAY_COLUMN = `${dayLabel(TODAY)} · so far`;
+/** A Neraca's rows: the Difference line only when a column the team had recorded by does not balance. */
+const neracaRows = (s: Statement, rows: string[]) =>
+  [s.current, s.previous].some((c) => c.recorded && (c.amounts.SELISIH ?? 0) !== 0) ? withGap(rows) : rows;
+
 // ── the screen ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Signed in with the person's own token, in `team`, on the app's home. */
@@ -292,6 +329,67 @@ async function download(page: Page): Promise<Download> {
   await expect(button).toBeEnabled();
   const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
   return file;
+}
+
+/** The days every statement read was sent for — each request body as sent (a day is a `yyyy-mm-dd` in it). */
+function readBodies(page: Page): string[] {
+  const bodies: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes(READ_PATH)) bodies.push(req.postDataBuffer()?.toString("latin1") ?? "");
+  });
+  return bodies;
+}
+
+/** The calendar's day grid (open): each cell's day, and whether it can be picked, is today, or spills from another month. */
+async function dayCells(page: Page) {
+  const grid = page.getByTestId("financial-report-period-days");
+  await expect(grid, "the calendar opens at its day grid").toBeVisible();
+  return grid.locator("[data-part='table-cell-trigger']").evaluateAll((cells) =>
+    cells.map((c) => ({
+      day: c.getAttribute("data-value") ?? "",
+      disabled: c.hasAttribute("data-disabled"),
+      today: c.hasAttribute("data-today"),
+      outside: c.hasAttribute("data-outside-range"),
+    })),
+  );
+}
+
+/** `day` picked on the calendar's day grid, as a person does — the month before first when the grid shows another. */
+async function pickDay(page: Page, day: string) {
+  const grid = page.getByTestId("financial-report-period-days");
+  if (!(await grid.isVisible())) await page.getByTestId("financial-report-period").click();
+  await expect(grid).toBeVisible();
+  const cell = grid.locator(`[data-part='table-cell-trigger'][data-value='${day}']:not([data-outside-range])`);
+  if ((await cell.count()) === 0) await grid.locator("[data-part='prev-trigger']").click();
+  await cell.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("range"), { message: `?range= after picking ${day}` }).toBe(dayRange(day));
+}
+
+/** The address's grain: Bulanan is the default, so it may be left out. */
+const grainIn = (page: Page) => new URL(page.url()).searchParams.get("grain") ?? "month";
+const rangeIn = (page: Page) => new URL(page.url()).searchParams.get("range");
+
+/**
+ * A line's hint, shown. The hover scrolls the line into view first, and a scroll closes an open tooltip (Zag's
+ * closeOnScroll): bring it into view, then hover from off the line until the hint shows.
+ */
+async function hintOf(page: Page, key: string) {
+  const link = page.getByTestId(`statement-link-${key}`);
+  const hint = page.getByTestId(`statement-link-hint-${key}`);
+  await link.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await link.hover();
+    await expect(hint).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  return hint;
+}
+
+/** Each line's link, for the keys asked. */
+async function linksOf(page: Page, keys: string[]): Promise<Record<string, string | null>> {
+  const got: Record<string, string | null> = {};
+  for (const key of keys) got[key] = await linkOf(page, key);
+  return got;
 }
 
 /**
@@ -854,6 +952,399 @@ test.describe("regression: Laporan Keuangan — the live page draws the team's L
       expect(readXlsx(await file.path()).get(`Income Statement ${YM}`)).toEqual(
         expectedSheet(s, LABA_RUGI_SELLING, [monthLabel(Y, M), monthLabel(LAST.y, LAST.m)]),
       );
+    });
+  });
+
+  // ── #456 — Harian, a period beside Bulanan and Tahunan (harian-is-a-period-beside-bulanan-and-tahunan) ─────────────
+  // The story's this-month events (the restock, the order, its fee, Listrik) are all recorded TODAY, so today's Laba
+  // Rugi is the month's story and yesterday holds nothing — every figure is still compared with the DAILY read.
+
+  test("selling:owner — Daily (#456): the period buttons read Daily · Monthly · Yearly and the page still opens on Monthly; Daily is today so far beside yesterday, the daily read's figures; the calendar's day grid stops at today; a past day picked reads beside the day before", async ({ page }) => {
+    const p = ground.people;
+    const today = await read(p.sOwner.token, INCOME, ground.seller, DAILY, TODAY);
+    const yesterday = await read(p.sOwner.token, INCOME, ground.seller, DAILY, YESTERDAY);
+    await enter(page, p.sOwner, ground.seller);
+    await page.goto("/financial-report");
+    await expect(page.getByTestId("statement-penjualan-current")).toBeVisible({ timeout: 30_000 });
+
+    await test.step("regression: three period buttons, Daily first — Daily · Monthly · Yearly; the page opened on Monthly, this month", async () => {
+      const grains = page.getByTestId("financial-report-grain").locator('[data-testid^="financial-report-grain-"]');
+      expect(await grains.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual([
+        "financial-report-grain-day",
+        "financial-report-grain-month",
+        "financial-report-grain-year",
+      ]);
+      await expect(grains).toHaveText(["Daily", "Monthly", "Yearly"]);
+      await expect(page.getByTestId("financial-report-grain-month")).toHaveAttribute("data-state", "checked");
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(monthLabel(Y, M));
+      await expect(page.getByTestId("financial-report-period-running")).toHaveCount(0);
+    });
+
+    await test.step("regression: Daily — ?grain=day&range=<today>..<today>; the date button names today with its *so far* badge", async () => {
+      await page.getByTestId("financial-report-grain-day").click();
+      await expect.poll(() => [grainIn(page), rangeIn(page)]).toEqual(["day", dayRange(TODAY)]);
+      await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked");
+      const button = page.getByTestId("financial-report-period");
+      await expect(button).toHaveAttribute("aria-label", "Pick a day");
+      await expect(button).toContainText(dayLabel(TODAY));
+      await expect(page.getByTestId("financial-report-period-running")).toHaveText("so far");
+    });
+
+    await test.step("regression: the Income Statement of today — so far — beside yesterday, every line as the daily read sent it", async () => {
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-previous")).toHaveText(dayLabel(YESTERDAY));
+      await drawsTheRead(page, "laba-rugi", today, LABA_RUGI_SELLING);
+    });
+
+    await test.step("regression: the calendar opens at its day grid — no day after today can be picked; today is the one marked, and the line under the grid names it still running", async () => {
+      await page.getByTestId("financial-report-period").click();
+      const cells = await dayCells(page);
+      expect(cells.length, "the day grid's cells").toBeGreaterThanOrEqual(28);
+      const after = cells.filter((c) => c.day > TODAY);
+      if (TODAY < THIS_MONTH.to) expect(after.length, "this month's days after today are in the grid").toBeGreaterThan(0);
+      expect(after.filter((c) => !c.disabled).map((c) => c.day), "days after today that can be picked").toEqual([]);
+      expect(cells.filter((c) => c.today).map((c) => c.day), "the day marked as today").toEqual([TODAY]);
+      expect(cells.find((c) => c.day === TODAY)?.disabled, "today can be picked").toBe(false);
+      await expect(page.getByTestId("financial-report-period-today")).toHaveText(
+        `Today, ${dayLabel(TODAY)}, is still running — its figures are the day so far.`,
+      );
+    });
+
+    await test.step("regression: yesterday picked on the grid — ?range=<yesterday>, beside the day before, no *so far*; every line as its daily read sent it", async () => {
+      await pickDay(page, YESTERDAY);
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(dayLabel(YESTERDAY), { timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-previous")).toHaveText(dayLabel(DAY_BEFORE_YESTERDAY));
+      await expect(page.getByTestId("financial-report-period-running")).toHaveCount(0);
+      await drawsTheRead(page, "laba-rugi", yesterday, LABA_RUGI_SELLING);
+    });
+
+    await test.step("regression: a reload keeps the day", async () => {
+      await page.reload();
+      await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked");
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(dayLabel(YESTERDAY), { timeout: 30_000 });
+    });
+  });
+
+  test("selling:owner — Daily's Balance Sheet (#456): the end of today, so far, beside the end of yesterday; Profit this period is that day's own Net Profit and opens the Income Statement on the same day", async ({ page }) => {
+    const p = ground.people;
+    const balance = await read(p.sOwner.token, BALANCE, ground.seller, DAILY, TODAY);
+    const income = await read(p.sOwner.token, INCOME, ground.seller, DAILY, TODAY);
+    const reads = countReads(page);
+    await enter(page, p.sOwner, ground.seller);
+    await page.goto(`/financial-report?tab=neraca&grain=day&range=${dayRange(TODAY)}`);
+
+    await test.step("regression: each column is the balance at its day's end — today, so far, beside yesterday; only the Balance Sheet is read", async () => {
+      await expect(page.getByTestId("statement-neraca-col-current")).toHaveText(TODAY_COLUMN, { timeout: 30_000 });
+      await expect(page.getByTestId("statement-neraca-col-previous")).toHaveText(dayLabel(YESTERDAY));
+      await expect(page.getByTestId("statement-footnote-asOf")).toBeVisible();
+      await expect.poll(() => reads.balance, { message: "Balance Sheet reads" }).toBeGreaterThan(0);
+      expect(reads.income, "Income Statement reads").toBe(0);
+    });
+
+    await test.step("regression: every line as the daily read sent it", async () => {
+      await drawsTheRead(page, "neraca", balance, neracaRows(balance, NERACA_SELLING));
+    });
+
+    await test.step("regression: Profit this period is the day's own Net Profit — today's, and yesterday's in its column", async () => {
+      expect(balance.current.amounts.LABA_PERIODE_INI, "the reads: today's Profit this period = today's Net Profit").toBe(
+        income.current.amounts.LABA_BERSIH,
+      );
+      await expect(page.getByTestId("statement-labaPeriodeIni-current")).toHaveText(money(income.current.amounts.LABA_BERSIH ?? 0));
+      if (balance.previous.recorded && income.previous.recorded) {
+        await expect(page.getByTestId("statement-labaPeriodeIni-previous")).toHaveText(money(income.previous.amounts.LABA_BERSIH ?? 0));
+      }
+    });
+
+    await test.step("regression: Profit this period opens the Income Statement on the same day", async () => {
+      expect(await linkOf(page, "labaPeriodeIni")).toBe(`/financial-report?tab=laba-rugi&grain=day&range=${dayRange(TODAY)}`);
+      await page.getByTestId("statement-link-labaPeriodeIni").click();
+      await expect(page.getByTestId("financial-report-tab-laba-rugi")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked");
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 30_000 });
+      await expect(page.getByTestId("statement-labaBersih-current")).toHaveText(money(income.current.amounts.LABA_BERSIH ?? 0));
+    });
+  });
+
+  test("selling:owner — on a day (#456) each line opens its page on that same day — Expenses by ?range= too; Liability, Not paid out, Products and Accounts as they stand today; the hint names the day", async ({ page }) => {
+    const p = ground.people;
+    const D = dayRange(TODAY);
+    await enter(page, p.sOwner, ground.seller);
+    await page.goto(`/financial-report?grain=day&range=${D}`);
+    await expect(page.getByTestId("statement-penjualan-current")).toBeVisible({ timeout: 30_000 });
+
+    await test.step("regression: the Income Statement's lines on the day — Settlement Report, Analytic, Account Report and Expenses (by group) open on that day; a total or a no-source line links nowhere", async () => {
+      const want: Record<string, string | null> = {
+        penjualan: `/settlement/report?range=${D}`,
+        pendapatanLain: `/expenses?range=${D}`,
+        hpp: `/analytic?r=${D}`,
+        biayaMarketplace: `/settlement/report?range=${D}`,
+        adminKomisi: null,
+        iklan: `/expenses?range=${D}&kind=1`,
+        ongkosKirim: `/financial-accounts/report?range=${D}`,
+        biayaGudang: "/liability",
+        gaji: `/expenses?range=${D}&kind=2`,
+        operasional: `/expenses?range=${D}&kind=3`,
+        lainnya: `/expenses?range=${D}&kind=4`,
+        jumlahPendapatan: null,
+        labaKotor: null,
+        jumlahBeban: null,
+        labaBersih: null,
+      };
+      expect(await linksOf(page, Object.keys(want))).toEqual(want);
+    });
+
+    await test.step("regression: the hint names the day — or *as it stands today* for a position", async () => {
+      await expect(await hintOf(page, "operasional")).toHaveText(`Open Expenses — ${dayLabel(TODAY)}`);
+      await expect(await hintOf(page, "biayaGudang")).toHaveText("Open Liability — as it stands today");
+    });
+
+    await test.step("regression: a click on the Operational line opens Expenses on that day, Operational — S's Listrik of today among them", async () => {
+      await page.getByTestId("statement-operasional-current").click();
+      await expect(page).toHaveURL(/\/expenses\?/);
+      const at = new URL(page.url()).searchParams;
+      expect([at.get("range"), at.get("kind")]).toEqual([D, "3"]);
+      await expect(page.getByText(`E2E FinRep FP listrik ${SUFFIX}`).first()).toBeVisible({ timeout: 20_000 });
+    });
+
+    await test.step("regression: the Balance Sheet's lines on the day — Account Report on that day, Profit this period this page on that day; Liability, Not paid out, Products and Accounts as they stand", async () => {
+      await page.goto(`/financial-report?tab=neraca&grain=day&range=${D}`);
+      await expect(page.getByTestId("statement-kasBank-current")).toBeVisible({ timeout: 30_000 });
+      const want: Record<string, string | null> = {
+        kasBank: `/financial-accounts/report?range=${D}`,
+        saldoMarketplace: null,
+        piutangAntarTim: "/liability",
+        piutangMarketplace: "/settlement?tab=awaiting",
+        persediaan: "/products",
+        utangAntarTim: "/liability",
+        utangPemasok: null,
+        modal: "/financial-accounts",
+        labaDitahan: null,
+        labaPeriodeIni: `/financial-report?tab=laba-rugi&grain=day&range=${D}`,
+      };
+      expect(await linksOf(page, Object.keys(want))).toEqual(want);
+    });
+  });
+
+  test("selling:owner — switching the period (#456): Monthly → Daily lands on today; Daily → Monthly / Yearly on the day's month / year; Yearly → Daily on today in this year; a past month → Daily on its last day; last year → Daily on its 31 December", async ({ page }) => {
+    const p = ground.people;
+    const LAST_RANGE = `${LAST_MONTH.from}..${LAST_MONTH.to}`;
+    const LAST_YEAR = `${Y - 1}-01-01..${Y - 1}-12-31`;
+    await enter(page, p.sOwner, ground.seller);
+    await page.goto("/financial-report");
+    await expect(page.getByTestId("statement-penjualan-current")).toBeVisible({ timeout: 30_000 });
+
+    /** The grain's button clicked: the address lands on `range` (this month's may be left out — the default). */
+    const switchTo = async (grain: "day" | "month" | "year", range: string) => {
+      await page.getByTestId(`financial-report-grain-${grain}`).click();
+      await expect.poll(() => [grainIn(page), rangeIn(page) ?? RANGE], { message: `→ ${grain}` }).toEqual([grain, range]);
+      await expect(page.getByTestId(`financial-report-grain-${grain}`)).toHaveAttribute("data-state", "checked");
+    };
+
+    await test.step("regression: this month, Monthly → Daily: today", async () => {
+      await switchTo("day", dayRange(TODAY));
+    });
+    await test.step("regression: Daily → Monthly: the day's month, this month", async () => {
+      await switchTo("month", RANGE);
+    });
+    await test.step("regression: Monthly → Yearly → Daily: today, in this year; Daily → Yearly: the day's year", async () => {
+      await switchTo("year", YEAR_RANGE);
+      await switchTo("day", dayRange(TODAY));
+      await switchTo("year", YEAR_RANGE);
+    });
+    await test.step("regression: last month, Monthly → Daily: its last day; Daily → Monthly: that month again", async () => {
+      await page.goto(`/financial-report?range=${LAST_RANGE}`);
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(monthLabel(LAST.y, LAST.m), { timeout: 30_000 });
+      await switchTo("day", dayRange(LAST_MONTH.to));
+      await expect(page.getByTestId("financial-report-period")).toContainText(dayLabel(LAST_MONTH.to));
+      await switchTo("month", LAST_RANGE);
+    });
+    await test.step("regression: last year, Yearly → Daily: its 31 December", async () => {
+      await page.goto(`/financial-report?grain=year&range=${LAST_YEAR}`);
+      await expect(page.getByTestId("financial-report-period")).toContainText(String(Y - 1), { timeout: 30_000 });
+      await switchTo("day", dayRange(`${Y - 1}-12-31`));
+      await expect(page.getByTestId("financial-report-period")).toContainText(dayLabel(`${Y - 1}-12-31`));
+    });
+  });
+
+  test("warehouse:owner — Daily (#456): the warehouse's own lines for today beside yesterday; Warehouse services opens its Statement on that day; its Statement line stays in the menu", async ({ page }) => {
+    const p = ground.people;
+    const income = await read(p.wOwner.token, INCOME, ground.warehouse, DAILY, TODAY);
+    const D = dayRange(TODAY);
+    await enter(page, p.wOwner, ground.warehouse);
+
+    await test.step("regression: the warehouse's Statement stays a line of its Finance section", async () => {
+      await expect(financeSection(page).locator('a[href="/statement"]')).toBeVisible();
+    });
+
+    await test.step("regression: Daily — the warehouse's Income Statement for today, so far, beside yesterday; Warehouse services today = the fee it earned", async () => {
+      await page.goto("/financial-report");
+      await expect(page.getByTestId("statement-jasaGudang-current")).toBeVisible({ timeout: 30_000 });
+      await page.getByTestId("financial-report-grain-day").click();
+      await expect.poll(() => rangeIn(page)).toBe(D);
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-previous")).toHaveText(dayLabel(YESTERDAY));
+      await drawsTheRead(page, "laba-rugi", income, LABA_RUGI_WAREHOUSE);
+      await expect(page.getByTestId("statement-jasaGudang-current")).toHaveText("2.000");
+    });
+
+    await test.step("regression: Warehouse services opens the warehouse's Statement on that same day — its row for today", async () => {
+      expect(await linkOf(page, "jasaGudang")).toBe(`/statement?range=${D}`);
+      await page.getByTestId("statement-link-jasaGudang").click();
+      await expect(page).toHaveURL(/\/statement\?/);
+      expect(rangeIn(page)).toBe(D);
+      await expect(page.getByTestId(`statement-row-${TODAY}`)).toBeVisible({ timeout: 30_000 });
+    });
+  });
+
+  test("root in the root team — a picked selling team on Daily (#456): its statement for today beside yesterday, its lines linking within the money pages with the pick, on that day", async ({ page }) => {
+    const rootToken = await root();
+    const s = await read(rootToken, INCOME, ground.seller, DAILY, TODAY);
+    const D = dayRange(TODAY);
+    const S = ground.seller;
+    await enter(page, { username: ROOT_USERNAME }, "1", ROOT_PASSWORD);
+    await page.goto(`/financial-report?team=${S}`);
+    await expect(page.getByTestId("root-money-acting-as")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("financial-report-team")).toHaveText(ground.sellerName);
+
+    await test.step("regression: Daily under the pick — ?grain=day&range=<today>, ?team= kept; S's figures for today beside yesterday", async () => {
+      await page.getByTestId("financial-report-grain-day").click();
+      await expect.poll(() => rangeIn(page)).toBe(D);
+      expect(new URL(page.url()).searchParams.get("team")).toBe(S);
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 30_000 });
+      await drawsTheRead(page, "laba-rugi", s, LABA_RUGI_SELLING);
+    });
+
+    await test.step("regression: only the money pages are linked, each on the day with the pick", async () => {
+      const want: Record<string, string | null> = {
+        penjualan: null,
+        pendapatanLain: `/expenses?range=${D}&team=${S}`,
+        hpp: null,
+        biayaMarketplace: null,
+        iklan: `/expenses?range=${D}&kind=1&team=${S}`,
+        ongkosKirim: `/financial-accounts/report?range=${D}&team=${S}`,
+        biayaGudang: null,
+        operasional: `/expenses?range=${D}&kind=3&team=${S}`,
+      };
+      expect(await linksOf(page, Object.keys(want))).toEqual(want);
+    });
+  });
+
+  test("selling:owner of E — Daily (#456): a team with nothing recorded shows No financial records yet on a day too, on both tabs, Download off", async ({ page }) => {
+    await enter(page, more.emptyOwner, more.emptyTeam);
+    await page.goto(`/financial-report?grain=day&range=${dayRange(TODAY)}`);
+
+    for (const tab of ["laba-rugi", "neraca"] as const) {
+      await test.step(`regression: the ${tab === "neraca" ? "Balance Sheet" : "Income Statement"} of today — the empty hint, no statement, Download off`, async () => {
+        await page.getByTestId(`financial-report-tab-${tab}`).click();
+        await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked");
+        const hint = page.getByTestId("financial-report-empty");
+        await expect(hint).toBeVisible({ timeout: 30_000 });
+        await expect(hint).toContainText("No financial records yet");
+        await expect(page.getByTestId(`statement-${tab}`)).toHaveCount(0);
+        await expect(page.getByTestId("financial-report-export")).toBeDisabled();
+      });
+    }
+  });
+
+  test("selling:owner on a phone — Daily (#456): the three period buttons with the date button under them, nothing past the screen's edge; today's statement as blocks", async ({ page }) => {
+    const p = ground.people;
+    const s = await read(p.sOwner.token, INCOME, ground.seller, DAILY, TODAY);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAs(page, p.sOwner.username, PASSWORD, ground.seller);
+    await page.goto(`/financial-report?grain=day&range=${dayRange(TODAY)}`);
+    await expect(page.getByTestId("statement-laba-rugi")).toHaveAttribute("data-layout", "blocks", { timeout: 30_000 });
+
+    await test.step("regression: Daily · Monthly · Yearly, Daily picked; the date button — today, so far — wraps under them", async () => {
+      await expect(page.getByTestId("financial-report-grain").locator('[data-testid^="financial-report-grain-"]')).toHaveText([
+        "Daily",
+        "Monthly",
+        "Yearly",
+      ]);
+      await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked");
+      await expect(page.getByTestId("financial-report-period")).toContainText(dayLabel(TODAY));
+      await expect(page.getByTestId("financial-report-period-running")).toBeVisible();
+      const grains = await page.getByTestId("financial-report-grain").boundingBox();
+      const button = await page.getByTestId("financial-report-period").boundingBox();
+      expect(grains && button, "both drawn").toBeTruthy();
+      expect(button!.y, "the date button starts below the period buttons").toBeGreaterThanOrEqual(grains!.y + grains!.height - 1);
+    });
+
+    await test.step("regression: nothing runs past the screen's edge", async () => {
+      const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+      expect(scroll, "the page's width").toBeLessThanOrEqual(width);
+      for (const id of ["financial-report-grain", "financial-report-period", "statement-laba-rugi"]) {
+        const box = await page.getByTestId(id).boundingBox();
+        expect(box!.x + box!.width, `${id}'s right edge`).toBeLessThanOrEqual(width + 0.5);
+      }
+    });
+
+    await test.step("regression: today's statement as blocks, each figure as the daily read sent it", async () => {
+      await drawsTheRead(page, "laba-rugi", s, LABA_RUGI_SELLING);
+    });
+  });
+
+  // Last but one: a red here leaves every earlier test of this serial describe run.
+  test("selling:owner — a day in the address (#456 *As drawn* 4): tomorrow opens today and is never asked of the read; Download on a day — laporan-keuangan-<tab>-<day>.xlsx, the view's two day columns", async ({ page }) => {
+    const p = ground.people;
+    const today = await read(p.sOwner.token, INCOME, ground.seller, DAILY, TODAY);
+    const yBalance = await read(p.sOwner.token, BALANCE, ground.seller, DAILY, YESTERDAY);
+    const bodies = readBodies(page);
+    await enter(page, p.sOwner, ground.seller);
+
+    await test.step("regression: ?range=<tomorrow> opens today — so far — and no read is sent for tomorrow", async () => {
+      await page.goto(`/financial-report?grain=day&range=${dayRange(TOMORROW)}`);
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 30_000 });
+      await expect(page.getByTestId("financial-report-period")).toContainText(dayLabel(TODAY));
+      await expect(page.getByTestId("financial-report-period-running")).toBeVisible();
+      await drawsTheRead(page, "laba-rugi", today, LABA_RUGI_SELLING);
+      expect(bodies.length, "statement reads sent").toBeGreaterThan(0);
+      expect(bodies.filter((b) => b.includes(TOMORROW)), "reads sent for tomorrow").toEqual([]);
+    });
+
+    await test.step("regression: the Income Statement's file on today — laporan-keuangan-laba-rugi-<today>.xlsx, its columns as drawn (today so far, yesterday), every row's exact figure", async () => {
+      const file = await download(page);
+      expect(file.suggestedFilename()).toBe(`laporan-keuangan-laba-rugi-${TODAY}.xlsx`);
+      const sheets = readXlsx(await file.path());
+      expect([...sheets.keys()]).toEqual([`Income Statement ${TODAY}`]);
+      expect(sheets.get(`Income Statement ${TODAY}`)).toEqual(expectedSheet(today, LABA_RUGI_SELLING, [TODAY_COLUMN, dayLabel(YESTERDAY)]));
+    });
+
+    await test.step("regression: the Balance Sheet's file on yesterday — laporan-keuangan-neraca-<yesterday>.xlsx, the two day ends as its columns", async () => {
+      await page.goto(`/financial-report?tab=neraca&grain=day&range=${dayRange(YESTERDAY)}`);
+      await expect(page.getByTestId("statement-neraca-col-current")).toHaveText(dayLabel(YESTERDAY), { timeout: 30_000 });
+      await expect(page.getByTestId("statement-neraca-col-previous")).toHaveText(dayLabel(DAY_BEFORE_YESTERDAY));
+      await expect(page.getByTestId("statement-kasBank-current")).toBeVisible();
+      const file = await download(page);
+      expect(file.suggestedFilename()).toBe(`laporan-keuangan-neraca-${YESTERDAY}.xlsx`);
+      const sheets = readXlsx(await file.path());
+      expect([...sheets.keys()]).toEqual([`Balance Sheet ${YESTERDAY}`]);
+      expect(sheets.get(`Balance Sheet ${YESTERDAY}`)).toEqual(
+        expectedSheet(yBalance, neracaRows(yBalance, NERACA_SELLING), [dayLabel(YESTERDAY), dayLabel(DAY_BEFORE_YESTERDAY)]),
+      );
+    });
+  });
+
+  // Last in the file: the app bug it pinned as an EXPECTED FAILURE went back to revamp_dev with #456 (report
+  // e2e_report/tester/*-462-menu-sheet-sections.md) and is fixed (snapshot e16fc23d, period.ts periodOf: on Harian the
+  // range is taken only when it names ONE readable day up to today — anything else opens today), so the flag is gone.
+  test("selling:owner — a day in the address it cannot read opens today, as a future day does (#456 *As drawn* 4)", async ({ page }) => {
+    const p = ground.people;
+    await enter(page, p.sOwner, ground.seller);
+
+    await test.step("regression: ?range= that names no day opens today — so far", async () => {
+      await page.goto("/financial-report?grain=day&range=not-a-day");
+      await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked", { timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-previous")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 5_000 });
+      await expect(page.getByTestId("financial-report-period")).toContainText(dayLabel(TODAY));
+    });
+
+    await test.step("regression: Harian with no ?range= at all opens today too — so far (#456 fix)", async () => {
+      await page.goto("/financial-report?grain=day");
+      await expect(page.getByTestId("financial-report-grain-day")).toHaveAttribute("data-state", "checked", { timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-previous")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("statement-laba-rugi-col-current")).toHaveText(TODAY_COLUMN, { timeout: 5_000 });
+      await expect(page.getByTestId("financial-report-period")).toContainText(dayLabel(TODAY));
     });
   });
 });

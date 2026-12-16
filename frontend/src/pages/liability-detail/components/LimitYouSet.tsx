@@ -1,77 +1,91 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
-import { Badge, Flex, Icon, Link, SimpleGrid, Stat } from "@chakra-ui/react";
-import { ArrowRight } from "lucide-react";
+import { Icon, Link } from "@chakra-ui/react";
+import { ChevronRight } from "lucide-react";
 
-import { CreditMeter } from "../../../features/liability/CreditMeter";
 import { useLiabilityTerms } from "../../../features/liability/queries";
+import type { LiabilityTerms } from "../../../gen/warehouse/liability/v1/liability_pb";
+import { LimitCard } from "./LimitCard";
 
 // Every terms row this creditor has is a handful — one large page holds the pair's row and the default.
 const TERMS_PAGE = 200;
 
+/** What the creditor's limit card needs — read before the strip is drawn, so the strip knows how many cards it has. */
+export interface LimitYouSetRead {
+  /** The card shows: the counterparty owes this team, or a limit applies to it. */
+  shows: boolean;
+  /** The pair's own row, else the default (`counterparty_id = 0`) it inherits. */
+  effective: LiabilityTerms | undefined;
+  /** No row of its own — the default applies (*Memakai ketentuan bawaan*). */
+  inherited: boolean;
+}
+
+// THE LIMIT YOU SET ON THIS TEAM — read off the pair's own row or the default one, as the Terms tab read it before the
+// limits moved to Batas & Ketentuan (owner B, liability-is-its-own-menu-of-three: *"keeps … its limit meter, so
+// credit_limit.md's limit shown on the team still holds"*). It shows when the team owes this one or a limit applies to
+// it; a pair with neither has nothing to measure. Nothing while the terms load: the card never shows a guess.
+export function useLimitYouSet(teamId: bigint | undefined, counterpartyId: bigint, debt: number): LimitYouSetRead {
+  const termsQuery = useLiabilityTerms({ teamId, page: 1, pageSize: TERMS_PAGE });
+
+  return useMemo(() => {
+    const all = termsQuery.data?.terms ?? [];
+    const own = all.find((x) => x.counterpartyId === counterpartyId);
+    // ⚠ 0n IS A REAL ROW — the default every team without their own inherits.
+    const fallback = all.find((x) => x.counterpartyId === 0n);
+    const effective = own ?? fallback;
+
+    return {
+      shows: !termsQuery.isPending && (debt > 0 || effective !== undefined),
+      effective,
+      inherited: own === undefined && fallback !== undefined,
+    };
+  }, [termsQuery.data, termsQuery.isPending, counterpartyId, debt]);
+}
+
 export interface LimitYouSetProps {
-  /** The team reading the page — the CREDITOR here. */
-  teamId: bigint;
-  /** The counterparty — the DEBTOR the limit is set on. */
-  counterpartyId: bigint;
+  read: LimitYouSetRead;
   /** What the counterparty owes this team right now, positive — the page flips its signed balance. */
   debt: number;
-  /** The reader may set limits — the line then links to Batas & Ketentuan, where they are set. */
+  /** The reader may set limits — the card's label row then links to Batas & Ketentuan, where they are set. */
   mayEdit: boolean;
 }
 
-// THE LIMIT YOU SET ON THIS TEAM — the limit meter that stays on the team page now that its Limit changes and Terms tabs
-// moved to Batas & Ketentuan (owner B, liability-is-its-own-menu-of-three: *"keeps … its limit meter, so credit_limit.md's
-// limit shown on the team still holds"*; the prototype accepted). The creditor's twin of LimitSetOnYou: the same meter and
-// the same 80% badge the Terms tab drew, read off the pair's own row or the default one (*Memakai bawaan*), and — for
-// those who may set limits — a link to where it is set now. Nothing is edited here.
-//
-// It shows when the team owes this one or a limit applies to it; a pair with neither has nothing to measure.
-export function LimitYouSet({ teamId, counterpartyId, debt, mayEdit }: LimitYouSetProps) {
+// THE CREDITOR'S LIMIT CARD (the 🔄 *the credit limit is a stat card* under
+// the-team-page-links-its-payments-to-pembayaran) — the twin of LimitSetOnYou: the figure the limit, the thin bar and
+// what is used of it, the 80% / 100% badge, *Memakai ketentuan bawaan* when the default applies, and — for those who
+// may set limits — *Ubah ›* at the label row's end, to where it is set now. Nothing is edited here.
+export function LimitYouSet({ read, debt, mayEdit }: LimitYouSetProps) {
   const { t } = useTranslation();
-  const termsQuery = useLiabilityTerms({ teamId, page: 1, pageSize: TERMS_PAGE });
 
-  const { own, fallback } = useMemo(() => {
-    const all = termsQuery.data?.terms ?? [];
-
-    return {
-      own: all.find((x) => x.counterpartyId === counterpartyId),
-      // ⚠ 0n IS A REAL ROW — the default every team without their own inherits.
-      fallback: all.find((x) => x.counterpartyId === 0n),
-    };
-  }, [termsQuery.data, counterpartyId]);
-
-  const effective = own ?? fallback;
-  if (termsQuery.isPending || (debt <= 0 && effective === undefined)) {
-    return null;
-  }
+  // The word and a chevron at the label row's end — the card's only pressable thing (a-breakdown-opens-from-rincian's
+  // place), as the meter's *Ubah di Batas & Ketentuan →* was its only one.
+  const mark = mayEdit ? (
+    <Link
+      asChild
+      ms="auto"
+      fontSize="xs"
+      fontWeight="bold"
+      color="brand.fg"
+      whiteSpace="nowrap"
+      aria-label={t("liabilityDetail.limitYouSetLink")}
+      data-testid="limit-you-set-link"
+    >
+      <RouterLink to="/liability/limits">
+        {t("liabilityDetail.limitChange")}
+        <Icon as={ChevronRight} boxSize="3" />
+      </RouterLink>
+    </Link>
+  ) : undefined;
 
   return (
-    <SimpleGrid columns={{ base: 1, md: 3 }} gap="card">
-      <Stat.Root data-testid="limit-you-set">
-        <Stat.Label>
-          <Flex align="center" gap="2" wrap="wrap">
-            {t("liabilityDetail.limitYouSetLabel")}
-            {own === undefined && fallback !== undefined && (
-              <Badge colorPalette="gray" size="sm" data-testid="limit-you-set-inherited">
-                {t("terms.usingDefault")}
-              </Badge>
-            )}
-          </Flex>
-        </Stat.Label>
-        <CreditMeter limit={effective?.creditLimit} debt={debt} testId="limit-you-set-meter" />
-        {mayEdit && (
-          <Stat.HelpText>
-            <Link asChild fontSize="xs" color="fg.muted" data-testid="limit-you-set-link">
-              <RouterLink to="/liability/limits">
-                {t("liabilityDetail.limitYouSetLink")}
-                <Icon as={ArrowRight} boxSize="3" />
-              </RouterLink>
-            </Link>
-          </Stat.HelpText>
-        )}
-      </Stat.Root>
-    </SimpleGrid>
+    <LimitCard
+      label={t("liabilityDetail.limitYouSetLabel")}
+      limit={read.effective?.creditLimit}
+      debt={debt}
+      mark={mark}
+      inherited={read.inherited}
+      testId="limit-you-set"
+    />
   );
 }

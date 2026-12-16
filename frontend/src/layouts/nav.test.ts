@@ -1,9 +1,9 @@
-import { FileChartColumn } from "lucide-react";
+import { FileChartColumn, Receipt } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
-import { activeRoute, bottomBarFor, flattenMenu, isMenuGroup, menuFor, menuSectionsFor } from "./nav";
+import { activeRoute, activeTitle, bottomBarFor, flattenMenu, isMenuGroup, menuFor, menuSectionsFor, owningGroupLabel } from "./nav";
 
 // THE MENU IS BACK TO INVENTARIS AND PESANAN (owner, the-menu-is-back-to-inventaris-and-pesanan) — as it was before
 // Barang Masuk and Barang Keluar, and every path with it (the-routes-are-back-under-inventories).
@@ -163,9 +163,11 @@ describe("a selling team's menu", () => {
   });
 });
 
-// BIAYA IS A TEAM MANAGER'S, ON BOTH SIDES (a-warehouse-records-its-expenses): a warehouse's owner and admin find it in the
-// accounts group, in the same place as a selling team's — after the account report, the group's last line since Kewajiban
-// left it for a group of its own (liability-is-its-own-menu-of-three); its staff do not, as a selling team's CS does not.
+// BIAYA IS A MENU LINE OF ITS OWN (owner, his own instruction: *"make expense in parent menu"* — biaya-is-a-menu-of-its-own):
+// no longer a child of Akun Keuangan but a line of Keuangan RIGHT AFTER it, where it sat as the group's last child, for
+// the same people as before — a selling or warehouse team's managers (a-warehouse-records-its-expenses) and the root
+// team's Root and Administrator (pinned below); a selling CS, a warehouse's staff and the admin team: none. Akun Keuangan
+// keeps Daftar Akun · Laporan Akun. nav.ts builds both shells' menus, so the sidebar and the phone's sheet follow.
 function accountsOf(teamType: TeamType, role: Role) {
   const group = menuFor(teamType, role).find((entry) => isMenuGroup(entry) && entry.label === "nav.financialAccounts");
   if (!group || !isMenuGroup(group)) throw new Error("no accounts group");
@@ -173,32 +175,84 @@ function accountsOf(teamType: TeamType, role: Role) {
   return group.children.map((item) => item.to);
 }
 
-describe("the Expenses (Biaya) menu line", () => {
-  it.each([
-    ["a warehouse's owner", TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER],
-    ["a warehouse's admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+/** Keuangan's entries in order — a group by its label, a line by its address. */
+const keuanganOf = (teamType: TeamType, role: Role) =>
+  menuSectionsFor(teamType, role)
+    .find((section) => section.label === "nav.sectionFinance")
+    ?.entries.map((entry) => (isMenuGroup(entry) ? entry.label : entry.to));
+
+describe("the Biaya menu line", () => {
+  const offered = [
     ["a selling team's owner", TeamType.SELLING, Role.SELLING_OWNER],
     ["a selling team's admin", TeamType.SELLING, Role.SELLING_ADMIN],
-  ])("is offered to %s, after the account report — and Liability is no longer in the group", (_who, teamType, role) => {
-    expect(accountsOf(teamType, role)).toEqual(["/financial-accounts", "/financial-accounts/report", "/expenses"]);
+    ["a warehouse's owner", TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER],
+    ["a warehouse's admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+    ["the root team's Root", TeamType.ROOT, Role.ROOT],
+    ["the root team's Administrator", TeamType.ROOT, Role.ADMINISTRATOR],
+  ] as const;
+
+  it.each(offered)("is a line of Keuangan right after Akun Keuangan for %s — no longer in that group", (_who, teamType, role) => {
+    const entries = keuanganOf(teamType, role) ?? [];
+    const at = entries.indexOf("/expenses");
+
+    expect(at).toBeGreaterThan(0);
+    expect(entries[at - 1]).toBe("nav.financialAccounts");
+    expect(accountsOf(teamType, role)).toEqual(["/financial-accounts", "/financial-accounts/report"]);
+    // One Biaya in the whole menu — its label, icon and address unchanged.
+    const lines = flattenMenu(menuFor(teamType, role)).filter((item) => item.to === "/expenses");
+    expect(lines.map((item) => [item.label, item.icon])).toEqual([["nav.expenses", Receipt]]);
+  });
+
+  it("comes before a selling team's Penyelesaian and a warehouse's Laporan — the section in full", () => {
+    expect(keuanganOf(TeamType.SELLING, Role.SELLING_OWNER)).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "nav.settlement",
+    ]);
+    expect(keuanganOf(TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER)).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "/statement",
+    ]);
   });
 
   it.each([
-    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
     ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS],
-  ])("is not offered to %s", (_who, teamType, role) => {
-    expect(accountsOf(teamType, role)).not.toContain("/expenses");
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
+  ])("is not offered to %s — the accounts group keeps its two", (_who, teamType, role) => {
+    expect(flattenMenu(menuFor(teamType, role)).map((item) => item.to)).not.toContain("/expenses");
+    expect(keuanganOf(teamType, role)).toContain("nav.financialAccounts");
+    expect(accountsOf(teamType, role)).toEqual(["/financial-accounts", "/financial-accounts/report"]);
   });
 
-  it("stays lit on the Expenses page for a warehouse's owner", () => {
-    expect(activeRoute(menuFor(TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER), "/expenses")).toBe("/expenses");
+  it.each([
+    ["the admin team's owner", Role.ADMIN_OWNER],
+    ["the admin team's administrator", Role.ADMIN_ADMINISTRATOR],
+  ])("is not offered to %s", (_who, role) => {
+    expect(flattenMenu(menuFor(TeamType.ADMIN, role)).map((item) => item.to)).not.toContain("/expenses");
+  });
+
+  // On its page the line itself is lit and NO group opens for it — the sidebar opens the group owning the active route.
+  it.each(offered)("lights its own line on the Biaya page and no group, for %s", (_who, teamType, role) => {
+    const menu = menuFor(teamType, role);
+
+    expect(activeRoute(menu, "/expenses")).toBe("/expenses");
+    expect(owningGroupLabel(menu, activeRoute(menu, "/expenses"))).toBeUndefined();
+    expect(activeTitle(menu, "/expenses")).toBe("nav.expenses");
+    // …while the accounts' own pages still open their group.
+    expect(owningGroupLabel(menu, activeRoute(menu, "/financial-accounts/report"))).toBe("nav.financialAccounts");
   });
 });
 
 // THE ROOT TEAM HOLDS ITS OWN MONEY (the-root-team-manages-its-own-and-every-teams-money, its first row): its two roles,
-// Root and the Administrator, find the accounts group — Daftar Akun, Laporan Akun, Biaya — in the root team's menu, in
-// the Finance section after its operations, under the Laporan Keuangan line (pinned below); no Kewajiban (no liability
-// names the root team). The admin team is not named by the decision and keeps no accounts group.
+// Root and the Administrator, find the accounts group — Daftar Akun, Laporan Akun — and Biaya, a line of its own right
+// after it (biaya-is-a-menu-of-its-own), in the root team's menu, in the Finance section after its operations, under the
+// Laporan Keuangan line (pinned below); no Kewajiban (no liability names the root team). The admin team is not named by
+// the decision and keeps no accounts group.
 function financeOf(teamType: TeamType, role: Role) {
   return menuSectionsFor(teamType, role).find((section) => section.label === "nav.sectionFinance");
 }
@@ -208,10 +262,11 @@ describe("the root team's own accounts and Biaya", () => {
     ["Root", Role.ROOT],
     ["the Administrator", Role.ADMINISTRATOR],
   ])("are offered to %s in the root team, without Liability", (_who, role) => {
-    expect(accountsOf(TeamType.ROOT, role)).toEqual(["/financial-accounts", "/financial-accounts/report", "/expenses"]);
+    expect(accountsOf(TeamType.ROOT, role)).toEqual(["/financial-accounts", "/financial-accounts/report"]);
     expect(financeOf(TeamType.ROOT, role)?.entries.map((entry) => (isMenuGroup(entry) ? entry.label : entry.to))).toEqual([
       "/financial-report",
       "nav.financialAccounts",
+      "/expenses",
     ]);
   });
 

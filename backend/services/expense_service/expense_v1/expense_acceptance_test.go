@@ -769,8 +769,10 @@ func TestExpenseAcceptance_58_ListFilterMonthAndKind(t *testing.T) {
 			t.Errorf("only that kind shown: rows %v — want last month's internet %d alone", ids, internet.GetId())
 		}
 
-		if res.GetTotals().GetTotal() != 300_000 {
-			t.Errorf("only that kind shown: the card counts %v — want Rp 300.000", res.GetTotals().GetTotal())
+		// The card strip counts every filter but Jenis (the-expenses-list-takes-the-list-shape): the chosen type's figure is
+		// its by_type entry — last month's internet alone, this month's never.
+		if got := res.GetTotals().GetByType()[int32(expensev1.ExpenseType_EXPENSE_TYPE_INTERNET)]; got != 300_000 {
+			t.Errorf("only that kind shown: the internet card counts %v — want Rp 300.000", got)
 		}
 	})
 }

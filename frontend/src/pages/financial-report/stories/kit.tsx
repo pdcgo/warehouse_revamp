@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Box, Flex } from "@chakra-ui/react";
 import { Outlet } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
@@ -181,6 +181,48 @@ export async function bookAddsUp(canvasElement: HTMLElement, teamType: TeamType,
   await expect(neraca.bottom).toEqual(neraca.aset);
   // A balanced book draws no Selisih.
   await expect(canvasElement.querySelector('[data-testid="statement-row-selisih"]')).toBeNull();
+}
+
+// ── Harian — a day (harian-is-a-period-beside-bulanan-and-tahunan) ───────────────────────────────────────────────────
+
+/** Today, as every story's clock reads it (IN_DECEMBER, in Jakarta). */
+export const TODAY = "2026-12-15";
+
+/** The address of one day — `?grain=day&range=<day>..<day>`, plus a tab. */
+export const dayAddress = (day: string, tab?: "neraca") =>
+  `/financial-report?${tab ? `tab=${tab}&` : ""}grain=day&range=${day}..${day}`;
+
+/** The period buttons, in the order drawn — `["day", "month", "year"]`. */
+export function grainsDrawn(canvasElement: HTMLElement): string[] {
+  return Array.from(canvasElement.querySelectorAll("[data-testid^='financial-report-grain-']")).map((item) =>
+    item.getAttribute("data-testid")!.replace("financial-report-grain-", ""),
+  );
+}
+
+/** Picks a period button the way a person does. */
+export async function pickGrain(canvasElement: HTMLElement, grain: "day" | "month" | "year") {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByTestId(`financial-report-grain-${grain}`));
+  await waitFor(() => expect(canvas.getByTestId(`financial-report-grain-${grain}`)).toHaveAttribute("data-state", "checked"));
+}
+
+/** Opens the calendar and returns its content, once visible. */
+export async function openCalendar(canvasElement: HTMLElement): Promise<HTMLElement> {
+  await userEvent.click(within(canvasElement).getByTestId("financial-report-period"));
+  const content = await screen.findByTestId("financial-report-period-content");
+  await waitFor(() => expect(content).toBeVisible(), { timeout: 5000 });
+
+  return content;
+}
+
+/** A day's cell in the open calendar's day grid. */
+export function dayCell(content: HTMLElement, day: string): HTMLElement {
+  const grid = content.querySelector<HTMLElement>("[data-testid='financial-report-period-days']");
+  if (!grid) throw new Error("the calendar shows no day grid");
+  const cell = grid.querySelector<HTMLElement>(`[data-part='table-cell-trigger'][data-view='day'][data-value='${day}']:not([data-outside-range])`);
+  if (!cell) throw new Error(`no cell for ${day}`);
+
+  return cell;
 }
 
 export { TeamType };

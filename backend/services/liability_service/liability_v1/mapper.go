@@ -190,6 +190,24 @@ func paymentStatusProto(text string) liabilityv1.LiabilityPaymentStatus {
 	}
 }
 
+// paymentStatusText is paymentStatusProto's inverse, for the payment list's status filter (each-payment-tab-splits-by-
+// status). UNSPECIFIED answers "" — every status, no filter; so does a number this build does not know, which the
+// contract's `defined_only` refuses before it gets here.
+func paymentStatusText(status liabilityv1.LiabilityPaymentStatus) string {
+	switch status {
+	case liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_RECORDED:
+		return paymentRecorded
+	case liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CONFIRMED:
+		return paymentConfirmed
+	case liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_REJECTED:
+		return paymentRejected
+	case liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CANCELLED:
+		return paymentCancelled
+	default:
+		return ""
+	}
+}
+
 // documentIDs flattens the proof association to the ids the wire carries.
 //
 // ⚠ NIL RATHER THAN AN EMPTY SLICE when there are none, which protobuf renders as an absent field.
@@ -211,11 +229,18 @@ func documentIDs(docs []liability_service_models.LiabilityPaymentDocument) []str
 
 // paymentToProto carries the nil ConfirmedAt through as 0 — "not confirmed yet" rather than a date at
 // the epoch. The status already says which, so a caller never has to read 0 as a timestamp. Who recorded the claim
-// comes with their override flag — the payments table's Recorded by (the-team-balance-recorded-by-is-accepted).
+// comes with their override flag — the payments table's Recorded by (the-team-balance-recorded-by-is-accepted) — and
+// who decided it with theirs (a-payment-opens-in-a-popup): a nil DecidedAt is 0, as ConfirmedAt's is. The paying
+// account's name and number are not the row's — LiabilityPaymentList fills them from financial_account_service.
 func paymentToProto(p *liability_service_models.LiabilityPayment) *liabilityv1.LiabilityPayment {
 	var confirmedAt int64
 	if p.ConfirmedAt != nil {
 		confirmedAt = p.ConfirmedAt.Unix()
+	}
+
+	var decidedAt int64
+	if p.DecidedAt != nil {
+		decidedAt = p.DecidedAt.Unix()
 	}
 
 	return &liabilityv1.LiabilityPayment{
@@ -234,5 +259,8 @@ func paymentToProto(p *liability_service_models.LiabilityPayment) *liabilityv1.L
 		Reason:             p.Reason,
 		FromAccountId:      p.FromAccountID,
 		ToAccountId:        p.ToAccountID,
+		DecidedBy:          p.DecidedBy,
+		DecidedAtUnix:      decidedAt,
+		DecidedIsOverride:  p.DecidedIsOverride,
 	}
 }

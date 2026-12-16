@@ -15,7 +15,8 @@ import { REPORT_META, asSellingOwner, asWarehouseOwner, inTheFrame, statementSho
 //   Keuangan
 //     Laporan Keuangan
 //     Kewajiban ▸     Pembayaran · Piutang & Hutang · Batas & Ketentuan
-//     Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya
+//     Akun Keuangan ▸ Daftar Akun · Laporan Akun
+//     Biaya            (a line of its own since biaya-is-a-menu-of-its-own)
 //     Penyelesaian ▸ … (a selling team) / Laporan (a warehouse)
 //
 // A team's managers — the Biaya audience — and the root team's Root and Administrator; a member sees no line.
@@ -41,14 +42,20 @@ const finance = (canvasElement: HTMLElement) => {
   );
 };
 
-/** 10 · A SELLING TEAM'S MANAGER — the line first in Keuangan, lit on its page; Kewajiban, Akun Keuangan, Penyelesaian follow. */
+/** 10 · A SELLING TEAM'S MANAGER — the line first in Keuangan, lit on its page; Kewajiban, Akun Keuangan, Biaya, Penyelesaian follow. */
 export const SellingSidebar: Story = {
   name: "10 Selling — Laporan Keuangan first in Keuangan",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await statementShown(canvasElement, "laba-rugi");
 
-    await expect(finance(canvasElement)).toEqual(["/financial-report", "nav.liability", "nav.financialAccounts", "nav.settlement"]);
+    await expect(finance(canvasElement)).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "nav.settlement",
+    ]);
     const line = canvasElement.querySelector<HTMLAnchorElement>('a[href="/financial-report"]')!;
     await expect(line).toHaveAttribute("aria-current", "page");
     await expect(line).toHaveTextContent(tr("nav.financialReport"));
@@ -56,13 +63,13 @@ export const SellingSidebar: Story = {
   },
 };
 
-/** 11 · A WAREHOUSE'S MANAGER — the line, Kewajiban, Akun Keuangan, then its daily Laporan. */
+/** 11 · A WAREHOUSE'S MANAGER — the line, Kewajiban, Akun Keuangan, Biaya, then its daily Laporan. */
 export const WarehouseSidebar: Story = {
   name: "11 Warehouse — Laporan Keuangan first in Keuangan",
   beforeEach: asWarehouseOwner,
   play: async ({ canvasElement }) => {
     await statementShown(canvasElement, "laba-rugi");
-    await expect(finance(canvasElement)).toEqual(["/financial-report", "nav.liability", "nav.financialAccounts", "/statement"]);
+    await expect(finance(canvasElement)).toEqual(["/financial-report", "nav.liability", "nav.financialAccounts", "/expenses", "/statement"]);
     await expect(canvasElement.querySelector('a[href="/financial-report"]')).toHaveAttribute("aria-current", "page");
   },
 };

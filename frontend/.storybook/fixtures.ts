@@ -1184,10 +1184,11 @@ export const liabilityEntries = [
 // WHO RECORDED EACH (the-team-balance-recorded-by-is-accepted): 601 Budi, Gudang Pusat's admin; 603 Dewi, Melati's owner;
 // 602 Gita (67), the System Administrator, from outside Melati — the one override.
 export const liabilityPayments = [
-  { id: 601n, payerTeamId: 11n, creditorTeamId: 12n, amount: 500_000, status: 2, note: "Transfer BCA", recordedBy: 62n, recordedIsOverride: false, confirmedBy: 2n, createdAtUnix: daysAgo(12) - 3_600n, confirmedAtUnix: daysAgo(12), documentIds: ["doc-601"], reason: "", fromAccountId: 1307n, toAccountId: 1301n },
-  { id: 602n, payerTeamId: 12n, creditorTeamId: 11n, amount: 2_000_000, status: 1, note: "Transfer Mandiri", recordedBy: 67n, recordedIsOverride: true, confirmedBy: 0n, createdAtUnix: daysAgo(1), confirmedAtUnix: 0n, documentIds: ["doc-602a", "doc-602b"], reason: "", fromAccountId: 1301n, toAccountId: 0n },
-  // A REFUSED CLAIM — status 4, nothing posted, and the reason the payer has to read.
-  { id: 603n, payerTeamId: 12n, creditorTeamId: 11n, amount: 750_000, status: 4, note: "Transfer BNI", recordedBy: 64n, recordedIsOverride: false, confirmedBy: 0n, createdAtUnix: daysAgo(3), confirmedAtUnix: 0n, documentIds: ["doc-603"], reason: "no transfer of this amount reached our account", fromAccountId: 1301n, toAccountId: 0n },
+  { id: 601n, payerTeamId: 11n, creditorTeamId: 12n, amount: 500_000, status: 2, note: "Transfer BCA", recordedBy: 62n, recordedIsOverride: false, confirmedBy: 2n, createdAtUnix: daysAgo(12) - 3_600n, confirmedAtUnix: daysAgo(12), documentIds: ["doc-601"], reason: "", fromAccountId: 1307n, toAccountId: 1301n, decidedBy: 2n, decidedAtUnix: daysAgo(12), decidedIsOverride: false },
+  { id: 602n, payerTeamId: 12n, creditorTeamId: 11n, amount: 2_000_000, status: 1, note: "Transfer Mandiri", recordedBy: 67n, recordedIsOverride: true, confirmedBy: 0n, createdAtUnix: daysAgo(1), confirmedAtUnix: 0n, documentIds: ["doc-602a", "doc-602b"], reason: "", fromAccountId: 1301n, toAccountId: 0n, decidedBy: 0n, decidedAtUnix: 0n, decidedIsOverride: false },
+  // A REFUSED CLAIM — status 4, nothing posted, and the reason the payer has to read. Budi (62) refused it, two hours
+  // after it was recorded (`decided_*`, every decision's stamp).
+  { id: 603n, payerTeamId: 12n, creditorTeamId: 11n, amount: 750_000, status: 4, note: "Transfer BNI", recordedBy: 64n, recordedIsOverride: false, confirmedBy: 0n, createdAtUnix: daysAgo(3), confirmedAtUnix: 0n, documentIds: ["doc-603"], reason: "no transfer of this amount reached our account", fromAccountId: 1301n, toAccountId: 0n, decidedBy: 62n, decidedAtUnix: daysAgo(3) + 7_200n, decidedIsOverride: false },
 ];
 
 // ── The settlement reports ──────────────────────────────────────────────────────────────────────

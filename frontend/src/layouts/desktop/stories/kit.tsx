@@ -23,6 +23,8 @@ const at = (path: string) => {
 export const AtHome = at("/");
 export const AtDiscover = at("/products/discover");
 export const AtDrafts = at("/order-drafts");
+// Biaya's page — a line of its own, in no group (biaya-is-a-menu-of-its-own).
+export const AtExpenses = at("/expenses");
 
 // A nav link found by its ROUTE rather than by its role.
 //

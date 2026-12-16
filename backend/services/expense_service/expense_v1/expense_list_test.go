@@ -137,7 +137,8 @@ func TestCostList_ScopedToItsTeam(t *testing.T) {
 	}
 }
 
-// #168 — narrowing to one kind narrows the TOTALS with it, not just the rows.
+// #168 — narrowing to one kind narrows the ROWS; since the list shape (the-expenses-list-takes-the-list-shape, README
+// point 5) the TOTALS count every filter but Jenis, so every group keeps its figure and the chosen one's is by_kind[kind].
 func TestCostList_FiltersByKind(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -153,8 +154,19 @@ func TestCostList_FiltersByKind(t *testing.T) {
 	if n := len(expenseRows(got)); n != 1 {
 		t.Fatalf("filtered list holds %d rows, want 1", n)
 	}
-	if total := got.GetTotals().GetTotal(); total != 2_000_000 {
-		t.Fatalf("filtered total = %v, want 2000000 — the payroll must not count", total)
+	if n := got.GetPageInfo().GetTotalItems(); n != 1 {
+		t.Fatalf("filtered page_info total = %d, want 1 — the pager follows the kind", n)
+	}
+
+	byKind := got.GetTotals().GetByKind()
+	if ads := byKind[int32(expensev1.ExpenseKind_EXPENSE_KIND_ADS)]; ads != 2_000_000 {
+		t.Fatalf("the chosen kind's figure = %v, want 2000000", ads)
+	}
+	if payroll := byKind[int32(expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL)]; payroll != 12_000_000 {
+		t.Fatalf("payroll's figure under the ads filter = %v, want 12000000 — the other groups keep theirs", payroll)
+	}
+	if total := got.GetTotals().GetTotal(); total != 14_000_000 {
+		t.Fatalf("total under the ads filter = %v, want 14000000 — the kind never narrows the totals", total)
 	}
 }
 

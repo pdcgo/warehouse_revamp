@@ -41,6 +41,15 @@ export type ScenarioPayment = {
   reason: string;
   fromAccountId: bigint;
   toAccountId: bigint;
+  // Who decided it and when, for EVERY decision (a-payment-opens-in-a-popup) — absent while it waits, and on a payment
+  // decided before the stamp existed (served as 0).
+  decidedBy?: bigint;
+  decidedAtUnix?: bigint;
+  decidedIsOverride?: boolean;
+  // *Paid from* by name and number, when the story names an account the fixtures do not hold — else the stub reads them
+  // from the financial account fixtures by `fromAccountId`, as LiabilityPaymentList reads financial_account_service.
+  fromAccountName?: string;
+  fromAccountNumber?: string;
 };
 export const liabilityPaymentScenario = {
   statusOf: {} as Record<string, number>,

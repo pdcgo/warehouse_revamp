@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"gorm.io/gorm"
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
@@ -404,12 +405,16 @@ func plainAccountFor(typ T) uint64 {
 	return payingAccount
 }
 
-// THE FILTER TAKES A GROUP OR ONE TYPE (given 29, expense-types-sit-under-groups) — rows and totals alike; an adjustment
-// follows its expense's type; an old untyped row is in its group, never in a type.
+// THE FILTER TAKES A GROUP OR ONE TYPE (given 29, expense-types-sit-under-groups) — the rows; an adjustment follows its
+// expense's type; an old untyped row is in its group, never in a type. Since the list shape the TOTALS count every
+// filter but Jenis (the-expenses-list-takes-the-list-shape, README point 5): the month's strip stays whole, and the
+// chosen type's figure is its by_type entry, a group's its by_kind.
 func TestExpenseList_FiltersByGroupAndByType(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
 	ids := seedChecklistMonth(t, db, svc)
+
+	month := listOf(t, svc, november()).GetTotals()
 
 	// One type: electricity alone.
 	f := november()
@@ -422,8 +427,8 @@ func TestExpenseList_FiltersByGroupAndByType(t *testing.T) {
 		t.Fatalf("electricity filter listed %d rows", len(rows))
 	}
 
-	if res.GetTotals().GetTotal() != 255_000 || res.GetTotals().GetByKind()[int32(kOps)] != 255_000 {
-		t.Fatalf("electricity's totals = %+v", res.GetTotals())
+	if res.GetTotals().GetByType()[int32(tElectricity)] != 255_000 || !proto.Equal(res.GetTotals(), month) {
+		t.Fatalf("electricity's totals = %+v — want the whole month's strip, electricity's own 255.000", res.GetTotals())
 	}
 
 	// One type with its correction: basic salary and its −100.000.
@@ -431,9 +436,9 @@ func TestExpenseList_FiltersByGroupAndByType(t *testing.T) {
 	f.Type = tSalary
 	res = listOf(t, svc, f)
 
-	if len(expenseRows(res)) != 2 || res.GetTotals().GetTotal() != 400_000 {
-		t.Fatalf("salary filter: %d rows, total %v — want the expense and its correction, 400.000",
-			len(expenseRows(res)), res.GetTotals().GetTotal())
+	if len(expenseRows(res)) != 2 || res.GetTotals().GetByType()[int32(tSalary)] != 400_000 {
+		t.Fatalf("salary filter: %d rows, salary's figure %v — want the expense and its correction, 400.000",
+			len(expenseRows(res)), res.GetTotals().GetByType()[int32(tSalary)])
 	}
 
 	// The group: Operasional's seven types + its old row.
@@ -445,10 +450,14 @@ func TestExpenseList_FiltersByGroupAndByType(t *testing.T) {
 		t.Fatalf("Operasional listed %d rows, want 8", len(expenseRows(res)))
 	}
 
-	// A money-in type alone reads minus.
+	if res.GetTotals().GetByKind()[int32(kOps)] != month.GetByKind()[int32(kOps)] || !proto.Equal(res.GetTotals(), month) {
+		t.Fatalf("Operasional's totals = %+v — want the whole month's strip", res.GetTotals())
+	}
+
+	// A money-in type alone: its rows, and its figure reads minus in the month's strip.
 	f = november()
 	f.Type = tReceivable
-	if got := listOf(t, svc, f).GetTotals(); got.GetTotal() != -350_000 || got.GetMoneyIn() != 350_000 {
+	if got := listOf(t, svc, f).GetTotals(); got.GetByType()[int32(tReceivable)] != -350_000 || got.GetMoneyIn() != month.GetMoneyIn() {
 		t.Fatalf("receivable alone: %+v", got)
 	}
 }

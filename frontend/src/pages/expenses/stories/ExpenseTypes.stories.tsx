@@ -13,6 +13,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { formatRupiah } from "../../../lib/money";
 import { ExpensesPage } from "../index";
+import { cardValue, closeRincian, lastRead, openRincian } from "./kit";
 
 // BIAYA'S MONTH WITH THE TYPES — backlog #99 P1, live (the-expense-types-prototype-is-accepted,
 // expense-types-sit-under-groups, prive-and-deposit-on-pengeluaran-are-the-accounts-capital,
@@ -105,7 +106,7 @@ async function loaded(canvasElement: HTMLElement, first = `expense-row-${TYPED.p
 
 /** Pick an option of the filter — it portals and animates in. */
 async function pickFilter(canvas: ReturnType<typeof within>, optionId: string) {
-  await userEvent.click(canvas.getByTestId("expenses-kind-filter"));
+  await userEvent.click(canvas.getByTestId("expenses-filter-kind"));
   const option = await screen.findByTestId(optionId);
   await waitFor(() => expect(option).toBeVisible());
   await userEvent.click(option);
@@ -115,16 +116,16 @@ async function theMonth(canvasElement: HTMLElement) {
   const canvas = await loaded(canvasElement);
 
   // THE TOP LINE — spending apart from money in and capital; the month total moves with all three (givens 17–22).
-  await expect(canvas.getByTestId("expenses-total-spending")).toHaveTextContent(rp(MONTH.spending));
-  await expect(canvas.getByTestId("expenses-total-money-in")).toHaveTextContent(rp(-MONTH.moneyIn));
-  await expect(canvas.getByTestId("expenses-total-capital")).toHaveTextContent(rp(MONTH.capital));
-  await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.total));
+  await expect(canvas.getByTestId("expenses-card-spending-value")).toHaveTextContent(rp(MONTH.spending));
+  await expect(canvas.getByTestId("expenses-card-money-in-value")).toHaveTextContent(rp(-MONTH.moneyIn));
+  await expect(canvas.getByTestId("expenses-card-capital-value")).toHaveTextContent(rp(MONTH.capital));
+  await expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(rp(MONTH.total));
 
   // EACH GROUP, AND ITS TYPES UNDER IT (given 28: each type's total shown).
-  await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.ADS}`)).toHaveTextContent(rp(MONTH.ads));
-  await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.PAYROLL}`)).toHaveTextContent(rp(MONTH.payroll));
-  await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.OPERATIONAL}`)).toHaveTextContent(rp(MONTH.operational));
-  await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.OTHER}`)).toHaveTextContent(rp(MONTH.other));
+  await expect(canvas.getByTestId("expenses-card-ads-value")).toHaveTextContent(rp(MONTH.ads));
+  await expect(canvas.getByTestId("expenses-card-payroll-value")).toHaveTextContent(rp(MONTH.payroll));
+  await expect(canvas.getByTestId("expenses-card-operational-value")).toHaveTextContent(rp(MONTH.operational));
+  await expect(canvas.getByTestId("expenses-card-other-value")).toHaveTextContent(rp(MONTH.other));
 
   return canvas;
 }
@@ -135,18 +136,21 @@ export const Month: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await theMonth(canvasElement);
 
-    const operational = within(canvas.getByTestId(`expenses-group-${ExpenseKind.OPERATIONAL}`));
+    // A GROUP'S TYPES are its Rincian now (a-breakdown-opens-from-rincian) — the month card's lines, the same test ids.
+    const operational = await openRincian(canvasElement, "operational");
     await expect(operational.getByTestId("expenses-total-type-electricity")).toHaveTextContent(`Electricity · water${rp(255_000)}`);
     await expect(operational.getByTestId("expenses-total-type-discrepancy")).toHaveTextContent("Discrepancy · unrecorded transaction");
     // The rows from before the types sit under their group as *No type*.
     await expect(operational.getByTestId(`expenses-total-type-none-${ExpenseKind.OPERATIONAL}`)).toHaveTextContent(`No type${rp(850_000)}`);
-    const other = within(canvas.getByTestId(`expenses-group-${ExpenseKind.OTHER}`));
+    await closeRincian();
+    const other = await openRincian(canvasElement, "other");
     // Money in lowers its type's and its group's figure; capital carries its mark.
     await expect(other.getByTestId("expenses-total-type-outsideReceivableReceived")).toHaveTextContent(rp(-350_000));
     await expect(other.getByTestId("expenses-total-type-prive")).toHaveTextContent(`Capital${rp(2_000_000)}`);
     await expect(other.getByTestId("expenses-total-type-capitalDeposit")).toHaveTextContent(rp(-1_000_000));
     // A cancelled old Other nets to nothing — no line for it.
     await expect(other.queryByTestId(`expenses-total-type-none-${ExpenseKind.OTHER}`)).toBeNull();
+    await closeRincian();
 
     // THE ROWS — Group › Type; the amount stays positive, the type says the direction.
     await expect(canvas.getByTestId(`expense-type-${TYPED.electricity}`)).toHaveTextContent("Operational › Electricity · water");
@@ -171,23 +175,26 @@ export const MonthBesideTheSidebar: Story = {
   decorators: [besideTheOpenSidebar],
   play: async ({ canvasElement }) => {
     const canvas = await theMonth(canvasElement);
-    const card = canvas.getByTestId("expenses-totals");
+    const card = canvas.getByTestId("expenses-strip");
     await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
   },
 };
 
-// A PHONE — the total first, the three figures three to a row, the groups folded; a tap opens one.
+// A PHONE — the figures behind 📊 (the-statistics-are-shut-and-read-when-opened), a group's types behind its Rincian:
+// a tap on 📊, a tap on the word, and the type's line is there.
 export const Phone: Story = {
   name: "Phone 390",
   globals: PHONE,
   play: async ({ canvasElement }) => {
-    const canvas = await theMonth(canvasElement);
+    const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
 
-    const line = canvas.getByTestId("expenses-total-type-electricity");
-    await expect(line).not.toBeVisible();
-    await userEvent.click(canvas.getByTestId(`expenses-group-toggle-${ExpenseKind.OPERATIONAL}`));
-    await waitFor(() => expect(line).toBeVisible());
+    await expect(canvas.queryByTestId("expenses-total-type-electricity")).toBeNull();
+    await userEvent.click(canvas.getByTestId("expenses-stats-toggle"));
+    await waitFor(() => expect(cardValue(canvasElement, "total")).toHaveTextContent(rp(MONTH.total)), { timeout: 5000 });
+    const rincian = await openRincian(canvasElement, "operational");
+    await expect(rincian.getByTestId("expenses-total-type-electricity")).toHaveTextContent(rp(255_000));
+    await closeRincian();
 
     await expect(canvas.getByTestId(`expense-type-${TYPED.prive}`)).toHaveTextContent("Other › Prive · owner takes capital");
     await fitsTheScreen(canvasElement);
@@ -201,16 +208,16 @@ export const FilterOffersEveryGroup: Story = {
   name: "Filter · a selling team's groups and types",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId(`expenses-group-${ExpenseKind.ADS}`)).toBeInTheDocument();
-    await expect(canvas.getByTestId("expenses-total-capital")).toBeInTheDocument();
+    await expect(canvas.getByTestId("expenses-card-ads")).toBeInTheDocument();
+    await expect(canvas.getByTestId("expenses-card-capital-value")).toBeInTheDocument();
 
-    await userEvent.click(canvas.getByTestId("expenses-kind-filter"));
-    const any = await screen.findByTestId("expenses-kind-filter-any");
+    await userEvent.click(canvas.getByTestId("expenses-filter-kind"));
+    const any = await screen.findByTestId("expenses-filter-kind-any");
     await waitFor(() => expect(any).toBeVisible());
 
     const options = (group: ExpenseKind) =>
-      Array.from(screen.getByTestId(`expenses-kind-filter-group-${group}`).querySelectorAll<HTMLElement>("[role=option]")).map(
-        (o) => o.dataset.testid?.replace("expenses-kind-filter-", ""),
+      Array.from(screen.getByTestId(`expenses-filter-kind-group-${group}`).querySelectorAll<HTMLElement>("[role=option]")).map(
+        (o) => o.dataset.testid?.replace("expenses-filter-kind-", ""),
       );
     await expect(options(ExpenseKind.ADS)).toEqual([`${ExpenseKind.ADS}`, "type-adsMarketplace", "type-contentEndorse"]);
     await expect(options(ExpenseKind.PAYROLL)).toEqual([
@@ -234,8 +241,8 @@ export const FilterOffersEveryGroup: Story = {
       "type-bankFee",
       "type-discrepancy",
     ]);
-    await expect(screen.getByTestId("expenses-kind-filter-type-prive")).toBeInTheDocument();
-    await expect(screen.getByTestId("expenses-kind-filter-type-capitalDeposit")).toBeInTheDocument();
+    await expect(screen.getByTestId("expenses-filter-kind-type-prive")).toBeInTheDocument();
+    await expect(screen.getByTestId("expenses-filter-kind-type-capitalDeposit")).toBeInTheDocument();
   },
 };
 
@@ -249,53 +256,59 @@ export const AnEmptyMonthKeepsEveryGroup: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("expenses-totals", {}, { timeout: 4000 });
+    await canvas.findByTestId("expenses-strip", {}, { timeout: 4000 });
 
-    for (const group of [ExpenseKind.ADS, ExpenseKind.PAYROLL, ExpenseKind.OPERATIONAL, ExpenseKind.OTHER]) {
-      await expect(canvas.getByTestId(`expenses-total-kind-${group}`)).toHaveTextContent(rp(0));
+    for (const key of ["ads", "payroll", "operational", "other"]) {
+      await expect(cardValue(canvasElement, key)).toHaveTextContent(rp(0));
     }
-    await expect(canvas.getByTestId("expenses-total-capital")).toHaveTextContent(rp(0));
-    await expect(canvas.getByTestId("expenses-totals-summary").children).toHaveLength(4);
+    await expect(canvas.getByTestId("expenses-card-capital-value")).toHaveTextContent(rp(0));
+    // Total · Biaya · Uang masuk · Modal.
+    await expect(canvas.getByTestId("expenses-strip-figures").children).toHaveLength(4);
   },
 };
 
-// A GROUP — *All Operasional*: its rows only (old and typed), the totals narrowed to it, the kind in the URL.
+// A GROUP — *All Operasional*: its rows only (old and typed), the kind in the URL and in the read. The cards count every
+// filter but Jenis (the accept's row 5): the strip keeps the whole month while one group is chosen.
 export const FilterAGroup: Story = {
   name: "Filter · a group",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await pickFilter(canvas, `expenses-kind-filter-${ExpenseKind.OPERATIONAL}`);
+    await pickFilter(canvas, `expenses-filter-kind-${ExpenseKind.OPERATIONAL}`);
 
     await waitFor(() => expect(canvas.queryByTestId(`expense-row-${TYPED.prive}`)).toBeNull());
     await expect(canvas.getByTestId(`expense-row-${TYPED.electricity}`)).toBeInTheDocument();
     await expect(canvas.getByTestId("expense-row-503")).toBeInTheDocument();
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.operational));
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("All Operational");
+    await expect(lastRead().kind).toBe(ExpenseKind.OPERATIONAL);
+    await expect(cardValue(canvasElement, "operational")).toHaveTextContent(rp(MONTH.operational));
+    await expect(cardValue(canvasElement, "total")).toHaveTextContent(rp(MONTH.total));
+    await expect(canvas.getByTestId("expenses-filter-kind")).toHaveTextContent("All Operational");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(`kind=${ExpenseKind.OPERATIONAL}`));
   },
 };
 
-// ONE TYPE — *Listrik · air*: its one row, the totals narrowed to it, the trigger reads Group › Type.
+// ONE TYPE — *Listrik · air*: its one row, the type in the read, the trigger reads Group › Type; the strip whole.
 export const FilterOneType: Story = {
   name: "Filter · one type",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await pickFilter(canvas, "expenses-kind-filter-type-electricity");
+    await pickFilter(canvas, "expenses-filter-kind-type-electricity");
 
     await waitFor(() => expect(canvas.queryByTestId("expense-row-503")).toBeNull());
     const rows = within(canvas.getByTestId("expenses-table")).queryAllByTestId(/^expense-row-\d+$/);
     await expect(rows.map((r) => r.dataset.testid)).toEqual([`expense-row-${TYPED.electricity}`]);
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(255_000));
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Electricity · water");
+    await expect(lastRead().type).toBe(ExpenseType.ELECTRICITY);
+    await expect(cardValue(canvasElement, "total")).toHaveTextContent(rp(MONTH.total));
+    await expect(canvas.getByTestId("expenses-filter-kind")).toHaveTextContent("Operational › Electricity · water");
     await waitFor(() =>
       expect(canvas.getByTestId("location-search")).toHaveTextContent(`type=${ExpenseType.ELECTRICITY}`),
     );
 
     // Back to everything.
-    await pickFilter(canvas, "expenses-kind-filter-any");
-    await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.total)));
+    await pickFilter(canvas, "expenses-filter-kind-any");
+    await waitFor(() => expect(lastRead().type).toBe(ExpenseType.UNSPECIFIED));
+    await waitFor(() => expect(canvas.getByTestId(`expense-row-${TYPED.prive}`)).toBeInTheDocument());
   },
 };
 
@@ -309,10 +322,11 @@ export const AnOldKindLinkOpensTheGroup: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, `expense-row-${TYPED.electricity}`);
 
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("All Operational");
+    await expect(canvas.getByTestId("expenses-filter-kind")).toHaveTextContent("All Operational");
     await expect(canvas.getByTestId("expense-row-503")).toBeInTheDocument();
     await expect(canvas.queryByTestId(`expense-row-${TYPED.prive}`)).toBeNull();
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.operational));
+    await expect(lastRead().kind).toBe(ExpenseKind.OPERATIONAL);
+    await expect(lastRead().type).toBe(ExpenseType.UNSPECIFIED);
   },
 };
 
@@ -326,9 +340,9 @@ export const ATypeLinkOpensTheType: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, `expense-row-${TYPED.electricity}`);
 
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Electricity · water");
+    await expect(canvas.getByTestId("expenses-filter-kind")).toHaveTextContent("Operational › Electricity · water");
     await expect(canvas.queryByTestId("expense-row-503")).toBeNull();
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(255_000));
+    await expect(lastRead().type).toBe(ExpenseType.ELECTRICITY);
   },
 };
 
@@ -339,7 +353,7 @@ export const OldRowsKeepTheirGroup: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("expense-type-502")).toHaveTextContent(/^Payroll$/);
-    const payroll = within(canvas.getByTestId(`expenses-group-${ExpenseKind.PAYROLL}`));
+    const payroll = await openRincian(canvasElement, "payroll");
     await expect(payroll.getByTestId(`expenses-total-type-none-${ExpenseKind.PAYROLL}`)).toHaveTextContent(rp(4_000_000));
     await expect(payroll.getByTestId("expenses-total-type-bonus")).toHaveTextContent(rp(600_000));
     // A correction of an old row keeps its group too.
@@ -361,9 +375,11 @@ export const CancelATypedExpense: Story = {
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
     await waitFor(() => expect(canvas.getByTestId(`expense-net-${TYPED.bonus}`)).toHaveTextContent(`now ${rp(0)}`));
-    await expect(canvas.queryByTestId("expenses-total-type-bonus")).toBeNull();
-    await expect(canvas.getByTestId(`expenses-total-kind-${ExpenseKind.PAYROLL}`)).toHaveTextContent(rp(MONTH.payroll - 600_000));
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.total - 600_000));
+    await expect(canvas.getByTestId("expenses-card-payroll-value")).toHaveTextContent(rp(MONTH.payroll - 600_000));
+    await expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(rp(MONTH.total - 600_000));
+    const payroll = await openRincian(canvasElement, "payroll");
+    await expect(payroll.queryByTestId("expenses-total-type-bonus")).toBeNull();
+    await closeRincian();
     // The correction row reads its expense's type.
     await expect(canvas.getByTestId("expense-type-600")).toHaveTextContent("Payroll › Bonus");
   },
@@ -390,8 +406,8 @@ export const FromTheAccountPage: Story = {
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
     await waitFor(() => expect(canvas.getByTestId(`expense-net-${TYPED.deposit}`)).toHaveTextContent(`now ${rp(0)}`));
-    await expect(canvas.getByTestId("expenses-total-capital")).toHaveTextContent(rp(MONTH.capital + 1_000_000));
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.total + 1_000_000));
+    await expect(canvas.getByTestId("expenses-card-capital-value")).toHaveTextContent(rp(MONTH.capital + 1_000_000));
+    await expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(rp(MONTH.total + 1_000_000));
     // The correction (#600) reads its expense's type and was made on Biaya — no line; the expense keeps its own.
     await expect(canvas.getByTestId("expense-type-600")).toHaveTextContent("Other › Deposit · owner adds capital");
     await expect(canvas.queryByTestId("expense-origin-600")).toBeNull();

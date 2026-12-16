@@ -270,7 +270,7 @@ func (x *FinancialReportFigure) GetNoSource() bool {
 	return false
 }
 
-// One column of a statement — a month or a year.
+// One column of a statement — a day, a month or a year.
 type FinancialReportPeriod struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The period's first and last day, inclusive, YYYY-MM-DD (Jakarta days). The Neraca stands at the END of `to`.
@@ -345,15 +345,16 @@ func (x *FinancialReportPeriod) GetFigures() []*FinancialReportFigure {
 
 // FinancialReportIncomeStatementRequest asks for one period's Laba Rugi.
 //
-// The period's first-day rule is the CEL below; a `from` that names no real day, or a period after this Jakarta month
-// (MONTHLY) / year (YEARLY), is refused by the handler — InvalidArgument (the page offers nothing after this month).
+// The period's first-day rule is the CEL below (a DAILY `from` is any day — the day itself); a `from` that names no
+// real day, or a period after today (DAILY) / this Jakarta month (MONTHLY) / year (YEARLY), is refused by the handler —
+// InvalidArgument (the page offers nothing after today). Today is answered as it stands so far.
 type FinancialReportIncomeStatementRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The team whose statement it is, and the SCOPE.
 	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	// THE GRAIN — MONTHLY or YEARLY (Bulanan · Tahunan); unset is refused, the page always sends it.
+	// THE GRAIN — DAILY, MONTHLY or YEARLY (Harian · Bulanan · Tahunan); unset is refused, the page always sends it.
 	GroupBy v1.GroupType `protobuf:"varint,2,opt,name=group_by,json=groupBy,proto3,enum=warehouse.analytic_base.v1.GroupType" json:"group_by,omitempty"`
-	// The period's FIRST day, YYYY-MM-DD: the 1st of a month (MONTHLY), 1 January (YEARLY).
+	// The period's FIRST day, YYYY-MM-DD: the day itself (DAILY), the 1st of a month (MONTHLY), 1 January (YEARLY).
 	From          string `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -414,8 +415,8 @@ type FinancialReportIncomeStatementResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The team's type — the page picks its rows by it, as the read did.
 	TeamType v11.TeamType `protobuf:"varint,1,opt,name=team_type,json=teamType,proto3,enum=warehouse.team.v1.TeamType" json:"team_type,omitempty"`
-	// The asked period, and the one before it: the month before (MONTHLY, across a year boundary), the year before
-	// (YEARLY).
+	// The asked period, and the one before it: the day before (DAILY, across a month or year boundary), the month before
+	// (MONTHLY, across a year boundary), the year before (YEARLY).
 	Current       *FinancialReportPeriod `protobuf:"bytes,2,opt,name=current,proto3" json:"current,omitempty"`
 	Previous      *FinancialReportPeriod `protobuf:"bytes,3,opt,name=previous,proto3" json:"previous,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -608,20 +609,20 @@ const file_warehouse_financial_report_v1_financial_report_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12\x1a\n" +
 	"\brecorded\x18\x03 \x01(\bR\brecorded\x12N\n" +
-	"\afigures\x18\x04 \x03(\v24.warehouse.financial_report.v1.FinancialReportFigureR\afigures\"\xdb\x03\n" +
+	"\afigures\x18\x04 \x03(\v24.warehouse.financial_report.v1.FinancialReportFigureR\afigures\"\xdd\x03\n" +
 	"%FinancialReportIncomeStatementRequest\x12$\n" +
-	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12N\n" +
-	"\bgroup_by\x18\x02 \x01(\x0e2%.warehouse.analytic_base.v1.GroupTypeB\f\xbaH\t\x82\x01\x06\x10\x01\x18\x04\x18\x05R\agroupBy\x127\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12P\n" +
+	"\bgroup_by\x18\x02 \x01(\x0e2%.warehouse.analytic_base.v1.GroupTypeB\x0e\xbaH\v\x82\x01\b\x10\x01\x18\x02\x18\x04\x18\x05R\agroupBy\x127\n" +
 	"\x04from\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x04from:\x82\x02\xbaH\xf2\x01\x1a\xef\x01\n" +
 	".financial_report.from_is_the_periods_first_day\x12Pfrom is the period's first day: the 1st of a month (MONTHLY), 1 January (YEARLY)\x1akthis.group_by == 4 ? this.from.endsWith('-01') : (this.group_by == 5 ? this.from.endsWith('-01-01') : true)\x92\xb5\x18\b\n" +
 	"\x06\x01\x02\x03\x04\x06\t\"\x84\x02\n" +
 	"&FinancialReportIncomeStatementResponse\x128\n" +
 	"\tteam_type\x18\x01 \x01(\x0e2\x1b.warehouse.team.v1.TeamTypeR\bteamType\x12N\n" +
 	"\acurrent\x18\x02 \x01(\v24.warehouse.financial_report.v1.FinancialReportPeriodR\acurrent\x12P\n" +
-	"\bprevious\x18\x03 \x01(\v24.warehouse.financial_report.v1.FinancialReportPeriodR\bprevious\"\xd8\x03\n" +
+	"\bprevious\x18\x03 \x01(\v24.warehouse.financial_report.v1.FinancialReportPeriodR\bprevious\"\xda\x03\n" +
 	"\"FinancialReportBalanceSheetRequest\x12$\n" +
-	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12N\n" +
-	"\bgroup_by\x18\x02 \x01(\x0e2%.warehouse.analytic_base.v1.GroupTypeB\f\xbaH\t\x82\x01\x06\x10\x01\x18\x04\x18\x05R\agroupBy\x127\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12P\n" +
+	"\bgroup_by\x18\x02 \x01(\x0e2%.warehouse.analytic_base.v1.GroupTypeB\x0e\xbaH\v\x82\x01\b\x10\x01\x18\x02\x18\x04\x18\x05R\agroupBy\x127\n" +
 	"\x04from\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x04from:\x82\x02\xbaH\xf2\x01\x1a\xef\x01\n" +
 	".financial_report.from_is_the_periods_first_day\x12Pfrom is the period's first day: the 1st of a month (MONTHLY), 1 January (YEARLY)\x1akthis.group_by == 4 ? this.from.endsWith('-01') : (this.group_by == 5 ? this.from.endsWith('-01-01') : true)\x92\xb5\x18\b\n" +
 	"\x06\x01\x02\x03\x04\x06\t\"\x81\x02\n" +

@@ -4,6 +4,8 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
+import { asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
+import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { MenuSheet } from "./MenuSheet";
 
 // THE MORE SHEET — the mobile half that THINKS, and the desktop [Sidebar]'s opposite number.
@@ -14,8 +16,8 @@ import { MenuSheet } from "./MenuSheet";
 //
 //   | the sidebar does              | the sheet does                        | because                     |
 //   | ----------------------------- | ------------------------------------- | --------------------------- |
-//   | one group open at a time      | every group open, as sections         | a full screen has the room; |
-//   |                               |                                       | collapsing costs a tap each |
+//   | one group open at a time      | every group open, nested under the    | a full screen has the room; |
+//   |                               | sidebar's own section headings        | collapsing costs a tap each |
 //   | theme/lang/sign-out in a Menu | the sheet's PROFILE view, flat        | a popup on the layer that IS |
 //   |                               |                                       | the dismissal               |
 //   | closes on the ROUTE changing  | closes on the TAP                     | re-tapping the screen you    |
@@ -38,6 +40,8 @@ const at = (path: string, open = true) => {
 
 const AtHome = at("/");
 const AtRestock = at("/inventories/restock");
+const AtExpenses = at("/expenses");
+const ROOT_TEAM_ID = 1n;
 
 const meta = {
   title: "Layouts/Mobile/MenuSheet",
@@ -69,8 +73,8 @@ export const SellingTeam: Story = {
 
 // ── The rules worth failing on ──────────────────────────────────────────────────────────────────
 
-// THE SUB-MENUS ARE OPEN SECTIONS, NOT AN ACCORDION. The sidebar collapses them because a 258px
-// column has no room; a full-screen sheet does, and there collapsing charges a tap for every single
+// THE SUB-MENUS ARE ALWAYS OPEN, NOT AN ACCORDION — each group nested under its section's heading. The sidebar collapses
+// them because a 258px column has no room; a full-screen sheet does, and there collapsing charges a tap for every single
 // navigation — the opposite of the trade the accordion was making.
 export const EveryGroupIsOpenAtOnce: Story = {
   play: async () => {
@@ -183,6 +187,155 @@ export const TheSearchFindsAScreenByItsGroup: Story = {
     await userEvent.clear(search);
     await userEvent.type(search, "zzz", { delay: 30 });
     await waitFor(() => expect(screen.getByTestId("menu-sheet-no-match")).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+// BIAYA IS A LINE OF ITS OWN (owner, his own instruction — biaya-is-a-menu-of-its-own): on the sheet, as in the sidebar,
+// a line of Keuangan RIGHT AFTER the Akun Keuangan group — outside the group's rail and flush with its heading, so it
+// reads as Keuangan's own line and not as the group's last row (#462, the-sidebar-is-in-sections' 2026-12-15 line). The
+// warehouse's admin (a manager) is the sheet's default person.
+const biayaFollowsTheAccounts = async () => {
+  const finance = await screen.findByTestId("menu-sheet-section-nav.sectionFinance");
+  await waitFor(() => expect(within(finance).getByTestId("menu-sheet-heading-nav.sectionFinance")).toBeVisible());
+  const accounts = within(finance).getByTestId("sheet-section-nav.financialAccounts");
+  const biaya = await screen.findByRole("link", { name: "Expenses" });
+  await waitFor(() => expect(biaya).toBeVisible());
+  await expect(biaya).toHaveAttribute("href", "/expenses");
+  await expect(within(accounts).queryByRole("link", { name: "Expenses" })).toBeNull();
+  await expect(accounts.nextElementSibling).toBe(biaya);
+  // A line of the section itself, not of a group inside it.
+  await expect(biaya.parentElement).toBe(finance);
+  // Flush: Biaya's icon starts where the group heading's icon starts; the group's children start further right.
+  const headingIcon = within(accounts).getByTestId("sheet-group-heading-nav.financialAccounts").querySelector("svg")!;
+  const childIcon = within(accounts).getByTestId("sheet-group-children-nav.financialAccounts").querySelector("a svg")!;
+  const biayaIcon = biaya.querySelector("svg")!;
+  await expect(Math.round(biayaIcon.getBoundingClientRect().left)).toBe(Math.round(headingIcon.getBoundingClientRect().left));
+  await expect(childIcon.getBoundingClientRect().left).toBeGreaterThan(headingIcon.getBoundingClientRect().left + 8);
+};
+
+export const BiayaIsARowAfterTheAccounts: Story = {
+  play: biayaFollowsTheAccounts,
+};
+
+// …a selling team's manager the same.
+export const ASellingManagersBiayaIsARowAfterTheAccounts: Story = {
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    asRole(Role.SELLING_OWNER)();
+  },
+  play: biayaFollowsTheAccounts,
+};
+
+// …lit on its own page, as a line of Keuangan, with no group around it.
+export const BiayaIsLitAsKeuangansOwnLine: Story = {
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    asRole(Role.SELLING_OWNER)();
+  },
+  render: () => <AtExpenses />,
+  play: async () => {
+    await biayaFollowsTheAccounts();
+    const finance = screen.getByTestId("menu-sheet-section-nav.sectionFinance");
+    await waitFor(() =>
+      expect(finance.querySelector(":scope > a[href='/expenses']")).toHaveAttribute("aria-current", "page"),
+    );
+  },
+};
+
+// THE SHEET IS IN THE SIDEBAR'S SECTIONS (the-sidebar-is-in-sections, its 2026-12-15 line — owner A on #462's mock): the
+// same headings in the same order — the lead and Aplikasi headless, Operasional · Keuangan · Tim between — and each
+// group nested under a rail. Read by test id and address only, so the check holds in either language.
+
+/** The sections drawn, in order, by their test ids. */
+const sectionIds = () =>
+  Array.from(screen.getByTestId("menu-sheet").querySelectorAll("[data-testid^='menu-sheet-section-']")).map((s) =>
+    s.getAttribute("data-testid")!.replace("menu-sheet-section-", ""),
+  );
+
+/** A section's entries in order — a group by its label, a line by its address. */
+const entriesOf = (sectionId: string) =>
+  Array.from(
+    screen
+      .getByTestId(`menu-sheet-section-${sectionId}`)
+      .querySelectorAll(":scope > [data-testid^='sheet-section-'], :scope > a"),
+  ).map((el) => el.getAttribute("data-testid")?.replace("sheet-section-", "") ?? el.getAttribute("href"));
+
+/** Only the named sections carry a heading; the lead and Aplikasi have none. */
+const theHeadingsAreTheSidebars = async (headed: string[]) => {
+  for (const id of headed) {
+    await expect(within(screen.getByTestId(`menu-sheet-section-${id}`)).getByTestId(`menu-sheet-heading-${id}`)).toBeVisible();
+  }
+  for (const id of ["lead", "apps"]) {
+    await expect(within(screen.getByTestId(`menu-sheet-section-${id}`)).queryByTestId(/^menu-sheet-heading-/)).toBeNull();
+  }
+};
+
+const EVERY_SECTION = ["lead", "nav.sectionOperations", "nav.sectionFinance", "nav.sectionTeam", "apps"];
+const HEADED = ["nav.sectionOperations", "nav.sectionFinance", "nav.sectionTeam"];
+
+export const ASellingOwnersSheetIsInTheSidebarsSections: Story = {
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    asRole(Role.SELLING_OWNER)();
+  },
+  play: async () => {
+    await waitFor(() => expect(screen.getByTestId("menu-sheet-heading-nav.sectionOperations")).toBeVisible());
+    await expect(sectionIds()).toEqual(EVERY_SECTION);
+    await theHeadingsAreTheSidebars(HEADED);
+    await expect(entriesOf("nav.sectionFinance")).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "nav.settlement",
+    ]);
+    // A group's children sit inside its rail, not beside it.
+    await expect(
+      within(screen.getByTestId("sheet-group-children-nav.financialAccounts")).getByRole("link", { name: "Account Report" }),
+    ).toBeVisible();
+    await biayaFollowsTheAccounts();
+  },
+};
+
+export const AWarehouseOwnersSheetIsInTheSidebarsSections: Story = {
+  beforeEach: () => {
+    asTeam(WAREHOUSE.id)();
+    asRole(Role.WAREHOUSE_OWNER)();
+  },
+  play: async () => {
+    await waitFor(() => expect(screen.getByTestId("menu-sheet-heading-nav.sectionFinance")).toBeVisible());
+    await expect(sectionIds()).toEqual(EVERY_SECTION);
+    await theHeadingsAreTheSidebars(HEADED);
+    await expect(entriesOf("nav.sectionFinance")).toEqual([
+      "/financial-report",
+      "nav.liability",
+      "nav.financialAccounts",
+      "/expenses",
+      "/statement",
+    ]);
+    await biayaFollowsTheAccounts();
+  },
+};
+
+export const TheRootTeamsSheetIsInTheSidebarsSections: Story = {
+  beforeEach: () => {
+    asTeam(ROOT_TEAM_ID)();
+    asPlatformOnly(Role.ROOT)();
+  },
+  play: async () => {
+    await waitFor(() => expect(screen.getByTestId("menu-sheet-heading-nav.sectionFinance")).toBeVisible());
+    await expect(entriesOf("nav.sectionFinance")).toEqual(["/financial-report", "nav.financialAccounts", "/expenses"]);
+    await biayaFollowsTheAccounts();
+  },
+};
+
+// …and the search says it lives in Keuangan, its section, not in the accounts group.
+export const TheSearchNamesBiayaUnderKeuangan: Story = {
+  play: async () => {
+    await userEvent.type(await screen.findByTestId("menu-sheet-search"), "expens", { delay: 30 });
+    const results = await screen.findByTestId("menu-sheet-results");
+    await waitFor(() => expect(within(results).getByRole("link", { name: /Expenses/ })).toHaveTextContent("Finance"));
+    await expect(within(results).getByRole("link", { name: /Expenses/ })).not.toHaveTextContent("Accounts");
   },
 };
 

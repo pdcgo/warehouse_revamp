@@ -21,6 +21,12 @@ warm, median of 5 ·
 Before this pass (no fan-out cap, OrderGoodsCostTotal on its generic plan), same seed: selling 258–299 ms / 2.69–2.74 s,
 warehouse 106–110 ms / 104–112 ms.
 
+**A day (DAILY, #455 — 2026-12-15, the same seed, re-run beside a live tester run, so every figure sits above the 12-14
+ones):** the same 35 / 23 statements and 12 / 6 source calls as a month, each over one day. Selling: a past day 225 ms,
+today 259 ms — this run's month 318 ms, year 3.36 s; slowest source settlement's MetricData over the day (200–231 ms).
+Warehouse: a past day 91 ms, today 100 ms — this run's month 93 ms; slowest the accounts' summary (80–97 ms). A day is
+never slower than its month.
+
 Seed (the sources' busiest perf fixtures, reproduced with `INSERT … SELECT generate_series`): settlement 146 000
 shop-days, 434 704 log rows and 200 000 order accounts (100 000 orders a team, two teams) · selling 120 426 orders and
 686 436 timeline rows (≈20 000 a seller-year; the selling team two years, four other sellers one) · liability 575 000 legs

@@ -57,7 +57,7 @@ when it applies one of these.
 | [the-phone-page-clears-the-bubble](#the-phone-page-clears-the-bubble) | a phone page's end scrolls clear of the workspace bubble — the shell's bottom padding is the bubble's rise plus a gap | the phone shell |
 | [a-page-picks-its-view-over-its-filters](#a-page-picks-its-view-over-its-filters) | a page with two ways to read its data puts them as line tabs **over** its filter strip — the view decides which filters there are | the supplier statistics, the account report |
 | [settlement-is-one-sub-menu](#settlement-is-one-sub-menu) | the selling team's Penyelesaian, Laporan Penyelesaian and Impor Penyelesaian are one sub-menu — **Penyelesaian ▸ Daftar · Laporan · Impor**; a CS who only imports gets that one link flat | the sidebar |
-| [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) | **Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya · Kewajiban** — the accounts and the two flows that move them, one group; a shut group carries its children's count | the sidebar |
+| [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) | 🔄 Biaya left — see [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) · **Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya · Kewajiban** — the accounts and the two flows that move them, one group; a shut group carries its children's count | the sidebar |
 | [orders-and-drafts-are-one-sub-menu](order_draft_decision.md#the-drafts-are-a-list-of-their-own) | **Pesanan ▸ Daftar · Draf** — the drafts, a list of their own now, sit in the Orders group; the phone's Orders tab lights on them too — 🔄 **Pesanan · Draf Pesanan** are children of Barang Keluar since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — 🔄 2026-12-11 **Pesanan ▸ Daftar · Draf** again, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the sidebar |
 | [the-sidebar-stays-short](#the-sidebar-stays-short) | the sidebar must not grow long — related screens become one sub-menu, a child names only its screen, a section holds a few entries | the sidebar, every new screen |
 | [the-more-sheet-is-a-menu-and-a-profile](#the-more-sheet-is-a-menu-and-a-profile) | the phone's menu sheet is two views switched at its foot — the **menu** with a search, and the **profile** with Edit Profil, Tema, Bahasa and Keluar; Profil is no longer a menu line | the phone shell |
@@ -161,6 +161,7 @@ when it applies one of these.
 | [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | a warehouse's transfers are ONE menu line, **Transfer Stok**, and its two directions are tabs at the top of the page — **Keluar** · **Masuk**, both at `/inventories/transfer`, Masuk with `?direction=incoming`; the line is lit on both | the warehouse transfer list, 2026-12-11 |
 | [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
 | [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
+| [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) | Biaya is a top-level line in Keuangan, right after Akun Keuangan, no longer its child (owner, his own instruction, 2026-12-15) | owner, his own instruction, 2026-12-15 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -715,6 +716,10 @@ TIM                              TIM
 | the phone | unchanged for now: the More sheet draws `menuFor` as before — its groups are already open, uppercase sections, so a second heading level is not added there |
 
 🔄 *(2026-12-10)* **Notifikasi joins the menu, right under Beranda, no heading, with its unread count** — [notifications-open-from-a-menu-item-and-their-page](../../business/notification/context_decision.md#notifications-open-from-a-menu-item-and-their-page) (owner *"A"*); the bell leaves the logo row.
+
+🔄 *(2026-12-15)* **The phone's menu sheet takes the sections too** — this table's *the phone* row is reversed. Owner A in revamp_dev's Telegram chat on #462's mock (`accepts/462/` 01–04, BEFORE 90–93; its README's *As drawn* rows are the spec): the sheet shows the sidebar's headings *OPERASIONAL · KEUANGAN · TIM*, each group's children nested under a rail, a line no group owns (Biaya) flush as its section's own line. Why: after #461 the sheet read Biaya as the last row of Akun Keuangan (the tester's note on #461).
+
+✅ **Built 2026-12-15 — #462, card t_bdb63428 (built, e2e pending).** `frontend/src/layouts/mobile/MenuSheet.tsx` draws the menu from `menuSectionsFor` — the sidebar's headings (`menu-sheet-heading-<section>`: small, bold, uppercase, `fg.subtle`), the lead and Aplikasi headless (Aplikasi a small gap above), each group as its icon and name (a label — no chevron, always open: `sheet-group-heading-<group>`) over its children under a rail one step in (`sheet-group-children-<group>`; the children keep their icons, [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon)'s *the phone* row), a top-level line flush with the group headings. Gone: the one-level drawing (`section()` over `menuFor` minus Profil) and the prototype's `inSections` prop and stories. Kept: Notifikasi as the line above the menu, the search (a result still names its group or section), the profile view, every test id (`menu-sheet`, `menu-sheet-search`, `menu-sheet-switch`, `sheet-section-<group>` — now the group's whole block) and Aplikasi as the menu's last link; no route, menu order or desktop change. Each section is `menu-sheet-section-<lead | nav.sectionOperations | nav.sectionFinance | nav.sectionTeam | apps>`. Checks: `Layouts/Mobile/MenuSheet` — *A Selling Owner's / A Warehouse Owner's / The Root Team's Sheet Is In The Sidebar's Sections* (the sections' order, the headings, Keuangan's entries), *Biaya Is A Row After The Accounts* and its selling twin (now also outside the rail and flush with the group heading), *Biaya Is Lit As Keuangan's Own Line*; the sheet's other stories (MobileLayout, BottomNav, Financial Report / Apps Menu, the root-team shells, Notifications Shell / Live: 9 files, 112 passed) unchanged; three mutants (the rail removed, the headings dropped, a top-level line put in a rail) each red in all six new or strengthened stories.
 
 ## a-submenu-item-has-no-icon
 
@@ -1368,6 +1373,8 @@ Keuangan                                      Keuangan
 | the names | *Kewajiban* kept for now; *Utang Piutang* (both directions, both team types) was offered and not yet chosen |
 
 🔄 2026-12-14 — **Kewajiban leaves this group** and becomes its own group above it, *Kewajiban ▸ Pembayaran · Piutang & Hutang · Batas & Ketentuan* (owner's instruction, *"Liability is Parent Menu in Finance group, it before accounts menu"*) — [liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three). Akun Keuangan keeps Daftar Akun · Laporan Akun · Biaya; the *names* row's *Utang Piutang* lands as the child *Piutang & Hutang*. Gates and the shut-group count unchanged.
+
+🔄 *(2026-12-15)* **Biaya left this group** for a line of its own, right after it — [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) (owner: *"make expense in parent menu"*). Akun Keuangan keeps *Daftar Akun · Laporan Akun*.
 
 ## the-sidebar-stays-short
 
@@ -4291,3 +4298,40 @@ flowchart LR
   C --> O["the order list"]
   C --> R["the warehouse restock list"]
 ```
+
+---
+
+## biaya-is-a-menu-of-its-own
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15), right after accepting Biaya's list shape ([the-expenses-list-takes-the-list-shape](financial_accounts_decision.md#the-expenses-list-takes-the-list-shape)): **"make expense in parent menu"** — his own instruction.
+
+It reverses, for Biaya only, [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) (*Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya*), as Kewajiban left that group before it ([liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three)).
+
+**The verdict.** **Biaya** is a line of its own in the Keuangan section — no longer a child of Akun Keuangan.
+
+```
+Keuangan
+  Laporan Keuangan
+  Kewajiban ▸      Pembayaran (N) · Piutang & Hutang · Batas & Ketentuan
+  Akun Keuangan ▸  Daftar Akun · Laporan Akun
+  Biaya
+  Penyelesaian ▸   … (a selling team)
+```
+
+| point | rule |
+| --- | --- |
+| the line | owner: Biaya is a top-level menu line, not under Akun Keuangan |
+| its place | ⚠ my spec: right after Akun Keuangan — where it sat as that group's last child, so the reading order does not change |
+| who sees it | ⚠ my spec: unchanged — a selling or warehouse team's managers, and the root team's Root and Administrator (`accountsFor`'s rule moves with it) |
+| Akun Keuangan | ⚠ my spec: keeps *Daftar Akun · Laporan Akun*, a group of two |
+| the rest | ⚠ my spec: its icon (`Receipt`), its address `/expenses`, the phone's menu sheet the same order, the browser tab *Biaya · PDC Warehouse* |
+
+*(Not asked — the build's defaults: every ⚠ row above.)*
+
+⛔ **Not built — backlog #461** (card t_746f734d).
+
+✅ **Built 2026-12-15 — #461, card t_746f734d (built, e2e pending).** `frontend/src/layouts/nav.ts`: Biaya (`EXPENSES`, `/expenses`, the `Receipt` icon, *nav.expenses*) left the accounts group — now the constant `ACCOUNTS_GROUP`, *Daftar Akun · Laporan Akun* for everyone who has it — and `menuSectionsFor` pushes it as a line of Keuangan RIGHT AFTER that group, gated by `offersExpenses` (the old gate unchanged: a selling or warehouse team's managers — `isTeamManager` —, the root team's Root and Administrator — `rootTeamHoldsMoney`; a selling CS, a warehouse's staff and the admin team: none). Keuangan now reads *Laporan Keuangan · Kewajiban ▸ · Akun Keuangan ▸ · Biaya · Penyelesaian ▸* (a selling team), *… · Biaya · Laporan* (a warehouse), *Laporan Keuangan · Akun Keuangan ▸ · Biaya* (the root team). The desktop sidebar and the phone's menu sheet draw it from the same menu: on `/expenses` the line itself is lit and no group opens (no group owns it); the sheet draws it as a row right after the *Akun Keuangan* section, and its search names it under *Keuangan*, its section. The browser tab still reads *Biaya · PDC Warehouse*. Checks: `nav.test.ts` (*the Biaya menu line*: a case per team type × role, the section in full, the owning-group light; the root team's case updated), the stories `Layouts/Desktop/Sidebar/Finance` (*Biaya is a line of its own*, *Warehouse manager's Biaya is a line of its own*, *Biaya lights no group*), `Layouts/Mobile/MenuSheet` (*Biaya Is A Row After The Accounts*), `Pages/Every Team/Financial Report/Menu` 10–11 updated; three mutants (Biaya back under Akun Keuangan, Biaya before it, the gate widened to every member) each red in the unit test and the stories.
+
+🔄 *(2026-12-15)* **On the phone, Biaya reads as Keuangan's own line** — the menu sheet takes the sidebar's sections (#462, owner A on its mock): [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s 2026-12-15 line.
+
+✅ **Built 2026-12-15 — #462 (built, e2e pending):** on the phone Biaya is a line of Keuangan, outside Akun Keuangan's rail and flush with its heading — [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s ✅ line.

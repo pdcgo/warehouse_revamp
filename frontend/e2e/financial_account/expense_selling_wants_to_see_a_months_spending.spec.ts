@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { expenseCardValue } from "../shared/expense_strip";
 
 // #170 — the expenses screen: money the business spent that NO ORDER caused.
 //
@@ -49,6 +50,13 @@ async function rpc<T = Record<string, unknown>>(page: Page, method: string, body
   ) as Promise<T>;
 }
 
+/** The period picker's label for a whole month, as its trigger writes it in English — "Dec 1, 2026 – Dec 31, 2026". */
+function monthLabel(year: number, month: number): string {
+  const day = (d: Date) => d.toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+
+  return `${day(new Date(year, month - 1, 1))} – ${day(new Date(year, month, 0))}`;
+}
+
 test.describe.configure({ mode: "serial" });
 
 test("Expenses: the screen opens on this month and starts empty", async ({ page }) => {
@@ -68,27 +76,29 @@ test("Expenses: the screen opens on this month and starts empty", async ({ page 
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
 
   await expect(page.getByTestId("expenses-table")).toBeVisible();
-  await expect(page.getByTestId("expenses-empty")).toBeVisible();
+  // Nothing narrows but the period, so the empty line names the period.
+  await expect(page.getByTestId("expenses-empty")).toHaveText("No expenses in this period.");
 
-  // The month picker is the primary control — a cost list without a period is meaningless, so it
-  // opens on one rather than showing every cost ever recorded.
-  const month = page.getByTestId("expenses-month");
+  // The period is the primary control — a cost list without a period is meaningless, so it opens on one rather than
+  // showing every cost ever recorded. Since #460 (the-expenses-list-takes-the-list-shape) it is the order list's date
+  // range picker, opening on this month: its trigger names the month's first and last day.
+  const period = page.getByTestId("expenses-filter-period");
   // The business's month — Jakarta's (lib/period.ts thisMonth), whatever clock the test machine is on.
-  const expected = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: "Asia/Jakarta" })
+  const [year, month] = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: "Asia/Jakarta" })
     .format(new Date())
-    .slice(0, 7);
-  await expect(month).toHaveValue(expected);
+    .slice(0, 7)
+    .split("-")
+    .map(Number);
+  await expect(period).toHaveText(monthLabel(year, month));
 
-  // Nothing spent, so every card reads zero.
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 0");
+  // Nothing spent, so the Total card reads zero.
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 0");
 });
 
 // #170 — record a cost, correct it, then cancel it: the whole life of a number somebody typed. The expense itself
 // never changes — every correction is a row of its own (every-correction-is-a-signed-adjustment).
 test("Expenses: record, adjust, and cancel — the totals follow each step, every row stays (#170)", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
-
-  const today = new Date().toISOString().slice(0, 10);
 
   // Every expense names the account that paid it (an-expense-must-name-the-account-that-paid) — one active
   // account for the team, so the form has something to pick.
@@ -116,7 +126,7 @@ test("Expenses: record, adjust, and cancel — the totals follow each step, ever
   await page.getByTestId("open-record-cost").click();
 
   // The page carries this picker TWICE — once as the list filter, once in this form — so each names
-  // its own testid (the filter is "expenses-kind-filter"). Without that, both the trigger and every
+  // its own testid (the filter is "expenses-filter-kind" since #460). Without that, both the trigger and every
   // option are ambiguous and a test has to select by position.
   await page.getByTestId("expense-type-select").click();
   await page.getByTestId("expense-type-select-electricity").click(); // Operasional › Listrik — a type is picked since #99
@@ -132,8 +142,8 @@ test("Expenses: record, adjust, and cancel — the totals follow each step, ever
   await page.getByTestId("submit-cost").click();
 
   await expect(page.getByTestId("expenses-table")).toContainText(NOTE);
-  // The amount is grouped the way money is written here (#166's CurrencyInput fed the raw digits).
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 800.000");
+  // The amount is grouped the way money is written here (#166's CurrencyInput fed the raw digits) — the Total card.
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 800.000");
 
   const row = page.getByTestId("expenses-table").locator("tbody tr").first();
   const id = (await row.getAttribute("data-testid"))?.replace("expense-row-", "");
@@ -148,7 +158,7 @@ test("Expenses: record, adjust, and cancel — the totals follow each step, ever
   await expect(page.getByTestId("adjust-after")).toContainText("Rp 850.000");
   await page.getByTestId("submit-adjust").click();
 
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 850.000");
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 850.000");
   await expect(page.getByTestId(`expense-amount-${id}`)).toHaveText("Rp 800.000");
   await expect(page.getByTestId(`expense-net-${id}`)).toContainText("Rp 850.000");
 
@@ -158,7 +168,7 @@ test("Expenses: record, adjust, and cancel — the totals follow each step, ever
   await page.getByTestId(`expense-cancel-${id}`).click();
   await page.getByTestId("confirm-action").click();
 
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 0");
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 0");
   await expect(page.getByTestId(`expense-row-${id}`)).toContainText(NOTE);
   await expect(page.getByTestId(`expense-net-${id}`)).toContainText("Rp 0");
   // The expense and its two corrections, on the expense's day.
@@ -231,13 +241,14 @@ test("Expenses: the account that paid goes down on record and comes back on canc
 });
 
 // #170 — a month with nothing in it is empty, which is what makes the period filter real rather than
-// decorative.
+// decorative. The month is opened by its link — `?month=2020-01`, which since #460 (the-expenses-list-takes-the-list-
+// shape) still opens that month on the date range picker; the trigger then names it, so the link is proven to have SET
+// the period rather than been ignored.
 test("Expenses: another month shows none of this month's expenses (#170)", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
-  await page.goto("/expenses");
+  await page.goto("/expenses?month=2020-01");
 
-  await page.getByTestId("expenses-month").fill("2020-01");
-
-  await expect(page.getByTestId("expenses-empty")).toBeVisible();
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 0");
+  await expect(page.getByTestId("expenses-filter-period")).toHaveText("Jan 1, 2020 – Jan 31, 2020");
+  await expect(page.getByTestId("expenses-empty")).toHaveText("No expenses in this period.");
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 0");
 });

@@ -8,6 +8,7 @@ import {
   type LiabilityPayment,
   LiabilityPaymentListDataType,
   type LiabilityPaymentListResponseItem,
+  type LiabilityPairWaiting,
   type LiabilityPosition,
   LiabilityPositionListDataType,
   type LiabilityPositionListResponseItem,
@@ -40,6 +41,25 @@ export function positionsFromList(
     if (it.d.case === "position") m = it.d.value.mapData;
   }
   return ids.map((id) => m[id.toString()]).filter((p): p is LiabilityPosition => !!p);
+}
+
+// THE TEAM PAGE'S ONE POSITION READ asks for the pair's waiting payments too (the WAITING slice — the two waiting-payment
+// cards, the-team-page-links-its-payments-to-pembayaran): the same request, one more slice, no read of its own.
+export const pairRowData = (): LiabilityPositionListDataType[] => [
+  LiabilityPositionListDataType.POSITION,
+  LiabilityPositionListDataType.WAITING,
+];
+
+/** The WAITING slice, keyed by counterparty id (the server answers every pair of the page, one with nothing at zeros). */
+export function waitingFromList(items: LiabilityPositionListResponseItem[]): Map<string, LiabilityPairWaiting> {
+  const out = new Map<string, LiabilityPairWaiting>();
+  for (const it of items) {
+    if (it.d.case !== "waiting") continue;
+    for (const [id, w] of Object.entries(it.d.value.mapData)) {
+      out.set(id, w);
+    }
+  }
+  return out;
 }
 
 export function logsFromList(

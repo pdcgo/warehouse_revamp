@@ -4,6 +4,7 @@ import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { SUFFIX } from "../shared/restock_helpers";
 import { asRoot, login, signInAs, today } from "../shared/metric_ground";
+import { expenseCard, expenseCardValue, inExpenseDetails } from "../shared/expense_strip";
 
 // ── a warehouse records its expenses on Biaya — regression of #174 (+ #175's warehouse card and filter) ─────────────
 //
@@ -12,13 +13,20 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 //
 // Business rules (docs/business/financial_account/context_decision.md):
 // - a-warehouse-records-its-expenses — a warehouse team records its expenses on the same Biaya screen as a selling team,
-//   in its accounts menu, for its owner and admin (its staff, like a selling CS, never): Gaji, Operasional and Lainnya;
+//   in its Finance menu, for its owner and admin (its staff, like a selling CS, never): Gaji, Operasional and Lainnya;
 //   no Iklan (it sells nothing, has no shops — so no shop field) and no Prive / Setoran modal (its Setor / Tarik Modal
 //   stays on its account page). The server refuses either (InvalidArgument, naming why); the record / list / adjust /
 //   cancel policies admit the warehouse owner and admin, refuse its staff (PermissionDenied).
+// - biaya-is-a-menu-of-its-own (docs/technical/frontend/context_decision.md, #461) — Biaya is a line of the Finance
+//   section of its own, right after the Accounts group (no longer its child); on /expenses that line is lit and no group
+//   opens.
 // - five-types-for-a-warehouses-costs — Sewa tempat, Bahan packing, Transport, Perbaikan (Operasional) and Upah harian
-//   (Gaji) join the one list; a warehouse's Biaya no longer draws the Iklan group or Modal on its month card, and its
-//   filter no longer offers the Iklan group, Prive or Setoran modal (`recordableTypes`).
+//   (Gaji) join the one list; a warehouse's Biaya draws no Iklan card and no Modal card on its card strip, and its
+//   filter no longer offers the Iklan group, Prive or Setoran modal (`recordableTypes` — the strip reads it too).
+// - the-expenses-list-takes-the-list-shape (docs/technical/frontend/financial_accounts_decision.md, #460) — the month
+//   card is gone: the period's figures are READ-ONLY cards (`expenses-strip`: Total · Biaya · Uang masuk, then one card
+//   per group the team may use), a group's type lines sit behind its card's Rincian › (a-breakdown-opens-from-rincian),
+//   and Jenis is the filter bar's `expenses-filter-kind`. Read through ../shared/expense_strip.
 //
 // GROUND (beforeAll, as root, through the API from the test runner): ONE WAREHOUSE TEAM of this spec's own — its owner,
 // admin and staff — with one BCA opened today at Rp 10.000.000, active (the account it pays from; the
@@ -35,7 +43,8 @@ const OPENING = 10_000_000;
 const CREATE = "expense.v1.ExpenseService/ExpenseCreate";
 const LIST = "expense.v1.ExpenseService/ExpenseList";
 
-// ExpenseKind — the group ids the card's and the filter's test ids carry.
+// ExpenseKind — the group ids the picker's and the filter's test ids carry (a group card's id carries its word —
+// expense_strip's `expenseCard(page, kind)` maps the number).
 const KIND = { ads: 1, payroll: 2, operational: 3, other: 4 } as const;
 // What a warehouse never records (a-warehouse-records-its-expenses): the Iklan group's types and the capital pair.
 const NEVER = ["adsMarketplace", "contentEndorse", "prive", "capitalDeposit"] as const;
@@ -63,7 +72,7 @@ const valueOf = (text: string) => {
   return /^\s*[-−]/.test(text) ? -v : v;
 };
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// A type's line on the month card: its words, then its figure.
+// A type's line in its group's Rincian (its `-type-<key>` line): its words, then its figure.
 const endsWith = (n: number) => new RegExp(`(^|[^\\d.])${escapeRe(rp(n))}$`);
 
 const ground = { team: "", account: "" };
@@ -140,17 +149,19 @@ async function enter(page: Page, r: Role) {
 }
 
 const accountsGroup = (page: Page) => page.getByTestId("nav-group-nav.financialAccounts");
-const biayaLink = (page: Page) => accountsGroup(page).locator('a[href="/expenses"]');
+// Biaya — the Finance section's own line, RIGHT AFTER the Accounts group (biaya-is-a-menu-of-its-own, #461).
+const biayaLink = (page: Page) =>
+  page.getByTestId("nav-section-nav.sectionFinance").locator('[data-testid="nav-group-nav.financialAccounts"] + a[href="/expenses"]');
 
-/** Biaya opened as a person does: the accounts group of the side menu (opened when shut), then its Expenses item. */
+/** Biaya opened as a person does: its own line in the Finance section — shown with every group shut, no group click. */
 async function openBiayaFromMenu(page: Page) {
   const link = biayaLink(page);
-  await expect(link, "Biaya in the accounts group").toHaveCount(1);
-  if (!(await link.isVisible())) await page.getByTestId("nav-group-toggle-nav.financialAccounts").click();
+  await expect(link, "Biaya — the Finance line right after the Accounts group").toBeVisible();
+  await expect(accountsGroup(page).locator('a[href="/expenses"]'), "no Biaya inside the Accounts group").toHaveCount(0);
   await expect(link).toContainText("Expenses");
   await link.click();
   await expect(page).toHaveURL(/\/expenses(\?|$)/);
-  await expect(page.getByTestId("expenses-totals")).toBeVisible();
+  await expect(page.getByTestId("expenses-strip")).toBeVisible();
 }
 
 /** A figure on the screen, once drawn, as a number. */
@@ -185,13 +196,32 @@ test.describe("regression: a warehouse records its expenses on Biaya (#174 · #1
     await page.goto(`/financial-accounts/${ground.account}`);
     const balanceBefore = await figure(page, "account-detail-balance");
 
-    await test.step("regression: Biaya sits in a warehouse owner's accounts group and opens from it", async () => {
+    await test.step("regression: Biaya is a warehouse owner's Finance line of its own, after the Accounts group, and opens from it", async () => {
       await openBiayaFromMenu(page);
     });
 
-    const totalBefore = await figure(page, "expenses-total");
-    const operationalBefore = await figure(page, `expenses-total-kind-${KIND.operational}`);
-    await expect(page.getByTestId("expenses-total-type-rent")).toHaveCount(0);
+    await test.step("regression: on Biaya its own line is lit and no group opens — the Accounts group stays shut (#461)", async () => {
+      await expect(biayaLink(page)).toHaveAttribute("aria-current", "page");
+      // The account page just before opened the Accounts group (the group you are IN opens), and an open group stays
+      // open on a page no group owns — the sidebar's accordion (#123). So Biaya is read as it lands: a fresh load.
+      await expect(accountsGroup(page).locator('a[href="/financial-accounts"]'), "the account page's link, unlit").not.toHaveAttribute("aria-current", "page");
+      await page.reload();
+      await expect(page.getByTestId("expenses-strip")).toBeVisible();
+      await expect(biayaLink(page)).toHaveAttribute("aria-current", "page");
+      await expect(accountsGroup(page).locator('a[href="/financial-accounts"]'), "the Accounts group's items, shut").toBeHidden();
+      await expect(page.getByTestId("nav-group-nav.liability").locator('a[href="/liability"]'), "Kewajiban's items, shut").toBeHidden();
+      await expect(page, "the browser tab, unchanged").toHaveTitle("Expenses · PDC Warehouse");
+    });
+
+    const totalBefore = await figure(page, "expenses-card-total-value");
+    const operationalBefore = await figure(page, "expenses-card-operational-value");
+    // No Rent line yet. The lines sit behind Operasional's Rincian ›, drawn only on a group that has lines (#460) — so
+    // with none there is no line to find, and with some (another test's write ran first) Rent is not among them.
+    if ((await page.getByTestId("expenses-card-operational-detail").count()) > 0) {
+      await inExpenseDetails(page, KIND.operational, async (dialog) => {
+        await expect(dialog.getByTestId("expenses-total-type-rent")).toHaveCount(0);
+      });
+    }
 
     await test.step("regression: the record dialog offers Gaji, Operasional and Lainnya only — no Iklan, Prive or Setoran modal", async () => {
       await page.getByTestId("open-record-cost").click();
@@ -225,33 +255,38 @@ test.describe("regression: a warehouse records its expenses on Biaya (#174 · #1
       await expect(page.getByTestId(`expense-type-${expense.id}`)).toContainText("Rent");
       await expect(page.getByTestId(`expense-by-${expense.id}`)).toContainText(personName(ROLES.owner));
       await expect(page.getByTestId(`expense-shop-${expense.id}`)).toHaveCount(0);
-      const line = page.getByTestId(`expenses-group-${KIND.operational}`).getByTestId("expenses-total-type-rent");
-      await expect(line).toHaveText(endsWith(amount));
-      await expect(page.getByTestId(`expenses-total-kind-${KIND.operational}`)).toHaveText(rp(operationalBefore + amount));
-      await expect(page.getByTestId("expenses-total")).toHaveText(rp(totalBefore + amount));
+      // The cards first (Operasional's, then Total — the period's): they retry across the write's refetch. Then Rent's
+      // line, behind Operasional's Rincian › (a-breakdown-opens-from-rincian, #460).
+      await expect(expenseCardValue(page, KIND.operational)).toHaveText(rp(operationalBefore + amount));
+      await expect(expenseCardValue(page, "total")).toHaveText(rp(totalBefore + amount));
+      await inExpenseDetails(page, KIND.operational, async (dialog) => {
+        await expect(dialog.getByTestId("expenses-total-type-rent")).toHaveText(endsWith(amount));
+      });
     });
 
-    await test.step("regression: the month card draws no Iklan group and no Modal — Gaji, Operasional and Lainnya are drawn", async () => {
+    await test.step("regression: the card strip draws no Iklan card and no Modal — Gaji, Operasional and Lainnya are drawn", async () => {
+      // The month card's groups are the strip's group cards now (the-expenses-list-takes-the-list-shape, #460).
       for (const kind of [KIND.payroll, KIND.operational, KIND.other]) {
-        await expect(page.getByTestId(`expenses-group-${kind}`), `group ${kind}`).toBeVisible();
-        await expect(page.getByTestId(`expenses-total-kind-${kind}`), `group ${kind}'s figure`).toBeVisible();
+        await expect(expenseCard(page, kind), `group ${kind}`).toBeVisible();
+        await expect(expenseCardValue(page, kind), `group ${kind}'s figure`).toBeVisible();
       }
-      await expect(page.getByTestId("expenses-total-spending")).toBeVisible();
-      await expect(page.getByTestId(`expenses-group-${KIND.ads}`), "the Iklan group").toHaveCount(0);
-      await expect(page.getByTestId(`expenses-total-kind-${KIND.ads}`), "the Iklan figure").toHaveCount(0);
-      await expect(page.getByTestId("expenses-total-capital"), "Modal").toHaveCount(0);
+      await expect(expenseCardValue(page, "spending")).toBeVisible();
+      await expect(expenseCard(page, KIND.ads), "the Iklan card").toHaveCount(0);
+      await expect(expenseCardValue(page, KIND.ads), "the Iklan figure").toHaveCount(0);
+      await expect(expenseCard(page, "capital"), "Modal").toHaveCount(0);
     });
 
     await test.step("regression: the filter offers no Iklan group, Prive or Setoran modal", async () => {
-      await page.getByTestId("expenses-kind-filter").click();
-      await expect(page.getByTestId("expenses-kind-filter-type-rent")).toBeVisible();
-      await expect(page.getByTestId(`expenses-kind-filter-${KIND.operational}`)).toBeVisible();
-      await expect(page.getByTestId(`expenses-kind-filter-group-${KIND.payroll}`)).toBeVisible();
-      await expect(page.getByTestId(`expenses-kind-filter-group-${KIND.ads}`), "the Iklan heading").toHaveCount(0);
-      await expect(page.getByTestId(`expenses-kind-filter-${KIND.ads}`), "the Iklan group option").toHaveCount(0);
-      for (const key of NEVER) await expect(page.getByTestId(`expenses-kind-filter-type-${key}`), key).toHaveCount(0);
+      // Jenis — the filter bar's since #460 (the-expenses-list-takes-the-list-shape); the same groups and types.
+      await page.getByTestId("expenses-filter-kind").click();
+      await expect(page.getByTestId("expenses-filter-kind-type-rent")).toBeVisible();
+      await expect(page.getByTestId(`expenses-filter-kind-${KIND.operational}`)).toBeVisible();
+      await expect(page.getByTestId(`expenses-filter-kind-group-${KIND.payroll}`)).toBeVisible();
+      await expect(page.getByTestId(`expenses-filter-kind-group-${KIND.ads}`), "the Iklan heading").toHaveCount(0);
+      await expect(page.getByTestId(`expenses-filter-kind-${KIND.ads}`), "the Iklan group option").toHaveCount(0);
+      for (const key of NEVER) await expect(page.getByTestId(`expenses-filter-kind-type-${key}`), key).toHaveCount(0);
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("expenses-kind-filter-type-rent")).toBeHidden();
+      await expect(page.getByTestId("expenses-filter-kind-type-rent")).toBeHidden();
     });
 
     await test.step("regression: the recorded row has its Adjust / Cancel menu", async () => {
@@ -276,7 +311,7 @@ test.describe("regression: a warehouse records its expenses on Biaya (#174 · #1
     const note = `E2E warehouse day wages ${SUFFIX}`;
     await enter(page, ROLES.admin);
 
-    await test.step("regression: Biaya sits in a warehouse admin's accounts group and opens from it", async () => {
+    await test.step("regression: Biaya is a warehouse admin's Finance line of its own, after the Accounts group, and opens from it", async () => {
       await openBiayaFromMenu(page);
     });
 
@@ -291,8 +326,10 @@ test.describe("regression: a warehouse records its expenses on Biaya (#174 · #1
 
       await expect(page.getByTestId(`expense-row-${expense.id}`)).toContainText(note);
       await expect(page.getByTestId(`expense-by-${expense.id}`)).toContainText(personName(ROLES.admin));
-      const line = page.getByTestId(`expenses-group-${KIND.payroll}`).getByTestId("expenses-total-type-dailyWages");
-      await expect(line).toHaveText(endsWith(amount));
+      // Daily wages' line, behind Gaji's Rincian › (#460) — drawn once the group has a line, after the write's refetch.
+      await inExpenseDetails(page, KIND.payroll, async (dialog) => {
+        await expect(dialog.getByTestId("expenses-total-type-dailyWages")).toHaveText(endsWith(amount));
+      });
     });
   });
 

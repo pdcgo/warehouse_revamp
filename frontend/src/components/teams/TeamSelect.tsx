@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Box, Combobox, Icon, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
-import { useTeams } from "../../features/teams/queries";
+import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamTypeBadge } from "../badges/TeamTypeBadge";
@@ -68,6 +69,29 @@ export interface TeamSelectProps {
    * default.
    */
   icon?: ElementType;
+  /**
+   * ONLY THESE TEAMS, in this order — a list the page already knows, offered instead of every team
+   * (the-liability-popups-pick-a-team-with-team-select): Buat Pembayaran's teams this team owes, Atur Ketentuan's teams
+   * without a limit of their own. Their names and types are read for THESE ids only — the app's shared by-ids read
+   * (TeamByIds, `useTeamsByIds`), never the whole team list. An EMPTY list offers nothing and says so. It composes with
+   * `excludeTeamIds`, `teamTypes`, `leadingTeams` and `optionNote`. Omit it (the default) for today's whole list.
+   *
+   * `null` — the page is STILL READING the list (Pembayaran's team filter reads its pairs only once the list is first
+   * opened — `onOpen`): the list shows its spinner and asks nothing, never the whole team list in the meantime nor a
+   * *nothing offered* that is not true yet.
+   */
+  onlyTeamIds?: bigint[] | null;
+  /**
+   * Told each time the list opens — for a page that reads `onlyTeamIds` itself only when it is needed, as `loadOnOpen`
+   * does for the whole list (a-slice-fixes-the-speed-regression-it-caused: a filter most loads never touch reads
+   * nothing on load).
+   */
+  onOpen?: () => void;
+  /**
+   * The field's test id — `team-select` unless a form names its own (Buat Pembayaran's `record-team`). The options keep
+   * `team-select-option-<code>` whatever it is, so one way of picking a team serves every TeamSelect.
+   */
+  testId?: string;
 }
 
 // TeamSelect is the shared team picker (#49): a Chakra Combobox so the list is searchable, matching
@@ -76,7 +100,7 @@ export interface TeamSelectProps {
 // name with its type badge beside it — rather than collapsing to a bare name (owner). It fetches the
 // team list itself and emits the selected team id. Pass the optional teamType prop to restrict the
 // list to one team type (filtered server-side by TeamList).
-export const description = "Searchable team picker (Chakra Combobox) — search by name or code. Options render with TeamItem; the selected team shows as its name plus its type badge, so the picked team's type stays readable — `showType={false}` drops the badge where the picker offers one type and it would only repeat the field's purpose. Emits a team id. Optional teamType prop restricts it to one team type, and excludeTeamIds leaves teams out — an exclusion covering the current value clears it.";
+export const description = "Searchable team picker (Chakra Combobox) — search by name or code. Options render with TeamItem; the selected team shows as its name plus its type badge, so the picked team's type stays readable — `showType={false}` drops the badge where the picker offers one type and it would only repeat the field's purpose. Emits a team id. Optional teamType prop restricts it to one team type, and excludeTeamIds leaves teams out — an exclusion covering the current value clears it. onlyTeamIds offers exactly those teams, in that order, their names and types read for those ids only; an empty list says so.";
 
 // A Team as TeamItem wants it — the option rows' shape, kept out of the JSX.
 function teamItemProps(team: Team) {
@@ -102,8 +126,11 @@ export function TeamSelect({
   optionNote,
   loadOnOpen = false,
   icon,
+  onlyTeamIds,
+  onOpen,
+  testId = "team-select",
 }: TeamSelectProps) {
-
+  const { t } = useTranslation();
 
   const { collection, filter, set } = useListCollection<Team>({
     initialItems: [],
@@ -131,7 +158,32 @@ export function TeamSelect({
   // `loadOnOpen` holds the read back until the list is first opened, or a team is picked (its name is drawn).
   const [opened, setOpened] = useState(!loadOnOpen);
   const wanted = opened || (value !== undefined && value !== 0n);
-  const query = useTeams({ teamType: teamTypes ? undefined : teamType, page: 1, pageSize: 200, reference: true, enabled: wanted });
+  // ONLY THESE TEAMS (`onlyTeamIds`) never ask for the whole list: their names and types are read for those ids alone,
+  // through the app's shared by-ids read — so a page that has already named them (Pembayaran names its owed teams) is a
+  // cache hit, not a second request. An empty list asks nothing at all. Without the option that read is handed no ids
+  // and sends nothing, and the list read below is exactly today's. `null` (the page still reading its ids) asks nothing
+  // at all, and the list waits on its spinner.
+  const onlyIds = onlyTeamIds === null ? null : onlyTeamIds?.filter((id) => id > 0n);
+  const query = useTeams({
+    teamType: teamTypes ? undefined : teamType,
+    page: 1,
+    pageSize: 200,
+    reference: true,
+    enabled: wanted && onlyIds === undefined,
+  });
+  const named = useTeamsByIds({ ids: onlyIds && wanted ? onlyIds : [] });
+  const onlyKey = onlyIds === null ? "pending" : onlyIds?.join(",");
+  const fetched = useMemo(() => {
+    if (onlyIds === null) return undefined;
+    if (onlyIds === undefined) return query.data?.teams;
+    if (onlyIds.length === 0) return [];
+
+    // In the CALLER'S order, not the read's: the page knows why its teams come in the order they do. An id the read
+    // does not answer for is simply absent (TeamByIds's own contract) — there is no name to offer it under.
+    const byId = named.data;
+    return byId ? onlyIds.flatMap((id) => byId[id.toString()] ?? []) : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlyKey, query.data?.teams, named.data]);
 
   // Exclusion is applied to the FETCHED list rather than to the request: `useTeams` is a shared
   // reference cache, and narrowing the query per caller would fragment it into one entry per
@@ -143,16 +195,16 @@ export function TeamSelect({
   const teams = useMemo(() => {
     const read =
       excluded || teamTypes
-        ? query.data?.teams.filter(
+        ? fetched?.filter(
             (team) => !excluded?.includes(team.id.toString()) && (!teamTypes || teamTypes.includes(team.type)),
           )
-        : query.data?.teams;
+        : fetched;
 
     return read && leadingTeams?.length
       ? [...leadingTeams, ...read.filter((team) => !leadingTeams.some((lead) => lead.id === team.id))]
       : read;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query.data?.teams, excluded?.join(","), types, leading]);
+  }, [fetched, excluded?.join(","), types, leading]);
 
   // ⚠ `filled` tracks whether the COLLECTION has the list, not whether the QUERY has finished, and
   // the difference is the whole point once there is a cache.
@@ -173,6 +225,8 @@ export function TeamSelect({
   }, [teams, set]);
 
   const loading = !filled;
+  // `onlyTeamIds` given and nothing left to offer — the list's own empty line, not a search's.
+  const nothingOffered = onlyIds !== undefined && onlyIds !== null && teams !== undefined && teams.length === 0;
 
   // The selected team, read from the FETCHED list rather than from `collection.items` — the
   // collection is what the filter narrows as somebody types, so a search that excludes the current
@@ -247,10 +301,13 @@ export function TeamSelect({
       onInputValueChange={search.onInputValueChange}
       onOpenChange={(e) => {
         setOpen(e.open);
-        if (e.open) setOpened(true);
+        if (e.open) {
+          setOpened(true);
+          onOpen?.();
+        }
         search.onOpenChange(e);
       }}
-      data-testid="team-select"
+      data-testid={testId}
     >
       <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control position="relative">
@@ -324,7 +381,13 @@ export function TeamSelect({
               </Combobox.Empty>
             ) : (
               <>
-                <Combobox.Empty>No teams found</Combobox.Empty>
+                {/* Nothing OFFERED (an empty `onlyTeamIds`, or every one of them left out) says so in its own words —
+                    never a search's *No teams found* over a list nobody has searched. */}
+                {nothingOffered ? (
+                  <Combobox.Empty data-testid="team-select-none-offered">{t("teamSelect.noneOffered")}</Combobox.Empty>
+                ) : (
+                  <Combobox.Empty>No teams found</Combobox.Empty>
+                )}
                 {collection.items.map((team) => (
                   <Combobox.Item
                     item={team}

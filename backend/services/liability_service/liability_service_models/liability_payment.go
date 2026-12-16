@@ -70,6 +70,18 @@ type LiabilityPayment struct {
 	// reversal is a later one.
 	ConfirmedAt *time.Time
 	UpdatedAt   time.Time
+
+	// WHO DECIDED THE CLAIM, AND WHEN (migration 00016) — EVERY decision: the creditor accepting or rejecting it, the
+	// payer cancelling it (a-payment-opens-in-a-popup: the popup's history names who decided and when). The STATUS says
+	// which act it was; the override flag is that person's, as RecordedIsOverride is the recorder's. 0 / false / nil
+	// while the payment waits, and on a payment rejected or cancelled before the columns existed — who and when were
+	// never recorded, so they are not guessed.
+	//
+	// ⚠ ConfirmedBy / ConfirmedIsOverride / ConfirmedAt STAY THE ACCEPTANCE'S ALONE: an accept fills both sets, a
+	// rejection or a cancellation only these — so "when was it agreed" never counts a refusal as an agreement.
+	DecidedBy         uint64
+	DecidedIsOverride bool
+	DecidedAt         *time.Time
 }
 
 func (LiabilityPayment) TableName() string {

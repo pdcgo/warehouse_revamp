@@ -2,15 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
-import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
-import { liabilityListCalls, liabilityPaymentScenario } from "../../../.storybook/liabilityScenario";
-import { toaster } from "../../components/feedback/Toaster";
+import { asRole } from "../../../.storybook/sessionScenario";
+import { liabilityListCalls } from "../../../.storybook/liabilityScenario";
 import { liabilityPeriod } from "../../features/liability/queries";
-import { LiabilityLogDirection, LiabilityPaymentSide } from "../../gen/warehouse/liability/v1/liability_pb";
+import { LiabilityLogDirection } from "../../gen/warehouse/liability/v1/liability_pb";
 import { teams } from "../../../.storybook/fixtures";
 import { account } from "../../../.storybook/financialAccountFixtures";
-import { toastSays } from "../../components/feedback/toastStory";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { LiabilityDetailPage } from "./index";
 
@@ -110,9 +107,10 @@ export const FiltersLiveInTheUrl: Story = {
   },
 };
 
-// ⛔ EACH TAB IS ITS OWN SERVER PAGE (backlog #34). The cuts were one read each, narrowed here — so Their payments drew
-// empty under a page of My payments, and a cut's pager counted the whole ledger. Each tab sends its direction or side,
-// and draws what came back; *Balance after* stays the true running balance of the whole ledger on a cut.
+// ⛔ EACH VIEW IS ITS OWN SERVER PAGE (backlog #34). The cuts were one read each, narrowed here — so a cut's pager
+// counted the whole ledger. Each view sends its direction, and draws what came back; *Balance after* stays the true
+// running balance of the whole ledger on a cut. (The payment views it also read left the page —
+// the-team-page-links-its-payments-to-pembayaran.)
 export const EachTabReadsItsOwnServerPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -130,17 +128,6 @@ export const EachTabReadsItsOwnServerPage: Story = {
     // The broken-goods payable left 7.470.000 — the whole ledger's balance after it, not a sum of the cut.
     await expect(within(payable).getByTestId("liability-detail-balance-after-503")).toHaveTextContent("Rp 7.470.000");
 
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-team"));
-    await waitFor(() => expect(liabilityListCalls.payments.at(-1)?.side).toBe(LiabilityPaymentSide.RECEIVED));
-    const team = canvas.getByTestId("liability-detail-team");
-    await waitFor(() => expect(within(team).getByTestId("liability-detail-payment-602")).toBeInTheDocument());
-    await expect(within(team).queryByTestId("liability-detail-payment-601")).toBeNull();
-
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-mine"));
-    await waitFor(() => expect(liabilityListCalls.payments.at(-1)?.side).toBe(LiabilityPaymentSide.PAID));
-    const mine = canvas.getByTestId("liability-detail-mine");
-    await waitFor(() => expect(within(mine).getByTestId("liability-detail-payment-601")).toBeInTheDocument());
-    await expect(within(mine).queryByTestId("liability-detail-payment-602")).toBeNull();
   },
 };
 
@@ -172,9 +159,9 @@ export const Default: Story = {
     await expect(canvas.getByTestId("liability-detail-direction")).toHaveTextContent("They owe you");
     await expect(within(canvas.getByTestId("liability-detail-all")).getByTestId("liability-detail-all-pager")).toBeInTheDocument();
 
-    // 2. "Its show change limit history log" — moved to Kewajiban ▸ Batas & Ketentuan (liability-is-its-own-menu-of-three);
-    //    the page keeps the limit's meter (TheLimitsTabsMovedAndTheMeterStays).
-    await expect(canvas.queryByTestId("liability-detail-tab-limits")).toBeNull();
+    // 2. "Its show change limit history log" — back on the page as *Perubahan batas*, the pair's own limit log
+    //    (the-team-page-links-its-payments-to-pembayaran; TheLimitIsAStatCardAndItsLogIsBack).
+    await expect(canvas.getByTestId("liability-detail-tab-limits")).toBeInTheDocument();
   },
 };
 
@@ -218,22 +205,6 @@ export const TheAllTabRunsTheWholeLedger: Story = {
 
 const badgesIn = (el: HTMLElement) => within(el).queryAllByTestId("root-team-badge");
 
-async function teamPayments(canvas: ReturnType<typeof within>) {
-  await userEvent.click(await canvas.findByTestId("liability-detail-tab-team"));
-  const tab = await canvas.findByTestId("liability-detail-team");
-  await waitFor(() => expect(within(tab).getByTestId("liability-detail-payment-602")).toBeVisible());
-  return tab;
-}
-
-// A payment row's ⋯, opened (PaymentRows — Kewajiban ▸ Pembayaran's rows, on this page since the menu's accept): Accept and
-// Reject on what another team paid us, Cancel on our own pending payment.
-async function paymentMenu(within_: HTMLElement | ReturnType<typeof within>, id: number) {
-  const scope = within_ instanceof HTMLElement ? within(within_) : within_;
-  const row = await scope.findByTestId(`liability-detail-payment-${id}`, {}, { timeout: 4000 });
-  const { menu } = await openRowMenu(row, `liability-detail-payment-menu-${id}`);
-  return menu;
-}
-
 // THE LEDGER: who caused each movement, in its own column between the cause and the amount — the courier's charge at
 // restock #7001 was signed for by Fajar, a Root, from outside the warehouse, so it alone carries the badge.
 export const TheLedgerNamesWhoRecordedEachRow: Story = {
@@ -259,39 +230,6 @@ export const TheLedgerNamesWhoRecordedEachRow: Story = {
     // The badge is on the override row ONLY.
     await expect(badgesIn(table)).toHaveLength(1);
     await expect(badgesIn(within(table).getByTestId("liability-detail-entry-501"))).toHaveLength(0);
-  },
-};
-
-// THE PAYMENTS: who recorded each claim, after its note — Melati's 2.000.000 was recorded by Gita, the System
-// Administrator, from outside Melati; the refused one by Melati's own owner. Gudang Pusat's own payment, on My payments,
-// by its admin.
-export const ThePaymentsNameWhoRecordedThem: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const tab = await teamPayments(canvas);
-
-    // Kewajiban ▸ Pembayaran's columns (one table for both pages, liability-is-its-own-menu-of-three, accepted as drawn) —
-    // the day it was recorded first, who recorded it under that day, no Team column (this page is one pair, its name the
-    // heading), and the ⋯'s column last.
-    await expect(within(tab).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Recorded",
-      "Amount",
-      "Note",
-      "Proof",
-      "Status",
-      "",
-    ]);
-
-    const override = within(tab).getByTestId("liability-detail-payment-by-602");
-    await waitFor(() => expect(override).toHaveTextContent("Gita Ramadhani"));
-    await expect(within(override).getByTestId("root-team-badge")).toBeVisible();
-    await expect(within(tab).getByTestId("liability-detail-payment-by-603")).toHaveTextContent("Dewi Lestari");
-    await expect(badgesIn(tab)).toHaveLength(1);
-
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-mine"));
-    const mine = await canvas.findByTestId("liability-detail-mine");
-    await waitFor(() => expect(within(mine).getByTestId("liability-detail-payment-by-601")).toHaveTextContent("Budi Santoso"));
-    await expect(badgesIn(mine)).toHaveLength(0);
   },
 };
 
@@ -335,34 +273,44 @@ export const ASquarePairOffersNoPayment: Story = {
   },
 };
 
-// ── THE LIMIT, SHOWN ON THE TEAM (liability-is-its-own-menu-of-three) ───────────────────────────────────────────────────
+// ── THE LIMIT, SHOWN ON THE TEAM — A STAT CARD (the 🔄 *the credit limit is a stat card* under
+// the-team-page-links-its-payments-to-pembayaran) ──────────────────────────────────────────────────────────────────────
 //
-// The *Limit changes* and *Terms* tabs left for Kewajiban ▸ Batas & Ketentuan (owner B, reversing
-// terms-live-on-the-pair-detail): the page has five tabs, and keeps the limit's METER under the position cards, so
-// credit_limit.md's *limit shown on the team* still holds. 8.700.000 of 10.000.000 is past the 80% warning.
-export const TheLimitsTabsMovedAndTheMeterStays: Story = {
+// The limit is a CARD in the pair's strip — the position's cards' shape — so credit_limit.md's *limit shown on the team*
+// still holds; where it is set stays Kewajiban ▸ Batas & Ketentuan (owner B, liability-is-its-own-menu-of-three), and
+// the pair's own limit log is back on the nav as *Perubahan batas*. 8.700.000 of 10.000.000 is past the 80% warning.
+export const TheLimitIsAStatCardAndItsLogIsBack: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.queryByTestId("liability-detail-tab-limits")).toBeNull();
     await expect(canvas.queryByTestId("liability-detail-tab-terms")).toBeNull();
+    await expect(canvas.queryByTestId("liability-detail-tab-mine")).toBeNull();
+    await expect(canvas.queryByTestId("liability-detail-tab-team")).toBeNull();
     await expect(canvas.getAllByRole("tab").map((tab) => tab.dataset.testid)).toEqual([
       "liability-detail-tab-all",
       "liability-detail-tab-receivable",
       "liability-detail-tab-payable",
-      "liability-detail-tab-mine",
-      "liability-detail-tab-team",
+      "liability-detail-tab-limits",
     ]);
 
-    const meter = await canvas.findByTestId("limit-you-set", {}, { timeout: 4000 });
-    await expect(within(meter).getByTestId("limit-you-set-meter-pct")).toHaveTextContent("87%");
-    await expect(within(meter).getByTestId("limit-you-set-meter-warn")).toBeInTheDocument();
+    // A card of the strip, after the three figures — never a loose meter under it.
+    const card = await canvas.findByTestId("limit-you-set", {}, { timeout: 4000 });
+    await expect(canvas.getByTestId("liability-detail-summary")).toContainElement(card);
+    await expect(card).toHaveTextContent("Credit limit you set");
+    await expect(card).toHaveTextContent("Rp 10.000.000");
+    await expect(within(card).getByTestId("limit-you-set-meter-pct")).toHaveTextContent("87%");
+    await expect(within(card).getByTestId("limit-you-set-meter-warn")).toHaveTextContent("Near limit");
     // Its own row — nothing inherited.
-    await expect(within(meter).queryByTestId("limit-you-set-inherited")).toBeNull();
-    // Those who may set limits are pointed to where they are set now.
-    await expect(within(meter).getByTestId("limit-you-set-link")).toHaveAttribute("href", "/liability/limits");
+    await expect(within(card).queryByTestId("limit-you-set-inherited")).toBeNull();
+    // Those who may set limits are pointed to where they are set.
+    await expect(within(card).getByTestId("limit-you-set-link")).toHaveAttribute("href", "/liability/limits");
+
+    // Perubahan batas: the pair's limit log.
+    await userEvent.click(canvas.getByTestId("liability-detail-tab-limits"));
+    await expect(await canvas.findByTestId("liability-detail-limits")).toBeInTheDocument();
   },
 };
+
 // ── PROOF IS REQUIRED (a-payment-must-carry-proof) ──────────────────────────────────────────────
 //
 // §Payment Flow has the payer BRING proof of the transfer and the creditor CHECK IT MANUALLY. A
@@ -375,6 +323,8 @@ const MelatiAtGudangPusat = routedPage(
   [
     { path: "/liability/:counterpartyId", element: <LiabilityDetailPage /> },
     marker("/liability", "at-liability-list"),
+    // Where Buat Pembayaran lands (the-team-page-links-its-payments-to-pembayaran) — the address, for the play.
+    { path: "/liability/payments", element: <><div data-testid="at-payments" /><LocationProbe /></> },
   ],
   `/liability/${WAREHOUSE.id}`,
 );
@@ -407,71 +357,6 @@ export const APaymentCannotBeSentWithoutProof: Story = {
   },
 };
 
-// §Payment Flow's MIDDLE STEP — *"Team B check manually"*. The creditor has to be able to LOOK at
-// the proof, and until this landed there was nowhere on any screen that showed it: the payer's
-// upload half shipped, the ids reached the client, and the table drew four columns without them.
-export const TheCreditorCanOpenTheProof: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    // The "team" tab is the one holding payments THEY recorded and this team must act on.
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-team"));
-
-    const proof = await canvas.findByTestId("liability-detail-proof-doc-602a");
-    await expect(proof).toBeInTheDocument();
-
-    // Two files on that claim, and both are reachable — a creditor checking a transfer often has a
-    // slip and a screenshot, and showing only the first would hide half the evidence.
-    await expect(canvas.getByTestId("liability-detail-proof-doc-602b")).toBeInTheDocument();
-  },
-};
-
-// §Payment Flow's `no` arm, and the lifecycle diagram's second terminal state. Before it existed a
-// creditor could only leave a bad claim pending forever, or CONFIRM and then REVERSE — two real
-// ledger movements for money that never moved.
-export const RejectingNeedsAReasonAndPostsNothing: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-team"));
-
-    // The balance before, so the assertion below is about THIS act rather than about the fixture.
-    const balanceBefore = canvas.getByTestId("liability-detail-balance").textContent;
-
-    await pickRowMenuItem(await paymentMenu(canvas, 602), "liability-detail-payment-reject-602");
-
-    // ⚠ THE REASON IS REQUIRED — the submit stays disabled until there is one. A refusal the payer
-    // cannot read is a debt they cannot fix.
-    const submit = await screen.findByTestId("liability-detail-reject-submit");
-    await waitFor(() => expect(submit).toBeDisabled());
-
-    const reason = screen.getByTestId("liability-detail-reject-reason");
-    await userEvent.type(reason, "the slip is for last month", { delay: 20 });
-
-    await waitFor(() => expect(submit).toBeEnabled());
-    await userEvent.click(submit);
-
-    // ⚠ THE BALANCE DOES NOT MOVE. That is the whole point of the state, and the one thing a
-    // rejection must never do.
-    await waitFor(() =>
-      expect(canvas.getByTestId("liability-detail-balance").textContent).toBe(balanceBefore),
-    );
-  },
-};
-
-// A refusal the payer cannot read is a debt they cannot fix, so the reason travels with the row —
-// on the payer's own screen, not only on the creditor's.
-export const ARejectedClaimShowsWhy: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-team"));
-
-    const reason = await canvas.findByTestId("liability-detail-reason-603");
-    await expect(reason).toHaveTextContent("no transfer of this amount reached our account");
-  },
-};
-
 // ── WHICH ACCOUNT (a-team-payment-posts-on-accept) ──────────────────────────────────────────────
 //
 // A team payment reaches the financial accounts when it is ACCEPTED, as two movements: out of the
@@ -479,9 +364,8 @@ export const ARejectedClaimShowsWhy: Story = {
 // creditor when accepting — because each is the only one who knows which bank the money touched.
 //
 // Both are SENT, and both are required — the stub refuses a request without its account, as the
-// contract does, so a story that reaches "sent" proves the pick travelled. Team 11 has two accounts, Kas Gudang and BCA Gudang, so neither picker fills itself in.
-const KAS_GUDANG = account("Kas Gudang");
-const BCA_GUDANG = account("BCA Gudang");
+// contract does, so a story that reaches "sent" proves the pick travelled. The creditor's half is Pembayaran's now
+// (its rows and popup — the-team-page-links-its-payments-to-pembayaran).
 
 // The payer's half — Toko Melati, the debtor. Amount and proof are not enough any more: the send waits for the account
 // the transfer left, and once it is sent the claim is pending — the balance does not move. Melati has several
@@ -494,7 +378,6 @@ export const APaymentNamesTheAccountItWasPaidFrom: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await userEvent.click(await canvas.findByTestId("liability-detail-make-payment"));
-    const balanceBefore = canvas.getByTestId("liability-detail-balance").textContent;
 
     // The dialog portals, so it is queried from the document rather than the canvas.
     await userEvent.type(await screen.findByTestId("record-amount"), "500000", { delay: 40 });
@@ -520,240 +403,18 @@ export const APaymentNamesTheAccountItWasPaidFrom: Story = {
     await waitFor(() => expect(submit).toBeEnabled());
     await userEvent.click(submit);
 
-    // Sent — with its account, or the stub would have refused it and the dialog would still be open —
-    // and pending: it appears under My payments, and nothing has posted.
+    // Sent — with its account, or the stub would have refused it and the dialog would still be open. (That a pending
+    // claim posts nothing is payment.md 3's, a Go test.)
     //
     // ⚠ THIS LINE IS THE REGRESSION TEST for the form's `noValidate`. Before it, the cleared (but
     // required) proof input made the browser swallow the submit, the dialog stayed open, and no
     // story had ever pressed Send to notice.
     await waitFor(() => expect(screen.queryByTestId("record-submit")).not.toBeInTheDocument());
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-mine"));
-    await expect(await canvas.findByTestId("liability-detail-payment-700")).toHaveTextContent("Pending");
-    await expect(canvas.getByTestId("liability-detail-balance").textContent).toBe(balanceBefore);
-  },
-};
-
-// The creditor's half. Accepting is FINAL (an-accepted-payment-is-final), so it waits for the account
-// the money landed in — and once accepted, the balance goes down by the payment.
-export const AcceptingNamesTheAccountItLandedIn: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    // Toko Melati owes 8.700.000 and claims a 2.000.000 transfer (payment 602).
-    await expect(canvas.getByTestId("liability-detail-balance")).toHaveTextContent("8.700.000");
-
-    await userEvent.click(canvas.getByTestId("liability-detail-tab-team"));
-    await pickRowMenuItem(await paymentMenu(canvas, 602), "liability-detail-payment-accept-602");
-
-    const submit = await screen.findByTestId("liability-detail-confirm-submit");
-    await waitFor(() => expect(submit).toBeDisabled());
-
-    const trigger = screen.getByTestId("liability-detail-confirm-account");
-    await waitFor(() => expect(trigger).not.toBeDisabled());
-    await userEvent.click(trigger);
-
-    // Both of the warehouse's accounts are offered — any active one, not only the operational Kas.
-    const option = await screen.findByTestId(`liability-detail-confirm-account-option-${BCA_GUDANG.id}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await expect(screen.getByTestId(`liability-detail-confirm-account-option-${KAS_GUDANG.id}`)).toBeVisible();
-    await userEvent.click(option);
-
-    await waitFor(() => expect(submit).toBeEnabled());
-    await userEvent.click(submit);
-
-    await waitFor(() => expect(canvas.getByTestId("liability-detail-balance")).toHaveTextContent("6.700.000"));
-    await expect(canvas.getByTestId("liability-detail-payment-602")).toHaveTextContent("Accepted");
-    // Decided — nothing left to do on it: no step, no ⋯.
-    await waitFor(() => expect(canvas.queryByTestId("liability-detail-payment-actions-602")).not.toBeInTheDocument());
-  },
-};
-
-// ── THE PAYER TAKES A PENDING PAYMENT BACK (a-pending-payment-is-cancelled-by-its-selling-team) ──────────────────────
-//
-// Toko Melati's (12) pending 2.000.000 to Gudang Pusat — payment 602. The paying selling team's Owner or Admin cancels it
-// from My payments, through a confirmation. Nothing posts, so the balance stays; the row stays in the history marked
-// Cancelled, in the rejected badge's tone; and Make Payment is still offered — the team may pay again. Never the CS,
-// never a warehouse payer, never a monitor; the creditor only sees it end.
-//
-// Since liability-is-its-own-menu-of-three's accept (owner A) the payment tabs draw Kewajiban ▸ Pembayaran's rows: Cancel
-// is an item of the row's ⋯ (PaymentRows), and a row with nothing left to do draws no ⋯ at all.
-
-async function myPayments(canvas: ReturnType<typeof within>, id = 602) {
-  await userEvent.click(await canvas.findByTestId("liability-detail-tab-mine"));
-  const mine = await canvas.findByTestId("liability-detail-mine");
-  // The row is drawn and pending BEFORE any "not offered" check — an absent ⋯ on an unloaded tab proves nothing.
-  await waitFor(() => expect(within(mine).getByTestId(`liability-detail-payment-status-${id}`)).toHaveTextContent("Pending"));
-  return mine;
-}
-
-export const ThePayerCancelsAPendingPayment: Story = {
-  render: () => <MelatiAtGudangPusat />,
-  // The toaster is module-level: the last story's toasts are cleared before this one reads its own.
-  beforeEach: () => {
-    asTheDebtor();
-    toaster.remove();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId("liability-detail-balance")).toHaveTextContent("8.700.000"));
-    const balanceBefore = canvas.getByTestId("liability-detail-balance").textContent;
-    const mine = await myPayments(canvas);
-
-    // Only the PENDING claim offers it — the rejected 603 is over, and draws no ⋯ — and never the creditor's two acts.
-    await expect(within(mine).getByTestId("liability-detail-payment-status-603")).toHaveTextContent("Rejected");
-    await expect(within(mine).queryByTestId("liability-detail-payment-actions-603")).toBeNull();
-    const menu = await paymentMenu(mine, 602);
-    await expect(rowMenuOrder(menu).filter((id) => /^liability-detail-payment-(accept|reject|cancel)-/.test(id))).toEqual([
-      "liability-detail-payment-cancel-602",
-    ]);
-
-    // DESTRUCTIVE ACTIONS ALWAYS CONFIRM: the dialog says what it takes back, and its way out keeps the payment.
-    await pickRowMenuItem(menu, "liability-detail-payment-cancel-602");
-    const confirm = await screen.findByTestId("confirm-action");
-    await waitFor(() => expect(confirm).toBeVisible());
-    const dialog = screen.getByRole("alertdialog");
-    await expect(dialog).toHaveTextContent("Cancel Payment");
-    await expect(dialog).toHaveTextContent("Rp 2.000.000");
-    await expect(dialog).toHaveTextContent("Gudang Pusat will no longer see it to accept");
-    await expect(within(dialog).getByTestId("confirm-dismiss")).toHaveTextContent("Keep Payment");
-
-    toaster.remove();
-    await userEvent.click(confirm);
-    await toastSays("Payment cancelled");
-
-    // It STAYS in the history, marked — in the rejected claim's tone — and offers nothing more.
-    const status = canvas.getByTestId("liability-detail-payment-status-602");
-    await waitFor(() => expect(status).toHaveTextContent("Cancelled"));
-    await expect(getComputedStyle(status).backgroundColor).toBe(
-      getComputedStyle(canvas.getByTestId("liability-detail-payment-status-603")).backgroundColor,
-    );
-    await waitFor(() => expect(canvas.queryByTestId("liability-detail-payment-actions-602")).toBeNull());
-
-    // NOTHING MOVED — a pending claim posted nothing — and the team may pay again.
-    await expect(canvas.getByTestId("liability-detail-balance").textContent).toBe(balanceBefore);
-    await expect(canvas.getByTestId("liability-detail-make-payment")).toBeInTheDocument();
-  },
-};
-
-// Keeping it changes nothing: the dismiss closes the dialog, and the claim is still pending with its Cancel.
-export const KeepingThePaymentChangesNothing: Story = {
-  render: () => <MelatiAtGudangPusat />,
-  beforeEach: asTheDebtor,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas);
-
-    await pickRowMenuItem(await paymentMenu(mine, 602), "liability-detail-payment-cancel-602");
-    const keep = await screen.findByTestId("confirm-dismiss");
-    await waitFor(() => expect(keep).toBeVisible());
-    await userEvent.click(keep);
-
-    await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull());
-    await expect(within(mine).getByTestId("liability-detail-payment-status-602")).toHaveTextContent("Pending");
-    await expect(within(mine).getByTestId("liability-detail-payment-actions-602")).toBeInTheDocument();
-  },
-};
-
-// The selling ADMIN may too — the decision names the owner or admin.
-export const TheSellingAdminMayCancel: Story = {
-  render: () => <MelatiAtGudangPusat />,
-  beforeEach: () => {
-    asTeam(COUNTERPARTY)();
-    asRole(Role.SELLING_ADMIN)();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas);
-
-    const menu = await paymentMenu(mine, 602);
-    await expect(within(menu).getByTestId("liability-detail-payment-cancel-602")).toBeVisible();
-  },
-};
-
-// Never the selling CS — the checklist names the owner or admin, and a role it does not name cannot: nothing to do, no ⋯.
-export const TheCsIsNotOfferedCancel: Story = {
-  render: () => <MelatiAtGudangPusat />,
-  beforeEach: () => {
-    asTeam(COUNTERPARTY)();
-    asRole(Role.SELLING_CS)();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas);
-
-    await expect(within(mine).queryByTestId("liability-detail-payment-actions-602")).toBeNull();
-  },
-};
-
-// The admin team MONITORS Toko Melati, read-only: the pending claim is there, and nothing to do with it — though a
-// monitor's screen role is the Owner's (the-admin-team-monitors-read-only).
-export const AMonitorIsNotOfferedCancel: Story = {
-  render: () => <MelatiAtGudangPusat />,
-  beforeEach: [asAdminTeam(), asTeam(COUNTERPARTY)],
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas);
-
-    await expect(within(mine).queryByTestId("liability-detail-payment-actions-602")).toBeNull();
-    await expect(canvas.queryByTestId("liability-detail-make-payment")).toBeNull();
-  },
-};
-
-// NOT A WAREHOUSE PAYER: Gudang Pusat's own claim to Melati (601, made pending here) waits for Melati — its Owner, and
-// Root acting inside it, are offered no Cancel (and the row, with nothing to do, no ⋯).
-export const AWarehousePayerIsNotOfferedCancel: Story = {
-  beforeEach: () => {
-    liabilityPaymentScenario.statusOf["601"] = 1;
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas, 601);
-
-    await expect(within(mine).queryByTestId("liability-detail-payment-actions-601")).toBeNull();
-  },
-};
-
-export const RootInAWarehouseIsNotOfferedCancel: Story = {
-  beforeEach: () => {
-    asRole(Role.ROOT)();
-    liabilityPaymentScenario.statusOf["601"] = 1;
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas, 601);
-
-    await expect(within(mine).queryByTestId("liability-detail-payment-actions-601")).toBeNull();
-  },
-};
-
-// THE CREDITOR'S SIDE: Gudang Pusat accepts or rejects Melati's pending claim and is never offered Cancel — it is not
-// its claim to take back.
-export const TheCreditorIsNeverOfferedCancel: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const tab = await teamPayments(canvas);
-
-    const menu = await paymentMenu(tab, 602);
-    await expect(within(menu).getByTestId("liability-detail-payment-accept-602")).toBeVisible();
-    await expect(within(menu).getByTestId("liability-detail-payment-reject-602")).toBeVisible();
-    await expect(within(menu).queryByTestId("liability-detail-payment-cancel-602")).toBeNull();
-  },
-};
-
-// …and once Melati has cancelled it, the creditor no longer has it to accept: the row stays in its history, marked
-// Cancelled, with neither Accept nor Reject — no step and no ⋯.
-export const ACancelledClaimLeavesTheCreditorNothingToDo: Story = {
-  beforeEach: () => {
-    liabilityPaymentScenario.statusOf["602"] = 5;
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await userEvent.click(await canvas.findByTestId("liability-detail-tab-team"));
-    const tab = await canvas.findByTestId("liability-detail-team");
-
-    await waitFor(() => expect(within(tab).getByTestId("liability-detail-payment-status-602")).toHaveTextContent("Cancelled"));
-    await expect(within(tab).queryByTestId("liability-detail-payment-actions-602")).toBeNull();
-    await expect(within(tab).queryByTestId("liability-detail-payment-step-602")).toBeNull();
+    // …and the app goes to Pembayaran ▸ Pembayaran Saya on Menunggu, filtered by this team — where the new payment waits,
+    // on top (the-team-page-links-its-payments-to-pembayaran).
+    await expect(await canvas.findByTestId("at-payments")).toBeInTheDocument();
+    const query = new URLSearchParams(canvas.getByTestId("location-search").textContent ?? "");
+    await expect(Object.fromEntries(query)).toEqual({ tab: "mine", status: "waiting", team: WAREHOUSE.id.toString() });
   },
 };
 
@@ -780,12 +441,16 @@ export const TheDebtorSeesTheLimitSetOnIt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
+    // A card of the strip, as the creditor's is: the limit, what is used of it, the 80% badge, and who set it.
     const block = await canvas.findByTestId("limit-on-you", {}, { timeout: 4000 });
+    await expect(canvas.getByTestId("liability-detail-summary")).toContainElement(block);
+    await expect(block).toHaveTextContent("Limit set on you");
+    await expect(block).toHaveTextContent("Rp 10.000.000");
     await expect(within(block).getByTestId("limit-on-you-meter-pct")).toHaveTextContent("87%");
-    await expect(within(block).getByTestId("limit-on-you-meter-warn")).toHaveTextContent(
-      "87% of the limit Gudang Pusat set",
-    );
+    await expect(within(block).getByTestId("limit-on-you-meter-warn")).toHaveTextContent("Near limit");
     await expect(block).toHaveTextContent("Set by Gudang Pusat");
+    // Nothing to edit: setting it stays Gudang Pusat's.
+    await expect(within(block).queryByTestId("limit-you-set-link")).toBeNull();
   },
 };
 
@@ -861,8 +526,8 @@ export const TheWarehouseAdminMayAskToPay: Story = {
 // ── MOBILE (every-page-has-a-mobile-story) — the phone's own arrangement (the-team-balance-phone-layout-is-accepted) ──
 //
 // Its own phone shell (the-phone-header-is-one-row, a-phone-reads-each-line-as-a-block, a-phone-filters-from-a-sheet):
-// the header one row, the cards with the position across the row, every ledger entry and payment a block, the date range
-// in the Filter sheet, and the five tabs scrolling in one row with the picked one kept in view.
+// the header one row, the cards with the position across the row, every ledger entry a block, the date range in the
+// Filter sheet, and the four views on one row of chips.
 // Gudang Pusat is the creditor here, so its icon is Request Payment alone — never Make Payment
 // (the-debtor-claims-the-creditor-decides).
 export const Mobile: Story = {
@@ -889,13 +554,12 @@ export const Mobile: Story = {
     await expect(ledger).toHaveAttribute("data-layout", "blocks");
     await expect(canvas.getByTestId("liability-detail-balance-after-501")).toHaveTextContent("Balance after Rp 8.700.000");
 
-    // The views scroll in ONE row rather than overlap — the other details' chip strip under the header
-    // (the-team-page-tabs-are-a-left-nav): every chip on the first one's line, the row wider than the screen.
+    // The views sit in ONE row rather than wrap — the other details' chip strip under the header
+    // (the-team-page-tabs-are-a-left-nav): every chip on the first one's line.
     const list = canvas.getByTestId("liability-detail-tab-all").parentElement!;
     await expect(list).toHaveAttribute("role", "tablist");
-    await expect(list.scrollWidth).toBeGreaterThan(list.clientWidth);
     const top = canvas.getByTestId("liability-detail-tab-all").getBoundingClientRect().top;
-    await expect(Math.abs(canvas.getByTestId("liability-detail-tab-team").getBoundingClientRect().top - top)).toBeLessThan(2);
+    await expect(Math.abs(canvas.getByTestId("liability-detail-tab-limits").getBoundingClientRect().top - top)).toBeLessThan(2);
   },
 };
 
@@ -920,22 +584,6 @@ export const MobileTheLedgerNamesWhoRecordedEachRow: Story = {
   },
 };
 
-// The same line on each payment block — the override's badge, the member's name alone.
-export const MobileThePaymentsNameWhoRecordedThem: Story = {
-  globals: { viewport: { value: "mobile2" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const tab = await teamPayments(canvas);
-
-    await expect(within(tab).getByTestId("liability-detail-payments")).toHaveAttribute("data-layout", "blocks");
-    const override = within(tab).getByTestId("liability-detail-payment-by-602");
-    await waitFor(() => expect(override).toHaveTextContent("Recorded by Gita Ramadhani"));
-    await expect(within(override).getByTestId("root-team-badge")).toBeVisible();
-    await expect(within(tab).getByTestId("liability-detail-payment-by-603")).toHaveTextContent("Recorded by Dewi Lestari");
-    await expect(badgesIn(tab)).toHaveLength(1);
-  },
-};
-
 // The date range opens from the counted Filter button, in a bottom sheet (a-phone-filters-from-a-sheet).
 export const MobileFiltersFromASheet: Story = {
   globals: { viewport: { value: "mobile2" } },
@@ -953,31 +601,6 @@ export const MobileFiltersFromASheet: Story = {
   },
 };
 
-// Team payments as blocks — the amount and its state, the day and the note, the proof, and the creditor's step (Terima)
-// beside its ⋯ (PaymentRows, liability-is-its-own-menu-of-three's accept).
-export const MobilePaymentsAreBlocks: Story = {
-  globals: { viewport: { value: "mobile2" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(await canvas.findByTestId("liability-detail-tab-team"));
-    const block = await canvas.findByTestId("liability-detail-payment-602");
-    await waitFor(() => expect(block).toBeVisible());
-    await expect(block.tagName).not.toBe("TR");
-    await expect(block).toHaveTextContent("Rp 2.000.000");
-    await expect(block).toHaveTextContent("Pending");
-    await expect(within(block).getByTestId("liability-detail-payment-step-602")).toBeVisible();
-    await expect(within(block).getByTestId("liability-detail-payment-actions-602")).toBeVisible();
-    await expect(within(block).getByTestId("liability-detail-proof-doc-602a")).toBeInTheDocument();
-
-    // The picked tab is scrolled into view.
-    const team = canvas.getByTestId("liability-detail-tab-team");
-    await waitFor(() =>
-      expect(team.getBoundingClientRect().right).toBeLessThanOrEqual(team.parentElement!.getBoundingClientRect().right + 1),
-    );
-  },
-};
-
 // The debtor's phone: Make Payment is its icon, beside nothing else — it was asked, so it pays.
 export const MobileTheDebtorPays: Story = {
   globals: { viewport: { value: "mobile2" } },
@@ -990,34 +613,5 @@ export const MobileTheDebtorPays: Story = {
     await expect(canvas.queryByTestId("liability-detail-request-payment")).toBeNull();
     await expect(await canvas.findByTestId("liability-detail-payment-request")).toHaveTextContent("Gudang Pusat asks you to pay");
     await expect(canvas.getByTestId("liability-detail-direction")).toHaveTextContent("You owe them");
-  },
-};
-
-// The payer's phone: the pending block's ⋯ opens a sheet holding Cancel; once confirmed the block reads Cancelled, its ⋯
-// gone.
-export const MobileThePayerCancels: Story = {
-  globals: { viewport: { value: "mobile2" } },
-  render: () => <MelatiAtGudangPusat />,
-  beforeEach: () => {
-    asTheDebtor();
-    toaster.remove();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const mine = await myPayments(canvas);
-
-    const block = within(mine).getByTestId("liability-detail-payment-602");
-    await expect(block.tagName).not.toBe("TR");
-    const dots = within(block).getByTestId("liability-detail-payment-actions-602");
-    await expect(dots).toBeVisible();
-
-    const sheet = await openRowSheet(dots, "liability-detail-payment-menu-602");
-    await pickRowMenuItem(sheet, "liability-detail-payment-cancel-602");
-    const confirm = await screen.findByTestId("confirm-action");
-    await waitFor(() => expect(confirm).toBeVisible());
-    await userEvent.click(confirm);
-
-    await waitFor(() => expect(within(block).getByTestId("liability-detail-payment-status-602")).toHaveTextContent("Cancelled"));
-    await waitFor(() => expect(within(block).queryByTestId("liability-detail-payment-actions-602")).toBeNull());
   },
 };

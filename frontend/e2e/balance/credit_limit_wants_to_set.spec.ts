@@ -85,6 +85,8 @@ const WAREHOUSES = [
 ] as const;
 type WKey = (typeof WAREHOUSES)[number]["key"];
 const codeOf = (k: WKey) => WAREHOUSES.find((w) => w.key === k)!.code;
+// Selling 1's team code — what the Set Terms dialog's team picker (a TeamSelect since #452) is picked by.
+const SELLER_CODE = `KLS${SUFFIX}`;
 const productOf = (k: WKey) => `KLP${k.toUpperCase()}${SUFFIX}`;
 
 const user = (tag: string) => `e2ekl${tag}${SUFFIX}`;
@@ -125,7 +127,7 @@ test.beforeAll(async ({ browser }) => {
   const member = async (teamId: string, tag: string, role: string) =>
     api(page, "user.v1.UserService/CreateUser", { teamId, username: user(tag), password: PASSWORD, name: personName(tag), role });
 
-  ground.seller = await team(ground.sellerName, `KLS${SUFFIX}`, "TEAM_TYPE_SELLING");
+  ground.seller = await team(ground.sellerName, SELLER_CODE, "TEAM_TYPE_SELLING");
   ground.seller2 = await team(`E2E Kl Seller Two ${SUFFIX}`, `KLT${SUFFIX}`, "TEAM_TYPE_SELLING");
   const sellerOwner = String((await member(ground.seller, "s", "ROLE_SELLING_OWNER")).user.id);
 
@@ -282,13 +284,15 @@ async function saveLimit(page: Page, limit: number, reason = "") {
 }
 
 // WHEN — the creditor sets a debtor's own limit: Batas & Ketentuan → Set Terms → the team → the limit → Save; the
-// team's own row lands on the page.
-async function setLimit(page: Page, debtor: string, limit: number, reason = "") {
+// team's own row lands on the page. Since #452 (the-liability-popups-pick-a-team-with-team-select) the team field is
+// the shared TeamSelect (picked by the team's code), and it starts EMPTY — Save stays off until a team is picked.
+async function setLimit(page: Page, debtor: string, debtorCode: string, limit: number, reason = "") {
   await openLimits(page);
   await page.getByTestId("liability-limits-set").click();
   const team = page.getByTestId("terms-counterparty");
-  await expect(team.locator(`option[value="${debtor}"]`)).toHaveCount(1);
-  await team.selectOption(debtor);
+  await expect(team).toBeVisible();
+  await expect.soft(page.getByTestId("terms-submit"), "Save before a team is picked").toBeDisabled();
+  await pickTeam(page, team, debtorCode);
   await saveLimit(page, limit, reason);
   await expect(page.getByTestId(`liability-limits-row-${debtor}`)).toBeVisible();
 }
@@ -336,17 +340,36 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 , no limit 
     await expect(page.getByTestId("liability-limits-limit-0")).toContainText("Unlimited");
 
     // WHEN — Set Terms → S → Limit of Rp 100.000, a reason, Save.
-    await setLimit(page, ground.seller, LIMIT, reason);
+    await setLimit(page, ground.seller, SELLER_CODE, LIMIT, reason);
 
     await test.step("then: limit shown on the team", async () => {
       // Batas & Ketentuan: S's own row — its limit, and how much of it S's Rp 40.000 uses.
       await expect.soft(page.getByTestId(`liability-limits-limit-${ground.seller}`)).toContainText(rp(LIMIT));
       await expect.soft(page.getByTestId(`liability-limits-used-${ground.seller}`)).toContainText(`${rp(DEBT_A)} · 40%`);
-      // W1's page for S: the meter, S's own limit (not the default's).
+      // W1's page for S: the limit card (#458 — the credit limit is a stat card among the pair's figures): S's own limit
+      // (not the default's) as its figure, and how much of it S's Rp 40.000 uses.
       await openPair(page, ground.seller);
-      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`${rp(DEBT_A)} of ${rp(LIMIT)}`);
+      await expect.soft(page.getByTestId("liability-detail-summary").getByTestId("limit-you-set")).toBeVisible();
+      await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(LIMIT));
+      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`${rp(DEBT_A)} used`);
       await expect.soft(page.getByTestId("limit-you-set-meter-pct")).toHaveText("40%");
       await expect.soft(page.getByTestId("limit-you-set-inherited")).toHaveCount(0);
+    });
+
+    // regression (#458, the-team-page-links-its-payments-to-pembayaran): the team page's views are All · Receivable ·
+    // Payable · Limit changes — the last the pair's limit log, S's change in it.
+    await test.step("regression: W1's page for S lists the change under Limit changes (#458)", async () => {
+      const nav = page.locator('[role="tab"][data-testid^="liability-detail-tab-"]');
+      expect
+        .soft(await nav.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))))
+        .toEqual(["liability-detail-tab-all", "liability-detail-tab-receivable", "liability-detail-tab-payable", "liability-detail-tab-limits"]);
+      await expect.soft(page.getByTestId("liability-detail-tab-limits")).toContainText("Limit changes");
+      await page.getByTestId("liability-detail-tab-limits").click();
+      await expect(page.getByTestId("liability-detail-tab-limits")).toHaveAttribute("aria-selected", "true");
+      const changes = page.getByTestId("liability-detail-limits").locator('[data-testid^="terms-change-"]');
+      await expect.soft(changes).toHaveCount(1);
+      await expect.soft(changes.first()).toContainText(rp(LIMIT));
+      await expect.soft(changes.first()).toContainText(reason);
     });
 
     await test.step("then: limit recorded in history", async () => {
@@ -366,8 +389,8 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 , no limit 
       await expect.soft(seller.getByTestId("liability-detail-page")).toBeVisible();
       const onYou = seller.getByTestId("limit-on-you");
       await expect.soft(onYou).toBeVisible();
-      await expect.soft(seller.getByTestId("limit-on-you-meter")).toContainText(rp(LIMIT));
-      await expect.soft(onYou).toContainText(ground.warehouseNames.a!);
+      await expect.soft(seller.getByTestId("limit-on-you-value")).toHaveText(rp(LIMIT));
+      await expect.soft(seller.getByTestId("limit-on-you-note")).toHaveText(`Set by ${ground.warehouseNames.a!}`);
       await seller.close();
     });
   });
@@ -391,13 +414,13 @@ test.describe("warehouse:owner wants to cap a team's debt (default limit Rp 100.
       for (const debtor of [ground.seller, ground.seller2]) {
         await openPair(page, debtor);
         await expect.soft(page.getByTestId("limit-you-set-inherited")).toBeVisible();
-        await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`of ${rp(LIMIT)}`);
+        await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(LIMIT));
       }
       // And the seller reads that limit as set on it.
       const seller = await browser.newPage();
       await signInAs(seller, "s", ground.seller);
       await seller.goto(`/liability/${ground.warehouses.b}`);
-      await expect.soft(seller.getByTestId("limit-on-you-meter")).toContainText(rp(LIMIT));
+      await expect.soft(seller.getByTestId("limit-on-you-value")).toHaveText(rp(LIMIT));
       await seller.close();
     });
   });
@@ -408,15 +431,16 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 owes us Rp 
     await signInAs(page, "wc", ground.warehouses.c!);
 
     // WHEN — Set Terms → S → Limit of Rp 100.000 (the Rp 80.000 owed is 80% of it), Save.
-    await setLimit(page, ground.seller, LIMIT);
+    await setLimit(page, ground.seller, SELLER_CODE, LIMIT);
 
     await test.step("then: warning shown on liability and in the order form", async () => {
       // W3's Batas & Ketentuan: S's row at 80%, Near limit.
       await expect.soft(page.getByTestId(`liability-limits-used-${ground.seller}`)).toContainText(`${rp(DEBT)} · 80%`);
       await expect.soft(page.getByTestId(`liability-limits-used-${ground.seller}-warn`)).toHaveText("Near limit");
-      // W3's page for S — the meter: 80%, Near limit.
+      // W3's page for S — the limit card: Rp 100.000, Rp 80.000 used, 80%, Near limit.
       await openPair(page, ground.seller);
-      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`${rp(DEBT)} of ${rp(LIMIT)}`);
+      await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(LIMIT));
+      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`${rp(DEBT)} used`);
       await expect.soft(page.getByTestId("limit-you-set-meter-pct")).toHaveText("80%");
       await expect.soft(page.getByTestId("limit-you-set-meter-warn")).toHaveText("Near limit");
       // The warehouse's liability list: S's row marked near its limit.
@@ -426,9 +450,11 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 owes us Rp 
 
       const seller = await browser.newPage();
       await signInAs(seller, "s", ground.seller);
-      // The seller's own liability page: 80% of the limit the warehouse set.
+      // The seller's own liability page: the limit the warehouse set, 80% of it used, Near limit.
       await seller.goto(`/liability/${ground.warehouses.c}`);
-      await expect.soft(seller.getByTestId("limit-on-you-meter-warn")).toContainText("80% of the limit");
+      await expect.soft(seller.getByTestId("limit-on-you-value")).toHaveText(rp(LIMIT));
+      await expect.soft(seller.getByTestId("limit-on-you-meter-pct")).toHaveText("80%");
+      await expect.soft(seller.getByTestId("limit-on-you-meter-warn")).toHaveText("Near limit");
       // The seller's order form: the warehouse's Debt Limits row marked Near limit — a warning, never a hold.
       await fill(seller, "c", `KL${SUFFIX}C8`);
       const warn = seller.getByTestId(`credit-row-${ground.warehouses.c}`).getByTestId(`credit-warn-${ground.warehouses.c}`);

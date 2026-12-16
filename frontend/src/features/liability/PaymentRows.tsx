@@ -1,5 +1,8 @@
+import { useState } from "react";
+import type { MouseEvent } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Flex, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Flex, Link, Stack, Table, Text } from "@chakra-ui/react";
 import { Ban, Check, Wallet, X } from "lucide-react";
 
 import { LiabilityPaymentStatus, type LiabilityPayment } from "../../gen/warehouse/liability/v1/liability_pb";
@@ -13,6 +16,7 @@ import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { useActors } from "../users/queries";
 import { PaymentProof } from "./PaymentProof";
+import { PaymentDetailDialog } from "./PaymentDetailDialog";
 import { statusKey, statusPalette } from "./paymentStatus";
 
 /** Which side of a payment a list shows — *My Payment* (this team paid) or *Other Team Payment* (it was paid). */
@@ -25,8 +29,8 @@ export function counterpartyOf(payment: LiabilityPayment, teamId: bigint): bigin
 
 /**
  * Each part's test id, as a PREFIX — the payment's id is appended (`<row>-<id>`), except `list`, the container's own.
- * Two pages draw these rows and each keeps its own names: the team page the ones its specs already read
- * (`liability-detail-payment-<id>`, `-status-`, `-by-`, `liability-detail-reason-<id>`), Pembayaran `liability-payments-*`.
+ * Kewajiban ▸ Pembayaran's are `liability-payments-*`; the team page drew these rows under its own names until it
+ * stopped listing payments (the-team-page-links-its-payments-to-pembayaran).
  */
 export interface PaymentRowIds {
   list: string;
@@ -59,25 +63,6 @@ export const PAYMENTS_PAGE_IDS: PaymentRowIds = {
   cancel: "liability-payments-cancel",
 };
 
-/**
- * The team page's names — the row, its status, who recorded it and a refusal's reason keep the ids they had; the acts
- * are new parts (the step and the ⋯'s items), so they carry new names, never the old inline buttons'.
- */
-export const TEAM_PAGE_PAYMENT_IDS: PaymentRowIds = {
-  list: "liability-detail-payments",
-  row: "liability-detail-payment",
-  status: "liability-detail-payment-status",
-  by: "liability-detail-payment-by",
-  reason: "liability-detail-reason",
-  team: "liability-detail-payment-team",
-  step: "liability-detail-payment-step",
-  actions: "liability-detail-payment-actions",
-  menu: "liability-detail-payment-menu",
-  accept: "liability-detail-payment-accept",
-  reject: "liability-detail-payment-reject",
-  cancel: "liability-detail-payment-cancel",
-};
-
 export interface PaymentRowsProps {
   rows: LiabilityPayment[];
   /** The tab these rows are — *Other Team Payment* rows are the ones this team accepts or rejects. */
@@ -106,15 +91,14 @@ export interface PaymentRowsProps {
   onAccept: (payment: LiabilityPayment) => void;
   onReject: (payment: LiabilityPayment) => void;
   onCancel: (payment: LiabilityPayment) => void;
-  /** A row opens the team page of its pair — Pembayaran's rows; the team page's own rows open nothing. */
-  onOpenTeam?: (counterpartyId: bigint) => void;
   ids: PaymentRowIds;
 }
 
-// THE PAYMENT ROWS — ONE table for the two pages that list payments (owner A, liability-is-its-own-menu-of-three's
-// accept: *"the team page's two payment tabs take the new page's rows … one table for both pages"*): Kewajiban ▸
-// Pembayaran (every team, a Team column, a row opening its pair) and the team page's *Pembayaran saya* / *Pembayaran tim*
-// tabs (one pair).
+// THE PAYMENT ROWS — Kewajiban ▸ Pembayaran's table (every team, a Team column whose name links to the pair's team page).
+// The team page drew the same rows on its two payment tabs (owner A, liability-is-its-own-menu-of-three's accept) until
+// it stopped listing payments: it now links here by team (the-team-page-links-its-payments-to-pembayaran).
+//
+// A ROW OPENS ITS PAYMENT'S POPUP (owner, a-payment-opens-in-a-popup: *"use popup"*) — mounted here, with the rows.
 //
 // The acts sit on the row (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): a pending payment
 // another team recorded carries ONE step, *Terima* — this team's next step on it, drawn from 1440
@@ -134,10 +118,11 @@ export function PaymentRows({
   onAccept,
   onReject,
   onCancel,
-  onOpenTeam,
   ids,
 }: PaymentRowsProps) {
   const { t } = useTranslation();
+  // A PAYMENT'S POPUP — the payment shown is kept while it shuts, so it never empties on its way out.
+  const [detail, setDetail] = useState<{ payment: LiabilityPayment | null; open: boolean }>({ payment: null, open: false });
   // WHO RECORDED EACH (the-team-balance-recorded-by-is-accepted) — named in one batch, the "by Root team" badge on an
   // override (`recorded_is_override`); 0 is a claim nobody was recorded for — a dash, and never a badge.
   const people = useActors(rows.map((p) => p.recordedBy)).data;
@@ -216,15 +201,35 @@ export function PaymentRows({
       </Text>
     );
 
+  // THE TEAM'S NAME — a LINK to the pair's team page, the row itself opening the payment's popup
+  // (a-payment-opens-in-a-popup: *"the row's team name stays a link to the team page"*). Its click stops at the link, so
+  // it never opens the popup too.
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  const teamName = (p: LiabilityPayment, size?: string) => {
+    if (!team) return null;
+    const name = team.nameOf(otherOf(p));
+
+    return (
+      <Link asChild fontWeight="medium" fontSize={size} color="fg" maxW="full" display="block" truncate>
+        <RouterLink
+          to={`/liability/${otherOf(p)}`}
+          title={t("liabilityPayments.detailOpenTeam", { name })}
+          onClick={stop}
+          data-testid={`${ids.team}-${p.id}`}
+        >
+          {name}
+        </RouterLink>
+      </Link>
+    );
+  };
+
   const teamCell = (p: LiabilityPayment) => {
     if (!team) return null;
     const kind = team.kindOf(otherOf(p));
 
     return (
       <Stack gap="0" minW="0">
-        <Text fontWeight="medium" truncate data-testid={`${ids.team}-${p.id}`}>
-          {team.nameOf(otherOf(p))}
-        </Text>
+        {teamName(p)}
         {kind && (
           <Text fontSize="xs" color="fg.subtle">
             {kind}
@@ -234,124 +239,150 @@ export function PaymentRows({
     );
   };
 
-  const open = onOpenTeam ? (p: LiabilityPayment) => onOpenTeam(otherOf(p)) : undefined;
+  // A ROW'S CLICK — its payment's popup, on both pages.
+  const open = (p: LiabilityPayment) => setDetail({ payment: p, open: true });
+
+  // THE POPUP — mounted BESIDE the rows, never inside one: a click in the portalled popup would bubble to the row's own
+  // click and open it again (CLAUDE.md, a row's dialogs). Its acts are the row's, by the same rules.
+  const shown = detail.payment;
+  const popupLayer = (
+    <PaymentDetailDialog
+      open={detail.open}
+      payment={shown}
+      onClose={() => setDetail((d) => ({ ...d, open: false }))}
+      teamId={teamId}
+      counterpartyName={shown && team ? team.nameOf(otherOf(shown)) : undefined}
+      acts={
+        shown
+          ? {
+              accept: decides(shown) ? () => onAccept(shown) : undefined,
+              reject: decides(shown) ? () => onReject(shown) : undefined,
+              cancel: cancels(shown) ? () => onCancel(shown) : undefined,
+            }
+          : {}
+      }
+      sheet={phone}
+    />
+  );
 
   if (phone) {
     // ONE BLOCK PER PAYMENT: the amount and its status, the team, when and the note, who recorded it, the proof — and the
     // step and the ⋯ (a bottom sheet) at its foot.
     return (
-      <Stack gap="0" data-testid={ids.list} data-layout="blocks">
-        {rows.map((p) => (
-          <Box
-            key={p.id.toString()}
-            py="2.5"
-            px="1"
-            borderBottomWidth="1px"
-            borderColor="border.muted"
-            cursor={open ? "pointer" : undefined}
-            _active={open ? { bg: "bg.muted" } : undefined}
-            data-testid={`${ids.row}-${p.id}`}
-            onClick={open ? () => open(p) : undefined}
-          >
-            <Flex justify="space-between" align="center" gap="3">
-              <Text fontSize="sm" fontWeight="bold" whiteSpace="nowrap">
-                {formatRupiah(p.amount)}
-              </Text>
-              {status(p)}
-            </Flex>
-            {team && (
-              <Text fontSize="sm" fontWeight="medium" mt="0.5" truncate data-testid={`${ids.team}-${p.id}`}>
-                {team.nameOf(otherOf(p))}
-              </Text>
-            )}
-            <Text fontSize="xs" color="fg.muted" mt="0.5" lineClamp={1} title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
-              {formatUnixDateTimeShort(p.createdAtUnix)}
-              {p.note ? ` · ${p.note}` : ""}
-            </Text>
-            <Text fontSize="xs" color="fg.muted" mt="0.5" data-testid={`${ids.by}-${p.id}`}>
-              <ActorName name={t("liabilityDetail.recordedBy", { name: byOf(p).name })} isOverride={byOf(p).isOverride} size="xs" />
-            </Text>
-            {reason(p)}
-            <Flex justify="space-between" align="center" gap="2" mt="1.5" wrap="wrap" onClick={(e) => e.stopPropagation()}>
-              <PaymentProof teamId={teamId} documentIds={p.documentIds} />
-              <Flex gap="2" align="center">
-                {stepOf(p)}
-                <RowMenuButton
-                  title={menuTitle(p)}
-                  items={itemsOf(p)}
-                  label={t("liabilityPayments.rowActions")}
-                  testId={`${ids.actions}-${p.id}`}
-                  menuTestId={`${ids.menu}-${p.id}`}
-                />
+      <>
+        <Stack gap="0" data-testid={ids.list} data-layout="blocks">
+          {rows.map((p) => (
+            <Box
+              key={p.id.toString()}
+              py="2.5"
+              px="1"
+              borderBottomWidth="1px"
+              borderColor="border.muted"
+              cursor="pointer"
+              _active={{ bg: "bg.muted" }}
+              data-testid={`${ids.row}-${p.id}`}
+              onClick={() => open(p)}
+            >
+              <Flex justify="space-between" align="center" gap="3">
+                <Text fontSize="sm" fontWeight="bold" whiteSpace="nowrap">
+                  {formatRupiah(p.amount)}
+                </Text>
+                {status(p)}
               </Flex>
-            </Flex>
-          </Box>
-        ))}
-      </Stack>
+              {team && <Box mt="0.5">{teamName(p, "sm")}</Box>}
+              <Text fontSize="xs" color="fg.muted" mt="0.5" lineClamp={1} title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
+                {formatUnixDateTimeShort(p.createdAtUnix)}
+                {p.note ? ` · ${p.note}` : ""}
+              </Text>
+              <Text fontSize="xs" color="fg.muted" mt="0.5" data-testid={`${ids.by}-${p.id}`}>
+                <ActorName name={t("liabilityDetail.recordedBy", { name: byOf(p).name })} isOverride={byOf(p).isOverride} size="xs" />
+              </Text>
+              {reason(p)}
+              <Flex justify="space-between" align="center" gap="2" mt="1.5" wrap="wrap" onClick={(e) => e.stopPropagation()}>
+                <PaymentProof teamId={teamId} documentIds={p.documentIds} />
+                <Flex gap="2" align="center">
+                  {stepOf(p)}
+                  <RowMenuButton
+                    title={menuTitle(p)}
+                    items={itemsOf(p)}
+                    label={t("liabilityPayments.rowActions")}
+                    testId={`${ids.actions}-${p.id}`}
+                    menuTestId={`${ids.menu}-${p.id}`}
+                  />
+                </Flex>
+              </Flex>
+            </Box>
+          ))}
+        </Stack>
+        {popupLayer}
+      </>
     );
   }
 
   return (
-    // The table scrolls inside its own box, never the page.
-    <Box overflowX="auto" w="full" maxW="full" minW="0">
-      <Table.Root size="sm" data-testid={ids.list}>
-        <Table.Header>
-          <Table.Row>
-            <Table.ColumnHeader>{t("liabilityPayments.colRecorded")}</Table.ColumnHeader>
-            {team && <Table.ColumnHeader>{t("liabilityPayments.colTeam")}</Table.ColumnHeader>}
-            <Table.ColumnHeader textAlign="end">{t("liabilityDetail.colAmount")}</Table.ColumnHeader>
-            <Table.ColumnHeader>{t("liabilityDetail.colNote")}</Table.ColumnHeader>
-            {/* §Payment Flow's middle step — *"Team B check manually"* — needs something to look at. */}
-            <Table.ColumnHeader>{t("liabilityDetail.colProof")}</Table.ColumnHeader>
-            <Table.ColumnHeader>{t("liabilityDetail.colStatus")}</Table.ColumnHeader>
-            <Table.ColumnHeader />
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {rows.map((p) => (
-            <RowMenu key={p.id.toString()} title={menuTitle(p)} items={itemsOf(p)} testId={`${ids.menu}-${p.id}`}>
-              <Table.Row
-                cursor={open ? "pointer" : undefined}
-                data-testid={`${ids.row}-${p.id}`}
-                onClick={open ? () => open(p) : undefined}
-              >
-                {/* WHEN, AND WHO RECORDED IT — one column (the found-request list's *Dilaporkan* shape): the date leads, the
-                    person under it, so the note keeps a readable width beside the open sidebar of a 1024 screen. */}
-                <Table.Cell>
-                  <Stack gap="0" align="flex-start">
-                    <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
-                      {formatUnixDateTimeShort(p.createdAtUnix)}
-                    </Text>
-                    <Box fontSize="xs" color="fg.muted" data-testid={`${ids.by}-${p.id}`}>
-                      <ActorName name={byOf(p).name} isOverride={byOf(p).isOverride} size="xs" />
-                    </Box>
-                  </Stack>
-                </Table.Cell>
-                {team && <Table.Cell maxW="14rem">{teamCell(p)}</Table.Cell>}
-                <Table.Cell textAlign="end" whiteSpace="nowrap" fontWeight="medium">
-                  {formatRupiah(p.amount)}
-                </Table.Cell>
-                <Table.Cell color="fg.muted" minW="8rem">
-                  <Stack gap="0">
-                    <Text>{p.note || "—"}</Text>
-                    {reason(p)}
-                  </Stack>
-                </Table.Cell>
-                <Table.Cell onClick={(e) => e.stopPropagation()}>
-                  <PaymentProof teamId={teamId} documentIds={p.documentIds} />
-                </Table.Cell>
-                <Table.Cell>{status(p)}</Table.Cell>
-                <Table.Cell>
-                  <Flex align="center" justify="flex-end" gap="2">
-                    {stepOf(p)}
-                    <RowMenuDots label={t("liabilityPayments.rowActions")} testId={`${ids.actions}-${p.id}`} />
-                  </Flex>
-                </Table.Cell>
-              </Table.Row>
-            </RowMenu>
-          ))}
-        </Table.Body>
-      </Table.Root>
-    </Box>
+    <>
+      {/* The table scrolls inside its own box, never the page. */}
+      <Box overflowX="auto" w="full" maxW="full" minW="0">
+        <Table.Root size="sm" data-testid={ids.list}>
+          <Table.Header>
+            <Table.Row>
+              <Table.ColumnHeader>{t("liabilityPayments.colRecorded")}</Table.ColumnHeader>
+              {team && <Table.ColumnHeader>{t("liabilityPayments.colTeam")}</Table.ColumnHeader>}
+              <Table.ColumnHeader textAlign="end">{t("liabilityDetail.colAmount")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("liabilityDetail.colNote")}</Table.ColumnHeader>
+              {/* §Payment Flow's middle step — *"Team B check manually"* — needs something to look at. */}
+              <Table.ColumnHeader>{t("liabilityDetail.colProof")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("liabilityDetail.colStatus")}</Table.ColumnHeader>
+              <Table.ColumnHeader />
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {rows.map((p) => (
+              <RowMenu key={p.id.toString()} title={menuTitle(p)} items={itemsOf(p)} testId={`${ids.menu}-${p.id}`}>
+                <Table.Row
+                  cursor="pointer"
+                  data-testid={`${ids.row}-${p.id}`}
+                  onClick={() => open(p)}
+                >
+                  {/* WHEN, AND WHO RECORDED IT — one column (the found-request list's *Dilaporkan* shape): the date leads, the
+                      person under it, so the note keeps a readable width beside the open sidebar of a 1024 screen. */}
+                  <Table.Cell>
+                    <Stack gap="0" align="flex-start">
+                      <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(p.createdAtUnix)}>
+                        {formatUnixDateTimeShort(p.createdAtUnix)}
+                      </Text>
+                      <Box fontSize="xs" color="fg.muted" data-testid={`${ids.by}-${p.id}`}>
+                        <ActorName name={byOf(p).name} isOverride={byOf(p).isOverride} size="xs" />
+                      </Box>
+                    </Stack>
+                  </Table.Cell>
+                  {team && <Table.Cell maxW="14rem">{teamCell(p)}</Table.Cell>}
+                  <Table.Cell textAlign="end" whiteSpace="nowrap" fontWeight="medium">
+                    {formatRupiah(p.amount)}
+                  </Table.Cell>
+                  <Table.Cell color="fg.muted" minW="8rem">
+                    <Stack gap="0">
+                      <Text>{p.note || "—"}</Text>
+                      {reason(p)}
+                    </Stack>
+                  </Table.Cell>
+                  <Table.Cell onClick={(e) => e.stopPropagation()}>
+                    <PaymentProof teamId={teamId} documentIds={p.documentIds} />
+                  </Table.Cell>
+                  <Table.Cell>{status(p)}</Table.Cell>
+                  <Table.Cell>
+                    <Flex align="center" justify="flex-end" gap="2">
+                      {stepOf(p)}
+                      <RowMenuDots label={t("liabilityPayments.rowActions")} testId={`${ids.actions}-${p.id}`} />
+                    </Flex>
+                  </Table.Cell>
+                </Table.Row>
+              </RowMenu>
+            ))}
+          </Table.Body>
+        </Table.Root>
+      </Box>
+      {popupLayer}
+    </>
   );
 }

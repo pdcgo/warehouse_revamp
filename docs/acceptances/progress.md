@@ -399,3 +399,11 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `warehouse:admin` wants to add a person to the team · [open menu `Users` · action: `Add Member`](user/member.md#who-gives-which-role) (1 then: ⬜ 1)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to add a person to the team · [call API `UserService/TeamUserUpdate`](user/member.md#who-gives-which-role) (2 thens: ⬜ 2)
 - `selling:admin` · `warehouse:admin` wants to change a member's role · [call API `UserService/TeamUserUpdate`](user/member.md#who-gives-which-role) (1 then: ⬜ 1)
+
+## 2026-12-15
+
+- `selling:owner` wants to see the payments with one team · [list payments filtered by team `Warehouse 1`](balance/payment.md) (1 then: ✅ 1)
+- `selling:owner` · `selling:admin` wants to see the payments with one team · [call API `LiabilityPaymentService/LiabilityPaymentList`](balance/payment.md) (1 then: ✅ 1)
+- `selling:owner` wants to see the payments with one team · [list payments filtered by status `Menunggu` and team `Warehouse 1`](balance/payment.md) (1 then: ✅ 1)
+- `warehouse:owner` wants to see what waits on a team · [open team page `Selling 1`](balance/payment.md) (3 thens: ✅ 3)
+- `warehouse:owner` · `warehouse:admin` wants to see what waits on a team · [call API `LiabilityService/LiabilityPositionList`](balance/payment.md) (2 thens: ✅ 2)

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { SUFFIX, login, api, readyAt } from "../shared/restock_helpers";
 import { API_URL } from "../env";
+import { openPayments } from "../shared/payments_page";
 
 // ── selling:owner wants to cancel an order — the checks behind docs/acceptances/inventory/order.md (## create) ──────
 //
@@ -65,7 +66,7 @@ import { API_URL } from "../env";
 // - `warehouse fee reversed in liability` — the seller's ledger with W·r: "Order fee" and its Reversal, both Rp 1.000.
 // - `warehouse owes the selling team the fee` — the pair turns: the seller's page reads Rp 1.000 *They owe you*, W·r's
 //   (warehouse:admin) Rp 1.000 *You owe them*, and the server's position is +Rp 1.000 from the seller's side.
-// - `payment stays accepted, money not returned to the account` — My payments still reads Accepted (CONFIRMED on the
+// - `payment stays accepted, money not returned to the account` — My Payment still reads Accepted (CONFIRMED on the
 //   server — an-accepted-payment-is-final), and the account it was paid from keeps its balance (read three times over
 //   4 s, after the reversal landed) and its rows: nothing is posted back to it.
 // (product fee already paid) — the same with a borrowed product: the cross team is one of its OWN (X·r, 20% markup, its
@@ -459,12 +460,10 @@ test.describe("selling:owner wants to cancel an order", () => {
     await expect(p.getByTestId("liability-detail-direction")).toHaveText(direction, { timeout: 3_000 });
   }
 
-  // The paying team's own payments with the counterparty: the pair page, My payments.
+  // The paying team's own payments with the counterparty: Pembayaran ▸ My Payment, filtered by it (#458 — the team page
+  // lists no payment any more; shared/payments_page.ts).
   async function openMine(p: Page, counterparty: string) {
-    await openPair(p, counterparty);
-    await p.getByTestId("liability-detail-tab-mine").click();
-
-    return p.getByTestId("liability-detail-mine");
+    return openPayments(p, "mine", counterparty);
   }
 
   // The team's balance with ONE counterparty, by the server — positive: they owe the team; negative: the team owes.
@@ -702,7 +701,7 @@ test.describe("selling:owner wants to cancel an order", () => {
     await signIn(page, username(OWNER.key), ground.team);
     await pairReads(page, paid.creditor, "Rp 0", "Square");
     const mine = await openMine(page, paid.creditor);
-    await expect(mine.getByTestId(`liability-detail-payment-status-${paid.payment}`)).toHaveText("Accepted");
+    await expect(mine.getByTestId(`liability-payments-status-${paid.payment}`)).toHaveText("Accepted");
     const balance = await accountBalance(page, ground.team, paid.account);
     expect(balance).toBe(PAID_OPENING - FEE);
     const rows = await accountRows(page, paid.account);
@@ -731,7 +730,7 @@ test.describe("selling:owner wants to cancel an order", () => {
 
     await test.step("then: payment stays accepted, money not returned to the account", async () => {
       const after = await openMine(page, paid.creditor);
-      await expect.soft(after.getByTestId(`liability-detail-payment-status-${paid.payment}`)).toHaveText("Accepted");
+      await expect.soft(after.getByTestId(`liability-payments-status-${paid.payment}`)).toHaveText("Accepted");
       expect.soft(await paymentStatus(page, ground.team, paid.creditor, paid.payment)).toBe("LIABILITY_PAYMENT_STATUS_CONFIRMED");
       // The account the fee was paid from keeps what it had — read three times over 4 s, after the reversal landed…
       for (let i = 0; i < 3; i++) {

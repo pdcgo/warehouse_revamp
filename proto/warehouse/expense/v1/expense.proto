@@ -373,6 +373,14 @@ message ExpenseListFilter {
   // One TYPE, or UNSPECIFIED for all of them — beside `kind` (the group): the screen's filter takes a group or one type
   // of it (expense-types-sit-under-groups), and sends both, so the group still narrows when the type is cleared.
   ExpenseType type = 5 [(buf.validate.field).enum.defined_only = true];
+  // THE ACCOUNT THAT PAID — Biaya's *Dibayar dari* filter (the-expenses-list-takes-the-list-shape), or 0 for all of them.
+  // A correction carries its expense's account (a-correction-follows-the-expenses-account), so the two are found
+  // together; an expense made before Paid from names none and is found only with 0.
+  uint64 finance_account_id = 6;
+  // WORDS IN THE NOTE — Biaya's search (the-expenses-list-takes-the-list-shape), case-insensitive, as typed (trimmed);
+  // empty = every note. An expense and its corrections MATCH TOGETHER: the words found in the expense's note or in any
+  // correction's note bring the expense and every correction of it, so a figure never counts half an expense.
+  string search = 7 [(buf.validate.field).string.max_len = 100];
 }
 
 message ExpenseListFilterSort {
@@ -408,6 +416,11 @@ message ExpenseListRequest {
 
   // Grows with every expense ever recorded, so it pages (HARD RULE 9).
   warehouse.common.v1.CommonPagination page = 5 [(buf.validate.field).required = true];
+
+  // NO TOTALS in the answer — a phone's Biaya while its statistics are shut (the-expenses-list-takes-the-list-shape:
+  // shut behind 📊, nothing read until opened — the-statistics-are-shut-and-read-when-opened), and the export walking
+  // every page. Off (the default), the answer carries `totals` as before.
+  bool skip_totals = 6;
 }
 
 // What the filtered period cost, by group, by type and in total — the month card of the-expense-types-prototype-is-accepted:
@@ -494,7 +507,10 @@ message ExpenseListResponse {
   // The expense ids in sorted (page) order.
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
-  // The period's totals (whole filtered set, not the page) — an additive aggregate the UI needs.
+  // The period's totals (whole filtered set, not the page) — an additive aggregate the UI needs. They count EVERY filter
+  // BUT the group and the type (`kind`, `type` — Jenis): Biaya's card strip keeps every group's figure while one is
+  // chosen (the-expenses-list-takes-the-list-shape, its accepted README point 5); the chosen group's or type's own figure
+  // is its `by_kind` / `by_type` entry. Absent when the request sets `skip_totals`.
   ExpenseTotals totals = 4;
 }
 

@@ -55,7 +55,7 @@ type Story = StoryObj<typeof meta>;
 
 const rp = (n: number) => formatRupiah(n);
 
-async function openRecord(canvasElement: HTMLElement, first = "expenses-total-spending") {
+async function openRecord(canvasElement: HTMLElement, first = "expenses-table") {
   const canvas = within(canvasElement);
   await canvas.findByTestId(first, {}, { timeout: 4000 });
   await userEvent.click(canvas.getByTestId("open-record-cost"));
@@ -224,10 +224,10 @@ export const RecordADeposit: Story = {
     await expect(canvas.getByTestId("expense-amount-600")).toHaveTextContent(rp(500_000));
     await expect(canvas.getByTestId("expense-mark-600-capital")).toBeInTheDocument();
     await expect(canvas.getByTestId("expense-mark-600-in")).toBeInTheDocument();
-    await expect(canvas.getByTestId("expenses-total-capital")).toHaveTextContent(rp(MONTH.capital - 500_000));
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(MONTH.total - 500_000));
+    await expect(canvas.getByTestId("expenses-card-capital-value")).toHaveTextContent(rp(MONTH.capital - 500_000));
+    await expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(rp(MONTH.total - 500_000));
     // Spending does not move — capital is never an expense.
-    await expect(canvas.getByTestId("expenses-total-spending")).toHaveTextContent(rp(MONTH.spending));
+    await expect(canvas.getByTestId("expenses-card-spending-value")).toHaveTextContent(rp(MONTH.spending));
     // What the dialog SENT: the type, and its group as the kind.
     await expect(expenseScenario.lastCreate?.type).toBe(ExpenseType.CAPITAL_DEPOSIT);
     await expect(expenseScenario.lastCreate?.kind).toBe(ExpenseKind.OTHER);

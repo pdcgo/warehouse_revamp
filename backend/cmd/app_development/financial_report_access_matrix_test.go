@@ -170,12 +170,20 @@ func frmCheck(t *testing.T, c frmCaller, read string, teamType teamv1.TeamType, 
 
 func TestFinancialReportAccessMatrix(t *testing.T) {
 	w := fraSeed(t)
-	month := fraDay(fraMonth(0))
 
+	// Each caller by month and by DAY (Harian, #455): a grain changes no one's access.
+	for _, grain := range frGrains() {
+		t.Run(grain.name, func(t *testing.T) {
+			frmMatrix(t, w, grain)
+		})
+	}
+}
+
+func frmMatrix(t *testing.T, w *fraWorld, grain frGrain) {
 	for _, c := range frmCallers() {
 		t.Run(c.who, func(t *testing.T) {
 			income, err := w.client.FinancialReportIncomeStatement(context.Background(), frmReq(t, c, &financial_reportv1.FinancialReportIncomeStatementRequest{
-				TeamId: c.team, GroupBy: frMonthly, From: month,
+				TeamId: c.team, GroupBy: grain.group, From: grain.from,
 			}))
 
 			var teamType teamv1.TeamType
@@ -189,7 +197,7 @@ func TestFinancialReportAccessMatrix(t *testing.T) {
 			frmCheck(t, c, "Laba Rugi", teamType, current, err, frmOwnLine[c.teamType][0])
 
 			balance, err := w.client.FinancialReportBalanceSheet(context.Background(), frmReq(t, c, &financial_reportv1.FinancialReportBalanceSheetRequest{
-				TeamId: c.team, GroupBy: frMonthly, From: month,
+				TeamId: c.team, GroupBy: grain.group, From: grain.from,
 			}))
 			if err == nil {
 				teamType, current = balance.Msg.GetTeamType(), balance.Msg.GetCurrent()
@@ -203,7 +211,7 @@ func TestFinancialReportAccessMatrix(t *testing.T) {
 					outcome = c.refused.String()
 				}
 
-				t.Logf("THEN %s: team %d MONTHLY %s → %s", c.who, c.team, month, outcome)
+				t.Logf("THEN %s: team %d %s %s → %s", c.who, c.team, grain.name, grain.from, outcome)
 			}
 		})
 	}

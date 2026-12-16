@@ -31,7 +31,11 @@ func TestPerf_LiabilityPaymentList(t *testing.T) {
 INSERT INTO liability_payments (payer_team_id, creditor_team_id, amount, status, created_at)
 SELECT CASE WHEN g % 3 = 0 THEN ?::bigint ELSE ?::bigint END,
        CASE WHEN g % 3 = 0 THEN ?::bigint ELSE ?::bigint END,
-       1000 + g % 97, CASE WHEN g % 5 = 0 THEN 'recorded' ELSE 'confirmed' END,
+       1000 + g % 97,
+       -- Mostly accepted, a fifth waiting, and the rare refusals the status tabs exist to find: ~1% rejected, ~1%
+       -- cancelled (each-payment-tab-splits-by-status).
+       CASE WHEN g % 5 = 0 THEN 'recorded' WHEN g % 97 = 1 THEN 'rejected' WHEN g % 89 = 2 THEN 'cancelled'
+            ELSE 'confirmed' END,
        TIMESTAMPTZ '2026-01-01 00:00:00+07' + (g * 400 / 20000) * INTERVAL '1 day' + (g % 1440) * INTERVAL '1 minute'
 FROM generate_series(1, 20000) AS g`, other, selling, selling, other).Error
 		if err != nil {
@@ -58,6 +62,10 @@ FROM generate_series(1, 20000) AS g`, other, selling, selling, other).Error
 			From: "2026-07-01", To: "2026-07-07",
 		}},
 		{"the oldest week", &liabilityv1.LiabilityPaymentListFilter{From: "2026-01-01", To: "2026-01-07"}},
+		{"their payments, cancelled", &liabilityv1.LiabilityPaymentListFilter{
+			Side:   liabilityv1.LiabilityPaymentSide_LIABILITY_PAYMENT_SIDE_RECEIVED,
+			Status: liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CANCELLED,
+		}},
 	} {
 		c.filter.CounterpartyId = warehouse
 
@@ -71,5 +79,57 @@ FROM generate_series(1, 20000) AS g`, other, selling, selling, other).Error
 
 			return err
 		})
+	}
+
+	// THE PEMBAYARAN PAGE (each-payment-tab-splits-by-status): every team at once (counterparty 0), one side per outer
+	// tab, one status per inner tab — 133 000 payments selling made and 67 000 it received, across ten teams. The rare
+	// statuses (rejected, cancelled ~1% each) are the costly tabs: the page's 50 rows sit far apart in id order.
+	paid := liabilityv1.LiabilityPaymentSide_LIABILITY_PAYMENT_SIDE_PAID
+	received := liabilityv1.LiabilityPaymentSide_LIABILITY_PAYMENT_SIDE_RECEIVED
+
+	cases := []struct {
+		name   string
+		side   liabilityv1.LiabilityPaymentSide
+		status liabilityv1.LiabilityPaymentStatus
+	}{
+		{"every team, my payments, Semua", paid, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_UNSPECIFIED},
+		{"every team, my payments, Diterima", paid, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CONFIRMED},
+		{"every team, my payments, Ditolak", paid, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_REJECTED},
+		{"every team, my payments, Dibatalkan", paid, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CANCELLED},
+		{"every team, their payments, Semua", received, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_UNSPECIFIED},
+		{"every team, their payments, Diterima", received, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CONFIRMED},
+		{"every team, their payments, Ditolak", received, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_REJECTED},
+		{"every team, their payments, Dibatalkan", received, liabilityv1.LiabilityPaymentStatus_LIABILITY_PAYMENT_STATUS_CANCELLED},
+	}
+
+	// Each case twice on the one seed: BEFORE — without `liability_payments_payer_status_idx` (liability 00017, dropped
+	// inside this test's transaction) — and AFTER, with it.
+	for _, pass := range []struct {
+		name string
+		sql  string
+	}{
+		{"before (no payer_status_idx)", `DROP INDEX liability_payments_payer_status_idx`},
+		{"after", `CREATE INDEX liability_payments_payer_status_idx ON liability_payments (payer_team_id, status, id DESC);
+ANALYZE liability_payments`},
+	} {
+		err = base.Exec(pass.sql).Error
+		if err != nil {
+			t.Fatalf("%s: %v", pass.name, err)
+		}
+
+		for _, c := range cases {
+			filter := &liabilityv1.LiabilityPaymentListFilter{Side: c.side, Status: c.status}
+
+			// The count, the page and the documents slice — no account read: the seed names no paying account.
+			measure(t, base, probe, "LiabilityPaymentList "+pass.name+" · "+c.name, 3, func() error {
+				_, err := svc.LiabilityPaymentList(context.Background(), connect.NewRequest(&liabilityv1.LiabilityPaymentListRequest{
+					TeamId: selling,
+					Filter: filter,
+					Page:   &commonv1.CommonPagination{Page: 1, Limit: 50},
+				}))
+
+				return err
+			})
+		}
 	}
 }

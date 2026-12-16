@@ -180,12 +180,39 @@ var (
 
 	accountsToMarch    = fr.Window{From: fr.BooksStart, To: "2026-03-31"}
 	accountsToFebruary = fr.Window{From: fr.BooksStart, To: "2026-02-28"}
+
+	// A DAY (Harian): 10 March beside 9 March, and Laba ditahan's long window for them.
+	tenthOfMarch = fr.Window{From: "2026-03-10", To: "2026-03-10"}
+	ninthOfMarch = fr.Window{From: "2026-03-09", To: "2026-03-09"}
+	untilEighth  = fr.Window{From: fr.BooksStart, To: "2026-03-08"}
+
+	accountsToTenth = fr.Window{From: fr.BooksStart, To: "2026-03-10"}
+	accountsToNinth = fr.Window{From: fr.BooksStart, To: "2026-03-09"}
 )
 
 const (
+	daily   = analytic_basev1.GroupType_GROUP_TYPE_DAILY
 	monthly = analytic_basev1.GroupType_GROUP_TYPE_MONTHLY
 	yearly  = analytic_basev1.GroupType_GROUP_TYPE_YEARLY
 )
+
+// grainCase is one period a line test runs on: its request, the Laba Rugi's window, the accounts' summary up to its
+// end, and the Neraca's day.
+type grainCase struct {
+	name     string
+	group    analytic_basev1.GroupType
+	from     string
+	w        fr.Window
+	accounts fr.Window
+	end      string
+}
+
+// grainsOfMarch: every line test runs by MONTH (March beside February) and by DAY (10 March beside 9 March) — a day's
+// sources answer the window d..d and its positions the day itself (harian-is-a-period-beside-bulanan-and-tahunan).
+var grainsOfMarch = []grainCase{
+	{"March", monthly, "2026-03-01", march, accountsToMarch, "2026-03-31"},
+	{"10 March", daily, "2026-03-10", tenthOfMarch, accountsToTenth, "2026-03-10"},
+}
 
 func incomeStatement(t *testing.T, b *fakeBook, team uint64, group analytic_basev1.GroupType, from string) *frv1.FinancialReportIncomeStatementResponse {
 	t.Helper()

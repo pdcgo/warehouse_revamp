@@ -813,7 +813,15 @@ type ExpenseListFilter struct {
 	ShopId uint64 `protobuf:"varint,4,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	// One TYPE, or UNSPECIFIED for all of them — beside `kind` (the group): the screen's filter takes a group or one type
 	// of it (expense-types-sit-under-groups), and sends both, so the group still narrows when the type is cleared.
-	Type          ExpenseType `protobuf:"varint,5,opt,name=type,proto3,enum=warehouse.expense.v1.ExpenseType" json:"type,omitempty"`
+	Type ExpenseType `protobuf:"varint,5,opt,name=type,proto3,enum=warehouse.expense.v1.ExpenseType" json:"type,omitempty"`
+	// THE ACCOUNT THAT PAID — Biaya's *Dibayar dari* filter (the-expenses-list-takes-the-list-shape), or 0 for all of them.
+	// A correction carries its expense's account (a-correction-follows-the-expenses-account), so the two are found
+	// together; an expense made before Paid from names none and is found only with 0.
+	FinanceAccountId uint64 `protobuf:"varint,6,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
+	// WORDS IN THE NOTE — Biaya's search (the-expenses-list-takes-the-list-shape), case-insensitive, as typed (trimmed);
+	// empty = every note. An expense and its corrections MATCH TOGETHER: the words found in the expense's note or in any
+	// correction's note bring the expense and every correction of it, so a figure never counts half an expense.
+	Search        string `protobuf:"bytes,7,opt,name=search,proto3" json:"search,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -881,6 +889,20 @@ func (x *ExpenseListFilter) GetType() ExpenseType {
 		return x.Type
 	}
 	return ExpenseType_EXPENSE_TYPE_UNSPECIFIED
+}
+
+func (x *ExpenseListFilter) GetFinanceAccountId() uint64 {
+	if x != nil {
+		return x.FinanceAccountId
+	}
+	return 0
+}
+
+func (x *ExpenseListFilter) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
 }
 
 type ExpenseListFilterSort struct {
@@ -980,7 +1002,11 @@ type ExpenseListRequest struct {
 	Sort        *ExpenseListFilterSort `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
 	DataRequest []ExpenseListDataType  `protobuf:"varint,4,rep,packed,name=data_request,json=dataRequest,proto3,enum=warehouse.expense.v1.ExpenseListDataType" json:"data_request,omitempty"`
 	// Grows with every expense ever recorded, so it pages (HARD RULE 9).
-	Page          *v1.CommonPagination `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	Page *v1.CommonPagination `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	// NO TOTALS in the answer — a phone's Biaya while its statistics are shut (the-expenses-list-takes-the-list-shape:
+	// shut behind 📊, nothing read until opened — the-statistics-are-shut-and-read-when-opened), and the export walking
+	// every page. Off (the default), the answer carries `totals` as before.
+	SkipTotals    bool `protobuf:"varint,6,opt,name=skip_totals,json=skipTotals,proto3" json:"skip_totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1048,6 +1074,13 @@ func (x *ExpenseListRequest) GetPage() *v1.CommonPagination {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ExpenseListRequest) GetSkipTotals() bool {
+	if x != nil {
+		return x.SkipTotals
+	}
+	return false
 }
 
 // What the filtered period cost, by group, by type and in total — the month card of the-expense-types-prototype-is-accepted:
@@ -1462,7 +1495,10 @@ type ExpenseListResponse struct {
 	// The expense ids in sorted (page) order.
 	Ids      []uint64     `protobuf:"varint,2,rep,packed,name=ids,proto3" json:"ids,omitempty"`
 	PageInfo *v1.PageInfo `protobuf:"bytes,3,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
-	// The period's totals (whole filtered set, not the page) — an additive aggregate the UI needs.
+	// The period's totals (whole filtered set, not the page) — an additive aggregate the UI needs. They count EVERY filter
+	// BUT the group and the type (`kind`, `type` — Jenis): Biaya's card strip keeps every group's figure while one is
+	// chosen (the-expenses-list-takes-the-list-shape, its accepted README point 5); the chosen group's or type's own figure
+	// is its `by_kind` / `by_type` entry. Absent when the request sets `skip_totals`.
 	Totals        *ExpenseTotals `protobuf:"bytes,4,opt,name=totals,proto3" json:"totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1992,7 +2028,7 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04type:\f\x92\xb5\x18\b\n" +
 	"\x06\x01\x02\x03\x04\x06\t\"V\n" +
 	"\x15ExpenseCreateResponse\x12=\n" +
-	"\aexpense\x18\x01 \x01(\v2#.warehouse.expense.v1.ExpenseRecordR\aexpense\"\xe4\x01\n" +
+	"\aexpense\x18\x01 \x01(\v2#.warehouse.expense.v1.ExpenseRecordR\aexpense\"\xb3\x02\n" +
 	"\x11ExpenseListFilter\x12\x1b\n" +
 	"\x04from\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18\n" +
 	"R\x04from\x12\x17\n" +
@@ -2000,18 +2036,22 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"R\x02to\x12?\n" +
 	"\x04kind\x18\x03 \x01(\x0e2!.warehouse.expense.v1.ExpenseKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04kind\x12\x17\n" +
 	"\ashop_id\x18\x04 \x01(\x04R\x06shopId\x12?\n" +
-	"\x04type\x18\x05 \x01(\x0e2!.warehouse.expense.v1.ExpenseTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04type\"\xde\x01\n" +
+	"\x04type\x18\x05 \x01(\x0e2!.warehouse.expense.v1.ExpenseTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04type\x12,\n" +
+	"\x12finance_account_id\x18\x06 \x01(\x04R\x10financeAccountId\x12\x1f\n" +
+	"\x06search\x18\a \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\"\xde\x01\n" +
 	"\x15ExpenseListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12@\n" +
 	"\aexpense\x18\x03 \x01(\x0e2$.warehouse.expense.v1.ExpenseRowSortH\x00R\aexpenseB\x03\n" +
-	"\x01s\"\xdb\x02\n" +
+	"\x01s\"\xfc\x02\n" +
 	"\x12ExpenseListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12?\n" +
 	"\x06filter\x18\x02 \x01(\v2'.warehouse.expense.v1.ExpenseListFilterR\x06filter\x12?\n" +
 	"\x04sort\x18\x03 \x01(\v2+.warehouse.expense.v1.ExpenseListFilterSortR\x04sort\x12L\n" +
 	"\fdata_request\x18\x04 \x03(\x0e2).warehouse.expense.v1.ExpenseListDataTypeR\vdataRequest\x12A\n" +
-	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\f\x92\xb5\x18\b\n" +
+	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page\x12\x1f\n" +
+	"\vskip_totals\x18\x06 \x01(\bR\n" +
+	"skipTotals:\f\x92\xb5\x18\b\n" +
 	"\x06\x01\x02\x03\x04\x06\t\"\xa2\x04\n" +
 	"\rExpenseTotals\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x01R\x05total\x12H\n" +

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { expenseCardValue } from "../shared/expense_strip";
 
 // ── cancel expense — docs/acceptances/financial_account/expense.md (§ adjust and cancel), its e2e given as selling:owner
 //
@@ -51,7 +52,8 @@ import { API_URL } from "../env";
 //   −Rp 400.000, "Cancelled", the expense's date cell) and the earlier reduction stays beside it.
 // - `paying account gets Rp 400.000 back` — the account's own page, polled: Rp 9.400.000 → Rp 9.800.000; the confirm says
 //   Rp 400.000 goes back to that account.
-// - `month total decreases by Rp 400.000` — the month's Total, Rp 600.000 before the WHEN → Rp 200.000.
+// - `month total decreases by Rp 400.000` — the Total card of the expenses' month (`expenses-card-total-value`, the month
+//   card's Total until #460 — the-expenses-list-takes-the-list-shape), Rp 600.000 before the WHEN → Rp 200.000.
 // - `cannot cancel again` — on BOTH layers: the row's ⋯ still offers Adjust but no Cancel Expense; the same cancel
 //   (−400.000) sent anyway with the owner's token is refused `failed_precondition`; nothing changed — the list's rows,
 //   the "now Rp 0", the Total and the account.
@@ -218,13 +220,13 @@ async function signInAs(page: Page, s: Seat) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), s.team);
 }
 
-// Biaya on the month that holds `on` (it opens on this month; the expense may sit in the last one).
+// Biaya on the month that holds `on` — it opens on this month; the expense may sit in the last one, opened by its month
+// link `?month=YYYY-MM` (since #460 the period is a date range picker, and an old month link still opens that month —
+// the-expenses-list-takes-the-list-shape).
 async function openExpenses(page: Page, on: string) {
-  await page.goto("/expenses");
+  const month = on.slice(0, 7);
+  await page.goto(month === TODAY.slice(0, 7) ? "/expenses" : `/expenses?month=${month}`);
   await expect(page.getByTestId("expenses-table")).toBeVisible();
-  if (on.slice(0, 7) !== TODAY.slice(0, 7)) {
-    await page.getByTestId("expenses-month").fill(on.slice(0, 7));
-  }
 }
 
 // The account's own page, re-read until the listener's post has landed.
@@ -272,7 +274,7 @@ test.describe("selling:owner wants to take back a cost (expense Rp 500.000 · al
     const row = page.getByTestId(`expense-row-${s.expense}`);
     await expect(row).toBeVisible();
     await expect(row.getByTestId(`expense-net-${s.expense}`)).toHaveText(`now ${rp(NET)}`);
-    await expect(page.getByTestId("expenses-total")).toHaveText(rp(NET + OTHER));
+    await expect(expenseCardValue(page, "total")).toHaveText(rp(NET + OTHER));
     await expect(page.locator('[data-testid^="expense-row-"]')).toHaveCount(3);
     const before = await listedIds(page, s);
 
@@ -313,8 +315,8 @@ test.describe("selling:owner wants to take back a cost (expense Rp 500.000 · al
     });
 
     await test.step("then: month total decreases by Rp 400.000", async () => {
-      // Rp 600.000 before the WHEN; the second expense is untouched.
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText(rp(NET + OTHER - NET));
+      // Rp 600.000 before the WHEN; the second expense is untouched — the Total card.
+      await expect.soft(expenseCardValue(page, "total")).toHaveText(rp(NET + OTHER - NET));
       await expect.soft(page.getByTestId(`expense-amount-${s.other}`)).toHaveText(rp(OTHER));
       await expect.soft(page.getByTestId(`expense-net-${s.other}`)).toHaveCount(0);
     });
@@ -344,7 +346,7 @@ test.describe("selling:owner wants to take back a cost (expense Rp 500.000 · al
       await expect(page.getByTestId(`expense-row-${s.expense}`)).toBeVisible();
       await expect.soft(page.locator('[data-testid^="expense-row-"]')).toHaveCount(4);
       await expect.soft(page.getByTestId(`expense-net-${s.expense}`)).toHaveText(`now ${rp(0)}`);
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText(rp(OTHER));
+      await expect.soft(expenseCardValue(page, "total")).toHaveText(rp(OTHER));
     });
 
     await test.step("then: paying account gets Rp 400.000 back", async () => {

@@ -9,7 +9,7 @@ import (
 	financial_reportv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_report/v1"
 )
 
-// FinancialReportIncomeStatement answers the LABA RUGI of a month or a year beside the period before
+// FinancialReportIncomeStatement answers the LABA RUGI of a day, a month or a year beside the period before
 // (the-financial-report-is-laba-rugi-and-neraca): every line read through its port over the period's Jakarta days, the
 // subtotals and results by the one rule (statementTotals), the rows the team type's (statementRows).
 //

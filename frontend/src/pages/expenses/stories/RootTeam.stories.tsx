@@ -17,6 +17,7 @@ import {
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
 import { ExpensesPage } from "../index";
+import { openRincian } from "./kit";
 
 // THE ROOT TEAM'S BIAYA (the-root-team-manages-its-own-and-every-teams-money — its own money, backlog #176): head
 // office records its own costs on the same screen a warehouse has, opened by Root — a member of the root team only —
@@ -124,7 +125,7 @@ export const Month: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByText("Root")).toBeInTheDocument();
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(formatRupiah(11_500_000));
+    await expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(formatRupiah(11_500_000));
     await expect(canvas.getByTestId("open-record-cost")).toBeInTheDocument();
     await expect(canvas.getByTestId(`expense-type-${RENT}`)).toHaveTextContent("Operational › Rent");
     await waitFor(() => expect(canvas.getByTestId(`expense-account-${RENT}`)).toHaveTextContent("BCA Kantor Pusat"), { timeout: 5000 });
@@ -172,7 +173,7 @@ export const RecordOffersNoIklan: Story = {
     await expect(expenseScenario.lastCreate?.shopId).toBe(0n);
     await expect(expenseScenario.lastCreate?.financeAccountId).toBe(BCA_KANTOR_PUSAT);
     await expect(await canvas.findByTestId(`expense-row-${FIRST_NEW_EXPENSE_ID}`, {}, { timeout: 4000 })).toBeInTheDocument();
-    await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent(formatRupiah(13_000_000)));
+    await waitFor(() => expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(formatRupiah(13_000_000)));
   },
 };
 
@@ -183,14 +184,17 @@ export const CardHasNoIklanOrModal: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    for (const group of [ExpenseKind.PAYROLL, ExpenseKind.OPERATIONAL, ExpenseKind.OTHER]) {
-      await expect(canvas.getByTestId(`expenses-group-${group}`)).toBeInTheDocument();
+    for (const key of ["payroll", "operational", "other"]) {
+      await expect(canvas.getByTestId(`expenses-card-${key}`)).toBeInTheDocument();
     }
-    await expect(canvas.queryByTestId(`expenses-group-${ExpenseKind.ADS}`)).toBeNull();
-    await expect(canvas.queryByTestId(`expenses-total-kind-${ExpenseKind.ADS}`)).toBeNull();
-    await expect(canvas.queryByTestId("expenses-total-capital")).toBeNull();
-    await expect(canvas.getByTestId("expenses-total-type-rent")).toHaveTextContent(`Rent${formatRupiah(4_500_000)}`);
-    await expect(canvas.getByTestId("expenses-totals-summary").children).toHaveLength(3);
+    await expect(canvas.queryByTestId("expenses-card-ads")).toBeNull();
+    await expect(canvas.queryByTestId("expenses-card-ads-value")).toBeNull();
+    await expect(canvas.queryByTestId("expenses-card-capital-value")).toBeNull();
+    // Total, Biaya and Uang masuk — three, not four; no Toko filter.
+    await expect(canvas.getByTestId("expenses-strip-figures").children).toHaveLength(3);
+    await expect(canvas.queryByTestId("expenses-filter-shop")).toBeNull();
+    const operational = await openRincian(canvasElement, "operational");
+    await expect(operational.getByTestId("expenses-total-type-rent")).toHaveTextContent(`Rent${formatRupiah(4_500_000)}`);
   },
 };
 
@@ -200,18 +204,18 @@ export const FilterHasNoIklanOrCapital: Story = {
   name: "Root team · filter without Iklan or capital",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await userEvent.click(canvas.getByTestId("expenses-kind-filter"));
-    const any = await screen.findByTestId("expenses-kind-filter-any");
+    await userEvent.click(canvas.getByTestId("expenses-filter-kind"));
+    const any = await screen.findByTestId("expenses-filter-kind-any");
     await waitFor(() => expect(any).toBeVisible());
 
     for (const group of [ExpenseKind.PAYROLL, ExpenseKind.OPERATIONAL, ExpenseKind.OTHER]) {
-      await expect(screen.getByTestId(`expenses-kind-filter-group-${group}`)).toBeInTheDocument();
+      await expect(screen.getByTestId(`expenses-filter-kind-group-${group}`)).toBeInTheDocument();
     }
-    await expect(screen.getByTestId("expenses-kind-filter-type-rent")).toBeInTheDocument();
-    await expect(screen.queryByTestId(`expenses-kind-filter-group-${ExpenseKind.ADS}`)).toBeNull();
-    await expect(screen.queryByTestId(`expenses-kind-filter-${ExpenseKind.ADS}`)).toBeNull();
+    await expect(screen.getByTestId("expenses-filter-kind-type-rent")).toBeInTheDocument();
+    await expect(screen.queryByTestId(`expenses-filter-kind-group-${ExpenseKind.ADS}`)).toBeNull();
+    await expect(screen.queryByTestId(`expenses-filter-kind-${ExpenseKind.ADS}`)).toBeNull();
     for (const key of NO_IKLAN_OR_CAPITAL) {
-      await expect(screen.queryByTestId(`expenses-kind-filter-type-${key}`)).toBeNull();
+      await expect(screen.queryByTestId(`expenses-filter-kind-type-${key}`)).toBeNull();
     }
   },
 };
@@ -236,7 +240,7 @@ export const TheAdministratorCorrects: Story = {
     await waitFor(() => expect(expenseScenario.lastAdjust?.expenseId).toBe(RENT));
     await expect(expenseScenario.lastAdjust?.amount).toBe(-4_500_000);
     await expect(expenseScenario.lastAdjust?.teamId).toBe(ROOT_TEAM);
-    await waitFor(() => expect(canvas.getByTestId("expenses-total")).toHaveTextContent(formatRupiah(7_000_000)));
+    await waitFor(() => expect(canvas.getByTestId("expenses-card-total-value")).toHaveTextContent(formatRupiah(7_000_000)));
   },
 };
 
@@ -249,9 +253,10 @@ export const Phone: Story = {
     await expect(window.innerWidth).toBe(390);
 
     await expect(canvas.getByTestId("open-record-cost")).toHaveAccessibleName("Record Expense");
-    await expect(canvas.getByTestId(`expenses-group-${ExpenseKind.PAYROLL}`)).toBeInTheDocument();
-    await expect(canvas.queryByTestId(`expenses-group-${ExpenseKind.ADS}`)).toBeNull();
-    await expect(canvas.queryByTestId("expenses-total-capital")).toBeNull();
+    await userEvent.click(canvas.getByTestId("expenses-stats-toggle"));
+    await waitFor(() => expect(canvas.getByTestId("expenses-card-payroll")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("expenses-card-ads")).toBeNull();
+    await expect(canvas.queryByTestId("expenses-card-capital-value")).toBeNull();
     await fitsTheScreen(canvasElement);
   },
 };

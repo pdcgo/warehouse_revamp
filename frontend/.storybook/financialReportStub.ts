@@ -10,6 +10,7 @@ import {
   type FinancialReportService,
 } from "../src/gen/warehouse/financial_report/v1/financial_report_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
+import { jakartaToday } from "../src/lib/jakartaDay";
 import { thisMonth } from "../src/lib/period";
 import { type ReportPeriod, periodRange, previousPeriod } from "../src/pages/financial-report/period";
 import { EMPTY_BOOK, type FiguresFor, SAMPLE_BOOKS } from "../src/pages/financial-report/sample";
@@ -51,6 +52,12 @@ function periodOf(groupBy: GroupType, from: string): ReportPeriod {
   if (groupBy === GroupType.YEARLY) {
     if (from.slice(0, 4) > now.slice(0, 4)) throw new ConnectError("the period is after this year", Code.InvalidArgument);
     return { grain: "year", key: from.slice(0, 4) };
+  }
+  // A DAY, as #455 teaches the read (harian-is-a-period-beside-bulanan-and-tahunan): the day and the day before, refused
+  // past today.
+  if (groupBy === GroupType.DAILY) {
+    if (from.slice(0, 10) > jakartaToday()) throw new ConnectError("the day is after today", Code.InvalidArgument);
+    return { grain: "day", key: from.slice(0, 10) };
   }
   if (from.slice(0, 7) > now) throw new ConnectError("the period is after this month", Code.InvalidArgument);
 
