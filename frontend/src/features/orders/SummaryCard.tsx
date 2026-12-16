@@ -8,6 +8,10 @@ import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
 //
 // ⚠ A CARD IS NOT A CONTROL (owner). It does not navigate, filter or select, and every card draws the
 // same — a highlight on something that cannot be pressed reads as a control that is broken.
+//
+// EVERY CARD AN ICON AND THE LARGE FIGURE (owner, 2026-12-16: *"kedepannya semua juga begitu"*,
+// a-summary-card-carries-an-icon-and-a-bold-figure) — give each card of a strip `icon` and `large`. They stay props so a
+// strip drawn before the rule is unchanged until its screen is reworked; a new strip sets both from the start.
 
 /**
  * THE WIDEST A CARD MAY BE, as a share of the strip — 1/5 on a large screen (owner: *"di layar 2k
@@ -67,6 +71,7 @@ export function SummaryCard({
   double = false,
   extra,
   tone,
+  valueTone,
   icon,
   large = false,
   testId,
@@ -126,6 +131,12 @@ export function SummaryCard({
    */
   tone?: "success" | "warning" | "info" | "error";
   /**
+   * THE FIGURE ALONE IN A STATUS TONE — the card keeps its grey ground, line and icon (owner, on a restock's five box cards:
+   * *"warna value statistic rusak merah, baik hijau, kurang kuning … jika isinya ada saja"*,
+   * a-box-cards-figure-is-coloured-when-there-is-one). `tone` colours the whole card; this, only the number.
+   */
+  valueTone?: "success" | "warning" | "info" | "error";
+  /**
    * A SMALL ICON IN THE CARD'S TOP-RIGHT CORNER — what the figure is about, at a glance (owner, on the warehouse's restock
    * list: *"summary kasih icon kecil di kanan atas"*, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure). A
    * lucide icon; quiet, in the card's own tone.
@@ -162,8 +173,9 @@ export function SummaryCard({
       mt={unit === undefined ? "1.5" : undefined}
       lineClamp={1}
       minW="0"
-      color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : emphasis ? "lead.fg" : undefined}
+      color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : valueTone ? `${valueTone}.fg` : emphasis ? "lead.fg" : undefined}
       data-testid={testId ? `${testId}-value` : undefined}
+      data-tone={valueTone}
     >
       {value}
     </Text>

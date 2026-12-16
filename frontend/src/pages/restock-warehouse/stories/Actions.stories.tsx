@@ -278,6 +278,57 @@ export const TheActsCellKeepsItsClick: Story = {
   },
 };
 
+// EVERY OTHER CELL OPENS THE RESTOCK (owner, 2026-12-16: *"harusnya yang tidak bisa buka detail cuma di aksi dan di tags
+// (jika ada modalnya), ini tadi kucoba banyak yang tidak bisa, misal di produk dan pengiriman"*,
+// every-cell-but-aksi-and-tag-opens-the-restock) — a click in Produk or Pengiriman opens it; their own controls keep
+// theirs: +n lainnya opens the product list, the resi copies — neither leaves the list.
+export const TheProductsAndShipmentCellsOpenTheRestock: Story = {
+  name: "Produk and Pengiriman open the restock",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    // The resi copies, and stays.
+    await userEvent.click(canvas.getByTestId("restock-receipt-501"));
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+
+    // +n lainnya opens the product list, and stays.
+    await userEvent.click(within(canvas.getByTestId("restock-row-501")).getByTestId("restock-items-more"));
+    await layerHears(await screen.findByRole("dialog"));
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // The Pengiriman cell itself, beside the courier and the resi, opens the restock.
+    fireEvent.click(canvas.getByTestId("restock-shipment-cell-501"));
+    await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
+  },
+};
+
+export const TheProductsCellOpensTheRestock: Story = {
+  name: "Produk opens the restock",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    // The products' summary line — not its +n lainnya.
+    fireEvent.click(canvas.getByTestId("restock-items-cell-501"));
+    await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
+  },
+};
+
+// …ON A PHONE the same: a tap on the block's courier opens the restock.
+export const OnAPhoneTheCourierOpensTheRestock: Story = {
+  name: "Phone · the courier opens the restock",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const courier = await within(canvas.getByTestId("restock-row-501")).findByTestId("shipment-channel-badge-jne");
+
+    await userEvent.click(courier);
+    await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
+  },
+};
+
 // …AND WITH NO MODAL, THE RESTOCK — a monitor tags nothing, so its Tag cell opens the restock; 501 offers a monitor no
 // act at all, so its Aksi cell does too.
 export const WithNoModalTheCellsOpenTheRestock: Story = {

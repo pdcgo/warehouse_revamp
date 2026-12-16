@@ -1,10 +1,10 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { resetRestockStub } from "../../../../.storybook/restockStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { pickOption } from "../../../components/chrome/layerStory";
+import { layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockAcceptPage } from "../index";
@@ -168,20 +168,50 @@ export async function countWhole(canvasElement: HTMLElement, productId: bigint, 
   await waitFor(() => expect(line.getByTestId(`accept-balanced-${productId}`)).toBeInTheDocument());
 }
 
-// The charge is said as text and changed on Ubah (the-cod-paid-is-said-in-its-own-section), then asked first
-// (the-charge-is-asked-for-before-it-is-filled) — Ubah, Ada, and its fields appear.
-export async function askCharge(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await openCharge(canvasElement);
-  await userEvent.click(canvas.getByTestId("accept-courier-asked-yes"));
-  await canvas.findByTestId("accept-courier-charge");
-}
-
-/** Ubah — the charge's text turns into its form. */
+// THE CHARGE IS ITS INFO AND ONE BUTTON (the-accept-cod-is-its-info-and-a-button) — Tambah with none, Ubah with one —
+// opening a dialog that holds the form alone. Opens it and gives it back, `within`-wrapped: it is portalled, out of the
+// canvas.
 export async function openCharge(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByTestId("accept-courier-edit", {}, { timeout: 4000 }));
-  await canvas.findByTestId("accept-courier-asked-yes");
+  const button = await waitFor(
+    () => canvas.queryByTestId("accept-courier-edit") ?? canvas.getByTestId("accept-courier-add"),
+    { timeout: 4000 },
+  );
+  await userEvent.click(button);
+  const dialog = await screen.findByTestId("accept-courier-dialog", {}, { timeout: 3000 });
+  await layerHears(dialog);
+  return within(dialog);
+}
+
+/** Tambah — no charge yet: the dialog opens empty. */
+export async function askCharge(canvasElement: HTMLElement) {
+  await within(canvasElement).findByTestId("accept-courier-add", {}, { timeout: 4000 });
+  return openCharge(canvasElement);
+}
+
+/** Simpan — the dialog shuts and the page says the charge. */
+export async function saveCharge() {
+  await userEvent.click(screen.getByTestId("accept-courier-save"));
+  await waitFor(() => expect(screen.queryByTestId("accept-courier-dialog")).toBeNull());
+}
+
+/**
+ * THE BROKEN OR THE MISSING UNITS' NOTE — info on the line with one button (the-problem-notes-are-info-that-opens-a-dialog):
+ * Ubah / Tambah opens its dialog, returned once it hears what comes next.
+ */
+export async function openProblemNote(canvasElement: HTMLElement, kind: "broken" | "missing", productId: bigint) {
+  const block = `accept-${kind}-block-${productId}`;
+  await userEvent.click(await within(canvasElement).findByTestId(`${block}-edit`, {}, { timeout: 4000 }));
+  const dialog = await screen.findByTestId(`${block}-dialog`, {}, { timeout: 3000 });
+  await layerHears(dialog);
+  return within(dialog);
+}
+
+/** Simpan — the note dialog shuts and the line says what was written. */
+export async function saveProblemNote(kind: "broken" | "missing", productId: bigint) {
+  const block = `accept-${kind}-block-${productId}`;
+  await userEvent.click(screen.getByTestId(`${block}-save`));
+  await waitFor(() => expect(screen.queryByTestId(`${block}-dialog`)).toBeNull());
 }
 
 /** Terima — the header's icon on a phone canvas, its labelled button on a desktop one; never behind a menu now. */

@@ -30,7 +30,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-count-is-one-adjustment-column](#the-count-is-one-adjustment-column) | the products table's Datang · Baik · Rusak · Kurang are one column, **Penyesuaian** — *Sesuai*, or the good units with a badge per problem — its figures opening in a dialog |
 | [the-note-is-edited-in-any-status](#the-note-is-edited-in-any-status) | Ubah is on the selling note in every status; past the restock's way the server does not keep it yet — the save says so, marked `dropped` |
 | [the-timeline-names-its-people-small](#the-timeline-names-its-people-small) | a timeline step's person is a small avatar and the name alone (`UserItem` `size="xs"`); the products' total line reads *Stok aman untuk diterima gudang* |
-| [the-timeline-is-centred-and-lines-up](#the-timeline-is-centred-and-lines-up) | a timeline step's icon sits at the middle of its step, its person column is one width on every step, and the line runs icon to icon |
+| [the-timeline-is-centred-and-lines-up](#the-timeline-is-centred-and-lines-up) | a timeline step's icon sits at the middle of its step, its person column is one width on every step, and the line runs icon to icon · 🔄 2026-12-16: no person column — each step is headed by its date and the person ([a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person)) |
 | [a-phone-edits-the-note-in-a-sheet](#a-phone-edits-the-note-in-a-sheet) | on a phone the restock page's Ubah opens a bottom sheet; the list's dialog edits in place; Tutup hides while a note is typed |
 | [the-label-photo-is-foto-resi](#the-label-photo-is-foto-resi) | `receipt_file` reads *Foto resi* in Indonesian, on every screen that shows it — the word people use for the printed label |
 | [the-form-is-a-restock-not-a-request](#the-form-is-a-restock-not-a-request) | the form page is `restock-form` / `RestockFormPage`, its story *RestockForm*, and it is titled *Restok Baru* / *Ubah Restok* |
@@ -69,22 +69,22 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-warehouse-restock-detail-follows-the-screen-rules](#the-warehouse-restock-detail-follows-the-screen-rules) | the warehouse's restock page takes every screen rule and the selling page's shape — one page of sections under a nav, the tracking number as its title, the money on the right, the lines in two-line cells and blocks on a phone |
 | [the-warehouse-reads-the-box-not-the-purchase](#the-warehouse-reads-the-box-not-the-purchase) | the warehouse's restock page shows the box, not the purchase: the product's picture, and no supplier, no goods' price, no line total and no Pembayaran |
 | [the-warehouse-writes-its-own-note](#the-warehouse-writes-its-own-note) | on its own restock page the warehouse writes its note — Ubah, as the selling note's — and reads the selling team's; not kept yet (`dropped`) |
-| [the-charge-is-asked-for-before-it-is-filled](#the-charge-is-asked-for-before-it-is-filled) | the courier's charge is asked first — *Ongkir COD dari kurir: (• Tidak ada) ( Ada )*, a radio pill; on *Ada* the amount and the note (a textarea) appear and are required. At Tandai Tiba and at Terima — 🔄 2026-12-15: in the restock's Tandai Tiba dialog the pills lead it, *Tanpa / Ada Ongkir COD*, with no title or hint above them ([the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first)) |
+| [the-charge-is-asked-for-before-it-is-filled](#the-charge-is-asked-for-before-it-is-filled) | the courier's charge is asked first — *Ongkir COD dari kurir: (• Tidak ada) ( Ada )*, a radio pill; on *Ada* the amount and the note (a textarea) appear and are required. At Tandai Tiba and at Terima — 🔄 2026-12-15: in the restock's Tandai Tiba dialog the pills lead it, *Tanpa / Ada Ongkir COD*, with no title or hint above them ([the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first)) — 🔄 2026-12-16: not at Terima any more, whose card says the charge and opens a dialog of the form alone ([the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button)) |
 | [the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box) | both restock pages lead with the box — Produk first, opened by five cards of what the box is — and the info on the right: Kiriman over the money (Pembayaran, Ongkir COD) |
 | [the-warehouse-sees-the-ongkir-it-paid](#the-warehouse-sees-the-ongkir-it-paid) | on the warehouse's restock page the ongkir shown is the one **it paid** — the COD charge — a fact in Kiriman after the courier, not a section; the selling team's own ongkir is not shown |
 | [a-door-photo-is-a-thumbnail-that-opens-whole](#a-door-photo-is-a-thumbnail-that-opens-whole) | a photo from the door is a small thumbnail everywhere it is read back — the selling page's Penyesuaian dialog too — and opens whole in a dialog of its own; never drawn wide and cut to fit |
 | [the-restock-accept-follows-the-screen-rules](#the-restock-accept-follows-the-screen-rules) | Terima follows the screen rules: one ready line by its button, its icon on a phone's header row, every way out to where it was opened, a problem's note labelled with an example and its count, the app's dates, a skeleton, and its stories in folders |
 | [the-accept-page-puts-the-box-left-and-the-info-right](#the-accept-page-puts-the-box-left-and-the-info-right) | Terima's lines are the main column and the restock's record with the courier's charge a 20rem column on the right from `xl`; narrower, the lines first; a line card arranges its three parts by its column's width; back is its icon alone |
-| [the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid](#the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid) | Terima's info is two cards: who (restock, team, person — one line each, small pictures) and the parcel, which ends with the COD charge this warehouse pays; no goods, shipping or total |
+| [the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid](#the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid) | Terima's info is two cards: who (restock, team, person — one line each, small pictures) and the parcel, which ends with the COD charge this warehouse pays; no goods, shipping or total — 🔄 2026-12-16: *Oleh*, not *Orang*; the charge's card above the who card ([the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button)); the cards titled with their icons ([the-accept-info-cards-are-titled-as-the-order-details](#the-accept-info-cards-are-titled-as-the-order-details)) · 🔄 2026-12-16: the notes leave Paket for a card of their own ([the-accept-notes-are-a-card-of-their-own](#the-accept-notes-are-a-card-of-their-own)) |
 | [the-accept-line-shows-no-price](#the-accept-line-shows-no-price) | a Terima line shows no price per piece and no HPP — only what a broken or missing unit was worth |
 | [the-box-count-says-its-state-in-colour](#the-box-count-says-its-state-in-colour) | Terima's *n dari n pcs* is a badge in the tone of where the count stands — info while counting, success whole, warning short, error over |
 | [a-problem-note-is-a-two-row-textarea](#a-problem-note-is-a-two-row-textarea) | a broken or missing unit's note is a two-row textarea, as the charge's note is |
 | [one-rack-once-per-line](#one-rack-once-per-line) | a Terima line's placement rows never share a rack — each row's picker shows the racks the others hold, disabled, with no words beside them |
 | [the-ordered-count-is-highlighted-in-pcs](#the-ordered-count-is-highlighted-in-pcs) | a Terima line's ordered count reads *Dipesan 12 pcs*, highlighted in the primary tone, found at a glance |
-| [the-pcs-alone-is-highlighted](#the-pcs-alone-is-highlighted) | on Terima only the *n pcs* is highlighted — a small badge at the text's size, the words around it plain — on a line's *Dipesan* and in the header's *dari … di dalam paket* |
-| [the-cod-paid-is-said-in-its-own-section](#the-cod-paid-is-said-in-its-own-section) | Paket carries no ongkir; Terima's courier-charge section says as text what the warehouse paid — *Dibayar gudang Rp 15.000 · Biaya COD · diganti oleh …* — and Ubah opens its form, Tiba's values in it |
-| [the-line-reads-ordered-then-what-it-came-to](#the-line-reads-ordered-then-what-it-came-to) | a Terima line names no supplier; its good, broken and missing sit under *Dipesan* in the product's column, each in its tone |
-| [the-broken-and-the-missing-are-blocks-of-their-own](#the-broken-and-the-missing-are-blocks-of-their-own) | on Terima the broken units' details and the missing units' note are each a block with an edge and a heading in its tone — never one running list |
+| [the-pcs-alone-is-highlighted](#the-pcs-alone-is-highlighted) | on Terima only the *n pcs* is highlighted — a small badge at the text's size, the words around it plain — on a line's *Dipesan* and in the header's *dari … di dalam paket* · 🔄 2026-12-16: the header reads *Diterima [n dari m pcs]*, no *di dalam paket* ([the-header-count-reads-diterima](#the-header-count-reads-diterima)) |
+| [the-cod-paid-is-said-in-its-own-section](#the-cod-paid-is-said-in-its-own-section) | Paket carries no ongkir; Terima's courier-charge section says as text what the warehouse paid — *Dibayar gudang Rp 15.000 · Biaya COD · diganti oleh …* — and Ubah opens its form, Tiba's values in it — 🔄 2026-12-16: Ubah / Tambah opens a dialog of the form alone ([the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button)); the text reads as the owner's mock ([the-accept-cod-reads-as-the-owners-mock](#the-accept-cod-reads-as-the-owners-mock)) |
+| [the-line-reads-ordered-then-what-it-came-to](#the-line-reads-ordered-then-what-it-came-to) | a Terima line names no supplier; its good, broken and missing sit under *Dipesan* in the product's column, each in its tone · 🔄 2026-12-16: the outcome's figures are pills, the worth a grey *−Rp* badge with a tooltip, *Baik* alone ([the-line-outcomes-are-pills-and-the-loss-a-grey-badge](#the-line-outcomes-are-pills-and-the-loss-a-grey-badge)); the expiry under it ([the-terima-expiry-sits-under-the-detail](#the-terima-expiry-sits-under-the-detail)) |
+| [the-broken-and-the-missing-are-blocks-of-their-own](#the-broken-and-the-missing-are-blocks-of-their-own) | on Terima the broken units' details and the missing units' note are each a block with an edge and a heading in its tone — never one running list · 🔄 2026-12-16: the blocks are info with Tambah / Ubah opening a dialog ([the-problem-notes-are-info-that-opens-a-dialog](#the-problem-notes-are-info-that-opens-a-dialog)) |
 | [putaway-waits-for-the-count](#putaway-waits-for-the-count) | Terima's put-away panel is off until Diterima is set; a good row then holds at most what Diterima leaves good |
 | [the-broken-units-rack-is-a-marked-placement](#the-broken-units-rack-is-a-marked-placement) | broken units put on a rack get their rack as a row of the put-away panel, marked Rusak with their pcs; the Rusak block only chooses |
 | [broken-waits-for-something-received](#broken-waits-for-something-received) | Terima's Rusak is off while Diterima is blank or 0, and empties when Diterima goes back to 0 |
@@ -116,24 +116,50 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [jumlah-barang-counts-the-pieces-ordered](#jumlah-barang-counts-the-pieces-ordered) | the status cards' *Jumlah barang* is the pieces ordered on the lines, on every status — the rows' *N pcs*, the same basis as *Nilai barang* |
 | [the-restock-tags-prototype-is-accepted](#the-restock-tags-prototype-is-accepted) | restock tags are accepted as drawn, the Tag filter taking several tags (any of them); tagging in every status; the Tag column always drawn (🔄 A, A) — 🔄 the admin's *Buat tag sistem* is offered no more inside a selling or warehouse team: [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) |
 | [the-restock-resolutions-prototype-is-accepted](#the-restock-resolutions-prototype-is-accepted) | restock resolutions are accepted as drawn: the Resolusi section (refund / Retur ke Supplier / Kirim Ulang, Tandai Selesai), the inbound parcel at the warehouse (Tiba with door charge, Terima count-in) |
-| [terima-leads-with-the-box-stats](#terima-leads-with-the-box-stats) | Terima opens with the restock page's five cards — Produk, Datang, Baik, Rusak, Kurang — across the page's width over the lines and the info, live from the count as it is typed |
+| [terima-leads-with-the-box-stats](#terima-leads-with-the-box-stats) | Terima opens with the restock page's five cards — Produk, Datang, Baik, Rusak, Kurang — across the page's width over the lines and the info, live from the count as it is typed · 🔄 2026-12-16: Baik, Rusak and Kurang's figures in their tone when above 0 ([a-box-cards-figure-is-coloured-when-there-is-one](#a-box-cards-figure-is-coloured-when-there-is-one)) |
 | [the-warehouse-restock-search-fills-and-reset-ends-the-strip](#the-warehouse-restock-search-fills-and-reset-ends-the-strip) | on the warehouse's restock list the search takes all the room the strip leaves and Reset ends it — there from the start, off until a filter narrows; the list applying [a-list-search-fills-the-strip-and-reset-ends-it](context_decision.md#a-list-search-fills-the-strip-and-reset-ends-it) |
 | [the-warehouse-restock-summary-stays-above-the-filters](#the-warehouse-restock-summary-stays-above-the-filters) | the warehouse's restock cards stay above the filter strip — though *Dari* narrows them |
 | [the-warehouse-restock-list-is-restok](#the-warehouse-restock-list-is-restok) | the warehouse list is titled **Restok**, its line *Restok ke gudang ini, menunggu datang untuk diterima dan ditempatkan ke rak.* — not *Restok Masuk* |
-| [the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure) | each of the warehouse list's five cards carries a small icon top-right and its figure two sizes up (20px, the lead 24px) in Lato Black, its label the owner's — *Restok / Produk / Unit sedang dikirim*, *Pengiriman terlama*; the COD card drops its *ditagih kembali* note — 🔄 2026-12-15: the labels say *belum selesai*, the three notes one, pcs on the units ([the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished)) — 🔄 2026-12-15: the lead card's figure is 20px too, not 24 ([a-large-strips-figures-are-one-size](#a-large-strips-figures-are-one-size)) |
+| [the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure) | each of the warehouse list's five cards carries a small icon top-right and its figure two sizes up (20px, the lead 24px) in Lato Black, its label the owner's — *Restok / Produk / Unit sedang dikirim*, *Pengiriman terlama*; the COD card drops its *ditagih kembali* note — 🔄 2026-12-15: the labels say *belum selesai*, the three notes one, pcs on the units ([the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished)) — 🔄 2026-12-15: the lead card's figure is 20px too, not 24 ([a-large-strips-figures-are-one-size](#a-large-strips-figures-are-one-size)) — 🔄 2026-12-16: every summary card now, the box cards first ([a-summary-card-carries-an-icon-and-a-bold-figure](context_decision.md#a-summary-card-carries-an-icon-and-a-bold-figure)) |
 | [the-longest-delivery-is-pale-red-past-three-days](#the-longest-delivery-is-pale-red-past-three-days) | *Pengiriman terlama* is a pale red card once the longest delivery has waited more than 3 days — as the lead card is pale blue; plain grey up to 3 days and with none |
 | [the-warehouse-restock-cards-say-which-filter-narrows-them](#the-warehouse-restock-cards-say-which-filter-narrows-them) | a small line under the cards: *Filter tim mempengaruhi statistik, kecuali bagian Ongkir COD.* |
 | [the-phone-sheets-date-fills-its-row](#the-phone-sheets-date-fills-its-row) | in a phone's filter sheet the date button fills its row, as every control there — fixed in the shared picker, so on every list |
-| [a-restock-filter-carries-its-icon](#a-restock-filter-carries-its-icon) | on the warehouse's restock list every filter carries a small icon at its start — the team a building, the tags a tag, the person a person; the date and the search already had theirs; the team's field reads *Semua tim* |
+| [a-restock-filter-carries-its-icon](#a-restock-filter-carries-its-icon) | on the warehouse's restock list every filter carries a small icon at its start — the team a building, the tags a tag, the person a person; the date and the search already had theirs; the team's field reads *Semua tim* — 🔄 2026-12-16: the team's icon is a group of people (`Users`) |
 | [the-empty-list-says-to-widen-the-dates](#the-empty-list-says-to-widen-the-dates) | an empty warehouse restock list whose cards count restocks on their way says the date window hides them, and *Perlebar Tanggal* opens the date panel — on a phone, the sheet with it — 🔄 2026-12-15: its words say *belum selesai* ([the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished)) |
 | [the-warehouse-restock-prints-from-the-bulk-card](#the-warehouse-restock-prints-from-the-bulk-card) | the ticked restocks print from the order list's card above the table — an instruction and no button until a tick, then *n dipilih dari maks. 50*, **Cetak Label** and **Batalkan Pilihan**; nothing in the title's row |
 | [the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished) | the warehouse list's queue cards read **Restok / Produk / Unit belum selesai**, one note under all three — *dalam perjalanan atau menunggu ditempatkan* — the units' figure followed by **pcs**, the longest delivery's date *dari …*, the COD's line *di bulan ini · dari n restok* |
 | [a-large-strips-figures-are-one-size](#a-large-strips-figures-are-one-size) | on the warehouse restock list every card's figure is the same 20px — the pale blue lead card is no longer a size up; its colour alone says it leads |
-| [the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first) | the restock's Tandai Tiba dialog opens on its pills — **Tanpa Ongkir COD** (default) · **Ada Ongkir COD**; Tanpa says *Resi ⧉ akan diubah menjadi [Tiba]* and that the selling team can still correct it; Ada is the form alone, after *Ongkir COD akan ditagih ke tim penjual.* — 🔄 2026-12-15: Tanpa is a card of the restock, the resi in it, and both states one height ([the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock)) |
-| [the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock) | under Tanpa the restock is a card — **Dari** (the team), **Kurir**, **Resi** ⧉ (each its own row), **Produk** (*n produk · m pcs*), and at its foot *Pengiriman ini akan diubah menjadi [Tiba]*; Tanpa and Ada are drawn in one cell, so the dialog is one height in both |
-| [a-cell-with-a-modal-opens-it-not-the-record](#a-cell-with-a-modal-opens-it-not-the-record) | on the warehouse restock list a click in the **Tag** cell opens *Ubah Tag* for whoever may tag, and a click in the **Aksi** cell beside its button opens nothing — neither opens the restock; a cell with no modal (a monitor's Tag cell, an Aksi cell with no act) opens the restock as the rest of the row does |
+| [the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first) | the restock's Tandai Tiba dialog opens on its pills — **Tanpa Ongkir COD** (default) · **Ada Ongkir COD**; Tanpa says *Resi ⧉ akan diubah menjadi [Tiba]* and that the selling team can still correct it; Ada is the form alone, after *Ongkir COD akan ditagih ke tim penjual.* — 🔄 2026-12-15: Tanpa is a card of the restock, the resi in it, and both states one height ([the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock)) — 🔄 2026-12-16: two cards, no label ([the-tandai-tiba-cod-choice-is-two-cards](#the-tandai-tiba-cod-choice-is-two-cards)); the form after the mock ([the-cod-form-is-drawn-after-the-mock](#the-cod-form-is-drawn-after-the-mock)); the status and a warning under the card ([the-tandai-tiba-restock-info-is-drawn-as-the-picture](#the-tandai-tiba-restock-info-is-drawn-as-the-picture)) |
+| [the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock) | under Tanpa the restock is a card — **Dari** (the team), **Kurir**, **Resi** ⧉ (each its own row), **Produk** (*n produk · m pcs*), and at its foot *Pengiriman ini akan diubah menjadi [Tiba]*; Tanpa and Ada are drawn in one cell, so the dialog is one height in both — 🔄 2026-12-16: drawn as the owner's picture ([the-tandai-tiba-restock-info-is-drawn-as-the-picture](#the-tandai-tiba-restock-info-is-drawn-as-the-picture)) |
+| [a-cell-with-a-modal-opens-it-not-the-record](#a-cell-with-a-modal-opens-it-not-the-record) | on the warehouse restock list a click in the **Tag** cell opens *Ubah Tag* for whoever may tag, and a click in the **Aksi** cell beside its button opens nothing — neither opens the restock; a cell with no modal (a monitor's Tag cell, an Aksi cell with no act) opens the restock as the rest of the row does — 🔄 2026-12-16: Produk and Pengiriman open it too ([every-cell-but-aksi-and-tag-opens-the-restock](#every-cell-but-aksi-and-tag-opens-the-restock)) |
+| [every-cell-but-aksi-and-tag-opens-the-restock](#every-cell-but-aksi-and-tag-opens-the-restock) | on the warehouse restock list every cell opens the restock but Aksi and a Tag cell with its popup — Produk and Pengiriman did not; their own controls keep theirs (*+n lainnya*, the resi's copy). The row lights up under the pointer |
+| [the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button) | Terima's COD card comes first in its info column and says the charge as text, with one button — Ubah, or Tambah with none — opening a dialog of the form alone (Simpan, Batal, ⚠ Hapus Ongkir in Ubah's); *Oleh*, not *Orang* |
+| [the-accept-cod-reads-as-the-owners-mock](#the-accept-cod-reads-as-the-owners-mock) | the COD card as the owner's mock: a plain truck, *Ongkir COD*, Ubah as a link, a rule; on a grey ground the figure, the note with its icon only when there is one, *Akan ditagih ke {team}* with its own; no *Dibayar di gudang*; none at 12px |
+| [the-accept-info-cards-are-titled-as-the-order-details](#the-accept-info-cards-are-titled-as-the-order-details) | Terima's Restok and Paket cards are the shared `Section`, as the order detail's: an icon, then the title bold — *Restok #502*, *Paket* |
+| [the-cod-form-is-drawn-after-the-mock](#the-cod-form-is-drawn-after-the-mock) | the COD form, wherever it is drawn, after the owner's mock with our words: one field a row, full width, the amount's figure at the left, the slip a box across the form that is its own button |
+| [the-tandai-tiba-cod-choice-is-two-cards](#the-tandai-tiba-cod-choice-is-two-cards) | Tandai Tiba's COD choice is two cards — an icon over each label, the picked one tinted with a ✓ — with no label over them; Terima Kiriman has no choice |
+| [the-tandai-tiba-restock-info-is-drawn-as-the-picture](#the-tandai-tiba-restock-info-is-drawn-as-the-picture) | Tandai Tiba's restock card as the owner's picture — a grey ground, each value at the right in bold; under it *Status setelah dikonfirmasi [Tiba]* and a warning to check the stock, in the picture's words |
+| [a-note-is-a-grey-card-under-its-date-and-writer](#a-note-is-a-grey-card-under-its-date-and-writer) | a restock note is headed by its date and writer ([a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person)), its words in a grey card, its team's badge (*Penjual* / *Gudang*) inside the card under the words |
+| [a-box-cards-figure-is-coloured-when-there-is-one](#a-box-cards-figure-is-coloured-when-there-is-one) | the five box cards' *Baik* figure is green, *Rusak* red, *Kurang* amber — the figure alone, and only above 0; a 0 and the "—" of a box not counted stay plain — on Terima and both restock pages |
+| [a-terima-line-is-drawn-after-the-owners-picture](#a-terima-line-is-drawn-after-the-owners-picture) | a Terima line as the owner drew it: the header, the outcome pills, the expiry, the counts across the form, the problems' notes as info, the put-away — each part its own decision below |
+| [the-header-count-reads-diterima](#the-header-count-reads-diterima) | Terima's header reads *Diterima [n dari m pcs]* — *di dalam paket* is gone |
+| [the-line-outcomes-are-pills-and-the-loss-a-grey-badge](#the-line-outcomes-are-pills-and-the-loss-a-grey-badge) | a Terima line's *Baik*, *Rusak*, *Kurang* figures are round pills in their tone (grey at 0); a problem's loss is a grey *−Rp…* badge under it, its words in a tooltip; no *— masuk stok* |
+| [the-terima-expiry-sits-under-the-detail](#the-terima-expiry-sits-under-the-detail) | Terima's expiry sits under the line's outcome, its picker across the column, how long is left in a badge under it — *Tanpa kedaluwarsa* with none |
+| [a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form) | Terima's counts are `QuantityInput fill` boxes: Diterima the section's width with *Semua Tiba* on its label line, Rusak and Kurang side by side; − and + 36px circles with 14px glyphs, 4px off the figure, never stretched; `boxed` for a quantity in a row |
+| [received-and-missing-set-each-other](#received-and-missing-set-each-other) | Terima's new *Kurang* box and *Diterima* always add up to what was ordered — typing one sets the other; Kurang cleared clears the count |
+| [the-over-count-warns-as-tandai-tiba-does](#the-over-count-warns-as-tandai-tiba-does) | a count above the line is a warning `Alert` on grey at `sm`, as Tandai Tiba's: *Lebih n dari pesanan* and who adds them |
+| [the-problem-notes-are-info-that-opens-a-dialog](#the-problem-notes-are-info-that-opens-a-dialog) | Terima's broken and missing notes are info blocks as the COD charge is — what was written and the photo, or *Belum ada catatan.* — with Tambah / Ubah opening the form in a dialog; an uploading photo holds Simpan |
+| [a-problem-note-is-removed-from-its-dialog](#a-problem-note-is-removed-from-its-dialog) | Ubah's note dialog carries *Hapus Catatan*, as Hapus Ongkir: the note and photo go, the count stays |
+| [placed-before-is-a-bordered-card](#placed-before-is-a-bordered-card) | *Pernah ditaruh di sini* is a card with a border and no ground of its own; each option a grey chip a step darker than the panel, its count a dark round pill, no *di sini* |
+| [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md) | Terima's put-away row — the rack picker, the quantity (Diterima's box, `boxed`), the bin — and *Pisah ke Penempatan Lain* (across the panel, primary) are `md`; `RackSelect` gains `size` |
+| [the-accept-notes-are-a-card-of-their-own](#the-accept-notes-are-a-card-of-their-own) | Terima's notes leave Paket for a *Catatan* card of their own, the restock pages' notes icon |
+| [an-info-blocks-action-lights-up](#an-info-blocks-action-lights-up) | Terima's Tambah / Ubah on the COD charge and the problem notes take a pale primary ground under the pointer |
 | [the-ubah-tag-popup-shows-the-restock](#the-ubah-tag-popup-shows-the-restock) | the restock list's *Ubah Tag* (both sides) opens with the restock's **identity card** — a tile with the Restok icon, the **resi** bold and copyable as its title, the courier under it, the status at its right; the chips in a card of their own (at least 6rem), a size up, a custom one with a tag icon as a system one has its lock; a note that no system tag is made here |
 | [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) | the restock tag box offers *Buat tag sistem* to nobody inside a selling or warehouse team — Root and the Administrator acting there included; they still put one on, take it off and manage tags. ⚠ against the business decision that admins make system tags — recorded in the section |
+| [a-line-notes-icon-opens-a-popover](#a-line-notes-icon-opens-a-popover) | on both restock pages a product line's note icon opens a **popover** on a click — *Catatan* and the words, readable, selectable, on a touch screen too — and its **tooltip** still says it on hover; the tooltip shuts while the popover is open |
+| [the-restock-pages-notes-sit-above-the-add-box](#the-restock-pages-notes-sit-above-the-add-box) | on both restock pages the Catatan section draws the **notes first**, the box to add one (on a phone its Tambah Catatan button) **under** them; the list's ⋯ Catatan popup keeps its box on top |
+| [the-restock-pages-notes-read-like-a-chat](#the-restock-pages-notes-read-like-a-chat) | on both restock pages each page of notes is drawn **oldest first**, the newest at the foot right over the box, the pager **over** the list; page 1 is still the newest five. ⚠ against the business decision's *"sorted by last inserted"* — recorded in the section; the popup and Terima keep the last added on top |
+| [an-app-tag-in-kelola-tag-is-oleh-sistem](#an-app-tag-in-kelola-tag-is-oleh-sistem) | in the restock *Kelola tag* dialog an app's tag says **oleh sistem** where it said *Dipasang aplikasi*; the tag picker's note keeps its words |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -728,6 +754,8 @@ note-only edit wrote (the note before and after). The edit form still saves the 
 | the line | **runs icon to icon** (owner: *"garis riwayatnya masih belum ngikut"*) — each step draws two halves meeting at its icon's centre, up to the step before and down to the step after; the first has no upper half, the last no lower one. Chakra's own line spans a step top to bottom and is hidden on the last, which fits a top icon: under a centred one it stuck out above the first icon and stopped short of the last |
 | ⚠ the last step's gap | Chakra zeroes it as a bare `0`, which `calc(50% + 0 / 2)` cannot add to a percentage — the last upper half came out invalid and collapsed. The timeline sets it to `0px` |
 | pinned by | the story `TheTimelineLinesUp` — every step's person box is the same width, every icon's centre sits within 2px of its content's centre, and the line starts at the first icon's centre, ends at the last's, and has no break between |
+
+🔄 **2026-12-16** — the person column of one width goes, and the phone's row with it: each step is headed by its date with the person right after it (narrow: at the far right), what was done under them ([a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person)). The centred icon and the line icon to icon stay; `TheTimelineLinesUp` pins the head where it pinned the widths.
 
 ## a-phone-edits-the-note-in-a-sheet
 
@@ -1683,6 +1711,8 @@ one-line input.
 
 🔄 *(2026-11-27, owner)* On *Ada* only the amount is required now; the note is optional: [the-couriers-charge-note-is-optional](../../business/balance/context_decision.md#the-couriers-charge-note-is-optional).
 
+🔄 *(2026-12-16, owner)* Terima no longer asks: its card says the charge and Ubah / Tambah opens a dialog of the form alone — [the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button). Tandai Tiba keeps the pills.
+
 ## the-restock-page-leads-with-the-box
 
 > Owner, in chat (2026-11-05), on the warehouse's restock page: *"karena ini gudang, produk taruh atas, lalu info ada di
@@ -1859,6 +1889,10 @@ NOW     ┌ Restok  #502              ┐   ┌ Paket                       ┐
 What it replaces: the Nilai card and the who card's large avatars in
 [the-accept-page-puts-the-box-left-and-the-info-right](#the-accept-page-puts-the-box-left-and-the-info-right).
 
+🔄 *(2026-12-16, owner)* *Orang* is *Oleh*, and the charge's card sits above the who card — [the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button); the who card is titled *Restok #502* with an icon, the parcel card *Paket* — [the-accept-info-cards-are-titled-as-the-order-details](#the-accept-info-cards-are-titled-as-the-order-details).
+
+🔄 **2026-12-16** — the notes leave Paket for a card of their own ([the-accept-notes-are-a-card-of-their-own](#the-accept-notes-are-a-card-of-their-own)).
+
 ## the-accept-line-shows-no-price
 
 > Owner, in chat (2026-11-05): *"harga per pcs tidak perlu, kita tidak wajib tahu harga"*.
@@ -1984,6 +2018,8 @@ then an info box over the filled form; the *Ongkir COD dibayar gudang* fact in P
 charge's form always open on the page; and the form's hint sentence *"Kalau sudah dicatat saat Tandai Tiba, sudah terisi di
 sini — ubah kalau berbeda"* of [terima-starts-from-the-charge-noted-at-tiba](#terima-starts-from-the-charge-noted-at-tiba).
 
+🔄 *(2026-12-16, owner)* Ubah opens a dialog of the form alone — no pills, no Selesai — and Tambah stands in its place with no charge: [the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button). The text reads as the owner's mock — *Rp 15.000 · the note · Akan ditagih ke {team}*, on a grey ground: [the-accept-cod-reads-as-the-owners-mock](#the-accept-cod-reads-as-the-owners-mock).
+
 ## the-pcs-alone-is-highlighted
 
 > Owner, in chat (2026-11-06): *"pcsnya kebesaran, highlightnya n pcs saja entah di produk dan di atas"*.
@@ -2002,6 +2038,8 @@ the header  BEFORE  [▣ 0 dari 17 pcs di dalam paket]         NOW  [0 dari 17 p
 | pinned by | `Default` (the line's pcs badge at most 14px, the header's pcs and its words), `Counts the box in` (16 dari 17 pcs) |
 
 What it replaces: the 20px ordered figure on its box, and the header's whole sentence in a badge.
+
+🔄 **2026-12-16** — the header reads *Diterima [n dari m pcs]*, no *di dalam paket* ([the-header-count-reads-diterima](#the-header-count-reads-diterima)).
 
 ## the-line-reads-ordered-then-what-it-came-to
 
@@ -2027,6 +2065,8 @@ BEFORE  [▣] Kopi Arabika 250g        │ Yang tiba                         NOW
 | pinned by | `Default` (no supplier; the outcome under *Dipesan*, dashes before counting); the e2e checks no supplier on the line |
 
 What it replaces: the supplier on a Terima line, and the worked-out figures at the foot of *Yang tiba*.
+
+🔄 **2026-12-16** — the outcome's figures are pills, the worth a grey *−Rp* badge with a tooltip, *Baik* alone ([the-line-outcomes-are-pills-and-the-loss-a-grey-badge](#the-line-outcomes-are-pills-and-the-loss-a-grey-badge)); the expiry under it ([the-terima-expiry-sits-under-the-detail](#the-terima-expiry-sits-under-the-detail)).
 
 ## the-broken-and-the-missing-are-blocks-of-their-own
 
@@ -2054,6 +2094,8 @@ Diterima * [−][11][+]   Rusak [−][1][+]
 What it replaces: the broken and missing details as one running list under the worked-out figures.
 
 🔄 *(2026-11-18)* *Broken onto a rack* in its pinned-by is gone with the rack choice ([a-restocks-broken-units-are-just-broken-for-now](../../business/inventory/context_decision.md#a-restocks-broken-units-are-just-broken-for-now), backlog #77); the block keeps its count, note and photo.
+
+🔄 **2026-12-16** — the blocks are info with Tambah / Ubah opening a dialog ([the-problem-notes-are-info-that-opens-a-dialog](#the-problem-notes-are-info-that-opens-a-dialog)).
 
 ## putaway-waits-for-the-count
 
@@ -2965,6 +3007,8 @@ flowchart LR
 | how | `SummaryCard`'s new `icon` and `large` props (`features/orders/SummaryCard.tsx`), opt-in — every other strip is unchanged |
 | pinned by | *Restock/List/Summary* — *Icons and large figures* |
 
+🔄 **2026-12-16** — *every other strip is unchanged* no longer holds: an icon and the large figure are every summary card's, the box's five cards first (owner: *"kedepannya semua juga begitu"*, [a-summary-card-carries-an-icon-and-a-bold-figure](context_decision.md#a-summary-card-carries-an-icon-and-a-bold-figure)).
+
 What it replaces: the COD card's note in [the-warehouse-sees-the-cod-it-paid](#the-warehouse-sees-the-cod-it-paid) — its
 index row carries a 🔄.
 
@@ -3066,6 +3110,9 @@ flowchart LR
   P["Dibuat oleh"] --- U["UserRound"]
   D["the date"] --- C["Calendar — already"]
 ```
+
+🔄 *(2026-12-16)* Owner, in chat: *"icon select tim gambarnya group"* — the team filter's icon is **`Users`** (a group of
+people), not `Building2`; the field reads `[👥 Semua tim ⌄]`. The tags, the person and the date are unchanged.
 
 ## the-empty-list-says-to-widen-the-dates
 
@@ -3272,6 +3319,8 @@ stateDiagram-v2
   Tiba: the restock is Tiba, the charge kept if any
 ```
 
+🔄 *(2026-12-16, owner)* The choice is two cards, not radio pills, with no label over them — [the-tandai-tiba-cod-choice-is-two-cards](#the-tandai-tiba-cod-choice-is-two-cards); Ada's form is drawn after the owner's mock — [the-cod-form-is-drawn-after-the-mock](#the-cod-form-is-drawn-after-the-mock); under Tanpa's card, *Status setelah dikonfirmasi [Tiba] Pengiriman akan ditandai tiba.* and a warning box replace *Pengiriman ini akan diubah menjadi [Tiba]* and the sentence under it — [the-tandai-tiba-restock-info-is-drawn-as-the-picture](#the-tandai-tiba-restock-info-is-drawn-as-the-picture).
+
 ## the-tandai-tiba-dialog-shows-the-restock
 
 > Owner, in chat (2026-12-15): *"kalau bisa tingginya tanpa sama ada ongkir sama. ditanpa ongkir buat info restoknya
@@ -3316,6 +3365,8 @@ flowchart TB
   A -.->|"hidden under Tanpa, its height kept"| C
 ```
 
+🔄 *(2026-12-16, owner)* The card is drawn as the owner's picture — a grey ground with no border, each value at the right in bold, the team by name alone, the courier's logo and name — and what the act does moved under it: [the-tandai-tiba-restock-info-is-drawn-as-the-picture](#the-tandai-tiba-restock-info-is-drawn-as-the-picture).
+
 ## a-cell-with-a-modal-opens-it-not-the-record
 
 > Owner, in chat (2026-12-15), on the warehouse restock list: *"jangan buka detail di kolom aksi dan tag jika punya modal,
@@ -3346,6 +3397,8 @@ flowchart LR
   W -->|"Aksi, an act is in it"| N["nothing opens, unless the button or the ⋯ was hit"]
   W -->|"Tag or Aksi with no modal, or any other cell"| R["the restock opens"]
 ```
+
+🔄 **2026-12-16** — *any other cell* was not true of Produk and Pengiriman: both kept their click to themselves. They open the restock now — [every-cell-but-aksi-and-tag-opens-the-restock](#every-cell-but-aksi-and-tag-opens-the-restock).
 
 ## the-ubah-tag-popup-shows-the-restock
 
@@ -3436,3 +3489,755 @@ flowchart LR
   Q -->|"yes — no such restock screen today"| S["Buat tag sistem"]
   Q -->|"no"| N["no system create — the popup's note says so"]
 ```
+
+## a-line-notes-icon-opens-a-popover
+
+> Owner, in chat (2026-12-16), on the warehouse's restock page: *"catatan di produk klik popover, tooltipsnya tetap ada"*.
+
+```
+Beras Pandan Wangi 5kg  💬            hover → [Catatan: tambah stok untuk promo]
+SKU-BERAS-5KG                         click → ┌ Catatan ───────────────────┐
+                                              │ tambah stok untuk promo    │
+                                              └────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the icon | `LineNoteIcon` (features/restock) is now a button — the same 💬 at the product's end, muted, rose on hover and while open; its name is still *Catatan: …* |
+| hover | the tooltip, as before — *Catatan: …* |
+| click | a popover under it (bottom-end): **Catatan** in the label's look, then the words as typed (wrapped, selectable); Esc, a click outside or the icon again closes it. While it is open the tooltip stays shut, so the words are never drawn twice |
+| how | ONE trigger for both — the popover and the tooltip share its id (`ids.trigger`), Chakra's way of putting a tooltip on a popover's trigger; the click stops at the icon, so a row's own click never also runs |
+| where | both restock pages — the warehouse's Produk (LinesCard) and the selling team's (ProductsPanel) draw the same icon. A phone's block says the note in words, unchanged |
+| test ids | `restock-detail-line-note-<product>` (now a button), its tooltip `-text` as before; new: `-popover`, `-popover-text` |
+| pinned by | *Restock / Detail (warehouse) / Products*: *Line note — hover a tooltip, click a popover*; the selling page's *Line note* (the tooltip) unchanged |
+
+```mermaid
+flowchart LR
+  I["the note icon at the product's end"] -->|"hover"| T["the tooltip — Catatan: the words"]
+  I -->|"click"| P["the popover — Catatan, then the words, stays open"]
+  P -->|"open"| X["the tooltip stays shut"]
+  P -->|"Esc, outside, the icon again"| C["closed"]
+```
+
+## the-restock-pages-notes-sit-above-the-add-box
+
+> Owner, in chat (2026-12-16), on the warehouse's restock page: *"catatan restok taruh di atas tambah catatannya"*.
+
+```
+Catatan
+● 16 Desember 2026 09:12  👤 Budi Santoso        ← the notes first (each note: a-note-is-a-grey-card-under-its-date-and-writer)
+│ ┌ Dus penyok di sudut ┐
+│ └ [Gudang]            ┘
+● 15 Desember 2026 13:05  👤 Ani Rahayu
+  ┌ Untuk promo 10.10   ┐
+  └ [Penjual]           ┘
+┌──────────────────────────────────────────┐
+│ Contoh: Kardus penyok di sudut, isi aman │     ← the box under them
+└──────────────────────────────────────────┘
+                                     0/1000
+                          [+ Tambah Catatan]
+```
+
+(The order of the notes and the pager's place are [the-restock-pages-notes-read-like-a-chat](#the-restock-pages-notes-read-like-a-chat)'s, said the same day.)
+
+| | |
+| --- | --- |
+| the order | the restock page's Catatan section (`RestockNotes` → `RestockNoteTimeline addBelow`): the timeline, then the add box |
+| a phone | the same order: the notes, then the full-width *Tambah Catatan* that opens the sheet ([a-phone-edits-the-note-in-a-sheet](#a-phone-edits-the-note-in-a-sheet)) |
+| where | both restock pages — the Catatan section is one component, *the same on the selling team's page and the receiving warehouse's* ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)). The list's ⋯ Catatan popup keeps the box on top — ⚠ my scope: the owner spoke of the page |
+| unchanged | who may add (a monitor reads, no box), Terima's read-only notes, the words and the counts |
+| test ids | `restock-note-timeline` carries `data-add-at="bottom"` on a page, `"top"` in the popup |
+| pinned by | *Restock / Detail (warehouse) / Notes*: *Notes above the add box* (the list above the box, and still above it once a note is added) |
+
+**What it narrows** (HARD RULE 11): [a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)'s
+drawing — *with the box to add one over it* — holds for the list's popup only; on a restock page the box is under the
+notes. Its words are the business doc's and stay as they are; the code's comments say the new order.
+
+```mermaid
+flowchart TB
+  S["a restock page's Catatan"] --> L["the notes"]
+  L --> B["the add box — or on a phone, Tambah Catatan"]
+  Q["the list's ⋯ Catatan popup"] --> B2["the add box on top, as before"]
+  B2 --> L2["the notes"]
+```
+
+## the-restock-pages-notes-read-like-a-chat
+
+> Owner, in chat (2026-12-16), after the notes moved over the box: *"catatannya bisa ascending?"* — then, on the
+> recommendation to turn each page over and leave the pages as they are: *"kerjakan"*.
+
+```
+Catatan
+                                    ‹ 1 2 ›      ← the pager over the list — › goes back to older notes
+● 15 Desember 2026 13:05  👤 Ani Rahayu         ← each page OLDEST first
+│ ┌ Untuk promo 10.10   ┐                         (each note: a-note-is-a-grey-card-under-its-date-and-writer)
+│ └ [Penjual]           ┘
+● 16 Desember 2026 09:12  👤 Budi Santoso        ← the newest at the foot, right over the box
+  ┌ Dus penyok di sudut ┐
+  └ [Gudang]            ┘
+┌──────────────────────────────────────────┐
+│ Contoh: Kardus penyok di sudut, isi aman │
+└──────────────────────────────────────────┘
+                          [+ Tambah Catatan]
+```
+
+| | |
+| --- | --- |
+| the order | on a restock page each page of notes is drawn **oldest first**, the newest at the foot, right over the box it was typed in — the way a chat reads |
+| the pages | still the server's, **newest first**: page 1 is the newest five (`RESTOCK_NOTES_PAGE`), page 2 the five before them. Only each page is turned over — `RestockRequestNoteListRequest` has no order to ask for, and nothing is asked of the server |
+| the pager | **over** the list, so going back in time is going up; still hidden while page 1 holds them all ([a-short-section-hides-its-pager](products_decision.md#a-short-section-hides-its-pager)) |
+| a note added | back to page 1, at its foot |
+| where | both restock pages' Catatan section (`RestockNoteTimeline addBelow`). ⚠ my scope: the list's ⋯ Catatan popup and Terima's read-only notes keep the last added on top — the owner asked on the page |
+| test ids | `restock-note-timeline` carries `data-order="oldest-first"` on a page, `"newest-first"` in the popup and at Terima |
+| pinned by | *Features/Restock/RestockNoteTimeline*: *Read · a restock page, like a chat* (12 notes: 8–12, the pager over the list, › 3–7, › 1–2, an added note at page 1's foot); both detail pages' *Notes* stories at the new order |
+
+**Conflict with a business decision** (recorded here, not in `docs/business`):
+[a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)
+quotes the owner — *"sorted by last inserted"* — and draws the last added on top. On a restock page the last added is
+now at the foot of its page. The popup and Terima still follow it.
+
+**What it narrows** (HARD RULE 11): [the-restock-pages-notes-sit-above-the-add-box](#the-restock-pages-notes-sit-above-the-add-box)
+(same day, not yet committed) is edited in place: its drawing no longer says *the last added on top* or puts the pager
+under the list.
+
+```mermaid
+flowchart TB
+  R["the server — newest first, five a page"] --> P1["page 1: notes 8–12"]
+  R --> P2["page 2: notes 3–7"]
+  P1 -->|"a restock page turns it over"| D1["drawn 8, 9, 10, 11, 12 — the newest at the foot"]
+  P1 -->|"the popup and Terima"| D2["drawn 12, 11, 10, 9, 8 — as before"]
+  D1 --> B["the add box under it"]
+  G["the pager, over the list"] -->|"›"| P2
+```
+
+## an-app-tag-in-kelola-tag-is-oleh-sistem
+
+> Owner, in chat (2026-12-16): *"di Kelola tag — Dipasang aplikasi -> oleh sistem"*.
+
+```
+Kelola tag
+  [🔒 Barang Hilang]      3 restok    oleh sistem      ← was "Dipasang aplikasi"
+  [🔒 Barang Rusak]       1 restok    oleh sistem
+  [Audit]                 2 restok    ✎ 🗑               ← any other tag: rename, delete
+```
+
+| | |
+| --- | --- |
+| the words | in the restock *Kelola tag* dialog, an app's tag (no rename, no delete) says **oleh sistem** (en *by the system*) where it said *Dipasang aplikasi* — its own key, `restock.tags.manage.bySystem`, lowercase as the owner wrote it |
+| unchanged | the tag picker's note on an app's tag keeps *Dipasang aplikasi* (`restock.tags.byApp`) — ⚠ my scope: the owner named Kelola tag. The product tags' *Kelola tag produk* keeps it too |
+| pinned by | *Restock / Selling Detail / Tags*: the app's tags in Kelola tag read *by the system* |
+
+```mermaid
+flowchart LR
+  A["an app's tag"] --> K["Kelola tag — oleh sistem"]
+  A --> P["the tag picker — Dipasang aplikasi, as before"]
+```
+
+## every-cell-but-aksi-and-tag-opens-the-restock
+
+> Owner, in chat (2026-12-16), on the warehouse restock list: *"harusnya yang tidak bisa buka detail cuma di aksi dan di
+> tags (jika ada modalnya), ini tadi kucoba banyak yang tidak bisa, misal di produk dan pengiriman"*.
+
+```
+#501  Toko Melati  2 produk · 17 pcs  JNE           Dalam Perj.  [Prioritas]  …  [Tandai Tiba] ⋯
+                   BRS-5KG +1 lainnya JNE0123456789 ⧉
+└────────── a click opens the restock — Produk and Pengiriman too ──────────┘ └─ Tag ─┘   └─ Aksi ─┘
+                   +1 lainnya → the product list   ⧉ → copies               (as in a-cell-with-a-modal-…)
+```
+
+| | |
+| --- | --- |
+| the rule | on the warehouse restock list a click anywhere in a row opens the restock, **except** the Aksi cell while it holds an act and the Tag cell while it opens *Ubah Tag* ([a-cell-with-a-modal-opens-it-not-the-record](#a-cell-with-a-modal-opens-it-not-the-record)) |
+| what was wrong | the Produk and Pengiriman cells stopped every click in them (`stopPropagation` on the cell), so a click beside the products' line or the courier opened nothing |
+| their own controls | keep their click: *+n lainnya* opens the product list (`ProductLinesDialog`), the resi's ⧉ copies (`CopyText`) — each stops the row's click itself, so the cell need not |
+| the parcels | the reshipping parcels drawn in the same table (`WarehouseInboundRows`): their Pengiriman opens the parcel too |
+| a phone | the same — the block's courier and products open the restock; the resi's copy and *+n lainnya* keep theirs |
+| the light | the row lights up under the pointer ([a-row-that-opens-its-record-lights-up](context_decision.md#a-row-that-opens-its-record-lights-up)) |
+| test ids | new: `restock-items-cell-<id>`, `restock-shipment-cell-<id>` |
+| pinned by | *Restock / List / Actions*: *Produk and Pengiriman open the restock* (the resi copies and stays, *+1 lainnya* opens the list and stays, the Pengiriman cell opens 501), *Produk opens the restock*, *Phone · the courier opens the restock* |
+
+```mermaid
+flowchart LR
+  C["a click in a row"] --> W{"where"}
+  W -->|"the resi's ⧉"| K["copies"]
+  W -->|"+n lainnya"| D["the product list"]
+  W -->|"Tag, may tag"| T["Ubah Tag"]
+  W -->|"Aksi, an act in it"| N["nothing"]
+  W -->|"anywhere else — Produk and Pengiriman included"| R["the restock opens"]
+```
+
+## the-accept-cod-is-its-info-and-a-button
+
+> Owner, in chat (2026-12-16), on Terima: *"ongkir taruh di atas restock #id oleh dan dari"*, *"orang -> oleh"*, *"ongkir
+> cod bukan ubah dan ada atau tidak ada, tapi info ongkirnya, lalu button ubah/tambah(jika belum ada), modal isinya cuma
+> form saja"*.
+
+```
+the info column                                   Ubah's dialog — the form alone
+┌ Ongkir COD                     ✎ Ubah ┐         ┌ Ubah Ongkir COD                          × ┐
+│ Rp 15.000 …                           │         │ Jumlah *              [ Rp 15.000 ]        │
+└───────────────────────────────────────┘         │ Untuk apa (opsional)  [ Biaya COD      ]   │
+┌ Restok #502 ──────────────────────────┐         │ Foto nota (opsional)  [📷]                 │
+│ Tim   ▪ Toko Melati                   │         │ [🗑 Hapus Ongkir]         [Batal] [Simpan] │
+│ Oleh  ● Ani Rahayu                    │         └────────────────────────────────────────────┘
+└───────────────────────────────────────┘          with none: + Tambah → Tambah Ongkir COD, no Hapus
+┌ Paket … ┐
+```
+
+| | |
+| --- | --- |
+| the place | the charge's card is the first in the info column, above the restock's card and the parcel's, on every width |
+| Oleh | the person who raised the restock is labelled *Oleh* (en *By*), not *Orang*. ⚠ *Tim* is kept — I read "dari" as where the team row is, not as its new label |
+| the card | says what was paid, as text — no Ada / Tidak ada pills on the page. One button at its far edge: **Ubah** with a charge, **Tambah** with none |
+| the dialog | the form alone — Jumlah (required), Untuk apa and Foto nota (optional), `CourierChargeFields` — titled *Tambah Ongkir COD* / *Ubah Ongkir COD* ([a-button-says-its-dialogs-title](context_decision.md#a-button-says-its-dialogs-title)). It edits a copy: **Simpan**, once there is an amount, writes it to the page; **Batal** and × leave the page's as it was; a click outside does not close it. A charge noted at Tiba opens in it ([terima-starts-from-the-charge-noted-at-tiba](#terima-starts-from-the-charge-noted-at-tiba)) |
+| ⚠ Hapus Ongkir | my addition, in Ubah's dialog only: it leaves no charge on the page. With no pills it is the only way to say "none" once a charge is set. No confirm — nothing is sent before Terima, which confirms |
+| what Terima waits for | the box alone — a charge can no longer be half-filled on the page, so the ready line never names it |
+| a slip picked, then Batal | not kept — Terima sends no slip |
+| test ids | new `accept-courier-add`, `-dialog`, `-save`, `-cancel`, `-remove`; gone `accept-courier-asked-*`, `accept-courier-done` |
+| pinned by | *Accept / Charge*: *Above the restock's card*, *Dialog — the form alone*, *Dialog — Batal keeps the charge*, *Dialog — Hapus Ongkir leaves none*, and the charge stories before them, now through the dialog; *Accept / Accept*: *Nothing left unkept* (a slip picked, then Batal — not sent) |
+
+```mermaid
+flowchart LR
+  P["the card"] -->|"no charge"| A["Tambah"]
+  P -->|"a charge"| U["Ubah"]
+  A --> D["the dialog — the form alone"]
+  U --> D
+  D -->|"Simpan, an amount typed"| W["the page's charge, said on the card"]
+  D -->|"Batal or ×"| K["the page's as it was"]
+  D -->|"Hapus Ongkir, Ubah only"| N["no charge"]
+  W --> T["Terima sends it"]
+```
+
+What it replaces: the pills and the form that Ubah unfolded, with its Selesai, of
+[the-cod-paid-is-said-in-its-own-section](#the-cod-paid-is-said-in-its-own-section); the pills at Terima of
+[the-charge-is-asked-for-before-it-is-filled](#the-charge-is-asked-for-before-it-is-filled) — Tandai Tiba keeps its own;
+the charge's card under the parcel; *Orang*.
+
+## the-accept-cod-reads-as-the-owners-mock
+
+> Owner, in chat (2026-12-16), with a mock of the card: *"ganti mirip seperti ini"*, *"diganti oleh tim -> akan ditagih ke
+> tim"*; then *"Bayar di Tempat (COD), iconnya normal saja, tanpa bg dan warna"*, *"catatannya kasih icon dan hidden kalau
+> tidak ada"*, *"akan di tagih ke tim taruh di bawah catatan"*, *"Total pembayaran kepada kurir -> tidak perlu"*, *"Tidak
+> ada ongkir COD yang dibayar gudang -> ukuran teksnya seperti info di bawahnya"*; then *"Bayar di Tempat (COD) -> Ongkir
+> COD"*, *"yang di gambar 1 itu kasih card bg abu-abu"*, *"Akan ditagih ke ada iconnya"*; then *"Dibayar di gudang di
+> ongkir cod accept restock hapus saja"*.
+
+```
+THE MOCK                                  NOW
+┌────────────────────────────────────┐    ┌────────────────────────────────────┐
+│ [🚚] Bayar di tempat (COD)     Ubah │    │ 🚚 Ongkir COD ⚠3            ✎ Ubah │
+│ ────────────────────────────────── │    │ ────────────────────────────────── │
+│ Total pembayaran kepada kurir      │    │ ░ Rp 15.000                      ░ │   ← a grey ground, no border
+│ Rp 1.233                           │    │ ░ 🗒 Biaya COD           if any  ░ │
+│ ▣ Dibayar di gudang                │    │ ░ 🧾 Akan ditagih ke Toko Melati ░ │
+│ Diganti oleh Dev Selling           │    └────────────────────────────────────┘
+└────────────────────────────────────┘     none:  🚚 Ongkir COD               + Tambah
+                                                  ───────────────────────────────────
+                                                  Tidak ada ongkir COD yang dibayar gudang.   ← 12px
+```
+
+| | |
+| --- | --- |
+| the head | the truck drawn as the cards under it draw their icon — 16px, muted, no square and no colour of its own (the mock's tinted square, built first, was turned down) — then *Ongkir COD* bold, the ⚠ mark, and at the far edge Ubah / Tambah as a link in the primary tone, keeping its icon ([an-action-button-carries-its-icon](context_decision.md#an-action-button-carries-its-icon)); a rule under it |
+| the title | *Ongkir COD* (en *COD Charge*), on this card only (`restock.accept.courier.cardTitle`) — *Bayar di Tempat (COD)* came first and was turned down; Tandai Tiba's form keeps *Ongkir COD dari kurir* |
+| a charge | on a **grey ground** (`bg.muted`, no border — not a card inside the card): the figure, 20px bold, with no label over it (the mock's *Total pembayaran kepada kurir* dropped); the note on a line of its own with a note icon, and no line when there is none; *Akan ditagih ke {team}* with a bill's icon, under it (was *diganti oleh*). *Dibayar di gudang*, the mock's green line, was built and then dropped |
+| none | *Tidak ada ongkir COD yang dibayar gudang.* at 12px, muted, with no ground (was 14px). ⚠ My reading of "seperti info di bawahnya": the size of the labels in the cards under it (*Tim*, *Oleh*, *Nomor resi*) and of this card's own small lines |
+| test ids | new `accept-courier-head`, `-icon`, `-paid-note`, `-billed`; gone `accept-courier-paid-line` |
+| pinned by | *Accept / Charge*: *COD as the mock* (the head's order, the icon matching the Restok card's, the rule, Ubah's tone; the figure first, then the note, then the team; no label, no *Paid at the warehouse*; the grey ground holding the three, no border), *Ongkir it paid* (none at 12px, the Restok card's label size), *Charge needs no note* (no note line), *Opens with Tiba's charge* |
+
+```mermaid
+flowchart TB
+  H["truck icon, Ongkir COD, Ubah or Tambah"] --> C{"a charge?"}
+  C -->|"no"| N["Tidak ada ongkir COD yang dibayar gudang. at 12px"]
+  C -->|"yes"| G["a grey ground"]
+  G --> F["Rp 15.000"]
+  F --> Q{"a note?"}
+  Q -->|"yes"| O["the note, with its icon"]
+  Q -->|"no"| B["Akan ditagih ke the selling team, with its icon"]
+  O --> B
+```
+
+## the-accept-info-cards-are-titled-as-the-order-details
+
+> Owner, in chat (2026-12-16): *"info restok dan paket kasih icon di judulnya dan judulnya seperti di detail order, bold"*.
+
+```
+BEFORE  ┌ Restok  #502          ┐   ┌ Paket   ← 12px, grey     ┐
+        │ Tim     ▪ Toko Melati │   │ Nomor resi · Kurir · …   │
+        │ Orang   ● Ani Rahayu  │
+NOW     ┌ 📋 Restok #502        ┐   ┌ 📦 Paket                 ┐   ← the icon, then the title: 15px, bold
+        │ Tim     ▪ Toko Melati │   │ Nomor resi · Kurir · …   │
+        │ Oleh    ● Ani Rahayu  │
+```
+
+| | |
+| --- | --- |
+| the cards | drawn by the shared `Section` (`components/chrome/DetailSection.tsx`), as the order detail's sections are: a 16px muted icon, then the title as a section heading, 15px bold |
+| Restok | titled *Restok #502* — the number moves up from a row of its own; the menu's icon for restocks (`ClipboardList`) |
+| Paket | *Paket* with the parcel's icon (`Package`) — it was a small grey label |
+| `Section` | its `title` takes a node as well as words, so the number keeps its own test id (`accept-restock-id`) |
+| pinned by | *Accept*: *Default* (each card's icon left of its heading, the heading 15px bold — *Restock #502*, *Parcel*) |
+
+## the-cod-form-is-drawn-after-the-mock
+
+> Owner, in chat (2026-12-16), with a mock of Tandai Tiba's dialog: *"untuk ongkir cod formnya buat seperti gambar 2, secara
+> desain sesuaikan saja, cuma dimiripkan tidak perlu diganti semua dan teksnya"*, then *"jumlah di form tidak rata kanan"*.
+
+```
+BEFORE                                              NOW
+Jumlah *        Untuk apa (opsional)                Jumlah *
+[Rp 15.000 ]    [ biaya COD …        ] 9/200        [ Rp 15.000                                      ]
+Foto nota (opsional)  [📷 Tambah Foto]              Untuk apa (opsional)
+                                                    [ biaya COD …                                    ]
+                                                                                                 9/200
+                                                    Foto nota (opsional)
+                                                    [ 📷 Tambah Foto                                  ]   ← the whole box the button
+```
+
+| | |
+| --- | --- |
+| the rows | one field a row, each as wide as the form — the amount and the note were side by side on a wide screen |
+| the amount | as it was, its figure at the left after the *Rp* — right-aligned as the mock was built first and turned down (*"jumlah di form tidak rata kanan"*) |
+| the note | unchanged — a textarea, its count under it at the right |
+| the slip | a box across the form, the whole box the button — the camera and *Tambah Foto* while empty; once picked, the box frames the photo, its name, ✕ and *Ganti* (`PhotoPick`'s new `box`). The broken units' photo keeps the small button |
+| the words | ours, unchanged — the mock's own (*Nominal Ongkir COD*, *Keterangan*, *Unggah foto nota*, *JPG atau PNG · …*) were not taken: *"tidak perlu diganti … teksnya"* |
+| where | everywhere the fields are drawn (`CourierChargeFields`): Terima's dialog, Tandai Tiba's Ada, and the inbound parcel's Tiba and Terima, which keep their *Tidak ada / Ada* pills |
+| pinned by | *Features/Restock/WarehouseRestockActions*: *Tandai Tiba — the COD choice, two cards* (the three fields stacked, each the form's width, the figure not at the right, the slip a box with the camera and its words) |
+
+```mermaid
+flowchart TB
+  A["Jumlah, required, the figure left after Rp"] --> N["Untuk apa, optional, its count under it"]
+  N --> P["Foto nota, optional, a box across the form"]
+  P -->|"empty"| E["the camera and Tambah Foto, the whole box a button"]
+  P -->|"picked"| K["the photo, its name, the remove and Ganti, framed"]
+```
+
+## the-tandai-tiba-cod-choice-is-two-cards
+
+> Owner, in chat (2026-12-16), with a mock of the dialog: *"untuk ongkir cod formnya buat seperti gambar 2"*, *"yang di
+> terima kiriman tidak perlu metode ongkir, metoder ongkir cuma di tandai tiba dan tidak perlu label metode ongkir"*.
+
+```
+Tandai Tiba Restok #501
+┌ ▣                    ✓ ┐  ┌ 🚚                     ┐   ← the picked one tinted, its ✓ at the top-right
+│ Tanpa Ongkir COD       │  │ Ada Ongkir COD         │
+└────────────────────────┘  └────────────────────────┘
+(no "Metode Ongkir" over them)
+```
+
+| | |
+| --- | --- |
+| the choice | two cards side by side, each its icon over its label — *Tanpa Ongkir COD* a wallet, *Ada Ongkir COD* a truck; the picked one tinted in the main tone with a ✓ at its top-right. Chakra's `RadioCard`, so it stays one radio group to a keyboard and a screen reader |
+| no label | nothing over the cards — the mock's *Metode Ongkir* was not taken (*"tidak perlu label metode ongkir"*) |
+| no description | the mock's lines under each label (*Tidak ada tagihan COD*, *Ditagihkan ke penjual*) were not taken — ⚠ my reading of *"tidak perlu diganti … teksnya"*; Ada's *Ongkir COD akan ditagih ke tim penjual.* still sits over its form |
+| only at Tandai Tiba | Terima Kiriman's dialog has no choice — the form alone ([the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button)); the inbound parcel's Tiba and Terima keep their pills |
+| against | [a-dialog-choice-is-a-radio-pill](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) — the owner's exception for this dialog, recorded there |
+| test ids | unchanged — `sign-courier-asked`, `-asked-none`, `-asked-yes`; new `sign-courier-asked-none-check`, `-asked-yes-check` |
+| pinned by | *Features/Restock/WarehouseRestockActions*: *Tandai Tiba — the COD choice, two cards* (first in the body, side by side and one height, the icon over the label, the ✓ and the tint moving with the pick) |
+
+```mermaid
+flowchart LR
+  T["Tandai Tiba"] --> C{"the two cards"}
+  C -->|"Tanpa, the default"| N["the restock's card, its status and the warning"]
+  C -->|"Ada"| A["billed to the selling team, then the form"]
+  K["Terima Kiriman"] --> F["the form alone, no choice"]
+```
+
+## the-tandai-tiba-restock-info-is-drawn-as-the-picture
+
+> Owner, in chat (2026-12-16), with a picture of the restock's info in Tandai Tiba: *"infonya restok di tandai tiba buat
+> seperti di gambar"*.
+
+```
+BEFORE                                                NOW
+╭ Dari        [TM] Toko Melati           ╮            ╭ Dari                       Toko Melati ╮   ← a grey ground, no
+│ Kurir       [▣ JNE]                    │            │ Kurir                        [▣] JNE   │     border; each value
+│ Resi        JNE0123456789 ⧉            │            │ Resi               JNE0123456789 ⧉    │     at the right, bold
+│ Produk      3 produk · 64 pcs          │            │ Produk           3 produk · 64 pcs    │
+│ ───────────────────────────────────── │            ╰────────────────────────────────────────╯
+│ Pengiriman ini akan diubah menjadi [Tiba]│          Status setelah dikonfirmasi
+╰────────────────────────────────────────╯            [Tiba] Pengiriman akan ditandai tiba.
+Pastikan bahwa restok sudah sesuai. Jika …            ╭ ⚠ Periksa stok terlebih dahulu                    ╮
+                                                      │   Pastikan jumlah stok sudah sesuai. Kesalahan …  │
+                                                      ╰──────────────────────────────────────────────────╯
+```
+
+| | |
+| --- | --- |
+| the card | a grey ground with no border; each fact's label at the left, muted, its value at the right — the team by name alone, bold, no picture; the courier's logo then its name; the resi bold and copyable, no longer monospace; the products bold. `RestockInfoCard` — drawn by Tandai Tiba alone — loses its `children` foot |
+| the status | under the card: *Status setelah dikonfirmasi*, bold, then the *Tiba* badge and *Pengiriman akan ditandai tiba.* — it replaces *Pengiriman ini akan diubah menjadi [Tiba]* at the card's foot |
+| the warning | then a warning box (Chakra's `Alert`, the warning's icon in its tone, on a grey ground): *Periksa stok terlebih dahulu* — *Pastikan jumlah stok sudah sesuai. Kesalahan masih dapat diperbaiki oleh tim penjual setelah status berubah.* — it replaces the sentence under the card |
+| the words | the picture's — ⚠ my reading: "seperti di gambar" takes its words with its layout, where the COD form kept ours (en: *Status after confirming*, *The shipment will be marked as arrived.*, *Check the stock first*, *Make sure the stock count is right. A mistake can still be corrected by the selling team after the status changes.*) |
+| test ids | `sign-becomes` is now the status block, `sign-becomes-line` its sentence; `sign-check-first` the warning box |
+| pinned by | *Features/Restock/WarehouseRestockActions*: *Tandai Tiba — the COD asked first* (the card's ground and no border, the team and the products bold at its right edge, no picture by the team; the status under the card, the warning under it, their words), *Tandai Tiba — no resi, this shipment* |
+
+```mermaid
+flowchart TB
+  K["the restock's card, a grey ground — Dari, Kurir, Resi, Produk, each value at the right"] --> S["Status setelah dikonfirmasi — the Tiba badge, Pengiriman akan ditandai tiba."]
+  S --> W["the warning — Periksa stok terlebih dahulu, then the sentence"]
+```
+
+## a-note-is-a-grey-card-under-its-date-and-writer
+
+> Owner, in chat (2026-12-16), with the picture of [a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person): *"untuk yang catatan ada
+> card dengan background abu-abu untuk isi catatannya, di bawah catatannya baru ada keterangan catatan dari
+> warehouse/selling"* — then, on the words I drew there (*Catatan dari gudang*): *"yang dicatatan icon dari penjual atau
+> gudang bukan teks gitu masih badge seperti sebelumnya dan masuk di dalam card abu-abu catatan"*.
+
+```
+WIDE (a restock page)                              NARROW (the ⋯ Catatan popup, Terima, a phone)
+● 16 Desember 2026 09:12  👤 Budi Santoso          ● 16 Des 09:12                 👤 Budi Santoso
+│ ┌────────────────────────────────────┐           │ ┌──────────────────────────────────┐
+│ │ Dus penyok di sudut, isi aman      │           │ │ Dus penyok di sudut, isi aman    │
+│ │ [Gudang]                           │           │ │ [Gudang]                         │
+│ └────────────────────────────────────┘           │ └──────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the head | the note's date and writer — [a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person) (*penulis tidak tercatat* for a note kept before writers were, the *by Root team* badge on an override) |
+| the card | grey (`bg.muted`), rounded, the words as typed — a line break stays one |
+| the team | its badge as before — *Penjual* / *Gudang* (`TeamTypeBadge`) — **inside the card, under the words**. It sat before the writer's name |
+| where | every `RestockNoteTimeline`: both restock pages' Catatan, the list's ⋯ Catatan popup, Terima |
+| test ids | `restock-note-item-<id>-head` and `-card` are new; `-at`, `-by`, `-text` and `-side` are kept — `-side` holds the badge, inside `-card` |
+| pinned by | *Features/Restock/RestockNoteTimeline*: *Read · a note is a grey card* (the head over the card, the card `bg.muted`, the words then the badge inside it), *Read · narrow, the short date*; the detail pages' *Notes* stories, unchanged |
+
+**What it narrows** (HARD RULE 11): [a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)'s
+⚠ my spec there — *each under its team's badge (Penjual / Gudang) with its writer and time* — the same badge still says
+the side, but it now follows the words inside the card, and the time and writer head the note. Its words are the business
+doc's and stay as they are.
+
+```mermaid
+flowchart TB
+  N["a restock note"] --> H["the head — date, then writer"]
+  H --> C["a grey card"]
+  C --> W["the words as typed"]
+  W --> B["the team's badge — Penjual or Gudang"]
+```
+
+## a-box-cards-figure-is-coloured-when-there-is-one
+
+> Owner, in chat (2026-12-16): *"warna value statistic rusak merah, baik hijau, kurang kuning, di accept maupun detail"*,
+> then *"jika isinya ada saja"*.
+
+```
+┌ Produk ─────────┐ ┌ Datang ─────────┐ ┌ Baik ───────┐ ┌ Rusak ──┐ ┌ Kurang ─┐
+│ 2               │ │ 29 pcs          │ │ 27 pcs      │ │ 2 pcs   │ │ 1 pc    │
+│ 30 pcs dipesan  │ │ dari 30 dipesan │ │ masuk stok  │ │         │ │         │
+└─────────────────┘ └─────────────────┘ └─────────────┘ └─────────┘ └─────────┘
+  the lead (pale)     plain               green           red         amber        ← the figure alone; the card stays grey
+
+Rusak 0 pcs → plain          not counted ("—") → plain
+```
+
+| | |
+| --- | --- |
+| the tones | **Baik** `success` (green), **Rusak** `error` (red), **Kurang** `warning` (amber — the app's yellow) — written as their role, never a hue |
+| what turns | the **figure alone** (`SummaryCard`'s new `valueTone`) — the card keeps its grey ground, its label, its line and its icon. `tone` colours a whole card; that was not asked |
+| when | only when there is some: **counted and above 0**. A 0 and the "—" of a box not counted stay plain |
+| Produk, Datang | unchanged — Produk the pale lead card, Datang plain |
+| where | `BoxStatCards` — Terima Kiriman, both restock pages' Produk (`BoxStats`), and, by [the-return-summary-is-the-restocks-five-cards](returns_decision.md#the-return-summary-is-the-restocks-five-cards)'s *"sama pewarnaan pcs nya"*, Terima Retur and the order page's Retur section — ⚠ my reading: the owner asked on the restock's two screens, and the returns' cards were decided to colour as the restock's |
+| test ids | the figure's `<prefix>-stat-<id>-value` carries `data-tone` when toned |
+| pinned by | `boxFiguresSayTheirTone` (`features/inventory/boxStatStory.ts`): *Restock / Detail (warehouse) / Products*: *Statistics* (all three) and *Statistics · not counted* (none); Terima's `Default` (none) and *Accept › Confirm says the count* (Baik and Kurang, Rusak 0 plain); Terima Retur's `Default` (Baik) and *Count › Short and broken* (all three) |
+
+**What it narrows** (HARD RULE 11): [the-return-summary-is-the-restocks-five-cards](returns_decision.md#the-return-summary-is-the-restocks-five-cards)'s
+*every pcs figure plain* — the three outcomes' figures now carry their tone when above 0 (🔄 there).
+
+```mermaid
+flowchart LR
+  F["a box card's figure"] --> Q{"counted and above 0?"}
+  Q -->|"no"| P["plain"]
+  Q -->|"Baik"| G["green — success"]
+  Q -->|"Rusak"| R["red — error"]
+  Q -->|"Kurang"| A["amber — warning"]
+```
+
+## a-terima-line-is-drawn-after-the-owners-picture
+
+> Owner, in chat (2026-12-16), with a picture of *Jumlah ditempatkan* over a box with *− 0 +* in its middle: *"sekarang di
+> terima kiriman / di dalam paket di atas hilangkan, di sebelum n dari n pcs kasih diterima / di detail baik, rusak,
+> kurang, semua nilainya circle bg lebih pudar dari warna teksnya … tanggal kadaluarsa ada di bawah detail … catatan rusak
+> dan hilang jadi semacam info saja di section yang tiba seperti ongkir cod … form diterima / rusak jadi seperti digambar,
+> hilang juga ada formnya … ada warning lebih n dari pesanan … tambah penempatan buttonnya full, pernah ditaruh di sini
+> buat jadi card yang bgnya lebih gelap"*; then, on what was built: *"+- di form terlalu jauh"*, *"warna pernah di taruh
+> di sini kurang bagus"*, *"input dan button di penempatan … ukurannya md saja"*, *"pisahkan catatan dengan paket"*,
+> *"edit rusak dan kurang ada hapus juga seperti ongkir cod"*, *"Pernah ditaruh di sini terlalu mencolok"*, *"-+ …
+> masih terlalu jauh dari angkanya"*.
+
+```
+←  Terima Kiriman  [Tiba]                          Diterima [10 dari 17 pcs]
+
+Kopi Arabika 250g              │ ☑ Yang tiba                          │ ▦ Taruh ke penempatan
+Dipesan [12 pcs]               │ Diterima *              ✓✓ Semua Tiba │ ░ ⟲ Pernah ditaruh di sini ░
+──────────────────────────     │ [               − 10 +             ] │ ░ [A-01-1 (4)] [B-02-1 (2)] ░
+Baik                     (9)   │ Rusak              Kurang             │ [rack ▾          ] [− 9 +] 🗑
+Rusak                    (1)   │ [    − 1 +    ]    [    − 2 +    ]    │ [ + Pisah ke Penempatan Lain   ]
+                  [−Rp 25.000] │ ▌⊠ Rusak [1 pcs]            ✎ Ubah   │
+Kurang                   (2)   │ ▌🗒 Karung sobek                       │
+                  [−Rp 50.000] │ ▌⊟ Kurang [2 pcs]         + Tambah   │
+──────────────────────────     │ ▌Belum ada catatan.                   │
+Tanggal kedaluwarsa (opsional) │                                      │
+[📅 29 Nov 2026              ] │                                      │
+[20 hari lagi]                 │                                      │
+```
+
+| the part | the decision |
+| --- | --- |
+| the header | [the-header-count-reads-diterima](#the-header-count-reads-diterima) |
+| what the line came to | [the-line-outcomes-are-pills-and-the-loss-a-grey-badge](#the-line-outcomes-are-pills-and-the-loss-a-grey-badge) |
+| the expiry | [the-terima-expiry-sits-under-the-detail](#the-terima-expiry-sits-under-the-detail) |
+| the counts | [a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form), [received-and-missing-set-each-other](#received-and-missing-set-each-other), [the-over-count-warns-as-tandai-tiba-does](#the-over-count-warns-as-tandai-tiba-does) |
+| the problems' notes | [the-problem-notes-are-info-that-opens-a-dialog](#the-problem-notes-are-info-that-opens-a-dialog), [a-problem-note-is-removed-from-its-dialog](#a-problem-note-is-removed-from-its-dialog) |
+| the put-away | [placed-before-is-a-bordered-card](#placed-before-is-a-bordered-card), [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md) |
+| the info column | [the-accept-notes-are-a-card-of-their-own](#the-accept-notes-are-a-card-of-their-own), [an-info-blocks-action-lights-up](#an-info-blocks-action-lights-up) |
+
+## the-header-count-reads-diterima
+
+> Owner, in chat (2026-12-16): *"di dalam paket di atas hilangkan, di sebelum n dari n pcs kasih diterima"*.
+
+```
+BEFORE   [0 dari 17 pcs] di dalam paket          NOW   Diterima [0 dari 17 pcs]
+```
+
+| | |
+| --- | --- |
+| the words | *Diterima* before the pcs mark; *di dalam paket* is gone. The mark keeps its tone ([the-box-count-says-its-state-in-colour](#the-box-count-says-its-state-in-colour)) and stays the only thing highlighted |
+| pinned by | `Default` (the count reads *Received 0 of 17 pcs*, no *in the box*) |
+
+What it replaces: [the-pcs-alone-is-highlighted](#the-pcs-alone-is-highlighted)'s *[0 dari 17 pcs] di dalam paket* (🔄 there).
+
+## the-line-outcomes-are-pills-and-the-loss-a-grey-badge
+
+> Owner, in chat (2026-12-16): *"di detail baik, rusak, kurang, semua nilainya circle bg lebih pudar dari warna teksnya,
+> baik tidak perlu masuk stok, senilai rp... kasih jadi badge abu-abu di bawah nilainya, tidak perlu teks cuma -Rp.. ada
+> tooltips kerugian atas rusak/kurang senilai rp..."*.
+
+```
+Baik                     (11)     ← a pill: success ink on its paler ground
+Rusak                     (1)     ← error
+                [−Rp 34.215,69]   ← a grey badge; hovered: "Kerugian atas rusak senilai Rp 34.215,69"
+Kurang                    (0)     ← grey at 0, and "—" not counted
+```
+
+| | |
+| --- | --- |
+| the label | *Baik* — no *— masuk stok*. Each label keeps its tone above 0 (⚠ my reading: the owner spoke of the values) |
+| the figure | a round subtle `Badge` — its tone once above 0 (Baik success, Rusak error, Kurang warning), grey at 0 or *—* |
+| the loss | a grey badge under the problem's pill: *−Rp…* and nothing else; the words — *Kerugian atas rusak senilai Rp…* / *Kerugian atas kurang senilai Rp…* — in its tooltip (`IconHint`), shown only for a problem above 0 |
+| test ids | unchanged — the pill carries `data-tone`; the badge `accept-broken-value-<pid>` / `accept-missing-value-<pid>`, its tooltip `…-hint` |
+| pinned by | *Count*: `Outcomes · pills and loss`, `Worth, at the landed price`, `Missing, worked out` |
+
+What it replaces: [the-line-reads-ordered-then-what-it-came-to](#the-line-reads-ordered-then-what-it-came-to)'s *Baik — masuk stok* and *senilai …* rows (🔄 there).
+
+## the-terima-expiry-sits-under-the-detail
+
+> Owner, in chat (2026-12-16): *"tanggal kadaluarsa ada di bawah detail dan selectnya penuh, teks hari ini/lewat/n hari
+> lagi jadikan badge di bawahnya, defaulnya badge tanpa kadaluarsa"*.
+
+```
+Kurang                         (2)
+─────────────────────────────────
+Tanggal kedaluwarsa (opsional)
+[📅 29 Nov 2026               × ]    ← across the column
+[20 hari lagi]                       ← its band's badge: amber ≤ 30 days, red once past
+Tanggal di kotak berbeda-beda? Pilih yang paling awal.
+
+no date picked  →  [Tanpa kedaluwarsa]   ← a grey badge
+```
+
+| | |
+| --- | --- |
+| where | the product's column, under what the line came to, a rule above it. It was in *Yang tiba* under the counts |
+| the picker | across the column |
+| how long is left | a badge under the picker (`ExpiryLeft asBadge`); with no date, a grey *Tanpa kedaluwarsa* (`accept-expiry-<pid>-none`) |
+| unchanged | optional, one date per line, the hint, × to clear, a past date allowed, what is sent |
+| pinned by | *Expiry*: `No date · accepts as today` (the grey badge; after the outcome, before the counts), `Phone` (the badge under the picker, the picker the field's width) |
+
+What it replaces: [the-expiry-prototypes-are-accepted](batches_decision.md#the-expiry-prototypes-are-accepted)'s place in *Yang tiba* and its reading beside the picker (🔄 there).
+
+## a-count-at-the-door-is-a-box-across-the-form
+
+> Owner, in chat (2026-12-16), with a picture: *"form diterima / rusak jadi seperti digambar, hilang juga ada formnya …
+> ukuran formnya buat memenuhi section misal diterima full dinananya ada semua tiba, rusak dan hilang full
+> bersebelahan"*; then *"+- di form terlalu jauh"*, *"-+ diterima,rusak,kurang masih terlalu jauh dari angkanya"*, and *"-+ input
+> diterima dan rusak kurang kalau bisa secara ukuran md saja dan isinya -+ itu cuma gap sedikit dari nilainya"*; then
+> *"input -+ gapnya tambah sedikit, di penempatan -+ juga sama seperti itu, entah kenapa icon - dan + nya kelihatan
+> kebesaran, ukuran idealnya seperti yang di penempatan"* and *"- + juga ada hover effect bg lingkaran"*.
+
+```
+Diterima *                           ✓✓ Semua Tiba
+┌───────────────────────────────────────────────┐
+│                   −  12  +                    │   one 40px box, the section's width
+└───────────────────────────────────────────────┘
+Rusak                       Kurang
+┌─────────────────────┐     ┌─────────────────────┐
+│        − 1 +        │     │        − 0 +        │
+└─────────────────────┘     └─────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the box | `QuantityInput`'s new `fill`: ONE box the field's width — kept so over a box sized to *n* (owner's pick, 2026-12-16: *"Tetap selebar section"*); its edge reacts as a field does (`border.fieldHover`, `brand.focusRing`), red when invalid, muted when off |
+| − n + | the − and + are ghost buttons drawn as **36px circles** inside the 40px box (*"ukuran md saja"*; *"- + juga ada hover effect bg lingkaran"* — the hover is a circle), their glyph the put-away row's **14px** (*"icon - dan + nya kelihatan kebesaran, ukuran idealnya seperti yang di penempatan"*), **4px off the figure** (*"cuma gap sedikit dari nilainya"*, *"gapnya tambah sedikit"*) — the figure's box exactly its digits wide, so the three grow with *n*. The figure 16px bold |
+| in a row | `boxed` — the same box as wide as what it holds, for a quantity beside other controls: the put-away row's (*"di penempatan -+ juga sama seperti itu"*, [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md)) |
+| ⚠ the cause | Chakra's NumberInput gives its triggers `flex: 1` — made for its stacked chevrons — so the ghost buttons were each stretched across half the box, their glyphs in the middle of that. Tightening the gap could not help; `flex="none"` does |
+| Diterima | the section's width; *Semua Tiba* on its label's line (⚠ my placement — the picture had no button) |
+| Rusak, Kurang | side by side under it, half each. Kurang is new — [received-and-missing-set-each-other](#received-and-missing-set-each-other) |
+| test ids | unchanged (`accept-received-<pid>`, `accept-broken-<pid>`, their `-minus` / `-plus`); Kurang `accept-missing-input-<pid>` |
+| pinned by | *Components/Inputs/QuantityInput*: `Across the form (fill)` (the 4px gap, the 36px circles, the 14px glyph), `Boxed (in a row)`; *Count*: `Counts across the form` |
+
+## received-and-missing-set-each-other
+
+> Owner, in chat (2026-12-16): *"hilang juga ada formnya, diterima dan hilang saling mengurangi atau menambah satu sama
+> lain"*.
+
+```mermaid
+flowchart LR
+  D["Diterima typed"] --> K["Kurang shows ordered − Diterima (0 when over)"]
+  K2["Kurang typed"] --> D2["Diterima becomes ordered − Kurang"]
+  K3["Kurang cleared"] --> B["Diterima and Rusak cleared — not counted"]
+  D2 --> Z{"Diterima 0?"}
+  Z -->|"yes"| R["Rusak cleared and off"]
+```
+
+| | |
+| --- | --- |
+| the rule | Diterima + Kurang = ordered, always. Kurang is never stored on its own: typing it sets Diterima, and what is sent is still Diterima — missing stays worked out ([a-short-unit-at-the-door-is-missing](../../business/inventory/restock_decision.md#a-short-unit-at-the-door-is-missing) holds) |
+| its ceiling | what was ordered — nothing in the box |
+| the word | *Kurang*, not *Hilang* — ⚠ my reading: the owner said *hilang*, but every screen names a short unit *Kurang* (the outcome, the cards, the confirm) |
+| pinned by | *Count*: `Received ⇄ missing`, `Missing, worked out` (Kurang reads 3 for 9 of 12) |
+
+## the-over-count-warns-as-tandai-tiba-does
+
+> Owner, in chat (2026-12-16): *"ada warning lebih n dari pesanan ... buat desainnya mirip warning di Tandai Tiba Restok"*.
+
+```
+┌───────────────────────────────────────────────────┐
+│ ⚠  Lebih 1 dari pesanan                           │   the title bold, the icon amber
+│    Minta tim penjual menambahkannya ke restok     │   the hint muted
+│    dulu.                                          │
+└───────────────────────────────────────────────────┘   on a grey ground, as Tandai Tiba's
+```
+
+| | |
+| --- | --- |
+| the warning | Chakra's `Alert`, warning, **`sm`** (owner: *"teks warningnya sepertinya lebih bagus ukuran sm"* — 12px words), on `bg.muted`: *Lebih n dari pesanan* and who adds them. ⚠ my split into a title and a hint |
+| unchanged | Terima still waits ([accept-refuses-more-than-the-line-says](../../business/inventory/restock_decision.md#accept-refuses-more-than-the-line-says)); *Rusak* above *Diterima* keeps its red line |
+| pinned by | *Count*: `More than ordered` (its words, at 12px) |
+
+## the-problem-notes-are-info-that-opens-a-dialog
+
+> Owner, in chat (2026-12-16): *"catatan rusak dan hilang jadi semacam info saja di section yang tiba seperti ongkir cod,
+> tapi bisa diedit dan memunculkan modal"*.
+
+```
+Yang tiba (under the counts)                         the dialog
+▌ ⊠ Rusak [1 pcs]                    ✎ Ubah    →     Catatan Barang Rusak                        ×
+▌ 🗒 Karung sobek, isi tumpah                         Catatan barang rusak (opsional)
+▌ [▣]  ← the photo, opens whole                       [ Contoh: karung sobek, isi tumpah     ]
+                                                                                       12/200
+▌ ⊟ Kurang [2 pcs]                  + Tambah         Foto (opsional)
+▌ Belum ada catatan.                                 [        📷 Tambah Foto              ]
+                                                     [🗑 Hapus Catatan]       [Batal] [Simpan]
+```
+
+| | |
+| --- | --- |
+| the block | as the COD charge ([the-accept-cod-is-its-info-and-a-button](#the-accept-cod-is-its-info-and-a-button)): a grey ground with the problem's 3px edge; its icon, name and pcs in its tone; **Tambah** / **Ubah** at the far edge in the primary tone; under them what was written and the photo, or *Belum ada catatan.* |
+| the dialog | the form alone — the note (2 rows, its count to 200) and, for the broken units, the photo (`PhotoPick box`, uploaded as picked). It edits a copy: **Simpan** writes it to the line, **Batal** and × leave the line's; a click outside does not close it |
+| a photo uploading | holds **Simpan** — once the dialog shuts nothing hears the upload finish, so a photo never reaches the line half-kept |
+| when | a block shows once its problem is there, as before |
+| test ids | `accept-<broken\|missing>-block-<pid>` with `-edit`, `-note`, `-photo`, `-empty`, `-dialog`, `-save`, `-cancel`, `-remove`; inside the dialog the note and photo keep their ids |
+| pinned by | *Count*: `Broken note`, `Broken photo`, `Broken, no rack`, `Missing, worked out`; *Accept*: `Counts the box in`, `Keeps the door's photos`, `Waits for a photo on its way`, `A refused photo`; *Renders*: `Note renders only its line` (a key renders the note alone; Simpan its line) |
+
+What it replaces: [the-broken-and-the-missing-are-blocks-of-their-own](#the-broken-and-the-missing-are-blocks-of-their-own)'s fields typed in the block (🔄 there).
+
+## a-problem-note-is-removed-from-its-dialog
+
+> Owner, in chat (2026-12-16): *"edit rusak dan kurang ada hapus juga seperti ongkir cod"*.
+
+```
+Ubah's dialog   [🗑 Hapus Catatan]                    [Batal] [Simpan]
+                  → the note and the photo go; the count stays; the block says Belum ada catatan.
+```
+
+| | |
+| --- | --- |
+| when | only once something is written — as *Hapus Ongkir* is only in Ubah's dialog |
+| what goes | the note and the photo. The units stay broken or short — only what was said about them is gone |
+| no confirm | as *Hapus Ongkir*: nothing is sent until Terima, so it edits a draft. ⚠ my reading of [destructive actions always confirm](../../../CLAUDE.md) |
+| pinned by | *Count*: `Note · Hapus` |
+
+## placed-before-is-a-bordered-card
+
+> Owner, in chat (2026-12-16): *"pernah ditaruh di sini buat jadi card yang bgnya lebih gelap, lalu opsinya di bawahnya
+> tanpa teks di sini, angkanya kasih circle bg juga"*; on a darker grey card: *"warna pernah di taruh di sini kurang
+> bagus baik bg atau pilihannya"*; on an indigo card: *"terlalu mencolok"*; on a pale indigo one: *"masih terlalu
+> mencolok, ubah saja tanpa bg cuma border untuk cardnya, dan pilihannya lebih gelap dari bg sekarang"*.
+
+```
+┌ ▦ Taruh ke penempatan ─────────────── (the panel, grey) ┐
+│ ┌ ⟲ Pernah ditaruh di sini ──────────────────────────┐ │  ← a hairline, no ground of its own, the title muted
+│ │ [▓A-01-1 (4)▓]  [▓B-02-1 (2)▓]                       │ │  ← grey chips a step darker than the panel,
+│ └──────────────────────────────────────────────────────┘ │    the count a light round pill
+```
+
+| | |
+| --- | --- |
+| the four tries | a darker grey ground read as nothing on the panel's grey; indigo on the edge, ink and pills shouted; a pale indigo ground still stood out; now the card is its **border alone** |
+| an option | Chakra's grey `subtle` button, `sm` — a step darker than the panel's `bg.muted`, a step darker again under the pointer — its rack code, then what it holds in a **dark** round pill (grey `solid` — owner: *"bg angka di pernah taruh disini gelap saja jangan putih"*); no *di sini*; spoken *A-01-1 · 4 di sini* |
+| unchanged | a chip drops the goods on the first empty row, and is off once a row holds its rack |
+| pinned by | *PutAway*: `Placed before · the row at md` (the border 1px, no ground, a chip darker than the panel, the round count darker than its chip) |
+
+## the-terima-put-away-row-is-md
+
+> Owner, in chat (2026-12-16): *"tambah penempatan buttonnya full"*, then *"input dan button di penempatan entah kenapa
+> terlalu kecil, ukurannya md saja umpama belum md"*; *"di penempatan -+ juga sama seperti itu"*; *"button tambah penempatan teks
+> dan border ganti buat berwarna"*.
+
+```
+[A-01-1 ▾                       ] [ − 9 + ]  🗑      ← one height: 40px; the quantity Diterima's box, as wide as it holds
+[            + Pisah ke Penempatan Lain            ]  ← across the panel, 40px, in the primary tone
+```
+
+| | |
+| --- | --- |
+| the row | the rack picker, the quantity and the bin at `md`. `RackSelect` gains a `size` (the theme's `sm` when left out); `PlacementSelect` passes `md`. The quantity is Diterima's box (`QuantityInput boxed`, [a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form)) — as wide as what it holds, no longer the joined `[−][9][+]` |
+| the split | *Pisah ke Penempatan Lain* `md`, across the panel, its words and edge in the **primary** tone (outline) — ⚠ the tone is my pick: this page's other add actions (Tambah) are primary |
+| the chips | `sm`, not `md` — ⚠ my reading: they are suggestions inside the card, not the row's controls |
+| pinned by | *PutAway*: `Placed before · the row at md` (one 40px height, the quantity's box under 130px, the split's ink and edge coloured) |
+
+## the-accept-notes-are-a-card-of-their-own
+
+> Owner, in chat (2026-12-16): *"pisahkan catatan dengan paket"*.
+
+```
+beside the lines            on its own row (lg)
+[Ongkir COD]                [Restok #502] [Paket      ]
+[Restok #502]               [Catatan                  ]   ← across both columns
+[Paket]
+[Catatan]
+```
+
+| | |
+| --- | --- |
+| the card | the shared `Section`, *Catatan* with the restock pages' notes icon (`NotebookText`); the same timeline, read-only, no add box |
+| Paket | its facts alone |
+| pinned by | `Default` (titled as the other cards); *Notes*: `Read, no box` (not inside Paket, after it) |
+
+What it replaces: the notes under Paket's facts ([the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid](#the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid), 🔄 there).
+
+## an-info-blocks-action-lights-up
+
+> Owner, in chat (2026-12-16): *"button tambah kasih hover effect di note dan ongkir cod"*.
+
+```
+Ongkir COD                     + Tambah          under the pointer   ░+ Tambah░   ← a pale primary ground
+▌ ⊟ Kurang [2 pcs]             + Tambah                              ░+ Tambah░
+```
+
+| | |
+| --- | --- |
+| the action | Tambah / Ubah on the COD charge and on the broken and missing units' notes — the primary tone's plain link, 28px tall, `primary.subtle` under the pointer |
+| one source | `INFO_ACTION` (`pages/restock-accept/components/infoAction.ts`), spread on all three, so the blocks cannot drift |
+| pinned by | *Charge*: `Above the restock's card`; *Count*: `Note · Hapus` — driven by `data-hover`, which Chakra's `_hover` also matches (a synthetic hover puts nothing in `:hover`) |

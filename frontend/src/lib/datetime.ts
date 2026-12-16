@@ -279,6 +279,32 @@ export function formatUnixDateTime(unix: bigint): string {
 }
 
 /**
+ * A WIDE TIMELINE's date and time — "16 Desember 2026 11:11": the month spelled out, the year always, the clock `HH:mm`
+ * with a colon in both languages (as {@link formatUnixDateTimeShort}'s, never Indonesian's "11.11"). A narrow one — a
+ * phone, a side column, a popup — reads {@link formatUnixDateTimeShort} (a-timeline-step-is-headed-by-its-date-and-person).
+ * `0n` and below render as an em dash.
+ */
+export function formatUnixDateTimeLong(unix: bigint): string {
+  if (unix <= 0n) return "—";
+
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat(appLocale(), {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: APP_TIME_ZONE,
+    })
+      .formatToParts(new Date(Number(unix) * 1000))
+      .map((part) => [part.type, part.value]),
+  );
+
+  return `${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute}`;
+}
+
+/**
  * The TABLE CELL's date and time — "29 Okt 13:05" within 6 months of today, either way, whatever the year; past that
  * line the day and its YEAR with no clock, "14 Jun 2026" (a-table-date-is-short-and-every-time-is-wib, 🔄 2026-12-12 —
  * {@link HALF_YEAR_DAYS}). A filtered order row carries three dates in one cell, and three full ones wrap. The clock is

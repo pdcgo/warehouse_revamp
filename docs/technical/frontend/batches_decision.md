@@ -23,7 +23,7 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [the-adjust-dialog-picks-with-chakra-controls](#the-adjust-dialog-picks-with-chakra-controls) | Koreksi's note is a two-row `Textarea`, and its reason a Chakra control — [chakra-first-whenever-it-has-the-component](context_decision.md#chakra-first-whenever-it-has-the-component) applied |
 | [the-adjust-reason-is-a-radio-pill](#the-adjust-reason-is-a-radio-pill) | Koreksi's four reasons are radio pills, all on screen — the list is bounded by the code, so it stays few |
 | [a-batch-is-picked-by-its-own-number](#a-batch-is-picked-by-its-own-number) | Koreksi's batch is a search select (`BatchSelect`) — each option the batch's own number and ready count, where it came from under it; typed by the batch's or the restock's number — 🔄 not on a batch's own page, which gives its batch, [the-batch-page-adjusts-its-own-batch](#the-batch-page-adjusts-its-own-batch) |
-| [the-expiry-prototypes-are-accepted](#the-expiry-prototypes-are-accepted) | the expiry prototypes are accepted — the accept line's optional expiry date, the Batch list's Rak column, the product page's Kedaluwarsa column |
+| [the-expiry-prototypes-are-accepted](#the-expiry-prototypes-are-accepted) | the expiry prototypes are accepted — the accept line's optional expiry date, the Batch list's Rak column, the product page's Kedaluwarsa column · 🔄 2026-12-16: on Terima the date moves under the line's outcome, its picker across the column, how long is left in a badge under it ([the-terima-expiry-sits-under-the-detail](restock_decision.md#the-terima-expiry-sits-under-the-detail)) |
 | [a-returns-batch-opens-its-order](#a-returns-batch-opens-its-order) | a batch a return made shows *Retur · order #<id>* and opens the order's warehouse page, `/warehouse-orders/:orderId` — the return half of a-batch-opens-where-it-came-from — 🔄 `/outbound/warehouse-orders/:orderId/detail` (the order's own page; the bare address is the pick page) since [an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too) — 🔄 2026-12-11 `/warehouse-orders/:orderId/detail`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) |
 | [the-batch-product-is-one-full-card](#the-batch-product-is-one-full-card) | on a batch's page the product — picture, name, code, owner — is one card the width of the figures under it, not a loose line under the title |
 | [what-a-batch-is-said-on-the-list-only](#what-a-batch-is-said-on-the-list-only) | *Apa itu batch?* is on the batch list only — a batch's own page carries none |
@@ -379,6 +379,8 @@ What it replaces: a `NativeSelect` of batches named by their restock's number.
 ✅ Built 2026-11-15 — all three live, the two Storybook switches deleted (`pages/restock-accept/expiryPrototype.tsx`, `features/inventory/expiryReportPrototype.tsx`): the accept line's *Tanggal kedaluwarsa (opsional)* is the line draft's `expiresOn`, sent as `expires_on` (only for a line with good units), the confirm lists each line's date or —; the Batch list's *Rak* reads `StockBatch.rack_codes` (no ProductPlaces call); the product page's *Kedaluwarsa* reads `OwnerBatchList`. The prototype stories are live ones (`RestockAccept/Expiry` 9, `BatchList/Expiry report` 4, `ProductDetail/Expiry` 4). e2e `the_expiry_is_read_off_the_box.spec.ts`.
 
 ---
+
+🔄 **2026-12-16** — on Terima the date moves out of *Yang tiba*: under the line's outcome, its picker across the column, how long is left in a badge under it — *Tanpa kedaluwarsa* with none ([the-terima-expiry-sits-under-the-detail](restock_decision.md#the-terima-expiry-sits-under-the-detail)).
 
 ## a-returns-batch-opens-its-order
 
@@ -1336,6 +1338,8 @@ flowchart LR
 - **Why it rippled.** *No hover* was taken while **every** table was banded. On 2026-12-02 the bands went back to the Analytic page only ([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold)) — so every operational table lost the thing that carried the eye, and kept no hover. The batch list is the first plain table where that was felt.
 
 **→ Recommend:** make it the rule for every **plain** table — a table without the band lights up its row under the pointer, a banded one (Analytic) does not. One shared style, not a `_hover` per page; *no hover* renamed for its new verdict and its index row 🔄. If the owner says no, it stays the batch list's.
+
+🔄 **2026-12-16** — answered, by another test than the band: every table whose row **opens its record** lights it up (owner, on the warehouse restock list: *"kayaknya semua tabel yang bisa buka detail nantinya hoverable"*) — [a-row-that-opens-its-record-lights-up](context_decision.md#a-row-that-opens-its-record-lights-up). A batch row opens its batch, so [a-batch-row-lights-up](#a-batch-row-lights-up) holds under the general rule.
 
 ```mermaid
 flowchart LR

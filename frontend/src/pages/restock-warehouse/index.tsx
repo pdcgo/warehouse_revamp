@@ -21,7 +21,6 @@ import {
 } from "@chakra-ui/react";
 import {
   Boxes,
-  Building2,
   Calendar,
   Check,
   ChevronDown,
@@ -35,6 +34,7 @@ import {
   SearchX,
   Tags,
   UserRound,
+  Users,
 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -86,7 +86,7 @@ import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect"
 import { useIsMobile } from "../../layouts/shell";
 import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
-import { PRESSABLE } from "../../lib/motion";
+import { PRESSABLE, ROW_OPENS } from "../../lib/motion";
 import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 // Backlog #101 — the inbound reshipping parcels in the incoming list (a-suppliers-reshipping-comes-in-as-a-custom-shipment).
@@ -636,10 +636,10 @@ export function RestockWarehousePage() {
                   {t("restock.table.arrived")} {formatUnixDateTimeShort(request.arrivedAtUnix)}
                 </Text>
               )}
-              <Box onClick={(e) => e.stopPropagation()}>{shipment(request)}</Box>
-              <Box onClick={(e) => e.stopPropagation()}>
-                <RestockItemsCell items={request.items} showPrices={false} />
-              </Box>
+              {/* The courier and the products open the restock as the rest of the block does — only their own controls
+                  keep their click: the resi copies, +n lainnya opens the product list (each stops the block's itself). */}
+              {shipment(request)}
+              <RestockItemsCell items={request.items} showPrices={false} />
               {/* The acts at the door (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the one step, then
                   the ⋯ opening every act as a bottom sheet. */}
               {acts.items.length > 0 && (
@@ -702,10 +702,12 @@ export function RestockWarehousePage() {
             {requests.map((request) => (
               <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
                 {(acts) => (
+              // IT OPENS THE RESTOCK, SO IT LIGHTS UP under the pointer (owner, 2026-12-16: *"tabel hoverable"*,
+              // a-row-that-opens-its-record-lights-up) — ROW_OPENS on the row.
               <RowMenu title={acts.title} items={acts.items} testId={`restock-row-menu-${request.id}`}>
               <Table.Row
                 data-testid={`restock-row-${request.id}`}
-                cursor="pointer"
+                {...ROW_OPENS}
                 onClick={() => open(request)}
               >
                 <Table.Cell>{pickBox(request)}</Table.Cell>
@@ -716,12 +718,16 @@ export function RestockWarehousePage() {
                 <Table.Cell minW="36" data-testid={`restock-from-${request.id}`}>
                   {fromCell(request)}
                 </Table.Cell>
-                <Table.Cell onClick={(e) => e.stopPropagation()}>
+                {/* PRODUK AND PENGIRIMAN OPEN THE RESTOCK — only Aksi and a Tag cell with its popup do not (owner,
+                    2026-12-16: *"harusnya yang tidak bisa buka detail cuma di aksi dan di tags (jika ada modalnya)"*,
+                    every-cell-but-aksi-and-tag-opens-the-restock). Their own controls keep their click — +n lainnya opens
+                    the product list, the resi copies — each stopping the row's itself. */}
+                <Table.Cell data-testid={`restock-items-cell-${request.id}`}>
                   {/* Unpriced here, deliberately — see the money note in this page's header comment. The warehouse's
                       DETAIL page still prices the same lines. */}
                   <RestockItemsCell items={request.items} showPrices={false} />
                 </Table.Cell>
-                <Table.Cell onClick={(e) => e.stopPropagation()}>{shipment(request)}</Table.Cell>
+                <Table.Cell data-testid={`restock-shipment-cell-${request.id}`}>{shipment(request)}</Table.Cell>
                 <Table.Cell>
                   <Stack gap="1" align="start">
                     <RestockStatusBadge status={request.status} />
@@ -904,7 +910,7 @@ export function RestockWarehousePage() {
             the table, because it restates the question rather than picking rows out of an answer. */}
         <FilterField w="15rem" testId="restock-inbound-from">
           <TeamSelect
-            icon={Building2}
+            icon={Users}
             value={requesterFilter > 0n ? requesterFilter : undefined}
             teamType={TeamType.SELLING}
             showType={false}

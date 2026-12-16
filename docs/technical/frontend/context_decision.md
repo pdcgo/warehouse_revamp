@@ -46,7 +46,7 @@ when it applies one of these.
 | [the-workspace-is-the-tab-bars-centre](#the-workspace-is-the-tab-bars-centre) | on a phone the workspace is a round bubble raised out of the tab bar's centre, the team's name under it; the top bar names the screen only | the phone shell |
 | [the-phone-workspace-keeps-its-size](#the-phone-workspace-keeps-its-size) | the phone's workspace drawer is always 75% of the screen, whatever a search leaves in it; a long team name is cut to one line | the phone shell |
 | [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) | every paged list uses `GrowingPager`; a screen still on `Pagination` moves when it is next touched | the supplier page's tabs |
-| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
+| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction — 🔄 2026-12-16: a row that opens its record lights up, [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
 | [every-form-field-shows-an-example](#every-form-field-shows-an-example) | every typed field in a form shows an example as its placeholder — *Contoh: …* | [the account dialogs](financial_accounts_decision.md#an-account-note-is-a-textarea) |
 | [an-action-button-carries-its-icon](#an-action-button-carries-its-icon) | a page's and a row's action buttons carry a leading icon, as a menu item does | the order list's header actions |
 | [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
@@ -162,6 +162,9 @@ when it applies one of these.
 | [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
 | [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
 | [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) | Biaya is a top-level line in Keuangan, right after Akun Keuangan, no longer its child (owner, his own instruction, 2026-12-15) | owner, his own instruction, 2026-12-15 |
+| [a-summary-card-carries-an-icon-and-a-bold-figure](#a-summary-card-carries-an-icon-and-a-bold-figure) | every summary card carries an icon at its top-right and the large figure — 20px, Lato Black — on every card of its strip; a strip drawn before takes it when its screen is reworked | the restock pages and Terima, 2026-12-16 |
+| [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | a table row that opens its record lights up under the pointer — every cell in `bg.muted` (`ROW_OPENS`, `lib/motion.ts`); a row that opens nothing does not; a table drawn before takes it when its screen is reworked | the warehouse restock list, 2026-12-16 |
+| [a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person) | a timeline step is headed by its date and who did it — wide: *16 Desember 2026 11:11* and the person right after it; narrow (a phone, a side column, a popup): *16 Des 11:11* and the person at the far right — an icon and the name, cut with an ellipsis, their card in a popover; what was done under them, then a small note. `components/chrome/TimelineHead` | the restock's Riwayat and Catatan, 2026-12-16 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -1132,6 +1135,8 @@ Periode      Direstok   Hilang   …        ← resting
 🔄 *(2026-12-01)* **Reversed — no row lights up.** The owner, on the banded tables ([a-statistic-table-is-banded-and-its-headings-bold](#a-statistic-table-is-banded-and-its-headings-bold)): *"hover is rose too but more bold"*, then *"i change my mind, no hover"*. A table row no longer changes under the pointer — the bands carry the eye across a row. ⚠ my readings: **every** table (the band's scope, *"banded all"*); a row that opens its record keeps the hand cursor, so it still says it can be clicked; a phone block's **press** tone stays — it is touch feedback, not a hover; a row's own ground (ticked, highlighted, warning) is unchanged. ⛔ Not built — backlog #215, after the running row-action builders (#208 a/b/c) finish: every page's `LIGHTS_UP` / row `_hover` goes, the stories that pin it with `data-hover` change to pin its absence, and `theme.ts`'s hover-beat note on the cell goes with it.
 
 ✅ Built 2026-12-02 (#215) — no table row lights up under the pointer, on any table: every `LIGHTS_UP` const, inline `"& > td"` row hover, `_hover` on a `Table.Row` and Chakra's `interactive` on a `Table.Root` removed (59 app files; 79 with stories). A row that opens its record keeps `cursor: pointer`; a row's own ground (ticked, the overdue red, the rose band) stays. Phone blocks: bundles, liability-list and the account statement's phone row lose `_hover` and keep their press tone (`_active`); `lib/motion.ts`'s PRESSABLE blocks keep theirs (touch feedback). The account report's Breakdown total (`breakdown-total-where`) and the Movers dialog's totals (`movers-total-*`) moved into `Table.Footer`, ids kept, so a total takes no band. `theme.ts`: the lit-row comments trimmed; the cell's background transition stays (ItemScan's matched line turns green through it). Kept as they are (not a table row): nav and sidebars, the team switcher, menus, pick lists (MetricPicker, BundlePicker, ProductPickerShell, the legacy TreeSelect), cards, the category tree, the restock-labels jump card, shop-detail's ShopUsersSection. Every story that drove `data-hover` on a row now pins that the row does NOT light up (`TableLook.stories.tsx` too); 17 mutants killed. No test id changed.
+
+🔄 **2026-12-16** — **a row that opens its record lights up again**, on every table where it does (owner, on the warehouse's restock list: *"tabel hoverable, kayaknya semua tabel yang bisa buka detail nantinya hoverable"*): [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up). A row that opens nothing still does not.
 
 ## every-form-field-shows-an-example
 
@@ -4335,3 +4340,117 @@ Keuangan
 🔄 *(2026-12-15)* **On the phone, Biaya reads as Keuangan's own line** — the menu sheet takes the sidebar's sections (#462, owner A on its mock): [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s 2026-12-15 line.
 
 ✅ **Built 2026-12-15 — #462 (built, e2e pending):** on the phone Biaya is a line of Keuangan, outside Akun Keuangan's rail and flush with its heading — [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s ✅ line.
+
+## a-summary-card-carries-an-icon-and-a-bold-figure
+
+> Owner, in chat (2026-12-16), after the warehouse restock list's cards had theirs
+> ([the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](restock_decision.md#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure)):
+> *"di detail dan accept restok, summarynya ada icon dan lebih bold, kedepannya semua juga begitu"*.
+
+```
+┌ Produk          ▢ ┐ ┌ Datang          ⬚ ┐ ┌ Baik            ☑ ┐ ┌ Rusak           ☒ ┐ ┌ Kurang          ⊟ ┐
+│ 2                 │ │ 29 pcs            │ │ 27 pcs            │ │ 2 pcs             │ │ 1 pc              │
+│ 30 pcs dipesan    │ │ dari 30 dipesan   │ │ masuk stok        │ │                   │ │                   │
+└───────────────────┘ └───────────────────┘ └───────────────────┘ └───────────────────┘ └───────────────────┘
+   the icon top-right · the figure 20px in Lato Black, the lead card no larger
+```
+
+| | |
+| --- | --- |
+| the rule | **every summary card** — every `SummaryCard` of a `SummaryStrip` — carries an **icon** at its top-right (`icon`, a lucide icon saying what the figure is about) and the **large, heavier figure** (`large`: 20px, Lato Black). Every card of a strip, or the strip reads uneven; the lead card stays one size with the rest ([a-large-strips-figures-are-one-size](restock_decision.md#a-large-strips-figures-are-one-size)) |
+| where now | the warehouse restock list (2026-12-15), and the box's five cards — `BoxStatCards`: both restock pages, Terima, Accept Return (its *Label dicetak* card `Printer`) and a warehouse order's Retur section. The box's icons are one family: Produk `Package`, Datang `PackageOpen`, Baik `PackageCheck`, Rusak `PackageX`, Kurang `PackageMinus` |
+| the rest | ⚠ my reading of *kedepannya*: a strip drawn before the rule — 34 files today (the order list, the batches, the finance strips, opname, the racks, the selling restock list, …) — takes it when its screen is next built or reworked, as the growing pager does; a new strip has it from the start. Not a sweep of every screen now |
+| the type scale | CLAUDE.md's *bold is the single strong weight* has an exception: a summary card's figure is Lato Black (900). Recorded here, CLAUDE.md unchanged |
+| how | `SummaryCard`'s `icon` and `large` props (`features/orders/SummaryCard.tsx`) — still props, so a strip not yet reworked is unchanged; `BoxStatCard` (a page's own card after the five) takes its icon as a required prop |
+| pinned by | *Restock/List/Summary*: *Icons and large figures*; *Restock / Detail (warehouse) / Products*: *Statistics · icons and bold figures*; *Restock / Accept*: Default — both through `boxCardsCarryIconsAndBoldFigures` (`features/inventory/boxStatStory.ts`) |
+
+It amends [a-list-summary-is-the-order-lists-card-strip](#a-list-summary-is-the-order-lists-card-strip)'s card: an
+icon and the large figure are now part of its look.
+
+```mermaid
+flowchart LR
+  S["a summary strip"] --> C["every card"]
+  C --> I["an icon, top-right"]
+  C --> F["the figure — 20px, Lato Black"]
+  N["a new strip"] -->|"from the start"| S
+  O["a strip drawn before"] -->|"when its screen is reworked"| S
+```
+
+## a-row-that-opens-its-record-lights-up
+
+> Owner, in chat (2026-12-16), on the warehouse's restock list: *"di restock warehouse, tabel hoverable, kayaknya semua
+> tabel yang bisa buka detail nantinya hoverable"*.
+
+```
+#501  Toko Melati   2 produk · 17 pcs   JNE …   Dalam Perjalanan   …     ← resting
+#502  Toko Melati   1 produk · 12 pcs   JNE …   Tiba               …     ← under the pointer: every cell in bg.muted, the hand
+```
+
+| | |
+| --- | --- |
+| the rule | a table row that **opens its record** on a click lights up under the pointer — every cell in `bg.muted`, set on the cells (`"& > td"`) so a held (sticky) cell turns with the rest, in the hover beat `theme.ts` sets on a cell; the hand cursor with it |
+| a row that opens nothing | does not light up and keeps the arrow — [a-table-row-lights-up](#a-table-row-lights-up)'s *no hover* still holds for it |
+| how | `ROW_OPENS` (`lib/motion.ts`), spread on the `Table.Row` that carries the row's `onClick` — never a `_hover` per page |
+| a phone block | unchanged — `PRESSABLE`, lit and pressed, when it opens something |
+| a banded table | ⚠ my reading: the Analytic table opens nothing, so the question does not arise |
+| where now | the warehouse restock list — its restocks and the parcels beside them. The batch list already lit its rows ([a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up)) |
+| the rest | ⚠ my reading of *nantinya*: a table drawn before takes it when its screen is next built or reworked — its story that pins *does not light up* turns into one that pins the light; a new table has it from the start. Not a sweep of every screen now |
+| pinned by | *Restock / List (warehouse) / Rows*: *Row lights up* (every cell of 501, the hand; 502 stays) |
+
+It answers the open question in [a-batch-row-lights-up, against no row lights up](batches_decision.md#a-batch-row-lights-up-against-no-row-lights-up)
+(*every plain table?*): not by the band — by whether the row opens something.
+
+```mermaid
+flowchart LR
+  R{"a table row"} -->|"opens its record"| L["lights up — every cell bg.muted, the hand"]
+  R -->|"opens nothing"| N["no hover, the arrow"]
+  P["a phone block"] --> B["PRESSABLE, as before"]
+```
+
+## a-timeline-step-is-headed-by-its-date-and-person
+
+> Owner, in chat (2026-12-16), with a picture: *"aku ingin desain untuk timeline dan catatan jadi begini / icon di kiri
+> lalu di kanan diikuti paling atas tanggal format 16 Desember 2026 11:11 untuk section yang lebar dan 16 Des 11:11 untuk
+> section yang kecil misal di mobile atau detail kecil di kanan, ada user dengan icon, jika punya data lebih detail misal
+> gambar bisa dibuka lewat popover untuk detailnya, user ditaruh di kanannya tanggal, di section lebar tepat disebelah
+> tanggal, di section kecil di paling kanan, kalau nama user terlalu panjang bisa dipotong ellipsis, di bawahnya baru
+> keterangan apa yang dilakukan atau keterangan kecil kalau ada, kalau dicatatan tidak ada, kalau di riwayat misal restok
+> dibuat <status>"*.
+
+```
+WIDE (a page's main column)                        NARROW (a phone, a side column, a popup)
+● 16 Desember 2026 11:11  👤 Ani Rahayu            ● 16 Des 11:11                 👤 Ani Rahayu
+│ Restok dibuat [Dalam Perjalanan]                 │ Restok dibuat [Dalam Perjalanan]
+● 17 Desember 2026 09:02  👤 Budi Santoso          ● 17 Des 09:02                 👤 Budi Sant…
+  Paket ditandai tiba [Dalam Perjalanan] → [Tiba]    Paket ditandai tiba [Dalam Perjalanan] → [Tiba]
+  set arrived at the door          ← small, muted    set arrived at the door
+```
+
+| | |
+| --- | --- |
+| the step | the icon at the left — still centred on its step ([the-timeline-is-centred-and-lines-up](restock_decision.md#the-timeline-is-centred-and-lines-up)); on its right, top to bottom: the head, what was done, a small note |
+| the head | the date first, then the person — `components/chrome/TimelineHead` |
+| wide | the date spelled out — *16 Desember 2026 11:11* (`formatUnixDateTimeLong`, the clock `HH:mm`) — and the person **right after it** |
+| narrow | *16 Des 11:11* (`formatUnixDateTimeShort`: past 6 months *14 Jun 2026*, the clock on hover — [a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib)) and the person at the **far right** |
+| wide or narrow | the TIMELINE's own width, measured (`useWideTimeline`), never the window's: wide from **480px** (`WIDE_TIMELINE_PX`) — ⚠ my number. A phone, a page's side column (Terima's info) and a popup are narrow; a page's main column is wide |
+| the person | an icon (`UserRound`) and the name, cut with an ellipsis when it is too long; the *by Root team* badge after it on an override ([an-override-shows-a-platform-badge](../../business/user/context_decision.md#an-override-shows-a-platform-badge)), never cut |
+| the person's card | ⚠ my reading of *"jika punya data lebih detail misal gambar bisa dibuka lewat popover"*: a person the screen looked up opens **their card** — picture, name, @username (`UserItem` md) — in a popover from the name. A name not looked up (*Pengguna #7*, *penulis tidak tercatat*) opens nothing |
+| under the head | what was done — *Restok dibuat [Dalam Perjalanan]*, a status move as two badges — then, small and muted, why (the step's description) or what changed |
+| a note | no "what was done" line: its words in a grey card — the restock's: [a-note-is-a-grey-card-under-its-date-and-writer](restock_decision.md#a-note-is-a-grey-card-under-its-date-and-writer) |
+| where now | the restock's Riwayat (`RestockTimeline`) and Catatan (`RestockNoteTimeline`) — both restock pages, the list's ⋯ Catatan popup, Terima |
+| the rest | ⚠ my scope: the other timelines — an order's Riwayat and Catatan, a transfer's, a custom shipment's, a product's history — take it when their screen is next reworked; not a sweep |
+| test ids | `<step>-head` (`data-wide`), `<step>-at`, `<step>-by`, `<step>-by-open` and `<step>-by-card` (the popover) |
+| pinned by | *Components/Chrome/TimelineHead* (wide, narrow, the 480px line, a long name cut, the card, a name not looked up, no time); *Restock / Detail (selling) / Timeline*: *Lines up*; *Features/Restock/RestockNoteTimeline*: *Read · a note is a grey card*, *Read · narrow, the short date* |
+
+**What it replaces** (HARD RULE 11): [the-timeline-is-centred-and-lines-up](restock_decision.md#the-timeline-is-centred-and-lines-up)'s
+person column of one width, and the date at a step's foot — the person now follows the date, at the step's top. A 🔄 there
+says so.
+
+```mermaid
+flowchart TB
+  T["a timeline, measured"] -->|"480px or more"| W["16 Desember 2026 11:11 — the person right after it"]
+  T -->|"under 480px"| N["16 Des 11:11 — the person at the far right"]
+  W --> D["what was done, then a small note"]
+  N --> D
+  P["a looked-up person"] -->|"a click on the name"| C["their card in a popover"]
+```

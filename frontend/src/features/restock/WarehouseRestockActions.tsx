@@ -3,8 +3,35 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Box, Button, Flex, Grid, HStack, Icon, IconButton, Menu, Portal, Stack, Text } from "@chakra-ui/react";
-import { ClipboardPen, Info, MoreHorizontal, PackageCheck, PackageOpen, Printer, Tag } from "lucide-react";
+import {
+  Alert,
+  Box,
+  Button,
+  Flex,
+  Grid,
+  HStack,
+  Icon,
+  IconButton,
+  Menu,
+  Portal,
+  RadioCard,
+  SimpleGrid,
+  Stack,
+  Text,
+} from "@chakra-ui/react";
+import {
+  CircleCheck,
+  ClipboardPen,
+  Info,
+  MoreHorizontal,
+  PackageCheck,
+  PackageOpen,
+  Printer,
+  Tag,
+  TriangleAlert,
+  Truck,
+  Wallet,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -14,7 +41,6 @@ import { useArriveRestockRequest, useCorrectRestockReceivedCount } from "./queri
 import { labelsPath } from "./labelsPath";
 import { toRupiah } from "./counting";
 import { CourierChargeFields } from "./CourierCharge";
-import { RadioPills } from "../../components/inputs/RadioPills";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { RestockInfoCard } from "./RestockInfoCard";
 import { keptPhoto, photoUploading } from "./doorPhoto";
@@ -335,14 +361,19 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
 // THE COD IS ASKED FIRST, AT THE TOP (owner, 2026-12-15, the-tandai-tiba-dialog-asks-the-cod-first):
 //
 //   Tandai Tiba Restok #501
-//   (• Tanpa Ongkir COD) (  Ada Ongkir COD )
-//   Tanpa — ╭ Dari        [TM] Toko Melati              ╮   THE RESTOCK, TO BE CHECKED (owner: *"di tanpa ongkir buat
-//           │ Kurir       [JNE]                         │   info restoknya lebih bagus dan kelihatan, pengirimannya
-//           │ Resi        JNE0123456 ⧉                  │   belum ada"*, the-tandai-tiba-dialog-shows-the-restock;
-//           │ Produk      2 produk · 10 pcs             │   *"bedakan kurir dan resinya"*)
-//           │ Pengiriman ini akan diubah menjadi [Tiba] │
-//           ╰───────────────────────────────────────────╯
-//           Pastikan bahwa restok sudah sesuai. Jika ada kesalahan, tim penjual masih bisa memperbaikinya …
+//   ┌ ▣              ┐ ┌ 🚚           ✓ ┐   TWO CARDS, no label over them (owner, 2026-12-16: *"metode ongkir cuma di
+//   │ Tanpa Ongkir COD│ │ Ada Ongkir COD │   tandai tiba dan tidak perlu label metode ongkir"*,
+//   └────────────────┘ └────────────────┘   the-tandai-tiba-cod-choice-is-two-cards)
+//   Tanpa — ╭ Dari                    Toko Melati ╮   THE RESTOCK, TO BE CHECKED (owner: *"di tanpa ongkir buat
+//           │ Kurir                    [JNE] JNE ╯   info restoknya lebih bagus dan kelihatan, pengirimannya
+//           │ Resi              JNE0123456 ⧉     │   belum ada"*, the-tandai-tiba-dialog-shows-the-restock;
+//           │ Produk        2 produk · 10 pcs    │   *"bedakan kurir dan resinya"*) — drawn as the owner's picture
+//           ╰─────────────────────────────────────╯   (the-tandai-tiba-restock-info-is-drawn-as-the-picture)
+//           Status setelah dikonfirmasi
+//           [Tiba] Pengiriman akan ditandai tiba.
+//           ╭ ⚠ Periksa stok terlebih dahulu                                       ╮
+//           │   Pastikan jumlah stok sudah sesuai. Kesalahan masih dapat …         │
+//           ╰─────────────────────────────────────────────────────────────────────╯
 //   Ada   — ⓘ Ongkir COD akan ditagih ke tim penjual.
 //           Jumlah *  ·  Untuk apa (opsional)  ·  Foto nota (opsional)          ← the form alone
 //                                                              [Belum] [Tandai Tiba]
@@ -404,18 +435,9 @@ function SignForBoxDialog({
       onConfirm={confirm}
     >
       <Stack gap="field" data-testid="sign-courier">
-        {/* THE CHOICE LEADS — a radio pill, as every choice in a dialog is (a-dialog-choice-is-a-radio-pill); Tanpa the
-            default, so a box with no charge signs in one click. */}
-        <RadioPills<"none" | "asked">
-          value={asked ? "asked" : "none"}
-          onChange={(value) => setAsked(value === "asked")}
-          ariaLabel={t("restock.accept.courier.title")}
-          testId="sign-courier-asked"
-          options={[
-            { value: "none", label: t("restock.actions.sign.codNone"), testId: "sign-courier-asked-none" },
-            { value: "asked", label: t("restock.actions.sign.codAsked"), testId: "sign-courier-asked-yes" },
-          ]}
-        />
+        {/* THE CHOICE LEADS — two cards, not the dialog's usual radio pills (the-tandai-tiba-cod-choice-is-two-cards); Tanpa
+            the default, so a box with no charge signs in one click. */}
+        <CodChoice asked={asked} onAsked={setAsked} />
 
         {/* ONE CELL, BOTH STATES — the picked one shown, the other there only for its height. */}
         <Grid>
@@ -452,10 +474,69 @@ function SignForBoxDialog({
 }
 
 /**
+ * TANPA OR ADA ONGKIR COD, AS TWO CARDS (owner, 2026-12-16, after a mock of the dialog: *"untuk ongkir cod formnya buat seperti
+ * gambar 2, secara desain sesuaikan saja"*, *"metode ongkir cuma di tandai tiba dan tidak perlu label metode ongkir"*,
+ * the-tandai-tiba-cod-choice-is-two-cards) — side by side, each its icon over its label; the picked one in the main tone, a
+ * ✓ at its top-right. Chakra's RadioCard, as RadioPills is, so it stays one radio group to a keyboard and a screen reader.
+ * The test ids are the pills': `sign-courier-asked`, `-asked-none`, `-asked-yes`.
+ */
+function CodChoice({ asked, onAsked }: { asked: boolean; onAsked: (asked: boolean) => void }) {
+  const { t } = useTranslation();
+  const options = [
+    { value: "none", icon: Wallet, label: t("restock.actions.sign.codNone"), testId: "sign-courier-asked-none" },
+    { value: "asked", icon: Truck, label: t("restock.actions.sign.codAsked"), testId: "sign-courier-asked-yes" },
+  ] as const;
+  const value = asked ? "asked" : "none";
+
+  return (
+    <RadioCard.Root
+      value={value}
+      onValueChange={(e) => e.value && onAsked(e.value === "asked")}
+      aria-label={t("restock.accept.courier.title")}
+      data-testid="sign-courier-asked"
+    >
+      <SimpleGrid columns={2} gap="3">
+        {options.map((option) => {
+          const picked = option.value === value;
+
+          return (
+            <RadioCard.Item
+              key={option.value}
+              value={option.value}
+              _checked={{ bg: "colorPalette.subtle" }}
+              data-testid={option.testId}
+            >
+              <RadioCard.ItemHiddenInput />
+              <RadioCard.ItemControl alignItems="flex-start" gap="2">
+                <Stack gap="2" flex="1" minW="0">
+                  <Icon as={option.icon} boxSize="5" color={picked ? "colorPalette.fg" : "fg.muted"} />
+                  <RadioCard.ItemText fontWeight="bold">{option.label}</RadioCard.ItemText>
+                </Stack>
+                {picked && (
+                  <Icon
+                    as={CircleCheck}
+                    boxSize="5"
+                    flexShrink={0}
+                    color="colorPalette.contrast"
+                    fill="colorPalette.solid"
+                    data-testid={`${option.testId}-check`}
+                  />
+                )}
+              </RadioCard.ItemControl>
+            </RadioCard.Item>
+          );
+        })}
+      </SimpleGrid>
+    </RadioCard.Root>
+  );
+}
+
+/**
  * TANPA ONGKIR COD — THE RESTOCK, SHOWN TO BE CHECKED (the-tandai-tiba-dialog-shows-the-restock): a card of what arrives —
- * the team it is from, the courier, the resi (copyable) — each its own row — how many products and pieces — and, at its foot,
- * what the act does: *Pengiriman ini akan diubah menjadi [Tiba]*. Then that the selling team can still put a mistake right.
- * `ghost`: drawn hidden under Ada for its height alone, without test ids.
+ * the team it is from, the courier, the resi (copyable) — each its own row — and how many products and pieces. Under it,
+ * as the owner's picture draws it (the-tandai-tiba-restock-info-is-drawn-as-the-picture): *Status setelah dikonfirmasi*,
+ * the Tiba badge and what it means; then a warning to check the stock, and that the selling team can still put a mistake
+ * right. `ghost`: drawn hidden under Ada for its height alone, without test ids.
  */
 function SignWithoutCharge({ request, late, ghost }: { request: RestockRequest; late: boolean; ghost: boolean }) {
   const { t } = useTranslation();
@@ -465,20 +546,31 @@ function SignWithoutCharge({ request, late, ghost }: { request: RestockRequest; 
     <Stack gap="field" fontSize="sm" data-testid={id("sign-courier-none")}>
       {late && <Text color="fg.muted">{t("restock.actions.sign.lostLine")}</Text>}
 
-      <RestockInfoCard request={request} side="warehouse" testId={ghost ? undefined : "sign-restock"}>
-        {/* WHAT THE ACT DOES — the owner's sentence, its status the badge (the-tandai-tiba-dialog-asks-the-cod-first). */}
-        <Flex align="center" gap="1.5" wrap="wrap" data-testid={id("sign-becomes")}>
-          <Text>{t("restock.actions.sign.shipmentLead")}</Text>
-          <Text>{t("restock.actions.sign.becomes")}</Text>
+      <RestockInfoCard request={request} side="warehouse" testId={ghost ? undefined : "sign-restock"} />
+
+      {/* WHAT THE ACT DOES — its status, the badge, and what it means. */}
+      <Stack gap="1.5" data-testid={id("sign-becomes")}>
+        <Text fontWeight="bold">{t("restock.actions.sign.statusAfter")}</Text>
+        <Flex align="center" gap="2" wrap="wrap">
           <Box display="inline-flex" data-testid={id("sign-becomes-status")}>
             <RestockStatusBadge status={RestockRequestStatus.ARRIVED} />
           </Box>
+          <Text fontSize="xs" color="fg.muted" data-testid={id("sign-becomes-line")}>
+            {t("restock.actions.sign.becomesLine")}
+          </Text>
         </Flex>
-      </RestockInfoCard>
+      </Stack>
 
-      <Text color="fg.muted" data-testid={id("sign-check-first")}>
-        {t("restock.actions.sign.checkFirst")}
-      </Text>
+      {/* CHECK THE STOCK FIRST — a warning on a grey ground, its icon the warning's tone; the words in the page's own. */}
+      <Alert.Root status="warning" bg="bg.muted" color="fg" data-testid={id("sign-check-first")}>
+        <Alert.Indicator color="warning.fg">
+          <Icon as={TriangleAlert} />
+        </Alert.Indicator>
+        <Alert.Content>
+          <Alert.Title fontWeight="bold">{t("restock.actions.sign.checkTitle")}</Alert.Title>
+          <Alert.Description color="fg.muted">{t("restock.actions.sign.checkFirst")}</Alert.Description>
+        </Alert.Content>
+      </Alert.Root>
     </Stack>
   );
 }

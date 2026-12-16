@@ -27,7 +27,7 @@ the prototype these screens grew from was accepted
 | [the-accounts-pager-grows-with-the-pages-opened](#the-accounts-pager-grows-with-the-pages-opened) | the accounts list's pager needs no total: every page opened keeps its number until the screen is left (`GrowingPager`) |
 | [reconcile-reads-cocokkan-saldo](#reconcile-reads-cocokkan-saldo) | the action is **Cocokkan Saldo**; *rekonsiliasi* is its dialog's description |
 | [capital-reads-setor-tarik-modal](#capital-reads-setor-tarik-modal) | the action is **Setor / Tarik Modal**, its choice *Setor modal* · *Tarik modal* |
-| [a-dialog-choice-is-a-radio-pill](#a-dialog-choice-is-a-radio-pill) | a dialog's either/or is radio pills (`RadioPills`), not a segmented switch |
+| [a-dialog-choice-is-a-radio-pill](#a-dialog-choice-is-a-radio-pill) | a dialog's either/or is radio pills (`RadioPills`), not a segmented switch — 🔄 2026-12-16: except Tandai Tiba's COD choice, two cards ([the-tandai-tiba-cod-choice-is-two-cards](restock_decision.md#the-tandai-tiba-cod-choice-is-two-cards)) |
 | [superseded-operational-asks-before-it-changes](#superseded-operational-asks-before-it-changes) | ⛔ reversed — see [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) · marking or unmarking operational confirms first, saying what it changes |
 | [an-account-note-is-a-textarea](#an-account-note-is-a-textarea) | every note in the account dialogs is a three-row textarea, and every field carries a placeholder |
 | [lainnya-is-offered-with-a-warning](#lainnya-is-offered-with-a-warning) | provider **Lainnya** is in the picker, marked unimplemented, with a warning once picked |
@@ -499,6 +499,8 @@ Jenis    ( ◉ Rekening bank )  ( ○ Dompet )  ( ○ Kas )
 | the control | `RadioPills` (`components/inputs/`) — rounded pills, each with its radio mark and label, sized to its words, the chosen one rose (`radioCard` in theme.ts) |
 | where | Setor / Tarik Modal's direction · New Account's and Tentukan Rekening's type · Tentukan Rekening's *isi data* / *pindahkan* |
 | was | Chakra's `SegmentGroup` — a segmented switch, which reads as a view toggle, not a field to answer |
+
+🔄 *(2026-12-16, owner)* An exception: Tandai Tiba's COD choice is two cards, each an icon over its label, from the owner's mock — [the-tandai-tiba-cod-choice-is-two-cards](restock_decision.md#the-tandai-tiba-cod-choice-is-two-cards). Every other dialog keeps the pills.
 
 ## superseded-operational-asks-before-it-changes
 

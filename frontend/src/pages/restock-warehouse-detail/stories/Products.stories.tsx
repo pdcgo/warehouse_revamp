@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
+import { boxCardsCarryIconsAndBoldFigures, boxFiguresSayTheirTone } from "../../../features/inventory/boxStatStory";
 import { kirimanPlacement } from "../../../features/restock/storyLayout";
-import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
+import { At502, At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 import { withoutDoorPhotosForStory } from "../../../../.storybook/restockStub";
 import { doorPhotoScenario } from "../../../../.storybook/doorPhotoScenario";
 
@@ -18,6 +19,38 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+// A LINE'S NOTE: THE HOVER SAYS IT, A CLICK OPENS IT (owner, 2026-12-16: *"catatan di produk klik popover, tooltipsnya
+// tetap ada"*, a-line-notes-icon-opens-a-popover) — 502's line 71 carries the selling team's word on its 12. Hovering
+// the icon shows the tooltip as before; clicking opens a popover that stays — *Note* and the words — with the tooltip
+// shut while it is open; Esc closes it and leaves the page where it was.
+export const TheLineNoteOpensOnAClick: Story = {
+  name: "Line note — hover a tooltip, click a popover",
+  render: () => <At502 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const icon = canvas.getByTestId("restock-detail-line-note-71");
+    await expect(icon.tagName).toBe("BUTTON");
+    await expect(icon).toHaveAccessibleName(/^Note: extra stock/);
+
+    await userEvent.hover(icon);
+    const tip = await screen.findByTestId("restock-detail-line-note-71-text");
+    await waitFor(() => expect(tip).toBeVisible());
+    await expect(tip).toHaveTextContent("extra stock");
+
+    await userEvent.click(icon);
+    const popover = await screen.findByTestId("restock-detail-line-note-71-popover");
+    await waitFor(() => expect(popover).toBeVisible());
+    await expect(popover).toHaveTextContent(/^Note/);
+    await expect(screen.getByTestId("restock-detail-line-note-71-popover-text")).toHaveTextContent("extra stock");
+    // The words once — the tooltip shuts while the popover is open.
+    await waitFor(() => expect(screen.queryByTestId("restock-detail-line-note-71-text")).toBeNull());
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("restock-detail-line-note-71-popover")).toBeNull());
+    await expect(canvas.queryByTestId("at-restock-list")).toBeNull();
+  },
+};
 
 // THE BROKEN UNITS' PHOTO (the-detail-pages-show-the-broken-photo) — 503's rice: a thumbnail beside the broken count that
 // opens the photo whole — the one this warehouse kept at Terima, its own link (RestockDoorPhotos), no mark. The tea,
@@ -95,6 +128,20 @@ export const TheStatisticsLeadTheBox: Story = {
     await expect(canvas.getByTestId("restock-detail-stat-good")).toHaveTextContent("27 pcs");
     await expect(canvas.getByTestId("restock-detail-stat-broken")).toHaveTextContent("2 pcs");
     await expect(canvas.getByTestId("restock-detail-stat-missing")).toHaveTextContent("1 pc");
+    // Baik green, Rusak red, Kurang amber — each has some (a-box-cards-figure-is-coloured-when-there-is-one).
+    await boxFiguresSayTheirTone(canvasElement, "restock-detail", ["good", "broken", "missing"]);
+  },
+};
+
+// EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16: *"di detail dan accept restok, summarynya ada icon
+// dan lebih bold, kedepannya semua juga begitu"*, a-summary-card-carries-an-icon-and-a-bold-figure) — the five box cards
+// of 503, counted.
+export const TheStatisticsCarryIconsAndBoldFigures: Story = {
+  name: "Statistics · icons and bold figures",
+  render: () => <At503 />,
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await boxCardsCarryIconsAndBoldFigures(canvasElement, "restock-detail");
   },
 };
 
@@ -105,6 +152,8 @@ export const TheStatisticsWaitForTheCount: Story = {
 
     await expect(canvas.getByTestId("restock-detail-stat-received")).toHaveTextContent(/—.*Not counted yet/);
     await expect(canvas.getByTestId("restock-detail-stat-missing")).toHaveTextContent("—");
+    // Not counted: the dashes stay plain.
+    await boxFiguresSayTheirTone(canvasElement, "restock-detail", []);
   },
 };
 

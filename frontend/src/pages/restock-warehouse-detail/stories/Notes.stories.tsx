@@ -12,9 +12,9 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 
-// RESTOCK WAREHOUSE DETAIL — Catatan: the restock's notes as ONE timeline, the last added on top; this warehouse ADDS its
-// own, badged Gudang, and edits none (a-restocks-notes-are-a-timeline-added-to-never-edited, 🔄 on
-// the-warehouse-writes-its-own-note). The page's stories are grouped by the part of the screen they are about
+// RESTOCK WAREHOUSE DETAIL — Catatan: the restock's notes as ONE timeline, read like a chat — the oldest first, the last
+// added at the foot over the box (the-restock-pages-notes-read-like-a-chat); this warehouse ADDS its own, badged Gudang,
+// and edits none (a-restocks-notes-are-a-timeline-added-to-never-edited, 🔄 on the-warehouse-writes-its-own-note). The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -34,7 +34,7 @@ async function notesSection(canvasElement: HTMLElement) {
 }
 
 // THE WAREHOUSE ADDS AS GUDANG — the same box as the selling team's; the add is scoped to this warehouse, so the server
-// badges it Gudang, and it lands on top of the selling team's note. No Ubah on either.
+// badges it Gudang, and it lands after the selling team's note, at the foot over the box. No Ubah on either.
 export const TheWarehouseAddsAsGudang: Story = {
   name: "Add as Gudang",
   play: async ({ canvasElement }) => {
@@ -51,13 +51,37 @@ export const TheWarehouseAddsAsGudang: Story = {
     await expect(restockWriteScenario.writes.slice(from)).toEqual([
       { rpc: "RestockRequestNoteAdd", teamId: 11n, requestId: 501n, note: "Dus penyok di sudut" },
     ]);
-    await waitFor(() => expect(noteTexts(section)).toEqual(["Dus penyok di sudut", "Untuk promo 10.10"]));
-    const [own, selling] = drawnNotes(section);
+    await waitFor(() => expect(noteTexts(section)).toEqual(["Untuk promo 10.10", "Dus penyok di sudut"]));
+    const [selling, own] = drawnNotes(section);
     await expect(own).toHaveAttribute("data-side", "warehouse");
     await expect(within(notePart(own!, "side")).getByTestId(`team-type-badge-${TeamType.WAREHOUSE}`)).toBeVisible();
     await expect(selling).toHaveAttribute("data-side", "selling");
     // The data the warehouse was served says the same: the stub kept it on the warehouse's side.
     await expect(restockNotesOf(501n)[0]?.side).toBe(RestockNoteSide.WAREHOUSE);
+  },
+};
+
+// THE NOTES FIRST, THE BOX UNDER THEM (owner, 2026-12-16: *"catatan restok taruh di atas tambah catatannya"*,
+// the-restock-pages-notes-sit-above-the-add-box) — the timeline, then the box and its Tambah Catatan; read like a chat
+// (*"catatannya bisa ascending?"*, the-restock-pages-notes-read-like-a-chat), a note added lands at the list's foot, right
+// over the box.
+export const TheNotesSitAboveTheAddBox: Story = {
+  name: "Notes above the add box",
+  play: async ({ canvasElement }) => {
+    const { section } = await notesSection(canvasElement);
+    const above = (a: HTMLElement, b: HTMLElement) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    await expect(within(section).getByTestId("restock-note-timeline")).toHaveAttribute("data-add-at", "bottom");
+    await expect(within(section).getByTestId("restock-note-timeline")).toHaveAttribute("data-order", "oldest-first");
+    await expect(above(within(section).getByTestId("restock-note-list"), within(section).getByTestId("restock-note-add"))).toBe(true);
+    await expect(
+      within(section).getByTestId("restock-note-list").getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(within(section).getByTestId("restock-note-add-input").getBoundingClientRect().top);
+
+    await userEvent.type(within(section).getByTestId("restock-note-add-input"), "Dus penyok di sudut", { delay: 20 });
+    await userEvent.click(within(section).getByTestId("restock-note-add-submit"));
+    await waitFor(() => expect(noteTexts(section)).toEqual(["Untuk promo 10.10", "Dus penyok di sudut"]));
+    await expect(above(within(section).getByTestId("restock-note-list"), within(section).getByTestId("restock-note-add"))).toBe(true);
   },
 };
 
@@ -79,7 +103,7 @@ export const TheSellingNoteIsReadWithItsWriter: Story = {
 };
 
 // …IN ANY STATUS: from which status the warehouse may write is not decided, so nothing refuses one — an accepted restock
-// takes the warehouse's note on top, and stays accepted.
+// takes the warehouse's note at the foot, and stays accepted.
 export const AnAcceptedRestockTakesTheWarehousesNote: Story = {
   name: "Accepted · added",
   render: () => <At503 />,
@@ -89,8 +113,8 @@ export const AnAcceptedRestockTakesTheWarehousesNote: Story = {
     await userEvent.type(within(section).getByTestId("restock-note-add-input"), "Rusak 2, sudah difoto", { delay: 20 });
     await userEvent.click(within(section).getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(noteTexts(section)).toEqual(["Rusak 2, sudah difoto", "Stok bulanan"]));
-    await expect(drawnNotes(section)[0]).toHaveAttribute("data-side", "warehouse");
+    await waitFor(() => expect(noteTexts(section)).toEqual(["Stok bulanan", "Rusak 2, sudah difoto"]));
+    await expect(drawnNotes(section)[1]).toHaveAttribute("data-side", "warehouse");
     await expect(restockWire(503n).status).toBe(RestockRequestStatus.ACCEPTED);
   },
 };

@@ -162,8 +162,8 @@ export const ThePeopleAreNamedOnce: Story = {
 };
 
 // EVERY FILTER CARRIES ITS ICON (owner: *"filter kasih icon agar bisa dikenali"*, a-restock-filter-carries-its-icon) —
-// the team a building, the tags a tag, the person a person, the date its calendar, the search its magnifier; the team's
-// field reads *Every team* (*"Dari semua tim -> Semua tim"*).
+// the team a group of people (*"icon select tim gambarnya group"*, was a building), the tags a tag, the person a person,
+// the date its calendar, the search its magnifier; the team's field reads *Every team* (*"Dari semua tim -> Semua tim"*).
 export const EveryFilterCarriesItsIcon: Story = {
   name: "Every filter its icon",
   play: async ({ canvasElement }) => {

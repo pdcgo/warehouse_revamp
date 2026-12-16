@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { boxCardsCarryIconsAndBoldFigures, boxFiguresSayTheirTone } from "../../features/inventory/boxStatStory";
 import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stories/kit";
 
 // RESTOCK ACCEPT — the screen as it opens: Default and Mobile sit FIRST, straight under RestockAccept (owner: *"default
@@ -56,7 +57,11 @@ export const Default: Story = {
     // THE BOX'S COUNT IN ITS COLOUR (the-box-count-says-its-state-in-colour) — nothing counted yet: info.
     await expect(canvas.getByTestId("accept-restock-count")).toHaveAttribute("data-tone", "info");
     await expect(canvas.getByTestId("accept-restock-count-pcs")).toHaveTextContent("0 of 17 pcs");
-    await expect(canvas.getByTestId("accept-restock-count")).toHaveTextContent("in the box");
+    // Received, before the pcs (owner, 2026-12-16: *"di dalam paket di atas hilangkan, di sebelum n dari n pcs kasih
+    // diterima"*, the-header-count-reads-diterima) — no "in the box" after them.
+    const boxCount = canvas.getByTestId("accept-restock-count");
+    await expect(boxCount).toHaveTextContent(/^Received\s*0 of 17 pcs$/);
+    await expect(boxCount).not.toHaveTextContent("in the box");
 
     // THE ORDER ID, BY THAT NAME (terima-keeps-the-order-id) — never "Invoice".
     await expect(canvas.getByTestId("accept-invoice")).toHaveTextContent("INV/2026/10/0987");
@@ -69,10 +74,30 @@ export const Default: Story = {
     await expect(canvas.getByTestId("accept-stat-products")).toHaveTextContent("17 pcs ordered");
     await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("—");
     await expect(canvas.getByTestId("accept-stat-missing")).toHaveTextContent("Not counted yet");
+    // Each card an icon and the large, heavier figure (a-summary-card-carries-an-icon-and-a-bold-figure).
+    await boxCardsCarryIconsAndBoldFigures(canvasElement, "accept");
+    // Nothing counted: no figure in a tone (a-box-cards-figure-is-coloured-when-there-is-one).
+    await boxFiguresSayTheirTone(canvasElement, "accept", []);
     await expect(
       canvas.getByTestId("accept-stats").compareDocumentPosition(canvas.getByTestId("accept-lines")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+
+    // THE INFO CARDS TITLED AS THE ORDER DETAIL'S SECTIONS (the-accept-info-cards-are-titled-as-the-order-details) — an
+    // icon, then the title bold at the section's 15px: *Restok #502*, *Paket*, *Catatan* — the notes a card of their own,
+    // out of the parcel (the-accept-notes-are-a-card-of-their-own).
+    for (const [card, name] of [
+      ["accept-restock", "Restock #502"],
+      ["accept-parcel", "Parcel"],
+      ["accept-notes", "Notes"],
+    ] as const) {
+      const title = within(canvas.getByTestId(card)).getByRole("heading", { name });
+      const icon = title.parentElement!.querySelector(":scope > svg")!;
+      await expect(icon).not.toBeNull();
+      await expect(icon.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
+      await expect(getComputedStyle(title).fontWeight).toBe("700");
+      await expect(getComputedStyle(title).fontSize).toBe("15px");
+    }
 
     // WHO, SIMPLY (the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid) — the team and the person by name, small,
     // no type badge and no username.

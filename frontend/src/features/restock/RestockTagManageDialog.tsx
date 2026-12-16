@@ -92,7 +92,9 @@ export function RestockTagManageDialog({
                         </Span>
                         {isAppTag(tag) ? (
                           <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`restock-tag-manage-app-${tag.id}`}>
-                            {t("restock.tags.byApp")}
+                            {/* Who put it on — the system (owner, 2026-12-16: *"Dipasang aplikasi -> oleh sistem"*,
+                                an-app-tag-in-kelola-tag-is-oleh-sistem); the picker's note keeps its own words. */}
+                            {t("restock.tags.manage.bySystem")}
                           </Span>
                         ) : (
                           <>

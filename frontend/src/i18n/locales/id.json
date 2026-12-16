@@ -2001,13 +2001,13 @@
       "pcs": "{{n}} pcs",
       "toPlace": "{{count}} belum ditempatkan",
       "placedBefore": "Pernah ditaruh di sini",
-      "hereCount": "{{count}} di sini",
+      "hereCount": "{{rack}} · {{count}} di sini",
       "addPlacement": "Pisah ke Penempatan Lain",
       "removePlacement": "Hapus penempatan ini",
       "summary": {
         "restock": "Restok",
         "team": "Tim",
-        "raisedBy": "Orang",
+        "raisedBy": "Oleh",
         "courier": "Kurir",
         "parcel": "Paket",
         "tracking": "Nomor resi",
@@ -2034,7 +2034,6 @@
       },
       "openRestock": "Buka Restok",
       "countPcs": "{{received}} dari {{ordered}} pcs",
-      "countInBox": "di dalam paket",
       "readyToAccept": "Siap diterima",
       "missing": {
         "chargeAmount": "jumlah ongkir COD",
@@ -2052,9 +2051,24 @@
       "allArrived": "Semua Tiba",
       "broken": "Rusak",
       "brokenHint": "Opsional — kosong berarti tidak ada",
+      "missingCount": "Kurang",
+      "missingHint": "Tidak ada di dalam paket",
       "brokenOverReceived": "Jumlah rusak tidak boleh lebih dari yang diterima ({{n}}).",
-      "good": "Baik — masuk stok",
-      "worth": "senilai {{value}}",
+      "overTitle": "Lebih {{n}} dari pesanan",
+      "overHint": "Minta tim penjual menambahkannya ke restok dulu.",
+      "lossBroken": "Kerugian atas rusak senilai {{value}}",
+      "lossMissing": "Kerugian atas kurang senilai {{value}}",
+      "problemNote": {
+        "edit": "Ubah",
+        "add": "Tambah",
+        "none": "Belum ada catatan.",
+        "photo": "Foto",
+        "save": "Simpan",
+        "remove": "Hapus Catatan",
+        "brokenTitle": "Catatan Barang Rusak",
+        "missingTitle": "Catatan Barang Kurang"
+      },
+      "good": "Baik",
       "brokenNote": "Catatan barang rusak",
       "brokenNotePlaceholder": "Contoh: karung sobek, isi tumpah",
       "missingNote": "Catatan barang kurang",
@@ -2072,6 +2086,7 @@
       "placementQty": "Jumlah di penempatan ini",
       "courier": {
         "title": "Ongkir COD dari kurir",
+        "cardTitle": "Ongkir COD",
         "hint": "Diminta kurir saat paket diserahkan.",
         "amount": "Jumlah",
         "note": "Untuk apa",
@@ -2083,10 +2098,12 @@
         "askedNone": "Tidak ada",
         "askedYes": "Ada",
         "edit": "Ubah",
-        "done": "Selesai",
-        "paidBy": "Dibayar gudang",
-        "paidLine": "{{note}} · diganti oleh {{team}}",
-        "owedBy": "Diganti oleh {{team}}",
+        "add": "Tambah",
+        "addTitle": "Tambah Ongkir COD",
+        "editTitle": "Ubah Ongkir COD",
+        "save": "Simpan",
+        "remove": "Hapus Ongkir",
+        "owedBy": "Akan ditagih ke {{team}}",
         "none": "Tidak ada ongkir COD yang dibayar gudang."
       },
       "brokenPhoto": {
@@ -2094,7 +2111,8 @@
       },
       "expiry": {
         "label": "Tanggal kedaluwarsa",
-        "hint": "Tanggal di kotak berbeda-beda? Pilih yang paling awal."
+        "hint": "Tanggal di kotak berbeda-beda? Pilih yang paling awal.",
+        "none": "Tanpa kedaluwarsa"
       }
     },
     "createdByAll": "Siapa saja yang membuat",
@@ -2151,9 +2169,10 @@
         "noReceipt": "Tanpa resi",
         "factProducts": "Produk",
         "productsLine_other": "{{count}} produk · {{units}} pcs",
-        "shipmentLead": "Pengiriman ini",
-        "becomes": "akan diubah menjadi",
-        "checkFirst": "Pastikan bahwa restok sudah sesuai. Jika ada kesalahan, tim penjual masih bisa memperbaikinya meski status sudah diubah menjadi Tiba.",
+        "statusAfter": "Status setelah dikonfirmasi",
+        "becomesLine": "Pengiriman akan ditandai tiba.",
+        "checkTitle": "Periksa stok terlebih dahulu",
+        "checkFirst": "Pastikan jumlah stok sudah sesuai. Kesalahan masih dapat diperbaiki oleh tim penjual setelah status berubah.",
         "lostLine": "Restok ini sudah ditandai hilang, dan paketnya ternyata datang.",
         "billed": "Ongkir COD akan ditagih ke tim penjual.",
         "dismiss": "Belum",
@@ -2238,7 +2257,8 @@
         "deleteMessage_one": "Tag ini dilepas dari {{count}} restok yang memakainya, di semua tim. Tidak bisa dibatalkan.",
         "deleteMessage_other": "Tag ini dilepas dari {{count}} restok yang memakainya, di semua tim. Tidak bisa dibatalkan.",
         "deleteMessageNone": "Belum ada restok yang memakainya. Tag ini hilang dari daftar semua tim.",
-        "deleteConfirm": "Hapus tag"
+        "deleteConfirm": "Hapus tag",
+        "bySystem": "oleh sistem"
       },
       "byApp": "Dipasang aplikasi"
     }

@@ -254,7 +254,8 @@ export const TheAppsProblemTagsStayLocked: Story = {
     await userEvent.click(section.getByTestId("restock-tag-manage"));
     const dialog = within(await screen.findByTestId("restock-tag-manage-dialog", {}, { timeout: 3000 }));
     for (const id of [TAG.missing, TAG.broken]) {
-      await expect(dialog.getByTestId(`restock-tag-manage-app-${id}`)).toHaveTextContent("Put on by the app");
+      // an-app-tag-in-kelola-tag-is-oleh-sistem
+      await expect(dialog.getByTestId(`restock-tag-manage-app-${id}`)).toHaveTextContent(/^by the system$/);
       await expect(dialog.queryByTestId(`restock-tag-manage-rename-${id}`)).toBeNull();
       await expect(dialog.queryByTestId(`restock-tag-manage-delete-${id}`)).toBeNull();
     }

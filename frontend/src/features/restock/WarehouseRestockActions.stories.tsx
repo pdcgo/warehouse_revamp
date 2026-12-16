@@ -170,7 +170,7 @@ export const TheCodIsAskedFirst: Story = {
     await layerHasTheFocus(confirm);
     const dialog = within(screen.getByRole("alertdialog"));
 
-    // The pills lead the dialog's body — nothing above them but the title.
+    // The choice leads the dialog's body — nothing above it but the title (the-tandai-tiba-cod-choice-is-two-cards: two cards).
     const body = screen.getByTestId("sign-courier");
     const pills = dialog.getByTestId("sign-courier-asked");
     await expect(body.firstElementChild).toBe(pills);
@@ -179,7 +179,7 @@ export const TheCodIsAskedFirst: Story = {
     await expect(dialog.getByTestId("sign-courier-asked-none").querySelector("input")).toBeChecked();
 
     // Tanpa: THE RESTOCK, TO BE CHECKED (the-tandai-tiba-dialog-shows-the-restock) — the team, the courier, the resi
-    // (copyable), how many products and pieces; at the card's foot, this shipment will be set to Tiba.
+    // (copyable), how many products and pieces; under the card, the status it will take.
     await waitFor(() => expect(dialog.getByTestId("sign-restock-team")).toHaveTextContent("Toko Melati"));
     // The courier and the resi, each its own row (*"bedakan kurir dan resinya"*).
     const courier = dialog.getByTestId("sign-restock-courier");
@@ -188,13 +188,28 @@ export const TheCodIsAskedFirst: Story = {
     await expect(within(receipt).getByTestId("sign-restock-receipt-value")).toHaveTextContent("JNE0123456789");
     await expect(receipt.getBoundingClientRect().top).toBeGreaterThanOrEqual(courier.getBoundingClientRect().bottom);
     await expect(dialog.getByTestId("sign-restock-products")).toHaveTextContent("3 products · 64 pcs");
+    // DRAWN AS THE OWNER'S PICTURE (the-tandai-tiba-restock-info-is-drawn-as-the-picture): the card a grey ground with no
+    // border, each value at the right in bold; under it the status after confirming, then the warning to check the stock.
+    const card = dialog.getByTestId("sign-restock");
+    await expect(getComputedStyle(card).borderTopWidth).toBe("0px");
+    await expect(getComputedStyle(card).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    for (const fact of ["sign-restock-team", "sign-restock-products"]) {
+      const value = dialog.getByTestId(fact);
+      await expect(getComputedStyle(value).fontWeight).toBe("700");
+      await expect(Math.round(value.getBoundingClientRect().right)).toBe(Math.round(card.getBoundingClientRect().right - 16));
+    }
+    await expect(within(dialog.getByTestId("sign-restock-team")).queryByRole("img")).toBeNull();
     const becomes = dialog.getByTestId("sign-becomes");
-    await expect(dialog.getByTestId("sign-restock")).toContainElement(becomes);
-    await expect(becomes).toHaveTextContent(/^This shipment\s*will be set to\s*Arrived$/);
+    await expect(card).not.toContainElement(becomes);
+    await expect(becomes.getBoundingClientRect().top).toBeGreaterThanOrEqual(card.getBoundingClientRect().bottom);
+    await expect(becomes).toHaveTextContent(/^Status after confirming\s*Arrived\s*The shipment will be marked as arrived\.$/);
     await expect(within(dialog.getByTestId("sign-becomes-status")).getByText("Arrived")).toBeVisible();
-    await expect(dialog.getByTestId("sign-check-first")).toHaveTextContent(
-      "Make sure the restock is right. If anything is wrong, the selling team can still correct it",
+    const check = dialog.getByTestId("sign-check-first");
+    await expect(check.getBoundingClientRect().top).toBeGreaterThanOrEqual(becomes.getBoundingClientRect().bottom);
+    await expect(check).toHaveTextContent(
+      /^Check the stock first\s*Make sure the stock count is right\. A mistake can still be corrected by the selling team after the status changes\.$/,
     );
+    await expect(check.querySelector("svg")).not.toBeNull();
     await expect(dialog.queryByTestId("sign-courier-billed")).toBeNull();
     await expect(dialog.queryByTestId("sign-courier-charge")).toBeNull();
 
@@ -221,7 +236,66 @@ export const TheCodIsAskedFirst: Story = {
   },
 };
 
-// NO RESI — the Resi row says so; *this shipment* will be set to Tiba.
+// THE COD CHOICE IS TWO CARDS (owner, 2026-12-16: *"untuk ongkir cod formnya buat seperti gambar 2"*, *"metode ongkir cuma di
+// tandai tiba dan tidak perlu label metode ongkir"*, the-tandai-tiba-cod-choice-is-two-cards) — side by side, each its icon
+// over its label, the picked one tinted with a ✓ at its top-right; no label over them. Ada's form after the mock
+// (the-cod-form-is-drawn-after-the-mock): one field a row, full width, the figure at the left, the slip a box across it.
+export const TheCodChoiceIsTwoCards: Story = {
+  name: "Tandai Tiba — the COD choice, two cards",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeVisible());
+    const dialog = within(screen.getByRole("alertdialog"));
+
+    const none = dialog.getByTestId("sign-courier-asked-none");
+    const yes = dialog.getByTestId("sign-courier-asked-yes");
+    // Side by side, the same height — and nothing over them but the title.
+    await expect(screen.getByTestId("sign-courier").firstElementChild).toBe(dialog.getByTestId("sign-courier-asked"));
+    await expect(none.getBoundingClientRect().top).toBe(yes.getBoundingClientRect().top);
+    await expect(none.getBoundingClientRect().right).toBeLessThanOrEqual(yes.getBoundingClientRect().left);
+    await expect(none.getBoundingClientRect().height).toBe(yes.getBoundingClientRect().height);
+    // Each its icon over its label.
+    for (const [card, label] of [
+      [none, "No COD Charge"],
+      [yes, "With COD Charge"],
+    ] as const) {
+      const icon = card.querySelector("svg")!;
+      await expect(icon).not.toBeNull();
+      await expect(icon.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        within(card).getByText(label).getBoundingClientRect().top,
+      );
+    }
+
+    // Tanpa picked: tinted, its ✓ — Ada neither.
+    await expect(dialog.getByTestId("sign-courier-asked-none-check")).toBeVisible();
+    await expect(dialog.queryByTestId("sign-courier-asked-yes-check")).toBeNull();
+    await expect(getComputedStyle(none).backgroundColor).not.toBe(getComputedStyle(yes).backgroundColor);
+
+    // Ada: the ✓ moves.
+    await userEvent.click(yes);
+    await waitFor(() => expect(dialog.getByTestId("sign-courier-asked-yes-check")).toBeVisible());
+    await expect(dialog.queryByTestId("sign-courier-asked-none-check")).toBeNull();
+
+    // THE FORM AFTER THE MOCK — one field a row, each as wide as the form.
+    const charge = dialog.getByTestId("sign-courier-charge");
+    const note = dialog.getByTestId("sign-courier-note");
+    const slip = dialog.getByTestId("sign-courier-photo-pick");
+    // The figure is NOT at the right (owner: *"jumlah di form tidak rata kanan"*).
+    await expect(["start", "left"]).toContain(getComputedStyle(charge).textAlign);
+    await expect(charge.getBoundingClientRect().bottom).toBeLessThanOrEqual(note.getBoundingClientRect().top);
+    await expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(slip.getBoundingClientRect().top);
+    const formWidth = dialog.getByTestId("sign-courier-asked").getBoundingClientRect().width;
+    for (const el of [charge, note, slip]) await expect(Math.round(el.getBoundingClientRect().width)).toBe(Math.round(formWidth));
+    // The slip, a box across the form — the camera and its words in it.
+    await expect(slip).toHaveTextContent(/^Add Photo$/);
+    await expect(slip.querySelector("svg")).not.toBeNull();
+  },
+};
+
+// NO RESI — the Resi row says so; the shipment will still be marked Tiba.
 export const NoResiSaysThisShipment: Story = {
   name: "Tandai Tiba — no resi, this shipment",
   args: { request: { ...storyRestock(501n), receipt: "" } },
@@ -230,7 +304,7 @@ export const NoResiSaysThisShipment: Story = {
 
     await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
     const becomes = await screen.findByTestId("sign-becomes");
-    await expect(becomes).toHaveTextContent(/^This shipment\s*will be set to\s*Arrived$/);
+    await expect(becomes).toHaveTextContent(/The shipment will be marked as arrived\.$/);
     await expect(screen.queryByTestId("sign-restock-receipt-value")).toBeNull();
     await expect(screen.getByTestId("sign-restock-receipt")).toHaveTextContent(/^No tracking number$/);
   },

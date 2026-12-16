@@ -411,12 +411,14 @@ export function RestockAcceptPage() {
   // phone.
   const progress = (
     <Stack gap="1" align={mobile ? "flex-start" : "flex-end"} minW="0">
-      {/* Only the pcs is highlighted, in the box's tone; the rest is plain (the-pcs-alone-is-highlighted). */}
+      {/* Only the pcs is highlighted, in the box's tone; the rest is plain (the-pcs-alone-is-highlighted). *Diterima*
+          before it, and no *di dalam paket* after it (owner, 2026-12-16: *"di dalam paket di atas hilangkan, di sebelum n
+          dari n pcs kasih diterima"*, the-header-count-reads-diterima). */}
       <Flex align="center" gap="1.5" fontSize="sm" data-tone={boxTone} data-testid="accept-restock-count">
+        <Text>{t("restock.accept.received")}</Text>
         <PcsMark tone={boxTone} testId="accept-restock-count-pcs">
           {t("restock.accept.countPcs", { received: inBox.toString(), ordered: ordered.toString() })}
         </PcsMark>
-        <Text>{t("restock.accept.countInBox")}</Text>
       </Flex>
       <ReadyLine
         missing={missing}
@@ -455,13 +457,12 @@ export function RestockAcceptPage() {
     </Stack>
   );
 
-  // THE INFO — the restock's record, then the courier's charge. The charge lives OUTSIDE the summary cards (owner):
+  // THE INFO — the courier's charge FIRST, then the restock's record (owner, 2026-12-16: *"ongkir taruh di atas restock
+  // #id oleh dan dari"*, the-accept-cod-is-its-info-and-a-button). The charge lives OUTSIDE the summary cards (owner):
   // everything in them is already on the record, and this is a figure the person at the door may change. It says what the
-  // warehouse paid, as text, and changes on Ubah (the-cod-paid-is-said-in-its-own-section); it moves every landed price
-  // in the lines.
+  // warehouse paid, as text, and changes in a dialog from Ubah / Tambah; it moves every landed price in the lines.
   const infoColumn = (
     <Stack gap="section" minW="0" data-testid="accept-info">
-      <AcceptSummary request={request} teamId={teamId} narrow={wide} />
       <Card.Root data-jump="charge" scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)" css={FLASH_ON_LANDING}>
         <Card.Body>
           <ChargeSection
@@ -479,6 +480,7 @@ export function RestockAcceptPage() {
           />
         </Card.Body>
       </Card.Root>
+      <AcceptSummary request={request} teamId={teamId} narrow={wide} />
     </Stack>
   );
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Field, Flex, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Field, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
@@ -118,8 +118,14 @@ export function CourierCharge({
 
 /**
  * THE CHARGE'S FIELDS ALONE — the amount (required), what it was for and the slip's photo (both optional). CourierCharge
- * draws them under its title and pills; the restock's Tandai Tiba dialog draws them under its own pills at the top
- * (the-tandai-tiba-dialog-asks-the-cod-first). Same test ids as CourierCharge's: `<testId>-charge`, `-note`, …
+ * draws them under its title and pills; the restock's Tandai Tiba dialog draws them under its own choice at the top
+ * (the-tandai-tiba-dialog-asks-the-cod-first), and Terima's dialog alone (the-accept-cod-is-its-info-and-a-button). Same
+ * test ids as CourierCharge's: `<testId>-charge`, `-note`, …
+ *
+ * DRAWN AFTER THE OWNER'S MOCK, ITS WORDS KEPT OURS (2026-12-16: *"untuk ongkir cod formnya buat seperti gambar 2, secara
+ * desain sesuaikan saja, cuma dimiripkan tidak perlu diganti semua dan teksnya"*, the-cod-form-is-drawn-after-the-mock):
+ * one field a row, full width — the amount (its figure left, after the *Rp*: *"jumlah di form tidak rata kanan"*); the note
+ * with its count under it; the slip as a box across the form, the whole box the button.
  */
 export function CourierChargeFields({
   amount,
@@ -144,38 +150,36 @@ export function CourierChargeFields({
 
   return (
     <>
-      <Flex gap="field" wrap="wrap" align="flex-start">
-        <Field.Root required maxW={{ base: "full", md: "14rem" }}>
-          <Field.Label>
-            {t("restock.accept.courier.amount")}
-            <Field.RequiredIndicator />
-          </Field.Label>
-          <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
-        </Field.Root>
+      <Field.Root required>
+        <Field.Label>
+          {t("restock.accept.courier.amount")}
+          <Field.RequiredIndicator />
+        </Field.Label>
+        <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
+      </Field.Root>
 
-        {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
-        <Field.Root flex="1" minW={{ base: "full", md: "16rem" }} maxW="32rem">
-          <Field.Label>
-            {t("restock.accept.courier.note")}{" "}
-            <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
-              {t("restock.accept.courier.optional")}
-            </Text>
-          </Field.Label>
-          <Textarea
-            value={note}
-            maxLength={MAX_CHARGE_NOTE}
-            rows={2}
-            autoresize
-            placeholder={t("restock.accept.courier.notePlaceholder")}
-            data-testid={`${testId}-note`}
-            onChange={(e) => onNote(e.target.value)}
-          />
-          {/* How much of the limit is used (a-limited-field-shows-its-count). */}
-          <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
-            {note.length}/{MAX_CHARGE_NOTE}
-          </Field.HelperText>
-        </Field.Root>
-      </Flex>
+      {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
+      <Field.Root>
+        <Field.Label>
+          {t("restock.accept.courier.note")}{" "}
+          <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
+            {t("restock.accept.courier.optional")}
+          </Text>
+        </Field.Label>
+        <Textarea
+          value={note}
+          maxLength={MAX_CHARGE_NOTE}
+          rows={2}
+          autoresize
+          placeholder={t("restock.accept.courier.notePlaceholder")}
+          data-testid={`${testId}-note`}
+          onChange={(e) => onNote(e.target.value)}
+        />
+        {/* How much of the limit is used (a-limited-field-shows-its-count). */}
+        <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
+          {note.length}/{MAX_CHARGE_NOTE}
+        </Field.HelperText>
+      </Field.Root>
 
       {onPhoto && (
         <Field.Root>
@@ -190,6 +194,7 @@ export function CourierChargeFields({
             onChange={onPhoto}
             uploadTo={photoUploadTo}
             alt={t("restock.accept.courier.photoAlt")}
+            box
             testId={`${testId}-photo`}
           />
         </Field.Root>

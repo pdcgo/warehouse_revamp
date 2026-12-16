@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor } from "storybook/test";
 
+import { boxFiguresSayTheirTone } from "../../../features/inventory/boxStatStory";
 import { returnAcceptScenario } from "../../../../.storybook/sessionScenario";
 import {
   A_01_1,
@@ -69,6 +70,8 @@ export const AShortAndBrokenParcel: Story = {
     await expect(canvas.getByTestId("return-accept-stat-broken-value")).toHaveTextContent("1 pc");
     await expect(canvas.getByTestId("return-accept-stat-broken")).toHaveTextContent("thrown away");
     await expect(canvas.getByTestId("return-accept-stat-missing-value")).toHaveTextContent("1 pc");
+    // Each outcome has some: Baik green, Rusak red, Kurang amber (a-box-cards-figure-is-coloured-when-there-is-one).
+    await boxFiguresSayTheirTone(canvasElement, "return-accept", ["good", "broken", "missing"]);
 
     const summary = await confirmSummary(canvasElement);
     await expect(summary.getByTestId("return-accept-confirm-sound")).toHaveTextContent("2 pcs");

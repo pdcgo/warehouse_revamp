@@ -40,21 +40,37 @@ export const TheScreenRules: Story = {
   },
 };
 
-// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
-// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
-// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
-export const NoRowLightsUp: Story = {
-  name: "Does not light up",
+// What a colour resolves to, as the browser writes a background (rgb…) — a probe that is gone again at once.
+const colourOf = (css: string) => {
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = css;
+  document.body.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+};
+
+// A ROW THAT OPENS ITS RESTOCK LIGHTS UP under the pointer (owner, 2026-12-16: *"tabel hoverable, kayaknya semua tabel
+// yang bisa buka detail nantinya hoverable"*, a-row-that-opens-its-record-lights-up) — every cell in bg.muted, only that
+// row. Driven by `data-hover`, which Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+export const ARowLightsUp: Story = {
+  name: "Row lights up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-
     const row = canvas.getByTestId("restock-row-501");
     const cells = within(row).getAllByRole("cell");
-    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
+    const muted = colourOf("var(--chakra-colors-bg-muted)");
+
+    await expect(getComputedStyle(cells[1]!).backgroundColor).not.toBe(muted);
+    await expect(getComputedStyle(row).cursor).toBe("pointer");
     row.setAttribute("data-hover", "");
-    // A beat past the hover's 120ms, so a light easing in would have landed.
-    await new Promise((r) => setTimeout(r, 300));
-    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
+    await waitFor(() => {
+      for (const cell of cells) expect(getComputedStyle(cell).backgroundColor).toBe(muted);
+    });
+    // Only that row.
+    const other = within(canvas.getByTestId("restock-row-502")).getAllByRole("cell")[1]!;
+    await expect(getComputedStyle(other).backgroundColor).not.toBe(muted);
+    row.removeAttribute("data-hover");
   },
 };
 

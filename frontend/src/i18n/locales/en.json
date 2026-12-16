@@ -2017,13 +2017,13 @@
       "pcs": "{{n}} pcs",
       "toPlace": "{{count}} to place",
       "placedBefore": "Placed here before",
-      "hereCount": "{{count}} here",
+      "hereCount": "{{rack}} · {{count}} here",
       "addPlacement": "Split to Another Placement",
       "removePlacement": "Remove this placement",
       "summary": {
         "restock": "Restock",
         "team": "Team",
-        "raisedBy": "Person",
+        "raisedBy": "By",
         "courier": "Courier",
         "parcel": "Parcel",
         "tracking": "Tracking number",
@@ -2050,7 +2050,6 @@
       },
       "openRestock": "Open the Restock",
       "countPcs": "{{received}} of {{ordered}} pcs",
-      "countInBox": "in the box",
       "readyToAccept": "Ready to accept",
       "missing": {
         "chargeAmount": "the courier's charge",
@@ -2068,9 +2067,24 @@
       "allArrived": "All Arrived",
       "broken": "Broken",
       "brokenHint": "Optional — blank is none",
+      "missingCount": "Missing",
+      "missingHint": "Not in the parcel",
       "brokenOverReceived": "Broken can't be more than received ({{n}}).",
-      "good": "Good — goes into stock",
-      "worth": "worth {{value}}",
+      "overTitle": "{{n}} more than ordered",
+      "overHint": "Ask the selling team to add them to the restock first.",
+      "lossBroken": "Loss on the broken units: {{value}}",
+      "lossMissing": "Loss on the missing units: {{value}}",
+      "problemNote": {
+        "edit": "Edit",
+        "add": "Add",
+        "none": "No note yet.",
+        "photo": "Photo",
+        "save": "Save",
+        "remove": "Remove Note",
+        "brokenTitle": "Note on the Broken Units",
+        "missingTitle": "Note on the Missing Units"
+      },
+      "good": "Good",
       "brokenNote": "Note on the broken units",
       "brokenNotePlaceholder": "e.g. torn sack, spilled inside",
       "missingNote": "Note on the missing units",
@@ -2088,6 +2102,7 @@
       "placementQty": "Units on this placement",
       "courier": {
         "title": "Courier's COD charge",
+        "cardTitle": "COD Charge",
         "hint": "Asked by the courier when the parcel is handed over.",
         "amount": "Amount",
         "note": "What it was for",
@@ -2099,10 +2114,12 @@
         "askedNone": "None",
         "askedYes": "Yes",
         "edit": "Change",
-        "done": "Done",
-        "paidBy": "Paid by the warehouse",
-        "paidLine": "{{note}} · owed back by {{team}}",
-        "owedBy": "Owed back by {{team}}",
+        "add": "Add",
+        "addTitle": "Add COD Charge",
+        "editTitle": "Change COD Charge",
+        "save": "Save",
+        "remove": "Remove Charge",
+        "owedBy": "To be billed to {{team}}",
         "none": "No COD charge paid by the warehouse."
       },
       "brokenPhoto": {
@@ -2110,7 +2127,8 @@
       },
       "expiry": {
         "label": "Expiry date",
-        "hint": "Several dates in the box? Pick the soonest."
+        "hint": "Several dates in the box? Pick the soonest.",
+        "none": "No expiry"
       }
     },
     "createdByAll": "Anyone who raised it",
@@ -2168,9 +2186,10 @@
         "factProducts": "Products",
         "productsLine_one": "{{count}} product · {{units}} pcs",
         "productsLine_other": "{{count}} products · {{units}} pcs",
-        "shipmentLead": "This shipment",
-        "becomes": "will be set to",
-        "checkFirst": "Make sure the restock is right. If anything is wrong, the selling team can still correct it after the status is set to Arrived.",
+        "statusAfter": "Status after confirming",
+        "becomesLine": "The shipment will be marked as arrived.",
+        "checkTitle": "Check the stock first",
+        "checkFirst": "Make sure the stock count is right. A mistake can still be corrected by the selling team after the status changes.",
         "lostLine": "This restock was marked lost, and the box has turned up after all.",
         "billed": "The COD charge will be billed to the selling team.",
         "dismiss": "Not Yet",
@@ -2255,7 +2274,8 @@
         "deleteMessage_one": "It comes off the {{count}} restock that carries it, for every team. This cannot be undone.",
         "deleteMessage_other": "It comes off the {{count}} restocks that carry it, for every team. This cannot be undone.",
         "deleteMessageNone": "No restock carries it. It leaves the list for every team.",
-        "deleteConfirm": "Delete tag"
+        "deleteConfirm": "Delete tag",
+        "bySystem": "by the system"
       },
       "byApp": "Put on by the app"
     }

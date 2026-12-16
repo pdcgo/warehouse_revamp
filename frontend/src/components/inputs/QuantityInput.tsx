@@ -1,9 +1,9 @@
-import { Group, Icon, IconButton, NumberInput } from "@chakra-ui/react";
+import { Flex, Group, Icon, IconButton, NumberInput } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus } from "lucide-react";
 
 export const description =
-  "The shared whole-number field — a quantity, a count. Chakra's NumberInput for the behaviour (parsing, clamping, keyboard arrows, no scroll-wheel edits) with its cramped default steppers replaced by a − and a + FLANKING the box, which are reachable with a thumb and render the same in every browser. Holds a STRING, like every other field in a form draft, so a cleared box stays empty instead of collapsing to 0 — and an empty box SHOWS its minimum, 0 or 1, in the quiet placeholder ink. In an invalid field the whole control — the box and both buttons — takes the error edge.";
+  "The shared whole-number field — a quantity, a count. Chakra's NumberInput for the behaviour (parsing, clamping, keyboard arrows, no scroll-wheel edits) with its cramped default steppers replaced by a − and a + FLANKING the box, which are reachable with a thumb and render the same in every browser. Holds a STRING, like every other field in a form draft, so a cleared box stays empty instead of collapsing to 0 — and an empty box SHOWS its minimum, 0 or 1, in the quiet placeholder ink. In an invalid field the whole control — the box and both buttons — takes the error edge. `boxed` draws it as ONE box instead — the −, the figure and the + inside one edge, the box as wide as they are; `fill` stretches that box across its field, the three together in its middle.";
 
 export interface QuantityInputProps {
   /** Kept as a STRING while editing: an empty input is not 0, and a form draft holds what was typed. */
@@ -21,6 +21,18 @@ export interface QuantityInputProps {
    */
   placeholder?: string;
   "aria-label"?: string;
+  /**
+   * ACROSS THE FORM — one box the width of its field, the − the figure and the + together in its middle, the figure a size
+   * up (owner, on Terima, with a picture: *"form diterima / rusak jadi seperti digambar"*,
+   * a-count-at-the-door-is-a-box-across-the-form). `width` and `size` are not read.
+   */
+  fill?: boolean;
+  /**
+   * ONE BOX, AS WIDE AS WHAT IT HOLDS — `fill`'s look without the stretch, for a quantity in a ROW (owner, on Terima's
+   * put-away row: *"di penempatan -+ juga sama seperti itu"*, a-count-at-the-door-is-a-box-across-the-form). `width` and
+   * `size` are not read.
+   */
+  boxed?: boolean;
   testId?: string;
 }
 
@@ -57,10 +69,123 @@ export function QuantityInput({
   width = "12",
   size = "xs",
   placeholder,
+  fill = false,
+  boxed = false,
   testId,
   ...rest
 }: QuantityInputProps) {
   const { t } = useTranslation();
+
+  if (fill || boxed) {
+    //   Diterima *                                     a put-away row
+    //   ┌──────────────────────────────────────────┐   [rack ▾        ] ┌───────────┐ 🗑
+    //   │                 −  12  +                 │                    │  −  9  +  │
+    //   └──────────────────────────────────────────┘                    └───────────┘
+    //   `fill`: the field's width                       `boxed`: as wide as what it holds
+    // The box carries the field's edge — hover and focus in the main tone (FIELD_OUTLINE's tokens), red when the field is
+    // invalid — and the figure inside it has none of its own.
+    return (
+      <NumberInput.Root
+        value={value}
+        min={min}
+        max={max}
+        disabled={disabled}
+        w={fill ? "full" : "auto"}
+        flexShrink={0}
+        clampValueOnBlur
+        allowMouseWheel={false}
+        inputMode="numeric"
+        onValueChange={(e) => onChange(e.value)}
+        data-fill={fill ? "" : undefined}
+        data-boxed={boxed && !fill ? "" : undefined}
+        css={{
+          "&[data-invalid] [data-qty-box]": { borderColor: "border.error" },
+          "&[data-disabled] [data-qty-box]": { bg: "bg.muted", cursor: "not-allowed" },
+        }}
+      >
+        <Flex
+          data-qty-box=""
+          align="center"
+          justify="center"
+          // A LITTLE OFF THE FIGURE (owner, 2026-12-16: *"+- di form terlalu jauh"*, *"masih terlalu jauh dari angkanya"*,
+          // *"isinya -+ itu cuma gap sedikit dari nilainya, artinya box n + - nanti bisa relative lebarnya sesuai n"*, then
+          // *"gapnya tambah sedikit"*) — the figure's box exactly as wide as its digits (below), the md button's own padding
+          // and a 4px gap either side of it, so the three together grow with n. `fill` keeps the field's width (the owner's
+          // pick over a box sized to n); `boxed` is the three alone.
+          gap="1"
+          w={fill ? "full" : "auto"}
+          h="10"
+          px="1"
+          bg="bg"
+          borderWidth="1px"
+          borderColor="border"
+          rounded="l2"
+          _hover={{ borderColor: "border.fieldHover" }}
+          _focusWithin={{ borderColor: "brand.focusRing" }}
+        >
+          <NumberInput.DecrementTrigger asChild>
+            {/* md (owner: *"-+ input diterima dan rusak kurang kalau bisa secara ukuran md saja"*) — the button the box's
+                inside height as a circle, its glyph the put-away row's 14px (*"icon - dan + nya kelihatan kebesaran, ukuran idealnya
+                seperti yang di penempatan"*). */}
+            <IconButton
+              type="button"
+              size="md"
+              // A ROUND HOVER (owner, 2026-12-16: *"- + juga ada hover effect bg lingkaran"*): a 36px circle inside the 40px box.
+              boxSize="9"
+              minW="9"
+              rounded="full"
+              // NOT STRETCHED: Chakra's NumberInput gives its triggers `flex: 1` (made for its stacked chevrons), which drew each
+              // ghost button across half the box and its glyph in the middle of that — far from the figure however tight
+              // the figure was.
+              flex="none"
+              variant="ghost"
+              disabled={disabled}
+              aria-label={t("quantityInput.decrease")}
+              data-testid={testId ? `${testId}-minus` : undefined}
+            >
+              <Icon as={Minus} boxSize="3.5" />
+            </IconButton>
+          </NumberInput.DecrementTrigger>
+          <NumberInput.Input
+            // Exactly as wide as what it shows, and a hair for the caret — a fixed width left a wide blank either side of a 0.
+            style={{ width: `calc(${Math.max((value || placeholder || String(min)).length, 1)}ch + 2px)` }}
+            minW="0"
+            h="8"
+            px="0"
+            textAlign="center"
+            fontSize="md"
+            fontWeight="bold"
+            bg="transparent"
+            borderWidth="0"
+            _focusVisible={{ borderWidth: "0", outline: "none" }}
+            placeholder={placeholder ?? String(min)}
+            data-testid={testId}
+            aria-label={rest["aria-label"]}
+          />
+          <NumberInput.IncrementTrigger asChild>
+            <IconButton
+              type="button"
+              size="md"
+              // A ROUND HOVER (owner, 2026-12-16: *"- + juga ada hover effect bg lingkaran"*): a 36px circle inside the 40px box.
+              boxSize="9"
+              minW="9"
+              rounded="full"
+              // NOT STRETCHED: Chakra's NumberInput gives its triggers `flex: 1` (made for its stacked chevrons), which drew each
+              // ghost button across half the box and its glyph in the middle of that — far from the figure however tight
+              // the figure was.
+              flex="none"
+              variant="ghost"
+              disabled={disabled}
+              aria-label={t("quantityInput.increase")}
+              data-testid={testId ? `${testId}-plus` : undefined}
+            >
+              <Icon as={Plus} boxSize="3.5" />
+            </IconButton>
+          </NumberInput.IncrementTrigger>
+        </Flex>
+      </NumberInput.Root>
+    );
+  }
 
   return (
     <NumberInput.Root

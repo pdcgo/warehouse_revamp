@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import type { ElementType, ReactNode } from "react";
-import { Box, Button, Card, Field, Flex, Grid, HStack, Icon, Spacer, Stack, Text, Textarea } from "@chakra-ui/react";
+import type { ReactNode } from "react";
+import { Alert, Badge, Box, Button, Card, Field, Flex, Grid, Icon, SimpleGrid, Spacer, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { CheckCheck, ClipboardCheck, MessageSquareText, PackageMinus, PackageX, TriangleAlert } from "lucide-react";
 
@@ -11,7 +11,7 @@ import { QuantityInput } from "../../../components/inputs/QuantityInput";
 import { toCount } from "../../../features/restock/counting";
 import { FLASH_ON_LANDING } from "../../../lib/useScrollSpy";
 import { formatRupiahNumber } from "../../../lib/money";
-import { PhotoPick } from "../../../features/restock/PhotoPick";
+import { IconHint } from "../../../components/feedback/IconHint";
 import type { LineDraft, LineState } from "../draft";
 // Memoised (#421): the calendar is most of what a key in this card would draw (memoFields.ts).
 import { ExpiryField } from "./memoFields";
@@ -19,16 +19,33 @@ import { PcsMark } from "../../../components/badges/PcsMark";
 import type { LineLayout } from "../../../features/inventory/countedLineLayout";
 import { LINE_GRID } from "../../../features/inventory/countedLineLayout";
 import { PlacementPanel } from "./PlacementPanel";
+import { ProblemNoteInfo } from "./ProblemNoteInfo";
 
 // ONE LINE OF THE BOX, in three columns (owner): WHAT IT IS · WHAT ARRIVED · WHERE IT GOES — the three questions asked at
 // the door, side by side, so a long delivery is scanned down one column at a time. Where the column is narrower, what it
 // is goes on top and the two typed parts sit side by side under it; narrower still (a phone), they stack: a count, a
 // note and a placement picker cannot share a row narrower than that and stay typeable.
 //
-// The person types TWO numbers (any-warehouse-member-counts-what-arrived) — what is in the box, and how many of those
-// are broken. Good and missing are worked out and shown, never typed; their worth is filled from the line
-// (the-problem-price-is-filled-by-the-system). There is no picker for a "kind" of problem: broken is a count, and a
-// unit short in the box is missing by arithmetic (a-short-unit-at-the-door-is-missing).
+// The person types what is in the box and how many of those are broken (any-warehouse-member-counts-what-arrived) — or
+// how many are SHORT, which is the same count from the other side: Diterima and Kurang always add up to what was ordered,
+// and typing one sets the other (owner, 2026-12-16: *"hilang juga ada formnya, diterima dan hilang saling mengurangi atau
+// menambah satu sama lain"*, received-and-missing-set-each-other). Good is worked out, never typed; what a problem was
+// worth is filled from the line (the-problem-price-is-filled-by-the-system). There is no picker for a "kind" of problem:
+// broken is a count, and a unit short in the box is missing (a-short-unit-at-the-door-is-missing).
+//
+// AS THE OWNER DREW IT (2026-12-16, a-terima-line-is-drawn-after-the-owners-picture):
+//
+//   Kopi Arabika 250g              │ ☑ Yang tiba                          │ ▦ Taruh ke penempatan
+//   Dipesan [12 pcs]               │ Diterima *              ✓✓ Semua Tiba │ ░ ⟲ Pernah ditaruh di sini ░
+//   ──────────────────────────     │ [ −         10         + ]           │ ░ [A-01-1 (4)] [B-02-1 (2)] ░
+//   Baik                     (9)   │ Rusak            Kurang               │ [rack ▾]        [− 9 +] 🗑
+//   Rusak                    (1)   │ [ −  1  + ]      [ −  2  + ]          │ [   + Pisah ke Penempatan Lain   ]
+//                       [−Rp 25.000]│ ▌⊠ Rusak [1 pcs]            ✎ Ubah   │
+//   Kurang                   (2)   │ ▌🗒 Karung sobek                       │
+//                       [−Rp 50.000]│ ▌⊟ Kurang [2 pcs]         + Tambah   │
+//   Tanggal kedaluwarsa (opsional) │ ▌Belum ada catatan.                   │
+//   [📅 29 Nov 2026              ] │                                      │
+//   [20 hari lagi]                 │                                      │
 export function LineCard({
   item,
   draft,
@@ -119,8 +136,9 @@ export function LineCard({
             {/* WHAT THE BOX CAME TO, UNDER WHAT WAS ORDERED (owner: *"keterangan baik, rusak, kurang taruh di bawah dipesan
                 pcs produk"*) — worked out, never typed: good, broken and missing, each problem with what it was worth
                 (the-problem-price-is-filled-by-the-system), in its tone once it is there. No price per piece
-                (the-accept-line-shows-no-price). */}
-            <Stack gap="1.5" borderTopWidth="1px" borderColor="border" pt="2" data-testid={`accept-outcome-${pid}`}>
+                (the-accept-line-shows-no-price). Each figure in a pill paler than its ink, what a problem cost in a grey
+                badge under it (owner, 2026-12-16, the-line-outcomes-are-pills-and-the-loss-a-grey-badge). */}
+            <Stack gap="2" borderTopWidth="1px" borderColor="border" pt="2" data-testid={`accept-outcome-${pid}`}>
               <Outcome
                 label={t("restock.accept.good")}
                 value={st.counted && !st.brokenOver ? st.good.toString() : "—"}
@@ -131,6 +149,7 @@ export function LineCard({
                 label={t("restock.problem.broken")}
                 value={st.counted && !st.brokenOver ? st.broken.toString() : "—"}
                 worth={st.broken > 0n && !st.brokenOver ? st.brokenValue : undefined}
+                worthHintKey="restock.accept.lossBroken"
                 tone={st.broken > 0n && !st.brokenOver ? "error" : undefined}
                 testId={`accept-broken-count-${pid}`}
                 worthTestId={`accept-broken-value-${pid}`}
@@ -139,11 +158,19 @@ export function LineCard({
                 label={t("restock.problem.missing")}
                 value={st.counted && st.over === 0n ? st.missing.toString() : "—"}
                 worth={st.missing > 0n ? st.missingValue : undefined}
+                worthHintKey="restock.accept.lossMissing"
                 tone={st.missing > 0n ? "warning" : undefined}
                 testId={`accept-missing-${pid}`}
                 worthTestId={`accept-missing-value-${pid}`}
               />
             </Stack>
+
+            {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept) — under the line's detail, its
+                picker across the column, how long is left in a badge under it (owner, 2026-12-16: *"tanggal kadaluarsa
+                ada di bawah detail dan selectnya penuh"*, the-terima-expiry-sits-under-the-detail). */}
+            <Box borderTopWidth="1px" borderColor="border" pt="card">
+              <ExpiryField productId={pid} value={draft.expiresOn} onChange={onExpiry} today={today} />
+            </Box>
           </Stack>
 
           {/* 2 — WHAT ARRIVED. Two typed numbers; then what each problem needs, broken and missing in blocks of their own. */}
@@ -156,48 +183,50 @@ export function LineCard({
                 </Text>
               </Flex>
 
-              <Flex gap="card" wrap="wrap" align="flex-start">
-                <Field.Root required invalid={st.over > 0n} w="auto">
+              {/* THE COUNTS ACROSS THE SECTION (owner, 2026-12-16, with a picture: *"form diterima / rusak jadi seperti
+                  digambar"*, *"ukuran formnya buat memenuhi section"*, a-count-at-the-door-is-a-box-across-the-form):
+                  Diterima the section's width, Semua Tiba on its label's line; Rusak and Kurang side by side under it. */}
+              <Field.Root required invalid={st.over > 0n}>
+                <Flex align="center" gap="2" w="full">
                   <Field.Label>
                     {t("restock.accept.received")}
                     <Field.RequiredIndicator />
                   </Field.Label>
-                  <Flex gap="2" align="center">
-                    {/* No `max`: a count above the line must SHOW, with its message — clamping it back would hide the
-                        very thing the selling team has to be told. */}
-                    <QuantityInput
-                      min={0}
-                      width="16"
-                      value={draft.received}
-                      aria-label={t("restock.accept.received")}
-                      testId={`accept-received-${pid}`}
-                      // Back to 0 (or blank), the broken count goes with it: Rusak is off then, and a number left in a
-                      // field nobody can reach would hold the line up (broken-waits-for-something-received).
-                      onChange={(received) =>
-                        update((d) => ({ ...d, received, broken: toCount(received) === 0n ? "" : d.broken }))
-                      }
-                    />
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      data-testid={`accept-all-arrived-${pid}`}
-                      onClick={() => update((d) => ({ ...d, received: item.count.toString() }))}
-                    >
-                      <Icon as={CheckCheck} boxSize="4" />
-                      {t("restock.accept.allArrived")}
-                    </Button>
-                  </Flex>
-                  <Field.HelperText>{t("restock.accept.receivedHint")}</Field.HelperText>
-                </Field.Root>
+                  <Spacer />
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    data-testid={`accept-all-arrived-${pid}`}
+                    onClick={() => update((d) => ({ ...d, received: item.count.toString() }))}
+                  >
+                    <Icon as={CheckCheck} boxSize="4" />
+                    {t("restock.accept.allArrived")}
+                  </Button>
+                </Flex>
+                {/* No `max`: a count above the line must SHOW, with its warning — clamping it back would hide the very
+                    thing the selling team has to be told. */}
+                <QuantityInput
+                  fill
+                  min={0}
+                  value={draft.received}
+                  aria-label={t("restock.accept.received")}
+                  testId={`accept-received-${pid}`}
+                  // Back to 0 (or blank), the broken count goes with it: Rusak is off then, and a number left in a field
+                  // nobody can reach would hold the line up (broken-waits-for-something-received).
+                  onChange={(received) => update((d) => ({ ...d, received, broken: toCount(received) === 0n ? "" : d.broken }))}
+                />
+                <Field.HelperText>{t("restock.accept.receivedHint")}</Field.HelperText>
+              </Field.Root>
 
+              <SimpleGrid columns={2} gap="card">
                 {/* RUSAK IS OFF WHILE NOTHING IS RECEIVED (owner: *"rusak disabled kalau diterima 0"*,
                     broken-waits-for-something-received) — broken units are among those in the box, so with Diterima
                     blank or 0 there is nothing that could be broken. */}
-                <Field.Root invalid={st.brokenOver} disabled={st.received === 0n} w="auto">
+                <Field.Root invalid={st.brokenOver} disabled={st.received === 0n} minW="0">
                   <Field.Label>{t("restock.accept.broken")}</Field.Label>
                   <QuantityInput
+                    fill
                     min={0}
-                    width="16"
                     disabled={st.received === 0n}
                     value={draft.broken}
                     aria-label={t("restock.accept.broken")}
@@ -206,13 +235,47 @@ export function LineCard({
                   />
                   <Field.HelperText>{t("restock.accept.brokenHint")}</Field.HelperText>
                 </Field.Root>
-              </Flex>
 
-              {/* accept-refuses-more-than-the-line-says — the warehouse counts; the selling team decides what it owns. */}
+                {/* KURANG IS DITERIMA FROM THE OTHER SIDE (received-and-missing-set-each-other) — what was ordered and is not
+                    in the box. Typed, it sets Diterima to the rest; blank, both are blank — nothing is counted yet. More
+                    than was ordered is held at what was ordered: nothing in the box. */}
+                <Field.Root minW="0">
+                  <Field.Label>{t("restock.accept.missingCount")}</Field.Label>
+                  <QuantityInput
+                    fill
+                    min={0}
+                    max={Number(item.count)}
+                    value={draft.received === "" ? "" : st.over > 0n ? "0" : (item.count - st.received).toString()}
+                    aria-label={t("restock.accept.missingCount")}
+                    testId={`accept-missing-input-${pid}`}
+                    onChange={(missing) =>
+                      update((d) => {
+                        if (missing.trim() === "") return { ...d, received: "", broken: "" };
+                        const short = toCount(missing) > item.count ? item.count : toCount(missing);
+                        const received = item.count - short;
+
+                        return { ...d, received: received.toString(), broken: received === 0n ? "" : d.broken };
+                      })
+                    }
+                  />
+                  <Field.HelperText>{t("restock.accept.missingHint")}</Field.HelperText>
+                </Field.Root>
+              </SimpleGrid>
+
+              {/* accept-refuses-more-than-the-line-says — the warehouse counts; the selling team decides what it owns. Drawn as
+                  Tandai Tiba's warning (owner, 2026-12-16: *"buat desainnya mirip warning di Tandai Tiba Restok"*,
+                  the-over-count-warns-as-tandai-tiba-does): the warning's icon on a grey ground — at Chakra's sm (owner: *"teks
+                  warningnya sepertinya lebih bagus ukuran sm"*). */}
               {st.over > 0n && (
-                <ErrorLine testId={`accept-over-${pid}`}>
-                  {t("restock.receive.over", { n: st.over.toString() })}
-                </ErrorLine>
+                <Alert.Root status="warning" size="sm" bg="bg.muted" color="fg" data-testid={`accept-over-${pid}`}>
+                  <Alert.Indicator color="warning.fg">
+                    <Icon as={TriangleAlert} />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Title fontWeight="bold">{t("restock.accept.overTitle", { n: st.over.toString() })}</Alert.Title>
+                    <Alert.Description color="fg.muted">{t("restock.accept.overHint")}</Alert.Description>
+                  </Alert.Content>
+                </Alert.Root>
               )}
               {st.brokenOver && (
                 <ErrorLine testId={`accept-broken-error-${pid}`}>
@@ -220,58 +283,46 @@ export function LineCard({
                 </ErrorLine>
               )}
 
-              {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept): typed by the person
-                  counting, so under the counts, before the problem blocks. */}
-              <ExpiryField productId={pid} value={draft.expiresOn} onChange={onExpiry} today={today} />
-
-              {/* BROKEN AND MISSING, EACH ITS OWN BLOCK (owner: *"pembagian rusak dan kurang perjelas, yang sekarang terasa
-                  menyatu"*, the-broken-and-the-missing-are-blocks-of-their-own) — a tinted edge and a heading in its
-                  tone, so where the broken units' note and photo end and the missing units' note begins is plain. The
-                  broken units are just broken: their count, note and photo — no rack, no placement
-                  (a-restocks-broken-units-are-just-broken-for-now). */}
+              {/* BROKEN AND MISSING, EACH ITS OWN BLOCK (the-broken-and-the-missing-are-blocks-of-their-own) — now INFO with
+                  one button, as the COD charge is (owner, 2026-12-16: *"catatan rusak dan hilang jadi semacam info saja di
+                  section yang tiba seperti ongkir cod, tapi bisa diedit dan memunculkan modal"*,
+                  the-problem-notes-are-info-that-opens-a-dialog): what was written and the photo, or that nothing was;
+                  Ubah / Tambah opens the form in a dialog. The broken units are just broken: their count, note and photo —
+                  no rack, no placement (a-restocks-broken-units-are-just-broken-for-now). */}
               {st.broken > 0n && !st.brokenOver && (
-                <ProblemBlock
+                <ProblemNoteInfo
                   tone="error"
                   icon={PackageX}
                   title={t("restock.problem.broken")}
                   pcs={t("restock.accept.pcs", { n: st.broken.toString() })}
+                  note={draft.brokenNote}
+                  photo={draft.brokenPhoto}
+                  onSave={(brokenNote, brokenPhoto) => update((d) => ({ ...d, brokenNote, brokenPhoto }))}
+                  dialogTitle={t("restock.accept.problemNote.brokenTitle")}
+                  noteLabel={t("restock.accept.brokenNote")}
+                  notePlaceholder={t("restock.accept.brokenNotePlaceholder")}
+                  photoAlt={t("restock.accept.brokenPhoto.alt")}
+                  photoUploadTo={warehouseId}
                   testId={`accept-broken-block-${pid}`}
-                >
-                  <ProblemNote
-                    value={draft.brokenNote}
-                    label={t("restock.accept.brokenNote")}
-                    placeholder={t("restock.accept.brokenNotePlaceholder")}
-                    testId={`accept-broken-note-${pid}`}
-                    onChange={(brokenNote) => update((d) => ({ ...d, brokenNote }))}
-                  />
-                  {/* What the broken units look like (a-broken-product-carries-a-photo) — under its note, both optional. Kept:
-                      uploaded under this warehouse as it is picked, and sent with the count on the line's broken row. */}
-                  <PhotoPick
-                    value={draft.brokenPhoto}
-                    onChange={(brokenPhoto) => update((d) => ({ ...d, brokenPhoto }))}
-                    uploadTo={warehouseId}
-                    alt={t("restock.accept.brokenPhoto.alt")}
-                    testId={`accept-broken-photo-${pid}`}
-                  />
-                </ProblemBlock>
+                  noteTestId={`accept-broken-note-${pid}`}
+                  photoTestId={`accept-broken-photo-${pid}`}
+                />
               )}
 
               {st.missing > 0n && (
-                <ProblemBlock
+                <ProblemNoteInfo
                   tone="warning"
                   icon={PackageMinus}
                   title={t("restock.problem.missing")}
                   pcs={t("restock.accept.pcs", { n: st.missing.toString() })}
+                  note={draft.missingNote}
+                  onSave={(missingNote) => update((d) => ({ ...d, missingNote }))}
+                  dialogTitle={t("restock.accept.problemNote.missingTitle")}
+                  noteLabel={t("restock.accept.missingNote")}
+                  notePlaceholder={t("restock.accept.missingNotePlaceholder")}
                   testId={`accept-missing-block-${pid}`}
-                >
-                  <ProblemNote
-                    value={draft.missingNote}
-                    label={t("restock.accept.missingNote")}
-                    placeholder={t("restock.accept.missingNotePlaceholder")}
-                    testId={`accept-missing-note-${pid}`}
-                    onChange={(missingNote) => update((d) => ({ ...d, missingNote }))}
-                  />
-                </ProblemBlock>
+                  noteTestId={`accept-missing-note-${pid}`}
+                />
               )}
             </Stack>
           </Box>
@@ -293,12 +344,16 @@ export function LineCard({
   );
 }
 
-// A worked-out figure: its name, the count, and — for a problem row — what it was worth, filled from the line. In its
-// tone once it is there (good, broken, missing), so the three read apart at a glance.
+// A worked-out figure: its name, then the count in a pill paler than its ink — in its tone once it is there (good,
+// broken, missing), grey while it is 0 or not counted — and, for a problem, what it cost in a grey badge under the pill:
+// *−Rp 25.000*, the words on hover (owner, 2026-12-16: *"semua nilainya circle bg lebih pudar dari warna teksnya … senilai
+// rp... kasih jadi badge abu-abu di bawah nilainya, tidak perlu teks cuma -Rp.. ada tooltips kerugian atas rusak/kurang
+// senilai rp..."*, the-line-outcomes-are-pills-and-the-loss-a-grey-badge).
 function Outcome({
   label,
   value,
   worth,
+  worthHintKey,
   tone,
   testId,
   worthTestId,
@@ -306,6 +361,7 @@ function Outcome({
   label: string;
   value: string;
   worth?: number;
+  worthHintKey?: string;
   tone?: "success" | "error" | "warning";
   testId: string;
   worthTestId?: string;
@@ -313,116 +369,36 @@ function Outcome({
   const { t } = useTranslation();
 
   return (
-    <Flex align="baseline" gap="2" color={tone ? `${tone}.fg` : undefined}>
-      <Text fontSize="sm">{label}</Text>
-      <Spacer />
-      {worth !== undefined && (
-        <Text fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={worthTestId}>
-          {t("restock.accept.worth", { value: formatRupiahNumber(worth) })}
-        </Text>
-      )}
-      <Text fontWeight="bold" minW="8" textAlign="end" data-testid={testId}>
-        {value}
+    <Flex align="flex-start" gap="2">
+      <Text fontSize="sm" color={tone ? `${tone}.fg` : undefined} pt="0.5">
+        {label}
       </Text>
-    </Flex>
-  );
-}
-
-// ONE PROBLEM'S OWN BLOCK — broken or missing (the-broken-and-the-missing-are-blocks-of-their-own): an edge and a
-// heading in its tone, its count in pcs, and under it only what that problem asks for.
-//
-//   ▌ ⊠ Rusak  [1 pcs]                 ▌ ⊟ Kurang  [3 pcs]
-//   ▌ Catatan barang rusak (opsional)  ▌ Catatan barang kurang (opsional)
-//   ▌ [📷 Tambah Foto]                 ▌ [ … ]
-function ProblemBlock({
-  tone,
-  icon,
-  title,
-  pcs,
-  testId,
-  children,
-}: {
-  tone: "error" | "warning";
-  icon: ElementType;
-  title: string;
-  pcs: string;
-  testId: string;
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      borderWidth="1px"
-      borderColor="border"
-      borderLeftWidth="3px"
-      borderLeftColor={`${tone}.solid`}
-      borderRadius="md"
-      p="3"
-      data-tone={tone}
-      data-testid={testId}
-    >
-      <Stack gap="field">
-        <HStack gap="1.5" color={`${tone}.fg`}>
-          <Icon as={icon} boxSize="4" flexShrink={0} />
-          <Text fontSize="sm" fontWeight="bold">
-            {title}
-          </Text>
-          <PcsMark tone={tone}>{pcs}</PcsMark>
-        </HStack>
-        {children}
+      <Spacer />
+      <Stack gap="1" align="flex-end">
+        <Badge
+          colorPalette={tone ?? "gray"}
+          variant="subtle"
+          rounded="full"
+          minW="7"
+          h="6"
+          px="2"
+          justifyContent="center"
+          fontSize="sm"
+          fontWeight="bold"
+          data-tone={tone}
+          data-testid={testId}
+        >
+          {value}
+        </Badge>
+        {worth !== undefined && worthHintKey && (
+          <IconHint hint={t(worthHintKey, { value: formatRupiahNumber(worth) })} testId={`${worthTestId}-hint`}>
+            <Badge colorPalette="gray" variant="subtle" tabIndex={0} whiteSpace="nowrap" data-testid={worthTestId}>
+              {formatRupiahNumber(-worth)}
+            </Badge>
+          </IconHint>
+        )}
       </Stack>
-    </Box>
-  );
-}
-
-/** The longest a problem row's note may be — the contract's `max_len` (`broken_note`, `missing_note`). */
-const MAX_PROBLEM_NOTE = 200;
-
-// The warehouse's optional word on a problem row (a-broken-reason-is-optional) — never what holds an accept up.
-//
-//   Catatan barang rusak (opsional)
-//   [ Contoh: karung sobek, isi tumpah   ]
-//                                  12/200
-//
-// A LABEL over it and an EXAMPLE in it (every-form-field-shows-an-example) — the label used to be the placeholder, so it
-// went the moment somebody typed. How much of the limit is used under it (a-limited-field-shows-its-count). A TEXTAREA of
-// two rows, as the charge's note is (owner: *"catatan pakai textarea"*): what went wrong is a sentence, and one row read
-// as an input.
-function ProblemNote({
-  value,
-  label,
-  placeholder,
-  testId,
-  onChange,
-}: {
-  value: string;
-  label: string;
-  placeholder: string;
-  testId: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <Field.Root>
-      <Field.Label>
-        {label}{" "}
-        <Text as="span" color="fg.subtle" fontWeight="normal">
-          {t("restock.accept.courier.optional")}
-        </Text>
-      </Field.Label>
-      <Textarea
-        value={value}
-        maxLength={MAX_PROBLEM_NOTE}
-        rows={2}
-        autoresize
-        placeholder={placeholder}
-        data-testid={testId}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <Field.HelperText alignSelf="end" data-testid={`${testId}-count`}>
-        {value.length}/{MAX_PROBLEM_NOTE}
-      </Field.HelperText>
-    </Field.Root>
+    </Flex>
   );
 }
 

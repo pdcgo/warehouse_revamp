@@ -14,7 +14,7 @@ import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/Row
 import { useCanWrite } from "../team/TeamContext";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
-import { PRESSABLE } from "../../lib/motion";
+import { PRESSABLE, ROW_OPENS } from "../../lib/motion";
 import { personName } from "../../lib/users";
 import type { InboundParcel } from "./resolutions";
 import { inboundParcelPath, unitsOf, valueOf } from "./resolutions";
@@ -110,7 +110,8 @@ export function WarehouseInboundRows({ parcels, phone }: { parcels: InboundParce
               {supplierOf(t, p)}
               <Span fontSize="xs" color="fg.muted">{` · ${forLine(p)}`}</Span>
             </Text>
-            <Flex align="center" gap="2" wrap="wrap" onClick={stop}>
+            {/* The courier opens the parcel as the rest of the block does; the resi's copy stops it itself. */}
+            <Flex align="center" gap="2" wrap="wrap">
               <ShipmentChannelBadge channelId={p.shipmentChannelId} channel={couriers.data?.get(p.shipmentChannelId.toString())} />
               {p.resi && <CopyText value={p.resi} mono maxW="10rem" testId={`inbound-resi-${p.id}`} />}
             </Flex>
@@ -130,7 +131,9 @@ export function WarehouseInboundRows({ parcels, phone }: { parcels: InboundParce
         const by = p.arrivedByUserId > 0n ? personName(actors.data?.get(p.arrivedByUserId.toString())) : "";
 
         return (
-          <Table.Row key={p.id.toString()} data-testid={`inbound-row-${p.id}`} cursor="pointer" onClick={() => open(p)}>
+          // It opens the parcel, so it lights up — on the warehouse's restock list beside the restocks
+          // (a-row-that-opens-its-record-lights-up).
+          <Table.Row key={p.id.toString()} data-testid={`inbound-row-${p.id}`} {...ROW_OPENS} onClick={() => open(p)}>
             <Table.Cell />
             <Table.Cell>
               <Stack gap="1" align="start">
@@ -149,7 +152,9 @@ export function WarehouseInboundRows({ parcels, phone }: { parcels: InboundParce
             <Table.Cell>
               <ItemsCell parcel={p} />
             </Table.Cell>
-            <Table.Cell onClick={stop}>
+            {/* Pengiriman opens the parcel; only Aksi keeps its click (every-cell-but-aksi-and-tag-opens-the-restock) — the
+                resi's copy stops the row's itself. */}
+            <Table.Cell>
               <Stack gap="0" align="start" minW="0">
                 <ShipmentChannelBadge channelId={p.shipmentChannelId} channel={couriers.data?.get(p.shipmentChannelId.toString())} />
                 {p.resi && <CopyText value={p.resi} mono maxW="10rem" testId={`inbound-resi-${p.id}`} />}

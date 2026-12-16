@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { ElementType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Package, PackageCheck, PackageMinus, PackageOpen, PackageX } from "lucide-react";
 
 import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
 import { useIsMobile } from "../../layouts/shell";
@@ -13,8 +14,15 @@ import { useIsMobile } from "../../layouts/shell";
 //
 //   [Produk 2 · 30 pcs dipesan] [Datang 29 pcs · dari 30 dipesan] [Baik 27 pcs · masuk stok] [Rusak 2 pcs] [Kurang 1 pc]
 //
-// Only Produk is the lead card; every pcs figure is plain. Until the box is counted the four after the first read "—",
+// Only Produk is the lead card. THE THREE OUTCOMES' FIGURES SAY WHAT THEY ARE, IN COLOUR, WHEN THERE IS ONE (owner,
+// 2026-12-16: *"warna value statistic rusak merah, baik hijau, kurang kuning, di accept maupun detail"*, then *"jika
+// isinya ada saja"*, a-box-cards-figure-is-coloured-when-there-is-one): Baik green, Rusak red, Kurang amber — the figure
+// alone, the card still grey — and only above 0; a 0 and the "—" of a box not counted stay plain. Until the box is counted the four after the first read "—",
 // not counted yet — never the 0 the fields hold, which would say "nothing arrived" about a box nobody has opened.
+//
+// EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16: *"di detail dan accept restok, summarynya ada icon
+// dan lebih bold, kedepannya semua juga begitu"*, a-summary-card-carries-an-icon-and-a-bold-figure) — one family, the box
+// and what happened to it: Produk Package, Datang PackageOpen, Baik PackageCheck, Rusak PackageX, Kurang PackageMinus.
 export function BoxStatCards({
   counted,
   products,
@@ -57,11 +65,15 @@ export function BoxStatCards({
   // A counted figure, or the dash that says the box is not open yet.
   const counts = (n: bigint) => (counted ? t("restock.detail.stat.pcs", { count: Number(n) }) : "—");
   const notYet = counted ? undefined : (notCountedLine ?? t("restock.detail.notCounted"));
+  // A figure's tone only when there is something to say: counted, and more than none.
+  const toneIf = <T extends string>(n: bigint, tone: T): T | undefined => (counted && n > 0n ? tone : undefined);
 
   return (
     <SummaryStrip testId={`${prefix}-stats`}>
       <SummaryCard
         emphasis
+        large
+        icon={Package}
         wide={isMobile}
         label={t("restock.detail.stat.products")}
         value={products.toString()}
@@ -69,31 +81,62 @@ export function BoxStatCards({
         testId={`${prefix}-stat-products`}
       />
       <SummaryCard
+        large
+        icon={PackageOpen}
         label={t("restock.detail.received")}
         value={counts(received)}
         line={counted ? t("restock.detail.stat.ofOrdered", { count: Number(ordered) }) : notYet}
         testId={`${prefix}-stat-received`}
       />
       <SummaryCard
+        large
+        icon={PackageCheck}
         label={t("restock.detail.good")}
         value={counts(good)}
+        valueTone={toneIf(good, "success")}
         line={counted ? (goodLine ?? t("restock.detail.stat.intoStock")) : notYet}
         testId={`${prefix}-stat-good`}
       />
       <SummaryCard
+        large
+        icon={PackageX}
         label={t("restock.problem.broken")}
         value={counts(broken)}
+        valueTone={toneIf(broken, "error")}
         line={counted ? brokenLine : notYet}
         testId={`${prefix}-stat-broken`}
       />
-      <SummaryCard label={t("restock.problem.missing")} value={counts(missing)} line={notYet} testId={`${prefix}-stat-missing`} />
+      <SummaryCard
+        large
+        icon={PackageMinus}
+        label={t("restock.problem.missing")}
+        value={counts(missing)}
+        valueTone={toneIf(missing, "warning")}
+        line={notYet}
+        testId={`${prefix}-stat-missing`}
+      />
       {children}
     </SummaryStrip>
   );
 }
 
-/** One more card in the same strip, a pcs figure in the same words — for a page's own figure after the five. */
-export function BoxStatCard({ label, count, line, testId }: { label: string; count: number; line?: ReactNode; testId: string }) {
+/**
+ * One more card in the same strip, a pcs figure in the same words — for a page's own figure after the five. Its icon is
+ * required: a strip whose cards all carry one reads uneven with one bare (a-summary-card-carries-an-icon-and-a-bold-figure).
+ */
+export function BoxStatCard({
+  label,
+  icon,
+  count,
+  line,
+  testId,
+}: {
+  label: string;
+  icon: ElementType;
+  count: number;
+  line?: ReactNode;
+  testId: string;
+}) {
   const { t } = useTranslation();
-  return <SummaryCard label={label} value={t("restock.detail.stat.pcs", { count })} line={line} testId={testId} />;
+  return <SummaryCard large icon={icon} label={label} value={t("restock.detail.stat.pcs", { count })} line={line} testId={testId} />;
 }
