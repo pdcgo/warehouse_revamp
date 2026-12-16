@@ -1,5 +1,5 @@
 import { HStack, Icon, Tag } from "@chakra-ui/react";
-import { Lock } from "lucide-react";
+import { Lock, Tag as TagIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { RestockTag } from "./restockTags";
@@ -11,16 +11,25 @@ import type { RestockTag } from "./restockTags";
 // on hover.
 
 export const description =
-  "A restock's tag as a chip (Chakra Tag): custom = grey; system = its own tint with a lock before the name. Cuts a long name at its width, whole on hover. With `onRemove` it carries a ×.";
+  "A restock's tag as a chip (Chakra Tag): custom = grey; system = its own tint with a lock before the name. Cuts a long name at its width, whole on hover. With `onRemove` it carries a ×. `size=\"lg\"` and `withIcon` (a tag icon before a custom tag's name too) are the Ubah Tag popup's.";
 
 export function RestockTagChip({
   tag,
   maxW = "10rem",
   shrink = false,
+  size = "md",
+  withIcon = false,
   onRemove,
   testId,
 }: {
   tag: RestockTag;
+  /** A size up in the Ubah Tag popup (owner: *"tagnya buat lebih besar di modal"*, the-ubah-tag-popup-shows-the-restock). */
+  size?: "md" | "lg";
+  /**
+   * A CUSTOM tag carries an icon too — a tag's, where a system tag has its lock (owner: *"tag biasa kasih icon juga"*). The
+   * Ubah Tag popup's; a list's narrow cell keeps its room for the name.
+   */
+  withIcon?: boolean;
   maxW?: string;
   /** In a one-line row (the narrow Tag column, #223) the chip gives way — its name cut, whole on hover — so what follows it stays on the line. */
   shrink?: boolean;
@@ -33,7 +42,7 @@ export function RestockTagChip({
 
   return (
     <Tag.Root
-      size="md"
+      size={size}
       variant="surface"
       colorPalette={system ? "purple" : "gray"}
       maxW={maxW}
@@ -46,6 +55,11 @@ export function RestockTagChip({
       {system && (
         <Tag.StartElement>
           <Icon as={Lock} aria-label={t("restock.tags.system")} data-testid={testId ? `${testId}-lock` : undefined} />
+        </Tag.StartElement>
+      )}
+      {!system && withIcon && (
+        <Tag.StartElement>
+          <Icon as={TagIcon} aria-hidden data-testid={testId ? `${testId}-icon` : undefined} />
         </Tag.StartElement>
       )}
       <Tag.Label>{tag.name}</Tag.Label>

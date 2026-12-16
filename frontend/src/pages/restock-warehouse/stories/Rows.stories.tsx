@@ -32,7 +32,7 @@ export const TheScreenRules: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByRole("heading", { name: "Incoming Restocks" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Restocks" })).toBeVisible();
     await expect(canvas.getByTestId("restock-inbound-summary")).toBeVisible();
     await expect(canvas.getByTestId("restock-stat-restocks")).toHaveAttribute("data-emphasis", "true");
     await expect(getComputedStyle(canvas.getByTestId("restock-tab-all")).fontWeight).toBe("700");

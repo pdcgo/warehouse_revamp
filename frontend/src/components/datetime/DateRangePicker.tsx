@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Box, Button, CloseButton, Drawer, Flex, Icon, Popover, Portal, Stack, Text, useBreakpointValue } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Calendar, ChevronDown, X } from "lucide-react";
@@ -6,6 +6,7 @@ import { parseLocalDate } from "../../lib/datetime";
 import { jakartaUnixWindowOf } from "../../lib/jakartaDay";
 import { RadioPills } from "../inputs/RadioPills";
 import { RangeCalendar } from "./RangeCalendar";
+import { useInFilterSheet } from "../chrome/FilterBar";
 
 /**
  * A date range, Grafana-style. Two shapes, one union:
@@ -116,6 +117,12 @@ export interface DateRangePickerProps<T extends string | number = string> {
    * popover, or a drawer would open over a drawer.
    */
   sheetOnPhone?: boolean;
+  /**
+   * The panel's open state, held by the caller — for a page that opens it from elsewhere (an empty list's *Perlebar
+   * Tanggal*, the-empty-list-says-to-widen-the-dates). Omitted, the picker holds it itself, as on every other screen.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 // DateRangePicker is the shared, Grafana-shaped date filter (#224). The trigger reads back the
@@ -140,14 +147,25 @@ export function DateRangePicker<T extends string | number = string>({
   onFieldChange,
   disabled,
   testId,
-  full = false,
+  full: fullProp = false,
   clearable = false,
   sheetOnPhone = false,
+  open: openProp,
+  onOpenChange,
 }: DateRangePickerProps<T>) {
   const { t, i18n } = useTranslation();
+  // In a phone's filter sheet the trigger fills its row, as every control there does (the-phone-sheets-date-fills-its-row)
+  // — FilterField stretches the box around it, which the button inside does not follow by itself.
+  const inSheet = useInFilterSheet();
+  const full = fullProp || inSheet;
   // The trigger's × — only while a window narrows something.
   const showClear = clearable && !disabled && !isAllDates(value);
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setOpenState(next);
+    onOpenChange?.(next);
+  };
   // A PHONE GETS THE PANEL STACKED, AT THE SCREEN'S WIDTH (owner: *"ternyata yang tanggal kepotong di mobile"*,
   // a-date-range-panel-fits-a-phone) — the two panes side by side are ~29rem, wider than a phone, so the quick ranges and
   // the date types ran off its right edge. A JS breakpoint, as FilterBar's, so one layout mounts.
@@ -156,6 +174,15 @@ export function DateRangePicker<T extends string | number = string>({
   // commits on Apply.
   const [draftFrom, setDraftFrom] = useState(value.kind === "absolute" ? value.from : "");
   const [draftTo, setDraftTo] = useState(value.kind === "absolute" ? value.to : "");
+  // Opened by its CALLER (`open`), the panel starts from the committed window too, as openChange does for the trigger.
+  useEffect(() => {
+    if (openProp) {
+      setDraftFrom(value.kind === "absolute" ? value.from : "");
+      setDraftTo(value.kind === "absolute" ? value.to : "");
+    }
+    // Only when the caller opens it — a value change while open must not wipe what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openProp]);
 
   const fmt = (iso: string) => {
     const d = parseLocalDate(iso);

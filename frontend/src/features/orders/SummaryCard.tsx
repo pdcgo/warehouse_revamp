@@ -1,6 +1,6 @@
 import { Children } from "react";
-import type { ReactNode } from "react";
-import { Box, Flex, Text, useBreakpointValue } from "@chakra-ui/react";
+import type { ElementType, ReactNode } from "react";
+import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
 
 // ONE SUMMARY CARD, AND ONE STRIP OF THEM — shared by the order list's summary and the drafts page's, so
 // every tab of the screen draws the same card (owner: *"gunakan referensi statistik
@@ -56,6 +56,7 @@ export function SummaryCard({
   badge,
   mark,
   value,
+  unit,
   line,
   note,
   keepNote = false,
@@ -65,6 +66,8 @@ export function SummaryCard({
   wide = false,
   double = false,
   tone,
+  icon,
+  large = false,
   testId,
 }: {
   /** The card's name. Given instead of a badge — for a pile that is not a status. */
@@ -75,6 +78,11 @@ export function SummaryCard({
   mark?: ReactNode;
   /** The headline figure, one line. */
   value: ReactNode;
+  /**
+   * WHAT THE FIGURE COUNTS IN, after it and smaller — *48 pcs* (owner, on the warehouse's restock list: *"unit dikirim ada
+   * pcs"*, the-warehouse-restock-cards-say-not-finished). Outside `-value`, which stays the bare figure; `-unit` is its own test id.
+   */
+  unit?: ReactNode;
   /** The quiet line under it. */
   line?: ReactNode;
   /**
@@ -110,10 +118,49 @@ export function SummaryCard({
    * find-in-the-pile-is-a-list-of-resi): the card's ground, line, label and figure in that tone. Still not a control.
    */
   tone?: "success" | "warning" | "info" | "error";
+  /**
+   * A SMALL ICON IN THE CARD'S TOP-RIGHT CORNER — what the figure is about, at a glance (owner, on the warehouse's restock
+   * list: *"summary kasih icon kecil di kanan atas"*, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure). A
+   * lucide icon; quiet, in the card's own tone.
+   */
+  icon?: ElementType;
+  /**
+   * THE FIGURE TWO SIZES UP — `xl` — AND HEAVIER, Lato Black (900) over the app's one bold, to be read from further off
+   * (same decision: *"buat teks di tengah jadi lebih besar agar mudah kelihatan"*, then *"coba value statistik lebih
+   * bold"*). Set on every card of a strip, or the strip reads uneven. THE LEAD CARD IS NOT A SIZE UP HERE — its pale blue
+   * says it leads, and a figure larger beside it read as a mistake (owner: *"yang warnanya beda kayaknya ukuran fontnya
+   * beda, samakan saja"*, a-large-strips-figures-are-one-size).
+   */
+  large?: boolean;
   testId?: string;
 }) {
   // A phone drops the note — a JS breakpoint, as the shells read it.
   const phone = useBreakpointValue({ base: true, md: false }) ?? false;
+  const figureSize = large ? "xl" : emphasis ? "lg" : "md";
+  const head = label ? (
+    <Flex gap="1" align="center" minW="0">
+      <Text fontSize="xs" fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
+        {label}
+      </Text>
+      {mark}
+    </Flex>
+  ) : (
+    badge
+  );
+
+  const figure = (
+    <Text
+      fontSize={figureSize}
+      fontWeight={large ? "black" : "bold"}
+      mt={unit === undefined ? "1.5" : undefined}
+      lineClamp={1}
+      minW="0"
+      color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : emphasis ? "lead.fg" : undefined}
+      data-testid={testId ? `${testId}-value` : undefined}
+    >
+      {value}
+    </Text>
+  );
 
   return (
     // A GREY GROUND AND A THIN LINE (owner: *"background subtle / border tipis"*). `bg.subtle` is white in
@@ -133,27 +180,37 @@ export function SummaryCard({
       data-double={double || undefined}
       data-tone={tone}
     >
-      {label ? (
-        <Flex gap="1" align="center">
-          <Text fontSize="xs" fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
-            {label}
-          </Text>
-          {mark}
+      {icon ? (
+        <Flex gap="2" align="start" justify="space-between">
+          {head}
+          <Icon
+            as={icon}
+            boxSize="4"
+            flexShrink={0}
+            color={tone ? "colorPalette.fg" : emphasis ? "lead.fg" : "fg.subtle"}
+            data-testid={testId ? `${testId}-icon` : undefined}
+          />
         </Flex>
       ) : (
-        badge
+        head
       )}
 
-      <Text
-        fontSize={emphasis ? "lg" : "md"}
-        fontWeight="bold"
-        mt="1.5"
-        lineClamp={1}
-        color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : emphasis ? "lead.fg" : undefined}
-        data-testid={testId ? `${testId}-value` : undefined}
-      >
-        {value}
-      </Text>
+      {unit === undefined ? (
+        figure
+      ) : (
+        <Flex align="baseline" gap="1" mt="1.5" minW="0">
+          {figure}
+          <Text
+            fontSize="sm"
+            fontWeight="bold"
+            flexShrink={0}
+            color={tone ? "colorPalette.fg" : "fg.muted"}
+            data-testid={testId ? `${testId}-unit` : undefined}
+          >
+            {unit}
+          </Text>
+        </Flex>
+      )}
 
       {line !== undefined && (
         <Text fontSize="xs" color="fg.muted" lineClamp={1}>

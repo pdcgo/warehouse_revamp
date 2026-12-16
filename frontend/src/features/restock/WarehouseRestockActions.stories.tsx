@@ -74,7 +74,7 @@ export const SetArrivedNotesTheChargeWithNoNote: Story = {
     await expect(canvas.getByTestId("restock-action-sign-501")).toHaveTextContent("Set Arrived");
     await expect(screen.getByRole("alertdialog")).toHaveTextContent("Set Arrived — Restock #501");
     await expect(confirm).toHaveTextContent("Set Arrived");
-    await expect(screen.getByText(/stock does not go up until you accept it/)).toBeVisible();
+    await expect(screen.getByTestId("sign-becomes-status")).toHaveTextContent("Arrived");
     await expect(within(screen.getByTestId("sign-courier")).queryByTestId(/^not-implemented-/)).toBeNull();
     // ASKED FIRST (the-charge-is-asked-for-before-it-is-filled) — unticked, nothing to fill, and the sign goes ahead.
     await expect(screen.queryByTestId("sign-courier-charge")).toBeNull();
@@ -152,5 +152,100 @@ export const SignForBoxWithoutACharge: Story = {
     await toastSays("Restock marked as arrived");
     await expect(screen.queryByText(/enter it again at Accept/)).toBeNull();
     await expect((await storedRestockForStory(501n)).warehouseAdditionalCost).toBe(0);
+  },
+};
+
+// THE COD IS ASKED FIRST, AT THE TOP (owner, 2026-12-15: *"radionya taruh paling atas, pilihan Tanpa Ongkir COD dan Ada
+// Ongkir COD, default tanpa"*, the-tandai-tiba-dialog-asks-the-cod-first). TANPA says what happens — the resi, copyable,
+// becomes the Tiba badge — and that the selling team can still put a mistake right; ADA is the form alone, after who
+// pays it.
+export const TheCodIsAskedFirst: Story = {
+  name: "Tandai Tiba — the COD asked first",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeVisible());
+    await layerHasTheFocus(confirm);
+    const dialog = within(screen.getByRole("alertdialog"));
+
+    // The pills lead the dialog's body — nothing above them but the title.
+    const body = screen.getByTestId("sign-courier");
+    const pills = dialog.getByTestId("sign-courier-asked");
+    await expect(body.firstElementChild).toBe(pills);
+    await expect(dialog.getByTestId("sign-courier-asked-none")).toHaveTextContent("No COD Charge");
+    await expect(dialog.getByTestId("sign-courier-asked-yes")).toHaveTextContent("With COD Charge");
+    await expect(dialog.getByTestId("sign-courier-asked-none").querySelector("input")).toBeChecked();
+
+    // Tanpa: THE RESTOCK, TO BE CHECKED (the-tandai-tiba-dialog-shows-the-restock) — the team, the courier, the resi
+    // (copyable), how many products and pieces; at the card's foot, this shipment will be set to Tiba.
+    await waitFor(() => expect(dialog.getByTestId("sign-restock-team")).toHaveTextContent("Toko Melati"));
+    // The courier and the resi, each its own row (*"bedakan kurir dan resinya"*).
+    const courier = dialog.getByTestId("sign-restock-courier");
+    const receipt = dialog.getByTestId("sign-restock-receipt");
+    await waitFor(() => expect(courier).toHaveTextContent(/^JNE$/));
+    await expect(within(receipt).getByTestId("sign-restock-receipt-value")).toHaveTextContent("JNE0123456789");
+    await expect(receipt.getBoundingClientRect().top).toBeGreaterThanOrEqual(courier.getBoundingClientRect().bottom);
+    await expect(dialog.getByTestId("sign-restock-products")).toHaveTextContent("3 products · 64 pcs");
+    const becomes = dialog.getByTestId("sign-becomes");
+    await expect(dialog.getByTestId("sign-restock")).toContainElement(becomes);
+    await expect(becomes).toHaveTextContent(/^This shipment\s*will be set to\s*Arrived$/);
+    await expect(within(dialog.getByTestId("sign-becomes-status")).getByText("Arrived")).toBeVisible();
+    await expect(dialog.getByTestId("sign-check-first")).toHaveTextContent(
+      "Make sure the restock is right. If anything is wrong, the selling team can still correct it",
+    );
+    await expect(dialog.queryByTestId("sign-courier-billed")).toBeNull();
+    await expect(dialog.queryByTestId("sign-courier-charge")).toBeNull();
+
+    // BOTH THE SAME HEIGHT (*"kalau bisa tingginya tanpa sama ada ongkir sama"*) — the dialog does not move at the pill.
+    const box = () => screen.getByRole("alertdialog").getBoundingClientRect();
+    const tanpa = box();
+
+    // Ada: who pays it, BEFORE the form, and the form alone — the Tanpa words are gone.
+    await userEvent.click(dialog.getByTestId("sign-courier-asked-yes"));
+    const billed = await dialog.findByTestId("sign-courier-billed");
+    await expect(billed).toHaveTextContent("The COD charge will be billed to the selling team.");
+    const charge = dialog.getByTestId("sign-courier-charge");
+    await expect(billed.compareDocumentPosition(charge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(dialog.queryByTestId("sign-becomes")).toBeNull();
+    await expect(dialog.queryByTestId("sign-check-first")).toBeNull();
+    await expect(dialog.getByTestId("sign-courier-note")).toBeVisible();
+    await expect(box().height).toBe(tanpa.height);
+    await expect(box().top).toBe(tanpa.top);
+
+    // …and back: the same again, the card on screen.
+    await userEvent.click(dialog.getByTestId("sign-courier-asked-none"));
+    await waitFor(() => expect(dialog.getByTestId("sign-restock")).toBeVisible());
+    await expect(box().height).toBe(tanpa.height);
+  },
+};
+
+// NO RESI — the Resi row says so; *this shipment* will be set to Tiba.
+export const NoResiSaysThisShipment: Story = {
+  name: "Tandai Tiba — no resi, this shipment",
+  args: { request: { ...storyRestock(501n), receipt: "" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
+    const becomes = await screen.findByTestId("sign-becomes");
+    await expect(becomes).toHaveTextContent(/^This shipment\s*will be set to\s*Arrived$/);
+    await expect(screen.queryByTestId("sign-restock-receipt-value")).toBeNull();
+    await expect(screen.getByTestId("sign-restock-receipt")).toHaveTextContent(/^No tracking number$/);
+  },
+};
+
+// A LOST BOX THAT TURNED UP (a-late-lost-box-is-signed-for-as-arrived) — Tanpa says so first, then the same lines.
+export const ALostBoxSaysSo: Story = {
+  name: "Tandai Tiba — a lost box says so",
+  args: { request: storyRestock(504n) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-504"));
+    const none = await screen.findByTestId("sign-courier-none");
+    await expect(none).toHaveTextContent("This restock was marked lost, and the box has turned up after all.");
+    await expect(within(none).getByTestId("sign-becomes-status")).toHaveTextContent("Arrived");
   },
 };

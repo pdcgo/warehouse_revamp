@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Button, HStack, Icon, IconButton, Menu, Portal, Separator } from "@chakra-ui/react";
-import { ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Printer, Tag } from "lucide-react";
+import { Box, Button, Flex, Grid, HStack, Icon, IconButton, Menu, Portal, Stack, Text } from "@chakra-ui/react";
+import { ClipboardPen, Info, MoreHorizontal, PackageCheck, PackageOpen, Printer, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -13,7 +13,10 @@ import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_r
 import { useArriveRestockRequest, useCorrectRestockReceivedCount } from "./queries";
 import { labelsPath } from "./labelsPath";
 import { toRupiah } from "./counting";
-import { CourierCharge } from "./CourierCharge";
+import { CourierChargeFields } from "./CourierCharge";
+import { RadioPills } from "../../components/inputs/RadioPills";
+import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
+import { RestockInfoCard } from "./RestockInfoCard";
 import { keptPhoto, photoUploading } from "./doorPhoto";
 import type { DoorPhoto } from "./doorPhoto";
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -328,6 +331,26 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
 // KEPT (owner: *"arrived can set that, and can edited too in accept stock"*,
 // the-courier-charge-is-noted-at-tiba-and-final-at-terima): the sign sends the charge, its note and its slip, and the
 // restock keeps them — both restock pages show it, and Terima opens with it, its figure final. No money moves here.
+//
+// THE COD IS ASKED FIRST, AT THE TOP (owner, 2026-12-15, the-tandai-tiba-dialog-asks-the-cod-first):
+//
+//   Tandai Tiba Restok #501
+//   (• Tanpa Ongkir COD) (  Ada Ongkir COD )
+//   Tanpa — ╭ Dari        [TM] Toko Melati              ╮   THE RESTOCK, TO BE CHECKED (owner: *"di tanpa ongkir buat
+//           │ Kurir       [JNE]                         │   info restoknya lebih bagus dan kelihatan, pengirimannya
+//           │ Resi        JNE0123456 ⧉                  │   belum ada"*, the-tandai-tiba-dialog-shows-the-restock;
+//           │ Produk      2 produk · 10 pcs             │   *"bedakan kurir dan resinya"*)
+//           │ Pengiriman ini akan diubah menjadi [Tiba] │
+//           ╰───────────────────────────────────────────╯
+//           Pastikan bahwa restok sudah sesuai. Jika ada kesalahan, tim penjual masih bisa memperbaikinya …
+//   Ada   — ⓘ Ongkir COD akan ditagih ke tim penjual.
+//           Jumlah *  ·  Untuk apa (opsional)  ·  Foto nota (opsional)          ← the form alone
+//                                                              [Belum] [Tandai Tiba]
+//
+// BOTH THE SAME HEIGHT (owner: *"kalau bisa tingginya tanpa sama ada ongkir sama"*) — the two are drawn in ONE grid cell,
+// the one not picked hidden (`visibility: hidden`, out of the tab order and the accessibility tree), so the dialog is
+// always as tall as the taller of them and nothing moves when the pill changes. The hidden copy carries no test id of the
+// picked one's (`sign-courier-ghost-*` for the form, none for the card), so a test finds only what is on screen.
 function SignForBoxDialog({
   request,
   teamId,
@@ -375,33 +398,87 @@ function SignForBoxDialog({
       onOpenChange={(open) => !open && onClose()}
       destructive={false}
       title={t("restock.actions.sign.title", { id: request.id.toString() })}
-      message={late ? t("restock.actions.sign.messageLost") : t("restock.actions.sign.message")}
       confirmLabel={t("restock.actions.signForBox")}
       dismissLabel={t("restock.actions.sign.dismiss")}
       confirmDisabled={incomplete}
       onConfirm={confirm}
     >
-      <HStack gap="1.5" fontSize="sm" color="fg.muted">
-        {request.receipt
-          ? t("restock.actions.sign.tracking", { receipt: request.receipt })
-          : t("restock.actions.sign.noTracking")}
-      </HStack>
+      <Stack gap="field" data-testid="sign-courier">
+        {/* THE CHOICE LEADS — a radio pill, as every choice in a dialog is (a-dialog-choice-is-a-radio-pill); Tanpa the
+            default, so a box with no charge signs in one click. */}
+        <RadioPills<"none" | "asked">
+          value={asked ? "asked" : "none"}
+          onChange={(value) => setAsked(value === "asked")}
+          ariaLabel={t("restock.accept.courier.title")}
+          testId="sign-courier-asked"
+          options={[
+            { value: "none", label: t("restock.actions.sign.codNone"), testId: "sign-courier-asked-none" },
+            { value: "asked", label: t("restock.actions.sign.codAsked"), testId: "sign-courier-asked-yes" },
+          ]}
+        />
 
-      <Separator />
-
-      <CourierCharge
-        asked={asked}
-        onAsked={setAsked}
-        amount={amount}
-        note={note}
-        onAmount={setAmount}
-        onNote={setNote}
-        photo={photo}
-        onPhoto={setPhoto}
-        photoUploadTo={teamId}
-        hint={t("restock.actions.sign.courierHint")}
-        testId="sign-courier"
-      />
+        {/* ONE CELL, BOTH STATES — the picked one shown, the other there only for its height. */}
+        <Grid>
+          <Box gridArea="1 / 1" visibility={asked ? "hidden" : "visible"} aria-hidden={asked || undefined}>
+            <SignWithoutCharge request={request} late={late} ghost={asked} />
+          </Box>
+          {/* ADA — THE FORM ALONE, after who pays it (owner: *"yang ada ongkir cuma formnya saja, sama keterangan ada di
+              sebelum form, bahwa ongkir cod akan ditagih ke tim penjual"*). */}
+          <Stack
+            gap="field"
+            gridArea="1 / 1"
+            visibility={asked ? "visible" : "hidden"}
+            aria-hidden={!asked || undefined}
+          >
+            <Flex align="center" gap="1.5" color="fg.muted" data-testid={asked ? "sign-courier-billed" : undefined}>
+              <Icon as={Info} boxSize="3.5" flexShrink={0} />
+              <Text fontSize="sm">{t("restock.actions.sign.billed")}</Text>
+            </Flex>
+            <CourierChargeFields
+              amount={amount}
+              note={note}
+              onAmount={setAmount}
+              onNote={setNote}
+              photo={photo}
+              onPhoto={setPhoto}
+              photoUploadTo={teamId}
+              testId={asked ? "sign-courier" : "sign-courier-ghost"}
+            />
+          </Stack>
+        </Grid>
+      </Stack>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * TANPA ONGKIR COD — THE RESTOCK, SHOWN TO BE CHECKED (the-tandai-tiba-dialog-shows-the-restock): a card of what arrives —
+ * the team it is from, the courier, the resi (copyable) — each its own row — how many products and pieces — and, at its foot,
+ * what the act does: *Pengiriman ini akan diubah menjadi [Tiba]*. Then that the selling team can still put a mistake right.
+ * `ghost`: drawn hidden under Ada for its height alone, without test ids.
+ */
+function SignWithoutCharge({ request, late, ghost }: { request: RestockRequest; late: boolean; ghost: boolean }) {
+  const { t } = useTranslation();
+  const id = (name: string) => (ghost ? undefined : name);
+
+  return (
+    <Stack gap="field" fontSize="sm" data-testid={id("sign-courier-none")}>
+      {late && <Text color="fg.muted">{t("restock.actions.sign.lostLine")}</Text>}
+
+      <RestockInfoCard request={request} side="warehouse" testId={ghost ? undefined : "sign-restock"}>
+        {/* WHAT THE ACT DOES — the owner's sentence, its status the badge (the-tandai-tiba-dialog-asks-the-cod-first). */}
+        <Flex align="center" gap="1.5" wrap="wrap" data-testid={id("sign-becomes")}>
+          <Text>{t("restock.actions.sign.shipmentLead")}</Text>
+          <Text>{t("restock.actions.sign.becomes")}</Text>
+          <Box display="inline-flex" data-testid={id("sign-becomes-status")}>
+            <RestockStatusBadge status={RestockRequestStatus.ARRIVED} />
+          </Box>
+        </Flex>
+      </RestockInfoCard>
+
+      <Text color="fg.muted" data-testid={id("sign-check-first")}>
+        {t("restock.actions.sign.checkFirst")}
+      </Text>
+    </Stack>
   );
 }

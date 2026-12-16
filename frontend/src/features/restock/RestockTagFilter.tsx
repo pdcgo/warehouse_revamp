@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { Combobox, Flex, Tag, useComboboxContext, useListCollection } from "@chakra-ui/react";
+import { type ElementType, type ReactNode, useEffect, useState } from "react";
+import { Combobox, Flex, Icon, Tag, useComboboxContext, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { ComboboxTextOnFill } from "../../components/pickers/ComboboxTextOnFill";
@@ -23,6 +23,7 @@ export function RestockTagFilter({
   value,
   onChange,
   placeholder,
+  icon,
 }: {
   /** The app-wide list — the system's first, then by name. */
   tags: RestockTag[];
@@ -30,6 +31,8 @@ export function RestockTagFilter({
   value: bigint[];
   onChange: (tagIds: bigint[]) => void;
   placeholder?: string;
+  /** A small icon at the field's start, so the filter is known by its look (a-restock-filter-carries-its-icon). */
+  icon?: ElementType;
 }) {
   const { t } = useTranslation();
 
@@ -81,6 +84,9 @@ export function RestockTagFilter({
         _hover={{ borderColor: "border.fieldHover" }}
         _focusWithin={{ borderColor: "brand.focusRing" }}
       >
+        {icon && (
+          <Icon as={icon} boxSize="4" color="fg.muted" flexShrink="0" ms="1" data-testid="restock-tag-filter-icon" />
+        )}
         <Picks tags={tags} value={value}>
           <Combobox.Input
             flex="1"

@@ -68,12 +68,28 @@ export interface FilterBarProps {
    * a-list-search-fills-the-strip-and-reset-ends-it). `applied` implies it.
    */
   reset?: boolean;
+  /**
+   * The phone's sheet open, held by the caller — for a page that opens its filters from elsewhere (an empty list's
+   * *Perlebar Tanggal*, the-empty-list-says-to-widen-the-dates). Omitted, the bar holds it itself.
+   */
+  sheetOpen?: boolean;
+  onSheetOpenChange?: (open: boolean) => void;
   testId?: string;
 }
 
 // Whether the controls are being laid out inside the phone's sheet — where a FilterField takes the full
 // width instead of its fixed slot.
 const InSheet = createContext(false);
+
+/**
+ * Whether a control is laid out inside the phone's filter sheet — a full-width row. A control that wraps its own button
+ * (the date range: a box around the trigger, for its ×) reads this to stretch the BUTTON, which FilterField's width
+ * cannot reach (owner, on the warehouse's restock list: *"di mobile yang tanggal tidak penuh, buat penuh"*,
+ * the-phone-sheets-date-fills-its-row).
+ */
+export function useInFilterSheet(): boolean {
+  return useContext(InSheet);
+}
 // The bar's test id, so a FilterMore inside it names its button and its popover as the phone's button and sheet are named.
 const BarId = createContext("filter-bar");
 
@@ -113,11 +129,18 @@ export function FilterBar({
   sheetBelow = "md",
   applied,
   reset = false,
+  sheetOpen,
+  onSheetOpenChange,
   testId = "filter-bar",
 }: FilterBarProps) {
   const { t } = useTranslation();
   const phone = useBreakpointValue(sheetBelow === "lg" ? { base: true, lg: false } : { base: true, md: false }) ?? false;
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = sheetOpen ?? openState;
+  const setOpen = (next: boolean) => {
+    if (sheetOpen === undefined) setOpenState(next);
+    onSheetOpenChange?.(next);
+  };
   // Clear is Reset on a strip with the active-filters line, or one that asks for it.
   const asReset = reset || applied !== undefined;
 

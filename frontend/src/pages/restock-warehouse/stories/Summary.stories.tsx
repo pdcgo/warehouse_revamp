@@ -4,6 +4,8 @@ import { expect, waitFor, within } from "storybook/test";
 import { restockCodPaidForStory } from "../../../../.storybook/restockStub";
 import { restockReadScenario } from "../../../../.storybook/restockReadScenario";
 import { firstOfMonthBack, jakartaDayEndUnix, jakartaDayStartUnix, jakartaToday } from "../../../lib/jakartaDay";
+import { routedPage } from "../../../../.storybook/pageStory";
+import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE — the card strip — the queue still to do, and the COD this warehouse paid; never the restock's money.
@@ -42,7 +44,7 @@ export const TheWarehouseSeesOnlyTheCodItPaid: Story = {
     const cod = canvas.getByTestId("restock-stat-cod");
     await expect(cod).toHaveTextContent("COD paid");
     await waitFor(() => expect(canvas.getByTestId("restock-stat-cod-value")).toHaveTextContent(/^Rp /));
-    await expect(cod).toHaveTextContent(/this month · \d+ restocks?/);
+    await expect(cod).toHaveTextContent(/this month · from \d+ restocks?/);
     await expect(within(cod).queryByTestId(/^not-implemented-/)).toBeNull();
     await expect(strip.lastElementChild).toBe(cod);
     await expect(canvas.getByTestId("restock-inbound-table")).not.toHaveTextContent("Rp");
@@ -66,7 +68,7 @@ export const TheCodIsThisMonthsOnly: Story = {
     const canvas = await loaded(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("restock-stat-cod-value")).toHaveTextContent("Rp 17.000"));
-    await expect(canvas.getByTestId("restock-stat-cod")).toHaveTextContent("this month · 2 restocks");
+    await expect(canvas.getByTestId("restock-stat-cod")).toHaveTextContent("this month · from 2 restocks");
 
     const today = jakartaToday();
     await expect(restockReadScenario.codWindows).toContainEqual({
@@ -74,5 +76,130 @@ export const TheCodIsThisMonthsOnly: Story = {
       fromUnix: jakartaDayStartUnix(firstOfMonthBack(today, 0)),
       toUnix: jakartaDayEndUnix(today),
     });
+  },
+};
+
+// EVERY CARD A SMALL ICON TOP-RIGHT AND ITS FIGURE LARGE (owner: *"summary kasih icon kecil di kanan atas, buat teks di
+// tengah jadi lebih besar agar mudah kelihatan"*, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure) — the icon
+// at the card's right, on the label's line; every figure 20px — the pale blue lead card's too (*"yang warnanya beda kayaknya
+// ukuran fontnya beda, samakan saja"*, a-large-strips-figures-are-one-size) — in Lato Black; the labels the owner's. The COD card says no more than its month (*"untuk ongkir cod tidak perlu teks ditagih"*). Under the strip,
+// that the team filter narrows it but the COD (the-warehouse-restock-cards-say-which-filter-narrows-them).
+export const IconsAndLargeFigures: Story = {
+  name: "Icons and large figures",
+  globals: { viewport: { value: "desktop1440" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const labels: Record<string, string> = {
+      restocks: "Restocks not finished",
+      products: "Products not finished",
+      units: "Units not finished",
+      oldest: "Longest delivery",
+      cod: "COD paid",
+    };
+    for (const [id, label] of Object.entries(labels)) {
+      const card = canvas.getByTestId(`restock-stat-${id}`);
+      await expect(card).toHaveTextContent(label);
+      const icon = within(card).getByTestId(`restock-stat-${id}-icon`);
+      await expect(Math.abs(card.getBoundingClientRect().right - icon.getBoundingClientRect().right)).toBeLessThan(16);
+      await expect(icon.getBoundingClientRect().top - card.getBoundingClientRect().top).toBeLessThan(16);
+      const size = parseFloat(getComputedStyle(within(card).getByTestId(`restock-stat-${id}-value`)).fontSize);
+      await expect(size).toBe(20);
+      // …and heavier than the app's bold — Lato Black (*"coba value statistik lebih bold"*).
+      await expect(getComputedStyle(within(card).getByTestId(`restock-stat-${id}-value`)).fontWeight).toBe("900");
+    }
+
+    await expect(canvas.queryByTestId("restock-stat-cod-note")).toBeNull();
+    await expect(canvas.getByTestId("restock-stat-cod")).not.toHaveTextContent("owed back");
+
+    const caption = canvas.getByTestId("restock-inbound-summary-caption");
+    await expect(caption).toHaveTextContent("The team filter affects these figures, except COD paid.");
+    await expect(caption.getBoundingClientRect().top).toBeGreaterThan(
+      canvas.getByTestId("restock-inbound-summary").getBoundingClientRect().bottom,
+    );
+    await expect(caption.getBoundingClientRect().bottom).toBeLessThan(
+      canvas.getByTestId("restock-inbound-filter").getBoundingClientRect().top,
+    );
+  },
+};
+
+// THE LONGEST DELIVERY IS PALE RED PAST 3 DAYS (owner: *"pengiriman terlama merah kalau lebih dari 3 hari"*,
+// the-longest-delivery-is-pale-red-past-three-days) — 502 has waited 4 days: the card in the error tone, as the lead card
+// is pale blue.
+export const PastThreeDaysIsPaleRed: Story = {
+  name: "Longest delivery · pale red past 3 days",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("restock-stat-oldest-value")).toHaveTextContent("4 days"));
+    await expect(canvas.getByTestId("restock-stat-oldest")).toHaveAttribute("data-tone", "error");
+  },
+};
+
+// …PLAIN AT 3 DAYS OR LESS — Dari set to Toko Kenanga (13), whose one restock on its way (506) left a day ago.
+const FromKenanga = routedPage(
+  [{ path: "/inventories/restock", element: <RestockWarehousePage /> }],
+  "/inventories/restock?from=13",
+);
+
+export const ADayIsPlain: Story = {
+  name: "Longest delivery · plain at 3 days or less",
+  render: () => <FromKenanga />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("restock-stat-oldest-value")).toHaveTextContent("1 day"), {
+      timeout: 4000,
+    });
+
+    await expect(canvas.getByTestId("restock-stat-oldest")).not.toHaveAttribute("data-tone");
+  },
+};
+
+// …AND PLAIN WITH NONE — Dari set to a team with nothing on its way: no oldest, "—", the card's usual grey.
+const FromATeamWithNothingWaiting = routedPage(
+  [{ path: "/inventories/restock", element: <RestockWarehousePage /> }],
+  "/inventories/restock?from=99",
+);
+
+export const NothingWaitingIsPlain: Story = {
+  name: "Longest delivery · plain with none",
+  render: () => <FromATeamWithNothingWaiting />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("restock-stat-restocks-value")).toHaveTextContent("0"), { timeout: 4000 });
+
+    await expect(canvas.getByTestId("restock-stat-oldest-value")).toHaveTextContent("—");
+    await expect(canvas.getByTestId("restock-stat-oldest")).not.toHaveAttribute("data-tone");
+  },
+};
+
+// THE CARDS' WORDS (owner, 2026-12-15: *"Restok sedang dikirim -> Restok belum selesai, lainnya juga begitu"*, *"dalam
+// perjalanan atau di pintu -> dalam perjalanan atau menunggu ditempatkan, lainnya juga begitu"*, *"unit dikirim ada pcs"*,
+// *"pengiriman terlama itu tanggalnya jadi dari tanggal"*, *"ongkir cod bawahnya jadi di bulan ini · dari n restok"* —
+// the-warehouse-restock-cards-say-not-finished) — the three queue cards share one note; the units' figure says pcs, outside
+// the figure itself; the longest delivery's date reads *since …*.
+export const TheCardsWords: Story = {
+  name: "The cards' words",
+  globals: { viewport: { value: "desktop1440" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    for (const id of ["restocks", "products", "units"]) {
+      await expect(canvas.getByTestId(`restock-stat-${id}-note`)).toHaveTextContent(
+        /^on their way or waiting to be put away$/,
+      );
+    }
+    await waitFor(() => expect(canvas.getByTestId("restock-stat-units-value")).toHaveTextContent(/^\d+$/));
+    const unit = canvas.getByTestId("restock-stat-units-unit");
+    await expect(unit).toHaveTextContent(/^pcs$/);
+    // After the figure, on its line, and smaller.
+    const value = canvas.getByTestId("restock-stat-units-value");
+    await expect(unit.getBoundingClientRect().left).toBeGreaterThan(value.getBoundingClientRect().right - 1);
+    await expect(parseFloat(getComputedStyle(unit).fontSize)).toBeLessThan(parseFloat(getComputedStyle(value).fontSize));
+
+    const oldest = canvas.getByTestId("restock-stat-oldest");
+    const date = within(oldest).getByTestId("restock-stat-oldest-date");
+    await expect(date.parentElement!.textContent).toBe(`since ${date.textContent}`);
+    await waitFor(() => expect(canvas.getByTestId("restock-stat-cod")).toHaveTextContent(/this month · from \d+ restocks?/));
   },
 };

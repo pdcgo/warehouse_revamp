@@ -48,5 +48,11 @@ export const Mobile: Story = {
     for (const id of ["restock-inbound-from", "restock-inbound-person"]) {
       await expect(within(sheet).getByTestId(id)).toBeVisible();
     }
+    // THE DATE FILLS ITS ROW, as every control in the sheet (owner: *"di mobile yang tanggal tidak penuh, buat penuh"*,
+    // the-phone-sheets-date-fills-its-row) — its button as wide as Dari's field.
+    const date = within(sheet).getByTestId("restock-inbound-date").getBoundingClientRect();
+    const from = within(sheet).getByTestId("restock-inbound-from").getBoundingClientRect();
+    await expect(Math.abs(date.width - from.width)).toBeLessThan(2);
+    await expect(Math.abs(date.left - from.left)).toBeLessThan(2);
   },
 };

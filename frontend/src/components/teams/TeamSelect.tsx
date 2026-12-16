@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Box, Combobox, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
+import { useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
+import { Box, Combobox, Icon, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
 import { useTeams } from "../../features/teams/queries";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -62,6 +62,12 @@ export interface TeamSelectProps {
    * way; the list shows its spinner while the first read is out. Off by default — every other use reads on mount.
    */
   loadOnOpen?: boolean;
+  /**
+   * A small icon at the field's start, so a FILTER is known by its look before its words are read (owner, on the
+   * warehouse's restock list: *"filter kasih icon agar bisa dikenali"*, a-restock-filter-carries-its-icon). Nothing by
+   * default.
+   */
+  icon?: ElementType;
 }
 
 // TeamSelect is the shared team picker (#49): a Chakra Combobox so the list is searchable, matching
@@ -95,6 +101,7 @@ export function TeamSelect({
   portalled = true,
   optionNote,
   loadOnOpen = false,
+  icon,
 }: TeamSelectProps) {
 
 
@@ -247,8 +254,23 @@ export function TeamSelect({
     >
       <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control position="relative">
+        {icon && (
+          <Icon
+            as={icon}
+            boxSize="4"
+            color="fg.muted"
+            position="absolute"
+            insetStart="3"
+            top="50%"
+            translate="0 -50%"
+            pointerEvents="none"
+            zIndex="1"
+            data-testid="team-select-icon"
+          />
+        )}
         {/* Stock control height — the selected display is one line, so it fits a normal field. */}
         <Combobox.Input
+          ps={icon ? "9" : undefined}
           placeholder={placeholder}
           // The name is HIDDEN, not removed: the input keeps its value for Zag and for assistive
           // tech while the overlay draws the name and its badge. `caret-color` inherits
@@ -270,7 +292,7 @@ export function TeamSelect({
             bottom="1px"
             insetStart="1px"
             insetEnd="16"
-            ps="3"
+            ps={icon ? "9" : "3"}
             display="flex"
             alignItems="center"
             gap="2"

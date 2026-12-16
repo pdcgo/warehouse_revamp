@@ -50,9 +50,9 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-summary-folds-without-a-scrollbar](#the-summary-folds-without-a-scrollbar) | no scrollbar flashes while Rincian's products fold or unfold; the list keeps its scrollbar gutter |
 | [an-edit-opens-with-its-one-supplier](#an-edit-opens-with-its-one-supplier) | an edit whose open products all name one supplier and store opens with it on top — ONE product counts |
 | [the-restock-form-returns-where-it-was-opened](#the-restock-form-returns-where-it-was-opened) | an edit's Simpan and Kembali go back to the list or the restock's page, whichever opened it; by a link, the list |
-| [the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules) | the warehouse's inbound list (`pages/restock-warehouse`) takes every rule in `context_decision.md` before the owner's own pass — the card strip, `FilterBar` with a search, short dates, a block per restock on a phone, the empty hints, `GrowingPager` |
+| [the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules) | the warehouse's inbound list (`pages/restock-warehouse`) takes every rule in `context_decision.md` before the owner's own pass — the card strip, `FilterBar` with a search, short dates, a block per restock on a phone, the empty hints, `GrowingPager` — 🔄 its strip: the search fills it and Reset ends it ([the-warehouse-restock-search-fills-and-reset-ends-the-strip](#the-warehouse-restock-search-fills-and-reset-ends-the-strip)); its cards stay above the filters ([the-warehouse-restock-summary-stays-above-the-filters](#the-warehouse-restock-summary-stays-above-the-filters)); its title is **Restok** ([the-warehouse-restock-list-is-restok](#the-warehouse-restock-list-is-restok)); *Pengiriman terlama* is a pale red card past 3 days, not its figure red from 3 ([the-longest-delivery-is-pale-red-past-three-days](#the-longest-delivery-is-pale-red-past-three-days)) |
 | [the-inbound-row-says-who-and-when](#the-inbound-row-says-who-and-when) | the inbound row's *Dari* is the team with who raised it small under it; **Dibuat** and **Sampai** are columns of their own, Sampai naming who signed for the box; a product cell's *+N lainnya* starts at the text's left edge, on every list |
-| [the-warehouse-sees-the-cod-it-paid](#the-warehouse-sees-the-cod-it-paid) | the warehouse's list shows no restock value — its one money card is the **COD it paid** couriers at the door this month, owed back by the selling teams; a sample until a read sums it |
+| [the-warehouse-sees-the-cod-it-paid](#the-warehouse-sees-the-cod-it-paid) | the warehouse's list shows no restock value — its one money card is the **COD it paid** couriers at the door this month, owed back by the selling teams; a sample until a read sums it — 🔄 2026-12-15: the card says no more than its month, no *ditagih kembali* note ([the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure)) |
 | [the-inbound-status-sits-before-its-dates](#the-inbound-status-sits-before-its-dates) | the inbound table runs Restok · Dari · Produk · Pengiriman · **Status** · Dibuat · Sampai · Aksi — the status right before the dates, as on the selling list |
 | [thonis-restock-is-weighed-one-feature-at-a-time](#thonis-restock-is-weighed-one-feature-at-a-time) | this branch does not follow `thoni`; that branch's restock design is a reference the owner weighs one feature at a time, later — and none of its features is marked pending meanwhile |
 | [the-courier-is-required-on-the-form](#the-courier-is-required-on-the-form) | the courier is required on the restock form, checked after the Order ID and before the resi |
@@ -69,7 +69,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-warehouse-restock-detail-follows-the-screen-rules](#the-warehouse-restock-detail-follows-the-screen-rules) | the warehouse's restock page takes every screen rule and the selling page's shape — one page of sections under a nav, the tracking number as its title, the money on the right, the lines in two-line cells and blocks on a phone |
 | [the-warehouse-reads-the-box-not-the-purchase](#the-warehouse-reads-the-box-not-the-purchase) | the warehouse's restock page shows the box, not the purchase: the product's picture, and no supplier, no goods' price, no line total and no Pembayaran |
 | [the-warehouse-writes-its-own-note](#the-warehouse-writes-its-own-note) | on its own restock page the warehouse writes its note — Ubah, as the selling note's — and reads the selling team's; not kept yet (`dropped`) |
-| [the-charge-is-asked-for-before-it-is-filled](#the-charge-is-asked-for-before-it-is-filled) | the courier's charge is asked first — *Ongkir COD dari kurir: (• Tidak ada) ( Ada )*, a radio pill; on *Ada* the amount and the note (a textarea) appear and are required. At Tandai Tiba and at Terima |
+| [the-charge-is-asked-for-before-it-is-filled](#the-charge-is-asked-for-before-it-is-filled) | the courier's charge is asked first — *Ongkir COD dari kurir: (• Tidak ada) ( Ada )*, a radio pill; on *Ada* the amount and the note (a textarea) appear and are required. At Tandai Tiba and at Terima — 🔄 2026-12-15: in the restock's Tandai Tiba dialog the pills lead it, *Tanpa / Ada Ongkir COD*, with no title or hint above them ([the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first)) |
 | [the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box) | both restock pages lead with the box — Produk first, opened by five cards of what the box is — and the info on the right: Kiriman over the money (Pembayaran, Ongkir COD) |
 | [the-warehouse-sees-the-ongkir-it-paid](#the-warehouse-sees-the-ongkir-it-paid) | on the warehouse's restock page the ongkir shown is the one **it paid** — the COD charge — a fact in Kiriman after the courier, not a section; the selling team's own ongkir is not shown |
 | [a-door-photo-is-a-thumbnail-that-opens-whole](#a-door-photo-is-a-thumbnail-that-opens-whole) | a photo from the door is a small thumbnail everywhere it is read back — the selling page's Penyesuaian dialog too — and opens whole in a dialog of its own; never drawn wide and cut to fit |
@@ -101,7 +101,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-label-qr-is-the-product-code](#the-label-qr-is-the-product-code) | a sticker's QR is the product code alone — accepted and arrived alike; it was `sku/batch` on an accepted restock, which the order's package validation refused |
 | [labels-print-several-restocks](#labels-print-several-restocks) | Cetak Label prints several restocks in one run: a Restok card over the Pratinjau — each restock with its labels and ✕, and *Tambah Restok* (a search select of Tiba and Diterima) — and Yang Dicetak is grouped by restock |
 | [print-is-the-labels-action](#print-is-the-labels-action) | the labels' action is *Cetak* — the verb alone, on the list's row, the restock's page and its sticky bar; the page it opens is still Cetak Label |
-| [the-list-prints-the-ticked-restocks](#the-list-prints-the-ticked-restocks) | the warehouse list has a box before each row — enabled for Tiba and Diterima — and a page box in the head; while any is ticked the title's row offers *Cetak N Restok*, opening Cetak Label with all of them |
+| [the-list-prints-the-ticked-restocks](#the-list-prints-the-ticked-restocks) | the warehouse list has a box before each row — enabled for Tiba and Diterima — and a page box in the head; while any is ticked the title's row offers *Cetak N Restok*, opening Cetak Label with all of them — 🔄 2026-12-15: Cetak is in the card above the table, not the title's row ([the-warehouse-restock-prints-from-the-bulk-card](#the-warehouse-restock-prints-from-the-bulk-card)) |
 | [the-label-settings-scroll-inside-their-card](#the-label-settings-scroll-inside-their-card) | Cetak Label's settings are the whole left column, as Product Discover's filter panel is: it sticks and ends a gutter above the window's foot wherever it stands; the title stays and the groups scroll inside, the bar on the card's edge |
 | [labels-a-restock-jumps-to-its-labels](#labels-a-restock-jumps-to-its-labels) | on Cetak Label, a restock in the Restok card takes you to its labels — Yang Dicetak scrolls to its group, which blinks where it lands |
 | [the-labels-have-one-address](#the-labels-have-one-address) | Cetak Label has one address, `/inventories/restock/labels?ids=…`, for one restock or several; every way in opens it, and the old `/inventories/restock/:id/labels` redirects to `?ids=:id` — 🔄 the address is `/inbound/restock/labels?ids=…` since [a-route-follows-its-menu-group](context_decision.md#a-route-follows-its-menu-group) — 🔄 2026-12-11 `/inventories/restock/labels?ids=…` again, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) |
@@ -114,9 +114,26 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-labels-address-probe-is-hidden](#the-labels-address-probe-is-hidden) | the address a Cetak Label story reads (`?ids=…`) is kept off the screen under review — in the DOM for the test, not shown |
 | [the-delivery-card-stacks-when-the-page-is-narrow](#the-delivery-card-stacks-when-the-page-is-narrow) | the restock warehouse page puts Kiriman below the products whenever the page area is too narrow for both | owner, as recommended | — |
 | [jumlah-barang-counts-the-pieces-ordered](#jumlah-barang-counts-the-pieces-ordered) | the status cards' *Jumlah barang* is the pieces ordered on the lines, on every status — the rows' *N pcs*, the same basis as *Nilai barang* |
-| [the-restock-tags-prototype-is-accepted](#the-restock-tags-prototype-is-accepted) | restock tags are accepted as drawn, the Tag filter taking several tags (any of them); tagging in every status; the Tag column always drawn (🔄 A, A) |
+| [the-restock-tags-prototype-is-accepted](#the-restock-tags-prototype-is-accepted) | restock tags are accepted as drawn, the Tag filter taking several tags (any of them); tagging in every status; the Tag column always drawn (🔄 A, A) — 🔄 the admin's *Buat tag sistem* is offered no more inside a selling or warehouse team: [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) |
 | [the-restock-resolutions-prototype-is-accepted](#the-restock-resolutions-prototype-is-accepted) | restock resolutions are accepted as drawn: the Resolusi section (refund / Retur ke Supplier / Kirim Ulang, Tandai Selesai), the inbound parcel at the warehouse (Tiba with door charge, Terima count-in) |
 | [terima-leads-with-the-box-stats](#terima-leads-with-the-box-stats) | Terima opens with the restock page's five cards — Produk, Datang, Baik, Rusak, Kurang — across the page's width over the lines and the info, live from the count as it is typed |
+| [the-warehouse-restock-search-fills-and-reset-ends-the-strip](#the-warehouse-restock-search-fills-and-reset-ends-the-strip) | on the warehouse's restock list the search takes all the room the strip leaves and Reset ends it — there from the start, off until a filter narrows; the list applying [a-list-search-fills-the-strip-and-reset-ends-it](context_decision.md#a-list-search-fills-the-strip-and-reset-ends-it) |
+| [the-warehouse-restock-summary-stays-above-the-filters](#the-warehouse-restock-summary-stays-above-the-filters) | the warehouse's restock cards stay above the filter strip — though *Dari* narrows them |
+| [the-warehouse-restock-list-is-restok](#the-warehouse-restock-list-is-restok) | the warehouse list is titled **Restok**, its line *Restok ke gudang ini, menunggu datang untuk diterima dan ditempatkan ke rak.* — not *Restok Masuk* |
+| [the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure) | each of the warehouse list's five cards carries a small icon top-right and its figure two sizes up (20px, the lead 24px) in Lato Black, its label the owner's — *Restok / Produk / Unit sedang dikirim*, *Pengiriman terlama*; the COD card drops its *ditagih kembali* note — 🔄 2026-12-15: the labels say *belum selesai*, the three notes one, pcs on the units ([the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished)) — 🔄 2026-12-15: the lead card's figure is 20px too, not 24 ([a-large-strips-figures-are-one-size](#a-large-strips-figures-are-one-size)) |
+| [the-longest-delivery-is-pale-red-past-three-days](#the-longest-delivery-is-pale-red-past-three-days) | *Pengiriman terlama* is a pale red card once the longest delivery has waited more than 3 days — as the lead card is pale blue; plain grey up to 3 days and with none |
+| [the-warehouse-restock-cards-say-which-filter-narrows-them](#the-warehouse-restock-cards-say-which-filter-narrows-them) | a small line under the cards: *Filter tim mempengaruhi statistik, kecuali bagian Ongkir COD.* |
+| [the-phone-sheets-date-fills-its-row](#the-phone-sheets-date-fills-its-row) | in a phone's filter sheet the date button fills its row, as every control there — fixed in the shared picker, so on every list |
+| [a-restock-filter-carries-its-icon](#a-restock-filter-carries-its-icon) | on the warehouse's restock list every filter carries a small icon at its start — the team a building, the tags a tag, the person a person; the date and the search already had theirs; the team's field reads *Semua tim* |
+| [the-empty-list-says-to-widen-the-dates](#the-empty-list-says-to-widen-the-dates) | an empty warehouse restock list whose cards count restocks on their way says the date window hides them, and *Perlebar Tanggal* opens the date panel — on a phone, the sheet with it — 🔄 2026-12-15: its words say *belum selesai* ([the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished)) |
+| [the-warehouse-restock-prints-from-the-bulk-card](#the-warehouse-restock-prints-from-the-bulk-card) | the ticked restocks print from the order list's card above the table — an instruction and no button until a tick, then *n dipilih dari maks. 50*, **Cetak Label** and **Batalkan Pilihan**; nothing in the title's row |
+| [the-warehouse-restock-cards-say-not-finished](#the-warehouse-restock-cards-say-not-finished) | the warehouse list's queue cards read **Restok / Produk / Unit belum selesai**, one note under all three — *dalam perjalanan atau menunggu ditempatkan* — the units' figure followed by **pcs**, the longest delivery's date *dari …*, the COD's line *di bulan ini · dari n restok* |
+| [a-large-strips-figures-are-one-size](#a-large-strips-figures-are-one-size) | on the warehouse restock list every card's figure is the same 20px — the pale blue lead card is no longer a size up; its colour alone says it leads |
+| [the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first) | the restock's Tandai Tiba dialog opens on its pills — **Tanpa Ongkir COD** (default) · **Ada Ongkir COD**; Tanpa says *Resi ⧉ akan diubah menjadi [Tiba]* and that the selling team can still correct it; Ada is the form alone, after *Ongkir COD akan ditagih ke tim penjual.* — 🔄 2026-12-15: Tanpa is a card of the restock, the resi in it, and both states one height ([the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock)) |
+| [the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock) | under Tanpa the restock is a card — **Dari** (the team), **Kurir**, **Resi** ⧉ (each its own row), **Produk** (*n produk · m pcs*), and at its foot *Pengiriman ini akan diubah menjadi [Tiba]*; Tanpa and Ada are drawn in one cell, so the dialog is one height in both |
+| [a-cell-with-a-modal-opens-it-not-the-record](#a-cell-with-a-modal-opens-it-not-the-record) | on the warehouse restock list a click in the **Tag** cell opens *Ubah Tag* for whoever may tag, and a click in the **Aksi** cell beside its button opens nothing — neither opens the restock; a cell with no modal (a monitor's Tag cell, an Aksi cell with no act) opens the restock as the rest of the row does |
+| [the-ubah-tag-popup-shows-the-restock](#the-ubah-tag-popup-shows-the-restock) | the restock list's *Ubah Tag* (both sides) opens with the restock's **identity card** — a tile with the Restok icon, the **resi** bold and copyable as its title, the courier under it, the status at its right; the chips in a card of their own (at least 6rem), a size up, a custom one with a tag icon as a system one has its lock; a note that no system tag is made here |
+| [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) | the restock tag box offers *Buat tag sistem* to nobody inside a selling or warehouse team — Root and the Administrator acting there included; they still put one on, take it off and manage tags. ⚠ against the business decision that admins make system tags — recorded in the section |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -2834,4 +2851,588 @@ flowchart TD
   C --> T["Terima — five cards across the page"]
   C2 --> P["the restock pages — Produk opens with them"]
   T --> L["the lines and the info under them"]
+```
+
+## the-warehouse-restock-search-fills-and-reset-ends-the-strip
+
+> Owner, in chat (2026-12-15), on the warehouse's restock list: *"reset diperlihatkan dari awal, agar filter penuh di
+> layar besar, searchnya memenuhi"*.
+
+The list applies [a-list-search-fills-the-strip-and-reset-ends-it](context_decision.md#a-list-search-fills-the-strip-and-reset-ends-it)
+— the rule every list takes as it is next worked on.
+
+```
+before — the search stops at 24rem; Hapus Filter appears only while filtering
+[⌕ Cari restok, resi, order ID, atau SKU] [Dari semua tim ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [📅 7 hari]   (Hapus Filter)
+
+now — the search takes the rest; Reset ends the strip, there from the start
+[⌕ Cari restok, resi, order ID, atau SKU           ] [Dari semua tim ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [📅 7 hari] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| the search | `FilterSearch fill` — all the room the strip leaves |
+| Reset | `FilterBar reset` — the strip's last control, outlined red with its icon, disabled while nothing narrows; the 7 days the screen opens on are not a filter, so it stays off on them |
+| at 1440 | beside the open sidebar the controls besides the search need more than the strip has, so the date wraps to a second row — as it did before this change — and Reset follows it there. The owner: *"abaikan saja"*; one row from 1920 |
+| a phone | unchanged — the search and Filter, Reset at the sheet's foot |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Filters* — *Search fills · Reset at the end* (1440, the stories' screen — owner: *"default sebelumnya 1440 tidak bisa diganti"*), *Nothing matches* (Reset off once cleared) |
+
+What it widens: the *Hapus filter* of [the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules)
+— now Reset, there from the start; its index row carries a 🔄.
+
+```mermaid
+flowchart LR
+  R["a-list-search-fills-the-strip-and-reset-ends-it"] -->|"2026-12-15"| W["the warehouse restock list"]
+  W --> S["the search — FilterSearch fill"]
+  W --> X["Reset — FilterBar reset, off until a filter narrows"]
+  W --> P["a phone — unchanged"]
+```
+
+## the-warehouse-restock-summary-stays-above-the-filters
+
+> Owner, in chat (2026-12-15): first *"statistik di bawah filter karena di pengaruhi, catat sebagai keputusan"*, then,
+> before it was built: *"summarynya tetap di atas untuk restock"*.
+
+The warehouse's restock cards — Restok masuk, Produk, Pcs, Menunggu paling lama, Ongkir COD dibayar — stay **above** the
+filter strip, as they were. This settles what [the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules)
+called *"my reading, not asked"*: the cards are the queue's headline, read before any filter is touched.
+
+```
+Restok
+[Restok sedang dikirim 3] [Produk sedang dikirim 4] [Unit sedang dikirim 74] [Pengiriman terlama 4 hari] [Ongkir COD …]   ← stays here
+[⌕ Cari …                                 ] [Dari ⌄] [Tag ⌄] [Dibuat oleh ⌄│…] [📅 7 hari] [↺ Reset]
+Semua Status · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan
+```
+
+| | |
+| --- | --- |
+| what narrows them | *Dari* only — the four queue cards follow it; Ongkir COD dibayar follows nothing. The search, Tag, the person, the dates and the tab do not touch them |
+| unlike | the selling team's list, whose figures sit under its tabs ([the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs)) |
+| changed | nothing — the order on screen is the one already built |
+
+```mermaid
+flowchart TD
+  C["the cards — the queue's headline"] --> F["the filter strip"]
+  F --> T["the status tabs"]
+  T --> L["the rows"]
+  F -.->|"Dari only"| C
+```
+
+## the-warehouse-restock-list-is-restok
+
+> Owner, in chat (2026-12-15): *"Restok Masuk jadi restok saja"*, and the line under it: *"Restok ke gudang ini, menunggu
+> datang untuk diterima dan ditempatkan ke rak."*
+
+```
+before   Restok Masuk
+         Kiriman yang menuju gudang ini — tandai tiba saat paket datang, terima untuk menghitungnya ke rak.
+now      Restok
+         Restok ke gudang ini, menunggu datang untuk diterima dan ditempatkan ke rak.
+```
+
+| | |
+| --- | --- |
+| the title | **Restok** — the menu's word for it; English *Restocks* |
+| its line | the owner's sentence; English *Restocks to this warehouse, waiting to arrive to be accepted and put on the shelves.* |
+| where | the page's heading, the loading heading with it (`restock.inbound.title`, `restock.inbound.subtitle`) |
+| pinned by | *Restock/List/Rows* and *TeamKnownLate* (the heading *Restocks*) |
+
+```mermaid
+flowchart LR
+  A["Restok Masuk"] -->|"2026-12-15"| B["Restok"]
+  B --> L["Restok ke gudang ini, menunggu datang untuk diterima dan ditempatkan ke rak."]
+```
+
+## the-warehouse-restock-cards-carry-an-icon-and-a-large-figure
+
+> Owner, in chat (2026-12-15): *"summary kasih icon kecil di kanan atas, buat teks di tengah jadi lebih besar agar mudah
+> kelihatan, untuk ongkir cod tidak perlu teks ditagih"*; then the labels: *"Restock menunggu -> Restok sedang dikirim, Produk
+> menunggu -> Produk sedang dikirim, Pcs menunggu -> Unit sedang dikirim, Menunggu terlama -> Pengiriman terlama"*.
+
+```
+┌ Restok sedang dikirim ▤ ┐ ┌ Produk sedang dikirim ▢ ┐ ┌ Unit sedang dikirim ▦ ┐ ┌ Pengiriman terlama ◷ ┐ ┌ Ongkir COD dibayar ¤ ┐
+│ 3                    │ │ 4                  │ │ 74              │ │ 3 hari              │ │ Rp 17.000             │
+│ pengiriman di pintu  │ │ jenis barang …     │ │ untuk dihitung… │ │ 12 Des 2026         │ │ bulan ini · 2 restok  │
+└──────────────────────┘ └────────────────────┘ └─────────────────┘ └─────────────────────┘ └───────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the icon | a lucide icon, 16px, at the card's top-right on the label's line, quiet (`fg.subtle`; the lead card's blue, a toned card's tone) — *Restok* `ClipboardList` (the menu's restock icon), *Produk* `Package`, *Unit* `Boxes`, *Pengiriman terlama* `Clock`, *Ongkir COD dibayar* `HandCoins` |
+| the figure | two sizes up: 20px (`xl`), the lead card 24px (`2xl`) — it was 16px, the lead 18px — and **Lato Black** (900), not the app's one bold (owner, the same day: *"coba value statistik lebih bold"*). ⚠ CLAUDE.md's type scale has bold as the single strong weight; this figure goes past it, on these cards only — 900 is already loaded with Lato |
+| the labels | *Restok sedang dikirim*, *Produk sedang dikirim*, *Unit sedang dikirim*, *Pengiriman terlama* — they were *Restock / Produk / Pcs menunggu*, *Menunggu terlama*. English *Restocks / Products / Units ongoing*, *Longest delivery*. ⚠ The first three count what is **on its way and at the door** (ongoing and arrived), as before — *sedang dikirim* names the larger part |
+| COD | no note — *ditagih kembali ke tim penjual* is gone; the figure and *bulan ini · n restok* stay |
+| how | `SummaryCard`'s new `icon` and `large` props (`features/orders/SummaryCard.tsx`), opt-in — every other strip is unchanged |
+| pinned by | *Restock/List/Summary* — *Icons and large figures* |
+
+What it replaces: the COD card's note in [the-warehouse-sees-the-cod-it-paid](#the-warehouse-sees-the-cod-it-paid) — its
+index row carries a 🔄.
+
+```mermaid
+flowchart LR
+  C["a card"] --> H["label · its icon at the right"]
+  C --> F["the figure — 20px, the lead 24px"]
+  C --> D["its line · its note"]
+  D -.->|"COD"| X["no note"]
+```
+
+## the-longest-delivery-is-pale-red-past-three-days
+
+> Owner, in chat (2026-12-15): *"yang menunggu terlama, kalau nilainya ada buat cardnya merah pudar seperti yang
+> menunggu"*, then: *"Pengiriman terlama merah kalau lebih dari 3 hari"*.
+
+| | |
+| --- | --- |
+| more than 3 days | the card in the error tone — a pale red ground, its line, label, figure and icon in red — as *Restok sedang dikirim* is pale blue |
+| 3 days or less, or none | the usual grey card; *—* with none |
+| what it replaces | the figure alone turning red from 3 days ([the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules): *"keeps its red at 3 days"*) — the whole card now, and only past 3; its index row carries a 🔄 |
+| how | `SummaryCard tone="error"` while the oldest waiting restock is more than 3 days old |
+| pinned by | *Restock/List/Summary* — *Longest delivery · pale red past 3 days* (4 days), *· plain at 3 days or less* (1 day), *· plain with none* |
+
+```mermaid
+flowchart LR
+  O{"the longest delivery"} -->|"more than 3 days"| R["pale red card — n hari, its date"]
+  O -->|"3 days or less"| G["grey card"]
+  O -->|"none"| N["grey card — —"]
+```
+
+## the-warehouse-restock-cards-say-which-filter-narrows-them
+
+> Owner, in chat (2026-12-15): *"kasih keterangan kecil di bawah summary bahwa filter ini akan mempengaruhi statistik"*; then
+> its words: *"Filter team mempengaruhi statistik, kecuali bagian Ongkir COD."*, then *"Filter team -> Filter tim"*.
+
+```
+[Restok sedang dikirim 3] [Produk sedang dikirim 4] [Unit sedang dikirim 74] [Pengiriman terlama 4 hari] [Ongkir COD dibayar Rp 17.000]
+ⓘ Filter tim mempengaruhi statistik, kecuali bagian Ongkir COD.
+[⌕ Cari …                                ] [Dari ⌄] [Tag ⌄] [Dibuat oleh ⌄│…] [📅 7 hari] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| the line | 12px, muted, an `Info` icon before it, right under the cards and over the filter strip |
+| its words | the owner's: *Filter tim mempengaruhi statistik, kecuali bagian Ongkir COD.* — the team filter is *Dari*, which narrows the four queue cards; *Ongkir COD dibayar* follows nothing. The search, Tag, the person, the dates and the tab narrow the rows only. English: *The team filter affects these figures, except COD paid.* |
+| pinned by | *Restock/List/Summary* — *Icons and large figures* (the line between the cards and the strip) |
+
+```mermaid
+flowchart TD
+  D["Dari"] --> Q["the four queue cards"]
+  S["search · Tag · person · dates · tab"] --> R["the rows only"]
+  M["this month"] --> C["Ongkir COD dibayar"]
+```
+
+## the-phone-sheets-date-fills-its-row
+
+> Owner, in chat (2026-12-15), on the warehouse's restock list: *"di mobile yang tanggal tidak penuh, buat penuh"*.
+
+On a phone the date button in the filter sheet sat at its 13rem minimum in a full-width row. That is
+[a-phone-filters-from-a-sheet](context_decision.md#a-phone-filters-from-a-sheet) — *full-width controls* — not holding:
+`FilterField` stretches what it holds, and the date range wraps its button in a box (for its ×), so the box stretched
+and the button inside did not.
+
+| | |
+| --- | --- |
+| the fix | `FilterBar` exports `useInFilterSheet()`; `DateRangePicker` reads it and draws its trigger full width inside the sheet, as its `full` prop does |
+| reach | every screen with a date in its filter strip, on a phone — both restock lists, both batch lists, Retur, the warehouse order list, the order settlement, Analytic, the supplier report, a financial account and its report, liability and its payments — not this page alone; the desktop strip is unchanged |
+| pinned by | *Restock/List* — *Mobile* (the date as wide as *Dari*, at the same left) |
+
+```mermaid
+flowchart LR
+  F["FilterField in the sheet — 100%"] --> B["the date's box — 100%"]
+  B -->|"before"| N["the button — 13rem"]
+  B -->|"now, useInFilterSheet"| W["the button — 100%"]
+```
+
+## a-restock-filter-carries-its-icon
+
+> Owner, in chat (2026-12-15): *"filter kasih icon agar bisa dikenali"*, and *"Dari semua tim -> Semua tim"*.
+
+```
+[⌕ Cari restok, resi, order ID, atau SKU      ] [🏢 Semua tim ⌄] [🏷 Semua tag ⌄] [👤 Dibuat oleh ⌄│Siapa saja] [📅 7 hari] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| the team | `Building2` — the menu's icon for teams — at the field's start; the field reads **Semua tim** (English *Every team*), not *Dari semua tim* |
+| the tags | `Tags`, before the picks |
+| the person | `UserRound`, in the role button (*Dibuat oleh* ▾), the group's start |
+| the date, the search | unchanged — they already carried their calendar and magnifier |
+| how | `TeamSelect`'s and `RestockTagFilter`'s new `icon` prop, opt-in; the role button is the page's own. Every other screen's pickers are unchanged |
+| pinned by | *Restock/List/Filters* — *Every filter its icon* |
+
+```mermaid
+flowchart LR
+  T["Semua tim"] --- B["Building2"]
+  G["Semua tag"] --- A["Tags"]
+  P["Dibuat oleh"] --- U["UserRound"]
+  D["the date"] --- C["Calendar — already"]
+```
+
+## the-empty-list-says-to-widen-the-dates
+
+> Owner, in chat (2026-12-15): *"di empty tabel kalau filter tanggalnya terlalu rendah dan di statistik ada nilainya, kasih
+> keterangan coba perlebar range tanggalnya dan trigger buka tanggalnya kalau bisa"*.
+
+```
+[Restok sedang dikirim 3] …                       ← the cards count them, whatever the window
+[⌕ …] [🏢 Semua tim] [🏷 Semua tag] [👤 …] [📅 1 Jan 2020 – 2 Jan 2020] [↺ Reset]
+                    📅
+     Tidak ada restok di rentang tanggal ini
+     Statistik mencatat restok yang sedang dikirim di luar rentang ini.
+     Coba perlebar rentang tanggalnya.
+                [📅 Perlebar Tanggal]              ← opens the date panel
+```
+
+| | |
+| --- | --- |
+| when | the list is empty, the window is bounded (the 7 days it opens on count), the cards count at least one restock, the tab is one the cards count (*Semua Status*, *Dalam Perjalanan*, *Tiba*), and no search, tag or person narrows the rows — then the window is what hides them |
+| otherwise | the hints as before — *Tidak ada restok yang cocok* with Hapus Filter, or the empty tab's |
+| Perlebar Tanggal | outlined, its calendar icon; opens the date panel in place. On a phone the date sits in the filter sheet, so it opens the sheet and the panel in it |
+| how | `DateRangePicker`'s new `open` / `onOpenChange` and `FilterBar`'s `sheetOpen` / `onSheetOpenChange` — both optional, held by the caller here; every other screen's pickers and sheets open as before |
+| pinned by | *Restock/List/Filters* — *Too narrow dates · widen*, *· widen, phone*, *· a search keeps the usual hint* |
+
+```mermaid
+flowchart TD
+  E{"the list is empty"} --> W{"a bounded window, the cards count some, a tab they count, no search, tag or person?"}
+  W -->|"yes"| H["Tidak ada restok di rentang tanggal ini — Perlebar Tanggal"]
+  W -->|"no"| O["the usual hints"]
+  H -->|"desktop"| P["the date panel opens"]
+  H -->|"phone"| S["the sheet opens, the panel in it"]
+```
+
+## the-warehouse-restock-prints-from-the-bulk-card
+
+> Owner, in chat (2026-12-15): *"checkbox action seperti di order, actionnya bukan di atas"*, then *"sama action cetak
+> tidak perlu muncul di awal"*.
+
+```
+before                                                  now
+Restok                     [🖨 Cetak 2 Restok] [✕]      Restok
+…                                                       …
+Semua · Dalam Perjalanan · Tiba · …                     Semua · Dalam Perjalanan · Tiba · …
+[▣] Restok  Dari  …                                     ╭─────────────────────────────────────────────────────╮
+                                                        │ ☑ Pilih restok untuk dicetak sekaligus               │  nothing ticked
+                                                        │ Centang restok yang sudah Tiba atau Diterima …       │  no button
+                                                        ╰─────────────────────────────────────────────────────╯
+                                                        ╭─────────────────────────────────────────────────────╮
+                                                        │ (2 dipilih) dari maks. 50  [🖨 Cetak Label]  ✕ Batalkan Pilihan │  a tick
+                                                        ╰─────────────────────────────────────────────────────╯
+                                                        [▣] Restok  Dari  …
+```
+
+| | |
+| --- | --- |
+| the card | the order list's ([the-bulk-bar-instructs-until-a-tick](warehouse_order_list_decision.md#the-bulk-bar-instructs-until-a-tick)), between the status tabs and the table, on screen from the start — now ONE component, `components/chrome/BulkBar`, which the order list draws too ([a-lists-ticked-rows-act-from-the-bulk-card](context_decision.md#a-lists-ticked-rows-act-from-the-bulk-card)) |
+| nothing ticked | **Pilih restok untuk dicetak sekaligus** and **Centang restok yang sudah Tiba atau Diterima untuk mencetak labelnya bersamaan.** — no Cetak, not even a disabled one (owner: *"action cetak tidak perlu muncul di awal"*) |
+| a tick | the count as the badge — **n dipilih** — then **dari maks. 50**; **Cetak Label** (brand, solid — the card's one action); **Batalkan Pilihan** at the end, red ghost with ✕ |
+| *dari maks. 50*, not *dari N restok* | ⚠ my choice, not the owner's: the order list reads the count against the list's total, but these ticks outlast a tab and a filter ([the-list-prints-the-ticked-restocks](#the-list-prints-the-ticked-restocks)), so *12 dipilih dari 9 restok* could happen. The limit ([at-most-fifty-restocks-a-print](#at-most-fifty-restocks-a-print)) is always true |
+| Cetak Label carries no number | the badge holds the count, as the order list's Cetak Resi has none; every ticked restock prints, so nothing is counted apart |
+| at the limit | the line *Maksimal 50 restok sekali cetak — sisanya tidak bisa dicentang.* stays, now under the card |
+| a phone | the same card, two rows; Cetak Label in words, not a header icon. ⚠ On the narrowest phone (320px) Batalkan Pilihan goes under the count instead of past the card's edge, so the card is a line taller once ticked |
+| test ids | `restock-bulk-bar`, `-title`, `-hint`, `-count`, `-of`, `-clear` (was `restock-pick-clear`); `restock-print-picked` and `restock-pick-full` kept |
+| pinned by | *Restock / List / Print*: *The card above the table* (no button at the start, between the tabs and the rows, the same height once ticked), *Tick and print*, *Tick all on the page*, *At most 50*, *Tick on a phone*; *Components/Chrome/BulkBar* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [the-list-prints-the-ticked-restocks](#the-list-prints-the-ticked-restocks)
+says *Cetak N Restok* sits in the title's row with ✕ beside it, icons on a phone — its index row carries a 🔄; the
+section keeps its words. [labels-print-from-arrived](#labels-print-from-arrived)'s *every way in* row names *the list's
+Cetak N Restok* — it is the card's *Cetak Label* now.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Instruction
+  Instruction: nothing ticked — Pilih restok untuk dicetak sekaligus, the instruction, no button
+  Ticked: n dipilih dari maks. 50, Cetak Label, Batalkan Pilihan
+  Instruction --> Ticked: a box ticked
+  Ticked --> Instruction: Batalkan Pilihan, or the last tick undone
+  Ticked --> Labels: Cetak Label
+  Labels: Cetak Label, every ticked restock in the order ticked
+```
+
+## the-warehouse-restock-cards-say-not-finished
+
+> Owner, in chat (2026-12-15): *"unit dikirim ada pcs / Restok sedang dikirim -> Restok belum selesai, lainnya juga
+> begitu / dalam perjalanan atau di pintu -> dalam perjalanan atau menunggu ditempatkan, lainnya juga begitu / pengiriman
+> terlama itu tanggalnya jadi dari tanggal / ongkir cod bawahnya jadi di bulan ini · dari n restok"*.
+
+```
+┌ Restok belum selesai ▤ ┐ ┌ Produk belum selesai ▢ ┐ ┌ Unit belum selesai ▦ ┐ ┌ Pengiriman terlama ◷ ┐ ┌ Ongkir COD dibayar ✋ ┐
+│ 3                      │ │ 4                      │ │ 74 pcs               │ │ 4 hari               │ │ Rp 17.000              │
+│ dalam perjalanan atau  │ │ dalam perjalanan atau  │ │ dalam perjalanan atau│ │ dari 11 Des 2026     │ │ di bulan ini · dari 2  │
+│ menunggu ditempatkan   │ │ menunggu ditempatkan   │ │ menunggu ditempatkan │ │                      │ │ restok                 │
+└────────────────────────┘ └────────────────────────┘ └──────────────────────┘ └──────────────────────┘ └────────────────────────┘
+```
+
+| | before | now |
+| --- | --- | --- |
+| the three labels | *Restok / Produk / Unit sedang dikirim* | **Restok belum selesai**, **Produk belum selesai**, **Unit belum selesai** — what they count, Dalam Perjalanan and Tiba, is what is not accepted yet |
+| the three notes | *dalam perjalanan atau di pintu* · *jenis barang untuk dirakkan* · *untuk dihitung di pintu* | ONE note under all three: **dalam perjalanan atau menunggu ditempatkan** (`restock.inbound.restocksHint`; the other two keys are gone) |
+| the units' figure | *74* | **74 pcs** — *pcs* after the figure, smaller and quieter, through SummaryCard's new `unit`; `restock-stat-units-value` stays the bare number, `-unit` holds *pcs* |
+| the longest delivery's line | *11 Des 2026* | **dari 11 Des 2026** (*since …* in English); `restock-stat-oldest-date` still holds the date alone |
+| the COD's line | *bulan ini · 2 restok* | **di bulan ini · dari 2 restok** (*this month · from 2 restocks*) |
+| the empty list's hint | *… restok yang sedang dikirim di luar rentang ini …* | *… restok yang belum selesai di luar rentang ini …* — ⚠ my own follow-on, so the hint uses the cards' word |
+| English | *Restocks / Products / Units ongoing* · *on their way or at the door* | *Restocks / Products / Units not finished* · *on their way or waiting to be put away* |
+| pinned by | | *Restock / List / Summary*: *The cards' words* (the one note, pcs after the figure and smaller, *since*, *from n restocks*), *Icons and large figures*, *COD, this month only* |
+
+⚠ **The tester's spec** `restock_warehouse_wants_to_see_the_cod_it_paid.spec.ts` (lines 204, 213, 219) expects
+*this month · 2 restocks* — it reads *this month · from 2 restocks* now. Reported, not edited.
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): the pictures and the *the labels* / *COD* rows of
+[the-warehouse-restock-summary-stays-above-the-filters](#the-warehouse-restock-summary-stays-above-the-filters),
+[the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure),
+[the-longest-delivery-is-pale-red-past-three-days](#the-longest-delivery-is-pale-red-past-three-days) and
+[the-empty-list-says-to-widen-the-dates](#the-empty-list-says-to-widen-the-dates) still say *sedang dikirim*, *di pintu*
+and *bulan ini · n restok* — each written with the words it had that morning; read them with these.
+
+```mermaid
+flowchart LR
+  Q["the queue — Dalam Perjalanan and Tiba"] --> R["Restok belum selesai"]
+  Q --> P["Produk belum selesai"]
+  Q --> U["Unit belum selesai — n pcs"]
+  R --> N["one note: dalam perjalanan atau menunggu ditempatkan"]
+  P --> N
+  U --> N
+  Q --> O["Pengiriman terlama — n hari, dari the date"]
+  C["the COD paid this month"] --> L["di bulan ini · dari n restok"]
+```
+
+## a-large-strips-figures-are-one-size
+
+> Owner, in chat (2026-12-15): *"yang warnanya beda kayaknya ukuran fontnya beda, samakan saja"* — the pale blue lead
+> card, *Restok belum selesai*, drew its figure at 24px beside four at 20px.
+
+```
+before                                              now
+┌ Restok belum selesai ┐ ┌ Produk belum selesai ┐    ┌ Restok belum selesai ┐ ┌ Produk belum selesai ┐
+│ 3        ← 24px      │ │ 4        ← 20px      │    │ 3        ← 20px      │ │ 4        ← 20px      │
+```
+
+| | |
+| --- | --- |
+| the figures | every card of the strip at 20px (`xl`), Lato Black — the lead card included |
+| the lead card | still leads by its pale blue ground (`lead.*`) alone; a figure one size up beside it read as a mistake |
+| where | SummaryCard's `large` — only the warehouse restock list sets it, so no other strip changes. A strip without `large` keeps the lead card's size up (`lg` over `md`) |
+| pinned by | *Restock / List / Summary*: *Icons and large figures* (every figure 20px, weight 900) |
+
+**What it narrows** (HARD RULE 11): [the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure)
+says the lead card's figure is `2xl` (24px) — its index row carries a 🔄; the section keeps its words.
+
+```mermaid
+flowchart LR
+  L["large set — the warehouse restock list"] --> X["every figure xl, 20px, Lato Black"]
+  N["large not set — every other strip"] --> E["the lead card lg, the rest md, as before"]
+```
+
+## the-tandai-tiba-dialog-asks-the-cod-first
+
+> Owner, in chat (2026-12-15): *"tandai tiba modal / radionya taruh paling atas / pilihan Tanpa Ongkir COD dan Ada Ongkir
+> COD / default tanpa di bawahnya ada keterangan / resi ini pengiriman ini akan diubah menjadi <diterima> -> badge status /
+> resinya copyable / pastikan bahwa restok sudah sesuai, jika ada kesalahan tim penjual masih bisa memperbaikinya meski
+> status sudah diubah menjadi Diterima / yang ada ongkir cuma formnya saja, sama keterangan ada di sebelum form, bahwa
+> ongkir cod akan ditagih ke tim penjual"*.
+
+```
+Tandai Tiba Restok #501                                         ✕
+(• Tanpa Ongkir COD) (  Ada Ongkir COD )                        ← the pills lead the dialog
+
+Tanpa:  Resi [JNE0123456 ⧉] akan diubah menjadi [Tiba]          ← "Pengiriman ini akan diubah menjadi [Tiba]" with no resi
+        Pastikan bahwa restok sudah sesuai. Jika ada kesalahan, tim penjual masih bisa
+        memperbaikinya meski status sudah diubah menjadi Tiba.
+
+Ada:    ⓘ Ongkir COD akan ditagih ke tim penjual.
+        Jumlah *  [ Rp … ]   Untuk apa (opsional) [ … ] 0/200
+        Foto nota (opsional)  [📷]
+                                                     [Belum] [Tandai Tiba]
+```
+
+| | |
+| --- | --- |
+| the pills | first in the dialog, under its title — **Tanpa Ongkir COD** · **Ada Ongkir COD**, Tanpa the default. No *Ongkir COD dari kurir* title and no hint above them: the pills say it |
+| Tanpa | **Resi** + the resi as `CopyText` (mono, its copy button) — or **Pengiriman ini** when the restock has none — **akan diubah menjadi** + the status badge (`RestockStatusBadge`, ARRIVED); then *Pastikan bahwa restok sudah sesuai …* in the muted tone |
+| ⚠ *Tiba*, not *Diterima* | the owner wrote *<diterima>* and *diubah menjadi Diterima*; Tandai Tiba moves a restock to **Tiba** — Diterima is Terima's ([tiba-marks-and-terima-is-final](#tiba-marks-and-terima-is-final): *"tiba itu untuk menandai, diterima itu final"*), and the selling team's correction runs until Terima. So the badge and the sentence say **Tiba**. My reading — reported in chat for the owner to overrule |
+| a lost box | Tanpa opens with *Restok ini sudah ditandai hilang, dan paketnya ternyata datang.* ([a-late-lost-box-is-signed-for-as-arrived](../../business/inventory/restock_decision.md#a-late-lost-box-is-signed-for-as-arrived)), then the same lines |
+| Ada | **the form alone** — the amount (required), *Untuk apa* and the slip's photo (optional) — after one line, ⓘ **Ongkir COD akan ditagih ke tim penjual.** The Tanpa lines are not drawn |
+| the parts | `CourierChargeFields` — the fields, split out of `CourierCharge`, which still draws them for Terima and the reshipping inbound's Set Arrived, unchanged |
+| words removed | `restock.actions.sign.message`, `.messageLost` (only this dialog read them). `.tracking`, `.noTracking`, `.courierHint` stay: the reshipping inbound's dialog reads them |
+| test ids | kept — `sign-courier` (now the dialog's body), `-asked`, `-asked-none`, `-asked-yes`, `-charge`, `-note`, `-photo-*`, so the tester's specs still find them; new: `sign-courier-none`, `sign-becomes`, `sign-receipt`, `sign-becomes-status`, `sign-check-first`, `sign-courier-billed` |
+| not here | the reshipping inbound's *Set Arrived — Reshipping* dialog (`features/restockResolution/InboundActions`) keeps the old shape — only the restock's was asked for |
+| pinned by | *Features/Restock/WarehouseRestockActions*: *Tandai Tiba — the COD asked first*, *— no resi, this shipment*, *— a lost box says so*, *SetArrivedNotesTheChargeWithNoNote* |
+
+**What it narrows** (HARD RULE 11): [the-charge-is-asked-for-before-it-is-filled](#the-charge-is-asked-for-before-it-is-filled)
+draws the pills under a title and its hint (*Ongkir COD dari kurir* · *Tidak ada* · *Ada*) — in this dialog they lead,
+titled by their own words; Terima keeps the old shape. Its index row carries a 🔄; the section keeps its words.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Tanpa
+  Tanpa: Tanpa Ongkir COD — the resi becomes Tiba, the selling team can still correct it
+  Ada: Ada Ongkir COD — billed to the selling team, then the form
+  Tanpa --> Ada: Ada picked
+  Ada --> Tanpa: Tanpa picked, what was typed is kept on screen
+  Tanpa --> Tiba: Tandai Tiba
+  Ada --> Tiba: Tandai Tiba, once the amount is in
+  Tiba: the restock is Tiba, the charge kept if any
+```
+
+## the-tandai-tiba-dialog-shows-the-restock
+
+> Owner, in chat (2026-12-15): *"kalau bisa tingginya tanpa sama ada ongkir sama. ditanpa ongkir buat info restoknya
+> lebih bagus dan kelihatan, pengirimannya belum ada"*; then, on the card's *Pengiriman* row (courier and resi together):
+> *"bedakan kurir dan resinya"*.
+
+```
+(• Tanpa Ongkir COD) (  Ada Ongkir COD )            (  Tanpa Ongkir COD) (• Ada Ongkir COD )
+╭───────────────────────────────────────────╮       ⓘ Ongkir COD akan ditagih ke tim penjual.
+│ Dari        [TM] Toko Melati              │       Jumlah *        Untuk apa (opsional)
+│ Kurir       [JNE]                         │       [ Rp …   ]      [ …                  ] 0/200
+│ Resi        JNE0123456789 ⧉               │
+│ Produk      3 produk · 64 pcs             │       Foto nota (opsional)
+│ ───────────────────────────────────────── │       [📷 Tambah Foto]
+│ Pengiriman ini akan diubah menjadi [Tiba] │
+╰───────────────────────────────────────────╯
+Pastikan bahwa restok sudah sesuai. …
+                       ← one height: the dialog does not move when the pill changes →
+```
+
+| | |
+| --- | --- |
+| the card | a muted, bordered card of what arrives — **Dari**: the team, `TeamItem size="xs"` ([a-team-of-a-known-type-shows-no-badge](context_decision.md#a-team-of-a-known-type-shows-no-badge)); **Kurir**: the courier's badge (`ShipmentChannelBadge`, its logo); **Resi**: the resi as `CopyText`, or *Tanpa resi* — two rows, not one *Pengiriman* row (owner: *"bedakan kurir dan resinya"*); **Produk**: *n produk · m pcs*, bold — the lines and the pieces ordered |
+| the sentence | at the card's foot, under a line: *Pengiriman ini akan diubah menjadi* + the Tiba badge. Always *Pengiriman ini* now — the resi is in the card, so *Resi … akan diubah* would say it twice |
+| under it | *Pastikan bahwa restok sudah sesuai …*, as before; a lost box's line still comes first |
+| one height | Tanpa and Ada are drawn in ONE grid cell, the one not picked `visibility: hidden` (no tab stop, not read out), so the dialog is as tall as the taller of the two in either state — on a phone too, where the form wraps taller. The hidden copy carries none of the shown one's test ids (`sign-courier-ghost-*` for the form, none for the card) |
+| the reads | the team by `useTeamsByIds` and the courier by `useShipmentChannelsByIds` — both name lookups (`referenceQuery`), the list's own reads already cached them |
+| words | new: `restock.actions.sign.factFrom`, `factCourier`, `factReceipt`, `noReceipt`, `factProducts`, `productsLine`; removed: `receiptLead` |
+| pinned by | *Features/Restock/WarehouseRestockActions*: *Tandai Tiba — the COD asked first* (the card's four rows, the resi under the courier, the sentence inside it, the dialog's height and top unchanged at Ada and back), *— no resi, this shipment* (*No tracking number* in the Resi row) |
+
+**What it narrows** (HARD RULE 11): [the-tandai-tiba-dialog-asks-the-cod-first](#the-tandai-tiba-dialog-asks-the-cod-first)
+draws Tanpa as two lines — *Resi [⧉] akan diubah menjadi [Tiba]*, *Pengiriman ini* with no resi — and nothing of the
+shipment's courier. Its index row carries a 🔄; the section keeps its words.
+
+```mermaid
+flowchart TB
+  D["Tandai Tiba dialog"] --> P["the pills — Tanpa or Ada"]
+  P --> C["one grid cell"]
+  C --> T["Tanpa — the restock card: Dari, Kurir, Resi, Produk, then Pengiriman ini akan diubah menjadi Tiba"]
+  C --> A["Ada — billed to the selling team, then the form"]
+  T -.->|"hidden under Ada, its height kept"| C
+  A -.->|"hidden under Tanpa, its height kept"| C
+```
+
+## a-cell-with-a-modal-opens-it-not-the-record
+
+> Owner, in chat (2026-12-15), on the warehouse restock list: *"jangan buka detail di kolom aksi dan tag jika punya modal,
+> jika tidak buka detail"*.
+
+```
+#501  Toko Melati  …  [Dalam Perj.]  [Prioritas +2]  …  [Tandai Tiba] ⋯
+└──── a click opens the restock ────┘ └── Tag ──────┘    └──── Aksi ────┘
+                                      opens Ubah Tag     a click beside the button
+                                      (may tag)          opens nothing (an act is here)
+                                      opens the restock  opens the restock
+                                      (a monitor)        (no act — no button, no ⋯)
+```
+
+| | |
+| --- | --- |
+| the Tag cell | for whoever may tag (`mayTagRestock` — every role but a monitor) a click anywhere in it opens **Ubah Tag**, the same popup as the ⋯'s item, and not the restock. ⚠ My reading of *"jika punya modal"* for this column: the cell had no modal before — tagging was only in the ⋯ — and the Tag cell's modal is *Ubah Tag*. Reported in chat for the owner to overrule |
+| the Aksi cell | while it holds an act (the step button or a ⋯ with items) a click on the cell beside them opens nothing — a near-miss, not a wish to leave the list. The button and the ⋯ open their own as before |
+| no modal | a monitor's Tag cell, and an Aksi cell with no act (a monitor's 501), open the restock as the rest of the row does |
+| a phone | unchanged — the block's acts already keep their taps; its tags are part of the block, which opens the restock |
+| test ids | `restock-tags-cell-<id>` carries `data-opens="tags"` when it opens Ubah Tag; new: `restock-acts-cell-<id>` |
+| pinned by | *Restock / List / Actions*: *The Tag cell opens Ubah Tag, not the restock*, *The Aksi cell beside its button opens nothing*, *A monitor — the Tag and Aksi cells open the restock*, *A monitor — an Aksi cell with no act opens the restock* |
+
+```mermaid
+flowchart LR
+  C["a click in a row"] --> W{"which cell"}
+  W -->|"Tag, the reader may tag"| T["Ubah Tag opens"]
+  W -->|"Aksi, an act is in it"| N["nothing opens, unless the button or the ⋯ was hit"]
+  W -->|"Tag or Aksi with no modal, or any other cell"| R["the restock opens"]
+```
+
+## the-ubah-tag-popup-shows-the-restock
+
+> Owner, in chat (2026-12-15), on the restock list's *Ubah Tag*: *"tampilan edit tag kurang, kasih info restoknya, tagnya
+> buat lebih besar di modal, tag sistem tidak bisa dibuat oleh selling dan warehouse, tag biasa kasih icon juga"*; then,
+> on a first card of five rows: *"infonya tidak perlu selengkap itu"* and *"buat semacam identity card"* — a sketch of a
+> tile, a bold *Order #001284* with a name under it and a status badge at the right — *"misal gini, bawahnya itu resi dan
+> kurir"*; then *"Restok #id jadi resi saja, bold resinya copyable"* and *"lalu tagsnya masukkan ke dalam card yang punya
+> min height biar modalnya sedikit lebih tinggi"*.
+
+```
+Tag · #501                                                   ×
+╭──────────────────────────────────────────────────────────╮
+│ [▤]  JNE0123456789 ⧉                   [Dalam Perjalanan] │   ← the resi, bold, copyable
+│      [JNE]                                                │
+╰──────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────╮
+│ [🔒 Audit Gudang] [🏷 Prioritas ×] [🏷 Lebaran ×]          │   ← a size up; the card at least 6rem
+│                                                          │
+╰──────────────────────────────────────────────────────────╯
+[ Tambah tag…                                        ]
+🔒 Tag sistem tidak bisa dibuat oleh tim penjual dan gudang — di sini hanya tag biasa.
+                                                      [Selesai]
+```
+
+| | |
+| --- | --- |
+| the identity card | `RestockIdentityCard` (features/restock), over the box: a muted, bordered card; a 40px tile with the menu's Restok icon (`ClipboardList`); the **resi** as the title — bold, mono, a `CopyText` (cut with "…" and whole in its tooltip when long), or *Tanpa resi* muted when there is none; the courier's badge under it (`ShipmentChannelBadge`, its logo); the status badge at the card's right. No *Restok #501* — the dialog's own title says *Tag · #501* — no team, no products (*"tidak perlu selengkap itu"*). On a phone the badge stays inside the sheet |
+| the tags card | in the popup the chips sit in a bordered card of their own, `minH="6rem"` — two rows of chips — so the dialog is a little taller and does not jump while tags come and go; the add box and the note under it. The restock pages' Tag box is unchanged |
+| the chips | in this popup a size up from the row's (`RestockTagChip size="lg"`); a custom tag carries a tag icon (`withIcon`), as a system tag carries its lock — the row's narrow chips stay without one, their room is the name's |
+| the system note | to whoever may tag: a lock and *Tag sistem tidak bisa dibuat oleh tim penjual dan gudang — di sini hanya tag biasa.* (`restock.tags.systemNote`) — the box offers no *Buat tag sistem* in these teams, Root's included ([a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team)) |
+| ⚠ my choice | *Tanpa resi* for the title when there is none, rather than falling back to *Restok #501* — the dialog's title already carries the reference |
+| Tandai Tiba | keeps the full card (`RestockInfoCard`, [the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock)) — it acts on the box, and its rows are what is checked against it. The two cards are two components; `RestockInfoCard` lost its `status` row, which only this popup had used |
+| test ids | `restock-list-tag-restock-<id>` and its `-tile`, `-title`, `-receipt-value`, `-courier`, `-status`; `restock-tags-card`; a chip's `-icon` |
+| pinned by | *Restock / List / TagEdit*: *Ubah Tag shows the restock's identity card, its tags in a card* (the resi the title, bold and a button; the courier under it, the status at its right, no #id, team or products; the tile at the left; the tags card at least 96px holding the chips, the add box after it; the popup chip taller than the row's; the lock and the icon; the note), *phone: the block's ⋯ then Edit Tags opens a sheet* (the status badge inside the sheet); *Features/Restock/RestockIdentityCard*: the resi the title, no resi, a long resi cut at 320px |
+
+**What it narrows** (HARD RULE 11): [ubah-tag-is-in-every-tagged-lists-row-menu](context_decision.md#ubah-tag-is-in-every-tagged-lists-row-menu)
+draws each list's popup as the domain's Tag box alone. The restock lists' popup now leads with the restock's identity
+card; the other lists' popups are unchanged — the owner said this of the restock list, and a card for every domain is
+theirs to ask.
+
+```mermaid
+flowchart TB
+  R["a restock row — Tag cell, or ⋯ then Ubah Tag"] --> P["Ubah Tag — a dialog, a sheet on a phone"]
+  P --> I["the identity card — tile, the resi bold and copyable, the courier under it, the status at the right"]
+  P --> B["the Tag box — the chips in a card of at least 6rem, a size up, a lock or a tag icon on each"]
+  B --> A["the add box — Buat tag only"]
+  A --> L["the note — no system tag is made by a selling or warehouse team"]
+```
+
+## a-system-tag-is-not-made-from-a-selling-or-warehouse-team
+
+> Owner, in chat (2026-12-15): *"tag sistem tidak boleh dibuat oleh selling dan warehouse"* — said again after the first
+> pass had only written a note for a team's user, while Root or the Administrator acting inside Toko Melati or Gudang Pusat
+> was still offered *Buat tag sistem "…"*.
+
+```
+in a SELLING or WAREHOUSE team — Root acting in it included:
+  [ Stok Opname|                   ]
+  ┌────────────────────────────────┐
+  │ + Buat tag “Stok Opname”        │        ← the custom create only
+  └────────────────────────────────┘        ✗ Buat tag sistem “Stok Opname”
+```
+
+| | |
+| --- | --- |
+| the rule | the restock tag box (the detail pages' and the list popup's — one `TagAdder`) offers *Buat tag sistem* only when `api.createSystem`: an admin (`admin`, Root / the Administrator) AND the current team is neither SELLING nor WAREHOUSE (`useRestockTags`, `current.teamType`). Every restock tag box is in one of those teams today, so nobody makes a system tag from a screen |
+| what an admin keeps | putting a system tag on and taking it off, *Kelola tag* (rename, delete) — the owner's word is *dibuat*, made. The admin's hint drops its *membuat tag sistem* (`restock.tags.adminHint`) |
+| the note | the popup's note now says it to everyone who may tag, Root included ([the-ubah-tag-popup-shows-the-restock](#the-ubah-tag-popup-shows-the-restock)) |
+| ⚠ scope | the restock tags only — said on the restock list. The order, Kirim Paket and product tag boxes still offer Root *Buat tag sistem* inside a selling or warehouse team |
+| the server | unchanged: `RestockTagSystemCreate` still answers Root / the Administrator — the screen no longer asks it |
+| pinned by | *Restock / Selling Detail / Tags*: *Admin — take a system tag off, make none from a selling team* (was *make a system tag, take one off*); *Restock / List (selling) / TagEdit*: *Root — × on a system tag, makes none, the app's stay locked* |
+
+**Conflict with a business decision** (recorded here, not in `docs/business`):
+[custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](../../business/inventory/restock_decision.md#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps)
+says a system tag is the admins' and the app's — *"only they make one"*. With this rule no screen lets an admin make one
+any more: the only system tags that can come into being are the app's own (the problem tags). Where an admin makes a system
+tag — a root-team screen, or nowhere — is not decided.
+
+**What it narrows** (HARD RULE 11): [the-restock-tags-prototype-is-accepted](#the-restock-tags-prototype-is-accepted)'s
+*Root / the Administrator … a second create, Buat tag sistem* no longer holds inside a selling or warehouse team; its
+section keeps its words.
+
+```mermaid
+flowchart LR
+  T["a new name typed in the restock tag box"] --> C["Buat tag — always offered"]
+  T --> Q{"an admin, and the team is neither selling nor warehouse"}
+  Q -->|"yes — no such restock screen today"| S["Buat tag sistem"]
+  Q -->|"no"| N["no system create — the popup's note says so"]
 ```

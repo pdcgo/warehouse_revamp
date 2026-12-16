@@ -220,6 +220,9 @@ export const InboundPhoneSheet: Story = {
     await layerHears(sheet);
     await expect(within(sheet).getByText("Tags · #506")).toBeVisible();
     await expect(sheet.getBoundingClientRect().width).toBeGreaterThanOrEqual(window.innerWidth - 1);
+    // The restock's identity card fits the sheet — its status badge not pushed past the edge.
+    const status = within(sheet).getByTestId("restock-list-tag-restock-506-status").getBoundingClientRect();
+    await expect(status.right).toBeLessThanOrEqual(sheet.getBoundingClientRect().right);
     // A sheet from the bottom — its foot on the screen's foot (a dialog stands from the top).
     await expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(1);
 
@@ -285,5 +288,72 @@ export const InboundEveryCloseGivesTheFocusBack: Story = {
 
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
     await expect(restockTagScenario.calls).toEqual([]);
+  },
+};
+
+/**
+ * UBAH TAG SHOWS THE RESTOCK FIRST (owner, 2026-12-15: *"tampilan edit tag kurang, kasih info restoknya, tagnya buat lebih
+ * besar di modal, tag sistem tidak bisa dibuat oleh selling dan warehouse, tag biasa kasih icon juga"*,
+ * the-ubah-tag-popup-shows-the-restock) — then *"infonya tidak perlu selengkap itu"* and *"buat semacam identity card …
+ * bawahnya itu resi dan kurir"*, then *"Restok #id jadi resi saja, bold resinya copyable"* and *"tagsnya masukkan ke
+ * dalam card yang punya min height"*: 501's identity card (a tile, the resi bold and copyable, the courier under it, the
+ * status at its right) over the box; the chips in a card of their own, a size up from the row's, a custom one with a tag
+ * icon as a system one has its lock; and that no system tag is made from a warehouse team (*"tag sistem tidak boleh
+ * dibuat oleh selling dan warehouse"*).
+ */
+export const UbahTagShowsTheRestock: Story = {
+  name: "Restok Masuk — Ubah Tag shows the restock's identity card, its tags in a card",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const rowChip = canvas.getByTestId(`restock-tags-501-${TAG.audit}`);
+    const popup = await openRowTags(canvas, "501");
+    const inside = within(popup);
+
+    // The identity card, before the box: the tile, the resi as its title — bold, a copy button — the courier under it,
+    // the status at its right; and no more (no #id, no team, no products).
+    const card = inside.getByTestId("restock-list-tag-restock-501");
+    const title = inside.getByTestId("restock-list-tag-restock-501-title");
+    const resi = inside.getByTestId("restock-list-tag-restock-501-receipt-value");
+    await expect(title).toHaveTextContent(/^JNE0123456789$/);
+    await expect(title.contains(resi)).toBe(true);
+    await expect(resi.tagName).toBe("BUTTON");
+    await expect(Number(getComputedStyle(resi).fontWeight)).toBeGreaterThanOrEqual(700);
+    await waitFor(() => expect(inside.getByTestId("restock-list-tag-restock-501-courier")).toHaveTextContent(/^JNE$/));
+    const status = inside.getByTestId("restock-list-tag-restock-501-status");
+    await expect(status).toHaveTextContent("Ongoing");
+    await expect(card).not.toHaveTextContent("#501");
+    await expect(card).not.toHaveTextContent("Toko Melati");
+    await expect(card).not.toHaveTextContent("64 pcs");
+    const tile = inside.getByTestId("restock-list-tag-restock-501-tile").getBoundingClientRect();
+    const named = title.getBoundingClientRect();
+    const under = inside.getByTestId("restock-list-tag-restock-501-courier").getBoundingClientRect();
+    await expect(tile.right).toBeLessThanOrEqual(named.left);
+    await expect(under.top).toBeGreaterThanOrEqual(named.bottom - 1);
+    await expect(status.getBoundingClientRect().left).toBeGreaterThan(named.right);
+    const box = inside.getByTestId("restock-tags-box");
+    await expect(card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // The chips in a card of their own, at least 6rem tall though 501's three fit on one row; the add box under it.
+    const tagsCard = inside.getByTestId("restock-tags-card");
+    await expect(tagsCard.contains(inside.getByTestId("restock-tags"))).toBe(true);
+    await expect(tagsCard.getBoundingClientRect().height).toBeGreaterThanOrEqual(96);
+    await expect(tagsCard.contains(inside.getByTestId("restock-tag-add"))).toBe(false);
+    await expect(
+      tagsCard.compareDocumentPosition(inside.getByTestId("restock-tag-add")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // A size up from the row's chip; the system one locked, a custom one with its tag icon.
+    const system = inside.getByTestId(`restock-tag-${TAG.audit}`);
+    await expect(system.getBoundingClientRect().height).toBeGreaterThan(rowChip.getBoundingClientRect().height);
+    await expect(inside.getByTestId(`restock-tag-${TAG.audit}-lock`)).toBeInTheDocument();
+    await expect(inside.getByTestId(`restock-tag-${TAG.prioritas}-icon`)).toBeInTheDocument();
+    await expect(inside.queryByTestId(`restock-tag-${TAG.prioritas}-lock`)).toBeNull();
+    // The row's own chip keeps its room for the name — no icon there.
+    await expect(canvas.queryByTestId(`restock-tags-501-${TAG.prioritas}-icon`)).toBeNull();
+
+    // No system tag is made from a warehouse team — said, under the add box.
+    await expect(inside.getByTestId("restock-tags-system-note")).toHaveTextContent(
+      "System tags can't be created by selling or warehouse teams — only regular tags here.",
+    );
   },
 };

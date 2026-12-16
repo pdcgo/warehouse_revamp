@@ -101,59 +101,99 @@ export function CourierCharge({
       />
 
       {asked && (
-        <>
-          <Flex gap="field" wrap="wrap" align="flex-start">
-            <Field.Root required maxW={{ base: "full", md: "14rem" }}>
-              <Field.Label>
-                {t("restock.accept.courier.amount")}
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
-            </Field.Root>
-
-            {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
-            <Field.Root flex="1" minW={{ base: "full", md: "16rem" }} maxW="32rem">
-              <Field.Label>
-                {t("restock.accept.courier.note")}{" "}
-                <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
-                  {t("restock.accept.courier.optional")}
-                </Text>
-              </Field.Label>
-              <Textarea
-                value={note}
-                maxLength={MAX_CHARGE_NOTE}
-                rows={2}
-                autoresize
-                placeholder={t("restock.accept.courier.notePlaceholder")}
-                data-testid={`${testId}-note`}
-                onChange={(e) => onNote(e.target.value)}
-              />
-              {/* How much of the limit is used (a-limited-field-shows-its-count). */}
-              <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
-                {note.length}/{MAX_CHARGE_NOTE}
-              </Field.HelperText>
-            </Field.Root>
-          </Flex>
-
-          {onPhoto && (
-            <Field.Root>
-              <Field.Label>
-                {t("restock.accept.courier.photo")}{" "}
-                <Text as="span" color="fg.subtle" fontWeight="normal">
-                  {t("restock.accept.courier.optional")}
-                </Text>
-              </Field.Label>
-              <PhotoPick
-                value={photo}
-                onChange={onPhoto}
-                uploadTo={photoUploadTo}
-                alt={t("restock.accept.courier.photoAlt")}
-                testId={`${testId}-photo`}
-              />
-            </Field.Root>
-          )}
-        </>
+        <CourierChargeFields
+          amount={amount}
+          note={note}
+          onAmount={onAmount}
+          onNote={onNote}
+          photo={photo}
+          onPhoto={onPhoto}
+          photoUploadTo={photoUploadTo}
+          testId={testId}
+        />
       )}
     </Stack>
+  );
+}
+
+/**
+ * THE CHARGE'S FIELDS ALONE — the amount (required), what it was for and the slip's photo (both optional). CourierCharge
+ * draws them under its title and pills; the restock's Tandai Tiba dialog draws them under its own pills at the top
+ * (the-tandai-tiba-dialog-asks-the-cod-first). Same test ids as CourierCharge's: `<testId>-charge`, `-note`, …
+ */
+export function CourierChargeFields({
+  amount,
+  note,
+  onAmount,
+  onNote,
+  photo = null,
+  onPhoto,
+  photoUploadTo,
+  testId,
+}: {
+  amount: string;
+  note: string;
+  onAmount: (value: string) => void;
+  onNote: (value: string) => void;
+  photo?: DoorPhoto | null;
+  onPhoto?: (photo: DoorPhoto | null) => void;
+  photoUploadTo?: bigint;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <Flex gap="field" wrap="wrap" align="flex-start">
+        <Field.Root required maxW={{ base: "full", md: "14rem" }}>
+          <Field.Label>
+            {t("restock.accept.courier.amount")}
+            <Field.RequiredIndicator />
+          </Field.Label>
+          <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
+        </Field.Root>
+
+        {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
+        <Field.Root flex="1" minW={{ base: "full", md: "16rem" }} maxW="32rem">
+          <Field.Label>
+            {t("restock.accept.courier.note")}{" "}
+            <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
+              {t("restock.accept.courier.optional")}
+            </Text>
+          </Field.Label>
+          <Textarea
+            value={note}
+            maxLength={MAX_CHARGE_NOTE}
+            rows={2}
+            autoresize
+            placeholder={t("restock.accept.courier.notePlaceholder")}
+            data-testid={`${testId}-note`}
+            onChange={(e) => onNote(e.target.value)}
+          />
+          {/* How much of the limit is used (a-limited-field-shows-its-count). */}
+          <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
+            {note.length}/{MAX_CHARGE_NOTE}
+          </Field.HelperText>
+        </Field.Root>
+      </Flex>
+
+      {onPhoto && (
+        <Field.Root>
+          <Field.Label>
+            {t("restock.accept.courier.photo")}{" "}
+            <Text as="span" color="fg.subtle" fontWeight="normal">
+              {t("restock.accept.courier.optional")}
+            </Text>
+          </Field.Label>
+          <PhotoPick
+            value={photo}
+            onChange={onPhoto}
+            uploadTo={photoUploadTo}
+            alt={t("restock.accept.courier.photoAlt")}
+            testId={`${testId}-photo`}
+          />
+        </Field.Root>
+      )}
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, Combobox, Flex, HStack, Icon, Portal, Span, Stack, Text, createListCollection } from "@chakra-ui/react";
+import { Box, Button, Combobox, Flex, HStack, Icon, Portal, Span, Stack, Text, createListCollection } from "@chakra-ui/react";
 import { Lock, Plus, Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -26,7 +26,8 @@ import { RestockTagManageDialog } from "./RestockTagManageDialog";
 //     first and no create — "prioritas" puts the existing *Prioritas* on, it never makes a twin;
 //   · A SYSTEM TAG IS THE ADMINS' AND THE APP'S: a team's user sees it locked (no ×), and finds one only greyed in the
 //     add list, saying only an admin can put it on; Root / the Administrator get its ×, see system tags offered, and a
-//     second create, *Buat tag sistem "…"*. The APP's own — the problem tags, put on at Terima
+//     second create, *Buat tag sistem "…"* — but never from a selling or a warehouse team, which is every team this box
+//     is in today (a-system-tag-is-not-made-from-a-selling-or-warehouse-team, `api.createSystem`). The APP's own — the problem tags, put on at Terima
 //     (a-restock-problem-is-a-system-tag) — stay locked for an admin too: when they come off is not decided;
 //   · WHO MAY TAG: anyone the screen lets write on the restock — every role on either side but a monitor, in EVERY status
 //     (the owner's 🔄 under the-restock-tags-prototype-is-accepted, as the-note-is-edited-in-any-status); a custom tag
@@ -64,25 +65,50 @@ export function RestockTagsBox({
       ? `${t("restock.tags.shared")} ${t("restock.tags.lockedHint")}`
       : t("restock.tags.shared");
 
+  const chips =
+    tags.length === 0 ? (
+      <SectionEmpty>{t("restock.tags.none")}</SectionEmpty>
+    ) : (
+      <HStack gap="2" wrap="wrap" data-testid="restock-tags">
+        {tags.map((tag) => (
+          <RestockTagChip
+            key={tag.id.toString()}
+            tag={tag}
+            maxW="full"
+            // In a row's popup a size up, and a custom tag with its icon too (the-ubah-tag-popup-shows-the-restock).
+            size={compact ? "lg" : "md"}
+            withIcon={compact}
+            onRemove={removable(tag) ? () => void api.remove(requestId, tag) : undefined}
+            testId={`restock-tag-${tag.id}`}
+          />
+        ))}
+      </HStack>
+    );
+
   return (
     <Stack gap="3" data-testid="restock-tags-box">
-      {tags.length === 0 ? (
-        <SectionEmpty>{t("restock.tags.none")}</SectionEmpty>
+      {/* In a row's popup the chips sit in a card of their own, never shorter than two rows of them (owner: *"tagsnya
+          masukkan ke dalam card yang punya min height biar modalnya sedikit lebih tinggi"*) — so the dialog does not shrink
+          to a sliver for a restock with one tag, and does not jump while two rows' worth come and go. */}
+      {compact ? (
+        <Box borderWidth="1px" borderColor="border" borderRadius="l2" p="3" minH="6rem" data-testid="restock-tags-card">
+          {chips}
+        </Box>
       ) : (
-        <HStack gap="2" wrap="wrap" data-testid="restock-tags">
-          {tags.map((tag) => (
-            <RestockTagChip
-              key={tag.id.toString()}
-              tag={tag}
-              maxW="full"
-              onRemove={removable(tag) ? () => void api.remove(requestId, tag) : undefined}
-              testId={`restock-tag-${tag.id}`}
-            />
-          ))}
-        </HStack>
+        chips
       )}
 
-      {api.writable && <TagAdder requestId={requestId} on={tags} api={api} />}
+      {api.writable && <TagAdder requestId={requestId} on={tags} api={api} withIcon={compact} />}
+
+      {/* NO SYSTEM TAG IS MADE HERE, said in a row's popup to whoever may tag (owner: *"tag sistem tidak boleh dibuat oleh
+          selling dan warehouse"*, a-system-tag-is-not-made-from-a-selling-or-warehouse-team) — Root acting in the team
+          too: the add box offers no *Buat tag sistem*, so the popup says why. */}
+      {compact && api.writable && !api.createSystem && (
+        <Flex align="center" gap="1.5" color="fg.muted" data-testid="restock-tags-system-note">
+          <Icon as={Lock} boxSize="3.5" flexShrink={0} />
+          <Text fontSize="xs">{t("restock.tags.systemNote")}</Text>
+        </Flex>
+      )}
 
       {/* The hint and the admins' Kelola tag — the restock pages' only; a row's popup goes without both (#234). */}
       {!compact && (
@@ -125,7 +151,18 @@ function optionText(option: AddOption): string {
  * name IS what was typed (any case) first, then the others that contain it; then, only when no tag has that name, the
  * create(s). A pick puts the tag on at once and empties the field for the next.
  */
-function TagAdder({ requestId, on, api }: { requestId: bigint; on: RestockTag[]; api: RestockTagsApi }) {
+function TagAdder({
+  requestId,
+  on,
+  api,
+  withIcon,
+}: {
+  requestId: bigint;
+  on: RestockTag[];
+  api: RestockTagsApi;
+  /** The popup's options draw a custom tag with its icon, as its chips do. */
+  withIcon: boolean;
+}) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
 
@@ -157,11 +194,12 @@ function TagAdder({ requestId, on, api }: { requestId: bigint; on: RestockTag[];
 
     if (!exact && key !== "") {
       out.push({ kind: "create", type: "CUSTOM", name: cleanTagName(typed) });
-      if (api.admin) out.push({ kind: "create", type: "SYSTEM", name: cleanTagName(typed) });
+      // Never from a selling or a warehouse team, Root's included (a-system-tag-is-not-made-from-a-selling-or-warehouse-team).
+      if (api.createSystem) out.push({ kind: "create", type: "SYSTEM", name: cleanTagName(typed) });
     }
 
     return out;
-  }, [typed, on, api.catalogue, api.admin]);
+  }, [typed, on, api.catalogue, api.admin, api.createSystem]);
 
   const collection = useMemo(
     () =>
@@ -209,7 +247,7 @@ function TagAdder({ requestId, on, api }: { requestId: bigint; on: RestockTag[];
             <Combobox.Empty>{t("restock.tags.typeToCreate")}</Combobox.Empty>
             {options.map((option) => (
               <Combobox.Item item={option} key={optionValue(option)} data-testid={addOptionTestId(option)}>
-                <AddOptionLabel option={option} />
+                <AddOptionLabel option={option} withIcon={withIcon} />
               </Combobox.Item>
             ))}
           </Combobox.Content>
@@ -224,7 +262,7 @@ function addOptionTestId(option: AddOption): string {
   return option.kind === "on" ? `restock-tag-add-on-${option.tag.id}` : `restock-tag-add-option-${option.tag.id}`;
 }
 
-function AddOptionLabel({ option }: { option: AddOption }) {
+function AddOptionLabel({ option, withIcon }: { option: AddOption; withIcon: boolean }) {
   const { t } = useTranslation();
 
   if (option.kind === "create") {
@@ -251,7 +289,7 @@ function AddOptionLabel({ option }: { option: AddOption }) {
 
   return (
     <Flex align="center" gap="2" minW="0" w="full">
-      <RestockTagChip tag={option.tag} maxW="14rem" />
+      <RestockTagChip tag={option.tag} maxW="14rem" withIcon={withIcon} />
       {note && (
         <Text fontSize="xs" color="fg.muted" truncate>
           {note}

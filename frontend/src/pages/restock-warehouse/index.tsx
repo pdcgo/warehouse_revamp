@@ -11,7 +11,6 @@ import {
   HStack,
   Heading,
   Icon,
-  IconButton,
   Menu,
   Portal,
   Span,
@@ -20,7 +19,23 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import { Check, ChevronDown, PackageOpen, Printer, SearchX, X } from "lucide-react";
+import {
+  Boxes,
+  Building2,
+  Calendar,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  Clock,
+  HandCoins,
+  Info,
+  Package,
+  PackageOpen,
+  Printer,
+  SearchX,
+  Tags,
+  UserRound,
+} from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import {
@@ -52,11 +67,11 @@ import { RestockRowTagsPopup } from "../../features/restock/RestockRowTags";
 import { useWarehouseRestockRow, warehouseActions } from "../../features/restock/WarehouseRestockActions";
 import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import { LABELS_MAX_RESTOCKS, labelsPath } from "../../features/restock/labelsPath";
-import { CompactActions } from "../../components/chrome/CompactActions";
 import { fromHere } from "../../lib/cameFrom";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { BulkBar } from "../../components/chrome/BulkBar";
 import { CopyText } from "../../components/chrome/CopyText";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -64,7 +79,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { RootTeamBadge } from "../../components/entity/ActorName";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
-import { DateRangePicker, resolveRange } from "../../components/datetime/DateRangePicker";
+import { DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
@@ -123,10 +138,13 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 // THE SCREEN RULES (context_decision.md, applied when the owner opened this screen: *"list restok warehouse inisiasi"*,
 // the-warehouse-restock-list-follows-the-screen-rules):
 //
-//   Restok Masuk
-//   Kiriman yang menuju gudang ini — …
-//   [Restok masuk 3] [Produk 4] [Pcs 74] [Menunggu paling lama 3 hari] [Ongkir COD dibayar Rp …]   ← SummaryStrip
-//   [⌕ Cari restok, resi, order ID, atau SKU] [Dari semua tim ⌄] [Dibuat oleh ⌄│Siapa saja] [Dibuat · 7 hari terakhir]
+//   Restok                                                   ← the-warehouse-restock-list-is-restok
+//   Restok ke gudang ini, menunggu datang untuk diterima dan ditempatkan ke rak.
+//   [Restok sedang dikirim ▤ 3] [Produk sedang dikirim ▢ 4] [Unit sedang dikirim ▦ 74] [Pengiriman terlama ◷ 3 hari]
+//   [Ongkir COD dibayar ¤ Rp …]                              ← SummaryStrip, an icon top-right, the figure large
+//   ⓘ Filter team mempengaruhi statistik, kecuali bagian Ongkir COD.
+//   [⌕ Cari restok, resi, order ID, atau SKU      ] [Dari semua tim ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [Dibuat · 7 hari terakhir] [↺ Reset]
+//                                                    ← the search fills the strip, Reset ends it (a-list-search-fills-the-strip-and-reset-ends-it)
 //   Semua Status · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan
 //   Restok  Dari          Produk   Pengiriman     Status         Dibuat        Sampai          Aksi
 //   #501    Toko Melati   …        [JNE]          [Dalam Perj.]  2 Nov 14:47   3 Nov 09:10     [Tandai Tiba] [Terima]
@@ -137,8 +155,9 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 //
 // TICKED, THEN PRINTED AT ONCE (owner: *"listnya ada cekbox dan bisa cetak sekaligus yang dicheck"*,
 // the-list-prints-the-ticked-restocks) — a box before each row, for the restocks that have labels (Tiba, Diterima; the
-// rest are there, disabled); the header's box ticks every one of them on the page. While any is ticked the title's row
-// offers *Cetak N Restok*, which opens Cetak Label with all of them. The ticks are held as ids, so they outlast a page,
+// rest are there, disabled); the header's box ticks every one of them on the page. The order list's card above the table
+// (the-warehouse-restock-prints-from-the-bulk-card) says how until one is ticked, then offers *Cetak Label*, which opens
+// Cetak Label with all of them. The ticks are held as ids, so they outlast a page,
 // a tab or a filter — a morning's deliveries are gathered from Tiba and Diterima alike.
 export function RestockWarehousePage() {
   const { current } = useTeam();
@@ -222,6 +241,10 @@ export function RestockWarehousePage() {
   const inbound = useRestockInbound({ teamId, requestingTeamId: requesterFilter });
   // The COD it paid at the door this month — over every restock it accepted, never the lens (useRestockCodPaid).
   const codPaid = useRestockCodPaid({ teamId });
+  // THE DATE PANEL AND THE PHONE'S FILTER SHEET, held here so an empty list can open them (Perlebar Tanggal,
+  // the-empty-list-says-to-widen-the-dates). Everywhere else they open from their own triggers, as before.
+  const [dateOpen, setDateOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   // Every team type, not just SELLING: a root team can raise a restock too, and a "From" column that silently failed to
   // name one would read as a missing team rather than an unfiltered lookup.
@@ -484,6 +507,45 @@ export function RestockWarehousePage() {
     if (requests.length === 0 && parcels.length === 0 && !error) {
       // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — nothing matches: clear the filters; an empty tab:
       // which status has none; nothing yet: where restocks come from. No action then — a warehouse does not raise one.
+      //
+      // THE DATES ARE TOO NARROW (owner: *"kalau filter tanggalnya terlalu rendah dan di statistik ada nilainya, kasih
+      // keterangan coba perlebar range tanggalnya dan trigger buka tanggalnya kalau bisa"*,
+      // the-empty-list-says-to-widen-the-dates) — the cards count restocks on their way and at the door whatever the
+      // window, so when they count some and a bounded window shows none, the window is what hides them. Only where that
+      // is the whole story: a tab the cards count (all, on its way, arrived), and no search, tag or person narrowing the
+      // rows besides. Perlebar Tanggal opens the date panel — on a phone, the sheet it sits in with it.
+      const cardsCountThisTab = ["all", "ongoing", "arrived"].includes(activeTab.value);
+      const onlyTheDatesNarrow = term === "" && tagPick.length === 0 && actorId === 0n;
+      if (
+        !isAllDates(range) &&
+        (inbound.data?.restockCount ?? 0n) > 0n &&
+        cardsCountThisTab &&
+        onlyTheDatesNarrow
+      ) {
+        return (
+          <EmptyHint
+            icon={Calendar}
+            title={t("restock.inbound.widenDatesTitle")}
+            description={t("restock.inbound.widenDatesHint")}
+            action={
+              <Button
+                variant="outline"
+                colorPalette="gray"
+                data-testid="restock-inbound-widen-dates"
+                onClick={() => {
+                  if (isMobile) setSheetOpen(true);
+                  setDateOpen(true);
+                }}
+              >
+                <Icon as={Calendar} boxSize="4" />
+                {t("restock.inbound.widenDates")}
+              </Button>
+            }
+            testId="restock-inbound-empty"
+          />
+        );
+      }
+
       if (narrowed) {
         return (
           <EmptyHint
@@ -666,7 +728,21 @@ export function RestockWarehousePage() {
                     {problemBadges(request)}
                   </Stack>
                 </Table.Cell>
-                <Table.Cell data-testid={`restock-tags-cell-${request.id}`}>
+                {/* THE TAG CELL OPENS UBAH TAG, NOT THE RESTOCK — for whoever may tag (owner: *"jangan buka detail di kolom
+                    aksi dan tag jika punya modal, jika tidak buka detail"*, a-cell-with-a-modal-opens-it-not-the-record):
+                    the same popup as the ⋯'s *Ubah Tag*. A monitor has no popup, so the click opens the restock. */}
+                <Table.Cell
+                  data-testid={`restock-tags-cell-${request.id}`}
+                  data-opens={onTagsOf(request) ? "tags" : undefined}
+                  onClick={
+                    onTagsOf(request)
+                      ? (e) => {
+                          e.stopPropagation();
+                          onTagsOf(request)!();
+                        }
+                      : undefined
+                  }
+                >
                   <RestockTagChips tags={tagsOfRequest(request)} narrow testId={`restock-tags-${request.id}`} />
                 </Table.Cell>
                 {/* CREATED AND ARRIVED (owner: *"ada tanggal dibuat dan sampai"*) — when it was raised (who raised it is
@@ -683,7 +759,15 @@ export function RestockWarehousePage() {
                 {/* The one step at the row's end, then the ⋯ opening every act — on ONE line (#223): the narrow Tag column
                     gave the width back, so at 1440 beside the sidebar, in Indonesian, the ⋯ no longer drops under the
                     button. */}
-                <Table.Cell textAlign="end" whiteSpace="nowrap">
+                {/* …and the Aksi cell never opens the restock while it holds an act — a click beside the button is a
+                    near-miss, not a wish to leave the list (a-cell-with-a-modal-opens-it-not-the-record). A row with no act
+                    at all opens the restock from here as from anywhere. */}
+                <Table.Cell
+                  textAlign="end"
+                  whiteSpace="nowrap"
+                  data-testid={`restock-acts-cell-${request.id}`}
+                  onClick={acts.step !== null || acts.items.length > 0 ? (e) => e.stopPropagation() : undefined}
+                >
                   <Flex align="center" justify="flex-end" gap="1" wrap="nowrap">
                     {acts.step}
                     <RowMenuDots label={t("restock.actions.menu")} testId={`restock-actions-${request.id}`} />
@@ -713,117 +797,106 @@ export function RestockWarehousePage() {
             {t("restock.inbound.subtitle")}
           </Text>
         </Stack>
-
-        {/* THE TICKED RESTOCKS, PRINTED AT ONCE (the-list-prints-the-ticked-restocks) — only while any is ticked. On a
-            phone its icon (a-phone-header-action-is-an-icon); the ✕ un-ticks them all. */}
-        {picked.length > 0 &&
-          (isMobile ? (
-            <CompactActions
-              menuLabel={t("restock.table.actions")}
-              actions={[
-                {
-                  id: "print",
-                  label: t("restock.inbound.printPicked", { count: picked.length }),
-                  icon: Printer,
-                  primary: true,
-                  testId: "restock-print-picked",
-                  onClick: printPicked,
-                },
-                {
-                  id: "clear",
-                  label: t("restock.inbound.clearPicked"),
-                  icon: X,
-                  testId: "restock-pick-clear",
-                  onClick: () => setPicked([]),
-                },
-              ]}
-            />
-          ) : (
-            <Flex align="center" gap="1" flexShrink={0} animationStyle="appear">
-              <Button colorPalette="brand" onClick={printPicked} data-testid="restock-print-picked">
-                <Icon as={Printer} boxSize="4" />
-                {t("restock.inbound.printPicked", { count: picked.length })}
-              </Button>
-              <IconButton
-                variant="ghost"
-                aria-label={t("restock.inbound.clearPicked")}
-                title={t("restock.inbound.clearPicked")}
-                onClick={() => setPicked([])}
-                data-testid="restock-pick-clear"
-              >
-                <Icon as={X} boxSize="4" />
-              </IconButton>
-            </Flex>
-          ))}
       </Flex>
-
-      {/* AT THE LIMIT (at-most-fifty-restocks-a-print) — the boxes not ticked are off, and this says why. */}
-      {full && (
-        <Text fontSize="xs" color="fg.muted" mt="-3" textAlign={isMobile ? "start" : "end"} data-testid="restock-pick-full">
-          {t("restock.inbound.pickFull", { max: LABELS_MAX_RESTOCKS })}
-        </Text>
-      )}
 
       {/* WHAT IS STILL TO DO (owner) — the order list's card strip (a-list-summary-is-the-order-lists-card-strip).
           Server-side totals over every restock targeting this warehouse that is ON ITS WAY OR AT THE DOOR, so they
           describe the queue rather than the visible page. THE COARSEST COUNT LEADS — how many deliveries, which is what a
-          shift is planned by; the rest break the same queue down into products and pieces, and its oldest. */}
-      <SummaryStrip testId="restock-inbound-summary">
-        <SummaryCard
-          emphasis
-          label={t("restock.stat.inboundRestocks")}
-          value={(inbound.data?.restockCount ?? 0n).toString()}
-          note={t("restock.inbound.restocksHint")}
-          testId="restock-stat-restocks"
-        />
-        <SummaryCard
-          label={t("restock.stat.inboundProducts")}
-          value={(inbound.data?.productCount ?? 0n).toString()}
-          note={t("restock.stat.inboundProductsHint")}
-          testId="restock-stat-products"
-        />
-        <SummaryCard
-          label={t("restock.stat.inboundUnits")}
-          value={(inbound.data?.unitCount ?? 0n).toString()}
-          note={t("restock.stat.inboundUnitsHint")}
-          testId="restock-stat-units"
-        />
-        {/* THE AGE, not the date, is the value — "3 days" is the thing worth acting on. The date it was raised goes
-            under it, because that is what someone chases it by — data a phone keeps. An empty queue has no oldest. */}
-        <SummaryCard
-          label={t("restock.stat.oldestPending")}
-          value={
-            oldestUnix > 0n ? (
-              <Span color={oldestDays >= 3 ? "error.fg" : undefined}>
-                {t("restock.stat.oldestDays", { count: oldestDays })}
-              </Span>
-            ) : (
-              "—"
-            )
-          }
-          line={oldestUnix > 0n ? <Span data-testid="restock-stat-oldest-date">{formatUnixDate(oldestUnix)}</Span> : undefined}
-          testId="restock-stat-oldest"
-        />
-        {/* THE COD IT PAID (the-warehouse-sees-the-cod-it-paid) — the courier's charge handed over at the door on the
-            restocks it accepted this month, owed back by the selling teams. Not the queue, so last; summed on the server
-            (RestockCodPaidStat) over this Jakarta month. */}
-        <SummaryCard
-          label={t("restock.stat.codPaid")}
-          value={cod ? formatRupiahNumber(cod.amount) : "—"}
-          line={cod ? t("restock.stat.codPaidLine", { count: cod.restocks }) : undefined}
-          note={t("restock.stat.codPaidNote")}
-          testId="restock-stat-cod"
-        />
-      </SummaryStrip>
+          shift is planned by; the rest break the same queue down into products and pieces, and its oldest.
+          Each card carries a small icon top-right and its figure two sizes up, to be read from further off (owner,
+          the-warehouse-restock-cards-carry-an-icon-and-a-large-figure). */}
+      <Stack gap="1.5">
+        <SummaryStrip testId="restock-inbound-summary">
+          <SummaryCard
+            emphasis
+            large
+            icon={ClipboardList}
+            label={t("restock.stat.inboundRestocks")}
+            value={(inbound.data?.restockCount ?? 0n).toString()}
+            note={t("restock.inbound.restocksHint")}
+            testId="restock-stat-restocks"
+          />
+          <SummaryCard
+            large
+            icon={Package}
+            label={t("restock.stat.inboundProducts")}
+            value={(inbound.data?.productCount ?? 0n).toString()}
+            note={t("restock.inbound.restocksHint")}
+            testId="restock-stat-products"
+          />
+          <SummaryCard
+            large
+            icon={Boxes}
+            label={t("restock.stat.inboundUnits")}
+            value={(inbound.data?.unitCount ?? 0n).toString()}
+            unit={t("restock.stat.pcs")}
+            note={t("restock.inbound.restocksHint")}
+            testId="restock-stat-units"
+          />
+          {/* THE AGE, not the date, is the value — "3 days" is the thing worth acting on. The date it was raised goes
+              under it, because that is what someone chases it by — data a phone keeps. An empty queue has no oldest.
+              PAST 3 DAYS THE CARD IS PALE RED, as the lead card is pale blue (owner: *"pengiriman terlama merah kalau lebih
+              dari 3 hari"*, the-longest-delivery-is-pale-red-past-three-days). */}
+          <SummaryCard
+            large
+            icon={Clock}
+            tone={oldestUnix > 0n && oldestDays > 3 ? "error" : undefined}
+            label={t("restock.stat.oldestPending")}
+            value={oldestUnix > 0n ? t("restock.stat.oldestDays", { count: oldestDays }) : "—"}
+            line={
+              oldestUnix > 0n ? (
+                <>
+                  {t("restock.stat.oldestFrom")}{" "}
+                  <Span data-testid="restock-stat-oldest-date">{formatUnixDate(oldestUnix)}</Span>
+                </>
+              ) : undefined
+            }
+            testId="restock-stat-oldest"
+          />
+          {/* THE COD IT PAID (the-warehouse-sees-the-cod-it-paid) — the courier's charge handed over at the door on the
+              restocks it accepted this month. Not the queue, so last; summed on the server (RestockCodPaidStat) over this
+              Jakarta month. No note: who it is billed back to goes without saying (owner: *"untuk ongkir cod tidak perlu
+              teks ditagih"*). */}
+          <SummaryCard
+            large
+            icon={HandCoins}
+            label={t("restock.stat.codPaid")}
+            value={cod ? formatRupiahNumber(cod.amount) : "—"}
+            line={cod ? t("restock.stat.codPaidLine", { count: cod.restocks }) : undefined}
+            testId="restock-stat-cod"
+          />
+        </SummaryStrip>
+        {/* WHAT THE FILTERS DO TO THE CARDS, said under them (owner: *"kasih keterangan kecil di bawah summary bahwa filter
+            ini akan mempengaruhi statistik"*, the-warehouse-restock-cards-say-which-filter-narrows-them) — and only what
+            is true: *Dari* narrows the four queue cards; the COD paid follows nothing; the search, Tag, the person, the
+            dates and the tab narrow the rows alone. */}
+        <Flex align="center" gap="1.5" color="fg.muted" data-testid="restock-inbound-summary-caption">
+          <Icon as={Info} boxSize="3.5" flexShrink={0} />
+          <Text fontSize="xs">{t("restock.inbound.summaryCaption")}</Text>
+        </Flex>
+      </Stack>
 
-      {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, clear-filters-is-red-and-bold, every-filter-clears-from-
-          its-own-x) — the search stays in the row on a phone; the rest are in the sheet. */}
-      <FilterBar testId="restock-inbound-filter" active={filtering > 0} count={filtering} onClear={clearFilters}>
+      {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, every-filter-clears-from-its-own-x) — the search stays in
+          the row on a phone; the rest are in the sheet. On a desktop the search takes all the room the strip leaves and
+          Reset ends it, there from the start and off while nothing narrows (owner: *"reset diperlihatkan dari awal, agar
+          filter penuh di layar besar, searchnya memenuhi"*, a-list-search-fills-the-strip-and-reset-ends-it):
+
+            [⌕ Cari restok, resi, order ID, atau SKU      ] [Dari ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [📅 7 hari] [↺ Reset] */}
+      <FilterBar
+        testId="restock-inbound-filter"
+        active={filtering > 0}
+        count={filtering}
+        onClear={clearFilters}
+        reset
+        sheetOpen={sheetOpen}
+        onSheetOpenChange={setSheetOpen}
+      >
         <FilterSearch
           value={search}
           onChange={(value) => refilter(() => setSearch(value))}
           placeholder={t("restock.selling.searchPlaceholder")}
           testId="restock-inbound-search"
+          fill
         />
         {/* WHO THE GOODS ARE COMING FROM — SELLING teams only (owner): buying is what a selling team does. A restock raised
             by the ROOT team still appears in the table but cannot be picked here. Every option is a selling team, so the
@@ -831,6 +904,7 @@ export function RestockWarehousePage() {
             the table, because it restates the question rather than picking rows out of an answer. */}
         <FilterField w="15rem" testId="restock-inbound-from">
           <TeamSelect
+            icon={Building2}
             value={requesterFilter > 0n ? requesterFilter : undefined}
             teamType={TeamType.SELLING}
             showType={false}
@@ -842,6 +916,7 @@ export function RestockWarehousePage() {
             any — the seller's list's tag filter, after the team it comes from (this list has no courier filter). */}
         <FilterField w="15rem" testId="restock-tag-filter">
           <RestockTagFilter
+            icon={Tags}
             tags={tagCatalogue.data ?? []}
             value={tagPick}
             onChange={(ids) => refilter(() => setTagPick(ids))}
@@ -856,6 +931,7 @@ export function RestockWarehousePage() {
             <Menu.Root>
               <Menu.Trigger asChild>
                 <Button variant="ghost" borderRadius="0" flexShrink="0" data-testid="restock-inbound-actor-role">
+                  <Icon as={UserRound} boxSize="4" color="fg.muted" data-testid="restock-inbound-actor-icon" />
                   <Text truncate>
                     {actorRole === "created" ? t("restock.inbound.actorCreated") : t("restock.inbound.actorAccepted")}
                   </Text>
@@ -911,6 +987,8 @@ export function RestockWarehousePage() {
             fields={RESTOCK_DATE_FIELDS.map((f) => ({ value: f.value, label: t(f.labelKey) }))}
             field={dateField}
             onFieldChange={(v) => refilter(() => setDateField(v))}
+            open={dateOpen}
+            onOpenChange={setDateOpen}
             testId="restock-inbound-date"
           />
         </FilterField>
@@ -934,6 +1012,33 @@ export function RestockWarehousePage() {
                 {error}
               </Text>
             )}
+
+            {/* THE TICKED RESTOCKS, PRINTED AT ONCE — FROM THE ORDER LIST'S CARD ABOVE THE TABLE (owner: *"checkbox action
+                seperti di order, actionnya bukan di atas"* and *"action cetak tidak perlu muncul di awal"*,
+                the-warehouse-restock-prints-from-the-bulk-card): on screen from the start with an instruction and no
+                button; a tick brings the count, Cetak Label and Batalkan Pilihan. The count is read against the limit,
+                not the list — the ticks outlast a tab and a filter, so "dari N restok" could read 12 of 9. */}
+            <Stack gap="1.5">
+              <BulkBar
+                count={picked.length}
+                of={t("restock.inbound.pickOfMax", { max: LABELS_MAX_RESTOCKS })}
+                title={t("restock.inbound.bulkTitle")}
+                hint={t("restock.inbound.bulkHint")}
+                onClear={() => setPicked([])}
+                testId="restock-bulk"
+              >
+                <Button colorPalette="brand" onClick={printPicked} data-testid="restock-print-picked">
+                  <Icon as={Printer} boxSize="4" />
+                  {t("restock.labels.title")}
+                </Button>
+              </BulkBar>
+              {/* AT THE LIMIT (at-most-fifty-restocks-a-print) — the boxes not ticked are off, and this says why. */}
+              {full && (
+                <Text fontSize="xs" color="fg.muted" data-testid="restock-pick-full">
+                  {t("restock.inbound.pickFull", { max: LABELS_MAX_RESTOCKS })}
+                </Text>
+              )}
+            </Stack>
 
             {/* THE FIRST LOAD SHOWS THE LIST'S SHAPE, and the rows fade in over it (motion-is-small-quick-and-shared).
                 Once — a refresh keeps the rows mounted, so nothing fades again. */}

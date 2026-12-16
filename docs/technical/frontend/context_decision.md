@@ -156,10 +156,11 @@ when it applies one of these.
 | [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects — 🔄 2026-12-05: the return accept page is Retur's, `/inbound/returns/:orderId/accept` ([returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list)) — 🔄 2026-12-11 reversed — `/orders`, `/order-drafts`, `/warehouse-orders` and `/products` again, the return accept page `/inventories/returns/:orderId/accept`, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
 | [a-file-picker-says-it-is-reading-the-file](#a-file-picker-says-it-is-reading-the-file) | ⛔ withdrawn by the owner (his antivirus was the cause) · a picker on the shared receipt upload shows *Membaca file…* from the file dialog closing until Chrome hands the file over (owner B against A, 2026-12-11) — the wait is Chrome's, made visible, not shorter | owner, against my recommendation, 2026-12-11 |
 | [the-browser-tab-names-the-page-and-its-record](#the-browser-tab-names-the-page-and-its-record) | the browser tab reads `<section> · PDC Warehouse`, and on a detail page `<section> <record> · PDC Warehouse` once it loads — the record by its code or name, never a buyer's (owner B against A, 2026-12-11) | owner, against my recommendation, 2026-12-11 |
-| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11 — every other list as it is next worked on |
+| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11; the warehouse restock list, 2026-12-15 — every other list as it is next worked on |
 | [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the menu is as it was before Barang Masuk and Barang Keluar — a warehouse's Operasional **Produk · Pesanan · Inventaris ▸** (every stock job, Stok Opname and Stok Ditemukan last), a selling team's **Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf**; the paths went back too, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the desktop sidebar and the More sheet, 2026-12-11 |
 | [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | a warehouse's transfers are ONE menu line, **Transfer Stok**, and its two directions are tabs at the top of the page — **Keluar** · **Masuk**, both at `/inventories/transfer`, Masuk with `?direction=incoming`; the line is lit on both | the warehouse transfer list, 2026-12-11 |
 | [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
+| [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4080,7 +4081,7 @@ now — the search takes the rest; Reset ends the strip, there from the start
 | Reset | the strip's last control, at its right end: outlined red with its icon, disabled while nothing narrows the list, so setting the first filter moves nothing. A strip with a Filter panel already has it (`applied`); one without asks for it with `FilterBar`'s `reset` |
 | page actions | a strip given `actions` ends at them — Reset sits just before |
 | a phone | unchanged — the search fills its row, Reset is at the sheet's foot |
-| applied | the warehouse order list, Retur, the batch list; every other list as it is next worked on — until then its search is capped at `sm` and its red *Hapus Filter* appears only while filtering |
+| applied | the warehouse order list, Retur, the batch list, the warehouse restock list ([its decision](restock_decision.md#the-warehouse-restock-search-fills-and-reset-ends-the-strip)); every other list as it is next worked on — until then its search is capped at `sm` and its red *Hapus Filter* appears only while filtering |
 | pinned by | *Components/Chrome/FilterBar* — *The search fills and Reset ends the strip* · *Pages/Warehouse/Inventories/Batches/List/Filters* — *Search fills · Reset at the right* |
 
 **What it widens** (HARD RULE 11): the *applied* row of
@@ -4255,4 +4256,38 @@ flowchart LR
   B --> I["/inventories — restock, transfer, custom-shipments, returns, opname, found-stock, suppliers"]
   B --> P["/orders, /order-drafts, /warehouse-orders, /products"]
   X["an address of 12-05 … 12-11"] -->|"redirect, tail and search kept"| B
+```
+
+## a-lists-ticked-rows-act-from-the-bulk-card
+
+> Owner, in chat (2026-12-15), on the warehouse restock list: *"checkbox action seperti di order, actionnya bukan di
+> atas"* and *"sama action cetak tidak perlu muncul di awal"* — the order list's card
+> ([the-bulk-bar-instructs-until-a-tick](warehouse_order_list_decision.md#the-bulk-bar-instructs-until-a-tick)) asked for
+> on a second screen, so a rule for every list that ticks.
+
+```
+╭─────────────────────────────────────────────╮        ╭──────────────────────────────────────────────────────╮
+│ ☑ Pilih <noun> untuk …                      │  tick  │ (n dipilih) <of>   [actions …]      ✕ Batalkan Pilihan │
+│ Centang <noun> yang …                       │ ─────▶ │                                                      │
+╰─────────────────────────────────────────────╯        ╰──────────────────────────────────────────────────────╯
+  above the table, on screen from the start              the same height — the table under it does not move
+```
+
+| | |
+| --- | --- |
+| where | above the list's table (or its blocks), under its tabs and filters — never in the page's title row |
+| nothing ticked | the card's title and an instruction in the list's own noun; **no button**, not a disabled one, not a *0 dipilih* |
+| a tick | the count as a `primary` badge, *n dipilih*, then what it is read against (`of`: the list's total, or a limit when the ticks outlast a filter); the list's actions; **Batalkan Pilihan** — red ghost, ✕ — at the end |
+| the shape | one line from `xl` up; below, two rows of 36px split by a line, so the card keeps its height at the first tick. Where even the first row cannot fit (a 320px phone) Batalkan Pilihan wraps under the count rather than past the edge |
+| the component | [`components/chrome/BulkBar`](../../../frontend/src/components/chrome/BulkBar.tsx) — the card, the badge and Batalkan Pilihan (`common.selectedCount`, `common.clearSelection`); the list passes its words and its actions. Never a second card per page |
+| applied | the warehouse order list (`pages/pick-queue`, its `BulkBar` now draws the shared card), the warehouse restock list ([the-warehouse-restock-prints-from-the-bulk-card](restock_decision.md#the-warehouse-restock-prints-from-the-bulk-card)) |
+| pinned by | *Components/Chrome/BulkBar* (nothing ticked, a tick, one line wide, two rows on a phone, 320px); the two pages' own stories |
+
+```mermaid
+flowchart LR
+  L["a list whose rows tick"] --> C["BulkBar above its table"]
+  C -->|"nothing ticked"| I["title + instruction, no button"]
+  C -->|"a tick"| A["n dipilih + of + the list's actions + Batalkan Pilihan"]
+  C --> O["the order list"]
+  C --> R["the warehouse restock list"]
 ```

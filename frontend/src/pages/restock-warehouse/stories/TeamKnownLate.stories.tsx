@@ -79,7 +79,7 @@ export const AWarehouseKnownLate: Story = {
     membershipsHeld?.release();
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByRole("heading", { name: "Incoming Restocks" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Restocks" })).toBeVisible();
     await expect(canvas.queryByTestId("restock-selling-page")).toBeNull();
     await expect(canvas.queryByTestId("restock-requests-no-team")).toBeNull();
     await expect(warehouseLensReads()).toHaveLength(0);

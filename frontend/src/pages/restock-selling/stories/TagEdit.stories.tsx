@@ -225,10 +225,12 @@ export const AMonitorHasNoEditTags: Story = {
 
 /**
  * ROOT TAKES AN ADMIN'S SYSTEM TAG OFF — from outside Toko Melati: 501's *Audit Gudang* carries a × in the row's dialog
- * (RestockRequestSystemTagRemove); 503's problem tags, the app's, stay locked for Root too.
+ * (RestockRequestSystemTagRemove); 503's problem tags, the app's, stay locked for Root too. And Root MAKES NONE here —
+ * a new name offers *Create tag "…"* alone and the note says why (owner, 2026-12-15: *"tag sistem tidak boleh dibuat oleh
+ * selling dan warehouse"*, a-system-tag-is-not-made-from-a-selling-or-warehouse-team).
  */
 export const RootTakesASystemTagOff: Story = {
-  name: "Root — × on a system tag, the app's stay locked",
+  name: "Root — × on a system tag, makes none, the app's stay locked",
   beforeEach: () => {
     asPlatformOnly(Role.ROOT, [])();
     asTeam(12n)();
@@ -236,6 +238,14 @@ export const RootTakesASystemTagOff: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const dialog = await openRowTags(canvas, "501");
+    await expect(within(dialog).getByTestId("restock-tags-system-note")).toHaveTextContent(
+      "System tags can't be created by selling or warehouse teams",
+    );
+    await addBox(dialog, "Stok Opname");
+    const create = screen.getByTestId("restock-tag-add-create-custom");
+    await waitFor(() => expect(create).toBeVisible(), { timeout: 5000 });
+    await expect(screen.queryByTestId("restock-tag-add-create-system")).toBeNull();
+    await userEvent.clear(within(dialog).getByTestId("restock-tag-add-input"));
     await withTheListReReadHeld(async () => {
       await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.audit}-remove`));
       await waitFor(() => expect(rowTags(canvas, "501")).toEqual(["Lebaran 2026", "Prioritas"]));
