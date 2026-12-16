@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
+  Badge,
   Box,
   Button,
   CloseButton,
@@ -10,21 +12,28 @@ import {
   Field,
   Flex,
   HStack,
+  Icon,
   Portal,
   Select,
+  SimpleGrid,
   Stack,
   Text,
   Textarea,
   createListCollection,
 } from "@chakra-ui/react";
+import { Package, PackageMinus, PackagePlus } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
+import { PcsMark } from "../../components/badges/PcsMark";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import { RackSelect } from "../../components/pickers/RackSelect";
+import { ProductListItem } from "../../components/products/ProductListItem";
 import { useIsMobile } from "../../layouts/shell";
+import { SummaryCard } from "../orders/SummaryCard";
+import { useProductsByIds } from "../products/queries";
 import { useRackCodes } from "../racks/queries";
 import { type CountLine, type LineDraft, type LineEffect, defaultFromRack, lineEffect } from "./rules";
 
@@ -47,19 +56,30 @@ export interface CorrectedLineInput {
   placementId: bigint;
 }
 
+/** A refusal of the COUNT itself — the line's box is wrong, not its rack. */
+const COUNT_REFUSALS = ["belowBroken", "overCeiling", "overBatch"];
+
 // KOREKSI JUMLAH TERIMA (the-warehouse-corrects-a-wrong-stock-in-alone, a-stock-in-correction-keeps-the-batch-price,
 // a-wrong-stock-in-is-a-received-count-correction) — the receiving warehouse says how many the box REALLY held, line by
 // line, and why. Applied at once, no approval; never rolled back, so Simpan asks first (as Koreksi Harga does).
 //
+// DRAWN FROM THE OWNER'S LIST (2026-12-16, the-received-count-form-sums-the-change-above-the-restock,
+// a-received-count-line-reads-product-batch-then-the-count):
+//
 //   Koreksi Jumlah Terima                                                         ×
-//   Restok SCP5544332211
-//   Ketik berapa yang benar-benar ada di kotak. …
-//   ┌ Teh Melati 100g · SKU-TEH-100 ────────────────────────────────────────────┐
-//   │ Dipesan 20 · Diterima 20                    Jumlah sebenarnya [−][18][+]   │
-//   │ Batch #5032 · masih 17 di gudang ini                                       │
-//   │ 2 Kurang (koreksi) — keluar dari batch #5032   Diambil dari rak [A-01-2 ▾] │
-//   └────────────────────────────────────────────────────────────────────────────┘
-//   Alasan *  [                                                     ]  0/200
+//   Mengoreksi jumlah unit pada batch yang telah diterima, mungkin karena salah ketik atau salah hitung.
+//   [Unit diterima 18 pcs ] [Unit lebih 0 pcs     ] [Unit kurang −2 pcs  ]      ← the change, its figures in tone —
+//   ─────────────────────────────────────────────────────────────────────────── in the header: it does not scroll
+//   [▤ SCP5544332211 ⧉ · SiCepat                                    Diterima]    ← the restock, as Ubah Tag shows it
+//   ┌──────────────────────────────────────────────────────────────────────────┐
+//   │ [img] Teh Melati 100g                                         Batch #5032 │
+//   │       SKU-TEH-100 ⧉                                         [Sisa stok 17]│
+//   │ Dipesan (20) Diterima (20) Rusak (0) Kurang (0)   Koreksi diterima (− 18 +)│
+//   │ ┌ ⊟ Kurang (koreksi) [2 pcs] ────────────────────────────────────────────┐ │
+//   │ │ Stok yang dikurangi akan diambil dari rak                 [A-01-2 ▾]  │ │
+//   │ └────────────────────────────────────────────────────────────────────────┘ │
+//   └──────────────────────────────────────────────────────────────────────────┘   ← red, a short word under the box,
+//   Alasan *  [                                                     ]  0/200          when the count cannot be
 //                                                      [Batal] [Simpan Koreksi]
 //
 // UNITS ONLY — the batch's price is the selling team's money (a-warehouse-sees-no-seller-money); the units it moves are
@@ -72,15 +92,19 @@ export function CorrectReceivedCountDialog({
   subject,
   warehouseId,
   subtitle,
+  identity,
   lines,
   open,
   onOpenChange,
   onSubmit,
 }: {
   subject: CorrectionSubject;
-  /** The receiving warehouse — whose racks. */
+  /** The receiving warehouse — whose racks, and whose products' pictures. */
   warehouseId: bigint;
+  /** What is being corrected, in words — shown when there is no `identity` (a transfer). */
   subtitle: string;
+  /** What is being corrected, as a card — a restock's, as Ubah Tag shows it (RestockIdentityCard). */
+  identity?: ReactNode;
   lines: CorrectableLine[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,6 +114,14 @@ export function CorrectReceivedCountDialog({
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const codes = useRackCodes({ warehouseId, enabled: open });
+  // The products' pictures — the detail page has read them already (the same key), so the form opens with them.
+  const covers = useProductsByIds({
+    teamId: open ? warehouseId : undefined,
+    productIds: useMemo(() => lines.map((l) => l.productId), [lines]),
+  });
+  const contentRef = useRef<HTMLDivElement>(null);
+  // The focus goes to the first line's count, as it did before the identity card's copy button came first in the form.
+  const firstCount = () => contentRef.current?.querySelector<HTMLElement>("input[data-testid$='-real']") ?? null;
 
   const fresh = (from: CountLine[]) =>
     Object.fromEntries(
@@ -124,6 +156,13 @@ export function CorrectReceivedCountDialog({
   const reasonMissing = reason.trim() === "";
   const canSave = changed.length > 0 && !refused && !reasonMissing;
 
+  // THE CHANGE, SUMMED (the-received-count-form-sums-the-change-above-the-restock) — only what a line could post: a count
+  // that is refused moves nothing, so it is not in the sums.
+  const countable = changed.filter((e) => !COUNT_REFUSALS.includes(e.effect.refusal.kind));
+  const more = countable.reduce((sum, e) => (e.effect.out < 0n ? sum - e.effect.out : sum), 0n);
+  const less = countable.reduce((sum, e) => (e.effect.out > 0n ? sum + e.effect.out : sum), 0n);
+  const before = countLines.reduce((sum, l) => sum + l.received, 0n);
+
   const set = (l: CountLine, patch: Partial<LineDraft>) => {
     setRefusal("");
     setDrafts((prev) => ({ ...prev, [l.lineId.toString()]: { ...draftOf(l), ...patch } }));
@@ -156,6 +195,8 @@ export function CorrectReceivedCountDialog({
     close();
   }
 
+  // SHORT, UNDER WHAT IS WRONG (owner: *"warningnya di bawah inputnya, [tidak] perlu terlalu panjang"*) — the count's
+  // under its box, the rack's under the rack. A rack not picked yet is not a mistake: Simpan waits for it, nothing reddens.
   const refusalText = (e: LineEffect): string => {
     const r = e.refusal;
     switch (r.kind) {
@@ -166,11 +207,11 @@ export function CorrectReceivedCountDialog({
           ? t("receivedCount.error.overOrdered", { count: Number(r.ceiling) })
           : t("receivedCount.error.overSent", { count: Number(r.ceiling) });
       case "overBatch":
-        return t("receivedCount.error.overBatch", { id: r.batchId.toString(), count: Number(r.holds) });
+        return r.holds === 0n
+          ? t("receivedCount.error.overBatchEmpty")
+          : t("receivedCount.error.overBatch", { count: Number(r.holds) });
       case "overRack":
         return t("receivedCount.error.overRack", { code: code(r.rackId), count: Number(r.holds) });
-      case "noRack":
-        return t("receivedCount.error.noRack");
       default:
         return "";
     }
@@ -180,107 +221,224 @@ export function CorrectReceivedCountDialog({
     const id = line.lineId.toString();
     const draft = draftOf(line);
     const error = refusalText(effect);
-    // The count itself is wrong (not the rack): the effect line would describe an act that cannot happen.
-    const countRefused = ["belowBroken", "overCeiling", "overBatch"].includes(effect.refusal.kind);
+    // The count itself is wrong (not the rack): the rack's card would describe an act that cannot happen.
+    const countRefused = COUNT_REFUSALS.includes(effect.refusal.kind);
+    const rackRefused = effect.refusal.kind === "overRack";
+    const cover = covers.data?.get(line.productId.toString());
+    const missing = line.ceiling > line.received ? line.ceiling - line.received : 0n;
+
+    const errorLine = (
+      <Field.ErrorText mt="0" textAlign={isMobile ? undefined : "end"} data-testid={`rc-line-${id}-error`}>
+        {error}
+      </Field.ErrorText>
+    );
 
     return (
-      <Stack key={id} gap="2" borderWidth="1px" borderColor="border" borderRadius="md" p="card" data-testid={`rc-line-${id}`}>
-        <Flex justify="space-between" align="start" gap="card" wrap="wrap">
-          <Stack gap="0" minW="0" flex="1">
-            <Text fontWeight="bold" lineClamp={2}>
-              {line.name}
-            </Text>
-            <Text fontSize="xs" color="fg.muted">
-              {line.productCode}
-            </Text>
-            <Text fontSize="sm" color="fg.muted" pt="1" data-testid={`rc-line-${id}-facts`}>
-              {subject === "restock"
-                ? t("receivedCount.ordered", { count: Number(line.ceiling) })
-                : t("receivedCount.sent", { count: Number(line.ceiling) })}
-              {" · "}
-              {t("receivedCount.accepted", { count: Number(line.received) })}
-              {line.broken > 0n && ` · ${t("receivedCount.broken", { count: Number(line.broken) })}`}
-            </Text>
-          </Stack>
-          <Field.Root invalid={countRefused} w="auto" flexShrink={0}>
-            <Field.Label fontSize="xs">{t("receivedCount.real")}</Field.Label>
-            <QuantityInput
-              value={draft.real}
-              onChange={(v) => set(line, { real: v })}
-              min={0}
-              size="sm"
-              width="16"
-              aria-label={t("receivedCount.realOf", { name: line.name })}
-              testId={`rc-line-${id}-real`}
-            />
-          </Field.Root>
-        </Flex>
-
-        {/* HOW MANY THE BATCH STILL HOLDS — the ceiling of units out (a-stock-in-correction-keeps-the-batch-price). A line
-            that came in with no good unit has no batch yet: units in start one at the line's price. */}
-        <Text fontSize="xs" color="fg.muted" data-testid={`rc-line-${id}-batch`}>
-          {line.batchId === 0n
-            ? t("receivedCount.noBatch")
-            : t("receivedCount.batchHolds", { id: line.batchId.toString(), count: Number(line.batchHolds) })}
-        </Text>
-
-        {effect.out !== 0n && !countRefused && (
-          <Flex justify="space-between" align={isMobile ? "stretch" : "center"} gap="2" direction={isMobile ? "column" : "row"}>
-            <Text
-              fontSize="sm"
-              fontWeight="semibold"
-              color={effect.out > 0n ? "warning.fg" : "success.fg"}
-              data-testid={`rc-line-${id}-effect`}
-            >
-              {effect.out > 0n
-                ? t("receivedCount.effect.out", { count: Number(effect.out), id: line.batchId.toString() })
-                : line.batchId === 0n
-                  ? t("receivedCount.effect.inNew", { count: Number(-effect.out) })
-                  : t("receivedCount.effect.in", { count: Number(-effect.out), id: line.batchId.toString() })}
-            </Text>
-            <Field.Root w={isMobile ? "full" : "56"} flexShrink={0} invalid={effect.refusal.kind === "noRack" || effect.refusal.kind === "overRack"}>
-              <Field.Label fontSize="xs">{effect.out > 0n ? t("receivedCount.fromRack") : t("receivedCount.toRack")}</Field.Label>
-              {effect.out > 0n ? (
-                <ShelfSelect
-                  shelves={line.shelves}
-                  value={draft.fromRack}
-                  onChange={(v) => set(line, { fromRack: v })}
-                  label={(rackId, units) => t("receivedCount.rackOption", { code: code(rackId), count: Number(units) })}
-                  placeholder={t("receivedCount.rackPlaceholder")}
-                  testId={`rc-line-${id}-from`}
-                />
+      // A LINE THAT CANNOT BE SAVED IS RED (owner: *"jika nilainya tidak valid … border cardnya merah"*).
+      <Box
+        key={id}
+        borderWidth="1px"
+        borderColor={countRefused || rackRefused ? "border.error" : "border"}
+        borderRadius="l2"
+        p="card"
+        data-testid={`rc-line-${id}`}
+        data-invalid={countRefused || rackRefused || undefined}
+      >
+        <Stack gap="card">
+          {/* THE PRODUCT, AND THE BATCH IT BECAME AT ITS RIGHT — the picture, the SKU copyable; under the batch what it
+              still holds here, the ceiling of units out (a-stock-in-correction-keeps-the-batch-price). A line that came
+              in with no good unit has no batch yet: units in start one at the line's price. */}
+          <Flex justify="space-between" align="start" gap="card">
+            <Box minW="0" flex="1">
+              <ProductListItem
+                product={{
+                  id: line.productId,
+                  productCode: line.productCode,
+                  name: line.name,
+                  defaultImageUrl: cover?.defaultImageUrl,
+                  defaultImageThumbnailUrl: cover?.defaultImageThumbnailUrl,
+                }}
+                productCodeCopyable
+              />
+            </Box>
+            <Stack gap="1" align="flex-end" flexShrink={0} data-testid={`rc-line-${id}-batch`}>
+              {line.batchId === 0n ? (
+                <Text fontSize="sm" color="fg.muted">
+                  {t("receivedCount.noBatch")}
+                </Text>
               ) : (
-                // The real units go ONTO a rack — there is no unplaced pile (there-is-no-unplaced-pile).
-                <RackSelect
-                  warehouseId={warehouseId}
-                  value={draft.toRack}
-                  onChange={(v) => set(line, { toRack: v })}
-                  allowUnplaced={false}
-                  placeholder={t("receivedCount.rackPlaceholder")}
-                  testId={`rc-line-${id}-to`}
-                />
+                <>
+                  <Text fontSize="sm" fontWeight="bold" whiteSpace="nowrap">
+                    {t("receivedCount.batch", { id: line.batchId.toString() })}
+                  </Text>
+                  <Badge
+                    colorPalette={line.batchHolds === 0n ? "error" : "gray"}
+                    variant="subtle"
+                    whiteSpace="nowrap"
+                    data-testid={`rc-line-${id}-holds`}
+                  >
+                    {t("receivedCount.holds", { count: Number(line.batchHolds) })}
+                  </Badge>
+                </>
               )}
+            </Stack>
+          </Flex>
+
+          {/* WHAT THE LINE SAYS, THEN THE COUNT AT ITS RIGHT — each figure in its tone on a grey pill (owner: *"angkanya
+              berwarna dengan bg circle abu-abu"*); the box is Terima's (a-count-at-the-door-is-a-box-across-the-form). */}
+          <Flex justify="space-between" align="flex-start" gap="card" wrap="wrap">
+            <Flex minH="10" align="center" gap="3" columnGap="4" wrap="wrap" data-testid={`rc-line-${id}-facts`}>
+              <Fact
+                label={subject === "restock" ? t("receivedCount.fact.ordered") : t("receivedCount.fact.sent")}
+                value={line.ceiling}
+                tone="primary"
+                testId={`rc-line-${id}-ceiling`}
+              />
+              <Fact label={t("receivedCount.fact.received")} value={line.received} tone="success" testId={`rc-line-${id}-received`} />
+              <Fact label={t("receivedCount.fact.broken")} value={line.broken} tone="error" testId={`rc-line-${id}-broken`} />
+              <Fact label={t("receivedCount.fact.missing")} value={missing} tone="warning" testId={`rc-line-${id}-missing`} />
+            </Flex>
+            <Field.Root
+              invalid={countRefused}
+              w={isMobile ? "full" : "auto"}
+              ms={isMobile ? undefined : "auto"}
+              alignItems={isMobile ? "stretch" : "flex-end"}
+              gap="1"
+            >
+              <Flex
+                align={isMobile ? "stretch" : "center"}
+                direction={isMobile ? "column" : "row"}
+                gap={isMobile ? "1.5" : "2"}
+                w={isMobile ? "full" : undefined}
+              >
+                <Field.Label mb="0" whiteSpace="nowrap">
+                  {t("receivedCount.real")}
+                </Field.Label>
+                <QuantityInput
+                  value={draft.real}
+                  onChange={(v) => set(line, { real: v })}
+                  min={0}
+                  fill={isMobile}
+                  boxed={!isMobile}
+                  aria-label={t("receivedCount.realOf", { name: line.name })}
+                  testId={`rc-line-${id}-real`}
+                />
+              </Flex>
+              {countRefused && errorLine}
             </Field.Root>
           </Flex>
-        )}
 
-        {error && (
-          <Text fontSize="sm" color="error.fg" data-testid={`rc-line-${id}-error`}>
-            {error}
-          </Text>
-        )}
-      </Stack>
+          {/* WHERE THE UNITS GO, A CARD UNDER THE LINE (owner: *"untuk koreksi kurang, buat jadi card di bawah dengan
+              keterangan stok yang dikurangi akan diambil dari rak, lalu select racknya"*) — units out off a rack holding
+              the product (a-shelf-never-goes-below-zero); units in onto a rack (there-is-no-unplaced-pile), the same card. */}
+          {effect.out !== 0n && !countRefused && (
+            <Box borderWidth="1px" borderColor="border" borderRadius="l2" p="3" data-testid={`rc-line-${id}-move`}>
+              <Flex
+                justify="space-between"
+                align={isMobile ? "stretch" : "center"}
+                direction={isMobile ? "column" : "row"}
+                gap="card"
+              >
+                <Stack gap="1" minW="0">
+                  <Flex align="center" gap="1.5" wrap="wrap" data-testid={`rc-line-${id}-effect`}>
+                    <Icon
+                      as={effect.out > 0n ? PackageMinus : PackagePlus}
+                      boxSize="4"
+                      color={effect.out > 0n ? "error.fg" : "success.fg"}
+                    />
+                    <Text fontSize="sm" fontWeight="bold">
+                      {effect.out > 0n
+                        ? t("receivedCount.move.out")
+                        : line.batchId === 0n
+                          ? t("receivedCount.move.inNew")
+                          : t("receivedCount.move.in", { id: line.batchId.toString() })}
+                    </Text>
+                    <PcsMark tone={effect.out > 0n ? "error" : "success"} testId={`rc-line-${id}-effect-pcs`}>
+                      {t("receivedCount.move.pcs", { count: Number(effect.out > 0n ? effect.out : -effect.out) })}
+                    </PcsMark>
+                  </Flex>
+                  <Text fontSize="xs" color="fg.muted">
+                    {effect.out > 0n ? t("receivedCount.move.outHint") : t("receivedCount.move.inHint")}
+                  </Text>
+                </Stack>
+                <Field.Root w={isMobile ? "full" : "56"} flexShrink={0} invalid={rackRefused} gap="1">
+                  {effect.out > 0n ? (
+                    <ShelfSelect
+                      shelves={line.shelves}
+                      value={draft.fromRack}
+                      onChange={(v) => set(line, { fromRack: v })}
+                      label={(rackId, units) => t("receivedCount.rackOption", { code: code(rackId), count: Number(units) })}
+                      placeholder={t("receivedCount.rackPlaceholder")}
+                      ariaLabel={t("receivedCount.fromRack")}
+                      testId={`rc-line-${id}-from`}
+                    />
+                  ) : (
+                    // The real units go ONTO a rack — there is no unplaced pile (there-is-no-unplaced-pile).
+                    <RackSelect
+                      warehouseId={warehouseId}
+                      value={draft.toRack}
+                      onChange={(v) => set(line, { toRack: v })}
+                      allowUnplaced={false}
+                      placeholder={t("receivedCount.rackPlaceholder")}
+                      testId={`rc-line-${id}-to`}
+                    />
+                  )}
+                  {rackRefused && errorLine}
+                </Field.Root>
+              </Flex>
+            </Box>
+          )}
+        </Stack>
+      </Box>
     );
   };
 
+  // THE CHANGE FIRST (owner: *"kasih summary di atas sendiri, ada unit, unit lebih warna hijau dan unit kurang warna
+  // merah"*) — the summary cards of every strip, three of them: the received count it comes to, what goes in, what comes
+  // out; a figure in its tone once there is one (a-box-cards-figure-is-coloured-when-there-is-one).
+  const summary = (
+    <SimpleGrid columns={3} gap="3" data-testid="rc-summary">
+      <SummaryCard
+        large
+        icon={Package}
+        label={t("receivedCount.summary.units")}
+        value={(before + more - less).toString()}
+        unit={t("receivedCount.summary.pcs")}
+        line={t("receivedCount.summary.before", { count: Number(before) })}
+        testId="rc-summary-units"
+      />
+      <SummaryCard
+        large
+        icon={PackagePlus}
+        label={t("receivedCount.summary.more")}
+        value={more > 0n ? `+${more}` : "0"}
+        unit={t("receivedCount.summary.pcs")}
+        valueTone={more > 0n ? "success" : undefined}
+        line={t("receivedCount.summary.moreLine")}
+        testId="rc-summary-more"
+      />
+      <SummaryCard
+        large
+        icon={PackageMinus}
+        label={t("receivedCount.summary.less")}
+        value={less > 0n ? `−${less}` : "0"}
+        unit={t("receivedCount.summary.pcs")}
+        valueTone={less > 0n ? "error" : undefined}
+        line={t("receivedCount.summary.lessLine")}
+        testId="rc-summary-less"
+      />
+    </SimpleGrid>
+  );
+
   const body = (
     <Stack gap="field">
-      <Stack gap="1">
+      {/* WHAT IS BEING CORRECTED — a restock's card as Ubah Tag shows it (owner: *"kasih identity restok seperti di tag"*);
+          a transfer's name in words. */}
+      {identity ?? (
         <Text fontSize="sm" color="fg.muted" data-testid="rc-subtitle">
           {subtitle}
         </Text>
-        <Text fontSize="sm">{t("receivedCount.intro")}</Text>
-      </Stack>
+      )}
 
       <Stack gap="3" data-testid="rc-lines">
         {effects.map(lineBlock)}
@@ -319,18 +477,22 @@ export function CorrectReceivedCountDialog({
         </Alert.Root>
       )}
 
-      {changed.length === 0 && (
-        <Alert.Root status="info" data-testid="rc-unchanged">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{t("receivedCount.error.unchanged")}</Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
-      )}
+      {/* NO "nothing changed yet" note and NO note on the units already gone (owner, 2026-12-16: *"Belum ada jumlah yang
+          berubah. / Unit yang sudah keluar … teks itu tidak perlu"*) — Simpan waits while nothing changed. */}
+    </Stack>
+  );
 
-      <Text fontSize="xs" color="fg.muted">
-        {t("receivedCount.sold")}
-      </Text>
+  // ONE SIMPLE LINE UNDER THE TITLE (owner: *"keterangan simpel"*), THEN THE SUMMARY — both in the header, so the summary
+  // stays in view while the lines scroll under it (owner, 2026-12-16: *"summary tidak ke scroll"*).
+  const head = (title: ReactNode) => (
+    <Stack gap="card" w="full">
+      <Stack gap="1">
+        {title}
+        <Text fontSize="sm" color="fg.muted" data-testid="rc-intro">
+          {t("receivedCount.intro")}
+        </Text>
+      </Stack>
+      {summary}
     </Stack>
   );
 
@@ -370,14 +532,18 @@ export function CorrectReceivedCountDialog({
   if (isMobile) {
     return (
       <>
-        <Drawer.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="bottom" closeOnInteractOutside={false}>
+        <Drawer.Root
+          open={open}
+          onOpenChange={(e) => onOpenChange(e.open)}
+          placement="bottom"
+          closeOnInteractOutside={false}
+          initialFocusEl={firstCount}
+        >
           <Portal>
             <Drawer.Backdrop />
             <Drawer.Positioner>
-              <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid="rc-sheet">
-                <Drawer.Header>
-                  <Drawer.Title>{t("receivedCount.title")}</Drawer.Title>
-                </Drawer.Header>
+              <Drawer.Content ref={contentRef} roundedTop="l3" maxH="90dvh" data-testid="rc-sheet">
+                <Drawer.Header>{head(<Drawer.Title>{t("receivedCount.title")}</Drawer.Title>)}</Drawer.Header>
                 <Drawer.Body data-testid="rc-dialog">{body}</Drawer.Body>
                 <Drawer.Footer>{buttons}</Drawer.Footer>
                 <Drawer.CloseTrigger asChild>
@@ -394,15 +560,22 @@ export function CorrectReceivedCountDialog({
 
   return (
     <>
-      <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} closeOnInteractOutside={false} size="lg" scrollBehavior="inside">
+      <Dialog.Root
+        open={open}
+        onOpenChange={(e) => onOpenChange(e.open)}
+        closeOnInteractOutside={false}
+        // xl, not lg: the line's four figures and the count's box share one row (a-received-count-line-reads-product-batch-
+        // then-the-count) — at lg the box wrapped under them.
+        size="xl"
+        scrollBehavior="inside"
+        initialFocusEl={firstCount}
+      >
         <Portal>
           <Dialog.Backdrop />
           <Dialog.Positioner>
-            <Dialog.Content data-testid="rc-dialog">
-              <Dialog.Header>
-                <Dialog.Title>{t("receivedCount.title")}</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>{body}</Dialog.Body>
+            <Dialog.Content ref={contentRef} data-testid="rc-dialog">
+              <Dialog.Header>{head(<Dialog.Title>{t("receivedCount.title")}</Dialog.Title>)}</Dialog.Header>
+              <Dialog.Body data-testid="rc-body">{body}</Dialog.Body>
               <Dialog.Footer>{buttons}</Dialog.Footer>
               <Dialog.CloseTrigger asChild>
                 <CloseButton size="sm" />
@@ -416,13 +589,53 @@ export function CorrectReceivedCountDialog({
   );
 }
 
-/** The racks this batch is on, with how many of it each holds — where units out come off (a-shelf-never-goes-below-zero). */
+/** One figure of the line — its name, then the number in its tone on a grey pill; a 0 stays grey. */
+function Fact({
+  label,
+  value,
+  tone,
+  testId,
+}: {
+  label: string;
+  value: bigint;
+  tone: "primary" | "success" | "error" | "warning";
+  testId: string;
+}) {
+  const toned = value > 0n ? tone : undefined;
+
+  return (
+    <Flex align="center" gap="1.5" data-testid={testId}>
+      <Text fontSize="sm" color="fg.muted">
+        {label}
+      </Text>
+      <Badge
+        colorPalette="gray"
+        variant="subtle"
+        rounded="full"
+        minW="7"
+        h="6"
+        px="2"
+        justifyContent="center"
+        fontSize="sm"
+        fontWeight="bold"
+        color={toned ? `${toned}.fg` : "fg.muted"}
+        data-tone={toned}
+        data-testid={`${testId}-value`}
+      >
+        {value.toString()}
+      </Badge>
+    </Flex>
+  );
+}
+
+/** The racks holding the line's product here, with how many each holds — where units out come off (a-shelf-never-goes-below-zero). */
 function ShelfSelect({
   shelves,
   value,
   onChange,
   label,
   placeholder,
+  ariaLabel,
   testId,
 }: {
   shelves: { rackId: bigint; units: bigint }[];
@@ -430,6 +643,7 @@ function ShelfSelect({
   onChange: (value: string) => void;
   label: (rackId: bigint, units: bigint) => string;
   placeholder: string;
+  ariaLabel: string;
   testId: string;
 }) {
   const collection = useMemo(
@@ -448,7 +662,7 @@ function ShelfSelect({
     >
       <Select.HiddenSelect />
       <Select.Control>
-        <Select.Trigger data-testid={testId}>
+        <Select.Trigger data-testid={testId} aria-label={ariaLabel}>
           <Select.ValueText placeholder={placeholder} />
         </Select.Trigger>
         <Select.IndicatorGroup>

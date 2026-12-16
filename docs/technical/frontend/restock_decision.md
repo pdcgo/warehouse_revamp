@@ -160,6 +160,8 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-pages-notes-sit-above-the-add-box](#the-restock-pages-notes-sit-above-the-add-box) | on both restock pages the Catatan section draws the **notes first**, the box to add one (on a phone its Tambah Catatan button) **under** them; the list's ⋯ Catatan popup keeps its box on top |
 | [the-restock-pages-notes-read-like-a-chat](#the-restock-pages-notes-read-like-a-chat) | on both restock pages each page of notes is drawn **oldest first**, the newest at the foot right over the box, the pager **over** the list; page 1 is still the newest five. ⚠ against the business decision's *"sorted by last inserted"* — recorded in the section; the popup and Terima keep the last added on top |
 | [an-app-tag-in-kelola-tag-is-oleh-sistem](#an-app-tag-in-kelola-tag-is-oleh-sistem) | in the restock *Kelola tag* dialog an app's tag says **oleh sistem** where it said *Dipasang aplikasi*; the tag picker's note keeps its words |
+| [the-received-count-form-sums-the-change-above-the-restock](#the-received-count-form-sums-the-change-above-the-restock) | *Koreksi Jumlah Terima* says what it is in one line under its title, opens with three cards in its header, not scrolling — the units it comes to, **Unit lebih** green, **Unit kurang** red — then the restock's identity card as Ubah Tag shows it; no *nothing changed* note, no note on units already gone; the dialog is `xl` |
+| [a-received-count-line-reads-product-batch-then-the-count](#a-received-count-line-reads-product-batch-then-the-count) | a line of the form is a card: the product (picture, SKU copyable) with its batch and a *Sisa stok* badge at its right; under them Dipesan · Diterima · Rusak · Kurang, each number in its tone on a grey pill, the count in Terima's box at their right; a count that cannot be saved reddens the card, a short word under the box; the rack in a card under the line |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -4241,3 +4243,71 @@ Ongkir COD                     + Tambah          under the pointer   ░+ Tambah
 | the action | Tambah / Ubah on the COD charge and on the broken and missing units' notes — the primary tone's plain link, 28px tall, `primary.subtle` under the pointer |
 | one source | `INFO_ACTION` (`pages/restock-accept/components/infoAction.ts`), spread on all three, so the blocks cannot drift |
 | pinned by | *Charge*: `Above the restock's card`; *Count*: `Note · Hapus` — driven by `data-hover`, which Chakra's `_hover` also matches (a synthetic hover puts nothing in `:hover`) |
+
+## the-received-count-form-sums-the-change-above-the-restock
+
+> Owner, in chat (2026-12-16), on *Koreksi Jumlah Terima*: *"kasih indentity restok seperti di tag"*, *"keterangan simpel ->
+> Mengkoreksi jumlah unit pada bacth yang telah diterima, mungkin karena salah ketik atau salah hitung."*, *"kasih summary
+> di atas sendiri, ada unit, unit lebih warna hijau dan unit kurang warna merah"*; then *"Belum ada jumlah yang berubah. /
+> Unit yang sudah keluar … teks itu tidak perlu"*, *"summary tidak ke scroll"*.
+
+```
+Koreksi Jumlah Terima                                                              ×
+Mengoreksi jumlah unit pada batch yang telah diterima, mungkin karena salah ketik atau salah hitung.
+┌ Unit diterima   ▢ ┐ ┌ Unit lebih      ▢+ ┐ ┌ Unit kurang     ▢− ┐
+│ 27 pcs            │ │ 0 pcs              │ │ −2 pcs             │   ← green / red once there is one
+│ sebelumnya 29 pcs │ │ masuk ke batch     │ │ Kurang (koreksi)   │
+└───────────────────┘ └────────────────────┘ └────────────────────┘
+──────────────────────────────────────────────────────── the header ends: it does not scroll
+[▤ SCP5544332211 ⧉ · SiCepat                                           Diterima]   ← RestockIdentityCard
+[the lines …]                                                                      ← a-received-count-line-reads-product-batch-then-the-count
+```
+
+| | |
+| --- | --- |
+| the line under the title | *Mengoreksi jumlah unit pada batch yang telah diterima, mungkin karena salah ketik atau salah hitung.* — one sentence in the header, the old two-sentence intro gone. ⚠ Written *Mengoreksi* (the standard form), not the chat's *Mengkoreksi* |
+| the summary | in the dialog's HEADER, under the line — it stays while the lines scroll under it (the sheet's header on a phone): three `SummaryCard`s (`large`, an icon each) — **Unit diterima** (what the lines come to, *sebelumnya n pcs* under it), **Unit lebih** (+n, *masuk ke batch*), **Unit kurang** (−n, *Kurang (koreksi)*). ⚠ My reading of *"ada unit"*: the received total after the correction |
+| its colours | Unit lebih's figure green, Unit kurang's red — once it is above 0, as the box cards ([a-box-cards-figure-is-coloured-when-there-is-one](#a-box-cards-figure-is-coloured-when-there-is-one)); a 0 stays plain. A count that cannot be saved moves nothing, so it is not in the sums |
+| no other notes | no *Belum ada jumlah yang berubah.* (Simpan waits while nothing changed) and no *Unit yang sudah keluar … harga batch tidak berubah.* — both texts are gone |
+| the restock | the first thing that scrolls: `RestockIdentityCard`, as Ubah Tag opens with it ([the-ubah-tag-popup-shows-the-restock](#the-ubah-tag-popup-shows-the-restock)) — the resi bold and copyable, the courier, the status |
+| a transfer | ⚠ no identity card exists for one: it keeps its words, *Transfer #605*, in the card's place |
+| the width | `xl` (it was `lg`) — ⚠ mine: at `lg` a line's figures and its count's box could not share a row |
+| the focus | still the first line's count when the form opens (`initialFocusEl`) — the identity card's copy button now comes first in the form |
+| pinned by | *Features/ReceivedCount/CorrectReceivedCount*: `Form — the change summed, above the restock` (the summary outside the scrolling body, still after a scroll); `Form — every line, units only` (neither note) |
+
+## a-received-count-line-reads-product-batch-then-the-count
+
+> Owner, in chat (2026-12-16): *"produk kasih gambar, sku copyable"*, *"di kanan produk ada batch mana, di bawah batch ada
+> badge sisa stok"*, *"di bawahnya produk dan batch tadi ada keterangan dipesan, diterima, dll, angkanya berwarna dengan bg
+> circle abu-abu"*, *"dikananya ada baru ada koreksi diterimanya, input +- nya seperti di terima kiriman"*, *"jika nilainya
+> tidak valid, misal di atas dipesan atau sudah nol minta dikurangi, border cardnya merah, warningnya di bawah inputnya,
+> [tidak] perlu terlalu panjang"*, *"untuk koreksi kurang, buat jadi card di bawah dengan keterangan stok yang dikurangi akan
+> diambil dari rak, lalu select racknya"*.
+
+```
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ [img] Teh Melati 100g                                              Batch #5032 │
+│       SKU-TEH-100 ⧉                                              [Sisa stok 17]│
+│ Dipesan (20)  Diterima (20)  Rusak (0)  Kurang (0)     Koreksi diterima (− 18 +)│
+│ ┌──────────────────────────────────────────────────────────────────────────────┐│
+│ │ ⊟ Kurang (koreksi) [2 pcs]                                    [A-01-2 ▾]    ││
+│ │ Stok yang dikurangi akan diambil dari rak                                   ││
+│ └──────────────────────────────────────────────────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────────────────┘
+┌──── red ───────────────────────────────────────────────────────────────────────┐
+│ …                                                      Koreksi diterima (− 11 +)│
+│                                                 Tidak boleh lebih dari dipesan (10)│
+└────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the product | `ProductListItem` with its picture (the product read by id — the detail page's own read, so it is there when the form opens) and `productCodeCopyable` |
+| the batch | at the product's right: *Batch #5032* bold, *Sisa stok 17* in a grey badge under it — ⚠ red at 0 (mine: the case that blocks units out); a line with no batch yet says *Belum ada batch* |
+| the figures | under the product: **Dipesan** (a transfer: **Dikirim**) · **Diterima** · **Rusak** · **Kurang** (what the line says less what was received), each name then its number on a grey round pill, the number in its tone — Dipesan primary, Diterima green, Rusak red, Kurang amber (as the box cards) — ⚠ a 0 grey |
+| the count | at the figures' right: *Koreksi diterima* and Terima's box, `QuantityInput boxed` ([a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form)); a phone puts it under the figures, across the line (`fill`) |
+| a count that cannot be saved | the line's card edge turns `border.error`; the words under the box, short: *Tidak boleh kurang dari rusak (n)*, *Tidak boleh lebih dari dipesan (n)* / *dikirim*, *Sisa stok n, tidak bisa dikurangi lebih dari itu*, *Sisa stok 0, tidak bisa dikurangi lagi* |
+| units out | a card under the line: ⊟ *Kurang (koreksi)* [n pcs] red, *Stok yang dikurangi akan diambil dari rak*, the rack picked in it (the racks holding the product, *berisi n*); more off a rack than it holds: the card's line red, *Rak A-01-2 hanya berisi n* under the rack |
+| units in | ⚠ mine, the same card: ⊞ *Masuk ke batch #n* (or *batch baru*) [n pcs] green, *Stok yang ditambah akan ditaruh di rak*, a rack picked — the server refuses units in with no rack ([there-is-no-unplaced-pile](../../business/inventory/restock_decision.md#there-is-no-unplaced-pile)) |
+| a rack not picked yet | ⚠ mine: not a mistake — nothing reddens and no words show; Simpan waits for it (it said *Pilih raknya* in red) |
+| pinned by | `Form — a line: the product, its batch, the count`, `Form — a wrong count: the card red, the words under the box`; the refusal stories read the new words |

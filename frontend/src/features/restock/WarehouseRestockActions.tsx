@@ -43,6 +43,7 @@ import { toRupiah } from "./counting";
 import { CourierChargeFields } from "./CourierCharge";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { RestockInfoCard } from "./RestockInfoCard";
+import { RestockIdentityCard } from "./RestockIdentityCard";
 import { keptPhoto, photoUploading } from "./doorPhoto";
 import type { DoorPhoto } from "./doorPhoto";
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -321,6 +322,7 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
           subject="restock"
           warehouseId={request.warehouseId}
           subtitle={t("receivedCount.subtitleRestock", { ref: request.receipt || `#${id}` })}
+          identity={<RestockIdentityCard request={request} testId="rc-identity" />}
           lines={request.items.map((item) => ({
             lineId: item.id,
             productId: item.productId,
