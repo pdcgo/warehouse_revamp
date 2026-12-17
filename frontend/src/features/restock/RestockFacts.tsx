@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Flex, HStack, SimpleGrid, Separator, Stack, Text } from "@chakra-ui/react";
+import { Flex, HStack, SimpleGrid, Separator, Stack, StackSeparator, Text } from "@chakra-ui/react";
+import { CalendarPlus, HandCoins, ImageIcon, PackageOpen, Store, Truck, type LucideIcon } from "lucide-react";
 
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { committedValue, courierCharge, goodsTotal } from "./summary";
@@ -11,6 +12,7 @@ import { useShipmentChannelsByIds } from "../shipment/queries";
 import { paymentTypeLabel } from "../../components/pickers/PaymentTypeSelect";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { Fact } from "../../components/chrome/DetailSection";
+import { InfoFact } from "../../components/chrome/InfoFact";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 
@@ -43,6 +45,7 @@ export function DeliveryFacts({
   opensAs,
   party,
   narrow = false,
+  asList = false,
   withCourierCharge = false,
   courierCharge,
 }: {
@@ -58,6 +61,11 @@ export function DeliveryFacts({
   /** In a side column — one fact a row, whatever the screen. */
   narrow?: boolean;
   /**
+   * A LIST, FOR A PHONE (the-phones-delivery-facts-are-a-list) — one fact a row under a thin line: its icon in a grey
+   * square, its name, its value under it in bold. Off, the facts are the desktop's grid.
+   */
+  asList?: boolean;
+  /**
    * THE WAREHOUSE'S OWN ONGKIR, after the courier (the-warehouse-sees-the-ongkir-it-paid) — the charge it paid at the
    * door, as the fact `courierCharge`, which its page gives; none given reads as not yet. The selling team's page keeps
    * it a section of its own, so it leaves this off.
@@ -68,30 +76,82 @@ export function DeliveryFacts({
   const { t } = useTranslation();
   const channels = useShipmentChannelsByIds([request.shipmentId]);
 
-  return (
-    <SimpleGrid columns={narrow ? 1 : { base: 1, sm: 2 }} gap="card">
-      <Fact label={party.label}>
+  const facts: { key: string; label: string; icon: LucideIcon; value: ReactNode }[] = [
+    {
+      key: "party",
+      label: party.label,
+      icon: Store,
+      value: (
         <Text as="span" data-testid={party.testId}>
           {party.name}
         </Text>
-      </Fact>
-      <Fact label={t("restock.detail.courier")}>
+      ),
+    },
+    {
+      key: "courier",
+      label: t("restock.detail.courier"),
+      icon: Truck,
+      value: (
         <HStack gap="1.5" data-testid="restock-detail-courier">
           <ShipmentChannelBadge channelId={request.shipmentId} channel={channels.data?.get(request.shipmentId.toString())} />
         </HStack>
-      </Fact>
-      {withCourierCharge && <Fact label={t("restock.detail.section.courier")}>{courierCharge}</Fact>}
-      <Fact label={t("restock.detail.receiptPhotoLabel")}>
-        <ReceiptPhoto documentId={request.receiptFile} teamId={teamId} requestId={request.id} opensAs={opensAs} />
-      </Fact>
-      <Fact label={t("restock.detail.created")}>{formatUnixDateTime(request.createdAtUnix)}</Fact>
-      <Fact label={t("restock.detail.arrivedAt")}>
-        {request.arrivedAtUnix > 0n ? (
+      ),
+    },
+    ...(withCourierCharge
+      ? [{ key: "charge", label: t("restock.detail.section.courier"), icon: HandCoins, value: courierCharge }]
+      : []),
+    {
+      key: "photo",
+      label: t("restock.detail.receiptPhotoLabel"),
+      icon: ImageIcon,
+      value: (
+        <ReceiptPhoto
+          documentId={request.receiptFile}
+          teamId={teamId}
+          requestId={request.id}
+          opensAs={opensAs}
+          boxed={asList}
+        />
+      ),
+    },
+    {
+      key: "created",
+      label: t("restock.detail.created"),
+      icon: CalendarPlus,
+      value: formatUnixDateTime(request.createdAtUnix),
+    },
+    {
+      key: "arrived",
+      label: t("restock.detail.arrivedAt"),
+      icon: PackageOpen,
+      value:
+        request.arrivedAtUnix > 0n ? (
           <Text as="span" data-testid="restock-detail-arrived-at">
             {formatUnixDateTime(request.arrivedAtUnix)}
           </Text>
-        ) : undefined}
-      </Fact>
+        ) : undefined,
+    },
+  ];
+
+  if (asList) {
+    return (
+      <Stack gap="3" separator={<StackSeparator />} data-testid="restock-detail-facts-list">
+        {facts.map((fact) => (
+          <InfoFact key={fact.key} label={fact.label} icon={fact.icon}>
+            {fact.value}
+          </InfoFact>
+        ))}
+      </Stack>
+    );
+  }
+
+  return (
+    <SimpleGrid columns={narrow ? 1 : { base: 1, sm: 2 }} gap="card">
+      {facts.map((fact) => (
+        <Fact key={fact.key} label={fact.label}>
+          {fact.value}
+        </Fact>
+      ))}
     </SimpleGrid>
   );
 }
@@ -121,7 +181,7 @@ function PaidFrom({ request, teamId }: { request: RestockRequest; teamId: bigint
 }
 
 /**
- * SMALL, A RECEIPT (owner: *"pembayaran terlalu kurang desainnya buat lebih kecil saja taruh kanan"*,
+ * SMALL, A RECEIPT (owner,
  * payment-is-a-receipt-on-the-right): which account — `teamId` given, the selling side — then the lines with their
  * figures held right, the total last.
  */
@@ -165,14 +225,15 @@ export function CourierChargeFacts({
 
   if (charge <= 0) {
     return (
-      <Text fontSize="sm" color="fg.muted" data-testid="restock-detail-courier-charge-none">
+      <Text fontSize="sm" fontWeight="normal" color="fg.muted" data-testid="restock-detail-courier-charge-none">
         {t("restock.detail.courierChargeNone")}
       </Text>
     );
   }
 
   return (
-    <Stack gap="1">
+    // Only the figure is bold — in a phone's list every value is, and these lines are not the value.
+    <Stack gap="1" fontWeight="normal">
       <Text fontSize="md" fontWeight="bold" data-testid="restock-detail-courier-charge">
         {formatRupiahNumber(charge)}
       </Text>

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   Box,
   Button,
+  Card,
   CloseButton,
   Drawer,
   Field,
@@ -25,6 +26,7 @@ import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { TeamTypeBadge } from "../../components/badges/TeamTypeBadge";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
+import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -40,8 +42,7 @@ export const MAX_NOTE = 1000;
 export const description =
   "A restock's notes as ONE timeline — both teams' notes, the last added on top (a restock page turns it over, read like a chat: the box under the notes, each page oldest first, the newest right over the box, the pager over the list), each headed by its time in WIB and its writer (TimelineHead: the date spelled out and the writer right after it on a wide timeline, short with the writer at the far right on a narrow one; the writer's card in a popover; the 'by Root team' badge on an override; 'writer not recorded' for a note kept before writers were), its words in a grey card with its team's badge (Penjual / Gudang) under them, inside the card — with a box over it to ADD a note: an example in it, n/1000 under it, Tambah Catatan off while it is blank or saving. A note is added once and never edited. On a phone the restock page's add opens a bottom sheet; the list's popup adds in place. Read-only where the reader may not write (a monitoring team) and on Terima.";
 
-// A RESTOCK'S NOTES ARE A TIMELINE, ADDED TO AND NEVER EDITED (owner: *"note can be multiple, like history, the popup show
-// like timeline, and no edit, just append note and sorted by last inserted"*,
+// A RESTOCK'S NOTES ARE A TIMELINE, ADDED TO AND NEVER EDITED (owner,
 // a-restocks-notes-are-a-timeline-added-to-never-edited). ONE component for the list's ⋯ Catatan popup, both restock
 // pages' Catatan section and Terima's summary (read-only there):
 //
@@ -61,9 +62,7 @@ export const description =
 //     │ [Penjual]                          │
 //     └────────────────────────────────────┘
 //
-// EACH NOTE (owner, 2026-12-16, with a picture: *"untuk yang catatan ada card dengan background abu-abu untuk isi
-// catatannya, di bawah catatannya baru ada keterangan catatan dari warehouse/selling"*, and then: *"… bukan teks gitu masih
-// badge seperti sebelumnya dan masuk di dalam card abu-abu catatan"*, a-note-is-a-grey-card-under-its-date-and-writer):
+// EACH NOTE (owner, 2026-12-16, with a picture, a-note-is-a-grey-card-under-its-date-and-writer):
 // its date and writer first (TimelineHead — wide: *16 Desember 2026 11:11 👤 Budi Santoso*), then a grey card holding the
 // words and, under them, the team's badge as before (Penjual / Gudang).
 //
@@ -94,6 +93,7 @@ export function RestockNoteTimeline({
   readOnly = false,
   inPlace = false,
   addBelow = false,
+  fill = false,
   onDraftChange,
 }: {
   /** The reader's team — the restock's raising selling team or its receiving warehouse. */
@@ -104,12 +104,18 @@ export function RestockNoteTimeline({
   /** Add where it is, on a phone too — the popup, which a sheet would be stacked on. */
   inPlace?: boolean;
   /**
-   * The notes FIRST, the box to add one under them — the restock pages' Catatan section (owner, 2026-12-16: *"catatan
-   * restok taruh di atas tambah catatannya"*, the-restock-pages-notes-sit-above-the-add-box) — read like a chat: the pager
-   * over the list, each page's notes oldest first, the newest right over the box (*"catatannya bisa ascending?"*,
-   * the-restock-pages-notes-read-like-a-chat). The list's popup keeps its box on top and the last added on top.
+   * The notes FIRST, the box to add one under them — the restock pages' Catatan section (owner, 2026-12-16,
+   * the-restock-pages-notes-sit-above-the-add-box) — read like a chat: the pager
+   * over the list, each page's notes oldest first, the newest right over the box 
+   * (the-restock-pages-notes-read-like-a-chat). The list's popup keeps its box on top and the last added on top.
    */
   addBelow?: boolean;
+  /**
+   * A PHONE'S CATATAN TAB, with `addBelow`: the notes in a card (a-phone-detail-pages-sections-are-not-cards — this tab
+   * keeps one) and Tambah Catatan a filled full-width button at the foot of the screen
+   * (a-phones-tab-button-sits-at-the-foot) — over the tab bar while the notes are few, after them once they fill it.
+   */
+  fill?: boolean;
   /** Told whether something is typed in the box — the popup keeps itself open over typed text. */
   onDraftChange?: (typed: boolean) => void;
 }) {
@@ -123,6 +129,7 @@ export function RestockNoteTimeline({
       readOnly={readOnly}
       inPlace={inPlace}
       addBelow={addBelow}
+      fill={fill}
       onDraftChange={onDraftChange}
     />
   );
@@ -134,6 +141,7 @@ function NoteTimeline({
   readOnly,
   inPlace,
   addBelow,
+  fill,
   onDraftChange,
 }: {
   teamId: bigint | undefined;
@@ -141,6 +149,7 @@ function NoteTimeline({
   readOnly: boolean;
   inPlace: boolean;
   addBelow: boolean;
+  fill: boolean;
   onDraftChange?: (typed: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -160,7 +169,7 @@ function NoteTimeline({
   // ON PAGE 1, A TIMELINE THAT FITS HAS NO PAGER (a-short-section-hides-its-pager); from page 2 on it always shows.
   const fits = page === 1 && total <= RESTOCK_NOTES_PAGE;
 
-  // A RESTOCK PAGE READS ITS NOTES LIKE A CHAT (owner, 2026-12-16: *"catatannya bisa ascending?"*,
+  // A RESTOCK PAGE READS ITS NOTES LIKE A CHAT (owner, 2026-12-16,
   // the-restock-pages-notes-read-like-a-chat): within the page the oldest first, the newest at the foot right over the box.
   // The pages are still the server's — newest first — so page 1 is still the newest five, and the pager over the list
   // goes back to older ones. The popup and Terima keep the last added on top.
@@ -186,53 +195,74 @@ function NoteTimeline({
       teamId={teamId}
       requestId={requestId}
       inPlace={inPlace}
+      fill={fill}
       onDraftChange={onDraftChange}
       // The added note is the newest: back to the first page, where it sits on top — on a restock page, at the foot.
       onAdded={() => setPage(1)}
     />
   );
 
+  const list =
+    notes.isPending && teamId !== undefined ? (
+      <ListSkeleton rows={2} testId="restock-note-loading" />
+    ) : notes.isError ? (
+      <Text fontSize="sm" color="error.fg" data-testid="restock-note-error">
+        {rpcError(notes.error)}
+      </Text>
+    ) : rows.length === 0 ? (
+      // An empty list says so with its icon (an-empty-list-shows-a-hint); what to do about it only to who may add.
+      <EmptyHint
+        icon={MessageSquareText}
+        title={t("restock.notes.empty")}
+        description={canAdd ? t("restock.notes.emptyHint") : undefined}
+        size="sm"
+        testId="restock-note-empty"
+      />
+    ) : (
+      <RefreshOverlay busy={notes.isFetching && !notes.isPending}>
+        {/* The Riwayat's look (RestockTimeline): a quiet marker per step, centred on it, the line running icon to
+            icon (the-timeline-is-centred-and-lines-up). */}
+        <Timeline.Root size="lg" variant="subtle" css={LAST_GAP} data-testid="restock-note-list">
+          {shown.map((note, i) => (
+            <NoteStep
+              key={note.id.toString()}
+              note={note}
+              actor={actors.data?.get(note.createdByUserId.toString())}
+              first={i === 0}
+              last={i === shown.length - 1}
+              wide={wide}
+            />
+          ))}
+        </Timeline.Root>
+      </RefreshOverlay>
+    );
+
   return (
     <Stack
       ref={measure}
       gap="card"
       minW="0"
+      flex={fill ? "1" : undefined}
       data-testid="restock-note-timeline"
       data-add-at={addBelow ? "bottom" : "top"}
       data-order={addBelow ? "oldest-first" : "newest-first"}
     >
       {!addBelow && addBox}
-      {addBelow && pager}
-
-      {notes.isPending && teamId !== undefined ? (
-        <ListSkeleton rows={2} testId="restock-note-loading" />
-      ) : notes.isError ? (
-        <Text fontSize="sm" color="error.fg" data-testid="restock-note-error">
-          {rpcError(notes.error)}
-        </Text>
-      ) : rows.length === 0 ? (
-        <Text fontSize="sm" color="fg.muted" data-testid="restock-note-empty">
-          {t("restock.notes.empty")}
-        </Text>
+      {fill ? (
+        <Card.Root data-testid="restock-note-card">
+          <Card.Body>
+            <Stack gap="card" minW="0">
+              {pager}
+              {list}
+            </Stack>
+          </Card.Body>
+        </Card.Root>
       ) : (
-        <RefreshOverlay busy={notes.isFetching && !notes.isPending}>
-          {/* The Riwayat's look (RestockTimeline): a quiet marker per step, centred on it, the line running icon to
-              icon (the-timeline-is-centred-and-lines-up). */}
-          <Timeline.Root size="lg" variant="subtle" css={LAST_GAP} data-testid="restock-note-list">
-            {shown.map((note, i) => (
-              <NoteStep
-                key={note.id.toString()}
-                note={note}
-                actor={actors.data?.get(note.createdByUserId.toString())}
-                first={i === 0}
-                last={i === shown.length - 1}
-                wide={wide}
-              />
-            ))}
-          </Timeline.Root>
-        </RefreshOverlay>
+        <>
+          {addBelow && pager}
+          {list}
+        </>
       )}
-
       {!addBelow && pager}
       {addBelow && addBox}
     </Stack>
@@ -306,12 +336,15 @@ function NoteAddBox({
   teamId,
   requestId,
   inPlace,
+  fill,
   onDraftChange,
   onAdded,
 }: {
   teamId: bigint;
   requestId: bigint;
   inPlace: boolean;
+  /** At the foot of a phone's tab, filled in the main tone. */
+  fill: boolean;
   onDraftChange?: (typed: boolean) => void;
   onAdded: () => void;
 }) {
@@ -387,7 +420,14 @@ function NoteAddBox({
 
   return (
     <>
-      <Button variant="outline" w="full" data-testid="restock-note-add-open" onClick={() => setSheetOpen(true)}>
+      <Button
+        variant={fill ? "solid" : "outline"}
+        colorPalette={fill ? "brand" : undefined}
+        w="full"
+        mt={fill ? "auto" : undefined}
+        data-testid="restock-note-add-open"
+        onClick={() => setSheetOpen(true)}
+      >
         <Icon as={Plus} boxSize="4" />
         {t("restock.notes.add")}
       </Button>

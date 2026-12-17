@@ -8,10 +8,9 @@ import { personName } from "../../lib/users";
 import { RootTeamBadge } from "../entity/ActorName";
 import { UserItem } from "../entity/UserItem";
 
-// THE FIRST LINE OF A TIMELINE STEP — WHEN, AND WHO (owner, 2026-12-16, with a picture: *"icon di kiri lalu di kanan
-// diikuti paling atas tanggal … ada user dengan icon … user ditaruh di kanannya tanggal, di section lebar tepat disebelah
-// tanggal, di section kecil di paling kanan, kalau nama user terlalu panjang bisa dipotong ellipsis"*,
-// a-timeline-step-is-headed-by-its-date-and-person):
+// THE FIRST LINE OF A TIMELINE STEP — WHEN, AND WHO (a-timeline-step-is-headed-by-its-date-and-person): the date first,
+// then the person with their icon — right after it where the timeline is wide, at the far right where it is narrow, a long
+// name cut with an ellipsis.
 //
 //   WIDE (a page's main column)                     NARROW (a phone, a side column, a popup)
 //   ● 16 Desember 2026 11:11  👤 Budi Santoso        ● 16 Des 11:11              👤 Budi Sant…
@@ -19,8 +18,8 @@ import { UserItem } from "../entity/UserItem";
 //
 // The width is the TIMELINE's, measured (useWideTimeline) — a restock page's side column is narrow on a wide screen, so a
 // viewport breakpoint would pick the wrong date. The person is an icon and the name; a person the screen could look up
-// opens their card — picture, name, @username — in a popover (⚠ my reading of *"jika punya data lebih detail misal gambar
-// bisa dibuka lewat popover"*). The Root team badge stays beside the name (an-override-shows-a-platform-badge).
+// opens their card — picture, name, @username — in a popover (⚠ my reading: what the screen knows of them
+// beyond the name opens from the name). The Root team badge stays beside the name (an-override-shows-a-platform-badge).
 export const description =
   "The first line of a timeline step: its date and time, then who did it — an icon and the name, cut with an ellipsis when it is too long. Wide, the date is spelled out (16 Desember 2026 11:11) and the person sits right after it; narrow (a phone, a side column, a popup), the date is short (16 Des 11:11) and the person sits at the far right. A person the screen could look up opens their card (picture, name, @username) in a popover; an override carries the 'by Root team' badge.";
 
@@ -56,7 +55,9 @@ export function TimelineHead({ at, noDate = "—", user, name, isOverride = fals
   const date = at > 0n ? (wide ? formatUnixDateTimeLong(at) : formatUnixDateTimeShort(at)) : noDate;
 
   return (
-    <Flex align="center" gap="3" minW="0" fontSize="xs" data-testid={`${testId}-head`} data-wide={wide ? "true" : "false"}>
+    // 12px EVERYWHERE, never the `xs` token: a phone page's `phoneText` moves that one up to 13 (a-phones-text-is-a-size-up),
+    // and when and who are the quiet line over what was done.
+    <Flex align="center" gap="3" minW="0" fontSize="0.75rem" data-testid={`${testId}-head`} data-wide={wide ? "true" : "false"}>
       <Text
         as="span"
         color="fg.muted"
@@ -82,6 +83,7 @@ export function TimelineHead({ at, noDate = "—", user, name, isOverride = fals
                   gap="1"
                   flexShrink={1}
                   color="fg"
+                  fontSize="inherit"
                   fontWeight="normal"
                   _hover={{ textDecoration: "underline" }}
                   data-testid={`${testId}-by-open`}

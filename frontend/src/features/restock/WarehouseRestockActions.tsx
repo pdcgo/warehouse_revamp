@@ -74,9 +74,9 @@ import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu"
 //                                      (the-received-count-prototype-is-accepted) — Koreksi Jumlah Terima
 //   cancelled → nothing
 //
-// *Print* is the labels — the action says the verb alone (owner: *"cetak label di action, cetak saja"*,
+// *Print* is the labels — the action says the verb alone (owner,
 // print-is-the-labels-action); the page it opens is still Cetak Label. There is no Struk: it was built without a
-// decision, and is not needed (owner: *"struk tidak dibutuhkan ternyata"*, there-is-no-struk).
+// decision, and is not needed (owner, there-is-no-struk).
 //
 // Editing, cancelling and marking lost are the SELLING team's, and never appear here.
 export type WarehouseAction = "signForBox" | "accept" | "labels" | "correctCount";
@@ -349,27 +349,26 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
 // SET ARRIVED (an-arrival-is-set-arrived) — the courier handed it over: ongoing (or lost) → arrived. It cannot be taken back, so it confirms;
 // it is not destructive, so the confirm is the brand colour, not red.
 //
-// TIBA ONLY MARKS; TERIMA IS FINAL (owner: *"tiba itu untuk menandai, diterima itu final"*,
+// TIBA ONLY MARKS; TERIMA IS FINAL (owner,
 // tiba-marks-and-terima-is-final) — the message says stock does not move until Terima, and nothing here says "received".
 //
-// THE COURIER'S CHARGE CAN BE NOTED HERE (owner: *"ongkir cod bisa keduanya"*, the-cod-can-be-noted-when-the-box-arrives)
+// THE COURIER'S CHARGE CAN BE NOTED HERE (owner, the-cod-can-be-noted-when-the-box-arrives)
 // — when the courier asks for it at the door, which is now. ASKED FIRST (the-charge-is-asked-for-before-it-is-filled): unticked,
 // the sign goes ahead with nothing to fill; ticked, the amount is required and the sign waits for it — the note is
 // optional (the-couriers-charge-note-is-optional).
-// KEPT (owner: *"arrived can set that, and can edited too in accept stock"*,
+// KEPT (owner,
 // the-courier-charge-is-noted-at-tiba-and-final-at-terima): the sign sends the charge, its note and its slip, and the
 // restock keeps them — both restock pages show it, and Terima opens with it, its figure final. No money moves here.
 //
 // THE COD IS ASKED FIRST, AT THE TOP (owner, 2026-12-15, the-tandai-tiba-dialog-asks-the-cod-first):
 //
 //   Tandai Tiba Restok #501
-//   ┌ ▣              ┐ ┌ 🚚           ✓ ┐   TWO CARDS, no label over them (owner, 2026-12-16: *"metode ongkir cuma di
-//   │ Tanpa Ongkir COD│ │ Ada Ongkir COD │   tandai tiba dan tidak perlu label metode ongkir"*,
+//   ┌ ▣              ┐ ┌ 🚚           ✓ ┐   TWO CARDS, no label over them (owner, 2026-12-16,
 //   └────────────────┘ └────────────────┘   the-tandai-tiba-cod-choice-is-two-cards)
-//   Tanpa — ╭ Dari                    Toko Melati ╮   THE RESTOCK, TO BE CHECKED (owner: *"di tanpa ongkir buat
-//           │ Kurir                    [JNE] JNE ╯   info restoknya lebih bagus dan kelihatan, pengirimannya
-//           │ Resi              JNE0123456 ⧉     │   belum ada"*, the-tandai-tiba-dialog-shows-the-restock;
-//           │ Produk        2 produk · 10 pcs    │   *"bedakan kurir dan resinya"*) — drawn as the owner's picture
+//   Tanpa — ╭ Dari                    Toko Melati ╮   THE RESTOCK, TO BE CHECKED (owner,
+//           │ Kurir                    [JNE] JNE ╯   the-tandai-tiba-dialog-shows-the-restock) —
+//           │ Resi              JNE0123456 ⧉     │   the courier and the resi on lines of their own,
+//           │ Produk        2 produk · 10 pcs    │   drawn as the owner's picture
 //           ╰─────────────────────────────────────╯   (the-tandai-tiba-restock-info-is-drawn-as-the-picture)
 //           Status setelah dikonfirmasi
 //           [Tiba] Pengiriman akan ditandai tiba.
@@ -380,7 +379,7 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
 //           Jumlah *  ·  Untuk apa (opsional)  ·  Foto nota (opsional)          ← the form alone
 //                                                              [Belum] [Tandai Tiba]
 //
-// BOTH THE SAME HEIGHT (owner: *"kalau bisa tingginya tanpa sama ada ongkir sama"*) — the two are drawn in ONE grid cell,
+// BOTH THE SAME HEIGHT (owner) — the two are drawn in ONE grid cell,
 // the one not picked hidden (`visibility: hidden`, out of the tab order and the accessibility tree), so the dialog is
 // always as tall as the taller of them and nothing moves when the pill changes. The hidden copy carries no test id of the
 // picked one's (`sign-courier-ghost-*` for the form, none for the card), so a test finds only what is on screen.
@@ -435,6 +434,8 @@ function SignForBoxDialog({
       dismissLabel={t("restock.actions.sign.dismiss")}
       confirmDisabled={incomplete}
       onConfirm={confirm}
+      // A bottom sheet on a phone (the-tandai-tiba-dialog-is-a-sheet-on-a-phone).
+      sheetOnPhone
     >
       <Stack gap="field" data-testid="sign-courier">
         {/* THE CHOICE LEADS — two cards, not the dialog's usual radio pills (the-tandai-tiba-cod-choice-is-two-cards); Tanpa
@@ -446,8 +447,7 @@ function SignForBoxDialog({
           <Box gridArea="1 / 1" visibility={asked ? "hidden" : "visible"} aria-hidden={asked || undefined}>
             <SignWithoutCharge request={request} late={late} ghost={asked} />
           </Box>
-          {/* ADA — THE FORM ALONE, after who pays it (owner: *"yang ada ongkir cuma formnya saja, sama keterangan ada di
-              sebelum form, bahwa ongkir cod akan ditagih ke tim penjual"*). */}
+          {/* ADA — THE FORM ALONE, after who pays it (owner). */}
           <Stack
             gap="field"
             gridArea="1 / 1"
@@ -476,8 +476,7 @@ function SignForBoxDialog({
 }
 
 /**
- * TANPA OR ADA ONGKIR COD, AS TWO CARDS (owner, 2026-12-16, after a mock of the dialog: *"untuk ongkir cod formnya buat seperti
- * gambar 2, secara desain sesuaikan saja"*, *"metode ongkir cuma di tandai tiba dan tidak perlu label metode ongkir"*,
+ * TANPA OR ADA ONGKIR COD, AS TWO CARDS (owner, 2026-12-16, after a mock of the dialog,
  * the-tandai-tiba-cod-choice-is-two-cards) — side by side, each its icon over its label; the picked one in the main tone, a
  * ✓ at its top-right. Chakra's RadioCard, as RadioPills is, so it stays one radio group to a keyboard and a screen reader.
  * The test ids are the pills': `sign-courier-asked`, `-asked-none`, `-asked-yes`.

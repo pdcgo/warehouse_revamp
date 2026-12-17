@@ -1715,6 +1715,7 @@
         "ofOrdered_other": "of {{count}} ordered",
         "shareOfOrdered_one": "{{share}} of {{count}} ordered",
         "shareOfOrdered_other": "{{share}} of {{count}} ordered",
+        "shareOfOrderedShort": "{{share}} of {{ordered}}",
         "intoStock": "into stock",
         "pcs_one": "{{count}} pc",
         "pcs_other": "{{count}} pcs"
@@ -2227,6 +2228,7 @@
       "added": "Note added",
       "addFailed": "Couldn't add the note",
       "empty": "No notes yet.",
+      "emptyHint": "Write what should be known about this delivery. The selling team and the warehouse both read it.",
       "writerUnknown": "writer not recorded",
       "sheetSave": "Save"
     },
@@ -2249,6 +2251,8 @@
       "none": "No tags on this restock yet.",
       "add": "Add a tag…",
       "addLabel": "Add a tag",
+      "addButton": "Add Tag",
+      "searchOrCreate": "Find or make a tag",
       "typeToCreate": "Type a name to make a new tag",
       "createCustom": "Create tag “{{name}}”",
       "createSystem": "Create system tag “{{name}}”",
@@ -2264,8 +2268,8 @@
       "brokenBadge_one": "{{count}} broken",
       "brokenBadge_other": "{{count}} broken",
       "manage": {
-        "open": "Manage tags",
-        "title": "Manage tags",
+        "open": "Manage Tags",
+        "title": "Manage Tags",
         "hint": "Every team's tags. A rename or a delete applies to every restock that carries the tag.",
         "usage_one": "{{count}} restock",
         "usage_other": "{{count}} restocks",

@@ -22,8 +22,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// A LINE'S NOTE: THE HOVER SAYS IT, A CLICK OPENS IT (owner, 2026-12-16: *"catatan di produk klik popover, tooltipsnya
-// tetap ada"*, a-line-notes-icon-opens-a-popover) — 502's line 71 carries the selling team's word on its 12. Hovering
+// A LINE'S NOTE: THE HOVER SAYS IT, A CLICK OPENS IT (owner, 2026-12-16, a-line-notes-icon-opens-a-popover) — 502's
+// line 71 carries the selling team's word on its 12. Hovering
 // the icon shows the tooltip as before; clicking opens a popover that stays — *Note* and the words — with the tooltip
 // shut while it is open; Esc closes it and leaves the page where it was.
 export const TheLineNoteOpensOnAClick: Story = {
@@ -86,7 +86,7 @@ export const TheBrokenCountShowsItsPhoto: Story = {
 };
 
 // A RESTOCK THAT KEPT NO PHOTO SHOWS NONE — and asks for none: the broken units' card holds an icon where the photo would
-// be (owner, 2026-12-17: *"kalau tidak ada gambar ganti dengan icon"*, a-lines-problems-are-a-note-row-under-it), the
+// be (owner, 2026-12-17, a-lines-problems-are-a-note-row-under-it), the
 // charge has no slip under it, and the page never calls RestockDoorPhotos.
 export const NoKeptPhotoShowsNone: Story = {
   name: "No photo kept",
@@ -130,10 +130,9 @@ export const TheCountAndThePlacements: Story = {
   },
 };
 
-// THE STATISTICS LEAD THE BOX (owner: *"di produk kasih statistik"*, the-restock-page-leads-with-the-box) — 503: 2 products,
+// THE STATISTICS LEAD THE BOX (owner, the-restock-page-leads-with-the-box) — 503: 2 products,
 // 30 pcs ordered; 29 came, 27 good, 2 broken, 1 short. Under each of the four, its share of the 30 ordered and what it is a
-// share of (owner, 2026-12-17: *"summary datang, baik, rusak, kurang bawahnya persentase saja dari jumlah di pesan"*, then
-// *"persentase kasih dari mana"*, the-restock-pages-box-cards-say-their-share). Before the count (501) the four read "—",
+// share of (owner, 2026-12-17, the-restock-pages-box-cards-say-their-share). Before the count (501) the four read "—",
 // not counted yet.
 export const TheStatisticsLeadTheBox: Story = {
   name: "Statistics",
@@ -152,8 +151,8 @@ export const TheStatisticsLeadTheBox: Story = {
   },
 };
 
-// EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16: *"di detail dan accept restok, summarynya ada icon
-// dan lebih bold, kedepannya semua juga begitu"*, a-summary-card-carries-an-icon-and-a-bold-figure) — the five box cards
+// EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16,
+// a-summary-card-carries-an-icon-and-a-bold-figure) — the five box cards
 // of 503, counted.
 export const TheStatisticsCarryIconsAndBoldFigures: Story = {
   name: "Statistics · icons and bold figures",
@@ -176,7 +175,7 @@ export const TheStatisticsWaitForTheCount: Story = {
   },
 };
 
-// THE BROKEN UNITS HAVE NO RACK (owner: *"for now, broken is enough to be broken"*,
+// THE BROKEN UNITS HAVE NO RACK (owner,
 // a-restocks-broken-units-are-just-broken-for-now) — 503's rice, 2 broken: the Tempat cell names where the GOOD units went
 // and nothing more, no *Rusak 2 → rack* under it; the page marks nothing as a sample.
 export const TheBrokenUnitsHaveNoRack: Story = {
@@ -188,7 +187,7 @@ export const TheBrokenUnitsHaveNoRack: Story = {
     await expect(canvas.getByTestId("restock-detail-broken-74-count")).toHaveTextContent("2");
     // The rack codes arrive in their own read, after the lines — the cell is the good units' places, whole and alone.
     await waitFor(() => expect(placesOf(canvasElement, 74)).toBe("A-01-1 (5), B-02-1 (2)"));
-    await expect(canvas.getByTestId("restock-detail-placement-74")).toHaveTextContent(/^A-01-15B-02-12$/);
+    await expect(canvas.getByTestId("restock-detail-placement-74")).toHaveTextContent(/^A-01-1 5B-02-1 2$/);
     await expect(canvas.queryByTestId(/^restock-detail-broken-rack-/)).toBeNull();
     await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     await expect(canvas.queryByTestId(/^not-implemented-/)).toBeNull();
@@ -253,11 +252,8 @@ export const TheWorthIsNeverCut: Story = {
   },
 };
 
-// WHAT WENT WRONG, A ROW UNDER THE LINE (owner, 2026-12-17: *"badge di rusak dan kurang tidak usah, keterangannya ganti di
-// bawah rownya"*, *"jika ada rusak / kurang / keduanya buat row baru tanpa border top, detailnya jadi mirip catatan tanpa
-// tanggal dan user, isinya foto di kiri jika ada, lalu catatannya di bawahnya ada badge rusak/kurang dan badge nilai
-// kerugiannya"*, then *"kalau tidak ada gambar ganti dengan icon, kalau tidak ada catatan kasih tulisan tidak ada catatan
-// warna muted"*, a-lines-problems-are-a-note-row-under-it) — 503's rice, 2 broken and 1 short. The Broken and Missing cells
+// WHAT WENT WRONG, A ROW UNDER THE LINE (owner, 2026-12-17, a-lines-problems-are-a-note-row-under-it) — 503's rice, 2
+// broken and 1 short. The Broken and Missing cells
 // are their counts alone. Under the line, with no line between the two rows, a card per problem drawn as a note with no
 // date and no writer: the broken units' photo on the left, *Karung sobek*, then *Broken 2* red and *−Rp 132.333,333* grey;
 // the missing unit's card an icon where a photo would be and *No note* muted, then *Missing 1* amber and its worth. The tea,
@@ -290,13 +286,21 @@ export const AProblemIsANoteRowUnderItsLine: Story = {
     await expect(note).toHaveTextContent(/^Karung sobek$/);
     await expect(photo.getBoundingClientRect().right).toBeLessThanOrEqual(note.getBoundingClientRect().left);
     const kind = within(broken).getByTestId("restock-detail-broken-74-kind");
-    await expect(kind.className).toMatch(/chakra-badge/);
     await expect(kind).toHaveTextContent(/^Broken 2$/);
+    // A PILL, THE COUNT IN A FILLED CIRCLE (a-problems-count-is-a-pill) — the pill in the tone, pale; the circle in it, full.
+    const count = within(kind).getByTestId("restock-detail-broken-74-kind-count");
+    await expect(count).toHaveTextContent(/^2$/);
+    for (const round of [kind, count]) {
+      await expect(parseFloat(getComputedStyle(round).borderTopLeftRadius)).toBeGreaterThanOrEqual(round.offsetHeight / 2 - 1);
+    }
+    await expect(count.offsetWidth).toBeLessThanOrEqual(count.offsetHeight + 1);
+    await expect(getComputedStyle(count).backgroundColor).not.toBe(getComputedStyle(kind).backgroundColor);
     const worth = within(broken).getByTestId("restock-detail-broken-74-value");
     await expect(worth.className).toMatch(/chakra-badge/);
     await expect(worth.textContent?.trim()).toMatch(/^−Rp\s?132\.333,333$/);
     await expect(kind.getBoundingClientRect().top).toBeGreaterThanOrEqual(note.getBoundingClientRect().bottom);
-    await expect(Math.abs(worth.getBoundingClientRect().top - kind.getBoundingClientRect().top)).toBeLessThan(2);
+    const middle = (el: HTMLElement) => el.getBoundingClientRect().top + el.offsetHeight / 2;
+    await expect(Math.abs(middle(worth) - middle(kind))).toBeLessThan(2);
     // The worth's words on hover.
     await userEvent.hover(worth);
     const brokenHint = await screen.findByTestId("restock-detail-broken-74-value-hint");
@@ -326,7 +330,7 @@ export const AProblemIsANoteRowUnderItsLine: Story = {
   },
 };
 
-// THE TABLE ENDS WITH THE CARD (owner, 2026-12-17: *"border bottom item paling bawah tidak perlu"*,
+// THE TABLE ENDS WITH THE CARD (owner, 2026-12-17,
 // a-lines-problems-are-a-note-row-under-it) — 503's last row is the tea's line: no line under it. The rice's problem row
 // above it keeps its own.
 export const TheLastRowDrawsNoLine: Story = {
@@ -346,7 +350,7 @@ export const TheLastRowDrawsNoLine: Story = {
   },
 };
 
-// THE PLACES, A PILL PER RACK (owner, 2026-12-17: *"penempatan angkanya bg circle berwarna"*, *"rak jadi pill"*,
+// THE PLACES, A PILL PER RACK (owner, 2026-12-17,
 // the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill) — 503's rice: each rack a round grey pill, its units
 // in a green circle at its end.
 export const APlaceIsAPill: Story = {
@@ -418,8 +422,8 @@ export const ALongNoteIsShownWholeOnAPhone: Story = {
   },
 };
 
-// THE PRODUCT'S PICTURE OPENS BIG (a-small-picture-opens-its-preview — owner, again on 2026-12-17: *"gambar produk kasih
-// preview, kedepannya gambar ada previewnya"*) — 503's rice has a cover: a click opens it, titled with the product, its SKU
+// THE PRODUCT'S PICTURE OPENS BIG (a-small-picture-opens-its-preview — owner, again on 2026-12-17) — 503's rice has a
+// cover: a click opens it, titled with the product, its SKU
 // under it; Esc closes it and leaves the page where it was. The tea has none — its placeholder opens nothing.
 export const TheProductPictureOpensBig: Story = {
   name: "Product picture · opens its preview",
@@ -440,8 +444,29 @@ export const TheProductPictureOpensBig: Story = {
   },
 };
 
-// A PHONE'S COUNTS ARE PILLS (owner, 2026-12-17: *"di mobile per produk dipesan datang baik buat jadi pill dan nilainya bg
-// circle"*, a-phones-counts-are-pills) — 503's rice on a phone: *Ordered (10)* *Received (9)* *Good (7)*, drawn as its racks
+// THE SKU IS COPIED BY A CLICK (a-sku-copies-on-a-click) — on the table and on a phone's block alike.
+export const TheSkuIsCopied: Story = {
+  name: "Product · its SKU copies",
+  render: () => <At503 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sku = within(canvas.getByTestId("restock-detail-item-74")).getByTestId("product-list-item-sku-74");
+
+    await expect(sku).toHaveTextContent("SKU-BERAS-5K");
+    await expect(sku).toHaveAccessibleName("Copy: SKU-BERAS-5K");
+    await userEvent.click(sku);
+    await waitFor(() => expect(sku).toHaveAttribute("data-copied"));
+  },
+};
+
+export const TheSkuIsCopiedOnAPhone: Story = {
+  ...TheSkuIsCopied,
+  name: "Phone · its SKU copies",
+  globals: { viewport: { value: "mobile1" } },
+};
+
+// A PHONE'S COUNTS ARE PILLS (owner, 2026-12-17, a-phones-counts-are-pills) — 503's rice on a phone: *Ordered (10)*
+// *Received (9)* *Good (7)*, drawn as its racks
 // are: a round grey pill, the figure in a filled circle at its end — grey for what was ordered and what came, green for the
 // good units. Before the count (501) only Ordered.
 export const APhonesCountsArePills: Story = {
@@ -459,13 +484,23 @@ export const APhonesCountsArePills: Story = {
     ] as const) {
       const pill = within(counts).getByTestId(`restock-detail-${key}-74-pill`);
       await expect(pill.className).toMatch(/chakra-badge/);
-      await expect(pill).toHaveTextContent(`${label}${figure}`);
+      await expect(pill).toHaveTextContent(`${label} ${figure}`);
       await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2 - 1);
       const circle = within(pill).getByTestId(`restock-detail-${key}-74`);
       await expect(circle).toHaveTextContent(new RegExp(`^${figure}$`));
       await expect(parseFloat(getComputedStyle(circle).borderTopLeftRadius)).toBeGreaterThanOrEqual(circle.offsetHeight / 2 - 1);
       await expect(getComputedStyle(circle).backgroundColor).not.toBe(getComputedStyle(pill).backgroundColor);
     }
+    // ONE SIZE WITH THE TABLE'S (owner, 2026-12-17, a-phones-counts-are-pills) — the counts and the racks alike: the circle
+    // 20px, the pill no taller than 24, the words the page's small step.
+    for (const circle of [
+      canvas.getByTestId("restock-detail-ordered-74"),
+      ...within(canvas.getByTestId("restock-detail-placement-74")).getAllByTestId("restock-detail-placement-74-count"),
+    ]) {
+      await expect(circle.offsetHeight).toBe(20);
+    }
+    await expect(within(counts).getByTestId("restock-detail-ordered-74-pill").offsetHeight).toBeLessThanOrEqual(24);
+    await expect(getComputedStyle(within(counts).getByTestId("restock-detail-ordered-74-pill")).fontSize).toBe("13px");
     // Good's circle green — the good units' tone, as the racks' — the other two not.
     const [r, g, b] = (getComputedStyle(canvas.getByTestId("restock-detail-good-74")).backgroundColor.match(/\d+/g) ?? []).map(Number);
     await expect(g).toBeGreaterThan(r);
@@ -491,7 +526,7 @@ export const APhonesCountsBeforeTheCount: Story = {
     await expect(blocks.length).toBeGreaterThan(0);
     for (const counts of blocks) {
       await expect(within(counts).getAllByTestId(/-pill$/)).toHaveLength(1);
-      await expect(within(counts).getByTestId(/^restock-detail-ordered-\d+-pill$/)).toHaveTextContent(/^Ordered\d+$/);
+      await expect(within(counts).getByTestId(/^restock-detail-ordered-\d+-pill$/)).toHaveTextContent(/^Ordered \d+$/);
     }
   },
 };

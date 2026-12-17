@@ -226,7 +226,7 @@ export const NotBeforeTheAccept: Story = {
   },
 };
 
-/** THE SELLING TEAM DOES NOT CORRECT — it reads (the-warehouse-corrects-a-wrong-stock-in-alone: *"does not approve it"*). */
+/** THE SELLING TEAM DOES NOT CORRECT — it reads (the-warehouse-corrects-a-wrong-stock-in-alone). */
 export const NotForTheSellingTeam: Story = {
   name: "Who — not the selling team",
   render: () => <Selling503 />,
@@ -313,7 +313,7 @@ export const TheChangeIsSummed: Story = {
     await typeCount(form, 5031n, "11");
     await expect(form.getByTestId("rc-summary-more-value")).toHaveTextContent("0");
 
-    // THE SUMMARY DOES NOT SCROLL (owner: *"summary tidak ke scroll"*) — it is in the header; the lines scroll under it.
+    // THE SUMMARY DOES NOT SCROLL (owner) — it is in the header; the lines scroll under it.
     const body = screen.getByTestId("rc-body");
     const summary = form.getByTestId("rc-summary");
     await expect(body.contains(summary)).toBe(false);
@@ -327,8 +327,8 @@ export const TheChangeIsSummed: Story = {
 };
 
 /**
- * THE SUMMARY A LITTLE SMALLER, CLOSE TO WHAT SCROLLS UNDER IT (owner: *"summarynya juga sedikit lebih kecil"*, *"gap
- * summary ke bawahnya terlalu panjang"*) — the figure 18px (Lato Black) where a page's strip has 20, and 12px from the
+ * THE SUMMARY A LITTLE SMALLER, CLOSE TO WHAT SCROLLS UNDER IT (owner) — the figure 18px (Lato Black) where a page's
+ * strip has 20, and 12px from the
  * cards to the restock's card, not the 24 a header's foot and a body's head made.
  */
 export const TheSummaryIsSmallAndClose: Story = {
@@ -374,10 +374,10 @@ export const ALineReadsAsListed: Story = {
     await expect(line.getByTestId("rc-line-5032-received-value")).toHaveAttribute("data-tone", "success");
     await expect(line.getByTestId("rc-line-5032-ceiling-value")).toHaveAttribute("data-tone", "primary");
     await expect(line.getByTestId("rc-line-5032-broken-value")).not.toHaveAttribute("data-tone");
-    // Terima's box: one edge, as wide as what it holds — at sm (owner: *"koreksi diterima dan input +- sm"*), 36px.
+    // Terima's box: one edge, as wide as what it holds — at sm (owner), 36px.
     await expect(line.getByTestId("rc-line-5032-real").closest("[data-boxed]")).toHaveAttribute("data-size", "sm");
     await expect(line.getByTestId("rc-line-5032-real").closest("[data-qty-box]")!.getBoundingClientRect().height).toBe(36);
-    // The figures sm too (*"dipesan diterima dll buat sm"*): the name 12px, the pill 20px with a 12px number.
+    // The figures sm too: the name 12px, the pill 20px with a 12px number.
     const pill = line.getByTestId("rc-line-5032-received-value");
     await expect(getComputedStyle(pill).fontSize).toBe("12px");
     await expect(pill.getBoundingClientRect().height).toBe(20);
@@ -395,8 +395,8 @@ export const ALineReadsAsListed: Story = {
 };
 
 /**
- * A COUNT THAT CANNOT BE SAVED REDDENS ITS CARD, ITS WORDS SHORT AND UNDER THE BOX (owner: *"border cardnya merah, warningnya
- * di bawah inputnya"*) — the other line keeps its grey edge; put right, the red goes.
+ * A COUNT THAT CANNOT BE SAVED REDDENS ITS CARD, ITS WORDS SHORT AND UNDER THE BOX (owner) — the other line keeps its
+ * grey edge; put right, the red goes.
  */
 export const AWrongCountIsRed: Story = {
   name: "Form — a wrong count: the card red, the words under the box",
@@ -460,7 +460,7 @@ export const TheFormRefuses: Story = {
 
 /**
  * ONLY THE UNITS STILL THERE — restock 507's tea is all sold: taking 2 out is refused, saying what the batch holds
- * (a-stock-in-correction-keeps-the-batch-price: *"refused — taking out more units than the batch still holds"*).
+ * (a-stock-in-correction-keeps-the-batch-price).
  */
 export const NotMoreThanTheBatchHolds: Story = {
   name: "Form — refused: more out than the batch holds",
@@ -825,6 +825,21 @@ export const OnAPhone: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await expect(screen.getByTestId("rc-sheet")).toBeVisible();
+    // THE SUMMARY TWO LINES A CARD (the-received-count-summary-is-two-lines-on-a-phone) — the name and the figure, no line
+    // under it: no *was 29 pcs*, no *into the batch*, no *Missing (correction)*. In the sheet's header, over its body.
+    for (const [id, label] of [
+      ["rc-summary-units", "Units received"],
+      ["rc-summary-more", "Units more"],
+      ["rc-summary-less", "Units less"],
+    ] as const) {
+      await expect(screen.queryByTestId(`${id}-note`)).toBeNull();
+      await expect(screen.getByTestId(id)).toHaveTextContent(new RegExp(`^${label}-?\\+?\\d+ ?pcs$`));
+      // The icon on the figure's line — beside the name it pushed the name onto a second line.
+      const icon = screen.getByTestId(`${id}-icon`).getBoundingClientRect();
+      const value = screen.getByTestId(`${id}-value`).getBoundingClientRect();
+      await expect(icon.top).toBeGreaterThanOrEqual(value.top - 2);
+      await expect(icon.bottom).toBeLessThanOrEqual(value.bottom + 2);
+    }
     await typeCount(form, 5032n, "18");
     await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
 
@@ -858,5 +873,27 @@ export const TransferOnAPhone: Story = {
     await expect(screen.getByTestId("rc-sheet")).toBeVisible();
     await expect(form.getByTestId("rc-line-6052-ceiling")).toHaveTextContent("Sent10");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/**
+ * THE SUMMARY TWO LINES A CARD, ON A PHONE OF THE USUAL WIDTH (the-received-count-summary-is-two-lines-on-a-phone) — 414px:
+ * each card's name on one line, its figure and icon on the next, nothing under them. (On the narrowest phone, 320px, a long
+ * name still wraps — the three cards are 83px each.)
+ */
+export const OnAPhoneTheSummaryIsTwoLines: Story = {
+  name: "Phone — the summary, two lines a card",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    await openForm(canvas, "restock", "503");
+    for (const id of ["rc-summary-units", "rc-summary-more", "rc-summary-less"]) {
+      const card = screen.getByTestId(id);
+      const name = card.firstElementChild as HTMLElement;
+      const value = screen.getByTestId(`${id}-value`);
+      await expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(20);
+      // Two lines: the name, then the figure — the card's foot right under the figure.
+      await expect(card.getBoundingClientRect().bottom - value.getBoundingClientRect().bottom).toBeLessThanOrEqual(14);
+    }
   },
 };

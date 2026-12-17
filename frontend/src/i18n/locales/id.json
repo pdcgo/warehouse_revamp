@@ -1699,6 +1699,7 @@
         "ordered_other": "{{count}} pcs dipesan",
         "ofOrdered_other": "dari {{count}} dipesan",
         "shareOfOrdered_other": "{{share}} dari {{count}} dipesan",
+        "shareOfOrderedShort": "{{share}} dari {{ordered}}",
         "intoStock": "masuk stok",
         "pcs_other": "{{count}} pcs"
       }
@@ -2209,6 +2210,7 @@
       "added": "Catatan ditambahkan",
       "addFailed": "Gagal menambahkan catatan",
       "empty": "Belum ada catatan.",
+      "emptyHint": "Tulis yang perlu diketahui tentang kiriman ini. Tim penjual dan gudang sama-sama membacanya.",
       "writerUnknown": "penulis tidak tercatat",
       "sheetSave": "Simpan"
     },
@@ -2231,6 +2233,8 @@
       "none": "Restok ini belum punya tag.",
       "add": "Tambah tag…",
       "addLabel": "Tambah tag",
+      "addButton": "Tambah Tag",
+      "searchOrCreate": "Cari atau buat tag",
       "typeToCreate": "Ketik nama untuk membuat tag baru",
       "createCustom": "Buat tag “{{name}}”",
       "createSystem": "Buat tag sistem “{{name}}”",
@@ -2246,8 +2250,8 @@
       "brokenBadge_one": "rusak {{count}}",
       "brokenBadge_other": "rusak {{count}}",
       "manage": {
-        "open": "Kelola tag",
-        "title": "Kelola tag",
+        "open": "Kelola Tag",
+        "title": "Kelola Tag",
         "hint": "Tag semua tim. Ganti nama atau hapus berlaku di setiap restok yang memakainya.",
         "usage_one": "{{count}} restok",
         "usage_other": "{{count}} restok",

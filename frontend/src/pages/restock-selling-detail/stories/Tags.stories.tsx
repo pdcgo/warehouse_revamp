@@ -216,7 +216,7 @@ export const TheAdminsView: Story = {
     await expect(section.getByTestId(`restock-tag-${TAG.audit}-remove`)).toBeVisible();
     await expect(section.getByTestId("restock-tags-hint")).toHaveTextContent("As an admin");
     await expect(section.getByTestId("restock-tags-hint")).not.toHaveTextContent("make a system tag");
-    await expect(section.getByTestId("restock-tag-manage")).toHaveTextContent("Manage tags");
+    await expect(section.getByTestId("restock-tag-manage")).toHaveTextContent("Manage Tags");
 
     await typeTag(canvas, "Stok Opname");
     await expect(screen.getByTestId("restock-tag-add-create-custom")).toHaveTextContent("Create tag “Stok Opname”");

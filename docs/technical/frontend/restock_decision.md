@@ -167,8 +167,15 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-pages-box-cards-say-their-share](#the-restock-pages-box-cards-say-their-share) | on both restock pages Datang / Baik / Rusak / Kurang say *96,7% dari 30 dipesan* under their figure once counted |
 | [a-phones-counts-are-pills](#a-phones-counts-are-pills) | on the warehouse's restock page on a phone a line's Dipesan / Datang / Baik are pills, the figure in a circle — as the racks are |
 | [the-phones-restock-badges-sit-under-the-resi](#the-phones-restock-badges-sit-under-the-resi) | on the warehouse's restock page on a phone the status and the marks are a line under the resi — the page's title and the sticky bar alike; no section nav ([a-phone-detail-page-has-no-section-chips](context_decision.md#a-phone-detail-page-has-no-section-chips)) |
-| [a-phones-lines-are-not-cards](#a-phones-lines-are-not-cards) | on the warehouse's restock page on a phone a line is not a card of its own — a stretch of the Produk card, a rule between two lines |
+| [the-phones-warehouse-restock-is-in-tabs](#the-phones-warehouse-restock-is-in-tabs) | on a phone the warehouse's restock page is five tabs — Produk, Kiriman, Tag, Catatan, Riwayat — as pills on as many rows as they need, one section shown at a time; a desktop stays one page of sections |
+| [the-phones-delivery-facts-are-a-list](#the-phones-delivery-facts-are-a-list) | on a phone Kiriman is a list: each fact its icon, its name, its value under the name in bold, a thin line between two |
+| [a-phones-text-is-a-size-up](#a-phones-text-is-a-size-up) | on the warehouse's restock page on a phone names and values are 14px and what is small 13 — over the desktop's 12 for the small, under its 16 for the names; the summary's figures 16px, their words 12 |
+| [a-phones-tab-button-sits-at-the-foot](#a-phones-tab-button-sits-at-the-foot) | on a phone a tab's button (Tambah Tag, Kelola Tag, Tambah Catatan) is full width at the foot of the screen, over the tab bar, while the content is short — after the content once it fills the screen |
+| [a-phone-adds-a-tag-in-a-sheet](#a-phone-adds-a-tag-in-a-sheet) | on a phone a tag is added from a *Tambah Tag* button at the foot, in a sheet from the bottom: the search, then the tags as rows; a tap puts it on and closes the sheet. An admin's *Kelola Tag* opens one too |
+| [a-problems-count-is-a-pill](#a-problems-count-is-a-pill) | on the warehouse's restock page *Rusak* / *Kurang* under a line are pills, the count in a filled circle at the end — as the racks are |
 | [the-restock-tag-cell-offers-a-plus-and-darkens](#the-restock-tag-cell-offers-a-plus-and-darkens) | on the warehouse's restock list an empty Tag cell holds a round grey +, and the cell goes a step darker under the pointer — where its click opens Ubah Tag |
+| [the-received-count-summary-is-two-lines-on-a-phone](#the-received-count-summary-is-two-lines-on-a-phone) | on a phone *Koreksi Jumlah Terima*'s three summary cards are two lines each — the name, then the figure with its icon at the row's end; no line under the figure |
+| [the-tandai-tiba-dialog-is-a-sheet-on-a-phone](#the-tandai-tiba-dialog-is-a-sheet-on-a-phone) | on a phone *Tandai Tiba* opens as a sheet from the bottom, its two buttons half the row each; a desktop keeps the dialog |
 | [the-warehouse-detail-says-its-cod-short](#the-warehouse-detail-says-its-cod-short) | on the warehouse's restock page no Ongkir COD reads *Tidak ada* at `sm`; one reads its figure, its note and slip, and *Akan ditagih ke tim penjual* — no long explanation |
 
 ## the-restock-list-follows-the-screen-rules
@@ -1634,6 +1641,8 @@ What it replaces: Terima always opening with an empty charge.
 | pinned by | `Default`, `Mobile`, and every story of the page's folders |
 
 What it replaces: the warehouse page's own layout — *Restok #501* over five cards, a ten-column table on a phone.
+
+🔄 **2026-12-17** — *one page of sections* is the desktop's: on a phone the same sections are tabs, [the-phones-warehouse-restock-is-in-tabs](#the-phones-warehouse-restock-is-in-tabs).
 
 ## the-warehouse-reads-the-box-not-the-purchase
 
@@ -4285,7 +4294,9 @@ Mengoreksi jumlah unit pada batch yang telah diterima, mungkin karena salah keti
 | the focus | still the first line's count when the form opens (`initialFocusEl`) — the identity card's copy button now comes first in the form |
 | pinned by | *Features/ReceivedCount/CorrectReceivedCount*: `Form — the change summed, above the restock` (the summary outside the scrolling body, still after a scroll); `Form — every line, units only` (neither note) |
 
-🔄 **2026-12-17** — *"summarynya juga sedikit lebih kecil"*, *"gap summary ke bawahnya terlalu panjang"*: the three cards `compact` — a new `SummaryCard` prop: the large figure one step down (18px, still Lato Black), the card 8px top and bottom — and 12px from them to the restock's card, where the header's foot and the body's head made 24 (the header `pb="3"`, the body `pt="0"`). Pinned by `Form — the summary small, close to the lines`.
+🔄 **2026-12-17** — the cards a little smaller and closer to what follows them: the three cards `compact` — a new `SummaryCard` prop: the large figure one step down (18px, still Lato Black), the card 8px top and bottom — and 12px from them to the restock's card, where the header's foot and the body's head made 24 (the header `pb="3"`, the body `pt="0"`). Pinned by `Form — the summary small, close to the lines`.
+
+🔄 **2026-12-17** — on a phone each card is two lines and has no line under its figure: [the-received-count-summary-is-two-lines-on-a-phone](#the-received-count-summary-is-two-lines-on-a-phone).
 
 ## a-received-count-line-reads-product-batch-then-the-count
 
@@ -4324,12 +4335,11 @@ Mengoreksi jumlah unit pada batch yang telah diterima, mungkin karena salah keti
 | a rack not picked yet | ⚠ mine: not a mistake — nothing reddens and no words show; Simpan waits for it (it said *Pilih raknya* in red) |
 | pinned by | `Form — a line: the product, its batch, the count`, `Form — a wrong count: the card red, the words under the box`; the refusal stories read the new words |
 
-🔄 **2026-12-17** — *"dipesan diterima dll buat sm"*, *"koreksi diterima dan input +- sm"*: each figure's name 12px and its pill Chakra's `sm` badge (20px, the number 12px bold), the row as tall as the box beside it; *Koreksi diterima* 12px and its box `QuantityInput boxed size="sm"` — a new size of the one-box look: the box 36px (a field at `sm`), the circles 32px, the glyph 12px, the figure 14px (`md` stays 40px). Pinned by `Form — a line: the product, its batch, the count` and *Components/Inputs/QuantityInput*: `Boxed, sm`.
+🔄 **2026-12-17** — the counts and the correction's box at `sm`: each figure's name 12px and its pill Chakra's `sm` badge (20px, the number 12px bold), the row as tall as the box beside it; *Koreksi diterima* 12px and its box `QuantityInput boxed size="sm"` — a new size of the one-box look: the box 36px (a field at `sm`), the circles 32px, the glyph 12px, the figure 14px (`md` stays 40px). Pinned by `Form — a line: the product, its batch, the count` and *Components/Inputs/QuantityInput*: `Boxed, sm`.
 
 ## the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill
 
-> Owner, in chat (2026-12-17): *"di detail, itemnya rusak dan kurang note dan nilainya jadikan badge, yang nilai cuma rp
-> tapi ada keterangan tooltips"*, *"penempatan angkanya bg circle berwarna"*, *"rak jadi pill"*.
+> Owner, 2026-12-17 — as understood: a problem's worth is a badge, the money alone, its words on hover; each rack is a pill, its units on a coloured circle.
 
 ```
 the worth                         Penempatan
@@ -4342,15 +4352,14 @@ the worth                         Penempatan
 | --- | --- |
 | the worth | a grey badge, *−Rp 132.333,333* alone — no *senilai* — its words in Chakra's tooltip on hover: *Kerugian atas rusak / kurang senilai Rp…*, Terima's own words and badge ([the-line-outcomes-are-pills-and-the-loss-a-grey-badge](#the-line-outcomes-are-pills-and-the-loss-a-grey-badge)). Never cut (backlog #46). It sits in the problem's card now ([a-lines-problems-are-a-note-row-under-it](#a-lines-problems-are-a-note-row-under-it)) |
 | a place | a round grey pill per rack, the code bold, its units in a round **green** circle at its end — ⚠ mine: green because they are the good units, *Baik*'s tone; the pills wrap between racks, the table and a phone's block alike |
-| the note | the same day it was a grey badge of at most 20 characters, the rest in its tooltip (*"maksimal 20 karakter sisanya bisa lewat tooltips"*) — replaced within the hour by [a-lines-problems-are-a-note-row-under-it](#a-lines-problems-are-a-note-row-under-it), where it is shown whole |
+| the note | the same day it was a grey badge of at most 20 characters, the rest in its tooltip — replaced within the hour by [a-lines-problems-are-a-note-row-under-it](#a-lines-problems-are-a-note-row-under-it), where it is shown whole |
 | not here | ⚠ mine: the selling team's page — its Penyesuaian dialog still says *senilai Rp…* and the note in words, and it shows no places; asked about the warehouse's page only |
 | what it replaces | *senilai Rp …* in [the-warehouse-reads-the-box-not-the-purchase](#the-warehouse-reads-the-box-not-the-purchase) (still kept, as the badge's tooltip); the places as *A-01-1 (5), B-02-1 (2)* text |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Placement · a pill per rack`, `Broken and missing · the worth is never cut`, `Broken and missing · a note row under the line` (the worth's tooltip) |
 
 ## the-warehouse-detail-says-its-cod-short
 
-> Owner, in chat (2026-12-17): *"ongkir cod kosong -> tulisannya tidak ada saja, teksnya sm"*, *"jika ada angkanya saja cod
-> dan keterangan dibawahnya tidak perlu, atau kasih saja singkat akan ditagih ke tim"*.
+> Owner, 2026-12-17 — as understood: no Ongkir COD says *Tidak ada*, small; one says its figure and, at most, one short line that the selling team is billed.
 
 ```
 Ongkir COD                     Ongkir COD
@@ -4369,11 +4378,7 @@ Tidak ada            (sm)      Rp 5.000
 
 ## a-lines-problems-are-a-note-row-under-it
 
-> Owner, in chat (2026-12-17), on the warehouse's restock page: *"badge di rusak dan kurang tidak usah, keterangannya ganti
-> di bawah rownya"*, *"jika ada rusak / kurang / keduanya buat row baru tanpa border top, detailnya jadi mirip catatan tanpa
-> tanggal dan user, isinya foto di kiri jika ada, lalu catatannya di bawahnya ada badge rusak/kurang dan badge nilai
-> kerugiannya"*; then *"kalau tidak ada gambar ganti dengan icon, kalau tidak ada catatan kasih tulisan tidak ada catatan
-> warna muted"*, *"border bottom item paling bawah tidak perlu"*.
+> Owner, 2026-12-17 — as understood: no badges in the Rusak / Kurang cells; what went wrong is a row under the line, no border between, drawn as a note without date or writer — the photo on the left (an icon when none), the note (*Tidak ada catatan*, muted, when none), and under it the kind and the loss as badges. No border under the table's last row.
 
 ```
 Produk                      Dipesan Datang Baik Rusak Kurang Penempatan
@@ -4401,10 +4406,11 @@ Produk                      Dipesan Datang Baik Rusak Kurang Penempatan
 | not here | ⚠ mine: the selling team's page — asked about the warehouse's page only |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Broken and missing · a note row under the line`, `No photo kept`, `Broken photo`, `Broken and missing · a long note, whole` (1600 beside the sidebar, no sideways scroll) and `… on a phone`, `Last row · no line under it`; *Features/ReceivedCount* `Phone — the icon, then a sheet` reads a correction's *Kurang* in its card |
 
+🔄 **2026-12-17** — the kind is a pill, its count in a circle: [a-problems-count-is-a-pill](#a-problems-count-is-a-pill).
+
 ## the-restock-pages-box-cards-say-their-share
 
-> Owner, in chat (2026-12-17): *"summary datang, baik, rusak, kurang bawahnya persentase saja dari jumlah di pesan"*; then
-> *"persentase kasih dari mana"*.
+> Owner, 2026-12-17 — as understood: under Datang / Baik / Rusak / Kurang, their percentage of what was ordered, and what it is a percentage of.
 
 ```
 Produk           Datang               Baik               Rusak               Kurang
@@ -4419,10 +4425,11 @@ Produk           Datang               Baik               Rusak               Kur
 | where | `BoxStatCards`' new `percentLines`, which `BoxStats` sets — so **both** restock pages, the selling team's too (⚠ mine: one shared head). Terima and a return's cards keep their words |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Statistics` |
 
+🔄 **2026-12-17** — on a phone the line is *96,7% dari 30*, without *dipesan*: at the phone's larger text ([a-phones-text-is-a-size-up](#a-phones-text-is-a-size-up)) the whole sentence was cut at 320px, and the Produk card over it says *30 pcs dipesan*. A desktop keeps the sentence. Pinned by *… /PhoneTabs* `Products · the cards' share, whole`.
+
 ## a-phones-counts-are-pills
 
-> Owner, in chat (2026-12-17), on the warehouse's restock page: *"di mobile per produk dipesan datang baik buat jadi pill dan
-> nilainya bg circle"*.
+> Owner, 2026-12-17 — as understood: on a phone a line's Dipesan / Datang / Baik are pills, the figure on a coloured circle.
 
 ```
 [▣] Beras Pandan Wangi 5kg
@@ -4439,10 +4446,11 @@ Penempatan (A-01-1 ⑤) (B-02-1 ②)
 | before the count | Dipesan alone |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Phone · the counts are pills`, `Phone · the counts are pills, not counted` |
 
+🔄 **2026-12-17, later** — the size. The owner found them too small (20px high, 12px words), then, a size up (30px, 14px words), too large. They are now the table's own pill with the phone's small step of text: at most 24px high, its circle 20px, its words 13px — the racks' and the problems' pills alike, one size everywhere (`Pill` has no size of its own any more). Pinned by `Phone · the counts are pills`.
+
 ## the-phones-restock-badges-sit-under-the-resi
 
-> Owner, in chat (2026-12-17), on the warehouse's restock page: *"di mobile navigasi tidak perlu, kedepannya juga begitu,
-> bagde diterima kurang dsb taruh di bawah resinya"*; then *"badge di bawah juga untuk yang sticky"*.
+> Owner, 2026-12-17 — as understood: on a phone no section nav, on every screen from now on; the status badges under the resi, on the sticky bar too.
 
 ```
 ←  SCP5544332211 ⧉                    [🖨]
@@ -4459,8 +4467,7 @@ Penempatan (A-01-1 ⑤) (B-02-1 ②)
 
 ## the-restock-tag-cell-offers-a-plus-and-darkens
 
-> Owner, in chat (2026-12-17): *"sama di list restok tag, kasih badge + circle untuk yang kosong, hover kolomnya bgnya buat
-> lebih gelap khusus di tag ini"*.
+> Owner, 2026-12-17 — as understood: on the restock list an empty Tag cell shows a round + badge, and under the pointer that cell alone goes darker.
 
 ```
 Tag              Tag (under the pointer)
@@ -4474,23 +4481,187 @@ Tag              Tag (under the pointer)
 | where | only where the cell's click opens Ubah Tag ([a-cell-with-a-modal-opens-it-not-the-record](#a-cell-with-a-modal-opens-it-not-the-record)) — the warehouse's list for whoever may tag. ⚠ mine: a monitor's cell opens the restock, so it shows no + and no darker ground; the selling team's list has no popup in its Tag cell |
 | pinned by | *Pages/Warehouse/Inventories/Restock/List* (Tags) |
 
-## a-phones-lines-are-not-cards
+## the-phones-warehouse-restock-is-in-tabs
 
-> Owner, in chat (2026-12-17), on the warehouse's restock page on a phone: *"di mobile cardnya sepertinya tidak perlu"*.
+> Owner, 2026-12-17 — as understood: on a phone this page holds too much to scroll through, so it is split into tabs —
+> pills, which may take more than one line.
 
 ```
-┌ Produk ─────────────────────┐        ┌ Produk ─────────────────────┐
-│ ┌─────────────────────────┐ │        │ [▣] Beras Pandan Wangi 5kg  │
-│ │ [▣] Beras Pandan Wangi  │ │   →    │ (Dipesan ⑩) (Datang ⑨) …    │
-│ └─────────────────────────┘ │        │ ─────────────────────────── │
-│ ┌─────────────────────────┐ │        │ [▣] Teh Melati 100g         │
-│ │ [▣] Teh Melati 100g     │ │        │ (Dipesan ⑳) …               │
-│ └─────────────────────────┘ │        └─────────────────────────────┘
-└─────────────────────────────┘
+←  SCP5544332211 ⧉                 [🖨]
+   [Diterima] [kurang 1]
+(▣ Produk) (Kiriman) (Tag)                ← the picked one filled
+(Catatan) (Riwayat)                       ← a second row when one is not enough, never scrolled sideways
+…the picked section, and nothing else…
 ```
 
 | | |
 | --- | --- |
-| a line | no border and no padding of its own — the Produk section is the card (never a card inside a card); a rule between two lines, none after the last |
-| ⚠ mine | *"cardnya"* read as each product's bordered box — the card inside a card. The section cards and the five box cards stay |
-| pinned by | *Pages/Warehouse/Inventories/Restock/Detail*: `Mobile` |
+| the tabs | the page's five sections in its order, each with its icon — `SectionNav compact wrap select`; a pill 36px high |
+| which opens first | ⚠ mine: **Produk**, as the page leads with the box ([the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box)) |
+| the top | the title begins where the page does, 12px under the screen's top. The strip that once held the section chips has no height now, but the page's 16px gap was still counted under it |
+| the panel | no title — the lit pill is its name; whether it is in a card: [a-phone-detail-pages-sections-are-not-cards](context_decision.md#a-phone-detail-pages-sections-are-not-cards) |
+| the URL | ⚠ mine: the picked tab is not in it — opening the page always starts at Produk |
+| a desktop | one page of sections beside its nav, as before |
+| **what it changes** (HARD RULE 11) | [the-warehouse-restock-detail-follows-the-screen-rules](#the-warehouse-restock-detail-follows-the-screen-rules) and the shared `Section` both say *one page of sections, never tabs* — for a fact is found by scrolling, not by guessing its drawer. That holds on a desktop. On a phone the same page was five screens tall, and the owner chose the drawers |
+| not here | ⚠ mine: the selling team's restock page — asked about the warehouse's only |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail*: `Mobile`; *… /Layout*: `Phone · one section at a time`; *Components/Chrome/SectionNav*: `SelectChipsWrapped` |
+
+```mermaid
+flowchart LR
+  W{"the screen"} -->|"a desktop"| P["one page — the nav scrolls to a section"]
+  W -->|"a phone"| T["tabs — a pill shows one section, the rest are not on the page"]
+```
+
+## the-phones-delivery-facts-are-a-list
+
+> Owner, 2026-12-17 — as understood: Kiriman read small on a phone; make it suit one — an icon, the title, then the value.
+
+```
+[🏬]  Dari
+      Toko Melati
+────────────────────────
+[🚚]  Kurir
+      (SiCepat)
+────────────────────────
+[🤲]  Ongkir COD
+      Rp 5.000
+      Ongkos bongkar di gudang · its slip · Akan ditagih ke tim penjual
+```
+
+| | |
+| --- | --- |
+| a fact | a 40px grey square with its icon, the name muted, the value under it bold (`InfoFact icon`, `DeliveryFacts asList`) — as [a-detail-info-is-label-over-value](context_decision.md#a-detail-info-is-label-over-value), with the icon before it |
+| the courier's charge | only its figure is bold; its note, slip and who is billed are not the value |
+| the label's photo | *Buka Foto Resi* is an outlined button, a thumb's target |
+| a desktop | the grid of facts, as before |
+| pinned by | *… /PhoneTabs*: `Delivery · a list, each fact by its icon`; *Components/Chrome/InfoFact*: `WithAnIcon` |
+
+## a-phones-text-is-a-size-up
+
+> Owner, 2026-12-17 — as understood: on a phone every text on this page was too small — then, once enlarged, too large.
+
+| | was | first try (too large) | now |
+| --- | --- | --- | --- |
+| a SKU, a helper line, a badge | 12px | 14px | **13px** |
+| in Produk: a pill, the worth, a problem's note, *Penempatan* | 12–14px | 14px | **13px** |
+| a note, a trail's step, a tag's chip | 12–14px | 16px | **14px** |
+| a fact's name in Kiriman | 12px | 14px | **13px** |
+| a product's name, a fact's value | 16px | 16px | **14px** — a name is told from its SKU by its weight and colour, not by its size |
+
+| | |
+| --- | --- |
+| how | `layerStyle="phoneText"` on the page's root (theme.ts) moves those steps of the type scale for everything in it, so the shared badges, dates and labels follow without a size prop each |
+| the summary | the five cards are small on a phone (`SummaryCard small`): the figure **16px**, still Lato Black, its name and line **12px**, the card at most 80px high — the owner found 20px and 98px too large. It narrows [a-summary-card-carries-an-icon-and-a-bold-figure](context_decision.md#a-summary-card-carries-an-icon-and-a-bold-figure) on this page on a phone only |
+| a step's date and person | **12px**, in Catatan and Riwayat both — the quiet line over what was done. `TimelineHead` is 12px on every screen, so the page's larger step does not reach it |
+| the box cards' line | 14px cut it at 320px, so on a phone it is shorter: [the-restock-pages-box-cards-say-their-share](#the-restock-pages-box-cards-say-their-share) |
+| not moved | the title (20px) and the tabs' pills (14px, 36px high). ⚠ A sheet, a dialog and a popover are drawn outside the page and keep the app's own sizes |
+| not here | ⚠ mine: every other page — said of this one |
+| pinned by | *… /PhoneTabs*: `Every tab · text 13 to 14px`, `Products · the summary, small`; *Detail*: `Mobile` |
+
+## a-phones-tab-button-sits-at-the-foot
+
+> Owner, 2026-12-17 — as understood: on a phone *Kelola tag* and *Tambah Catatan* sit at the very bottom, over the app's
+> tab bar, as long as the content does not fill the page; full width, easy to see and to press.
+
+```
+┌ the notes ──────────────┐
+└─────────────────────────┘
+        (empty page)
+[     + Tambah Catatan     ]
+▭ ▭ ◯ ▭ ▭                     ← the app's tab bar
+```
+
+| | |
+| --- | --- |
+| short content | the button is at the foot of the screen, 12px over the tab bar |
+| content that fills the screen | the button follows it, after the last one — never floating over it |
+| the button | the full width, at the app's own button size — 36px high, 14px words. It was 44px with 16px words first, and the owner found it too large. ⚠ mine: the tab's main act is filled in the main tone |
+| an admin's Tag tab | two: *Tambah Tag* filled, *Kelola Tag* outlined under it. Whoever is no admin has *Tambah Tag* alone — *Kelola Tag* stays the admins' |
+| how | the page marks itself `FILLS_PHONE` (layouts/shell.ts) and the phone shell's gutter then gives it the screen's height |
+| pinned by | *… /PhoneTabs*: `Tags · …`, `Notes · …`; *Layouts/Mobile*: `APageMayFillTheScreen` |
+
+No note yet is said with its icon and what a note is for (`EmptyHint`, [an-empty-list-shows-a-hint](context_decision.md#an-empty-list-shows-a-hint)) — wherever the restock's notes are drawn, the selling page, the list's popup and Terima included (⚠ mine: one shared timeline).
+
+## a-phone-adds-a-tag-in-a-sheet
+
+> Owner, 2026-12-17 — as understood: on a phone the trigger to add a tag is at the bottom, and it opens a drawer.
+
+```
+┌──────────────────────────────┐
+│ Tambah Tag                ✕  │
+│ [🔍 Cari atau buat tag     ] │
+│ [🏷 Barang Promo]            │ ← a row each, 48px
+│ [🏷 Lebaran 2026]            │
+│ [🔒 Audit Gudang] Khusus admin ← greyed, and only once it is typed toward
+│ + Buat tag "Rak Penuh"       │ ← when no tag has that name
+└──────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the options | the add box's own — one list for both (`useAddOptions`, RestockTagAdder.tsx): what may be put on, what is greyed and what may be made is decided once |
+| a tap | puts the tag on (or makes it, then puts it on) and ⚠ mine: **closes the sheet**, so the chip is seen landing in the card; another tag is another opening |
+| the keyboard | ⚠ mine: not raised on opening — it would cover half of the list; it comes when the search is tapped |
+| its height | one, whatever is typed — `min(88dvh, 48rem)`, as every picker's; only the rows scroll |
+| what it replaces here | the add box inside the Tag section, on a phone. A desktop and a list row's *Ubah Tag* keep it |
+| *Kelola Tag* | a sheet of the same height on a phone — the hint, then the tags, each with its restocks, its rename (in place) and its delete, which still asks first in a dialog over the sheet. It was a dialog over the whole screen. ⚠ mine: one component, so an admin on the selling team's restock page on a phone gets the sheet as well. A desktop keeps the dialog |
+| not here | ⚠ mine: the selling team's restock page, and the orders', products' and parcels' Tag boxes |
+| pinned by | *… /PhoneTabs*: `Tags · Add Tag at the foot, in a sheet`, `Tags · the sheet makes a tag`, `Tags · Manage Tags, in a sheet` |
+
+## a-problems-count-is-a-pill
+
+> Owner, 2026-12-17 — as understood: the Rusak and Kurang badges become pills, the number on a circle.
+
+```
+[photo] Karung sobek                      [⊘] Tidak ada catatan
+        (Rusak ❷) [−Rp 132.333,333]           (Kurang ❶) [−Rp 66.166,667]
+```
+
+| | |
+| --- | --- |
+| the pill | the racks' own shape (`Pill`, LinesCard) — the name, then the count in a filled circle |
+| its colour | ⚠ mine: the whole pill pale red / pale amber and the circle the full tone, so what went wrong still reads by colour beside the grey pills |
+| a correction | its words take the circle's place — *1 + 2 (koreksi)* |
+| where | the table's row and a phone's block alike — ⚠ mine: one component, so a desktop changes too |
+| what it changes | [a-lines-problems-are-a-note-row-under-it](#a-lines-problems-are-a-note-row-under-it)'s *Rusak 2* / *Kurang 1* badges |
+| pinned by | *… /Products*: `Broken and missing · a note row under the line` |
+
+## the-received-count-summary-is-two-lines-on-a-phone
+
+> Owner, 2026-12-17 — as understood: on a phone *Koreksi Jumlah Terima*'s summary cards (Unit diterima, Unit lebih, Unit kurang) are two lines each, with no line of explanation under the figure.
+
+```
+┌ Unit diterima     ┐ ┌ Unit lebih        ┐ ┌ Unit kurang       ┐
+│ 27 pcs         ▢  │ │ 0 pcs         ▢+  │ │ −2 pcs        ▢−  │
+└───────────────────┘ └───────────────────┘ └───────────────────┘
+   was: the icon beside the name, and sebelumnya 29 pcs / masuk ke batch / Kurang (koreksi) under the figure
+```
+
+| | |
+| --- | --- |
+| the lines | the name, then the figure — no third line on any of the three cards. A desktop keeps *sebelumnya n pcs*, *masuk ke batch* and *Kurang (koreksi)* |
+| the icon | ⚠ mine: on the figure's row, at its right end — beside the name, a name wrapped in a third of a phone's width and the card was three lines again. `SummaryCard`'s `compact` does it on a phone (Koreksi is the only `compact` caller) |
+| a narrow phone | at 320px a long name (*Units received*) still wraps; two lines hold from about 390px |
+| pinned by | *Features/ReceivedCount/CorrectReceivedCount*: `Phone — the summary, two lines a card` (414px: the name one line, the figure the card's last); `Phone — the icon, then a sheet` (no line under any figure, the icon on the figure's row) |
+
+## the-tandai-tiba-dialog-is-a-sheet-on-a-phone
+
+> Owner, 2026-12-17 — as understood: on a phone *Tandai Tiba* is a drawer from the bottom, not a dialog in the middle of the screen.
+
+```
+┌──────────────────────────────┐
+│  the restock page            │
+├──────────────────────────────┤ ← the sheet: the screen's full width, rounded at its top
+│ Tandai Tiba               ✕  │
+│ [Tanpa Ongkir COD][Ada …]    │
+│ …                            │
+│ [   Belum   ][ Tandai Tiba ] │ ← the two buttons half the row each
+└──────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the sheet | `ConfirmDialog sheetOnPhone` — a new opt-in prop: on a phone a `Drawer` from the bottom (still an `alertdialog`, rounded at its top, at most 90% of the screen's height), the same body as the dialog; a desktop keeps the dialog |
+| the buttons | ⚠ mine: across the sheet, half each — the way out on the left, the act on the right |
+| only here | every other `ConfirmDialog` stays a dialog on a phone until its screen asks |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail/SignForBox*: `Phone · a bottom sheet` (at the screen's foot, its full width, the halves, the restock moved to Tiba); *Components/Feedback/ConfirmDialog*: `SheetOnAPhone`, `NoSheetWithoutTheFlag` |

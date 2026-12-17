@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 // in each shell is a copy that drifts — and the second one drifting is invisible, since you only ever see one shell at a
 // time.
 //
-// ⚠ NO PAGE HAS A CANVAS OF ITS OWN (owner, on the batch page: *"kenapa latar belakang di batch detail beda sendiri?"*,
-// then *"kerjakan"*, every-page-is-on-one-canvas). A route-chosen grey canvas (`usesGreyCanvas`) painted the batch page
+// ⚠ NO PAGE HAS A CANVAS OF ITS OWN (owner, on the batch page, every-page-is-on-one-canvas). A route-chosen grey canvas
+// (`usesGreyCanvas`) painted the batch page
 // alone, from the repo's first commit and no decision; every other detail page is white, and the batch page is their
 // shape. Both shells leave <main> unpainted, so every page sits on the app's own ground.
 
@@ -28,8 +28,19 @@ export function useIsMobile(): boolean {
   return useMatches(MOBILE_QUERY);
 }
 
-// A screen 1440px wide or more — 90em (owner, on the warehouse order list: *"di layar bawah 1440 actionnya cuma ellipsis
-// yang 1 per status itu tidak ada karena memakan tempat"*, a-rows-button-shows-only-from-1440). Not a Chakra breakpoint
+// A PAGE THAT FILLS THE PHONE'S SCREEN (a-phones-tab-button-sits-at-the-foot) — its root carries `FILLS_PHONE` and
+// `flex="1"`, and then stands at least as tall as the room over the tab bar, so something in it can sit at the foot
+// (`mt="auto"`) while the page is short and follow the content once it is long. Opt-in, by the page's own mark: the
+// shell lays out every other page as plain blocks, as before. MobileLayout's gutter reads it, and Storybook's page gutter.
+export const FILLS_PHONE = { "data-fills-phone": "" } as const;
+
+/** The gutter's half of it — `minHeight` is the room the frame has: all of <main> in the app, the window in a story. */
+export const fillsPhoneCss = (minHeight: string) => ({
+  "&:has(> [data-fills-phone])": { display: "flex", flexDirection: "column", minHeight },
+});
+
+// A screen 1440px wide or more — 90em (owner, on the warehouse order list, a-rows-button-shows-only-from-1440). Not a
+// Chakra breakpoint
 // (`xl` is 1280, `2xl` 1536), so it is named here, once.
 const WIDE_QUERY = "(min-width: 90em)";
 

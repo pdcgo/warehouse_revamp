@@ -7,26 +7,24 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatMarginPct } from "../orders/margin";
 
 // WHAT A BOX IS, IN FIVE CARDS — a restock page's from what its accept recorded (features/restock/BoxStats), Accept
-// Delivery's from what is being counted at the door (owner: *"di restock juga"*, *"ada summarynya"*,
-// terima-leads-with-the-box-stats), and Accept Return's from the parcel being counted back in (owner: *"samakan seperti
-// restock"*, *"sama pewarnaan pcs nya"*, the-return-summary-is-the-restocks-five-cards), and a return's order page
+// Delivery's from what is being counted at the door (owner,
+// terima-leads-with-the-box-stats), and Accept Return's from the parcel being counted back in (owner,
+// the-return-summary-is-the-restocks-five-cards), and a return's order page
 // (the-warehouse-order-page-has-a-retur-section). One shape, one set of words and one colouring, so every box reads the
 // same:
 //
 //   [Produk 2 · 30 pcs dipesan] [Datang 29 pcs · dari 30 dipesan] [Baik 27 pcs · masuk stok] [Rusak 2 pcs] [Kurang 1 pc]
 //
 // Only Produk is the lead card. THE THREE OUTCOMES' FIGURES SAY WHAT THEY ARE, IN COLOUR, WHEN THERE IS ONE (owner,
-// 2026-12-16: *"warna value statistic rusak merah, baik hijau, kurang kuning, di accept maupun detail"*, then *"jika
-// isinya ada saja"*, a-box-cards-figure-is-coloured-when-there-is-one): Baik green, Rusak red, Kurang amber — the figure
+// 2026-12-16, a-box-cards-figure-is-coloured-when-there-is-one): Baik green, Rusak red, Kurang amber — the figure
 // alone, the card still grey — and only above 0; a 0 and the "—" of a box not counted stay plain. Until the box is counted the four after the first read "—",
 // not counted yet — never the 0 the fields hold, which would say "nothing arrived" about a box nobody has opened.
 //
-// EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16: *"di detail dan accept restok, summarynya ada icon
-// dan lebih bold, kedepannya semua juga begitu"*, a-summary-card-carries-an-icon-and-a-bold-figure) — one family, the box
+// EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16,
+// a-summary-card-carries-an-icon-and-a-bold-figure) — one family, the box
 // and what happened to it: Produk Package, Datang PackageOpen, Baik PackageCheck, Rusak PackageX, Kurang PackageMinus.
 //
-// `percentLines` — A RESTOCK PAGE'S FOUR SAY ONLY THEIR SHARE OF WHAT WAS ORDERED (owner, 2026-12-17: *"summary datang,
-// baik, rusak, kurang bawahnya persentase saja dari jumlah di pesan"*, then *"persentase kasih dari mana"*,
+// `percentLines` — A RESTOCK PAGE'S FOUR SAY ONLY THEIR SHARE OF WHAT WAS ORDERED (owner, 2026-12-17,
 // the-restock-pages-box-cards-say-their-share): once counted, Datang / Baik / Rusak / Kurang each read *96,7% dari 30
 // dipesan* under the figure — its share of Produk's *n pcs dipesan*, one decimal as the app writes a percentage
 // (formatMarginPct), and what it is a share of. Off, the cards keep their words (Terima, a return).
@@ -44,6 +42,7 @@ export function BoxStatCards({
   children,
   prefix = "restock-detail",
   percentLines = false,
+  small = false,
 }: {
   /** Anything counted yet — until then the four after the first read "—", not counted yet. */
   counted: boolean;
@@ -68,6 +67,8 @@ export function BoxStatCards({
   prefix?: string;
   /** Once counted, the four after Produk say their share of what was ordered — *96,7% dari 30 dipesan* — in place of their words. */
   percentLines?: boolean;
+  /** The cards small — a phone's tab (SummaryCard's `small`). */
+  small?: boolean;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -78,19 +79,23 @@ export function BoxStatCards({
   // A figure's tone only when there is something to say: counted, and more than none.
   const toneIf = <T extends string>(n: bigint, tone: T): T | undefined => (counted && n > 0n ? tone : undefined);
   // A counted figure's share of what was ordered — or the line the card says otherwise.
-  const shareOr = (n: bigint, otherwise: ReactNode): ReactNode =>
-    counted && percentLines && ordered > 0n
-      ? t("restock.detail.stat.shareOfOrdered", {
-          share: formatMarginPct((Number(n) * 100) / Number(ordered)),
-          count: Number(ordered),
-        })
-      : otherwise;
+  // On a phone two cards share the row, so the line is short — *96,7% dari 30* — or it is cut mid-word; the Produk card
+  // right over it says the 30 are what was ordered.
+  const shareOr = (n: bigint, otherwise: ReactNode): ReactNode => {
+    if (!counted || !percentLines || ordered <= 0n) return otherwise;
+    const share = formatMarginPct((Number(n) * 100) / Number(ordered));
+
+    return isMobile
+      ? t("restock.detail.stat.shareOfOrderedShort", { share, ordered: Number(ordered) })
+      : t("restock.detail.stat.shareOfOrdered", { share, count: Number(ordered) });
+  };
 
   return (
     <SummaryStrip testId={`${prefix}-stats`}>
       <SummaryCard
         emphasis
         large
+        small={small}
         icon={Package}
         wide={isMobile}
         label={t("restock.detail.stat.products")}
@@ -100,6 +105,7 @@ export function BoxStatCards({
       />
       <SummaryCard
         large
+        small={small}
         icon={PackageOpen}
         label={t("restock.detail.received")}
         value={counts(received)}
@@ -108,6 +114,7 @@ export function BoxStatCards({
       />
       <SummaryCard
         large
+        small={small}
         icon={PackageCheck}
         label={t("restock.detail.good")}
         value={counts(good)}
@@ -117,6 +124,7 @@ export function BoxStatCards({
       />
       <SummaryCard
         large
+        small={small}
         icon={PackageX}
         label={t("restock.problem.broken")}
         value={counts(broken)}
@@ -126,6 +134,7 @@ export function BoxStatCards({
       />
       <SummaryCard
         large
+        small={small}
         icon={PackageMinus}
         label={t("restock.problem.missing")}
         value={counts(missing)}

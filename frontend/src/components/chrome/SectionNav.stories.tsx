@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Box } from "@chakra-ui/react";
 import { FileText, History, Package, Tag } from "lucide-react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
@@ -85,13 +86,14 @@ const VIEWS: NavSection<View>[] = [
   { key: "team", label: "Team payments", icon: Package, count: 2 },
 ];
 
-function Tabs({ compact = false }: { compact?: boolean }) {
+function Tabs({ compact = false, wrap = false }: { compact?: boolean; wrap?: boolean }) {
   const [active, setActive] = useState<View>("all");
 
   return (
     <SectionNav
       select
       compact={compact}
+      wrap={wrap}
       sections={VIEWS}
       ariaLabel="Ledger and payments"
       active={active}
@@ -140,6 +142,33 @@ export const SelectColumn: Story = {
     await expect(count).toHaveTextContent("2");
     await expect(canvas.getByTestId("view-team")).toContainElement(count);
     await expect(canvas.queryByTestId("view-mine-count")).toBeNull();
+  },
+};
+
+// A PHONE'S TABS (`wrap`, the-phones-warehouse-restock-is-in-tabs) — the chips take as many rows as they need, every one in
+// sight and 36px tall; nothing scrolls sideways.
+export const SelectChipsWrapped: Story = {
+  render: () => (
+    <Box w="16rem" data-testid="narrow">
+      <Tabs compact wrap />
+    </Box>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tabs = canvas.getAllByRole("tab");
+    const list = canvas.getByRole("tablist");
+    const edge = canvas.getByTestId("narrow").getBoundingClientRect().right;
+
+    for (const tab of tabs) {
+      await expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(edge + 0.5);
+      await expect(tab.offsetHeight).toBe(36);
+    }
+    await expect(tabs[2]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(tabs[0]!.getBoundingClientRect().bottom);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+
+    await userEvent.click(tabs[0]!);
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(tabs[1]).toHaveAttribute("aria-selected", "true");
   },
 };
 

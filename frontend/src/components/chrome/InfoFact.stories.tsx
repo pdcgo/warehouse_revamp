@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Stack, StackSeparator } from "@chakra-ui/react";
+import { Truck } from "lucide-react";
 import { expect, within } from "storybook/test";
 
 import { InfoFact, description } from "./InfoFact";
@@ -34,6 +35,18 @@ export const Absent: Story = {
   args: { label: "Buyer username", children: undefined },
   play: async ({ canvasElement }) => {
     await expect(canvasElement).toHaveTextContent("Buyer username—");
+  },
+};
+
+/** WITH AN ICON — a grey square before the two, the label level with its top (the-phones-delivery-facts-are-a-list). */
+export const WithAnIcon: Story = {
+  args: { icon: Truck },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const square = canvasElement.querySelector("svg")!.parentElement!;
+
+    await expect(square.offsetWidth).toBe(40);
+    await expect(square.getBoundingClientRect().right).toBeLessThanOrEqual(canvas.getByText("Accepted by").getBoundingClientRect().left);
   },
 };
 

@@ -195,7 +195,7 @@ export function CorrectReceivedCountDialog({
     close();
   }
 
-  // SHORT, UNDER WHAT IS WRONG (owner: *"warningnya di bawah inputnya, [tidak] perlu terlalu panjang"*) — the count's
+  // SHORT, UNDER WHAT IS WRONG (owner) — the count's
   // under its box, the rack's under the rack. A rack not picked yet is not a mistake: Simpan waits for it, nothing reddens.
   const refusalText = (e: LineEffect): string => {
     const r = e.refusal;
@@ -234,7 +234,7 @@ export function CorrectReceivedCountDialog({
     );
 
     return (
-      // A LINE THAT CANNOT BE SAVED IS RED (owner: *"jika nilainya tidak valid … border cardnya merah"*).
+      // A LINE THAT CANNOT BE SAVED IS RED (owner).
       <Box
         key={id}
         borderWidth="1px"
@@ -284,8 +284,8 @@ export function CorrectReceivedCountDialog({
             </Stack>
           </Flex>
 
-          {/* WHAT THE LINE SAYS, THEN THE COUNT AT ITS RIGHT — each figure in its tone on a grey pill (owner: *"angkanya
-              berwarna dengan bg circle abu-abu"*); the box is Terima's (a-count-at-the-door-is-a-box-across-the-form). */}
+          {/* WHAT THE LINE SAYS, THEN THE COUNT AT ITS RIGHT — each figure in its tone on a grey pill (owner); the box
+              is Terima's (a-count-at-the-door-is-a-box-across-the-form). */}
           <Flex justify="space-between" align="flex-start" gap="card" wrap="wrap">
             {/* As tall as the sm box beside it (36px), so the two read on one line. */}
             <Flex minH="9" align="center" gap="2" columnGap="3" wrap="wrap" data-testid={`rc-line-${id}-facts`}>
@@ -312,7 +312,7 @@ export function CorrectReceivedCountDialog({
                 gap={isMobile ? "1.5" : "2"}
                 w={isMobile ? "full" : undefined}
               >
-                {/* sm, the label and the box (owner, 2026-12-16: *"koreksi diterima dan input +- sm"*). */}
+                {/* sm, the label and the box (owner, 2026-12-16). */}
                 <Field.Label mb="0" fontSize="xs" whiteSpace="nowrap">
                   {t("receivedCount.real")}
                 </Field.Label>
@@ -331,8 +331,7 @@ export function CorrectReceivedCountDialog({
             </Field.Root>
           </Flex>
 
-          {/* WHERE THE UNITS GO, A CARD UNDER THE LINE (owner: *"untuk koreksi kurang, buat jadi card di bawah dengan
-              keterangan stok yang dikurangi akan diambil dari rak, lalu select racknya"*) — units out off a rack holding
+          {/* WHERE THE UNITS GO, A CARD UNDER THE LINE (owner) — units out off a rack holding
               the product (a-shelf-never-goes-below-zero); units in onto a rack (there-is-no-unplaced-pile), the same card. */}
           {effect.out !== 0n && !countRefused && (
             <Box borderWidth="1px" borderColor="border" borderRadius="l2" p="3" data-testid={`rc-line-${id}-move`}>
@@ -396,9 +395,12 @@ export function CorrectReceivedCountDialog({
     );
   };
 
-  // THE CHANGE FIRST (owner: *"kasih summary di atas sendiri, ada unit, unit lebih warna hijau dan unit kurang warna
-  // merah"*) — the summary cards of every strip, three of them: the received count it comes to, what goes in, what comes
-  // out; a figure in its tone once there is one (a-box-cards-figure-is-coloured-when-there-is-one).
+  // THE CHANGE FIRST (owner) — the summary cards of every strip, three of them: the received count it comes to, what
+  // goes in, what comes
+  // out; a figure in its tone once there is one (a-box-cards-figure-is-coloured-when-there-is-one). ON A PHONE TWO LINES
+  // EACH — the name and the figure, no line under it (the-received-count-summary-is-two-lines-on-a-phone): three cards
+  // share 390px, and the words under each wrapped to three lines.
+  const lineOf = (line: string) => (isMobile ? undefined : line);
   const summary = (
     <SimpleGrid columns={3} gap="3" data-testid="rc-summary">
       <SummaryCard
@@ -408,7 +410,7 @@ export function CorrectReceivedCountDialog({
         label={t("receivedCount.summary.units")}
         value={(before + more - less).toString()}
         unit={t("receivedCount.summary.pcs")}
-        line={t("receivedCount.summary.before", { count: Number(before) })}
+        line={lineOf(t("receivedCount.summary.before", { count: Number(before) }))}
         testId="rc-summary-units"
       />
       <SummaryCard
@@ -419,7 +421,7 @@ export function CorrectReceivedCountDialog({
         value={more > 0n ? `+${more}` : "0"}
         unit={t("receivedCount.summary.pcs")}
         valueTone={more > 0n ? "success" : undefined}
-        line={t("receivedCount.summary.moreLine")}
+        line={lineOf(t("receivedCount.summary.moreLine"))}
         testId="rc-summary-more"
       />
       <SummaryCard
@@ -430,7 +432,7 @@ export function CorrectReceivedCountDialog({
         value={less > 0n ? `−${less}` : "0"}
         unit={t("receivedCount.summary.pcs")}
         valueTone={less > 0n ? "error" : undefined}
-        line={t("receivedCount.summary.lessLine")}
+        line={lineOf(t("receivedCount.summary.lessLine"))}
         testId="rc-summary-less"
       />
     </SimpleGrid>
@@ -438,7 +440,7 @@ export function CorrectReceivedCountDialog({
 
   const body = (
     <Stack gap="field">
-      {/* WHAT IS BEING CORRECTED — a restock's card as Ubah Tag shows it (owner: *"kasih identity restok seperti di tag"*);
+      {/* WHAT IS BEING CORRECTED — a restock's card as Ubah Tag shows it (owner);
           a transfer's name in words. */}
       {identity ?? (
         <Text fontSize="sm" color="fg.muted" data-testid="rc-subtitle">
@@ -483,15 +485,14 @@ export function CorrectReceivedCountDialog({
         </Alert.Root>
       )}
 
-      {/* NO "nothing changed yet" note and NO note on the units already gone (owner, 2026-12-16: *"Belum ada jumlah yang
-          berubah. / Unit yang sudah keluar … teks itu tidak perlu"*) — Simpan waits while nothing changed. */}
+      {/* NO "nothing changed yet" note and NO note on the units already gone (owner, 2026-12-16) — Simpan waits while
+          nothing changed. */}
     </Stack>
   );
 
-  // ONE SIMPLE LINE UNDER THE TITLE (owner: *"keterangan simpel"*), THEN THE SUMMARY — both in the header, so the summary
-  // stays in view while the lines scroll under it (owner, 2026-12-16: *"summary tidak ke scroll"*). A little smaller
-  // (*"summarynya juga sedikit lebih kecil"*: `compact`), and 12px to what scrolls under it, not 24 (*"gap summary ke
-  // bawahnya terlalu panjang"*): the header's foot 12px, the body's top none.
+  // ONE SIMPLE LINE UNDER THE TITLE (owner), THEN THE SUMMARY — both in the header, so the summary
+  // stays in view while the lines scroll under it (owner, 2026-12-16). A little smaller
+  // (`compact`), and 12px to what scrolls under it, not 24: the header's foot 12px, the body's top none.
   const head = (title: ReactNode) => (
     <Stack gap="card" w="full">
       <Stack gap="1">
@@ -602,8 +603,8 @@ export function CorrectReceivedCountDialog({
 }
 
 /**
- * One figure of the line — its name, then the number in its tone on a grey pill; a 0 stays grey. sm (owner, 2026-12-16:
- * *"dipesan diterima dll buat sm"*): the name 12px, the pill Chakra's `sm` badge (20px, its number 12px bold).
+ * One figure of the line — its name, then the number in its tone on a grey pill; a 0 stays grey. sm (owner,
+ * 2026-12-16): the name 12px, the pill Chakra's `sm` badge (20px, its number 12px bold).
  */
 function Fact({
   label,

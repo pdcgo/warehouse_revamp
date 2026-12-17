@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { SIDEBAR_OPEN, besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { expectTheTableFits, kirimanPlacement } from "../../../features/restock/storyLayout";
 import { At503, WAREHOUSE_DETAIL_META, loaded, placesOf } from "./kit";
 
-// RESTOCK WAREHOUSE DETAIL — the page's arrangement: KIRIMAN BESIDE THE PRODUCTS ONLY WHERE BOTH FIT (owner: *"A"*,
+// RESTOCK WAREHOUSE DETAIL — the page's arrangement: KIRIMAN BESIDE THE PRODUCTS ONLY WHERE BOTH FIT (owner,
 // the-delivery-card-stacks-when-the-page-is-narrow). The side-by-side layout is chosen by the room the PAGE AREA has, not by
 // the viewport's `xl`: beside the open sidebar a 1440px screen leaves the products 521px beside Kiriman's 20rem, and their
 // table needs ≈532 (≈660 while a problem's worth and note sat in its cell) — so Kiriman goes below the products, as the
@@ -105,14 +105,26 @@ export const TheSidebarClosingMovesKirimanBeside: Story = {
   },
 };
 
-// A PHONE IS UNCHANGED — one column in the nav's order: the products, Kiriman, the note, the trail.
-export const OnAPhoneOneColumn: Story = {
-  name: "Phone · one column",
+// A PHONE SHOWS ONE SECTION AT A TIME (the-phones-warehouse-restock-is-in-tabs) — in the desktop's order, each tab its own
+// panel and the others off the page.
+export const OnAPhoneOneSectionAtATime: Story = {
+  name: "Phone · one section at a time",
   render: () => <At503 />,
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
+    const canvas = await loaded(canvasElement);
 
-    await waitFor(() => expect(kirimanPlacement(canvasElement)).toBe("below"));
+    for (const [key, panel] of [
+      ["delivery", "restock-detail-info"],
+      ["tags", "restock-detail-tags-section"],
+      ["note", "restock-detail-note-section"],
+      ["timeline", "restock-detail-timeline-section"],
+      ["products", "restock-detail-products"],
+    ] as const) {
+      await userEvent.click(canvas.getByTestId(`restock-detail-tab-${key}`));
+      await expect(canvas.getByTestId(`restock-detail-tab-${key}`)).toHaveAttribute("aria-selected", "true");
+      await expect(canvas.getAllByRole("tabpanel")).toEqual([canvas.getByTestId(panel)]);
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    }
   },
 };

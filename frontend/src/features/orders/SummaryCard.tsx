@@ -3,19 +3,17 @@ import type { ElementType, ReactNode } from "react";
 import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
 
 // ONE SUMMARY CARD, AND ONE STRIP OF THEM — shared by the order list's summary and the drafts page's, so
-// every tab of the screen draws the same card (owner: *"gunakan referensi statistik
-// dari list secara bentuk dan ukuran, biar kelihatan seragam"*).
+// every tab of the screen draws the same card (owner).
 //
 // ⚠ A CARD IS NOT A CONTROL (owner). It does not navigate, filter or select, and every card draws the
 // same — a highlight on something that cannot be pressed reads as a control that is broken.
 //
-// EVERY CARD AN ICON AND THE LARGE FIGURE (owner, 2026-12-16: *"kedepannya semua juga begitu"*,
+// EVERY CARD AN ICON AND THE LARGE FIGURE (owner, 2026-12-16,
 // a-summary-card-carries-an-icon-and-a-bold-figure) — give each card of a strip `icon` and `large`. They stay props so a
 // strip drawn before the rule is unchanged until its screen is reworked; a new strip sets both from the start.
 
 /**
- * THE WIDEST A CARD MAY BE, as a share of the strip — 1/5 on a large screen (owner: *"di layar 2k
- * maksimal widthnya 1/5, dan untuk ukuran di bawahnya kamu sesuaikan"*), a larger share as the screen
+ * THE WIDEST A CARD MAY BE, as a share of the strip — 1/5 on a large screen (owner), a larger share as the screen
  * narrows so a card never gets too thin to hold its figure.
  */
 const MAX_SHARE = { base: 2, md: 3, lg: 4, "2xl": 5 } as const;
@@ -75,6 +73,7 @@ export function SummaryCard({
   icon,
   large = false,
   compact = false,
+  small = false,
   testId,
 }: {
   /** The card's name. Given instead of a badge — for a pile that is not a status. */
@@ -86,8 +85,9 @@ export function SummaryCard({
   /** The headline figure, one line. */
   value: ReactNode;
   /**
-   * WHAT THE FIGURE COUNTS IN, after it and smaller — *48 pcs* (owner, on the warehouse's restock list: *"unit dikirim ada
-   * pcs"*, the-warehouse-restock-cards-say-not-finished). Outside `-value`, which stays the bare figure; `-unit` is its own test id.
+   * WHAT THE FIGURE COUNTS IN, after it and smaller — *48 pcs* (owner, on the warehouse's restock list,
+   * the-warehouse-restock-cards-say-not-finished). Outside `-value`, which stays the bare figure; `-unit` is its own
+   * test id.
    */
   unit?: ReactNode;
   /** The quiet line under it. */
@@ -132,39 +132,49 @@ export function SummaryCard({
    */
   tone?: "success" | "warning" | "info" | "error";
   /**
-   * THE FIGURE ALONE IN A STATUS TONE — the card keeps its grey ground, line and icon (owner, on a restock's five box cards:
-   * *"warna value statistic rusak merah, baik hijau, kurang kuning … jika isinya ada saja"*,
+   * THE FIGURE ALONE IN A STATUS TONE — the card keeps its grey ground, line and icon (owner, on a restock's five box
+   * cards,
    * a-box-cards-figure-is-coloured-when-there-is-one). `tone` colours the whole card; this, only the number.
    */
   valueTone?: "success" | "warning" | "info" | "error";
   /**
    * A SMALL ICON IN THE CARD'S TOP-RIGHT CORNER — what the figure is about, at a glance (owner, on the warehouse's restock
-   * list: *"summary kasih icon kecil di kanan atas"*, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure). A
+   * list, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure). A
    * lucide icon; quiet, in the card's own tone.
    */
   icon?: ElementType;
   /**
    * THE FIGURE TWO SIZES UP — `xl` — AND HEAVIER, Lato Black (900) over the app's one bold, to be read from further off
-   * (same decision: *"buat teks di tengah jadi lebih besar agar mudah kelihatan"*, then *"coba value statistik lebih
-   * bold"*). Set on every card of a strip, or the strip reads uneven. THE LEAD CARD IS NOT A SIZE UP HERE — its pale blue
-   * says it leads, and a figure larger beside it read as a mistake (owner: *"yang warnanya beda kayaknya ukuran fontnya
-   * beda, samakan saja"*, a-large-strips-figures-are-one-size).
+   * (same decision). Set on every card of a strip, or the strip reads uneven. THE LEAD CARD IS NOT A SIZE UP HERE — its
+   * pale blue
+   * says it leads, and a figure larger beside it read as a mistake (owner, a-large-strips-figures-are-one-size).
    */
   large?: boolean;
   /**
    * A LITTLE SMALLER, FOR A STRIP INSIDE A DIALOG — the large figure one step down (18px, still Lato Black) and the card a
-   * little shorter (owner, on Koreksi Jumlah Terima's summary: *"summarynya juga sedikit lebih kecil"*). With `large`; set
-   * on every card of the strip.
+   * little shorter (owner, on Koreksi Jumlah Terima's summary). With `large`; set
+   * on every card of the strip. ON A PHONE THE ICON MOVES TO THE FIGURE'S LINE, at its right: three compact cards share a
+   * sheet's width, and beside the icon the name wrapped — the card is two lines, the name and the figure
+   * (the-received-count-summary-is-two-lines-on-a-phone).
    */
   compact?: boolean;
+  /**
+   * SMALL, FOR A PHONE'S TAB (a-phones-text-is-a-size-up) — the figure 16px, still Lato Black, its name and line 12px,
+   * the card shorter: a strip that heads a list there takes less of the screen than the list. With `large`; set on every
+   * card of the strip.
+   */
+  small?: boolean;
   testId?: string;
 }) {
   // A phone drops the note — a JS breakpoint, as the shells read it.
   const phone = useBreakpointValue({ base: true, md: false }) ?? false;
-  const figureSize = large ? (compact ? "lg" : "xl") : emphasis ? "lg" : "md";
+  const figureSize = small ? "1rem" : large ? (compact ? "lg" : "xl") : emphasis ? "lg" : "md";
+  const wordsSize = small ? "0.75rem" : "xs";
+  // A compact card on a phone carries its icon on the figure's line, so the name has the card's width.
+  const iconLow = compact && phone && icon !== undefined;
   const head = label ? (
     <Flex gap="1" align="center" minW="0">
-      <Text fontSize="xs" fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
+      <Text fontSize={wordsSize} fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
         {label}
       </Text>
       {mark}
@@ -177,7 +187,7 @@ export function SummaryCard({
     <Text
       fontSize={figureSize}
       fontWeight={large ? "black" : "bold"}
-      mt={unit === undefined ? "1.5" : undefined}
+      mt={unit !== undefined ? undefined : small ? "0.5" : "1.5"}
       lineClamp={1}
       minW="0"
       color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : valueTone ? `${valueTone}.fg` : emphasis ? "lead.fg" : undefined}
@@ -188,8 +198,18 @@ export function SummaryCard({
     </Text>
   );
 
+  const iconOf = icon ? (
+    <Icon
+      as={icon}
+      boxSize="4"
+      flexShrink={0}
+      color={tone ? "colorPalette.fg" : emphasis ? "lead.fg" : "fg.subtle"}
+      data-testid={testId ? `${testId}-icon` : undefined}
+    />
+  ) : null;
+
   return (
-    // A GREY GROUND AND A THIN LINE (owner: *"background subtle / border tipis"*). `bg.subtle` is white in
+    // A GREY GROUND AND A THIN LINE (owner). `bg.subtle` is white in
     // this theme — the same as the page and the card it sits on — so the card read as an outline only.
     <Box
       borderWidth="1px"
@@ -199,7 +219,7 @@ export function SummaryCard({
       gridColumn={wide ? "1 / -1" : undefined}
       borderRadius="l2"
       px="3"
-      py={compact ? "2" : "2.5"}
+      py={compact || small ? "2" : "2.5"}
       minW="0"
       data-testid={testId}
       data-compact={compact || undefined}
@@ -207,40 +227,41 @@ export function SummaryCard({
       data-double={double || undefined}
       data-tone={tone}
     >
-      {icon ? (
+      {icon && !iconLow ? (
         <Flex gap="2" align="start" justify="space-between">
           {head}
-          <Icon
-            as={icon}
-            boxSize="4"
-            flexShrink={0}
-            color={tone ? "colorPalette.fg" : emphasis ? "lead.fg" : "fg.subtle"}
-            data-testid={testId ? `${testId}-icon` : undefined}
-          />
+          {iconOf}
         </Flex>
       ) : (
         head
       )}
 
-      {unit === undefined ? (
+      {unit === undefined && !iconLow ? (
         figure
       ) : (
         <Flex align="baseline" gap="1" mt={compact ? "1" : "1.5"} minW="0">
           {figure}
-          <Text
-            fontSize="sm"
-            fontWeight="bold"
-            flexShrink={0}
-            color={tone ? "colorPalette.fg" : "fg.muted"}
-            data-testid={testId ? `${testId}-unit` : undefined}
-          >
-            {unit}
-          </Text>
+          {unit !== undefined && (
+            <Text
+              fontSize="sm"
+              fontWeight="bold"
+              flexShrink={0}
+              color={tone ? "colorPalette.fg" : "fg.muted"}
+              data-testid={testId ? `${testId}-unit` : undefined}
+            >
+              {unit}
+            </Text>
+          )}
+          {iconLow && (
+            <Box ms="auto" alignSelf="center" display="flex">
+              {iconOf}
+            </Box>
+          )}
         </Flex>
       )}
 
       {line !== undefined && (
-        <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+        <Text fontSize={wordsSize} color="fg.muted" lineClamp={1}>
           {line}
         </Text>
       )}

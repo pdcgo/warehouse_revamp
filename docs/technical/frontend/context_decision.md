@@ -165,6 +165,8 @@ when it applies one of these.
 | [a-summary-card-carries-an-icon-and-a-bold-figure](#a-summary-card-carries-an-icon-and-a-bold-figure) | every summary card carries an icon at its top-right and the large figure — 20px, Lato Black — on every card of its strip; a strip drawn before takes it when its screen is reworked | the restock pages and Terima, 2026-12-16 |
 | [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | a table row that opens its record lights up under the pointer — every cell in `bg.muted` (`ROW_OPENS`, `lib/motion.ts`); a row that opens nothing does not; a table drawn before takes it when its screen is reworked | the warehouse restock list, 2026-12-16 |
 | [a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person) | a timeline step is headed by its date and who did it — wide: *16 Desember 2026 11:11* and the person right after it; narrow (a phone, a side column, a popup): *16 Des 11:11* and the person at the far right — an icon and the name, cut with an ellipsis, their card in a popover; what was done under them, then a small note. `components/chrome/TimelineHead` | the restock's Riwayat and Catatan, 2026-12-16 |
+| [a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards) | on a phone a detail page's sections lie on the page, with no card around them; what has a shape of its own inside one — a product line — keeps its card, and **Tag, Catatan and Riwayat** keep theirs. A page drawn before takes it when it is next worked on | the warehouse's restock page, 2026-12-17 |
+| [a-sku-copies-on-a-click](#a-sku-copies-on-a-click) | a product's SKU copies on a click wherever a list or a detail page shows it (`ProductListItem productCodeCopyable`), without opening the row; a screen drawn before takes it when it is next worked on | products, batches, Koreksi Jumlah Terima; the warehouse's restock page, 2026-12-17 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -370,7 +372,7 @@ flowchart TB
 
 The desktop header is unchanged.
 
-🔄 **2026-12-17** — on the warehouse's restock page a phone's status and marks are a line UNDER the title (the resi), not in its row — the page's title and the sticky bar alike (owner: *"bagde diterima kurang dsb taruh di bawah resinya"*, *"badge di bawah juga untuk yang sticky"*, [the-phones-restock-badges-sit-under-the-resi](restock_decision.md#the-phones-restock-badges-sit-under-the-resi)). ⚠ Said on that page only: the other phone headers keep the status in their row until the owner says otherwise.
+🔄 **2026-12-17** — on the warehouse's restock page a phone's status and marks are a line UNDER the title (the resi), not in its row — the page's title and the sticky bar alike ([the-phones-restock-badges-sit-under-the-resi](restock_decision.md#the-phones-restock-badges-sit-under-the-resi)). ⚠ Said on that page only: the other phone headers keep the status in their row until the owner says otherwise.
 
 ## a-phone-reads-each-line-as-a-block
 
@@ -2636,7 +2638,7 @@ What it replaces: the route-chosen page canvas of the shell, and the *page canva
 
 What it replaces: small pictures that could not be opened, outside the order form.
 
-🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page: *"gambar produk kasih preview, kedepannya gambar ada previewnya"*. Applied there: each line's product cover opens in `ImagePreview`, titled with the product, its SKU under it; the package placeholder opens nothing (pinned by *Pages/Warehouse/Inventories/Restock/Detail/Products* `Product picture · opens its preview`). The rule stands as written — every small picture, from now on.
+🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page: a product's picture opens its preview, and every picture from now on. Applied there: each line's product cover opens in `ImagePreview`, titled with the product, its SKU under it; the package placeholder opens nothing (pinned by *Pages/Warehouse/Inventories/Restock/Detail/Products* `Product picture · opens its preview`). The rule stands as written — every small picture, from now on.
 
 ---
 
@@ -2997,7 +2999,9 @@ before — stuck while reading               now
 
 What it replaces: on a phone, the section chips stuck over the page with the title bar under them.
 
-🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page (*"di mobile navigasi tidak perlu, kedepannya juga begitu"*), which still drew its chips: that page was worked on several times after 2026-11-28 without taking this rule. Applied there now (pinned by *Pages/Warehouse/Inventories/Restock/Detail* `Mobile`). ⚠ Still drawing chips on a phone: the selling team's restock page, an order's (seller), a warehouse order's, a product's, a discovered product's, a rack's, a shop's and a liability's — each takes the rule the day it is next worked on, as this section says.
+🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page — no section nav on a phone, from now on — which still drew its chips: that page was worked on several times after 2026-11-28 without taking this rule. Applied there now (pinned by *Pages/Warehouse/Inventories/Restock/Detail* `Mobile`). ⚠ Still drawing chips on a phone: the selling team's restock page, an order's (seller), a warehouse order's, a product's, a discovered product's, a rack's, a shop's and a liability's — each takes the rule the day it is next worked on, as this section says.
+
+🔄 **2026-12-17, later** — confirmed for **every** detail page, each changed when it is next worked on, not in a sweep. ⚠ The warehouse's restock page has pills on a phone again, and they are not these chips: they are **tabs** that show one section and hide the rest ([the-phones-warehouse-restock-is-in-tabs](restock_decision.md#the-phones-warehouse-restock-is-in-tabs)), where a chip scrolled one long page. They scroll away with the title; only the title bar sticks.
 
 ## a-detail-heading-starts-at-the-gutter
 
@@ -4382,6 +4386,8 @@ flowchart LR
   O["a strip drawn before"] -->|"when its screen is reworked"| S
 ```
 
+🔄 **2026-12-17** — on the warehouse's restock page **on a phone** the strip is small: figures 16px, names and lines 12px (`SummaryCard small`, [a-phones-text-is-a-size-up](restock_decision.md#a-phones-text-is-a-size-up)). ⚠ Said of that page only: every other strip keeps 20px on a phone too, until the owner says otherwise.
+
 ## a-row-that-opens-its-record-lights-up
 
 > Owner, in chat (2026-12-16), on the warehouse's restock list: *"di restock warehouse, tabel hoverable, kayaknya semua
@@ -4460,3 +4466,51 @@ flowchart TB
   N --> D
   P["a looked-up person"] -->|"a click on the name"| C["their card in a popover"]
 ```
+
+## a-phone-detail-pages-sections-are-not-cards
+
+> Owner, 2026-12-17 — as understood: on a phone a detail page's sections need no card, on every detail page — the others
+> when they are next worked on, not now. A product line keeps its card. Then, the same day: Tag, Catatan and Riwayat do get
+> a card.
+
+```
+ Produk, Kiriman — on the page             Tag, Catatan, Riwayat — in a card
+
+ ┌─────────────────────────┐               ┌─────────────────────────┐
+ │ [▣] Beras Pandan Wangi  │  ← a line's   │ [🔒 Barang kurang] …    │
+ └─────────────────────────┘    own card   │ Tim penjual dan gudang… │
+ ┌─────────────────────────┐               └─────────────────────────┘
+ │ [▣] Teh Melati 100g     │
+ └─────────────────────────┘               [      + Tambah Tag      ]  ← outside it
+```
+
+| | |
+| --- | --- |
+| no card | a section that is a list of things with a shape of their own (product lines, figures' cards) or a list of facts: it lies on the page at the gutter — the card cost 32px of a phone's width, and around the lines it was a card inside a card |
+| a card | **Tag, Catatan, Riwayat** — chips, notes and steps have no edge of their own, so on the bare page they floated. ⚠ mine: read as these three wherever a detail page has them, not only here |
+| a button of the section | outside the card, at the foot ([a-phones-tab-button-sits-at-the-foot](restock_decision.md#a-phones-tab-button-sits-at-the-foot)) |
+| a desktop | unchanged — every section a card |
+| applied | the warehouse's restock page. The other detail pages the day they are next worked on |
+| ⚠ its first two readings | *a-phones-lines-are-not-cards* (I took the product lines' cards away — wrong, the section's was meant), then *a-phones-sections-are-not-cards*, written for one page and for all five of its sections |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail*: `Mobile` (Produk bare, each line bordered); *… /PhoneTabs*: `Tags · Add Tag at the foot, in a sheet`, `Notes · Add Note at the foot`, `Timeline · in a card` (and Kiriman bare) |
+
+```mermaid
+flowchart LR
+  S["a detail page's section, on a phone"] --> Q{"which"}
+  Q -->|"lines, figures, facts"| B["on the page — a line keeps its own card"]
+  Q -->|"Tag, Catatan, Riwayat"| K["in a card — its button outside, at the foot"]
+```
+
+## a-sku-copies-on-a-click
+
+> Owner, 2026-12-17 — as understood: the SKU on the warehouse's restock page is copyable. Said before of the products list
+> ([the-sku-copies-from-the-row](products_decision.md#the-sku-copies-from-the-row)), the batches
+> ([sku-is-copyable](batches_decision.md#sku-is-copyable)) and *Koreksi Jumlah Terima*'s lines — so it is a rule, not a
+> screen's.
+
+| | |
+| --- | --- |
+| the rule | where a list or a detail page shows a product's SKU, a click on it copies it — `ProductListItem productCodeCopyable`, which is `CopyText`: the ⧉ beside it, ✓ once copied, and the row under it is not opened |
+| not | a picker's options — the click there picks |
+| applied | here: both the table and a phone's blocks. ⚠ mine: a screen drawn before takes it when it is next worked on, so the selling team's restock page is not changed yet |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Product · its SKU copies`, `Phone · its SKU copies` |
