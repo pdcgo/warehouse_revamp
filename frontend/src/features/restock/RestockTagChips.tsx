@@ -23,11 +23,11 @@ export function RestockTagChip({
   testId,
 }: {
   tag: RestockTag;
-  /** A size up in the Ubah Tag popup (owner: *"tagnya buat lebih besar di modal"*, the-ubah-tag-popup-shows-the-restock). */
+  /** A size up in the Ubah Tag popup (owner, the-ubah-tag-popup-shows-the-restock). */
   size?: "md" | "lg";
   /**
-   * A CUSTOM tag carries an icon too — a tag's, where a system tag has its lock (owner: *"tag biasa kasih icon juga"*). The
-   * Ubah Tag popup's; a list's narrow cell keeps its room for the name.
+   * A CUSTOM tag carries an icon too — a tag's, where a system tag has its lock (owner). The Ubah Tag popup's; a list's
+   * narrow cell keeps its room for the name.
    */
   withIcon?: boolean;
   maxW?: string;
@@ -98,6 +98,7 @@ export function RestockTagChips({
   max = 2,
   wrap = false,
   narrow = false,
+  line = false,
   testId,
 }: {
   tags: RestockTag[];
@@ -106,8 +107,11 @@ export function RestockTagChips({
   wrap?: boolean;
   /** The narrow Tag column (#223): one chip + `+N`, one line, inside `NARROW_TAG_CELL_MAX_W` (`max` is then 1). */
   narrow?: boolean;
+  /** A phone's block on ONE line across its width: two chips, their names giving way, then *+N lainnya*. */
+  line?: boolean;
   testId: string;
 }) {
+  const { t } = useTranslation();
   if (tags.length === 0) return null;
 
   const first = narrow ? 1 : max;
@@ -120,14 +124,14 @@ export function RestockTagChips({
     <HStack
       gap="1"
       rowGap="1"
-      wrap={narrow ? "nowrap" : "wrap"}
-      w={wrap ? undefined : "max-content"}
-      maxW={wrap ? undefined : narrow ? NARROW_TAG_CELL_MAX_W : "10.5rem"}
+      wrap={narrow || line ? "nowrap" : "wrap"}
+      w={wrap || line ? undefined : "max-content"}
+      maxW={wrap || line ? undefined : narrow ? NARROW_TAG_CELL_MAX_W : "10.5rem"}
       minW="0"
       data-testid={testId}
     >
       {shown.map((tag) => (
-        <RestockTagChip key={tag.id.toString()} tag={tag} maxW="8rem" shrink={narrow} testId={`${testId}-${tag.id}`} />
+        <RestockTagChip key={tag.id.toString()} tag={tag} maxW="8rem" shrink={narrow || line} testId={`${testId}-${tag.id}`} />
       ))}
       {rest.length > 0 && (
         <Tag.Root
@@ -138,7 +142,7 @@ export function RestockTagChips({
           title={rest.map((tag) => tag.name).join(", ")}
           data-testid={`${testId}-more`}
         >
-          <Tag.Label>+{rest.length}</Tag.Label>
+          <Tag.Label>{line ? t("restock.tags.more", { count: rest.length }) : `+${rest.length}`}</Tag.Label>
         </Tag.Root>
       )}
     </HStack>

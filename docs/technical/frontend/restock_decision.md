@@ -175,8 +175,16 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [a-problems-count-is-a-pill](#a-problems-count-is-a-pill) | on the warehouse's restock page *Rusak* / *Kurang* under a line are pills, the count in a filled circle at the end — as the racks are |
 | [the-restock-tag-cell-offers-a-plus-and-darkens](#the-restock-tag-cell-offers-a-plus-and-darkens) | on the warehouse's restock list an empty Tag cell holds a round grey +, and the cell goes a step darker under the pointer — where its click opens Ubah Tag |
 | [the-received-count-summary-is-two-lines-on-a-phone](#the-received-count-summary-is-two-lines-on-a-phone) | on a phone *Koreksi Jumlah Terima*'s three summary cards are two lines each — the name, then the figure with its icon at the row's end; no line under the figure |
+| [an-accepted-row-has-no-print-button](#an-accepted-row-has-no-print-button) | on the warehouse's restock list a *Diterima* row has no button; *Cetak* is in its ⋯ |
+| [the-list-corrects-a-received-count-from-its-menu](#the-list-corrects-a-received-count-from-its-menu) | on the warehouse's restock list a *Diterima* row's ⋯ offers *Koreksi Jumlah Terima* to whoever may correct it; the form opens over the list |
 | [the-tandai-tiba-dialog-is-a-sheet-on-a-phone](#the-tandai-tiba-dialog-is-a-sheet-on-a-phone) | on a phone *Tandai Tiba* opens as a sheet from the bottom, its two buttons half the row each; a desktop keeps the dialog |
 | [the-warehouse-detail-says-its-cod-short](#the-warehouse-detail-says-its-cod-short) | on the warehouse's restock page no Ongkir COD reads *Tidak ada* at `sm`; one reads its figure, its note and slip, and *Akan ditagih ke tim penjual* — no long explanation |
+| [the-restock-rows-step-is-filled](#the-restock-rows-step-is-filled) | on the warehouse's restock list a row's step (*Tandai Tiba*, *Terima*) is filled in the main tone, not outlined |
+| [the-restock-number-has-no-heading](#the-restock-number-has-no-heading) | on the warehouse's restock list the number's column draws no heading — the word is only spoken |
+| [the-restock-list-product-dialog-shows-pictures](#the-restock-list-product-dialog-shows-pictures) | the warehouse's restock list's products dialog draws each product as the restock's page does: its picture, opening big, its name, its SKU to copy, its quantity |
+| [the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select) | on a phone a restock's card has no box, no button and no ⋯: a tap opens the restock, where its acts are; holding it selects it for printing, and the card's colour says so |
+| [the-phones-restock-list-is-compact](#the-phones-restock-list-is-compact) | on a phone the warehouse's restock list has small summary cards, *Restok belum selesai* on a row of its own, and its statuses as pills on as many rows as they need |
+| [the-phones-restock-filters-say-what-is-set](#the-phones-restock-filters-say-what-is-set) | on a phone the filters set in the sheet are chips under the search; the date opens a drawer of its own; the people list is as wide as the whole *Dibuat oleh* control |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -672,6 +680,8 @@ SKU-BERAS-5K +1 lainnya ┐                    SKU-BERAS-5K +1 lainnya  ──cl
 | the total | under the last line with no rule of its own — a rule above it doubled the last line's (owner: *"modal produk double line"*) |
 | the row | no click inside the dialog reaches the row under it — opening, reading or closing never opens the restock |
 | ⚠ wider than restock | the component is shared, so **the warehouse's restock list and both transfer lists** open it as a dialog too — one control, one behaviour |
+
+🔄 *(2026-12-17)* **The warehouse's restock list draws its lines with their pictures**, as the restock's page does ([the-restock-list-product-dialog-shows-pictures](#the-restock-list-product-dialog-shows-pictures)); the other lists keep this table.
 
 ## the-open-points-are-settled
 
@@ -1261,6 +1271,8 @@ Restok  Dari          Status        Produk                   Pengiriman        D
 
 What it replaces: the restock cell's date line, from
 [the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules).
+
+🔄 *(2026-12-17)* **The phone's line is two ends now** — the team at the left, the person at the right, each by its icon, no *oleh* ([the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select)).
 
 ## the-warehouse-sees-the-cod-it-paid
 
@@ -2529,6 +2541,8 @@ Restok Masuk                                               [🖨 Cetak 2 Restok]
 
 What it replaces: one restock a print from the list — each row's Cetak opened its own.
 
+🔄 *(2026-12-17)* **On a phone there is no box on the card** — holding the card selects it; *Tick on a phone* is four stories now ([the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select)).
+
 ## the-label-settings-scroll-inside-their-card
 
 > Owner, in chat (2026-11-06): *"scrollbarnya settingnya seperti di product discover, heightnya menyesuaikan"*; then
@@ -3214,6 +3228,8 @@ stateDiagram-v2
   Ticked --> Labels: Cetak Label
   Labels: Cetak Label, every ticked restock in the order ticked
 ```
+
+🔄 *(2026-12-17)* **On a phone the card says to hold, not to tick** — *Tahan restok yang sudah Tiba atau Diterima untuk memilihnya …*; its *Tick on a phone* story is *Phone — hold a card to select it* ([the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select)).
 
 ## the-warehouse-restock-cards-say-not-finished
 
@@ -4665,3 +4681,191 @@ No note yet is said with its icon and what a note is for (`EmptyHint`, [an-empty
 | the buttons | ⚠ mine: across the sheet, half each — the way out on the left, the act on the right |
 | only here | every other `ConfirmDialog` stays a dialog on a phone until its screen asks |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/SignForBox*: `Phone · a bottom sheet` (at the screen's foot, its full width, the halves, the restock moved to Tiba); *Components/Feedback/ConfirmDialog*: `SheetOnAPhone`, `NoSheetWithoutTheFlag` |
+
+## the-restock-rows-step-is-filled
+
+> Owner, 2026-12-17 — as understood: on the warehouse's restock list the row's live act has a colour, so it stands out.
+
+```
+was    #501  Dalam Perjalanan   [ Tandai Tiba ] ⋯      ← an outline
+now    #501  Dalam Perjalanan   [▌Tandai Tiba▐] ⋯      ← filled, the main tone
+```
+
+| | |
+| --- | --- |
+| which | the one step button at a row's end, whatever the step is; the ⋯ beside it stays quiet |
+| the component | `RowStepButton` takes `prominent` |
+| only here | ⚠ mine: the other lists keep the outline until their screen asks — asked about this list |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: `The step is filled`; *Components/Chrome/RowStepButton*: `Prominent — filled in the main tone` |
+
+## the-restock-number-has-no-heading
+
+> Owner, 2026-12-17 — as understood: on the warehouse's restock list the number's column needs no heading.
+
+| | |
+| --- | --- |
+| the column | `#501` under an empty heading — the number says what it is |
+| a screen reader | ⚠ mine: still hears *Restok* (`aria-label`), or the column would have no name |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: `Who and when` |
+
+## the-restock-list-product-dialog-shows-pictures
+
+> Owner, 2026-12-17 — as understood: the products dialog on the warehouse's restock list looks better as the list of products on the restock's own page.
+
+```
+was   Kode produk      Nama                  Jml       now   Nama                          Jml
+      SKU-KOPI-250     Kopi Arabika 250g      24             [▣] Kopi Arabika 250g          24
+                                                                 SKU-KOPI-250 ⧉
+```
+
+| | |
+| --- | --- |
+| a line | the product as it is drawn everywhere (`ProductListItem`): its picture — a click opens it big — its name, its SKU to copy; the quantity at the right |
+| a phone | the same items, the quantity at each one's right |
+| no price | unchanged: this list shows none |
+| when it is read | the pictures are read when the dialog opens, not with the list |
+| the component | `ProductLinesDialog` takes `picturesFor`, the team reading the products. ⚠ mine: the selling list and both transfer lists do not pass it and keep the plain table |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: `Products dialog — with pictures`; *Components/Products/ProductLinesDialog*: `With Pictures`, `With Pictures On A Phone` |
+
+## the-phones-restock-card-is-held-to-select
+
+> Owner, 2026-12-17 — as understood: on a phone a restock's card carries no box, no act and no product name. Holding it
+> selects it, and its colour is the sign. The team and the person sit on one line by their icons; the courier is its logo,
+> its name and its tracking number, with how many products and pieces beside it; the tags are one line at the foot.
+
+```
+[ ] Pilih semua                 Tahan kartu untuk memilih
+╭────────────────────────────────────────╮
+│ #502 [Tiba]                31 Okt 15:10 │
+│ ⚇ Toko Melati                     ☺ Ani │   the team left, who raised it right — 12px
+│ Tiba 3 Nov 15:10                        │   only once it is at the door
+│ [J&T] J&T Express            [2 produk] │
+│       JNT998877… ⧉             [17 pcs] │
+│ (Pecah Belah) (Prioritas) +2 lainnya    │   one line, two tags, the rest counted
+╰────────────────────────────────────────╯
+   selected: pale rose, a rose edge
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Plain
+  Plain --> Detail: a tap
+  Plain --> Selected: held, and it has labels
+  Plain --> Plain: held, and it has none — a toast says which can be selected
+  Selected --> Plain: held again
+  Selected --> Detail: a tap
+  Detail: the restock's page, where its acts are
+  Selected: pale rose, counted in the card above the list
+```
+
+| | |
+| --- | --- |
+| a tap | always opens the restock, also while others are selected: only a hold selects (owner, asked whether a tap should select the next ones) |
+| the acts | none on the card. *Tandai Tiba*, *Terima*, *Ubah Tag* and *Koreksi Jumlah Terima* are on the restock's page, one tap away |
+| a hold | ⚠ mine: 450 ms, as a phone's own long press; a finger that drifts 10px is scrolling. The phone's own long-press menu and text selection are off on the card |
+| what can be selected | unchanged: a restock with labels (*Tiba*, *Diterima*), at most 50. ⚠ mine: with no box to be greyed, holding another says why in a toast |
+| *Pilih semua* | the one box left, small, over the cards: every restock on the page that has labels. *Tahan kartu untuk memilih* beside it, and the card above the list says to hold instead of to tick |
+| the summary line | no product name: how many products, how many pieces, each in a badge |
+| the courier | its logo in a tile, its name in bold, the tracking number under it, to copy; one with no logo has a truck |
+| not yet | an inbound reshipping parcel (`InboundRows`) is to have the same card — the owner wants it, later. Until then it keeps its own, with its buttons |
+| ⚠ not here | the selling team's restock list keeps [its four lines](#a-phone-restock-is-four-lines) |
+| **what it changes** (HARD RULE 11) | the phone half of four rules, on this list alone: the block's ⋯ sheet and its step in [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click); the box that led the block in [the-list-prints-the-ticked-restocks](#the-list-prints-the-ticked-restocks) and [the-warehouse-restock-prints-from-the-bulk-card](#the-warehouse-restock-prints-from-the-bulk-card); *· oleh Ani* after the team in [the-inbound-row-says-who-and-when](#the-inbound-row-says-who-and-when). A desktop row keeps all of them |
+| the code | `pages/restock-warehouse/components/RestockPhoneBlock`, `lib/useHold` |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List*: `Mobile`; *… /Print*: `Phone — hold a card to select it`, `Phone — a tap opens, a drift selects nothing`, `Phone — hold one without labels`, `Phone — select all`; *… /Actions*: `Phone — no act on the card`; *… /Tags*: `Phone — one line of chips at the card's foot` |
+
+## the-phones-restock-list-is-compact
+
+> Owner, 2026-12-17 — as understood: on a phone the summary is too big; *Restok belum selesai* is the wide one; the status
+> tabs are pills that may take several lines, as on the restock's page.
+
+```
+┌ Restok belum selesai                 ▤ ┐   the first row, whole
+│ 3                                      │
+├ Produk belum selesai ▢┐┌ Unit … ▦      ┤   the other four, two by two
+├ Pengiriman terlama  ◷ ┐┌ Ongkir COD ¤  ┤
+(≡ Semua Status) (🚚 Dalam Perjalanan)       pills with their icons,
+(▣ Tiba) (✓ Diterima) (✕ Hilang) …           on as many rows as they need
+```
+
+| | |
+| --- | --- |
+| the cards | `SummaryCard small` — as the restock's page has them on a phone; the lead card `wide`. Small, a figure with its unit sits 2px under its name |
+| the statuses | `SectionNav compact wrap select`, as [the-phones-warehouse-restock-is-in-tabs](#the-phones-warehouse-restock-is-in-tabs). Still in the address, still the same test ids (`restock-tab-<status>`) |
+| a desktop | unchanged: five cards on a row, the tabs a line |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Summary*: `Phone — small, the lead card a row of its own`; *… /Filters*: `Phone — the statuses as pills` |
+
+## the-phones-restock-filters-say-what-is-set
+
+> Owner, 2026-12-17 — as understood: on a phone the filters set in the panel show as chips; the list of people was cut
+> because the control is split in two, so it takes the whole control's width; the date opens another drawer.
+
+```
+[⌕ Cari …                      ] [⚲ Filter 2]
+(Dari · Toko Melati ×) (Dibuat · Semua tanggal ×)    ← each taken off from here, the sheet shut
+
+the sheet        [ ☺ Dibuat oleh ⌄ │ Siapa saja      ]
+                 [ Ani                               ]   ← the list as wide as the two together
+                 [ Budi Santoso                      ]
+```
+
+| | |
+| --- | --- |
+| the chips | `FilterBar applied` — the line Product Discover has ([active-filters-are-a-line-of-chips-under-the-strip](context_decision.md#active-filters-are-a-line-of-chips-under-the-strip)): the team, each tag, the person under their role, the date. ⚠ mine: the search is not one, as it is on screen already; the 7 days the list opens on are not one either |
+| a desktop | no chips: the strip shows every filter itself |
+| the people | `PersonFilterSelect panelFillsGroup` — the list takes the width of the nearest `data-filter-group` |
+| the date | `DateRangePicker sheetOnPhone`: a drawer from the bottom over the filter sheet; a pick closes it and leaves the sheet open |
+| **what it changes** (HARD RULE 11) | [a-phone-filter-opens-from-the-bottom](batches_decision.md#a-phone-filter-opens-from-the-bottom) kept the date's drawer out of a filter sheet, so as not to open one over another. The owner asked for exactly that here |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Filters*: `Phone — the set filters as chips`, `Desktop — no chips, the strip shows them`, `Phone — the people list as wide as the control`, `Phone — the date in a drawer of its own`; *Components/Pickers/PersonFilterSelect*: `The List Fills Its Group` |
+
+## an-accepted-row-has-no-print-button
+
+> Owner, 2026-12-17 — as understood: on the warehouse's restock list, *Cetak* need not stand on an accepted row from the start.
+
+```
+                                           was                    now
+#506  Dalam Perjalanan          [Tandai Tiba] ⋯        [Tandai Tiba] ⋯
+#502  Tiba                           [Terima] ⋯             [Terima] ⋯
+#503  Diterima                        [Cetak] ⋯                      ⋯  → Ubah Tag · Cetak · Koreksi Jumlah Terima
+```
+
+| | |
+| --- | --- |
+| the row | *Diterima* has no step button, as *Hilang* has none: the crew's work on it is done. The ⋯ alone; a phone's card holds none ([the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select)) |
+| where *Cetak* is | ⚠ mine: in the row's ⋯, as it was beside the button; the restock's page and the ticked rows' *Cetak Label* are untouched |
+| whose | everyone who read it before — the crew, and a monitoring team |
+| test ids | the ⋯'s item is `restock-action-labels-<id>` (no `-menu` after it: it is no longer the button's twin) |
+| **what it changes** (HARD RULE 11) | the restock row of [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) (*Cetak* on *Diterima*), and *on the list's row* in [print-is-the-labels-action](#print-is-the-labels-action) and [labels-print-from-arrived](#labels-print-from-arrived) — the row's ⋯ now |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Received Count*: `An accepted row — no button, Print and the correction in the ⋯`, `A monitor — Print, no correction` |
+
+## the-list-corrects-a-received-count-from-its-menu
+
+> Owner, 2026-12-17 — as understood: *Koreksi Jumlah Terima* is in the restock list's ⋯ too, if it can be.
+
+```mermaid
+sequenceDiagram
+  actor A as the warehouse's Owner or Admin
+  participant L as the restock list
+  participant S as the server
+  A->>L: ⋯ on a Diterima row, Koreksi Jumlah Terima
+  L->>A: the form at once — the restock's card, a skeleton for its lines
+  L->>S: RestockRequestDetail
+  S-->>L: the lines, each with its batch, what it still holds, the racks
+  L->>A: the lines, the first count ready to type over
+  A->>L: the real counts, a reason, confirm
+  L->>S: RestockReceivedCountCorrect
+  S-->>L: corrected — the form closes, the list reads again
+```
+
+| | |
+| --- | --- |
+| who and when | as on the restock's page: *Diterima* only; the receiving warehouse's Owner or Admin, and Root. Staff and a monitoring team do not see the item |
+| the form | the same one, over the list — nobody leaves it. Its lines need facts only the restock's detail carries, so they are read **when the form opens**, never for every row |
+| while they are read | ⚠ mine: the restock's card, a skeleton for the lines, *—* for the units, *Simpan* off, the focus in the dialog. Refused, the server's words stand where the lines would |
+| always the newest | the lines are the server's answer since the form opened, never an earlier visit's — a count is corrected against what is true now |
+| the transfers | ⚠ mine: not here — asked about the restock list only |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Received Count*: `The form opens at once, its lines once they are read`, `Corrected from the list`, `The restock cannot be read — said in the form`, `Staff — Print, no correction`, `Desktop — the form gives the focus back to the ⋯`, `Phone — on the restock's page, not the card` |
+
+**Conflict with a business decision** (recorded here, not in `docs/business`):
+[the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted)
+says the action sits in the header of the restock's page, *never in list rows*. On the restock list it is now in a row's ⋯ as
+well; who may correct, the form, the confirm and the result are that decision's, unchanged.

@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { marker, routedPage } from "../../../../.storybook/pageStory";
-import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
+import { DESKTOP, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { holdRpc } from "../../../../.storybook/holdRpc";
 import { restockClient } from "../../../api/clients";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { openRowMenu, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
@@ -15,9 +15,10 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // row-menu). The warehouse tags a restock coming to it as the selling team does — the restock pages' own gate (tagQueries
 // `mayTagRestock`: every role on either side but a monitor, in every status). *Edit Tags* (`restock-action-tags-<id>`)
 // leads the row's ⋯, before the door's moves; the row's one step button stays its only button. It opens the shared
-// row-tag shell (a dialog titled *Tags · #<id>*, a bottom sheet on a phone) holding the restock pages' Tag box
-// (`compact`); the answer is set into the list's cached page, so the row's chips change in place before the list re-reads
-// (held here to prove it). The same core as the selling list's (../../restock-selling/stories/TagEdit.stories.tsx).
+// row-tag shell (a dialog titled *Tags · #<id>*) holding the restock pages' Tag box (`compact`); the answer is set into
+// the list's cached page, so the row's chips change in place before the list re-reads (held here to prove it). The same
+// core as the selling list's (../../restock-selling/stories/TagEdit.stories.tsx). A phone's card has no ⋯ — its tags are
+// edited on the restock's own page (the-phones-restock-card-is-held-to-select).
 //
 // Gudang Pusat's queue (last 7 days): 501 (ongoing — Audit Gudang, Prioritas, Lebaran 2026), 502 (arrived — Prioritas)
 // and Toko Kenanga's 506 (ongoing — Barang Promo).
@@ -63,14 +64,11 @@ const shownIds = (canvasElement: HTMLElement) =>
     .sort();
 
 /**
- * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * The row's ⋯ → *Edit Tags* — the dialog, once it is live: in, holding the focus and hearing Esc and
  * a click outside (layerHears).
  */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
-  const menu =
-    window.innerWidth < 768
-      ? await openRowSheet(canvas.getByTestId(`restock-actions-${id}`), `restock-row-menu-${id}`)
-      : (await openRowMenu(canvas.getByTestId(`restock-row-${id}`), `restock-row-menu-${id}`)).menu;
+  const { menu } = await openRowMenu(canvas.getByTestId(`restock-row-${id}`), `restock-row-menu-${id}`);
   await pickRowMenuItem(menu, `restock-action-tags-${id}`);
   const popup = await screen.findByTestId(`restock-list-tag-popup-${id}`, {}, { timeout: 3000 });
   await layerHears(popup);
@@ -200,48 +198,6 @@ export const InboundFilteredListDropsTheRow: Story = {
 };
 
 /**
- * ON A PHONE — 506's block keeps its *Set Arrived* button; its ⋯ sheet leads with *Edit Tags*, which opens a bottom sheet
- * holding the same box; Lebaran 2026 goes on and the block's chips show it; *Done* closes the sheet.
- */
-export const InboundPhoneSheet: Story = {
-  name: "Restok Masuk — phone: the block's ⋯ then Edit Tags opens a sheet",
-  globals: PHONE,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await expect(window.innerWidth).toBe(390);
-    const block = canvas.getByTestId("restock-row-506");
-    await expect(buttonsOf(block)).toEqual(["restock-action-sign-506"]);
-
-    const menu = await openRowSheet(within(block).getByTestId("restock-actions-506"), "restock-row-menu-506");
-    await expect(rowMenuOrder(menu)).toEqual([
-      "restock-row-menu-506-title",
-      "restock-action-tags-506",
-      "restock-action-sign-506-menu",
-      "restock-action-accept-506",
-    ]);
-    await pickRowMenuItem(menu, "restock-action-tags-506");
-    const sheet = await screen.findByTestId("restock-list-tag-popup-506", {}, { timeout: 3000 });
-    await layerHears(sheet);
-    await expect(within(sheet).getByText("Tags · #506")).toBeVisible();
-    await expect(sheet.getBoundingClientRect().width).toBeGreaterThanOrEqual(window.innerWidth - 1);
-    // The restock's identity card fits the sheet — its status badge not pushed past the edge.
-    const status = within(sheet).getByTestId("restock-list-tag-restock-506-status").getBoundingClientRect();
-    await expect(status.right).toBeLessThanOrEqual(sheet.getBoundingClientRect().right);
-    // A sheet from the bottom — its foot on the screen's foot (a dialog stands from the top).
-    await expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(1);
-
-    await withTheListReReadHeld(async () => {
-      await pickTag(sheet, TAG.lebaran);
-      await waitFor(() => expect(rowTags(canvas, "506")).toEqual(["Barang Promo", "Lebaran 2026"]));
-    });
-
-    await userEvent.click(within(sheet).getByTestId("restock-list-tag-done-506"));
-    await waitFor(() => expect(screen.queryByTestId("restock-list-tag-popup-506")).toBeNull());
-    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
-  },
-};
-
-/**
  * EVERY WAY OUT GIVES THE FOCUS BACK TO THE ⋯ — 502's dialog closed four times over: Esc, *Done*, × and a click on the
  * dimmed page; each time the dialog and its backdrop go and the focus is on the row's ⋯. The page names that ⋯ for the
  * shell: the menu item that opened the dialog is gone by then, and the closing menu can take the focus back into itself
@@ -296,14 +252,10 @@ export const InboundEveryCloseGivesTheFocusBack: Story = {
 };
 
 /**
- * UBAH TAG SHOWS THE RESTOCK FIRST (owner, 2026-12-15: *"tampilan edit tag kurang, kasih info restoknya, tagnya buat lebih
- * besar di modal, tag sistem tidak bisa dibuat oleh selling dan warehouse, tag biasa kasih icon juga"*,
- * the-ubah-tag-popup-shows-the-restock) — then *"infonya tidak perlu selengkap itu"* and *"buat semacam identity card …
- * bawahnya itu resi dan kurir"*, then *"Restok #id jadi resi saja, bold resinya copyable"* and *"tagsnya masukkan ke
- * dalam card yang punya min height"*: 501's identity card (a tile, the resi bold and copyable, the courier under it, the
- * status at its right) over the box; the chips in a card of their own, a size up from the row's, a custom one with a tag
- * icon as a system one has its lock; and that no system tag is made from a warehouse team (*"tag sistem tidak boleh
- * dibuat oleh selling dan warehouse"*).
+ * UBAH TAG SHOWS THE RESTOCK FIRST (owner, 2026-12-15, the-ubah-tag-popup-shows-the-restock): 501's identity card (a
+ * tile, the resi bold and copyable, the courier under it, the status at its right) over the box; the chips in a card of
+ * their own, a size up from the row's, a custom one with a tag icon as a system one has its lock; and that no system
+ * tag is made from a warehouse team.
  */
 export const UbahTagShowsTheRestock: Story = {
   name: "Restok Masuk — Ubah Tag shows the restock's identity card, its tags in a card",
@@ -363,11 +315,10 @@ export const UbahTagShowsTheRestock: Story = {
 };
 
 /**
- * AN EMPTY TAG CELL OFFERS A + AND THE CELL DARKENS (owner, 2026-12-17: *"sama di list restok tag, kasih badge + circle untuk
- * yang kosong, hover kolomnya bgnya buat lebih gelap khusus di tag ini"*, the-restock-tag-cell-offers-a-plus-and-darkens) —
- * 506 with its one tag taken off: a round grey + where the chips were, named *Edit Tags*. Under the pointer the Tag cell
- * alone goes a step darker than the lit row; pointing at another cell lights the row and leaves the Tag cell as the rest.
- * A click on the + opens Ubah Tag, as the cell does (a-cell-with-a-modal-opens-it-not-the-record).
+ * AN EMPTY TAG CELL OFFERS A + AND THE CELL DARKENS (owner, 2026-12-17, the-restock-tag-cell-offers-a-plus-and-darkens)
+ * — 506 with its one tag taken off: a round grey + where the chips were, named *Edit Tags*. Under the pointer the Tag
+ * cell alone goes a step darker than the lit row; pointing at another cell lights the row and leaves the Tag cell as
+ * the rest. A click on the + opens Ubah Tag, as the cell does (a-cell-with-a-modal-opens-it-not-the-record).
  */
 export const InboundEmptyTagCellOffersAPlus: Story = {
   name: "Restok Masuk — an empty Tag cell offers a +, darker under the pointer",

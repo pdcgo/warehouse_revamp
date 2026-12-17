@@ -1622,7 +1622,16 @@
       "restocksHint": "dalam perjalanan atau menunggu ditempatkan",
       "widenDatesTitle": "Tidak ada restok di rentang tanggal ini",
       "widenDatesHint": "Statistik mencatat restok yang belum selesai di luar rentang ini. Coba perlebar rentang tanggalnya.",
-      "widenDates": "Perlebar Tanggal"
+      "widenDates": "Perlebar Tanggal",
+      "pickAllShort": "Pilih semua",
+      "holdHint": "Tahan kartu untuk memilih",
+      "holdNoLabels": "Hanya restok yang sudah Tiba atau Diterima yang bisa dipilih untuk dicetak.",
+      "holdFull": "Maksimal {{max}} restok sekali cetak.",
+      "bulkHintHold": "Tahan restok yang sudah Tiba atau Diterima untuk memilihnya, lalu cetak labelnya bersamaan.",
+      "statusNav": "Status restok",
+      "productsBadge_one": "{{count}} produk",
+      "productsBadge_other": "{{count}} produk",
+      "unitsBadge": "{{units}} pcs"
     },
     "detail": {
       "title": "Restok",
@@ -2224,6 +2233,7 @@
     "tags": {
       "editItem": "Ubah Tag",
       "rowTitle": "Tag · #{{id}}",
+      "more": "+{{count}} lainnya",
       "title": "Tag",
       "column": "Tag",
       "filterAll": "Semua tag",

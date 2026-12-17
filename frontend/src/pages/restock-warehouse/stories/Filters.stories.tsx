@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
+import { TAG } from "../../../../.storybook/restockTagKit";
 import { userClient } from "../../../api/clients";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
@@ -44,11 +45,10 @@ export const NothingMatchesClearsTheFilters: Story = {
   },
 };
 
-// THE SEARCH FILLS, RESET ENDS THE STRIP (owner: *"reset diperlihatkan dari awal, agar filter penuh di layar besar,
-// searchnya memenuhi"*, a-list-search-fills-the-strip-and-reset-ends-it) — 1440 beside the open sidebar, the stories'
-// screen (owner: *"default sebelumnya 1440 tidak bisa diganti"*): the search runs up to Dari; the date and Reset wrap to
-// a second row, as the date did before (owner: *"abaikan saja"*), Reset right after the date, there from the start and off
-// until a filter narrows the list; setting one moves nothing.
+// THE SEARCH FILLS, RESET ENDS THE STRIP (owner, a-list-search-fills-the-strip-and-reset-ends-it) — 1440 beside the
+// open sidebar, the stories' screen: the search runs up to Dari; the date and Reset wrap to a second row, as the date
+// did before, Reset right after the date, there from the start and off until a filter narrows the list; setting one
+// moves nothing.
 export const SearchFillsResetEnds: Story = {
   name: "Search fills · Reset at the end",
   globals: { viewport: { value: "desktop1440" } },
@@ -161,9 +161,9 @@ export const ThePeopleAreNamedOnce: Story = {
   },
 };
 
-// EVERY FILTER CARRIES ITS ICON (owner: *"filter kasih icon agar bisa dikenali"*, a-restock-filter-carries-its-icon) —
-// the team a group of people (*"icon select tim gambarnya group"*, was a building), the tags a tag, the person a person,
-// the date its calendar, the search its magnifier; the team's field reads *Every team* (*"Dari semua tim -> Semua tim"*).
+// EVERY FILTER CARRIES ITS ICON (owner, a-restock-filter-carries-its-icon) — the team a group of people (it was a
+// building), the tags a tag, the person a person, the date its calendar, the search its magnifier; the team's field
+// reads *Every team*.
 export const EveryFilterCarriesItsIcon: Story = {
   name: "Every filter its icon",
   play: async ({ canvasElement }) => {
@@ -178,10 +178,9 @@ export const EveryFilterCarriesItsIcon: Story = {
   },
 };
 
-// THE DATES ARE TOO NARROW (owner: *"kalau filter tanggalnya terlalu rendah dan di statistik ada nilainya, kasih
-// keterangan coba perlebar range tanggalnya dan trigger buka tanggalnya kalau bisa"*, the-empty-list-says-to-widen-the-dates)
-// — a window two days long in 2020: no rows, while the cards count 3 on their way. The empty list says the window hides
-// them, and Widen Dates opens the date panel; every date brings 501 back.
+// THE DATES ARE TOO NARROW (owner, the-empty-list-says-to-widen-the-dates) — a window two days long in 2020: no rows,
+// while the cards count 3 on their way. The empty list says the window hides them, and Widen Dates opens the date
+// panel; every date brings 501 back.
 const AtANarrowWindow = routedPage(
   [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe /></> }],
   "/inventories/restock?range=2020-01-01..2020-01-02",
@@ -221,6 +220,123 @@ export const TooNarrowDatesSayToWidenOnAPhone: Story = {
     await waitFor(() => expect(sheet).toBeVisible());
     const panel = await screen.findByTestId("restock-inbound-date-panel");
     await waitFor(() => expect(panel).toBeVisible());
+  },
+};
+
+// A PHONE NAMES THE FILTERS SET IN ITS SHEET (the-phones-restock-filters-say-what-is-set) — a chip each under the search,
+// with its own ×; the sheet stays shut. One taken off widens the list. A desktop shows them in the strip already, so it
+// draws no line.
+const AtThreeFilters = routedPage(
+  [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> }],
+  `/inventories/restock?range=all&from=12&tag=${TAG.prioritas}`,
+);
+
+export const APhoneNamesItsFilters: Story = {
+  name: "Phone — the set filters as chips",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <AtThreeFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("restock-inbound-filter-applied-from")).toHaveTextContent(/From.*Toko Melati/));
+    await waitFor(() => expect(canvas.getByTestId(`restock-inbound-filter-applied-tag-${TAG.prioritas}`)).toHaveTextContent("Prioritas"));
+    await expect(canvas.getByTestId("restock-inbound-filter-applied-date")).toHaveTextContent(/Created.*All dates/);
+    await expect(canvas.queryByTestId("restock-row-506")).toBeNull();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+    await userEvent.click(canvas.getByTestId(`restock-inbound-filter-applied-tag-${TAG.prioritas}-remove`));
+    await userEvent.click(canvas.getByTestId("restock-inbound-filter-applied-from-remove"));
+    await canvas.findByTestId("restock-row-506", {}, { timeout: 4000 });
+    await expect(canvas.queryByTestId("restock-inbound-filter-applied-from")).toBeNull();
+    await expect(canvas.getByTestId("restock-inbound-filter-applied-date")).toBeVisible();
+    await expect(screen.queryByTestId("restock-inbound-filter-sheet")).toBeNull();
+  },
+};
+
+export const ADesktopDrawsNoChips: Story = {
+  name: "Desktop — no chips, the strip shows them",
+  render: () => <AtThreeFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("restock-inbound-from")).toBeVisible();
+    await expect(canvas.queryByTestId("restock-inbound-filter-applied")).toBeNull();
+  },
+};
+
+/** Opens the phone's filter sheet, once it is drawn. */
+async function openTheSheet(canvas: ReturnType<typeof within>) {
+  await userEvent.click(canvas.getByTestId("restock-inbound-filter-open"));
+  const sheet = await screen.findByTestId("restock-inbound-filter-sheet");
+  await waitFor(() => expect(sheet).toBeVisible());
+  return sheet;
+}
+
+// THE PEOPLE ARE LISTED AS WIDE AS THE WHOLE CONTROL (the-phones-restock-filters-say-what-is-set) — the role takes a third
+// of the row, and a list as wide as what was left cut the names.
+export const ThePeopleListFillsTheControl: Story = {
+  name: "Phone — the people list as wide as the control",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sheet = await openTheSheet(canvas);
+    const person = within(sheet).getByTestId("restock-inbound-person");
+    const input = within(person).getByRole("combobox");
+    await userEvent.click(input);
+    const listbox = () => document.getElementById(input.getAttribute("aria-controls") ?? "")!;
+    await waitFor(() => expect(within(listbox()).getAllByTestId(/^person-filter-option-/)[0]).toBeVisible(), { timeout: 5000 });
+
+    const group = person.querySelector("[data-filter-group]")!;
+    await waitFor(() => {
+      const list = listbox().getBoundingClientRect();
+      const whole = group.getBoundingClientRect();
+      expect(Math.abs(list.width - whole.width)).toBeLessThan(3);
+      expect(Math.abs(list.left - whole.left)).toBeLessThan(3);
+    });
+  },
+};
+
+// THE DATE OPENS A DRAWER OF ITS OWN over the filter sheet (the-phones-restock-filters-say-what-is-set), from edge to edge
+// at the screen's foot; a pick closes it and leaves the sheet open, and the date's chip is under the search.
+export const TheDateOpensItsOwnDrawer: Story = {
+  name: "Phone — the date in a drawer of its own",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sheet = await openTheSheet(canvas);
+    await userEvent.click(within(sheet).getByTestId("restock-inbound-date"));
+    const drawer = await screen.findByTestId("restock-inbound-date-panel");
+    await waitFor(() => expect(drawer).toBeVisible());
+    await expect(sheet.contains(drawer)).toBe(false);
+    await waitFor(() => {
+      const at = drawer.getBoundingClientRect();
+      expect(at.width).toBeGreaterThanOrEqual(window.innerWidth - 1);
+      expect(Math.abs(at.bottom - window.innerHeight)).toBeLessThanOrEqual(1);
+    });
+
+    await userEvent.click(within(drawer).getByTestId("restock-inbound-date-clear"));
+    await waitFor(() => expect(screen.queryByTestId("restock-inbound-date-panel")).toBeNull());
+    await expect(screen.getByTestId("restock-inbound-filter-sheet")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("restock-inbound-filter-applied-date")).toHaveTextContent("All dates"));
+  },
+};
+
+// THE STATUS TABS ARE PILLS ON A PHONE (the-phones-restock-list-is-compact) — each with its icon, on as many rows as they
+// need, never scrolled sideways; one narrows the list as its tab does.
+export const TheStatusesArePills: Story = {
+  name: "Phone — the statuses as pills",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const pills = ["all", "ongoing", "arrived", "accepted", "lost", "cancelled"].map((tab) => canvas.getByTestId(`restock-tab-${tab}`));
+    for (const pill of pills) {
+      await expect(pill.querySelector("svg")).not.toBeNull();
+      await expect(pill.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    }
+    await expect(pills[5]!.getBoundingClientRect().top).toBeGreaterThan(pills[0]!.getBoundingClientRect().bottom);
+
+    await userEvent.click(pills[2]!);
+    await waitFor(() => expect(canvas.queryByTestId("restock-row-501")).toBeNull(), { timeout: 4000 });
+    await expect(canvas.getByTestId("restock-row-502")).toBeVisible();
+    await expect(canvas.getByTestId("restock-tab-arrived")).toHaveAttribute("aria-selected", "true");
   },
 };
 

@@ -19,6 +19,7 @@ import { askedQuantity } from "./summary";
 export function RestockItemsCell({
   items,
   showPrices = true,
+  picturesFor,
 }: {
   items: RestockRequestItem[];
   /**
@@ -28,6 +29,8 @@ export function RestockItemsCell({
    * is the warehouse's own.)
    */
   showPrices?: boolean;
+  /** The team reading the products — given, the dialog draws each with its picture, as the restock's own page does. */
+  picturesFor?: bigint;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -44,6 +47,7 @@ export function RestockItemsCell({
   // exactly what ProductLine wants — the per-piece figure is derived there.
   const lines: ProductLine[] = items.map((item) => ({
     id: item.id.toString(),
+    productId: item.productId,
     productCode: item.productCode,
     name: item.name,
     quantity: item.count,
@@ -71,6 +75,7 @@ export function RestockItemsCell({
         <ProductLinesDialog
           lines={lines}
           showPrices={showPrices}
+          picturesFor={picturesFor}
           label={t("restock.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId="restock-items"
         />

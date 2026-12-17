@@ -239,7 +239,7 @@ export function SummaryCard({
       {unit === undefined && !iconLow ? (
         figure
       ) : (
-        <Flex align="baseline" gap="1" mt={compact ? "1" : "1.5"} minW="0">
+        <Flex align="baseline" gap="1" mt={small ? "0.5" : compact ? "1" : "1.5"} minW="0">
           {figure}
           {unit !== undefined && (
             <Text

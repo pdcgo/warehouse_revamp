@@ -154,8 +154,8 @@ const IN_USE_PAGE = 50;
 
 const normalised = (ref: string) => ref.trim().toLowerCase();
 
-// IS THIS RESI — OR THIS ORDER ID — ALREADY ON ANOTHER RESTOCK? (owner: *"ada checker … untuk cek resi dan order id ->
-// danger langsung di formnya"*, *"hasil checkernya jadi validasi juga"*, a-reference-in-use-stops-the-restock-form).
+// IS THIS RESI — OR THIS ORDER ID — ALREADY ON ANOTHER RESTOCK? Checked in the form, and what it finds
+// stops the save (a-reference-in-use-stops-the-restock-form).
 //
 // Asked of the LIST's own search (`filter.q` reaches the resi and the Order ID), then matched EXACTLY, letter case
 // aside: `jne0123` and `JNE0123` are one parcel. A CANCELLED restock holds nothing — its parcel never came — and the
@@ -375,8 +375,7 @@ export function useRestockInbound(args: { teamId: bigint | undefined; requesting
   });
 }
 
-// THE COD THE WAREHOUSE PAID THIS MONTH (owner: *"gudang tidak perlu tahu nilai restok, tapi nilai cod yang mereka
-// bayarkan mungkin lebih baik"*, the-warehouse-sees-the-cod-it-paid) — the courier's charge it handed over at the door on
+// THE COD THE WAREHOUSE PAID THIS MONTH (the-warehouse-sees-the-cod-it-paid) — the courier's charge it handed over at the door on
 // the restocks it ACCEPTED this month, and how many carried one: its own money, owed back by the selling teams, never the
 // restock's value. "This month" is the JAKARTA month (the-system-runs-on-jakarta-time): 00:00 WIB on the 1st through
 // 23:59:59 WIB today, both ends in, as the server reads its window.
@@ -487,6 +486,24 @@ export function useRestockRequest(args: { teamId: bigint | undefined; requestId:
   return useQuery(restockRequestQuery(args.teamId, args.requestId));
 }
 
+/** Koreksi Jumlah Terima's save — the form's own read sits still while it runs (HARD RULE 10, an edit form). */
+const COUNT_CORRECT = ["restock", "correct-count"] as const;
+
+/**
+ * THE RESTOCK KOREKSI JUMLAH TERIMA OPENS ON, FROM A LIST ROW (the-list-corrects-a-received-count-from-its-menu) — the
+ * detail's own read: only it carries the form's facts (each line's batch, what it still holds, the racks), so the list
+ * asks for it when the form is opened, never for every row.
+ */
+export function useRestockToCorrect(args: { teamId: bigint | undefined; requestId: bigint }) {
+  const client = useQueryClient();
+  const query = restockRequestQuery(args.teamId, args.requestId);
+
+  return useQuery({
+    ...query,
+    enabled: () => query.enabled && client.isMutating({ mutationKey: COUNT_CORRECT }) === 0,
+  });
+}
+
 /** The door's photos, as the detail pages draw them: the slip's link ("" = none) and each photographed line's, by product. */
 export interface RestockDoorPhotoLinks {
   slip: string;
@@ -583,7 +600,7 @@ export function useRestockActors(userIds: bigint[]) {
 // added on top, a page at a time (RestockRequestNoteList: Detail's policy, so whoever reads the restock reads them). Read
 // only where the timeline is drawn — the restock pages' Catatan section, the list's ⋯ Catatan popup once opened, Terima's
 // summary — never with the restock itself, so the page draws the moment the restock arrives.
-// FIVE A PAGE (owner: "make note limit 5", 2026-12-02): past five the pager shows; five or fewer, none.
+// FIVE A PAGE (owner, 2026-12-02): past five the pager shows; five or fewer, none.
 export const RESTOCK_NOTES_PAGE = 5;
 
 // THE NOTES' WRITERS, BY NAME — a name lookup, read to label a note (HARD RULE 10's one buy-out, `referenceQuery`), keyed
@@ -729,6 +746,7 @@ export function useCorrectRestockReceivedCount() {
   const invalidateStock = useInvalidateStock();
 
   return useMutation({
+    mutationKey: COUNT_CORRECT,
     mutationFn: (vars: Parameters<typeof restockClient.restockReceivedCountCorrect>[0]) =>
       restockClient.restockReceivedCountCorrect(vars),
     onSettled: () => invalidateStock(),

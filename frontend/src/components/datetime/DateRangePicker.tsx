@@ -28,10 +28,9 @@ export const ALL_DATES: DateRange = { kind: "absolute", from: "", to: "" };
 
 // The quick relative ranges, widening. "Today" is just N=1 day.
 //
-// PAST TWO WEEKS THEY ARE MONTHS AND A YEAR (owner: *"untuk presets range tanggal di atas 14 hari ada 1,2,3,6 bulan, 1,2,3
-// tahun"*, then *"2 bulan, 2 3 tahun hilang"*, `the-quick-ranges-are-days-then-months-then-years`) — the way a person asks
-// about a longer stretch ("the last three months"), counted on the CALENDAR, not as 30-day blocks: on 15 Oct, 3 months
-// starts on 16 Jul. A list's default window is the last month (`LAST_MONTH`).
+// PAST TWO WEEKS THEY ARE MONTHS AND A YEAR (owner, `the-quick-ranges-are-days-then-months-then-years`) — the way a
+// person asks about a longer stretch ("the last three months"), counted on the CALENDAR, not as 30-day blocks: on 15
+// Oct, 3 months starts on 16 Jul. A list's default window is the last month (`LAST_MONTH`).
 type QuickRange = { days: number; months?: undefined } | { months: number; days?: undefined };
 
 const QUICK_RANGES: QuickRange[] = [
@@ -44,7 +43,7 @@ const QUICK_RANGES: QuickRange[] = [
   { months: 12 },
 ];
 
-/** The window a dated screen opens on — the last month (owner: *"default 1 bulan"*). */
+/** The window a dated screen opens on — the last month (owner). */
 export const LAST_MONTH: DateRange = { kind: "relative", months: 1 };
 
 /**
@@ -70,6 +69,23 @@ export function relativeLabel(range: QuickRange, t: (key: string, opts?: Record<
       : t("dateRange.lastNMonths", { count: range.months });
   }
   return range.days === 1 ? t("dateRange.today") : t("dateRange.lastNDays", { count: range.days });
+}
+
+/** A range in words, as the trigger says it — "Last 7 days", "1 Oct 2026 – 5 Oct 2026", "All dates". */
+export function dateRangeLabel(
+  range: DateRange,
+  t: (key: string, opts?: Record<string, unknown>) => string,
+  language: string,
+): string {
+  if (range.kind === "relative") return relativeLabel(range, t);
+  const fmt = (iso: string) =>
+    parseLocalDate(iso)?.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" }) ?? "";
+  const from = fmt(range.from);
+  const to = fmt(range.to);
+  if (from && to) return `${from} – ${to}`;
+  if (from) return t("dateRange.fromOnly", { date: from });
+  if (to) return t("dateRange.toOnly", { date: to });
+  return t("dateRange.all");
 }
 
 /** True when the range selects everything — no bound on either side. */
@@ -106,15 +122,15 @@ export interface DateRangePickerProps<T extends string | number = string> {
   full?: boolean;
   /**
    * An × ON THE TRIGGER once a window is set, back to every date in one click — as a search select's × (owner, on a
-   * batch's Riwayat: *"tanggal ada closeable juga"*, riwayat-filters-by-one-kind). Omit it and the only way back is the
-   * panel's *Hapus*, as on every screen that has not asked.
+   * batch's Riwayat, riwayat-filters-by-one-kind). Omit it and the only way back is the panel's *Hapus*, as on every
+   * screen that has not asked.
    */
   clearable?: boolean;
   /**
    * ON A PHONE, THE PANEL IN A DRAWER FROM THE BOTTOM — the same quick ranges and calendar, stacked, where a thumb is
-   * (owner, on a batch's Riwayat: *"untuk filter select dan tanggal, di mobile bisa pakai drawer dari bawah?"*,
-   * a-phone-filter-opens-from-the-bottom). Opt-in: a list whose filters already sit in FilterBar's sheet keeps the
-   * popover, or a drawer would open over a drawer.
+   * (owner, on a batch's Riwayat, a-phone-filter-opens-from-the-bottom). Opt-in: inside FilterBar's sheet it opens over
+   * that one, as the warehouse's restock list does (the-phones-restock-filters-say-what-is-set); a pick closes it and
+   * leaves the sheet.
    */
   sheetOnPhone?: boolean;
   /**
@@ -132,11 +148,11 @@ export interface DateRangePickerProps<T extends string | number = string> {
 // Optionally it also carries the DATE TYPE (#225): pass `fields` and the panel opens on a row of radio pills
 // choosing which timestamp the window means (Created, Arrived, …).
 //
-// THE DATE TYPE IS INSIDE THE PANEL (owner: *"apa bisa dijadikan 1 dengan panel"*, `a-date-type-is-picked-inside-the-range-panel`)
-// — it was a Menu segment fused to the trigger's left, a second popover beside the first. A date type and a window are
-// one question ("which orders went to the courier last month"), so they are answered in one panel: the type first, the
-// window under it. Picking a type does NOT close the panel — the window is the next thing to answer. The trigger names
-// both, "Handed over · Last 1 month", so the choice is readable without opening it.
+// THE DATE TYPE IS INSIDE THE PANEL (owner, `a-date-type-is-picked-inside-the-range-panel`) — it was a Menu segment
+// fused to the trigger's left, a second popover beside the first. A date type and a window are one question ("which
+// orders went to the courier last month"), so they are answered in one panel: the type first, the window under it.
+// Picking a type does NOT close the panel — the window is the next thing to answer. The trigger names both, "Handed
+// over · Last 1 month", so the choice is readable without opening it.
 //
 // The field is kept SEPARATE from DateRange (it is "which column", not "which window"), so `resolveRange` is unchanged.
 export function DateRangePicker<T extends string | number = string>({
@@ -166,9 +182,9 @@ export function DateRangePicker<T extends string | number = string>({
     if (openProp === undefined) setOpenState(next);
     onOpenChange?.(next);
   };
-  // A PHONE GETS THE PANEL STACKED, AT THE SCREEN'S WIDTH (owner: *"ternyata yang tanggal kepotong di mobile"*,
-  // a-date-range-panel-fits-a-phone) — the two panes side by side are ~29rem, wider than a phone, so the quick ranges and
-  // the date types ran off its right edge. A JS breakpoint, as FilterBar's, so one layout mounts.
+  // A PHONE GETS THE PANEL STACKED, AT THE SCREEN'S WIDTH (owner, a-date-range-panel-fits-a-phone) — the two panes side
+  // by side are ~29rem, wider than a phone, so the quick ranges and the date types ran off its right edge. A JS
+  // breakpoint, as FilterBar's, so one layout mounts.
   const phone = useBreakpointValue({ base: true, md: false }) ?? false;
   // The absolute pane is a draft: typing in From/To must not fire onChange on every keystroke; it
   // commits on Apply.
@@ -184,38 +200,14 @@ export function DateRangePicker<T extends string | number = string>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openProp]);
 
-  const fmt = (iso: string) => {
-    const d = parseLocalDate(iso);
-    return d
-      ? d.toLocaleDateString(i18n.language, { day: "numeric", month: "short", year: "numeric" })
-      : "";
-  };
-
   // The date type in force — the one passed, or the first when none is.
   const chosen = fields && fields.length > 0 ? (fields.find((f) => f.value === field) ?? fields[0]) : undefined;
 
-  function triggerLabel(): string {
-    if (value.kind === "relative") {
-      return relativeLabel(value, t);
-    }
-    const from = fmt(value.from);
-    const to = fmt(value.to);
-    if (from && to) return `${from} – ${to}`;
-    if (from) return t("dateRange.fromOnly", { date: from });
-    if (to) return t("dateRange.toOnly", { date: to });
-    return t("dateRange.all");
-  }
+  const triggerLabel = () => dateRangeLabel(value, t, i18n.language);
 
   // A readout of the in-progress calendar selection, shown beside the pane title. `""` on a side is an
   // open end; nothing chosen yet reads as "All dates".
-  function draftLabel(): string {
-    const from = fmt(draftFrom);
-    const to = fmt(draftTo);
-    if (from && to) return `${from} – ${to}`;
-    if (from) return t("dateRange.fromOnly", { date: from });
-    if (to) return t("dateRange.toOnly", { date: to });
-    return t("dateRange.all");
-  }
+  const draftLabel = () => dateRangeLabel({ kind: "absolute", from: draftFrom, to: draftTo }, t, i18n.language);
 
   function pickRelative(range: QuickRange) {
     onChange(range.months !== undefined ? { kind: "relative", months: range.months } : { kind: "relative", days: range.days });

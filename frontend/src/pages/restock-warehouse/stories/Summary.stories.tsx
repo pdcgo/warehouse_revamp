@@ -31,8 +31,8 @@ export const TheHeadlineCountsOngoingAndArrived: Story = {
   },
 };
 
-// THE WAREHOUSE SEES NO RESTOCK MONEY, ONLY THE COD IT PAID (owner: *"gudang tidak perlu tahu nilai restok, tapi nilai cod
-// yang mereka bayarkan mungkin lebih baik"*, the-warehouse-sees-the-cod-it-paid) — no queue value; the last card is the
+// THE WAREHOUSE SEES NO RESTOCK MONEY, ONLY THE COD IT PAID (owner, the-warehouse-sees-the-cod-it-paid)
+// — no queue value; the last card is the
 // courier's charge it paid this month, summed by the server, unmarked; no row carries a price.
 export const TheWarehouseSeesOnlyTheCodItPaid: Story = {
   name: "Only the COD it paid",
@@ -79,11 +79,10 @@ export const TheCodIsThisMonthsOnly: Story = {
   },
 };
 
-// EVERY CARD A SMALL ICON TOP-RIGHT AND ITS FIGURE LARGE (owner: *"summary kasih icon kecil di kanan atas, buat teks di
-// tengah jadi lebih besar agar mudah kelihatan"*, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure) — the icon
-// at the card's right, on the label's line; every figure 20px — the pale blue lead card's too (*"yang warnanya beda kayaknya
-// ukuran fontnya beda, samakan saja"*, a-large-strips-figures-are-one-size) — in Lato Black; the labels the owner's. The COD card says no more than its month (*"untuk ongkir cod tidak perlu teks ditagih"*). Under the strip,
-// that the team filter narrows it but the COD (the-warehouse-restock-cards-say-which-filter-narrows-them).
+// EVERY CARD A SMALL ICON TOP-RIGHT AND ITS FIGURE LARGE (owner,
+// the-warehouse-restock-cards-carry-an-icon-and-a-large-figure) — the icon at the card's right, on the label's line; every
+// figure 20px — the pale blue lead card's too (a-large-strips-figures-are-one-size) — in Lato Black; the labels the
+// owner's. The COD card says no more than its month. Under the strip, that the team filter narrows it but the COD (the-warehouse-restock-cards-say-which-filter-narrows-them).
 export const IconsAndLargeFigures: Story = {
   name: "Icons and large figures",
   globals: { viewport: { value: "desktop1440" } },
@@ -105,7 +104,7 @@ export const IconsAndLargeFigures: Story = {
       await expect(icon.getBoundingClientRect().top - card.getBoundingClientRect().top).toBeLessThan(16);
       const size = parseFloat(getComputedStyle(within(card).getByTestId(`restock-stat-${id}-value`)).fontSize);
       await expect(size).toBe(20);
-      // …and heavier than the app's bold — Lato Black (*"coba value statistik lebih bold"*).
+      // …and heavier than the app's bold — Lato Black (owner).
       await expect(getComputedStyle(within(card).getByTestId(`restock-stat-${id}-value`)).fontWeight).toBe("900");
     }
 
@@ -123,7 +122,7 @@ export const IconsAndLargeFigures: Story = {
   },
 };
 
-// THE LONGEST DELIVERY IS PALE RED PAST 3 DAYS (owner: *"pengiriman terlama merah kalau lebih dari 3 hari"*,
+// THE LONGEST DELIVERY IS PALE RED PAST 3 DAYS (owner,
 // the-longest-delivery-is-pale-red-past-three-days) — 502 has waited 4 days: the card in the error tone, as the lead card
 // is pale blue.
 export const PastThreeDaysIsPaleRed: Story = {
@@ -173,10 +172,7 @@ export const NothingWaitingIsPlain: Story = {
   },
 };
 
-// THE CARDS' WORDS (owner, 2026-12-15: *"Restok sedang dikirim -> Restok belum selesai, lainnya juga begitu"*, *"dalam
-// perjalanan atau di pintu -> dalam perjalanan atau menunggu ditempatkan, lainnya juga begitu"*, *"unit dikirim ada pcs"*,
-// *"pengiriman terlama itu tanggalnya jadi dari tanggal"*, *"ongkir cod bawahnya jadi di bulan ini · dari n restok"* —
-// the-warehouse-restock-cards-say-not-finished) — the three queue cards share one note; the units' figure says pcs, outside
+// THE CARDS' WORDS (owner, 2026-12-15, the-warehouse-restock-cards-say-not-finished) — the three queue cards share one note; the units' figure says pcs, outside
 // the figure itself; the longest delivery's date reads *since …*.
 export const TheCardsWords: Story = {
   name: "The cards' words",
@@ -201,5 +197,25 @@ export const TheCardsWords: Story = {
     const date = within(oldest).getByTestId("restock-stat-oldest-date");
     await expect(date.parentElement!.textContent).toBe(`since ${date.textContent}`);
     await waitFor(() => expect(canvas.getByTestId("restock-stat-cod")).toHaveTextContent(/this month · from \d+ restocks?/));
+  },
+};
+
+// ON A PHONE THE CARDS ARE SMALL, AND NOT FINISHED LEADS (the-phones-restock-list-is-compact) — it takes the first row
+// whole, the other four two by two under it, all of them no taller than a third of the screen.
+export const OnAPhoneTheCardsAreSmall: Story = {
+  name: "Phone — small, the lead card a row of its own",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const at = (id: string) => canvas.getByTestId(`restock-stat-${id}`).getBoundingClientRect();
+    const strip = canvas.getByTestId("restock-inbound-summary").getBoundingClientRect();
+
+    await waitFor(() => expect(Math.abs(at("restocks").width - strip.width)).toBeLessThan(2));
+    for (const [left, right] of [["products", "units"], ["oldest", "cod"]] as const) {
+      await expect(Math.abs(at(left).top - at(right).top)).toBeLessThan(2);
+      await expect(Math.abs(at(left).width - at(right).width)).toBeLessThan(2);
+    }
+    await expect(at("products").top).toBeGreaterThanOrEqual(at("restocks").bottom);
+    await expect(strip.height).toBeLessThan(window.innerHeight / 3);
   },
 };

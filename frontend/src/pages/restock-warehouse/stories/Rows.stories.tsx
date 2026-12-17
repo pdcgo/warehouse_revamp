@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { routedPage } from "../../../../.storybook/pageStory";
@@ -50,9 +50,9 @@ const colourOf = (css: string) => {
   return colour;
 };
 
-// A ROW THAT OPENS ITS RESTOCK LIGHTS UP under the pointer (owner, 2026-12-16: *"tabel hoverable, kayaknya semua tabel
-// yang bisa buka detail nantinya hoverable"*, a-row-that-opens-its-record-lights-up) — every cell in bg.muted, only that
-// row. Driven by `data-hover`, which Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+// A ROW THAT OPENS ITS RESTOCK LIGHTS UP under the pointer (owner, 2026-12-16, a-row-that-opens-its-record-lights-up) —
+// every cell in bg.muted, only that row. Driven by `data-hover`, which Chakra's `_hover` honours — a synthetic pointer
+// sets no CSS `:hover`.
 export const ARowLightsUp: Story = {
   name: "Row lights up",
   play: async ({ canvasElement }) => {
@@ -86,21 +86,20 @@ export const TheCourierIsNamed: Story = {
   },
 };
 
-// WHO AND WHEN (owner: *"tablenya dari itu team besar lalu usernya kecil di bawah"*, *"ada tanggal dibuat dan sampai"*,
-// the-inbound-row-says-who-and-when) — Dari is the team, who raised it small under it; Dibuat and Tiba are their own
-// columns, short and with the time; Tiba names who signed for the box, and is a dash until the box is at the door. (The
-// column was Sampai; it says the status's own word now — tiba-marks-and-terima-is-final.)
+// WHO AND WHEN (owner, the-inbound-row-says-who-and-when) — Dari is the team, who raised it small under it; Dibuat and
+// Tiba are their own columns, short and with the time; Tiba names who signed for the box, and is a dash until the box
+// is at the door. (The column was Sampai; it says the status's own word now — tiba-marks-and-terima-is-final.)
 export const TheRowSaysWhoAndWhen: Story = {
   name: "Who and when",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const heads = within(canvas.getByTestId("restock-inbound-table"))
-      .getAllByRole("columnheader")
-      .map((h) => h.textContent);
+    const table = within(canvas.getByTestId("restock-inbound-table"));
+    const heads = table.getAllByRole("columnheader").map((h) => h.textContent);
 
     // The first column is the ticks' — its head is the box that ticks the page (the-list-prints-the-ticked-restocks). The
-    // restock's tags after its status (#87).
-    await expect(heads).toEqual(["", "Restock", "From", "Products", "Shipment", "Status", "Tags", "Created", "Arrived", "Actions"]);
+    // number's heading is only spoken (the-restock-number-has-no-heading). The restock's tags after its status (#87).
+    await expect(table.getByRole("columnheader", { name: "Restock" })).toBeInTheDocument();
+    await expect(heads).toEqual(["", "", "From", "Products", "Shipment", "Status", "Tags", "Created", "Arrived", "Actions"]);
     await expect(canvas.getByTestId("restock-open-501")).toHaveTextContent(/^#501$/);
     await expect(canvas.getByTestId("restock-from-501")).toHaveTextContent("Toko Melati");
     await waitFor(() => expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent(/^by /));
@@ -114,7 +113,38 @@ export const TheRowSaysWhoAndWhen: Story = {
   },
 };
 
-// "+N MORE" STARTS AT THE TEXT'S LEFT EDGE (owner: *"produk more harusnya sama teks rata kiri"*) — not centred in the cell.
+// THE ROW'S STEP IS FILLED (the-restock-rows-step-is-filled) — Set Arrived, Accept: the main tone, found at a glance.
+export const TheStepIsFilled: Story = {
+  name: "The step is filled",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const filled = colourOf("var(--chakra-colors-brand-solid)");
+
+    for (const id of ["restock-action-sign-501", "restock-action-accept-502"]) {
+      await expect(getComputedStyle(canvas.getByTestId(id)).backgroundColor).toBe(filled);
+    }
+  },
+};
+
+// THE PRODUCTS DIALOG LISTS THEM AS THE RESTOCK'S OWN PAGE DOES (the-restock-list-product-dialog-shows-pictures) — each
+// with its picture, its name, its SKU to copy, and how many; still no price, this list's rule.
+export const TheProductsDialogShowsPictures: Story = {
+  name: "Products dialog — with pictures",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(within(canvas.getByTestId("restock-row-501")).getByTestId("restock-items-more"));
+    const list = await screen.findByTestId("restock-items", {}, { timeout: 3000 });
+    await waitFor(() => expect(list).toBeVisible());
+
+    const coffee = within(list).getByTestId("product-list-item-71");
+    await expect(coffee).toHaveTextContent("Kopi Arabika 250g");
+    await expect(within(coffee).getByTestId("product-list-item-sku-71")).toHaveTextContent("SKU-KOPI-250");
+    await expect(within(list).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Qty"]);
+    await expect(list).not.toHaveTextContent("Rp");
+  },
+};
+
+// "+N MORE" STARTS AT THE TEXT'S LEFT EDGE (owner) — not centred in the cell.
 export const TheMoreProductsLineStartsAtTheLeft: Story = {
   name: "+N more at the left",
   play: async ({ canvasElement }) => {

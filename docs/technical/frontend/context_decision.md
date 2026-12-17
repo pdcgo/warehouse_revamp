@@ -3122,9 +3122,20 @@ and only on a screen 1440px wide or more; below, and on a phone, the ⋯ alone
 ([a-rows-button-shows-only-from-1440](warehouse_order_list_decision.md#a-rows-button-shows-only-from-1440)). Said on this
 list only — the others keep their button below 1440.
 
+🔄 *(2026-12-17)* **The warehouse's restock list on a phone: no button and no ⋯ on the card** — a tap opens the restock, where its
+acts are, and a hold selects it for printing
+([the-phones-restock-card-is-held-to-select](restock_decision.md#the-phones-restock-card-is-held-to-select)). Its desktop row keeps
+both, the button filled ([the-restock-rows-step-is-filled](restock_decision.md#the-restock-rows-step-is-filled)). Every other
+list keeps the ⋯ on a phone's block.
+
 ⛔ **Not built: Akun Keuangan** — `RowMenu`'s item has no hint line, so today's greyed *Arsipkan · hanya saat nol* cannot be drawn; backlog #216.
 
 **Contradiction found and fixed (2026-12-01).** The split table above listed *Koreksi Jumlah Terima* in Restok Masuk's menu; the owner's earlier [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted) says *never in list rows*. That decision stands: it stays on the restock's and the transfer's own page (the builder stopped on it). Cause: the split table was drawn from the list's actions without grepping the per-action decisions.
+
+🔄 *(2026-12-17)* **The restock list: no button on *Diterima*, and *Koreksi Jumlah Terima* is in its ⋯ after all** — the
+owner asked for both: [an-accepted-row-has-no-print-button](restock_decision.md#an-accepted-row-has-no-print-button),
+[the-list-corrects-a-received-count-from-its-menu](restock_decision.md#the-list-corrects-a-received-count-from-its-menu).
+The tables above still show *Cetak* on that row. The transfer list keeps the correction on the transfer's own page.
 
 ✅ **Built 2026-12-01 (#216).** `RowMenuItem` takes an optional `hint` — why a greyed item is greyed, small and muted on the label's line, after it, as the accounts list always drew it (acceptance [financial_account/account.md](../../acceptances/financial_account/account.md) #25: *"only at zero" beside it*), on the desktop dropdown and the phone sheet alike (test id `<item>-hint`; a greyed item still fires nothing), story *Components/Chrome/RowMenu* (*A greyed item — its hint after the label*, *Phone — a greyed item's hint*). **Akun Keuangan** (`pages/financial-accounts`) is on the rule through `features/financialAccount/AccountActions.tsx` — `AccountRowMenu` on a desktop row, `AccountRowDots` on a phone block: an active row keeps [*Transfer*] [*Cocokkan Saldo*], a Lainnya row [*Transfer Keluar*], an archived row [*Pulihkan*] alone (no ⋯), none of them ever also in the ⋯; the ⋯ in the row's last cell opens a dropdown under it naming the account — *Setor / Tarik Modal*, *Ubah*, *Tandai / Hapus Tanda Operasional* (a Lainnya row: *Tentukan Rekening*), then a rule and *Arsipkan*, red, greyed with *hanya saat nol* after it while the balance is not zero and live at zero; a right-click opens nothing of ours, and the dialogs are mounted beside the row. A phone block has no buttons, so its ⋯ — now a bottom sheet — keeps every action as before, *Transfer* and *Cocokkan Saldo* first. A monitor's row reads only, as before; the account's own page (`AccountActions buttons`) is unchanged. Test ids — **added:** `account-row-menu-<id>` (the menu, and the phone's sheet) with `-title` and `-rule`; `account-archive-<id>-hint`. **Kept:** `account-actions-<id>` (the ⋯, desktop and phone), every item's `account-<action>-<id>`, `account-transfer-button-<id>` / `account-reconcile-button-<id>` / `account-restore-button-<id>`. **Removed:** none. The table's floor beside the open sidebar at 1440 (a 1182 px page) is unchanged: en 929 px, id 1011 px. Stories *Pages/FinancialAccount/Accounts/RowMenu* (7); screenshots `D:/hermes/profiles/revamp_dev/accepts/216/`.
 

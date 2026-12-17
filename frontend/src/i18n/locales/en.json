@@ -1636,7 +1636,16 @@
       "restocksHint": "on their way or waiting to be put away",
       "widenDatesTitle": "No restocks in this date range",
       "widenDatesHint": "The figures count restocks not finished outside this range. Try widening the dates.",
-      "widenDates": "Widen Dates"
+      "widenDates": "Widen Dates",
+      "pickAllShort": "Select all",
+      "holdHint": "Hold a card to select it",
+      "holdNoLabels": "Only restocks that have Arrived or been Accepted can be selected to print.",
+      "holdFull": "At most {{max}} restocks a print.",
+      "bulkHintHold": "Hold the restocks that have Arrived or been Accepted to select them, then print their labels together.",
+      "statusNav": "Restock status",
+      "productsBadge_one": "{{count}} product",
+      "productsBadge_other": "{{count}} products",
+      "unitsBadge": "{{units}} pcs"
     },
     "detail": {
       "title": "Restock",
@@ -2242,6 +2251,7 @@
     "tags": {
       "editItem": "Edit Tags",
       "rowTitle": "Tags · #{{id}}",
+      "more": "+{{count}} more",
       "title": "Tags",
       "column": "Tags",
       "filterAll": "All tags",

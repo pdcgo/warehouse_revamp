@@ -1,14 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 
 import { marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { restockRequestService } from "../../../../.storybook/restockStub";
+import { toaster } from "../../../components/feedback/Toaster";
+import { toastSays } from "../../../components/feedback/toastStory";
 import { RestockWarehousePage } from "../index";
-import { WAREHOUSE_META, loaded } from "./kit";
+import { WAREHOUSE_META, holdCard, loaded } from "./kit";
 
-// RESTOCK WAREHOUSE — TICKED, THEN PRINTED AT ONCE (owner: *"listnya ada cekbox dan bisa cetak sekaligus yang
-// dicheck"*, the-list-prints-the-ticked-restocks). The page's stories are grouped by the part of the screen they are
-// about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
+// RESTOCK WAREHOUSE — TICKED, THEN PRINTED AT ONCE (owner, the-list-prints-the-ticked-restocks). The page's stories are
+// grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is
+// ./kit.tsx.
 //
 // Every date (`?range=all`), so the queue's whole history is on the page: 502 arrived, 503 and 507 accepted — the three
 // with labels — and 501, 506 on their way, 504 lost, 505 cancelled, whose boxes are there and disabled.
@@ -137,15 +139,35 @@ export const AtMostFifty: Story = {
   },
 };
 
-// A PHONE — the box leads each block, and Cetak Label is in the card above them, in words: the card has the room, the
-// header no longer holds it.
-export const TickOnAPhone: Story = {
-  name: "Tick on a phone",
+// A PHONE HOLDS A CARD TO SELECT IT (the-phones-restock-card-is-held-to-select) — no box on a card: holding one turns it
+// pale rose with a rose edge, holding it again lets it go, and neither opens the restock. Cetak Label is in the bulk card
+// above them, in words.
+export const HoldOnAPhone: Story = {
+  name: "Phone — hold a card to select it",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    const card = canvas.getByTestId("restock-row-502");
+    const at = () => getComputedStyle(card).backgroundColor;
+    const plain = at();
 
-    await userEvent.click(box(canvas, "502"));
+    await expect(canvas.getByTestId("restock-hold-hint")).toHaveTextContent("Hold a card to select it");
+    await expect(canvas.getByTestId("restock-bulk-hint")).toHaveTextContent("Hold the restocks that have Arrived");
+    await expect(within(card).queryByRole("checkbox")).toBeNull();
+
+    await holdCard(card);
+    await waitFor(() => expect(card).toHaveAttribute("data-picked", "true"));
+    await waitFor(() => expect(at()).not.toBe(plain));
+    await expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^1 selected$/);
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+
+    // Held again, it is let go, and the colour goes with it.
+    await holdCard(card);
+    await waitFor(() => expect(card).not.toHaveAttribute("data-picked"));
+    await waitFor(() => expect(at()).toBe(plain));
+    await expect(canvas.queryByTestId("restock-print-picked")).toBeNull();
+
+    await holdCard(card);
     const print = await canvas.findByTestId("restock-print-picked");
     await expect(print).toHaveTextContent(/^Print Labels$/);
     await expect(canvas.getByTestId("restock-bulk-bar")).toContainElement(print);
@@ -158,10 +180,72 @@ export const TickOnAPhone: Story = {
   },
 };
 
-// THE CARD ABOVE THE TABLE, NOT THE TITLE'S ROW (owner: *"checkbox action seperti di order, actionnya bukan di atas"* and
-// *"action cetak tidak perlu muncul di awal"*, the-warehouse-restock-prints-from-the-bulk-card) — the order list's card:
-// with nothing ticked an instruction and no button, between the tabs and the table; a tick brings Cetak Label into it,
-// and the card keeps its height, so the table under it does not move.
+// …A TAP STILL OPENS THE RESTOCK, and a finger that drifts is scrolling the list, not holding a card.
+export const ATapOpensADriftSelectsNothing: Story = {
+  name: "Phone — a tap opens, a drift selects nothing",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const card = canvas.getByTestId("restock-row-502");
+    const { left, top } = card.getBoundingClientRect();
+
+    fireEvent.pointerDown(card, { button: 0, clientX: left + 12, clientY: top + 60 });
+    fireEvent.pointerMove(card, { clientX: left + 12, clientY: top + 20 });
+    await new Promise((r) => setTimeout(r, 600));
+    fireEvent.pointerUp(card, { button: 0, clientX: left + 12, clientY: top + 20 });
+    await expect(card).not.toHaveAttribute("data-picked");
+
+    // A hold, then a tap: the hold swallows its own click only, never the next tap.
+    await holdCard(card);
+    await waitFor(() => expect(card).toHaveAttribute("data-picked", "true"));
+    await userEvent.click(canvas.getByTestId("restock-open-502"));
+    await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
+  },
+};
+
+// …ONE WITHOUT LABELS SAYS WHY IT IS NOT SELECTED — with no box to be greyed, holding 501 (on its way) says what can be.
+export const HoldOneWithoutLabels: Story = {
+  name: "Phone — hold one without labels",
+  globals: { viewport: { value: "mobile2" } },
+  // The toaster is module-level: a story reading its own toasts clears the last story's first.
+  beforeEach: () => {
+    toaster.remove();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const card = canvas.getByTestId("restock-row-501");
+
+    await holdCard(card);
+    await toastSays("Only restocks that have Arrived or been Accepted can be selected to print.");
+    await expect(card).not.toHaveAttribute("data-picked");
+    await expect(canvas.queryByTestId("restock-bulk-count")).toBeNull();
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+  },
+};
+
+// …SELECT ALL, the one box a phone keeps, takes every card on the page that has labels; a card let go leaves it a dash.
+export const SelectAllOnAPhone: Story = {
+  name: "Phone — select all",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const all = canvas.getByTestId("restock-pick-all");
+    await expect(all).toHaveTextContent("Select all");
+
+    await userEvent.click(all.querySelector("input")!);
+    await waitFor(() => expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^3 selected$/));
+    for (const id of ["502", "503", "507"]) await expect(canvas.getByTestId(`restock-row-${id}`)).toHaveAttribute("data-picked", "true");
+    for (const id of ["501", "504", "505", "506"]) await expect(canvas.getByTestId(`restock-row-${id}`)).not.toHaveAttribute("data-picked");
+
+    await holdCard(canvas.getByTestId("restock-row-507"));
+    await waitFor(() => expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^2 selected$/));
+    await expect(all).toHaveAttribute("data-state", "indeterminate");
+  },
+};
+
+// THE CARD ABOVE THE TABLE, NOT THE TITLE'S ROW (owner, the-warehouse-restock-prints-from-the-bulk-card) — the order
+// list's card: with nothing ticked an instruction and no button, between the tabs and the table; a tick brings Cetak
+// Label into it, and the card keeps its height, so the table under it does not move.
 export const TheCardAboveTheTable: Story = {
   name: "The card above the table",
   play: async ({ canvasElement }) => {

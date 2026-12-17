@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,6 +26,7 @@ import { Package, PackageMinus, PackagePlus } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { PcsMark } from "../../components/badges/PcsMark";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
@@ -94,6 +95,7 @@ export function CorrectReceivedCountDialog({
   subtitle,
   identity,
   lines,
+  linesError,
   open,
   onOpenChange,
   onSubmit,
@@ -105,7 +107,10 @@ export function CorrectReceivedCountDialog({
   subtitle: string;
   /** What is being corrected, as a card — a restock's, as Ubah Tag shows it (RestockIdentityCard). */
   identity?: ReactNode;
-  lines: CorrectableLine[];
+  /** Undefined while they are being read — the form is open on what it corrects, its lines to come (a list row's). */
+  lines: CorrectableLine[] | undefined;
+  /** Why they could not be read, in the server's words — in place of the form. */
+  linesError?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Posts the correction — the restock's or the transfer's RPC. Throws the server's refusal. */
@@ -117,29 +122,34 @@ export function CorrectReceivedCountDialog({
   // The products' pictures — the detail page has read them already (the same key), so the form opens with them.
   const covers = useProductsByIds({
     teamId: open ? warehouseId : undefined,
-    productIds: useMemo(() => lines.map((l) => l.productId), [lines]),
+    productIds: useMemo(() => (lines ?? []).map((l) => l.productId), [lines]),
   });
   const contentRef = useRef<HTMLDivElement>(null);
   // The focus goes to the first line's count, as it did before the identity card's copy button came first in the form.
-  const firstCount = () => contentRef.current?.querySelector<HTMLElement>("input[data-testid$='-real']") ?? null;
+  const firstCount = () => contentRef.current?.querySelector<HTMLInputElement>("input[data-testid$='-real']") ?? null;
+  // Before the lines are read there is no count: the dialog itself holds the focus, never the page behind it.
+  const firstFocus = () => firstCount() ?? contentRef.current;
 
   const fresh = (from: CountLine[]) =>
     Object.fromEntries(
       from.map((l) => [l.lineId.toString(), { real: l.received.toString(), fromRack: defaultFromRack(l), toRack: "" }]),
     ) as Record<string, LineDraft>;
 
-  const [countLines, setCountLines] = useState<CountLine[]>(lines);
-  const [drafts, setDrafts] = useState<Record<string, LineDraft>>(() => fresh(lines));
+  const [countLines, setCountLines] = useState<CountLine[]>(lines ?? []);
+  const [drafts, setDrafts] = useState<Record<string, LineDraft>>(() => fresh(lines ?? []));
   const [reason, setReason] = useState("");
   const [reasonTouched, setReasonTouched] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [refusal, setRefusal] = useState("");
 
-  // A fresh form each time it opens — the lines as they read NOW, never the last attempt's half-typed counts.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) {
-    setWasOpen(open);
-    if (open) {
+  // A fresh form each time it opens — the lines as they read NOW, never the last attempt's half-typed counts. Opened
+  // before its lines were read, it starts when they come, once.
+  const known = lines !== undefined;
+  const ready = open && known;
+  const [wasReady, setWasReady] = useState(ready);
+  if (wasReady !== ready) {
+    setWasReady(ready);
+    if (ready) {
       setCountLines(lines);
       setDrafts(fresh(lines));
       setReason("");
@@ -147,6 +157,18 @@ export function CorrectReceivedCountDialog({
       setRefusal("");
     }
   }
+
+  // LINES THAT CAME AFTER IT OPENED take the focus as they would have had they been there: the first count, ready to be
+  // typed over.
+  const late = useRef(false);
+  useEffect(() => {
+    if (open && !ready) late.current = true;
+    if (!ready || !late.current) return;
+    late.current = false;
+    const input = firstCount();
+    input?.focus({ preventScroll: true });
+    input?.select();
+  }, [open, ready]);
 
   const draftOf = (l: CountLine): LineDraft =>
     drafts[l.lineId.toString()] ?? { real: l.received.toString(), fromRack: defaultFromRack(l), toRack: "" };
@@ -408,9 +430,9 @@ export function CorrectReceivedCountDialog({
         compact
         icon={Package}
         label={t("receivedCount.summary.units")}
-        value={(before + more - less).toString()}
+        value={known ? (before + more - less).toString() : "—"}
         unit={t("receivedCount.summary.pcs")}
-        line={lineOf(t("receivedCount.summary.before", { count: Number(before) }))}
+        line={lineOf(known ? t("receivedCount.summary.before", { count: Number(before) }) : "\u00a0")}
         testId="rc-summary-units"
       />
       <SummaryCard
@@ -448,31 +470,41 @@ export function CorrectReceivedCountDialog({
         </Text>
       )}
 
-      <Stack gap="3" data-testid="rc-lines">
-        {effects.map(lineBlock)}
-      </Stack>
+      {linesError !== undefined ? (
+        <Text fontSize="sm" color="error.fg" data-testid="rc-lines-error">
+          {linesError}
+        </Text>
+      ) : known ? (
+        <Stack gap="3" data-testid="rc-lines">
+          {effects.map(lineBlock)}
+        </Stack>
+      ) : (
+        <ListSkeleton rows={2} testId="rc-lines-loading" />
+      )}
 
-      <Field.Root required invalid={reasonTouched && reasonMissing}>
-        <Field.Label>{t("receivedCount.reason")}</Field.Label>
-        <Textarea
-          rows={2}
-          value={reason}
-          maxLength={REASON_MAX}
-          placeholder={t("receivedCount.reasonPlaceholder")}
-          data-testid="rc-reason"
-          onChange={(e) => setReason(e.target.value)}
-          onBlur={() => setReasonTouched(true)}
-        />
-        <HStack justify="space-between" align="start" gap="2" w="full">
-          {reasonTouched && reasonMissing ? (
-            <Field.ErrorText data-testid="rc-reason-error">{t("receivedCount.error.reasonRequired")}</Field.ErrorText>
-          ) : (
-            // Who reads it — the selling team, in the history (the-warehouse-corrects-a-wrong-stock-in-alone).
-            <Field.HelperText>{t("receivedCount.reasonHelper")}</Field.HelperText>
-          )}
-          <CharCount value={reason} max={REASON_MAX} testId="rc-reason-count" />
-        </HStack>
-      </Field.Root>
+      {known && (
+        <Field.Root required invalid={reasonTouched && reasonMissing}>
+          <Field.Label>{t("receivedCount.reason")}</Field.Label>
+          <Textarea
+            rows={2}
+            value={reason}
+            maxLength={REASON_MAX}
+            placeholder={t("receivedCount.reasonPlaceholder")}
+            data-testid="rc-reason"
+            onChange={(e) => setReason(e.target.value)}
+            onBlur={() => setReasonTouched(true)}
+          />
+          <HStack justify="space-between" align="start" gap="2" w="full">
+            {reasonTouched && reasonMissing ? (
+              <Field.ErrorText data-testid="rc-reason-error">{t("receivedCount.error.reasonRequired")}</Field.ErrorText>
+            ) : (
+              // Who reads it — the selling team, in the history (the-warehouse-corrects-a-wrong-stock-in-alone).
+              <Field.HelperText>{t("receivedCount.reasonHelper")}</Field.HelperText>
+            )}
+            <CharCount value={reason} max={REASON_MAX} testId="rc-reason-count" />
+          </HStack>
+        </Field.Root>
+      )}
 
       {refusal !== "" && (
         // WHAT ONLY THE SERVER COULD JUDGE — a stale line, a rack a running count holds — in its own words.
@@ -546,7 +578,7 @@ export function CorrectReceivedCountDialog({
           onOpenChange={(e) => onOpenChange(e.open)}
           placement="bottom"
           closeOnInteractOutside={false}
-          initialFocusEl={firstCount}
+          initialFocusEl={firstFocus}
         >
           <Portal>
             <Drawer.Backdrop />
@@ -579,7 +611,7 @@ export function CorrectReceivedCountDialog({
         // then-the-count) — at lg the box wrapped under them.
         size="xl"
         scrollBehavior="inside"
-        initialFocusEl={firstCount}
+        initialFocusEl={firstFocus}
       >
         <Portal>
           <Dialog.Backdrop />

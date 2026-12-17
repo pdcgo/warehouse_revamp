@@ -12,7 +12,8 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // team it comes from — this list has no courier filter. SEVERAL tags, a restock in when it carries ANY. Like the person
 // and the dates, the tags narrow the ROWS; the headline keeps following the From lens alone. Since #223 (a-rows-crucial-
 // actions-sit-at-its-right-the-rest-open-on-right-click, 🔄 2026-12-02) a desktop row shows its FIRST chip + `+N` on one
-// line in a narrow column, and its step button + ⋯ hold one line; the phone's blocks are unchanged.
+// line in a narrow column, and its step button + ⋯ hold one line; a phone's card holds two on one line, then *+N more*
+// (the-phones-restock-card-is-held-to-select).
 //
 // Gudang Pusat's queue opens on the last 7 days: 501 (Audit Gudang, Prioritas, Lebaran 2026), 502 (Prioritas) and Toko
 // Kenanga's 506 (Barang Promo). Over all dates, 503 carries the app's Barang kurang + Barang rusak.
@@ -145,15 +146,24 @@ export const At1440TheStepAndItsDotsShareALine: Story = {
   },
 };
 
-/** ON A PHONE — the chips are a line of the block, under the team it came from. */
+/** ON A PHONE — the chips are the card's last line, ONE line: two of 501's three, then *+1 more* naming the rest. */
 export const OnAPhone: Story = {
-  name: "Phone — a line of chips in each block",
+  name: "Phone — one line of chips at the card's foot",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
     const block = within(canvas.getByTestId("restock-row-501"));
-    await expect(block.getByTestId(`restock-tags-501-${TAG.prioritas}`)).toBeVisible();
+    const chips = block.getByTestId("restock-tags-501");
+    await expect([...chips.querySelectorAll("[data-tag-type]")].map((el) => el.textContent)).toEqual(["Audit Gudang", "Lebaran 2026"]);
+    const more = block.getByTestId("restock-tags-501-more");
+    await expect(more).toHaveTextContent(/^\+1 more$/);
+    await expect(more).toHaveAttribute("title", "Prioritas");
+    const first = block.getByTestId(`restock-tags-501-${TAG.audit}`);
+    await expect(Math.abs(first.getBoundingClientRect().top - more.getBoundingClientRect().top)).toBeLessThan(4);
+    await expect(chips.getBoundingClientRect().top).toBeGreaterThan(
+      block.getByTestId("restock-receipt-501").getBoundingClientRect().bottom,
+    );
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

@@ -19,7 +19,9 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
+import type { LucideIcon } from "lucide-react";
 import {
+  Ban,
   Boxes,
   Calendar,
   Check,
@@ -28,12 +30,16 @@ import {
   Clock,
   HandCoins,
   Info,
+  List,
   Package,
+  PackageCheck,
   PackageOpen,
+  PackageX,
   Plus,
   Printer,
   SearchX,
   Tags,
+  Truck,
   UserRound,
   Users,
 } from "lucide-react";
@@ -66,33 +72,39 @@ import { NO_TAGS, TAGS_CODEC, brokenTotal, tagsOfRequest } from "../../features/
 import { mayTagRestock, useRestockTagCatalogue } from "../../features/restock/tagQueries";
 import { RestockRowTagsPopup } from "../../features/restock/RestockRowTags";
 import { useWarehouseRestockRow, warehouseActions } from "../../features/restock/WarehouseRestockActions";
-import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { LABELS_MAX_RESTOCKS, labelsPath } from "../../features/restock/labelsPath";
 import { fromHere } from "../../lib/cameFrom";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import type { AppliedFilter } from "../../components/chrome/FilterBar";
+import { SectionNav } from "../../components/chrome/SectionNav";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { BulkBar } from "../../components/chrome/BulkBar";
 import { CopyText } from "../../components/chrome/CopyText";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { toaster } from "../../components/feedback/Toaster";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { RootTeamBadge } from "../../components/entity/ActorName";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
-import { DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
+import { DateRangePicker, dateRangeLabel, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
 import { useIsMobile } from "../../layouts/shell";
 import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
-import { PRESSABLE, ROW_OPENS } from "../../lib/motion";
+import { ROW_OPENS } from "../../lib/motion";
+import { personName } from "../../lib/users";
 import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 // Backlog #101 — the inbound reshipping parcels in the incoming list (a-suppliers-reshipping-comes-in-as-a-custom-shipment).
 import { WarehouseInboundRows, inboundStatusOfTab } from "../../features/restockResolution/InboundRows";
 import { useIncomingParcels } from "../../features/restockResolution/queries";
+
+import { RestockPhoneBlock } from "./components/RestockPhoneBlock";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -105,6 +117,15 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // a delivery that has waited longer than the window is COUNTED in the headline while having NO ROW under it. Read the
 // card as the prompt to widen the range.
 const DEFAULT_RANGE: DateRange = { kind: "relative", days: 7 };
+
+const TAB_ICON: Record<string, LucideIcon> = {
+  all: List,
+  ongoing: Truck,
+  arrived: PackageOpen,
+  accepted: PackageCheck,
+  lost: PackageX,
+  cancelled: Ban,
+};
 
 // How many names to resolve for the "From" column — see the same constant on the selling page.
 const NAME_LOOKUP_SIZE = 200;
@@ -128,15 +149,15 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 // (the-warehouse-signs-and-accepts-the-team-does-the-rest), and each row offers exactly what its status allows
 // (WarehouseRestockActions holds the matrix).
 //
-// THE WAREHOUSE SEES NO RESTOCK MONEY — only the COD IT PAID (owner: *"gudang tidak perlu tahu nilai restok, tapi nilai
-// cod yang mereka bayarkan mungkin lebih baik"*, the-warehouse-sees-the-cod-it-paid). What the goods cost is the selling
-// team's business; what the warehouse handed the courier at the door is its own, and owed back to it. So the rows ask for
-// `showPrices=false`, and the one money card is that COD. (It replaced a queue value — the goods' worth — in 2026-11.)
+// THE WAREHOUSE SEES NO RESTOCK MONEY — only the COD IT PAID (owner, the-warehouse-sees-the-cod-it-paid). What the
+// goods cost is the selling team's business; what the warehouse handed the courier at the door is its own, and owed
+// back to it. So the rows ask for `showPrices=false`, and the one money card is that COD. (It replaced a queue value —
+// the goods' worth — in 2026-11.)
 //
 // No "Destination" column: every row targets the warehouse reading it. What varies — and so what leads, and what the one
 // team filter picks — is WHO the goods are coming FROM.
 //
-// THE SCREEN RULES (context_decision.md, applied when the owner opened this screen: *"list restok warehouse inisiasi"*,
+// THE SCREEN RULES (context_decision.md, applied when the owner opened this screen,
 // the-warehouse-restock-list-follows-the-screen-rules):
 //
 //   Restok                                                   ← the-warehouse-restock-list-is-restok
@@ -152,19 +173,19 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 //           oleh Ani               JNE012… ⧉                                   oleh Budi      ← two lines, never three
 //                                                  ‹ [1] ›    ← the growing pager, always on screen
 //
-// On a phone the filters are a sheet and each restock is a block.
+// On a phone the filters are a sheet, the statuses pills, and each restock a card: a tap opens it, where its acts are, and
+// a hold selects it for printing (the-phones-restock-card-is-held-to-select).
 //
-// TICKED, THEN PRINTED AT ONCE (owner: *"listnya ada cekbox dan bisa cetak sekaligus yang dicheck"*,
-// the-list-prints-the-ticked-restocks) — a box before each row, for the restocks that have labels (Tiba, Diterima; the
-// rest are there, disabled); the header's box ticks every one of them on the page. The order list's card above the table
-// (the-warehouse-restock-prints-from-the-bulk-card) says how until one is ticked, then offers *Cetak Label*, which opens
-// Cetak Label with all of them. The ticks are held as ids, so they outlast a page,
-// a tab or a filter — a morning's deliveries are gathered from Tiba and Diterima alike.
+// TICKED, THEN PRINTED AT ONCE (owner, the-list-prints-the-ticked-restocks) — a box before each row, for the restocks
+// that have labels (Tiba, Diterima; the rest are there, disabled); the header's box ticks every one of them on the
+// page. The order list's card above the table (the-warehouse-restock-prints-from-the-bulk-card) says how until one is
+// ticked, then offers *Cetak Label*, which opens Cetak Label with all of them. The ticks are held as ids, so they
+// outlast a page, a tab or a filter — a morning's deliveries are gathered from Tiba and Diterima alike.
 export function RestockWarehousePage() {
   const { current } = useTeam();
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
 
   // The restocks ticked for printing, in the order they were ticked — the order they print in. At most
@@ -295,10 +316,10 @@ export function RestockWarehousePage() {
   // What the rows on screen were asked with, which is what "nothing matches" is about.
   const narrowed = term !== "" || requesterFilter !== 0n || tagPick.length > 0 || actorId !== 0n || !defaultRange;
 
-  // THE INBOUND RESHIPPING PARCELS (backlog #101) — *"the warehouse then sees it in its incoming list like a restock on its
-  // way"*: asked for by `direction` INBOUND, at the top of the tab of their step, following the search; paged on the
-  // list's own page (page N of the parcels over page N of the restocks — one pager reaches both). A filter only a restock
-  // answers (From, the person, the tags, a date window) leaves them out rather than show parcels it did not narrow.
+  // THE INBOUND RESHIPPING PARCELS (backlog #101), in this list like a restock on its way: asked for by `direction`
+  // INBOUND, at the top of the tab of their step, following the search; paged on the list's own page (page N of the
+  // parcels over page N of the restocks — one pager reaches both). A filter only a restock answers (From, the person,
+  // the tags, a date window) leaves them out rather than show parcels it did not narrow.
   const inboundStep = inboundStatusOfTab(tab);
   const restockOnlyFilter = requesterFilter !== 0n || tagPick.length > 0 || actorId !== 0n || !defaultRange;
   const incoming = useIncomingParcels({
@@ -311,6 +332,41 @@ export function RestockWarehousePage() {
   });
   const parcels = inboundStep !== null && !restockOnlyFilter ? (incoming.data?.parcels ?? []) : [];
   const parcelTotal = inboundStep !== null && !restockOnlyFilter ? (incoming.data?.totalItems ?? 0) : 0;
+
+  // The sheet's filters that narrow the list, named under a phone's search — each with its own ×
+  // (the-phones-restock-filters-say-what-is-set).
+  const pickedPerson = actorPeople?.find((person) => person.id === actorId);
+  const applied: AppliedFilter[] = [
+    ...(requesterFilter !== 0n
+      ? [{ id: "from", group: t("restock.table.from"), label: teamLabel(requesterFilter), onRemove: () => refilter(() => setRequesterFilter(0n)) }]
+      : []),
+    ...tagPick.map((tagId) => ({
+      id: `tag-${tagId}`,
+      group: t("restock.tags.column"),
+      label: tagCatalogue.data?.find((tag) => tag.id === tagId)?.name ?? `#${tagId}`,
+      onRemove: () => refilter(() => setTagPick(tagPick.filter((other) => other !== tagId))),
+    })),
+    ...(actorId !== 0n
+      ? [
+          {
+            id: "person",
+            group: actorRole === "created" ? t("restock.inbound.actorCreated") : t("restock.inbound.actorAccepted"),
+            label: pickedPerson ? personName(pickedPerson) : t("restock.table.userRef", { id: actorId.toString() }),
+            onRemove: () => refilter(() => setActorId(0n)),
+          },
+        ]
+      : []),
+    ...(defaultRange
+      ? []
+      : [
+          {
+            id: "date",
+            group: t(RESTOCK_DATE_FIELDS.find((f) => f.value === dateField)?.labelKey ?? "restock.table.created"),
+            label: dateRangeLabel(range, t, i18n.language),
+            onRemove: () => refilter(() => setRange(DEFAULT_RANGE)),
+          },
+        ]),
+  ];
 
   // Any change to a filter restarts at page 1 — the page number belongs to the OLD question, and page 5 of "everyone" is
   // very likely past the end of "Bandung only".
@@ -346,8 +402,8 @@ export function RestockWarehousePage() {
     return user ? user.name || user.username : t("restock.table.userRef", { id: id.toString() });
   }
 
-  // FROM: THE TEAM, THEN WHO RAISED IT, SMALL UNDER IT (owner: *"dari itu team besar lalu usernya kecil di bawah"*,
-  // the-inbound-row-says-who-and-when) — one context, two lines: which team sent it, and the person there to ask.
+  // FROM: THE TEAM, THEN WHO RAISED IT, SMALL UNDER IT (owner, the-inbound-row-says-who-and-when) — one context, two
+  // lines: which team sent it, and the person there to ask.
   function fromCell(request: RestockRequest) {
     const by = actorLabel(request.createdByUserId);
 
@@ -467,6 +523,21 @@ export function RestockWarehousePage() {
       return [...prev, ...printableOnPage.filter((id) => !prev.includes(id)).slice(0, room)];
     });
 
+  // A PHONE'S HOLD on a card picks it, or lets it go (the-phones-restock-card-is-held-to-select). With no box to be greyed,
+  // a card that cannot be picked says why.
+  function holdToPick(request: RestockRequest) {
+    const id = request.id.toString();
+    if (!printable(request)) {
+      toaster.create({ type: "info", title: t("restock.inbound.holdNoLabels") });
+      return;
+    }
+    if (full && !picked.includes(id)) {
+      toaster.create({ type: "info", title: t("restock.inbound.holdFull", { max: LABELS_MAX_RESTOCKS }) });
+      return;
+    }
+    togglePick(id);
+  }
+
   // One row's box — disabled, with no word about it, for a restock that has no labels. It stops the row's navigate:
   // ticking a box must not open the restock.
   function pickBox(request: RestockRequest) {
@@ -509,12 +580,11 @@ export function RestockWarehousePage() {
       // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — nothing matches: clear the filters; an empty tab:
       // which status has none; nothing yet: where restocks come from. No action then — a warehouse does not raise one.
       //
-      // THE DATES ARE TOO NARROW (owner: *"kalau filter tanggalnya terlalu rendah dan di statistik ada nilainya, kasih
-      // keterangan coba perlebar range tanggalnya dan trigger buka tanggalnya kalau bisa"*,
-      // the-empty-list-says-to-widen-the-dates) — the cards count restocks on their way and at the door whatever the
-      // window, so when they count some and a bounded window shows none, the window is what hides them. Only where that
-      // is the whole story: a tab the cards count (all, on its way, arrived), and no search, tag or person narrowing the
-      // rows besides. Perlebar Tanggal opens the date panel — on a phone, the sheet it sits in with it.
+      // THE DATES ARE TOO NARROW (owner, the-empty-list-says-to-widen-the-dates) — the cards count restocks on their
+      // way and at the door whatever the window, so when they count some and a bounded window shows none, the window is
+      // what hides them. Only where that is the whole story: a tab the cards count (all, on its way, arrived), and no
+      // search, tag or person narrowing the rows besides. Perlebar Tanggal opens the date panel — on a phone, the sheet
+      // it sits in with it.
       const cardsCountThisTab = ["all", "ongoing", "arrived"].includes(activeTab.value);
       const onlyTheDatesNarrow = term === "" && tagPick.length === 0 && actorId === 0n;
       if (
@@ -580,84 +650,47 @@ export function RestockWarehousePage() {
     }
 
     if (isMobile) {
-      // A PHONE READS EACH RESTOCK AS A BLOCK (a-phone-reads-each-line-as-a-block):
-      //
-      //   #501 [Dalam Perjalanan] [2 kurang]              29 Okt 13:05     which, where it has got to, when
-      //   Toko Melati                                                      from whom
-      //   [JNE] JNE0123456789 ⧉                                            how the box is found at the door
-      //   SKU-BERAS-5K +2 lainnya · 3 produk                               what is in it
-      //                                      [Tandai Tiba] [Terima]        the acts at the door, named
+      // A PHONE READS EACH RESTOCK AS A BLOCK (a-phone-reads-each-line-as-a-block) — RestockPhoneBlock: a tap opens it, a
+      // hold picks it for printing. The line above picks the page and says so.
       return (
         <Stack gap="3" data-testid="restock-inbound-table">
+          {requests.length > 0 && (
+            <Flex align="center" justify="space-between" gap="3">
+              <Checkbox.Root
+                size="sm"
+                minH="11"
+                checked={allOnPage ? true : someOnPage ? "indeterminate" : false}
+                disabled={headOff}
+                onCheckedChange={toggleAllOnPage}
+                data-testid="restock-pick-all"
+              >
+                <Checkbox.HiddenInput />
+                <Checkbox.Control />
+                <Checkbox.Label fontSize="sm">{t("restock.inbound.pickAllShort")}</Checkbox.Label>
+              </Checkbox.Root>
+              <Text fontSize="xs" color="fg.muted" textAlign="end" data-testid="restock-hold-hint">
+                {t("restock.inbound.holdHint")}
+              </Text>
+            </Flex>
+          )}
           <WarehouseInboundRows parcels={parcels} phone />
           {requests.map((request) => (
-            <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
-              {(acts) => (
-            <Stack
-              data-testid={`restock-row-${request.id}`}
-              borderWidth="1px"
-              borderRadius="md"
-              p="4"
-              gap="2"
-              // It opens the restock, so it lights up and gives a little under a thumb (a-table-row-lights-up).
-              {...PRESSABLE}
-              onClick={() => open(request)}
-            >
-              <Flex align="center" gap="2" wrap="wrap">
-                {pickBox(request)}
-                <Text fontWeight="bold" data-testid={`restock-open-${request.id}`}>
-                  #{request.id.toString()}
-                </Text>
-                <RestockStatusBadge status={request.status} />
-                {missingBadge(request)}
-                {brokenBadge(request)}
-                <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(request.createdAtUnix)}>
-                  {formatUnixDateTimeShort(request.createdAtUnix)}
-                </Text>
-              </Flex>
-              <Text
-                fontSize="sm"
-                // Root's restock from outside: the line may take two rows rather than cut the badge off.
-                {...(request.createdByIsOverride ? { lineClamp: 2 } : { truncate: true })}
-                data-testid={`restock-from-${request.id}`}
-              >
-                {teamLabel(request.requestingTeamId)}
-                {actorLabel(request.createdByUserId) && (
-                  <Span fontSize="xs" color="fg.muted" data-testid={`restock-created-by-${request.id}`}>
-                    {" · "}
-                    {t("restock.table.by", { name: actorLabel(request.createdByUserId) })}
-                    {request.createdByIsOverride && <RootTeamBadge size="xs" ms="1.5" />}
-                  </Span>
-                )}
-              </Text>
-              {/* Its tags (#87), the system's first and locked; only when it has any. */}
-              <RestockTagChips tags={tagsOfRequest(request)} max={3} wrap testId={`restock-tags-${request.id}`} />
-              {request.arrivedAtUnix > 0n && (
-                <Text fontSize="xs" color="fg.muted" data-testid={`restock-arrived-${request.id}`} title={formatUnixDateTimeShortHover(request.arrivedAtUnix)}>
-                  {t("restock.table.arrived")} {formatUnixDateTimeShort(request.arrivedAtUnix)}
-                </Text>
-              )}
-              {/* The courier and the products open the restock as the rest of the block does — only their own controls
-                  keep their click: the resi copies, +n lainnya opens the product list (each stops the block's itself). */}
-              {shipment(request)}
-              <RestockItemsCell items={request.items} showPrices={false} />
-              {/* The acts at the door (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the one step, then
-                  the ⋯ opening every act as a bottom sheet. */}
-              {acts.items.length > 0 && (
-                <Flex justify="end" align="center" gap="1" pt="1" onClick={(e) => e.stopPropagation()}>
-                  {acts.step}
-                  <RowMenuButton
-                    title={acts.title}
-                    items={acts.items}
-                    label={t("restock.actions.menu")}
-                    testId={`restock-actions-${request.id}`}
-                    menuTestId={`restock-row-menu-${request.id}`}
-                  />
-                </Flex>
-              )}
-            </Stack>
-              )}
-            </RestockRowActs>
+            <RestockPhoneBlock
+              key={request.id.toString()}
+              request={request}
+              teamName={teamLabel(request.requestingTeamId)}
+              byName={actorLabel(request.createdByUserId)}
+              channel={couriers.data?.get(request.shipmentId.toString())}
+              badges={
+                <>
+                  {missingBadge(request)}
+                  {brokenBadge(request)}
+                </>
+              }
+              picked={picked.includes(request.id.toString())}
+              onHold={() => holdToPick(request)}
+              onOpen={() => open(request)}
+            />
           ))}
         </Stack>
       );
@@ -683,12 +716,13 @@ export function RestockWarehousePage() {
                   <Checkbox.Control />
                 </Checkbox.Root>
               </Table.ColumnHeader>
-              <Table.ColumnHeader>{t("restock.table.restock")}</Table.ColumnHeader>
+              {/* The number says what it is; its heading is only spoken (the-restock-number-has-no-heading). */}
+              <Table.ColumnHeader aria-label={t("restock.table.restock")} />
               <Table.ColumnHeader>{t("restock.table.from")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("restock.table.product")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("restock.table.shipment")}</Table.ColumnHeader>
-              {/* THE STATUS BEFORE THE DATES (owner: *"status sebelum tanggal"*, the-inbound-status-sits-before-its-dates)
-                  — where it has got to, then when it got there; the selling list's order. */}
+              {/* THE STATUS BEFORE THE DATES (owner, the-inbound-status-sits-before-its-dates) — where it has got to,
+                  then when it got there; the selling list's order. */}
               <Table.ColumnHeader>{t("restock.table.status")}</Table.ColumnHeader>
               {/* The restock's tags (#87), after where it has got to — always drawn, as the seller's. */}
               <Table.ColumnHeader>{t("restock.tags.column")}</Table.ColumnHeader>
@@ -703,7 +737,7 @@ export function RestockWarehousePage() {
             {requests.map((request) => (
               <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
                 {(acts) => (
-              // IT OPENS THE RESTOCK, SO IT LIGHTS UP under the pointer (owner, 2026-12-16: *"tabel hoverable"*,
+              // IT OPENS THE RESTOCK, SO IT LIGHTS UP under the pointer (owner, 2026-12-16,
               // a-row-that-opens-its-record-lights-up) — ROW_OPENS on the row.
               <RowMenu title={acts.title} items={acts.items} testId={`restock-row-menu-${request.id}`}>
               <Table.Row
@@ -720,13 +754,12 @@ export function RestockWarehousePage() {
                   {fromCell(request)}
                 </Table.Cell>
                 {/* PRODUK AND PENGIRIMAN OPEN THE RESTOCK — only Aksi and a Tag cell with its popup do not (owner,
-                    2026-12-16: *"harusnya yang tidak bisa buka detail cuma di aksi dan di tags (jika ada modalnya)"*,
-                    every-cell-but-aksi-and-tag-opens-the-restock). Their own controls keep their click — +n lainnya opens
-                    the product list, the resi copies — each stopping the row's itself. */}
+                    every-cell-but-aksi-and-tag-opens-the-restock). Their own controls keep their click — +n lainnya
+                    opens the product list, the resi copies — each stopping the row's itself. */}
                 <Table.Cell data-testid={`restock-items-cell-${request.id}`}>
                   {/* Unpriced here, deliberately — see the money note in this page's header comment. The warehouse's
                       DETAIL page still prices the same lines. */}
-                  <RestockItemsCell items={request.items} showPrices={false} />
+                  <RestockItemsCell items={request.items} showPrices={false} picturesFor={teamId} />
                 </Table.Cell>
                 <Table.Cell data-testid={`restock-shipment-cell-${request.id}`}>{shipment(request)}</Table.Cell>
                 <Table.Cell>
@@ -735,13 +768,12 @@ export function RestockWarehousePage() {
                     {problemBadges(request)}
                   </Stack>
                 </Table.Cell>
-                {/* THE TAG CELL OPENS UBAH TAG, NOT THE RESTOCK — for whoever may tag (owner: *"jangan buka detail di kolom
-                    aksi dan tag jika punya modal, jika tidak buka detail"*, a-cell-with-a-modal-opens-it-not-the-record):
-                    the same popup as the ⋯'s *Ubah Tag*. A monitor has no popup, so the click opens the restock.
-                    AND IT SAYS SO (owner, 2026-12-17: *"kasih badge + circle untuk yang kosong, hover kolomnya bgnya buat
-                    lebih gelap khusus di tag ini"*, the-restock-tag-cell-offers-a-plus-and-darkens): with no tag it holds a
-                    round grey + where the chips would be, and under the pointer the cell alone goes a step darker than the
-                    lit row — only where the click opens Ubah Tag. */}
+                {/* THE TAG CELL OPENS UBAH TAG, NOT THE RESTOCK — for whoever may tag (owner,
+                    a-cell-with-a-modal-opens-it-not-the-record): the same popup as the ⋯'s *Ubah Tag*. A monitor has no
+                    popup, so the click opens the restock. AND IT SAYS SO (owner, 2026-12-17,
+                    the-restock-tag-cell-offers-a-plus-and-darkens): with no tag it holds a round grey + where the chips
+                    would be, and under the pointer the cell alone goes a step darker than the lit row — only where the
+                    click opens Ubah Tag. */}
                 <Table.Cell
                   data-testid={`restock-tags-cell-${request.id}`}
                   data-opens={onTagsOf(request) ? "tags" : undefined}
@@ -775,8 +807,8 @@ export function RestockWarehousePage() {
                     <RestockTagChips tags={tagsOfRequest(request)} narrow testId={`restock-tags-${request.id}`} />
                   )}
                 </Table.Cell>
-                {/* CREATED AND ARRIVED (owner: *"ada tanggal dibuat dan sampai"*) — when it was raised (who raised it is
-                    under the team), and when the box reached the door with who signed for it. */}
+                {/* CREATED AND ARRIVED (owner) — when it was raised (who raised it is under the team), and when the box
+                    reached the door with who signed for it. */}
                 <Table.Cell>{whenCell(request.createdAtUnix, 0n, `restock-created-${request.id}`)}</Table.Cell>
                 <Table.Cell>
                   {whenCell(
@@ -840,7 +872,11 @@ export function RestockWarehousePage() {
           <SummaryCard
             emphasis
             large
+            small={isMobile}
             icon={ClipboardList}
+            // On a phone the lead card takes the first row whole, the other four two by two under it
+            // (the-phones-restock-list-is-compact).
+            wide={isMobile}
             label={t("restock.stat.inboundRestocks")}
             value={(inbound.data?.restockCount ?? 0n).toString()}
             note={t("restock.inbound.restocksHint")}
@@ -848,6 +884,7 @@ export function RestockWarehousePage() {
           />
           <SummaryCard
             large
+            small={isMobile}
             icon={Package}
             label={t("restock.stat.inboundProducts")}
             value={(inbound.data?.productCount ?? 0n).toString()}
@@ -856,6 +893,7 @@ export function RestockWarehousePage() {
           />
           <SummaryCard
             large
+            small={isMobile}
             icon={Boxes}
             label={t("restock.stat.inboundUnits")}
             value={(inbound.data?.unitCount ?? 0n).toString()}
@@ -865,10 +903,11 @@ export function RestockWarehousePage() {
           />
           {/* THE AGE, not the date, is the value — "3 days" is the thing worth acting on. The date it was raised goes
               under it, because that is what someone chases it by — data a phone keeps. An empty queue has no oldest.
-              PAST 3 DAYS THE CARD IS PALE RED, as the lead card is pale blue (owner: *"pengiriman terlama merah kalau lebih
-              dari 3 hari"*, the-longest-delivery-is-pale-red-past-three-days). */}
+              PAST 3 DAYS THE CARD IS PALE RED, as the lead card is pale blue (owner,
+              the-longest-delivery-is-pale-red-past-three-days). */}
           <SummaryCard
             large
+            small={isMobile}
             icon={Clock}
             tone={oldestUnix > 0n && oldestDays > 3 ? "error" : undefined}
             label={t("restock.stat.oldestPending")}
@@ -885,10 +924,10 @@ export function RestockWarehousePage() {
           />
           {/* THE COD IT PAID (the-warehouse-sees-the-cod-it-paid) — the courier's charge handed over at the door on the
               restocks it accepted this month. Not the queue, so last; summed on the server (RestockCodPaidStat) over this
-              Jakarta month. No note: who it is billed back to goes without saying (owner: *"untuk ongkir cod tidak perlu
-              teks ditagih"*). */}
+              Jakarta month. No note: who it is billed back to goes without saying (owner). */}
           <SummaryCard
             large
+            small={isMobile}
             icon={HandCoins}
             label={t("restock.stat.codPaid")}
             value={cod ? formatRupiahNumber(cod.amount) : "—"}
@@ -896,10 +935,10 @@ export function RestockWarehousePage() {
             testId="restock-stat-cod"
           />
         </SummaryStrip>
-        {/* WHAT THE FILTERS DO TO THE CARDS, said under them (owner: *"kasih keterangan kecil di bawah summary bahwa filter
-            ini akan mempengaruhi statistik"*, the-warehouse-restock-cards-say-which-filter-narrows-them) — and only what
-            is true: *Dari* narrows the four queue cards; the COD paid follows nothing; the search, Tag, the person, the
-            dates and the tab narrow the rows alone. */}
+        {/* WHAT THE FILTERS DO TO THE CARDS, said under them (owner,
+            the-warehouse-restock-cards-say-which-filter-narrows-them) — and only what is true: *Dari* narrows the four
+            queue cards; the COD paid follows nothing; the search, Tag, the person, the dates and the tab narrow the
+            rows alone. */}
         <Flex align="center" gap="1.5" color="fg.muted" data-testid="restock-inbound-summary-caption">
           <Icon as={Info} boxSize="3.5" flexShrink={0} />
           <Text fontSize="xs">{t("restock.inbound.summaryCaption")}</Text>
@@ -908,8 +947,8 @@ export function RestockWarehousePage() {
 
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, every-filter-clears-from-its-own-x) — the search stays in
           the row on a phone; the rest are in the sheet. On a desktop the search takes all the room the strip leaves and
-          Reset ends it, there from the start and off while nothing narrows (owner: *"reset diperlihatkan dari awal, agar
-          filter penuh di layar besar, searchnya memenuhi"*, a-list-search-fills-the-strip-and-reset-ends-it):
+          Reset ends it, there from the start and off while nothing narrows (owner,
+          a-list-search-fills-the-strip-and-reset-ends-it):
 
             [⌕ Cari restok, resi, order ID, atau SKU      ] [Dari ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [📅 7 hari] [↺ Reset] */}
       <FilterBar
@@ -918,6 +957,8 @@ export function RestockWarehousePage() {
         count={filtering}
         onClear={clearFilters}
         reset
+        // A phone folds these in the sheet, so a line under the search names the ones set; a desktop shows them in the strip.
+        applied={isMobile ? applied : undefined}
         sheetOpen={sheetOpen}
         onSheetOpenChange={setSheetOpen}
       >
@@ -957,7 +998,7 @@ export function RestockWarehousePage() {
             (a-who-filter-lists-the-people-on-its-rows). Switching the role CLEARS the person — the people valid for one
             role are mostly invalid for the other. "Counted by" implies an accepted restock, so with Ongoing it is empty. */}
         <FilterField w="22rem" testId="restock-inbound-person">
-          <Flex borderWidth="1px" borderColor="border" borderRadius="l2" overflow="hidden" align="stretch" w="full">
+          <Flex data-filter-group borderWidth="1px" borderColor="border" borderRadius="l2" overflow="hidden" align="stretch" w="full">
             <Menu.Root>
               <Menu.Trigger asChild>
                 <Button variant="ghost" borderRadius="0" flexShrink="0" data-testid="restock-inbound-actor-role">
@@ -998,6 +1039,7 @@ export function RestockWarehousePage() {
                 // Remounted per role so the combobox drops the previous role's people.
                 key={actorRole}
                 flush
+                panelFillsGroup={isMobile}
                 people={actorPeople}
                 error={actorPeopleIds.isError}
                 value={actorId > 0n ? actorId : undefined}
@@ -1019,21 +1061,35 @@ export function RestockWarehousePage() {
             onFieldChange={(v) => refilter(() => setDateField(v))}
             open={dateOpen}
             onOpenChange={setDateOpen}
+            sheetOnPhone
             testId="restock-inbound-date"
           />
         </FilterField>
       </FilterBar>
 
       {/* One panel, whose value tracks the active tab: every tab shows the SAME list — only the `status` sent to the RPC
-          differs. The row scrolls sideways on a phone rather than run past its edge (nothing-runs-past-a-phones-edge). */}
+          differs. On a phone the tabs are pills, as many rows as they need, like the restock's own page. */}
       <Tabs.Root value={tab} onValueChange={(e) => refilter(() => setTab(e.value))}>
-        <Tabs.List flexWrap="nowrap" overflowX="auto" overflowY="hidden">
-          {RESTOCK_STATUS_TABS.map((item) => (
-            <Tabs.Trigger key={item.value} value={item.value} flexShrink={0} data-testid={`restock-tab-${item.value}`}>
-              {t(item.labelKey)}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
+        {isMobile ? (
+          <SectionNav
+            compact
+            wrap
+            select
+            sections={RESTOCK_STATUS_TABS.map((item) => ({ key: item.value, label: t(item.labelKey), icon: TAB_ICON[item.value] ?? List }))}
+            ariaLabel={t("restock.inbound.statusNav")}
+            active={tab}
+            onSelect={(value) => refilter(() => setTab(value))}
+            testIdOf={(value) => `restock-tab-${value}`}
+          />
+        ) : (
+          <Tabs.List flexWrap="nowrap" overflowX="auto" overflowY="hidden">
+            {RESTOCK_STATUS_TABS.map((item) => (
+              <Tabs.Trigger key={item.value} value={item.value} flexShrink={0} data-testid={`restock-tab-${item.value}`}>
+                {t(item.labelKey)}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        )}
 
         <Tabs.Content value={tab}>
           <Stack gap="section">
@@ -1043,8 +1099,7 @@ export function RestockWarehousePage() {
               </Text>
             )}
 
-            {/* THE TICKED RESTOCKS, PRINTED AT ONCE — FROM THE ORDER LIST'S CARD ABOVE THE TABLE (owner: *"checkbox action
-                seperti di order, actionnya bukan di atas"* and *"action cetak tidak perlu muncul di awal"*,
+            {/* THE TICKED RESTOCKS, PRINTED AT ONCE — FROM THE ORDER LIST'S CARD ABOVE THE TABLE (owner,
                 the-warehouse-restock-prints-from-the-bulk-card): on screen from the start with an instruction and no
                 button; a tick brings the count, Cetak Label and Batalkan Pilihan. The count is read against the limit,
                 not the list — the ticks outlast a tab and a filter, so "dari N restok" could read 12 of 9. */}
@@ -1053,7 +1108,7 @@ export function RestockWarehousePage() {
                 count={picked.length}
                 of={t("restock.inbound.pickOfMax", { max: LABELS_MAX_RESTOCKS })}
                 title={t("restock.inbound.bulkTitle")}
-                hint={t("restock.inbound.bulkHint")}
+                hint={isMobile ? t("restock.inbound.bulkHintHold") : t("restock.inbound.bulkHint")}
                 onClear={() => setPicked([])}
                 testId="restock-bulk"
               >

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useCanWrite } from "../team/TeamContext";
+import { useCanWrite, type CurrentTeam } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -37,7 +37,7 @@ import type { LucideIcon } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
-import { useArriveRestockRequest, useCorrectRestockReceivedCount } from "./queries";
+import { useArriveRestockRequest, useCorrectRestockReceivedCount, useRestockToCorrect } from "./queries";
 import { labelsPath } from "./labelsPath";
 import { toRupiah } from "./counting";
 import { CourierChargeFields } from "./CourierCharge";
@@ -68,9 +68,10 @@ import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu"
 //                                      placements (labels-print-from-arrived)
 //   lost     → Sign for Box            the parcel turned up after all — the same restock, signed for as arrived
 //                                      (a-late-lost-box-is-signed-for-as-arrived)
-//   accepted → Print                   what the crew does right after counting it in — not a status change
-//              · Correct Received Count  on the restock's OWN page only (not on the list — see useWarehouseRestockRow), for the receiving
-//                                      warehouse's Owner or Admin and Root / the System Administrator
+//   accepted → Print                   the labels — not a status change
+//              · Correct Received Count  on the restock's page and in the list row's ⋯
+//                                      (the-list-corrects-a-received-count-from-its-menu), for the receiving warehouse's
+//                                      Owner or Admin and Root / the System Administrator
 //                                      (the-received-count-prototype-is-accepted) — Koreksi Jumlah Terima
 //   cancelled → nothing
 //
@@ -105,19 +106,32 @@ const LOOK: Record<WarehouseAction, { icon: LucideIcon; labelKey: string; slug: 
 };
 
 // THE LIST ROW'S ONE BUTTON (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208) — the
-// crew's next step for the restock's status; every other act is in the row's right-click menu (a phone block's ⋯):
+// crew's next step for the restock's status; every act is in the row's ⋯:
 //
-//   ongoing  → [Tandai Tiba]     the menu: Tandai Tiba · Terima      (the box is signed for first)
-//   arrived  → [Terima]          the menu: Terima · Cetak
-//   accepted → [Cetak]           the menu: Cetak                      (labels go on right after the count)
-//   lost     → —                 the menu: Tandai Tiba               (a late box is the rare case)
+//   ongoing  → [Tandai Tiba]     the ⋯: Tandai Tiba · Terima      (the box is signed for first)
+//   arrived  → [Terima]          the ⋯: Terima · Cetak
+//   accepted → —                 the ⋯: Cetak · Koreksi Jumlah Terima   (the crew's work on it is done —
+//                                an-accepted-row-has-no-print-button; several print at once from the ticks)
+//   lost     → —                 the ⋯: Tandai Tiba               (a late box is the rare case)
 //
 // A monitor keeps Cetak only, as everywhere (monitoring-keeps-what-only-reads).
 const ROW_STEP: Partial<Record<RestockRequestStatus, WarehouseAction>> = {
   [RestockRequestStatus.ONGOING]: "signForBox",
   [RestockRequestStatus.ARRIVED]: "accept",
-  [RestockRequestStatus.ACCEPTED]: "labels",
 };
+
+/**
+ * WHO MAY CORRECT THIS RESTOCK'S RECEIVED COUNT, AND WHEN — once accepted, the receiving warehouse's Owner or Admin and
+ * Root (the-warehouse-corrects-a-wrong-stock-in-alone, the-received-count-prototype-is-accepted). ⚠ UX only — the
+ * server's policy is the boundary.
+ */
+function mayCorrectCount(request: RestockRequest, current: CurrentTeam | null | undefined): boolean {
+  return (
+    request.status === RestockRequestStatus.ACCEPTED &&
+    request.items.length > 0 &&
+    canCorrectReceivedCount(current, request.warehouseId)
+  );
+}
 
 /** Sign for Box, Accept and Print, run the same from the list row and the restock's own page. */
 function useDoorActs(request: RestockRequest) {
@@ -165,13 +179,19 @@ export function useWarehouseRestockRow(
 ): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
   const { t } = useTranslation();
   const writable = useCanWrite();
+  const { current } = useTeam();
   const door = useDoorActs(request);
+  const [correcting, setCorrecting] = useState(false);
   const id = request.id.toString();
-  const actions = warehouseActions(request.status).filter((action) => writable || action === "labels");
+  const actions = [
+    ...warehouseActions(request.status).filter((action) => writable || action === "labels"),
+    ...(mayCorrectCount(request, current) ? (["correctCount"] as const) : []),
+  ];
   const wanted = ROW_STEP[request.status];
   const step = wanted !== undefined && actions.includes(wanted) ? wanted : undefined;
   const runRow = (action: WarehouseAction) => {
-    if (action !== "correctCount") door.run(action);
+    if (action === "correctCount") setCorrecting(true);
+    else door.run(action);
   };
 
   return {
@@ -189,6 +209,7 @@ export function useWarehouseRestockRow(
     step:
       step === undefined ? null : (
         <RowStepButton
+          prominent
           icon={LOOK[step].icon}
           label={t(LOOK[step].labelKey)}
           fullLabel={t(LOOK[step].labelKey)}
@@ -197,8 +218,85 @@ export function useWarehouseRestockRow(
         />
       ),
     dialog:
-      door.signing && teamId !== undefined ? <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} /> : null,
+      teamId === undefined ? null : door.signing ? (
+        <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} />
+      ) : correcting ? (
+        <RowCountCorrection request={request} teamId={teamId} onClose={() => setCorrecting(false)} />
+      ) : null,
   };
+}
+
+/**
+ * KOREKSI JUMLAH TERIMA FROM A LIST ROW (the-list-corrects-a-received-count-from-its-menu) — the same form as the
+ * restock's page, opened at once with the restock's card; its lines follow once the restock itself is read, as the server
+ * answers NOW (`isFetchedAfterMount`), never as the list or an earlier visit had them.
+ */
+function RowCountCorrection({ request, teamId, onClose }: { request: RestockRequest; teamId: bigint; onClose: () => void }) {
+  const { t } = useTranslation();
+  const query = useRestockToCorrect({ teamId, requestId: request.id });
+  const answered = query.isFetchedAfterMount;
+  const error = !answered
+    ? undefined
+    : query.isError
+      ? rpcError(query.error)
+      : query.data
+        ? undefined
+        : t("restock.detail.notFound");
+
+  return (
+    <CountCorrectionDialog
+      request={request}
+      detail={answered && !query.isError ? (query.data ?? undefined) : undefined}
+      error={error}
+      open
+      onOpenChange={(open) => !open && onClose()}
+    />
+  );
+}
+
+/** One restock's Koreksi Jumlah Terima — its card, its lines from the `detail` (undefined: still being read), its write. */
+function CountCorrectionDialog({
+  request,
+  detail,
+  error,
+  open,
+  onOpenChange,
+}: {
+  request: RestockRequest;
+  detail: RestockRequest | undefined;
+  error?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const correct = useCorrectRestockReceivedCount();
+
+  return (
+    <CorrectReceivedCountDialog
+      subject="restock"
+      warehouseId={request.warehouseId}
+      subtitle={t("receivedCount.subtitleRestock", { ref: request.receipt || `#${request.id}` })}
+      identity={<RestockIdentityCard request={request} testId="rc-identity" />}
+      lines={detail?.items.map((item) => ({
+        lineId: item.id,
+        productId: item.productId,
+        name: item.name,
+        productCode: item.productCode,
+        ceiling: item.count,
+        received: item.receivedCount,
+        broken: brokenQuantity(item),
+        batchId: item.correctionFacts?.batchId ?? 0n,
+        batchHolds: item.correctionFacts?.batchHolds ?? 0n,
+        shelves: (item.correctionFacts?.shelves ?? []).map((s) => ({ rackId: s.placementId, units: s.units })),
+      }))}
+      linesError={error}
+      open={open}
+      onOpenChange={onOpenChange}
+      onSubmit={(lines: CorrectedLineInput[], reason: string) =>
+        correct.mutateAsync({ teamId: request.warehouseId, requestId: request.id, reason, lines })
+      }
+    />
+  );
 }
 
 export interface WarehouseRestockActionsProps {
@@ -219,17 +317,12 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
   const door = useDoorActs(request);
   const [correcting, setCorrecting] = useState(false);
   const { current } = useTeam();
-  const correct = useCorrectRestockReceivedCount();
-  // KOREKSI JUMLAH TERIMA on the restock's own page (never a list row) once accepted, for the receiving warehouse's Owner
-  // or Admin and Root (the-warehouse-corrects-a-wrong-stock-in-alone, the-received-count-prototype-is-accepted). The
-  // form's facts — each line's batch, what it still holds, the racks — come with the detail for the receiving warehouse
-  // only; without them there is no form to open. ⚠ UX only — the server's policy is the boundary.
+  // KOREKSI JUMLAH TERIMA on the restock's own page (mayCorrectCount). The form's facts — each line's batch, what it still
+  // holds, the racks — come with the detail for the receiving warehouse only; without them there is no form to open.
   const correctable =
     (variant === "buttons" || variant === "compact") &&
-    request.status === RestockRequestStatus.ACCEPTED &&
-    request.items.length > 0 &&
-    request.items.every((item) => item.correctionFacts !== undefined) &&
-    canCorrectReceivedCount(current, request.warehouseId);
+    mayCorrectCount(request, current) &&
+    request.items.every((item) => item.correctionFacts !== undefined);
   // Nothing to change here while the admin team monitors the team (the-admin-team-monitors-read-only) — printing the
   // labels changes nothing, so it stays.
   const writable = useCanWrite();
@@ -318,29 +411,7 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
       {door.signing && <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} />}
 
       {correctable && (
-        <CorrectReceivedCountDialog
-          subject="restock"
-          warehouseId={request.warehouseId}
-          subtitle={t("receivedCount.subtitleRestock", { ref: request.receipt || `#${id}` })}
-          identity={<RestockIdentityCard request={request} testId="rc-identity" />}
-          lines={request.items.map((item) => ({
-            lineId: item.id,
-            productId: item.productId,
-            name: item.name,
-            productCode: item.productCode,
-            ceiling: item.count,
-            received: item.receivedCount,
-            broken: brokenQuantity(item),
-            batchId: item.correctionFacts?.batchId ?? 0n,
-            batchHolds: item.correctionFacts?.batchHolds ?? 0n,
-            shelves: (item.correctionFacts?.shelves ?? []).map((s) => ({ rackId: s.placementId, units: s.units })),
-          }))}
-          open={correcting}
-          onOpenChange={setCorrecting}
-          onSubmit={(lines: CorrectedLineInput[], reason: string) =>
-            correct.mutateAsync({ teamId: request.warehouseId, requestId: request.id, reason, lines })
-          }
-        />
+        <CountCorrectionDialog request={request} detail={request} open={correcting} onOpenChange={setCorrecting} />
       )}
     </>
   );
