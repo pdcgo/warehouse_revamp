@@ -143,7 +143,10 @@ export const InboundAddFromTheRow: Story = {
   },
 };
 
-/** × IN THE DIALOG — the warehouse takes Toko Kenanga's *Barang Promo* off 506; its Tag cell empties in place. */
+/**
+ * × IN THE DIALOG — the warehouse takes Toko Kenanga's *Barang Promo* off 506; its Tag cell empties in place, to its round +
+ * (the-restock-tag-cell-offers-a-plus-and-darkens).
+ */
 export const InboundRemoveFromTheRow: Story = {
   name: "Restok Masuk — × takes a seller's tag off in place",
   play: async ({ canvasElement }) => {
@@ -153,7 +156,8 @@ export const InboundRemoveFromTheRow: Story = {
 
     await withTheListReReadHeld(async () => {
       await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.promo}-remove`));
-      await waitFor(() => expect(canvas.getByTestId("restock-tags-cell-506")).toBeEmptyDOMElement());
+      await waitFor(() => expect(rowTags(canvas, "506")).toEqual([]));
+      await expect(within(canvas.getByTestId("restock-tags-cell-506")).getByTestId("restock-tags-add-506")).toBeVisible();
     });
     await expect(restockTagScenario.calls.at(-1)).toEqual({ rpc: "RestockRequestTagRemove", teamId: 11n, requestId: 506n, tagId: TAG.promo });
   },
@@ -355,5 +359,56 @@ export const UbahTagShowsTheRestock: Story = {
     await expect(inside.getByTestId("restock-tags-system-note")).toHaveTextContent(
       "System tags can't be created by selling or warehouse teams — only regular tags here.",
     );
+  },
+};
+
+/**
+ * AN EMPTY TAG CELL OFFERS A + AND THE CELL DARKENS (owner, 2026-12-17: *"sama di list restok tag, kasih badge + circle untuk
+ * yang kosong, hover kolomnya bgnya buat lebih gelap khusus di tag ini"*, the-restock-tag-cell-offers-a-plus-and-darkens) —
+ * 506 with its one tag taken off: a round grey + where the chips were, named *Edit Tags*. Under the pointer the Tag cell
+ * alone goes a step darker than the lit row; pointing at another cell lights the row and leaves the Tag cell as the rest.
+ * A click on the + opens Ubah Tag, as the cell does (a-cell-with-a-modal-opens-it-not-the-record).
+ */
+export const InboundEmptyTagCellOffersAPlus: Story = {
+  name: "Restok Masuk — an empty Tag cell offers a +, darker under the pointer",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.queryByTestId("restock-tags-add-502")).toBeNull();
+    const dialog = await openRowTags(canvas, "506");
+    await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.promo}-remove`));
+    await waitFor(() => expect(rowTags(canvas, "506")).toEqual([]));
+    await userEvent.click(within(dialog).getByTestId("restock-list-tag-done-506"));
+    await waitFor(() => expect(screen.queryByTestId("restock-list-tag-popup-506")).toBeNull());
+
+    const plus = await canvas.findByTestId("restock-tags-add-506");
+    await expect(plus).toHaveAccessibleName("Edit Tags");
+    await expect(plus.querySelector("svg")).not.toBeNull();
+    await expect(parseFloat(getComputedStyle(plus).borderTopLeftRadius)).toBeGreaterThanOrEqual(plus.offsetHeight / 2 - 1);
+    await expect(Math.abs(plus.offsetWidth - plus.offsetHeight)).toBeLessThan(1);
+
+    const row = canvas.getByTestId("restock-row-506");
+    const cell = canvas.getByTestId("restock-tags-cell-506");
+    const other = row.querySelector("td")!;
+    const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+    // A synthetic pointer sets no CSS :hover, so the story drives it with data-hover, which Chakra's _hover honours (and
+    // the cell's own rule names). Pointing at the row's first cell: the row lit, the Tag cell with it.
+    row.setAttribute("data-hover", "");
+    await waitFor(() => expect(bg(other)).not.toBe("rgba(0, 0, 0, 0)"));
+    await expect(bg(cell)).toBe(bg(other));
+    // Pointing at the Tag cell: a step darker than the lit row.
+    cell.setAttribute("data-hover", "");
+    await waitFor(() => expect(bg(cell)).not.toBe(bg(other)));
+    const luma = (c: string) => {
+      const [r, g, b] = (c.match(/\d+/g) ?? []).map(Number);
+      return 0.299 * r + 0.587 * g + 0.114 * b;
+    };
+    await expect(luma(bg(cell))).toBeLessThan(luma(bg(other)));
+    cell.removeAttribute("data-hover");
+    row.removeAttribute("data-hover");
+
+    await userEvent.click(plus);
+    const popup = await screen.findByTestId("restock-list-tag-popup-506", {}, { timeout: 3000 });
+    await layerHears(popup);
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
   },
 };

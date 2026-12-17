@@ -327,6 +327,25 @@ export const TheChangeIsSummed: Story = {
 };
 
 /**
+ * THE SUMMARY A LITTLE SMALLER, CLOSE TO WHAT SCROLLS UNDER IT (owner: *"summarynya juga sedikit lebih kecil"*, *"gap
+ * summary ke bawahnya terlalu panjang"*) — the figure 18px (Lato Black) where a page's strip has 20, and 12px from the
+ * cards to the restock's card, not the 24 a header's foot and a body's head made.
+ */
+export const TheSummaryIsSmallAndClose: Story = {
+  name: "Form — the summary small, close to the lines",
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    const form = await openForm(canvas, "restock", "503");
+    const card = form.getByTestId("rc-summary-units");
+
+    await expect(card).toHaveAttribute("data-compact");
+    await expect(getComputedStyle(form.getByTestId("rc-summary-units-value")).fontSize).toBe("18px");
+    const gap = form.getByTestId("rc-identity").getBoundingClientRect().top - form.getByTestId("rc-summary").getBoundingClientRect().bottom;
+    await expect(Math.round(gap)).toBe(12);
+  },
+};
+
+/**
  * ONE LINE, AS THE OWNER LISTED IT (a-received-count-line-reads-product-batch-then-the-count) — the product with its
  * picture and a SKU that copies, the batch at its right with what it still holds in a badge; under them the line's
  * figures, each number in its tone on a grey pill, and at their right the count in Terima's box. Units out: a card under
@@ -355,8 +374,14 @@ export const ALineReadsAsListed: Story = {
     await expect(line.getByTestId("rc-line-5032-received-value")).toHaveAttribute("data-tone", "success");
     await expect(line.getByTestId("rc-line-5032-ceiling-value")).toHaveAttribute("data-tone", "primary");
     await expect(line.getByTestId("rc-line-5032-broken-value")).not.toHaveAttribute("data-tone");
-    // Terima's box: one edge, as wide as what it holds.
-    await expect(line.getByTestId("rc-line-5032-real").closest("[data-boxed]")).not.toBeNull();
+    // Terima's box: one edge, as wide as what it holds — at sm (owner: *"koreksi diterima dan input +- sm"*), 36px.
+    await expect(line.getByTestId("rc-line-5032-real").closest("[data-boxed]")).toHaveAttribute("data-size", "sm");
+    await expect(line.getByTestId("rc-line-5032-real").closest("[data-qty-box]")!.getBoundingClientRect().height).toBe(36);
+    // The figures sm too (*"dipesan diterima dll buat sm"*): the name 12px, the pill 20px with a 12px number.
+    const pill = line.getByTestId("rc-line-5032-received-value");
+    await expect(getComputedStyle(pill).fontSize).toBe("12px");
+    await expect(pill.getBoundingClientRect().height).toBe(20);
+    await expect(getComputedStyle(line.getByText("Received")).fontSize).toBe("12px");
 
     // Two out: the card under the line, the rack picked in it.
     await expect(line.queryByTestId("rc-line-5032-move")).toBeNull();
@@ -813,7 +838,8 @@ export const OnAPhone: Story = {
     // The line's block says it, as the table does.
     await waitFor(() => expect(canvas.getByTestId("restock-detail-received-72")).toHaveTextContent("18"));
     await expect(canvas.getByTestId("restock-detail-received-72-was")).toHaveTextContent("corrected from 20");
-    await expect(canvas.getByTestId("restock-detail-missing-72-count")).toHaveTextContent("2 (correction)");
+    // Its Missing is the card under the counts (a-lines-problems-are-a-note-row-under-it).
+    await expect(canvas.getByTestId("restock-detail-missing-72-kind")).toHaveTextContent("Missing 2 (correction)");
   },
 };
 

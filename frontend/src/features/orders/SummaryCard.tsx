@@ -74,6 +74,7 @@ export function SummaryCard({
   valueTone,
   icon,
   large = false,
+  compact = false,
   testId,
 }: {
   /** The card's name. Given instead of a badge — for a pile that is not a status. */
@@ -150,11 +151,17 @@ export function SummaryCard({
    * beda, samakan saja"*, a-large-strips-figures-are-one-size).
    */
   large?: boolean;
+  /**
+   * A LITTLE SMALLER, FOR A STRIP INSIDE A DIALOG — the large figure one step down (18px, still Lato Black) and the card a
+   * little shorter (owner, on Koreksi Jumlah Terima's summary: *"summarynya juga sedikit lebih kecil"*). With `large`; set
+   * on every card of the strip.
+   */
+  compact?: boolean;
   testId?: string;
 }) {
   // A phone drops the note — a JS breakpoint, as the shells read it.
   const phone = useBreakpointValue({ base: true, md: false }) ?? false;
-  const figureSize = large ? "xl" : emphasis ? "lg" : "md";
+  const figureSize = large ? (compact ? "lg" : "xl") : emphasis ? "lg" : "md";
   const head = label ? (
     <Flex gap="1" align="center" minW="0">
       <Text fontSize="xs" fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
@@ -192,9 +199,10 @@ export function SummaryCard({
       gridColumn={wide ? "1 / -1" : undefined}
       borderRadius="l2"
       px="3"
-      py="2.5"
+      py={compact ? "2" : "2.5"}
       minW="0"
       data-testid={testId}
+      data-compact={compact || undefined}
       data-emphasis={emphasis || undefined}
       data-double={double || undefined}
       data-tone={tone}
@@ -217,7 +225,7 @@ export function SummaryCard({
       {unit === undefined ? (
         figure
       ) : (
-        <Flex align="baseline" gap="1" mt="1.5" minW="0">
+        <Flex align="baseline" gap="1" mt={compact ? "1" : "1.5"} minW="0">
           {figure}
           <Text
             fontSize="sm"

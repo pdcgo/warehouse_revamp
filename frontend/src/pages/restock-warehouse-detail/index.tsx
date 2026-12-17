@@ -5,11 +5,10 @@ import { Badge, Box, Button, Grid, Heading, Icon, Stack, Text } from "@chakra-ui
 import { ArrowLeft } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeamDetail } from "../../features/teams/queries";
 import { useRestockDoorPhotos, useRestockRequest } from "../../features/restock/queries";
-import { courierCharge, shortfall } from "../../features/restock/summary";
+import { shortfall } from "../../features/restock/summary";
 import { CourierChargeFacts, DeliveryFacts } from "../../features/restock/RestockFacts";
 import { RestockNotes } from "../../features/restock/RestockNotes";
 import { RestockTimeline } from "../../features/restock/RestockTimeline";
@@ -39,11 +38,13 @@ import { LinesCard } from "./components/LinesCard";
 const WAREHOUSE_ORDER: RestockSectionKey[] = ["products", "delivery", "tags", "note", "timeline"];
 
 // THE PRODUCTS CARD AT ITS NARROWEST (the-delivery-card-stacks-when-the-page-is-narrow) — the lines table's min-content,
-// 660px on 503 counted in (its places, a broken row's worth and note — LinesCard holds no cell wider than its words must,
-// backlog #48), plus the card's padding and border (50). Where the page area holds less than this + the gap + Kiriman's
-// 20rem, Kiriman goes below the products. A column added to LinesCard widens it: measure again in the live story
+// 532px on 503 counted in (its places; Rusak and Kurang are their counts alone, what went wrong with them a row under the
+// line whose cards wrap — a-lines-problems-are-a-note-row-under-it; LinesCard holds no cell wider than its words must,
+// backlog #48), plus the card's padding and border (50). It was 660 while a problem's worth and note sat in its cell, and
+// 718 while that note showed 20 characters whole. Where the page area holds less than this + the gap + Kiriman's 20rem,
+// Kiriman goes below the products. A column added to LinesCard widens it: measure again in the live story
 // (`table.style.width = "min-content"` on `restock-detail-items`) and pin it in stories/Layout.stories.tsx.
-const PRODUCTS_FLOOR_PX = 710;
+const PRODUCTS_FLOOR_PX = 582;
 
 function parseRequestId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -114,10 +115,6 @@ export function RestockWarehouseDetailPage() {
   // NO PEMBAYARAN (owner: *"harga barang dan totalnya juga tidak perlu"*, the-warehouse-reads-the-box-not-the-purchase) —
   // the goods' price and the restock's total are the selling team's purchase; the warehouse's own money is the courier's
   // charge it paid, a fact in Kiriman.
-  const accepted = request?.status === RestockRequestStatus.ACCEPTED;
-  // THE CHARGE IT PAID, ONCE THERE IS ONE ON THE RESTOCK — Terima's, final, once accepted; before that, the one noted at
-  // Tandai Tiba (the-courier-charge-is-noted-at-tiba-and-final-at-terima), said as noted. Neither yet: "—".
-  const chargeNoted = request !== null && !accepted && courierCharge(request) > 0;
   // THE BOX FIRST (owner: *"karena ini gudang, produk taruh atas, lalu info ada di kanan"*,
   // the-restock-page-leads-with-the-box) — what is in it leads, then where it came from; the nav follows that order.
   // THE TAGS (backlog #87) — read and changed through the live RPCs (tagQueries.ts).
@@ -183,6 +180,8 @@ export function RestockWarehouseDetailPage() {
       stuck={stuck}
       request={request}
       withOrderId={false}
+      // On a phone the status and the marks sit under the resi (the-phones-restock-badges-sit-under-the-resi).
+      badgesUnder={isMobile}
       backLabel={t("restock.detail.back")}
       onBack={back}
       titleRef={stick.title}
@@ -227,8 +226,11 @@ export function RestockWarehouseDetailPage() {
   // KIRIMAN — what finds the box at the door: who sent it, the courier, THE ONGKIR THIS WAREHOUSE PAID — the charge at the
   // door, its note and slip, owed back by the selling team (owner: *"ongkirnya yang dibayar gudang … dibayar selling kita
   // tidak perlu tahu"*, the-warehouse-sees-the-ongkir-it-paid) — the label's photo, when. The tracking number is the title.
-  // Before the box is counted it reads the charge noted at Tandai Tiba, if one was — noted, final at Terima — and "—" if
-  // none was (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
+  // Before the box is counted it reads the charge noted at Tandai Tiba, if one was — noted, final at Terima
+  // (the-courier-charge-is-noted-at-tiba-and-final-at-terima). SHORT (owner, 2026-12-17: *"ongkir cod kosong -> tulisannya
+  // tidak ada saja, teksnya sm"*, *"jika ada angkanya saja … atau kasih saja singkat akan ditagih ke tim"*,
+  // the-warehouse-detail-says-its-cod-short): none, at any status, is *Tidak ada* at `sm`; one is its figure, its note and
+  // slip, and one short line — *Akan ditagih ke tim penjual* — noted or final alike.
   const delivery = section(
     "delivery",
     <DeliveryFacts
@@ -241,17 +243,7 @@ export function RestockWarehouseDetailPage() {
       party={{ label: t("restock.detail.from"), name: fromName, testId: "restock-detail-from" }}
       withCourierCharge
       courierCharge={
-        accepted || chargeNoted ? (
-          <CourierChargeFacts
-            request={request}
-            owed={
-              accepted
-                ? t("restock.detail.courierChargeOwedToUs", { team: fromName })
-                : t("restock.detail.courierChargeNotedToUs", { team: fromName })
-            }
-            slipUrl={doorPhotos.slip}
-          />
-        ) : undefined
+        <CourierChargeFacts request={request} owed={t("restock.detail.courierChargeBilled")} slipUrl={doorPhotos.slip} />
       }
     />,
     "restock-detail-info",
@@ -287,15 +279,15 @@ export function RestockWarehouseDetailPage() {
       data-testid="restock-detail-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
-      {/* THE STICKY STRIP — the section chips on a phone (always), and the title bar under them, drawn over the page once
-          the title has gone behind it. */}
+      {/* THE STICKY STRIP — the title bar, drawn over the page once the title has gone behind it. NO SECTION CHIPS ON A
+          PHONE (owner, 2026-12-17: *"di mobile navigasi tidak perlu, kedepannya juga begitu"*,
+          a-phone-detail-page-has-no-section-chips): the page is read top to bottom, and the strip held a row of the screen for it. */}
       <ProductStickyStrip
         prefix="restock-detail"
         stripRef={stick.strip}
         barRef={stick.bar}
         shown={stick.past}
         isMobile={isMobile}
-        chips={<SectionNav compact sections={navSections} ariaLabel={t("restock.detail.navLabel")} active={active} onSelect={scrollTo} />}
       >
         {titleRow(true)}
       </ProductStickyStrip>

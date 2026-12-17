@@ -59,9 +59,9 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — the title row is one row and its acts are their icons
-// (a-phone-header-action-is-an-icon); each line is a block, no headings (a-phone-reads-each-line-as-a-block); nothing runs
-// past the screen's edge (nothing-runs-past-a-phones-edge). 503 is counted in, so its blocks carry the problems and places.
+// A PHONE (every-page-has-a-mobile-story) — the title row's acts are their icons (a-phone-header-action-is-an-icon), its
+// badges a line under the resi; each line is a block, no headings (a-phone-reads-each-line-as-a-block); no section nav;
+// nothing runs past the screen's edge (nothing-runs-past-a-phones-edge). 503 is counted in, so its blocks carry the problems and places.
 export const Mobile: Story = {
   name: "Mobile",
   render: () => <At503 />,
@@ -75,5 +75,34 @@ export const Mobile: Story = {
     const rice = canvas.getByTestId("restock-detail-item-74");
     await expect(within(rice).getByTestId("restock-detail-broken-74-note")).toHaveTextContent("Karung sobek");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+    // A LINE IS NOT A CARD (owner, 2026-12-17: *"di mobile cardnya sepertinya tidak perlu"*, a-phones-lines-are-not-cards) —
+    // no border of its own inside the Produk card; one rule between the rice and the tea, none after the last.
+    for (const id of ["restock-detail-item-74", "restock-detail-item-72"]) {
+      await expect(getComputedStyle(canvas.getByTestId(id)).borderTopWidth).toBe("0px");
+    }
+    await expect(items.children).toHaveLength(3);
+    await expect(items.lastElementChild).toBe(canvas.getByTestId("restock-detail-item-72"));
+
+    // NO SECTION NAV ON A PHONE (owner, 2026-12-17: *"di mobile navigasi tidak perlu, kedepannya juga begitu"*,
+    // a-phone-detail-page-has-no-section-chips) — neither the chips over the page nor the side list.
+    await expect(canvas.queryByRole("navigation", { name: "Restock sections" })).toBeNull();
+    await expect(canvasElement.querySelectorAll("[data-testid^='section-nav-']")).toHaveLength(0);
+
+    // THE BADGES UNDER THE RESI (*"bagde diterima kurang dsb taruh di bawah resinya"*,
+    // the-phones-restock-badges-sit-under-the-resi) — Accepted and 1 missing on a line of their own, under the title.
+    const title = canvas.getByTestId("restock-detail-title");
+    const badges = canvas.getByTestId("restock-detail-badges");
+    await expect(within(badges).getByTestId("restock-detail-status")).toHaveTextContent("Accepted");
+    await expect(within(badges).getByTestId("restock-detail-missing")).toHaveTextContent("1 missing");
+    await expect(badges.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom - 0.5);
+    // The sticky bar's copy too (*"badge di bawah juga untuk yang sticky"*).
+    const bar = canvas.getByTestId("restock-detail-name-bar");
+    const barBadges = within(bar).getByTestId("restock-detail-sticky-badges");
+    await expect(barBadges).toHaveTextContent(/Accepted.*1 missing/);
+    await expect(barBadges.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      // The bar is aria-hidden until the title scrolls behind it, so its heading is read as hidden.
+      within(bar).getByRole("heading", { hidden: true }).getBoundingClientRect().bottom - 0.5,
+    );
   },
 };

@@ -3,12 +3,13 @@ import { expect, waitFor } from "storybook/test";
 
 import { SIDEBAR_OPEN, besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { expectTheTableFits, kirimanPlacement } from "../../../features/restock/storyLayout";
-import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
+import { At503, WAREHOUSE_DETAIL_META, loaded, placesOf } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — the page's arrangement: KIRIMAN BESIDE THE PRODUCTS ONLY WHERE BOTH FIT (owner: *"A"*,
 // the-delivery-card-stacks-when-the-page-is-narrow). The side-by-side layout is chosen by the room the PAGE AREA has, not by
 // the viewport's `xl`: beside the open sidebar a 1440px screen leaves the products 521px beside Kiriman's 20rem, and their
-// table needs ≈660 — so Kiriman goes below the products, as the stacked layout draws it, and nothing scrolls sideways.
+// table needs ≈532 (≈660 while a problem's worth and note sat in its cell) — so Kiriman goes below the products, as the
+// stacked layout draws it, and nothing scrolls sideways.
 // A page story draws no sidebar, so these stand one of its width beside the page (`besideTheOpenSidebar`).
 
 const meta = {
@@ -22,11 +23,11 @@ type Story = StoryObj<typeof meta>;
 /** 503, counted in: its places are read after the lines, and they are the table's widest cell. */
 async function countedIn(canvasElement: HTMLElement) {
   const canvas = await loaded(canvasElement);
-  await waitFor(() => expect(canvas.getByTestId("restock-detail-placement-74")).toHaveTextContent("A-01-1 (5), B-02-1 (2)"));
+  await waitFor(() => expect(placesOf(canvasElement, 74)).toBe("A-01-1 (5), B-02-1 (2)"));
   return canvas;
 }
 
-// 1440 BESIDE THE OPEN SIDEBAR — the page area is ≈907px, short of the products' ≈710 + the gap + 20rem: Kiriman below the
+// 1440 BESIDE THE OPEN SIDEBAR — the page area is ≈907px, short of the products' ≈582 + the gap + 20rem: Kiriman below the
 // products, above the note, and the table whole in its box. (Before: Kiriman beside, the table scrolling 139px sideways.)
 export const KirimanBelowBesideTheSidebarAt1440: Story = {
   name: "1440 beside the sidebar · Kiriman below",

@@ -25,6 +25,11 @@ import { restockTitleLead } from "./restockLabel";
 // THE WAREHOUSE'S PAGE TOO (the-warehouse-restock-detail-follows-the-screen-rules), without the order id
 // (`withOrderId={false}`): the store's reference is the selling team's purchase term, so there the tracking number — what
 // finds the box at the door — leads.
+//
+// `badgesUnder` — THE BADGES ON A LINE OF THEIR OWN, UNDER THE RESI (owner, 2026-12-17, the warehouse's page on a phone:
+// *"bagde diterima kurang dsb taruh di bawah resinya"*, the-phones-restock-badges-sit-under-the-resi): the status and the
+// marks leave the title's line, so the resi has the row beside the back arrow and the actions to itself. The bar's copy
+// too (*"badge di bawah juga untuk yang sticky"*).
 export function RestockTitleRow({
   stuck,
   request,
@@ -34,6 +39,7 @@ export function RestockTitleRow({
   badges,
   actions,
   withOrderId = true,
+  badgesUnder = false,
 }: {
   /** The bar's copy — smaller, its ids suffixed so the page's stay unique. */
   stuck: boolean;
@@ -46,6 +52,8 @@ export function RestockTitleRow({
   actions?: ReactNode;
   /** False on the warehouse's page — the tracking number leads. */
   withOrderId?: boolean;
+  /** The badges on their own line under the resi, not beside the title — the page's copy and the bar's alike. */
+  badgesUnder?: boolean;
 }) {
   const { t } = useTranslation();
   // What heads the row: the order id; with none, the tracking number; with neither, the restock's number — the rule the
@@ -53,6 +61,7 @@ export function RestockTitleRow({
   const { lead, orderId, receipt } = restockTitleLead(request, withOrderId);
   // The page's copy carries the test ids; the bar's carries none of the copy controls', so nothing is found twice.
   const id = (base: string) => (stuck ? undefined : base);
+  const under = badgesUnder;
 
   return (
     // On a phone the row is as tight as the bar's — every pixel beside the back arrow and the actions is the title's
@@ -97,7 +106,7 @@ export function RestockTitleRow({
               )}
             </HStack>
           </Heading>
-          {badges}
+          {!under && badges}
         </HStack>
 
         {/* The tracking number to copy, UNDER the order id — as a product's SKU sits under its name. */}
@@ -113,6 +122,12 @@ export function RestockTitleRow({
             ) : (
               <Span data-testid={id("restock-detail-tracking")}>—</Span>
             )}
+          </HStack>
+        )}
+
+        {under && badges && (
+          <HStack gap="2" wrap="wrap" data-testid={stuck ? "restock-detail-sticky-badges" : "restock-detail-badges"}>
+            {badges}
           </HStack>
         )}
       </Stack>

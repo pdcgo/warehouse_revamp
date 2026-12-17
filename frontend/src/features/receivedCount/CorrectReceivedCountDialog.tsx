@@ -287,7 +287,8 @@ export function CorrectReceivedCountDialog({
           {/* WHAT THE LINE SAYS, THEN THE COUNT AT ITS RIGHT — each figure in its tone on a grey pill (owner: *"angkanya
               berwarna dengan bg circle abu-abu"*); the box is Terima's (a-count-at-the-door-is-a-box-across-the-form). */}
           <Flex justify="space-between" align="flex-start" gap="card" wrap="wrap">
-            <Flex minH="10" align="center" gap="3" columnGap="4" wrap="wrap" data-testid={`rc-line-${id}-facts`}>
+            {/* As tall as the sm box beside it (36px), so the two read on one line. */}
+            <Flex minH="9" align="center" gap="2" columnGap="3" wrap="wrap" data-testid={`rc-line-${id}-facts`}>
               <Fact
                 label={subject === "restock" ? t("receivedCount.fact.ordered") : t("receivedCount.fact.sent")}
                 value={line.ceiling}
@@ -311,13 +312,15 @@ export function CorrectReceivedCountDialog({
                 gap={isMobile ? "1.5" : "2"}
                 w={isMobile ? "full" : undefined}
               >
-                <Field.Label mb="0" whiteSpace="nowrap">
+                {/* sm, the label and the box (owner, 2026-12-16: *"koreksi diterima dan input +- sm"*). */}
+                <Field.Label mb="0" fontSize="xs" whiteSpace="nowrap">
                   {t("receivedCount.real")}
                 </Field.Label>
                 <QuantityInput
                   value={draft.real}
                   onChange={(v) => set(line, { real: v })}
                   min={0}
+                  size="sm"
                   fill={isMobile}
                   boxed={!isMobile}
                   aria-label={t("receivedCount.realOf", { name: line.name })}
@@ -400,6 +403,7 @@ export function CorrectReceivedCountDialog({
     <SimpleGrid columns={3} gap="3" data-testid="rc-summary">
       <SummaryCard
         large
+        compact
         icon={Package}
         label={t("receivedCount.summary.units")}
         value={(before + more - less).toString()}
@@ -409,6 +413,7 @@ export function CorrectReceivedCountDialog({
       />
       <SummaryCard
         large
+        compact
         icon={PackagePlus}
         label={t("receivedCount.summary.more")}
         value={more > 0n ? `+${more}` : "0"}
@@ -419,6 +424,7 @@ export function CorrectReceivedCountDialog({
       />
       <SummaryCard
         large
+        compact
         icon={PackageMinus}
         label={t("receivedCount.summary.less")}
         value={less > 0n ? `−${less}` : "0"}
@@ -483,7 +489,9 @@ export function CorrectReceivedCountDialog({
   );
 
   // ONE SIMPLE LINE UNDER THE TITLE (owner: *"keterangan simpel"*), THEN THE SUMMARY — both in the header, so the summary
-  // stays in view while the lines scroll under it (owner, 2026-12-16: *"summary tidak ke scroll"*).
+  // stays in view while the lines scroll under it (owner, 2026-12-16: *"summary tidak ke scroll"*). A little smaller
+  // (*"summarynya juga sedikit lebih kecil"*: `compact`), and 12px to what scrolls under it, not 24 (*"gap summary ke
+  // bawahnya terlalu panjang"*): the header's foot 12px, the body's top none.
   const head = (title: ReactNode) => (
     <Stack gap="card" w="full">
       <Stack gap="1">
@@ -543,8 +551,10 @@ export function CorrectReceivedCountDialog({
             <Drawer.Backdrop />
             <Drawer.Positioner>
               <Drawer.Content ref={contentRef} roundedTop="l3" maxH="90dvh" data-testid="rc-sheet">
-                <Drawer.Header>{head(<Drawer.Title>{t("receivedCount.title")}</Drawer.Title>)}</Drawer.Header>
-                <Drawer.Body data-testid="rc-dialog">{body}</Drawer.Body>
+                <Drawer.Header pb="3">{head(<Drawer.Title>{t("receivedCount.title")}</Drawer.Title>)}</Drawer.Header>
+                <Drawer.Body pt="0" data-testid="rc-dialog">
+                  {body}
+                </Drawer.Body>
                 <Drawer.Footer>{buttons}</Drawer.Footer>
                 <Drawer.CloseTrigger asChild>
                   <CloseButton size="sm" />
@@ -574,8 +584,10 @@ export function CorrectReceivedCountDialog({
           <Dialog.Backdrop />
           <Dialog.Positioner>
             <Dialog.Content ref={contentRef} data-testid="rc-dialog">
-              <Dialog.Header>{head(<Dialog.Title>{t("receivedCount.title")}</Dialog.Title>)}</Dialog.Header>
-              <Dialog.Body data-testid="rc-body">{body}</Dialog.Body>
+              <Dialog.Header pb="3">{head(<Dialog.Title>{t("receivedCount.title")}</Dialog.Title>)}</Dialog.Header>
+              <Dialog.Body pt="0" data-testid="rc-body">
+                {body}
+              </Dialog.Body>
               <Dialog.Footer>{buttons}</Dialog.Footer>
               <Dialog.CloseTrigger asChild>
                 <CloseButton size="sm" />
@@ -589,7 +601,10 @@ export function CorrectReceivedCountDialog({
   );
 }
 
-/** One figure of the line — its name, then the number in its tone on a grey pill; a 0 stays grey. */
+/**
+ * One figure of the line — its name, then the number in its tone on a grey pill; a 0 stays grey. sm (owner, 2026-12-16:
+ * *"dipesan diterima dll buat sm"*): the name 12px, the pill Chakra's `sm` badge (20px, its number 12px bold).
+ */
 function Fact({
   label,
   value,
@@ -604,19 +619,20 @@ function Fact({
   const toned = value > 0n ? tone : undefined;
 
   return (
-    <Flex align="center" gap="1.5" data-testid={testId}>
-      <Text fontSize="sm" color="fg.muted">
+    <Flex align="center" gap="1" data-testid={testId}>
+      <Text fontSize="xs" color="fg.muted">
         {label}
       </Text>
       <Badge
         colorPalette="gray"
         variant="subtle"
+        size="sm"
         rounded="full"
-        minW="7"
-        h="6"
-        px="2"
+        minW="5"
+        h="5"
+        px="1.5"
         justifyContent="center"
-        fontSize="sm"
+        fontSize="xs"
         fontWeight="bold"
         color={toned ? `${toned}.fg` : "fg.muted"}
         data-tone={toned}

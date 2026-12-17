@@ -5,12 +5,14 @@ import { askedQuantity, brokenQuantity, goodQuantity, missingQuantity } from "./
 
 // WHAT THE BOX IS, IN FIVE CARDS (owner: *"di produk kasih statistik"*, then *"kurasa selling juga sama"*,
 // the-restock-page-leads-with-the-box) — the head of a restock page's Produk section, on both sides, from what the accept
-// recorded. The cards themselves are BoxStatCards, which Accept Delivery and Accept Return read too.
+// recorded. The cards themselves are BoxStatCards, which Accept Delivery and Accept Return read too. Here the four after
+// Produk say their share of what was ordered (the-restock-pages-box-cards-say-their-share).
 export function BoxStats({ request }: { request: RestockRequest }) {
   const items = request.items;
 
   return (
     <BoxStatCards
+      percentLines
       counted={request.status === RestockRequestStatus.ACCEPTED}
       products={items.length}
       ordered={askedQuantity(items)}

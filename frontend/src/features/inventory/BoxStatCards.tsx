@@ -4,6 +4,7 @@ import { Package, PackageCheck, PackageMinus, PackageOpen, PackageX } from "luci
 
 import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
 import { useIsMobile } from "../../layouts/shell";
+import { formatMarginPct } from "../orders/margin";
 
 // WHAT A BOX IS, IN FIVE CARDS — a restock page's from what its accept recorded (features/restock/BoxStats), Accept
 // Delivery's from what is being counted at the door (owner: *"di restock juga"*, *"ada summarynya"*,
@@ -23,6 +24,12 @@ import { useIsMobile } from "../../layouts/shell";
 // EVERY CARD AN ICON AND THE LARGE, HEAVIER FIGURE (owner, 2026-12-16: *"di detail dan accept restok, summarynya ada icon
 // dan lebih bold, kedepannya semua juga begitu"*, a-summary-card-carries-an-icon-and-a-bold-figure) — one family, the box
 // and what happened to it: Produk Package, Datang PackageOpen, Baik PackageCheck, Rusak PackageX, Kurang PackageMinus.
+//
+// `percentLines` — A RESTOCK PAGE'S FOUR SAY ONLY THEIR SHARE OF WHAT WAS ORDERED (owner, 2026-12-17: *"summary datang,
+// baik, rusak, kurang bawahnya persentase saja dari jumlah di pesan"*, then *"persentase kasih dari mana"*,
+// the-restock-pages-box-cards-say-their-share): once counted, Datang / Baik / Rusak / Kurang each read *96,7% dari 30
+// dipesan* under the figure — its share of Produk's *n pcs dipesan*, one decimal as the app writes a percentage
+// (formatMarginPct), and what it is a share of. Off, the cards keep their words (Terima, a return).
 export function BoxStatCards({
   counted,
   products,
@@ -36,6 +43,7 @@ export function BoxStatCards({
   notCountedLine,
   children,
   prefix = "restock-detail",
+  percentLines = false,
 }: {
   /** Anything counted yet — until then the four after the first read "—", not counted yet. */
   counted: boolean;
@@ -58,6 +66,8 @@ export function BoxStatCards({
   children?: ReactNode;
   /** The test ids' prefix: `<prefix>-stats`, `<prefix>-stat-products`, … */
   prefix?: string;
+  /** Once counted, the four after Produk say their share of what was ordered — *96,7% dari 30 dipesan* — in place of their words. */
+  percentLines?: boolean;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -67,6 +77,14 @@ export function BoxStatCards({
   const notYet = counted ? undefined : (notCountedLine ?? t("restock.detail.notCounted"));
   // A figure's tone only when there is something to say: counted, and more than none.
   const toneIf = <T extends string>(n: bigint, tone: T): T | undefined => (counted && n > 0n ? tone : undefined);
+  // A counted figure's share of what was ordered — or the line the card says otherwise.
+  const shareOr = (n: bigint, otherwise: ReactNode): ReactNode =>
+    counted && percentLines && ordered > 0n
+      ? t("restock.detail.stat.shareOfOrdered", {
+          share: formatMarginPct((Number(n) * 100) / Number(ordered)),
+          count: Number(ordered),
+        })
+      : otherwise;
 
   return (
     <SummaryStrip testId={`${prefix}-stats`}>
@@ -85,7 +103,7 @@ export function BoxStatCards({
         icon={PackageOpen}
         label={t("restock.detail.received")}
         value={counts(received)}
-        line={counted ? t("restock.detail.stat.ofOrdered", { count: Number(ordered) }) : notYet}
+        line={shareOr(received, counted ? t("restock.detail.stat.ofOrdered", { count: Number(ordered) }) : notYet)}
         testId={`${prefix}-stat-received`}
       />
       <SummaryCard
@@ -94,7 +112,7 @@ export function BoxStatCards({
         label={t("restock.detail.good")}
         value={counts(good)}
         valueTone={toneIf(good, "success")}
-        line={counted ? (goodLine ?? t("restock.detail.stat.intoStock")) : notYet}
+        line={shareOr(good, counted ? (goodLine ?? t("restock.detail.stat.intoStock")) : notYet)}
         testId={`${prefix}-stat-good`}
       />
       <SummaryCard
@@ -103,7 +121,7 @@ export function BoxStatCards({
         label={t("restock.problem.broken")}
         value={counts(broken)}
         valueTone={toneIf(broken, "error")}
-        line={counted ? brokenLine : notYet}
+        line={shareOr(broken, counted ? brokenLine : notYet)}
         testId={`${prefix}-stat-broken`}
       />
       <SummaryCard
@@ -112,7 +130,7 @@ export function BoxStatCards({
         label={t("restock.problem.missing")}
         value={counts(missing)}
         valueTone={toneIf(missing, "warning")}
-        line={notYet}
+        line={shareOr(missing, notYet)}
         testId={`${prefix}-stat-missing`}
       />
       {children}

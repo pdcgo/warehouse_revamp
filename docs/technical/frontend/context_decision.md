@@ -370,6 +370,8 @@ flowchart TB
 
 The desktop header is unchanged.
 
+🔄 **2026-12-17** — on the warehouse's restock page a phone's status and marks are a line UNDER the title (the resi), not in its row — the page's title and the sticky bar alike (owner: *"bagde diterima kurang dsb taruh di bawah resinya"*, *"badge di bawah juga untuk yang sticky"*, [the-phones-restock-badges-sit-under-the-resi](restock_decision.md#the-phones-restock-badges-sit-under-the-resi)). ⚠ Said on that page only: the other phone headers keep the status in their row until the owner says otherwise.
+
 ## a-phone-reads-each-line-as-a-block
 
 > Owner, in chat (2026-09-30): *"product itemsnya kepotong-potong karena terlalu sempit"*.
@@ -2634,6 +2636,8 @@ What it replaces: the route-chosen page canvas of the shell, and the *page canva
 
 What it replaces: small pictures that could not be opened, outside the order form.
 
+🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page: *"gambar produk kasih preview, kedepannya gambar ada previewnya"*. Applied there: each line's product cover opens in `ImagePreview`, titled with the product, its SKU under it; the package placeholder opens nothing (pinned by *Pages/Warehouse/Inventories/Restock/Detail/Products* `Product picture · opens its preview`). The rule stands as written — every small picture, from now on.
+
 ---
 
 ## an-arrival-is-set-arrived
@@ -2992,6 +2996,8 @@ before — stuck while reading               now
 | applied | a batch's page; the product's, a rack's and a restock's pages the day they are next worked on |
 
 What it replaces: on a phone, the section chips stuck over the page with the title bar under them.
+
+🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page (*"di mobile navigasi tidak perlu, kedepannya juga begitu"*), which still drew its chips: that page was worked on several times after 2026-11-28 without taking this rule. Applied there now (pinned by *Pages/Warehouse/Inventories/Restock/Detail* `Mobile`). ⚠ Still drawing chips on a phone: the selling team's restock page, an order's (seller), a warehouse order's, a product's, a discovered product's, a rack's, a shop's and a liability's — each takes the rule the day it is next worked on, as this section says.
 
 ## a-detail-heading-starts-at-the-gutter
 

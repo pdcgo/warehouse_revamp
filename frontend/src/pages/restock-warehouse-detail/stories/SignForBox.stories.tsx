@@ -90,8 +90,9 @@ export const TheChargeNotedAtTheDoorIsShown: Story = {
     const delivery = canvas.getByTestId("restock-detail-info");
     await waitFor(() => expect(within(delivery).getByTestId("restock-detail-courier-charge")).toHaveTextContent("Rp 15.000"));
     await expect(within(delivery).getByTestId("restock-detail-courier-charge-note")).toHaveTextContent("Biaya COD");
+    // The short line under it (the-warehouse-detail-says-its-cod-short).
     await expect(within(delivery).getByTestId("restock-detail-courier-charge-owed")).toHaveTextContent(
-      "Noted by this warehouse when the box was set arrived — final when it is accepted",
+      /^To be billed to the selling team$/,
     );
   },
 };

@@ -223,3 +223,35 @@ export const BoxedInARow: Story = {
     await waitFor(() => expect(box.getBoundingClientRect().width).toBeGreaterThan(one));
   },
 };
+
+/**
+ * A SIZE DOWN — `size="sm"` on the one-box look (owner, on Koreksi Jumlah Terima: *"koreksi diterima dan input +- sm"*): the
+ * box a field's height at sm (36px), the circles 32px, the glyph 12px, the figure 14px.
+ */
+export const BoxedSmall: Story = {
+  name: "Boxed, sm",
+  render: function Render(args) {
+    const [value, setValue] = useState("9");
+
+    return (
+      <Stack direction="row" align="center" gap="2" w="96">
+        <Text flex="1">Koreksi diterima</Text>
+        <QuantityInput {...args} boxed size="sm" value={value} onChange={setValue} testId="small-qty" />
+      </Stack>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByTestId("small-qty");
+    const box = input.closest<HTMLElement>("[data-qty-box]")!;
+    const minus = canvas.getByTestId("small-qty-minus").getBoundingClientRect();
+
+    await expect(box.getBoundingClientRect().height).toBe(36);
+    await expect(minus.width).toBe(32);
+    await expect(minus.height).toBe(32);
+    await expect(canvas.getByTestId("small-qty-minus").querySelector("svg")!.getBoundingClientRect().width).toBe(12);
+    await expect(getComputedStyle(input).fontSize).toBe("14px");
+    await userEvent.click(canvas.getByTestId("small-qty-plus"));
+    await waitFor(() => expect(input).toHaveValue("10"));
+  },
+};

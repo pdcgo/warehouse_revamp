@@ -30,6 +30,7 @@ import {
   Info,
   Package,
   PackageOpen,
+  Plus,
   Printer,
   SearchX,
   Tags,
@@ -736,10 +737,17 @@ export function RestockWarehousePage() {
                 </Table.Cell>
                 {/* THE TAG CELL OPENS UBAH TAG, NOT THE RESTOCK — for whoever may tag (owner: *"jangan buka detail di kolom
                     aksi dan tag jika punya modal, jika tidak buka detail"*, a-cell-with-a-modal-opens-it-not-the-record):
-                    the same popup as the ⋯'s *Ubah Tag*. A monitor has no popup, so the click opens the restock. */}
+                    the same popup as the ⋯'s *Ubah Tag*. A monitor has no popup, so the click opens the restock.
+                    AND IT SAYS SO (owner, 2026-12-17: *"kasih badge + circle untuk yang kosong, hover kolomnya bgnya buat
+                    lebih gelap khusus di tag ini"*, the-restock-tag-cell-offers-a-plus-and-darkens): with no tag it holds a
+                    round grey + where the chips would be, and under the pointer the cell alone goes a step darker than the
+                    lit row — only where the click opens Ubah Tag. */}
                 <Table.Cell
                   data-testid={`restock-tags-cell-${request.id}`}
                   data-opens={onTagsOf(request) ? "tags" : undefined}
+                  // `&&&` — over the row's own lighting (ROW_OPENS: `.row:is(:hover):not(:disabled) > td`, three classes and an
+                  // element); `&&` ties it at three classes and loses by the element.
+                  css={onTagsOf(request) ? { "&&&:is(:hover, [data-hover])": { bg: "bg.emphasized" } } : undefined}
                   onClick={
                     onTagsOf(request)
                       ? (e) => {
@@ -749,7 +757,23 @@ export function RestockWarehousePage() {
                       : undefined
                   }
                 >
-                  <RestockTagChips tags={tagsOfRequest(request)} narrow testId={`restock-tags-${request.id}`} />
+                  {onTagsOf(request) && tagsOfRequest(request).length === 0 ? (
+                    <Badge
+                      colorPalette="gray"
+                      variant="subtle"
+                      rounded="full"
+                      boxSize="6"
+                      p="0"
+                      justifyContent="center"
+                      role="img"
+                      aria-label={t("restock.tags.editItem")}
+                      data-testid={`restock-tags-add-${request.id}`}
+                    >
+                      <Icon as={Plus} boxSize="3.5" />
+                    </Badge>
+                  ) : (
+                    <RestockTagChips tags={tagsOfRequest(request)} narrow testId={`restock-tags-${request.id}`} />
+                  )}
                 </Table.Cell>
                 {/* CREATED AND ARRIVED (owner: *"ada tanggal dibuat dan sampai"*) — when it was raised (who raised it is
                     under the team), and when the box reached the door with who signed for it. */}
