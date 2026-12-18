@@ -1334,10 +1334,11 @@ func (x *RackHistory) GetNotes() string {
 // Only the warehouse's admin makes or renames a rack. A name is unique per warehouse, case-blind
 // (nama-rak-unik-per-gudang) — a clash answers AlreadyExists. There is no delete (rak-tidak-bisa-dihapus).
 type RackCreateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WarehouseId   uint64                 `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	ImageUrl      *string                `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3,oneof" json:"image_url,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WarehouseId uint64                 `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The address of a photo uploaded as a PUBLIC document (PRODUCT_IMAGE) of the warehouse.
+	ImageUrl      *string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3,oneof" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1442,7 +1443,8 @@ type RackUpdateRequest struct {
 	WarehouseId uint64                 `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
 	RackId      uint64                 `protobuf:"varint,2,opt,name=rack_id,json=rackId,proto3" json:"rack_id,omitempty"`
 	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	// Unset = the picture is removed.
+	// Unset = the picture stays as it is; empty = it is removed. So a rename from an old list never undoes a photo somebody
+	// else has saved since.
 	ImageUrl      *string `protobuf:"bytes,4,opt,name=image_url,json=imageUrl,proto3,oneof" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1636,21 +1638,21 @@ const file_warehouse_stock_v1_rack_proto_rawDesc = "" +
 	"\areceipt\x18\v \x01(\tR\areceipt\x12\"\n" +
 	"\rother_rack_id\x18\f \x01(\x04R\votherRackId\x12&\n" +
 	"\x0fother_rack_name\x18\r \x01(\tR\rotherRackName\x12\x14\n" +
-	"\x05notes\x18\x0e \x01(\tR\x05notes\"\x95\x01\n" +
+	"\x05notes\x18\x0e \x01(\tR\x05notes\"\x9f\x01\n" +
 	"\x11RackCreateRequest\x12'\n" +
 	"\fwarehouse_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\vwarehouseId\x12\x1d\n" +
-	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12 \n" +
-	"\timage_url\x18\x03 \x01(\tH\x00R\bimageUrl\x88\x01\x01:\b\x92\xb5\x18\x04\n" +
+	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12*\n" +
+	"\timage_url\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bH\x00R\bimageUrl\x88\x01\x01:\b\x92\xb5\x18\x04\n" +
 	"\x02\x06\tB\f\n" +
 	"\n" +
 	"_image_url\"$\n" +
 	"\x12RackCreateResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x04R\x02id\"\xb7\x01\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\"\xc1\x01\n" +
 	"\x11RackUpdateRequest\x12'\n" +
 	"\fwarehouse_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\vwarehouseId\x12 \n" +
 	"\arack_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06rackId\x12\x1d\n" +
-	"\x04name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12 \n" +
-	"\timage_url\x18\x04 \x01(\tH\x00R\bimageUrl\x88\x01\x01:\b\x92\xb5\x18\x04\n" +
+	"\x04name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12*\n" +
+	"\timage_url\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bH\x00R\bimageUrl\x88\x01\x01:\b\x92\xb5\x18\x04\n" +
 	"\x02\x06\tB\f\n" +
 	"\n" +
 	"_image_url\"\x14\n" +

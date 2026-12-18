@@ -30,11 +30,16 @@ export interface RackRecord {
   createdAt: Date;
 }
 
+/** A drawn shelf, standing in for a photo of one. */
+export const RACK_PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#cbd5e1"/><g fill="#b45309"><rect x="110" y="70" width="120" height="90"/><rect x="260" y="90" width="90" height="70"/><rect x="140" y="230" width="90" height="70"/><rect x="380" y="210" width="130" height="90"/><rect x="250" y="350" width="150" height="90"/></g><g fill="#1d4ed8"><rect x="70" y="40" width="16" height="420"/><rect x="554" y="40" width="16" height="420"/><rect x="70" y="160" width="500" height="14"/><rect x="70" y="300" width="500" height="14"/><rect x="70" y="440" width="500" height="14"/></g></svg>',
+)}`;
+
 export const stockRackSeed: RackRecord[] = [
   { id: 501n, warehouseId: STOCK_WAREHOUSE, name: "A-01", createdAt: daysAgo(60) },
   { id: 502n, warehouseId: STOCK_WAREHOUSE, name: "A-02", createdAt: daysAgo(60) },
   { id: 503n, warehouseId: STOCK_WAREHOUSE, name: "A-03", createdAt: daysAgo(45) },
-  { id: 504n, warehouseId: STOCK_WAREHOUSE, name: "B-01", createdAt: daysAgo(30) },
+  { id: 504n, warehouseId: STOCK_WAREHOUSE, name: "B-01", imageUrl: RACK_PHOTO, createdAt: daysAgo(30) },
   // Empty — the "only empty racks" filter has something to find.
   { id: 505n, warehouseId: STOCK_WAREHOUSE, name: "B-02", createdAt: daysAgo(10) },
   // A dash tells two racks apart (tanda-pisah-membedakan-nama-rak).

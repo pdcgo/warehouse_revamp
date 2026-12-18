@@ -7317,21 +7317,15 @@
         "name": "Nama rak",
         "namePlaceholder": "Contoh: A-01",
         "nameHelp": "Unik di gudang ini — A-01 dan a-01 dianggap sama, A-01 dan A-1 berbeda.",
-        "image": "Gambar",
-        "chooseImage": "Pilih Gambar",
+        "image": "Foto rak",
         "imageHelp": "Opsional — foto yang membantu petugas mengenali raknya.",
         "cancel": "Batal",
         "create": "Tambah Rak",
         "save": "Simpan",
         "created": "Rak {{name}} ditambahkan",
         "saved": "Rak disimpan",
-        "duplicateName": "Rak bernama {{name}} sudah ada di gudang ini."
-      },
-      "pending": {
-        "image": {
-          "label": "Gambar",
-          "reason": "belum ada kontrak upload — file yang dipilih tidak disimpan"
-        }
+        "duplicateName": "Rak bernama {{name}} sudah ada di gudang ini.",
+        "imageFailed": "Foto gagal diunggah, jadi rak belum disimpan. Coba lagi, atau pilih foto lain."
       },
       "emptyHint": "Daftarkan rak yang ada di gudang ini, dengan nama yang tertulis di tiap rak.",
       "skuCount_one": "{{count}} SKU",
@@ -7516,7 +7510,7 @@
       "pending": {
         "photo": {
           "label": "Foto barang rusak",
-          "reason": "belum ada kontrak unggah di stock_service — file yang dipilih tidak dikirim"
+          "reason": "halaman ini belum mengunggah foto — file yang dipilih tidak dikirim"
         }
       },
       "heading": "Tempatkan di Rak",

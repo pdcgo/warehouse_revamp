@@ -45,8 +45,8 @@ sequenceDiagram
   ≤256px, re-encoded as JPEG, and stored beside the asset. `thumbnail_url` (public types) lets the
   UI load a light preview fast. Generation is best-effort: a non-decodable image just yields no
   thumbnail, never a failed upload.
-- **Resource types split public from private.** `PROFILE_PICTURE` and `PRODUCT_IMAGE` are public —
-  shown inline from a stable URL. `GENERAL`, `ORDER_RECEIPT`, `PAYMENT_PROOF`, `SETTLEMENT_STATEMENT`, `ORDER_EXPORT`
+- **Resource types split public from private.** `PROFILE_PICTURE` and `PRODUCT_IMAGE` (a product's, and a stock_service
+  rack's photo) are public — shown inline from a stable URL. `GENERAL`, `ORDER_RECEIPT`, `PAYMENT_PROOF`, `SETTLEMENT_STATEMENT`, `ORDER_EXPORT`
   and `TABLE_EXPORT` (`00010` — a screen's table as .xlsx, a supplier tab's:
   [each-supplier-tab-exports-its-own-table](../../technical/frontend/suppliers_decision.md#each-supplier-tab-exports-its-own-table),
   uploaded as the person exporting, like the order list's export) are private — a statement is the .xlsx the settlement importer uploads **as a client of this contract**,

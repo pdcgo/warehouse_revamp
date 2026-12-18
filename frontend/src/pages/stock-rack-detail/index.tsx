@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Badge, Box, Flex, Grid, HStack, Heading, Icon, IconButton, Image, Span, Stack, Text, useBreakpointValue } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Grid, HStack, Heading, Icon, IconButton, Image, Span, Stack, Text, useBreakpointValue } from "@chakra-ui/react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FileText, History, Package, Pencil } from "lucide-react";
 
@@ -9,6 +9,7 @@ import { rpcError } from "../../api/clients";
 import { Fact, Section } from "../../components/chrome/DetailSection";
 import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { SectionNav } from "../../components/chrome/SectionNav";
+import { ImagePreview } from "../../components/feedback/ImagePreview";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
@@ -70,6 +71,7 @@ function RackPage({ rackId }: { rackId: bigint }) {
   const query = useStockRack(isWarehouse ? current?.teamId : undefined, rackId);
   const rack = query.data?.rack;
   const [dialog, setDialog] = useState<"adjust" | "move" | "edit" | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   usePageTitle({ record: rack?.name });
 
@@ -215,7 +217,21 @@ function RackPage({ rackId }: { rackId: bigint }) {
     <Section {...sectionProps("info")}>
       <Stack gap="card">
         <Fact label={t("stock.racks.form.image")}>
-          {rack.imageUrl && <Image src={rack.imageUrl} alt={rack.name} maxH="48" borderRadius="md" objectFit="cover" />}
+          {rack.imageUrl && (
+            <Button
+              variant="plain"
+              p="0"
+              h="auto"
+              minW="auto"
+              borderWidth="0"
+              cursor="zoom-in"
+              aria-label={t("productListItem.viewImage", { name: rack.name })}
+              data-testid="rack-detail-photo"
+              onClick={() => setPhotoOpen(true)}
+            >
+              <Image src={rack.imageUrl} alt={rack.name} maxH="48" borderRadius="md" objectFit="cover" />
+            </Button>
+          )}
         </Fact>
         <Fact label={t("stock.racks.table.createdAt")}>
           {rack.createdAt ? formatUnixDate(rack.createdAt.seconds) : undefined}
@@ -274,6 +290,10 @@ function RackPage({ rackId }: { rackId: bigint }) {
         {wide && info}
       </Grid>
 
+      <ImagePreview
+        target={photoOpen && rack.imageUrl ? { src: rack.imageUrl, title: rack.name } : null}
+        onClose={() => setPhotoOpen(false)}
+      />
       {dialog === "adjust" && <AdjustStockDialog warehouseId={current.teamId} from={from} open onOpenChange={onOpenChange} />}
       {dialog === "move" && <MoveRackDialog warehouseId={current.teamId} from={from} open onOpenChange={onOpenChange} />}
       {dialog === "edit" && <RackFormDialog warehouseId={current.teamId} rack={rack} open onOpenChange={onOpenChange} />}

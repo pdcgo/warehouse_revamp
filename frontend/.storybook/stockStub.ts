@@ -260,7 +260,7 @@ export const stockRackService: Partial<ServiceImpl<typeof RackService>> = {
       throw fail(Code.AlreadyExists, `rack "${req.name.trim()}" already exists in this warehouse`);
     }
     rack.name = req.name.trim();
-    rack.imageUrl = req.imageUrl;
+    if (req.imageUrl !== undefined) rack.imageUrl = req.imageUrl || undefined;
     return {};
   },
 

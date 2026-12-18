@@ -14,7 +14,7 @@ export interface PlaceRow {
   count: string;
   rack?: PickedRack;
   notes: string;
-  /** Picked, NOT sent — there is no upload contract yet (PLACEMENT_PENDING `photo`). */
+  /** Picked, NOT sent — this page does not upload it yet (PLACEMENT_PENDING `photo`). */
   photo: DoorPhoto | null;
 }
 

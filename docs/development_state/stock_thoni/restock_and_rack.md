@@ -112,12 +112,19 @@ Decision: [detail-rak-punya-halaman-sendiri](../../business/stock_thoni/context_
 When orders take stock: `rackPlacedSQL` and `placedLines` must add the taken units back, the take and its release become history
 events, and the release needs its own time (`ORDER_SLOT_MAP` only flips `type`; `ORDER_TAKES` has no `released_at`).
 
+## The rack's photo (2026-12-18)
+
+`RackFormDialog` uploads it on the save, then sends its address as `image_url`. On `RackUpdate` an unset
+`image_url` keeps the photo and an empty one removes it, so a rename from an old list does not undo somebody else's photo. It is a PUBLIC document of
+the warehouse, type `PRODUCT_IMAGE`: no new type, so no change to document_service. `features/stock/shrinkPhoto.ts` makes it at most
+1600px first, because the list and the page draw the same file. Cancel during the upload saves nothing. A replaced or removed
+photo's file stays in storage, as a product's does. Stories: *Pages/Stock/Racks/Photo*.
+
 ## Pending marks on screen
 
 | page | mark | kind | why |
 | --- | --- | --- | --- |
-| racks | `image` | dropped | no upload contract |
-| placement | `photo` | dropped | no upload contract |
+| placement | `photo` | dropped | the upload exists, this page does not call it yet |
 
 ## Not done
 

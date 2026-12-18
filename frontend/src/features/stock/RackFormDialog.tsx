@@ -1,16 +1,19 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, CloseButton, Dialog, Field, FileUpload, Icon, Input, Portal, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, Dialog, Field, Fieldset, Icon, Input, Portal, Stack, Text } from "@chakra-ui/react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ImagePlus, Plus, Save } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
-import { NotImplemented } from "../pending/NotImplemented";
-import { useSaveStockRack } from "./queries";
+import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
 import type { Rack } from "../../gen/warehouse/stock/v1/rack_pb";
-import { RACKS_PENDING } from "./racksPending";
+import { useDocumentUpload } from "../documents/useDocumentUpload";
+import { PhotoPick } from "../restock/PhotoPick";
+import { type DoorPhoto, keptDoorPhoto } from "../restock/doorPhoto";
+import { useSaveStockRack } from "./queries";
+import { shrinkPhoto } from "./shrinkPhoto";
 
 // rack.proto: a name is 1–100 — the box stops where the server would refuse, and the count says so
 // (a-limited-field-shows-its-count).
@@ -20,6 +23,9 @@ const NAME_MAX = 100;
 // the error over the fields, an example and a count under each, the save button carrying its icon. rack_flow.md lets the
 // admin change exactly what it lets them set: the name, unique in this warehouse whatever its case
 // (nama-rak-unik-per-gudang), and a picture. There is no delete (rak-tidak-bisa-dihapus), so the dialog offers none.
+//
+// The picture goes up ON THE SAVE, so a form shut without saving leaves no file behind. It is stored as a product image is:
+// the public kind with a lasting address, which a list draws without asking for a link per row.
 export function RackFormDialog({
   warehouseId,
   rack,
@@ -36,17 +42,53 @@ export function RackFormDialog({
   const editing = rack !== undefined;
 
   const [name, setName] = useState(rack?.name ?? "");
+  const [photo, setPhoto] = useState<DoorPhoto | null>(rack?.imageUrl ? keptDoorPhoto("", rack.imageUrl) : null);
   const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
   const save = useSaveStockRack();
+  const { upload } = useDocumentUpload({ teamId: warehouseId, resourceType: DocumentResourceType.PRODUCT_IMAGE });
+  // A refused save keeps its uploaded photo, so saving again does not send the same file twice.
+  const uploaded = useRef<{ file: File; url: string } | null>(null);
+  const busy = uploading || save.isPending;
+  // Shut while the photo was still going up: Cancel means nothing is saved.
+  const shut = useRef(false);
+  useEffect(() => {
+    shut.current = false;
+    return () => {
+      shut.current = true;
+    };
+  }, []);
 
-  function submit(event: FormEvent) {
+  // What the save says of the photo: nothing when it was not touched, "" when it was taken off, else its new address.
+  async function pictureUrl(): Promise<string | undefined> {
+    const file = photo?.file;
+    if (!file) return rack?.imageUrl && !photo ? "" : undefined;
+    if (uploaded.current?.file !== file) {
+      uploaded.current = { file, url: (await upload(await shrinkPhoto(file))).publicUrl };
+    }
+
+    return uploaded.current.url;
+  }
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
     const trimmed = name.trim();
 
+    let imageUrl: string | undefined;
+    setUploading(true);
+    try {
+      imageUrl = await pictureUrl();
+    } catch {
+      setError(t("stock.racks.form.imageFailed"));
+      return;
+    } finally {
+      setUploading(false);
+    }
+    if (shut.current) return;
+
     save.mutate(
-      // The picture is not sent: there is no upload contract yet (pending `image`). Editing keeps what is there.
-      { warehouseId, rackId: rack?.id, name: trimmed, imageUrl: rack?.imageUrl },
+      { warehouseId, rackId: rack?.id, name: trimmed, imageUrl },
       {
         onSuccess: () => {
           toaster.create({
@@ -93,6 +135,8 @@ export function RackFormDialog({
                     <Input
                       value={name}
                       maxLength={NAME_MAX}
+                      // Still while it saves — read-only, so the focus stays to correct a refused name.
+                      readOnly={busy}
                       placeholder={t("stock.racks.form.namePlaceholder")}
                       data-testid="rack-name"
                       onChange={(e) => setName(e.target.value)}
@@ -102,20 +146,11 @@ export function RackFormDialog({
                   </Field.Root>
 
                   <Field.Root>
-                    <Field.Label>
-                      {t("stock.racks.form.image")}
-                      <NotImplemented list={RACKS_PENDING} id="image" />
-                    </Field.Label>
-                    <FileUpload.Root accept="image/*" maxFiles={1}>
-                      <FileUpload.HiddenInput />
-                      <FileUpload.Trigger asChild>
-                        <Button variant="outline">
-                          <Icon as={ImagePlus} boxSize="4" />
-                          {t("stock.racks.form.chooseImage")}
-                        </Button>
-                      </FileUpload.Trigger>
-                      <FileUpload.List />
-                    </FileUpload.Root>
+                    <Field.Label>{t("stock.racks.form.image")}</Field.Label>
+                    {/* A photo changed while it saves would not be the one sent. */}
+                    <Fieldset.Root disabled={busy}>
+                      <PhotoPick value={photo} onChange={setPhoto} alt={name} fromGallery testId="rack-photo" />
+                    </Fieldset.Root>
                     <Field.HelperText>{t("stock.racks.form.imageHelp")}</Field.HelperText>
                   </Field.Root>
                 </Stack>
@@ -128,7 +163,7 @@ export function RackFormDialog({
                 <Button
                   type="submit"
                   colorPalette="brand"
-                  loading={save.isPending}
+                  loading={busy}
                   disabled={name.trim() === ""}
                   data-testid="submit-rack"
                 >

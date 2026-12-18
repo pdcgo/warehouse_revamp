@@ -27,6 +27,7 @@ export function PhotoPick({
   value,
   onChange,
   uploadTo,
+  fromGallery,
   alt,
   mark,
   testId,
@@ -35,6 +36,8 @@ export function PhotoPick({
   onChange: (photo: DoorPhoto | null) => void;
   /** The team the photo is kept under — given, a pick is uploaded at once; absent, it is only shown. */
   uploadTo?: bigint;
+  /** Lets a phone choose a picture it already has, instead of going straight to the camera. */
+  fromGallery?: boolean;
   /** What the picture shows — said to a screen reader. */
   alt: string;
   mark?: ReactNode;
@@ -119,7 +122,7 @@ export function PhotoPick({
       <FileUpload.Root
         key={`${file ? `${file.name}:${file.lastModified}` : value ? `kept:${value.documentId}` : "none"}:${pickerKey}`}
         accept="image/*"
-        capture="environment"
+        capture={fromGallery ? undefined : "environment"}
         maxFiles={1}
         disabled={uploading}
         onFileChange={(details) => {

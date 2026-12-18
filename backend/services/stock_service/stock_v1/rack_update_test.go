@@ -35,8 +35,26 @@ func TestRackUpdate(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 
-	t.Run("an unset picture removes it", func(t *testing.T) {
-		_, err := svc.RackUpdate(as(staff), connect.NewRequest(&stockv1.RackUpdateRequest{WarehouseId: warehouse, RackId: a, Name: "A-01-ATAS"}))
+	t.Run("an unset picture stays", func(t *testing.T) {
+		_, err := svc.RackUpdate(as(staff), connect.NewRequest(&stockv1.RackUpdateRequest{WarehouseId: warehouse, RackId: a, Name: "A-01-B"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var again m.Rack
+
+		err = db.First(&again, a).Error
+		if err != nil || again.Name != "A-01-B" || again.ImageURL == nil || *again.ImageURL != pic {
+			t.Fatalf("got %+v, %v", again, err)
+		}
+	})
+
+	t.Run("an empty picture removes it", func(t *testing.T) {
+		none := ""
+
+		_, err := svc.RackUpdate(as(staff), connect.NewRequest(&stockv1.RackUpdateRequest{
+			WarehouseId: warehouse, RackId: a, Name: "A-01-ATAS", ImageUrl: &none,
+		}))
 		if err != nil {
 			t.Fatal(err)
 		}

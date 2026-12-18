@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  Avatar,
   Badge,
   Box,
   Button,
@@ -11,7 +12,6 @@ import {
   Heading,
   Icon,
   IconButton,
-  Image,
   Span,
   Stack,
   Table,
@@ -27,14 +27,13 @@ import { RowMenuButton, type RowMenuItem } from "../../components/chrome/RowMenu
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { IconHint } from "../../components/feedback/IconHint";
+import { ImagePreview } from "../../components/feedback/ImagePreview";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { AdjustStockDialog } from "../../features/stock/AdjustStockDialog";
 import { MoveRackDialog } from "../../features/stock/MoveRackDialog";
 import { RackFormDialog } from "../../features/stock/RackFormDialog";
 import { type RackSortKey, useStockRacks } from "../../features/stock/queries";
-import { RACKS_PENDING } from "../../features/stock/racksPending";
 import { isWarehouseAdmin } from "../../features/stock/warehouseAdmin";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import type { Rack } from "../../gen/warehouse/stock/v1/rack_pb";
@@ -84,6 +83,8 @@ export function StockRacksPage() {
   const [moving, setMoving] = useState<Rack | null>(null);
   // The rack whose stock is being adjusted; null when shut.
   const [adjusting, setAdjusting] = useState<Rack | null>(null);
+  // The rack whose photo is open big; null when shut.
+  const [viewing, setViewing] = useState<Rack | null>(null);
 
   const term = useDebounced(q.trim());
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
@@ -132,14 +133,38 @@ export function StockRacksPage() {
     </Badge>
   );
 
-  const picture = (rack: Rack) =>
-    rack.imageUrl ? (
-      <Image src={rack.imageUrl} alt="" boxSize="8" borderRadius="sm" objectFit="cover" flexShrink={0} />
-    ) : (
-      <Box boxSize="8" borderRadius="sm" bg="bg.muted" display="grid" placeItems="center" flexShrink={0}>
-        <Icon as={Warehouse} boxSize="4" color="fg.muted" />
-      </Box>
+  // The photo opens big without opening the rack (a-small-picture-opens-its-preview); a rack with none shows the icon.
+  const picture = (rack: Rack) => {
+    const avatar = (
+      <Avatar.Root shape="rounded" size="xs" colorPalette="gray" flexShrink={0}>
+        <Avatar.Fallback>
+          <Icon as={Warehouse} boxSize="4" />
+        </Avatar.Fallback>
+        <Avatar.Image src={rack.imageUrl} alt="" />
+      </Avatar.Root>
     );
+    if (!rack.imageUrl) return avatar;
+
+    return (
+      <Button
+        variant="plain"
+        p="0"
+        h="auto"
+        minW="auto"
+        borderWidth="0"
+        flexShrink={0}
+        cursor="zoom-in"
+        aria-label={t("productListItem.viewImage", { name: rack.name })}
+        data-testid={`rack-photo-${rack.id}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setViewing(rack);
+        }}
+      >
+        {avatar}
+      </Button>
+    );
+  };
 
   // The row's three acts, ALWAYS three, the ones that cannot be taken greyed (aksi-rak-tiga-tombol-sebaris): adjust its
   // stock (the admin — an EMPTY rack too, goods are found there), move its goods (any member, a rack holding something),
@@ -364,8 +389,6 @@ export function StockRacksPage() {
         )}
       </Flex>
 
-      <NotImplementedSummary list={RACKS_PENDING} />
-
       <FilterBar testId="racks-filter" active={filtering > 0} count={filtering} onClear={clearFilters}>
         <FilterSearch
           value={q}
@@ -418,6 +441,11 @@ export function StockRacksPage() {
           setPage(1);
         }}
         testId="racks-pager"
+      />
+
+      <ImagePreview
+        target={viewing?.imageUrl ? { src: viewing.imageUrl, title: viewing.name } : null}
+        onClose={() => setViewing(null)}
       />
 
       {adjusting && (

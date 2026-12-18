@@ -7358,21 +7358,15 @@
         "name": "Rack name",
         "namePlaceholder": "e.g. A-01",
         "nameHelp": "Unique in this warehouse — A-01 and a-01 are the same name, A-01 and A-1 are not.",
-        "image": "Picture",
-        "chooseImage": "Choose Picture",
+        "image": "Rack photo",
         "imageHelp": "Optional — a photo that helps a picker recognise the rack.",
         "cancel": "Cancel",
         "create": "Add Rack",
         "save": "Save",
         "created": "Rack {{name}} added",
         "saved": "Rack saved",
-        "duplicateName": "A rack named {{name}} already exists in this warehouse."
-      },
-      "pending": {
-        "image": {
-          "label": "Picture",
-          "reason": "no upload contract yet — the chosen file is not saved"
-        }
+        "duplicateName": "A rack named {{name}} already exists in this warehouse.",
+        "imageFailed": "The photo could not be uploaded, so the rack is not saved yet. Try again, or pick another photo."
       },
       "emptyHint": "Register the racks this warehouse has, by the name written on each.",
       "skuCount_one": "{{count}} SKU",
@@ -7557,7 +7551,7 @@
       "pending": {
         "photo": {
           "label": "Photo of broken units",
-          "reason": "stock_service has no upload contract yet — the picked file is not sent"
+          "reason": "this page does not upload the photo yet — the picked file is not sent"
         }
       },
       "heading": "Place on Racks",

@@ -7,8 +7,8 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 export type PlacementPendingId = "photo";
 
 const PARTS: PendingPart<PlacementPendingId>[] = [
-  // BrokenSlotPlacement carries an image_of_proof_url, but stock_service has no upload contract yet: the file is
-  // picked and shown, and the request goes without a URL.
+  // BrokenSlotPlacement carries an image_of_proof_url and the upload exists, but this page does not call it yet: the file
+  // is picked and shown, and the request goes without a URL.
   { id: "photo", kind: "dropped" },
 ];
 
