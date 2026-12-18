@@ -204,6 +204,11 @@ message SortOption {
   // A rate ranks only rows with at least this sample; the rest follow, unranked
   // (a-rate-ranks-only-above-its-minimum-sample). 0 = no minimum. Only on a FIELD_STAT_TYPE_RATIO field.
   int64 rank_min_sample = 2;
+  // The sample `rank_min_sample` is counted in, by its proto name — the column a search compares with the minimum
+  // (the-sort-is-generated-whole): settlement's `take_rate` → `sales`, supplier's `broken_rate` → `units`. Required
+  // with a minimum, refused without one. A field of the same metric must be a single number; a name that is no field
+  // is a column the metric's query carries beside the rate (supplier's `units`). An option only: nothing on the wire.
+  string rank_sample_field = 3;
 }
 
 // FieldStatType — what kind of number a metric's field is (a-field-declares-its-stat-type). Every number field of a

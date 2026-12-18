@@ -133,12 +133,13 @@ returns false and the option appears absent.
 
 **Go, and `cd frontend && npm install`.** No Buf account, no BSR token.
 
-All three plugins are `local:` and pinned where the pin cannot drift:
+All four plugins are `local:` and pinned where the pin cannot drift:
 
 | plugin | pinned by |
 | --- | --- |
 | `protoc-gen-go` | a `tool` directive in the root [go.mod](../../go.mod) |
 | `protoc-gen-connect-go` | the same |
+| `metric_generate` | the same, with a `replace` into [backend/pkgs/san_analytic](../../backend/pkgs/san_analytic/go.mod) — a folder of this repo with its own module; it writes `<name>v1metric/` beside the connect package for every proto file holding a metric ([san_analytic's decisions](../technical/packages/san_analytic/context_decision.md#the-metric-code-is-its-own-package-beside-connect)) |
 | `protoc-gen-es` | a devDependency in [frontend/package.json](../../frontend/package.json) |
 
 That is deliberate: **a generator and the runtime it generates against must be the same version.**

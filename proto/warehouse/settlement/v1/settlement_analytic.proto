@@ -118,6 +118,7 @@ message SettlementMetric {
     (warehouse.analytic_base.v1.metric_sort) = {
       can_sort: true
       rank_min_sample: 1000000
+      rank_sample_field: "sales"
     },
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_RATIO
   ];

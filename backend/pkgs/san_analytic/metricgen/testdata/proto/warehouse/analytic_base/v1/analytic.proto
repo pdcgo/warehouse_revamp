@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+// A TRIMMED COPY of the real proto/warehouse/analytic_base/v1/analytic.proto — the options under the same package and
+// numbers, since the generator finds them by name; no buf.validate, so the test module has no dependency.
+package warehouse.analytic_base.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "example.com/gen/warehouse/analytic_base/v1;analytic_basev1";
+
+enum SortType {
+  SORT_TYPE_UNSPECIFIED = 0;
+  SORT_TYPE_DESC = 1;
+  SORT_TYPE_ASC = 2;
+}
+
+message MetricSort {
+  string metric_id = 1;
+  string field = 2;
+  SortType sort_type = 3;
+}
+
+message DateRangeFilter {
+  string date_min = 1;
+  string date_max = 2;
+}
+
+message TeamFilter {
+  uint64 team_id = 1;
+}
+
+message ShopFilter {
+  uint64 shop_id = 1;
+}
+
+message FilterItem {
+  reserved 2;
+
+  oneof f {
+    DateRangeFilter date_range_filter = 1;
+    TeamFilter team_filter = 4;
+    ShopFilter shop_filter = 5;
+  }
+}
+
+enum FilterType {
+  reserved 2;
+
+  FILTER_TYPE_UNSPECIFIED = 0;
+  FILTER_TYPE_DATE_RANGE = 1;
+  FILTER_TYPE_TEAM = 4;
+  FILTER_TYPE_SHOP = 5;
+}
+
+message PaginationFilter {
+  int32 offset = 1;
+  int32 limit = 2;
+}
+
+enum GroupType {
+  GROUP_TYPE_UNSPECIFIED = 0;
+  GROUP_TYPE_SUMMARY = 1;
+  GROUP_TYPE_DAILY = 2;
+  GROUP_TYPE_WEEKLY = 3;
+  GROUP_TYPE_SHOP = 7;
+  GROUP_TYPE_TEAM = 9;
+  GROUP_TYPE_CHANGE_TYPE = 14;
+}
+
+message MetricOption {
+  repeated FilterType supported_filters = 1;
+  repeated FilterType required_filters = 2;
+  repeated GroupType supported_group_by = 3;
+  string metric_id = 4;
+}
+
+extend google.protobuf.MessageOptions {
+  MetricOption metric = 50003;
+}
+
+message SortOption {
+  bool can_sort = 1;
+  int64 rank_min_sample = 2;
+  string rank_sample_field = 3;
+}
+
+enum FieldStatType {
+  FIELD_STAT_TYPE_UNSPECIFIED = 0;
+  FIELD_STAT_TYPE_RATIO = 1;
+  FIELD_STAT_TYPE_QTY = 2;
+  FIELD_STAT_TYPE_CURRENCY = 3;
+}
+
+extend google.protobuf.FieldOptions {
+  SortOption metric_sort = 50003;
+  FieldStatType field_stat_type = 50004;
+}
+
+message IDList {
+  repeated uint64 ids = 1;
+}
+
+message DayList {
+  repeated string days = 1;
+}
+
+message MetricKeys {
+  oneof k {
+    IDList ids = 1;
+    DayList days = 2;
+  }
+}

@@ -1363,7 +1363,7 @@ var File_warehouse_settlement_v1_settlement_analytic_proto protoreflect.FileDesc
 
 const file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc = "" +
 	"\n" +
-	"1warehouse/settlement/v1/settlement_analytic.proto\x12\x17warehouse.settlement.v1\x1a\x1bbuf/validate/validate.proto\x1a)warehouse/analytic_base/v1/analytic.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\xc7\x02\n" +
+	"1warehouse/settlement/v1/settlement_analytic.proto\x12\x17warehouse.settlement.v1\x1a\x1bbuf/validate/validate.proto\x1a)warehouse/analytic_base/v1/analytic.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\xce\x02\n" +
 	"\x10SettlementMetric\x12 \n" +
 	"\x05sales\x18\x01 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x05sales\x12&\n" +
@@ -1372,8 +1372,8 @@ const file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc = "" +
 	"\twithdrawn\x18\x03 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\twithdrawn\x12\x1c\n" +
 	"\x03gap\x18\x04 \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x03gap\x120\n" +
-	"\ttake_rate\x18\x05 \x01(\x01B\x0e\x9a\xb5\x18\x06\b\x01\x10\xc0\x84=\xa0\xb5\x18\x01H\x00R\btakeRate\x88\x01\x01\x124\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x03gap\x127\n" +
+	"\ttake_rate\x18\x05 \x01(\x01B\x15\x9a\xb5\x18\r\b\x01\x10\xc0\x84=\x1a\x05sales\xa0\xb5\x18\x01H\x00R\btakeRate\x88\x01\x01\x124\n" +
 	"\x10position_to_date\x18\x06 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x04R\x0epositionToDate:+\x9a\xb5\x18'\n" +
 	"\x04\x01\x04\x05\b\x12\x01\x01\x1a\b\x01\x02\x03\x04\x05\t\a\n" +

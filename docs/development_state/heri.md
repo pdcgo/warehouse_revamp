@@ -7,6 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-18 · the analytic reads start coming from a code generator
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Tested: Analytic's Ads expense and Expenses are answered by generated code — the first of six services (#464)** | Nothing on the screen changes: Analytic's *Ads expense* and *Expenses* answer exactly as before (their tests pass unchanged). Behind it, the code that checks a report's filters, groups and sort and fills its rows is now written by a generator from each metric's definition, so a filter or group the definition lists but the code forgets stops the build instead of quietly answering a wrong figure. Expense is the pilot; settlement, finance, selling, inventory and supplier follow, one slice each. Tested. |
+
 ## 2026-12-15 · Laporan Keuangan goes live
 
 | What shipped | What it means for a person |

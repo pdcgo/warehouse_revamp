@@ -165,6 +165,14 @@ jobs:
             (cd "$m" && go vet ./... && go test ./...)
           done
 
+      # san_analytic is a FOLDER of this repo with its own module, not a submodule (the-build-defaults-are-confirmed):
+      # root `./...` never enters it and the loop above reads .gitmodules only — so its generator tests run here, by name.
+      - name: go test (san_analytic)
+        working-directory: backend/pkgs/san_analytic
+        run: |
+          go vet ./...
+          go test ./...
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22

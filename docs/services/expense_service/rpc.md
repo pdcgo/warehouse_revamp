@@ -427,6 +427,13 @@ Built 2026-11-06 — [expense-has-ads-and-expenses](../../business/analytic/rpc_
 `proto/warehouse/expense/v1/expense_analytic.proto`, handlers `expense_v1/metric_{shared,search,data,fold,refold}.go`,
 the report `expense_metric_daily_reports` (00006; `flow` 00007; `type` 00009).
 
+**Since backlog #464 (the san_analytic pilot) `MetricSearch` and `MetricData` are GENERATED** —
+`backend/gen/warehouse/expense/v1/expensev1metric/expense_analytic.metric.go`, written by `buf generate` from the
+proto's analytic options ([san_analytic's decisions](../../technical/packages/san_analytic/context_decision.md)): the
+request checks, the sort, the page, the zero-fill and the answer. This service writes only `metric_query.go` —
+`New<Metric>Query(ctx, teamID)` per metric (the reader rule inside it), each filter and group as a method, the key-0
+rule and the sums named after the proto fields. Nothing on the wire changed.
+
 | metric | fields | filters | groups |
 | --- | --- | --- | --- |
 | **Ads expense** `metrics/ads` | `amount` — the ADS kind | date range (required), shop, team (the seller), user | shop, seller, warehouse, created by, daily / weekly / monthly / yearly |
@@ -447,7 +454,7 @@ sequenceDiagram
   Note over M: an expense on its occurred_at, a correction on the day it is MADE, for who made it
   A->>E: MetricSearch — keys of one group, ranked
   A->>E: MetricData — the keys' figures, and the headline grouped by SUMMARY with rows_group
-  E->>M: one grouped SELECT per call
+  E->>M: one grouped SELECT per asked metric — the generated code around metric_query.go
 ```
 
 | | |
@@ -463,7 +470,7 @@ sequenceDiagram
 | by type (backlog #107) | each report row is one type's (`type`, part of the key — [analytic/expense_metric.md](../../acceptances/analytic/expense_metric.md) givens 6–22). A type field is the type's net signed by its direction as Biaya's month card shows it (`ExpenseTotals.by_type`), so the type fields plus the rows from before the types add up to `total`. Rows written before expense 00009 carry type 0: their group and the total only, never a type field — until a re-fold of their day. The sums run in two steps (`metricGrouped`: one `SUM` per key, kind, flow and type, then the twenty-six `FILTER`ed sums over those) — the same figures, at the eight-sum read's cost |
 | re-fold | `MetricDayRefold` (`metric_refold.go`) — `san report refold --report expense-daily --team <id> --date <day>` ([san.md](../../tools/san.md#report-refold)): the team's day rebuilt from `expense_records` through the fold's own `metricEntryOf` (expenses of the day by `occurred_at`, corrections made that day by `created_at` in WIB), a matching row left as it is, a stale one (an untyped row whose expenses now sit under their types) deleted. Takes the report in SHARE ROW EXCLUSIVE BEFORE reading the records, so a writer that reaches its fold meanwhile waits and adds on top (`TestInterleave_MetricDayRefold_AFoldInTheGapWaitsForTheReplace`) |
 | concurrency | one upsert per row, the transaction's last statement — see [lock-order.md](../../../audits/services/expense_service/concurrency/lock-order.md) |
-| perf | one query per read; a team's year 1–2 ms, root's every-team year 23–25 ms (the root scan, as the order metrics and Lost stock); create / adjust with the fold ~1 ms (`TestPerf_ExpenseMetric`, ~137 000 report rows). With the type fields (backlog #107, ~219 000 rows): a team's reads 1–3 ms (before 1–3.4), root's year 36–47 ms (before 34–49 — the twenty-six sums on every row read 63–94 ms for the root headline, hence the two-step sum), create / adjust with the fold ~2 ms (before 2.2–3.4); a sort by a type field 2.5 ms (a team), 36–44 ms (root); a day re-fold of a busy team's day (60 records, 6 corrections) 5.4–5.7 ms, the day's expenses read on `expense_records_team_period_idx` (`TestPerf_ExpenseMetricTypes`) |
+| perf | one query per asked metric (since #464: Ads expense + Expenses in one MetricData is two — a seller's headline 1.7 → 2.8 ms, their 30 days 1.5 → 2.0 ms; every one-metric read the same or faster, `TestPerf_ExpenseMetric`, best of two rounds, VACUUMed between); before #464 one query per read; a team's year 1–2 ms, root's every-team year 23–25 ms (the root scan, as the order metrics and Lost stock); create / adjust with the fold ~1 ms (`TestPerf_ExpenseMetric`, ~137 000 report rows). With the type fields (backlog #107, ~219 000 rows): a team's reads 1–3 ms (before 1–3.4), root's year 36–47 ms (before 34–49 — the twenty-six sums on every row read 63–94 ms for the root headline, hence the two-step sum), create / adjust with the fold ~2 ms (before 2.2–3.4); a sort by a type field 2.5 ms (a team), 36–44 ms (root); a day re-fold of a busy team's day (60 records, 6 corrections) 5.4–5.7 ms, the day's expenses read on `expense_records_team_period_idx` (`TestPerf_ExpenseMetricTypes`) |
 | MCP | source `expense` in `mcp_service/tool_metrics.go` |
 
 ### Who a USER filter offers — `ExpensePersonList`

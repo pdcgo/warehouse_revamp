@@ -494,3 +494,25 @@ Jakarta day; *Completed* keeps counting every resolve, so no figure already show
 | the screen | served descriptor → `ORDER_MOVE_FIELDS` has 8; labels `analytic.fieldOf.ordersMoves.disputes_resolved_count` en *Disputes resolved* / id *Sengketa selesai* (the dispute screens' *Selesaikan Sengketa*); `sample.ts` gives a sample resolve both facts (`orderMoves` exported for the story); `orderAnalyticStub.ts` unchanged (it maps the schema's fields) |
 | tests | `order_analytic_disputes_resolved_test.go` (`TestOrderMovesFold_AResolveCountsAsDisputesResolvedAndAsCompleted`, `TestOrderMetricFold_AShopFixCarriesAResolve`); `order_analytic_moves_test.go` widened (EveryMove, EachReader — the warehouse ranks by it, other teams none —, Headline, Refold + its claim); raceaudit `TestRace_OrderMovesFold_ResolvesAndACompleteOnOneDay`; perfaudit `TestPerf_OrderMovesResolve_DayRefold`; stories `DisputesResolvedBesideCompleted`, `DisputesResolvedInIndonesian` (+ pins in the picker, By day, first days, phone) — 14 stories |
 | checks (2026-11-20) | `go build ./...` + `go vet ./...` (+ raceaudit, perfaudit) ✓ · gofmt ✓ · `go test -p 1 ./backend/services/selling_service/...` 392 PASS · `tools/san` `TestReportRefold*` 6/6 · 7 Go mutations all red · race 6 order-fold suites ✓ (the new one ×10 rounds, 0 deadlocks; 2 mutations red) · perf `TestPerf_OrderMetric` 260 975 → 281 050 rows, every read 1–2 queries, max median 49.6 → 47.8 ms; `TestPerf_OrderShopFix_DayRefold` 13.49 → 13.65 s, 42 012 queries both; resolve-heavy re-fold 25.2 s / 75 013 queries, the lookup an index scan ≈ 0.003 ms each · `npm run typecheck` ✓ · Storybook `src/pages/analytic` 131/131 · `keys.test` 4/4 · 5 story mutations red. e2e not run (the tester's) |
+
+## 2026-12-16 — expense reads through the generated metric code (backlog #464, the san_analytic pilot)
+
+[san-analytic-generates-the-metric-code-from-the-proto](../../technical/packages/san_analytic/context_decision.md#san-analytic-generates-the-metric-code-from-the-proto)
+and the eight decisions after it, built for the first service. Nothing on the wire or the screen changes.
+
+| | |
+| --- | --- |
+| generator | `backend/pkgs/san_analytic` — its own module, importing nothing from the root; `cmd/metric_generate` is the 4th plugin of `proto/buf.gen.yaml` (`go tool`, pinned by the root go.mod's `tool` + `replace`). It writes `backend/gen/<path>/<name>v1metric/<file>.metric.go` for the six analytic protos |
+| generated, per metric | `<Metric>ID`, `<Metric>Field` + `<Metric>Fields`, `<Metric>QueryIface` (a `Filter…` per supported filter, a `GroupBy…` per supported group, `RowsGroup` where the request has `rows_group`, `Select`, `AsOf`, `Query`), `<Metric>Row` + `Message()`, `<Metric>RawSql`, the request checks, the sort table, `search…` / `read…` |
+| generated, per service | `<Service>Queries` (`New<Metric>Query(ctx, teamID)` each) and `<Service>Metrics{Queries}` with `MetricSearch` / `MetricData` |
+| runtime | `backend/pkgs/san_metric/generated.go`: `DateRange`, `ReadKeys`, `PeriodStart`, `KeyOf`, `FilterTypeOf`, `Sort.Order`, `Search`, `ScanRows` (refuses a missing selected column or `key`), `FillIDs` / `FillDays` / `FillSummary` (every asked key, zero when absent), `Oldest`, `RawSql`, `Invalidf`, `NotSortable` |
+| expense | `metric_query.go` — `expenseMetricQueries` (reader rule), `expenseQuery` (filters, group, `rows_group`, the key-0 rule), `adsQuery` / `expensesQuery` (`Select` builds only the selected sums). `metric_search.go` / `metric_data.go` delegate; `metric_shared.go` keeps what ExpensePersonList uses |
+| proto | `SortOption.rank_sample_field` (3); settlement's `take_rate` → `sales`, supplier's `broken_rate` → `units` (an option only). `ValidateDescriptors` refuses a minimum without a sample, a sample without a minimum, a sample naming a field that is not another single number |
+| cost | Ads + Expenses asked together is two queries now (a seller's year headline 1.7 → 2.8 ms, its 30 days 1.5 → 2.0 ms); every one-metric read the same or faster (root's year by Seller 35.3 → 33.0 ms searched, 28.0 → 29.6 ms filled) — `TestPerf_ExpenseMetric`, base vs pilot on one seed, VACUUM before each run |
+
+| test | proves |
+| --- | --- |
+| `expense_v1/metric_*_test.go`, `selling_v1/expense_metric_acceptance_test.go` | unchanged, all green — the move answers as the hand-written code did |
+| `san_metric/generated_test.go` | the order (a rate ranks its sample first), paging, the zero-fill, a missing column refused, a key twice refused, days as `YYYY-MM-DD` |
+| `san_metric/metric_test.go` | the sample checks (5 new cases) |
+| `san_analytic/metricgen/generate_test.go` | the golden output; the rules it must state (field constants, an optional field a pointer, the sample selected only when it is a field, no `SortBy…`); a directory without the options gets nothing; a metric with no summary case and a minimum with no sample are refused |

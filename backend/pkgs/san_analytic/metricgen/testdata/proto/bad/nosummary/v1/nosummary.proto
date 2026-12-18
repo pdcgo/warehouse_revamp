@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+// What the generator refuses, one package each: a metric whose MetricData has no summary case.
+package bad.nosummary.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "example.com/gen/bad/nosummary/v1;nosummaryv1";
+
+service BadAnalyticService {
+  rpc MetricSearch(MetricSearchRequest) returns (MetricSearchResponse);
+  rpc MetricData(MetricDataRequest) returns (MetricDataResponse);
+}
+
+message CountMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/bad_counts"
+    supported_filters: [FILTER_TYPE_DATE_RANGE]
+    supported_group_by: [
+      GROUP_TYPE_SUMMARY,
+      GROUP_TYPE_SHOP
+    ]
+  };
+
+  int64 count = 1 [(warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY];
+}
+
+message CountMetricByID {
+  map<uint64, CountMetric> items = 1;
+}
+
+message MetricSearchRequest {
+  uint64 team_id = 1;
+  warehouse.analytic_base.v1.GroupType group_by = 2;
+  repeated warehouse.analytic_base.v1.FilterItem filters = 3;
+  warehouse.analytic_base.v1.MetricSort sort = 4;
+  warehouse.analytic_base.v1.PaginationFilter page = 5;
+}
+
+message MetricSearchResponse {
+  warehouse.analytic_base.v1.MetricKeys keys = 1;
+  bool has_next = 2;
+}
+
+message MetricDataRequest {
+  uint64 team_id = 1;
+  warehouse.analytic_base.v1.GroupType group_by = 2;
+  repeated warehouse.analytic_base.v1.FilterItem filters = 3;
+  warehouse.analytic_base.v1.MetricKeys keys = 4;
+  repeated string metric_ids = 5;
+}
+
+message MetricData {
+  oneof m {
+    CountMetricByID counts_by_id = 1;
+  }
+}
+
+message MetricDataResponse {
+  repeated MetricData metric_datas = 1;
+  int64 as_of_unix = 2;
+}

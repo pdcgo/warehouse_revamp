@@ -1119,8 +1119,13 @@ type SortOption struct {
 	// A rate ranks only rows with at least this sample; the rest follow, unranked
 	// (a-rate-ranks-only-above-its-minimum-sample). 0 = no minimum. Only on a FIELD_STAT_TYPE_RATIO field.
 	RankMinSample int64 `protobuf:"varint,2,opt,name=rank_min_sample,json=rankMinSample,proto3" json:"rank_min_sample,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The sample `rank_min_sample` is counted in, by its proto name — the column a search compares with the minimum
+	// (the-sort-is-generated-whole): settlement's `take_rate` → `sales`, supplier's `broken_rate` → `units`. Required
+	// with a minimum, refused without one. A field of the same metric must be a single number; a name that is no field
+	// is a column the metric's query carries beside the rate (supplier's `units`). An option only: nothing on the wire.
+	RankSampleField string `protobuf:"bytes,3,opt,name=rank_sample_field,json=rankSampleField,proto3" json:"rank_sample_field,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SortOption) Reset() {
@@ -1165,6 +1170,13 @@ func (x *SortOption) GetRankMinSample() int64 {
 		return x.RankMinSample
 	}
 	return 0
+}
+
+func (x *SortOption) GetRankSampleField() string {
+	if x != nil {
+		return x.RankSampleField
+	}
+	return ""
 }
 
 // IDList — the keys of an id group: SHOP, PRODUCT, SUPPLIER, TEAM, USER, WAREHOUSE, ACCOUNT — and for PROVIDER and
@@ -1449,11 +1461,12 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\x11supported_filters\x18\x01 \x03(\x0e2&.warehouse.analytic_base.v1.FilterTypeR\x10supportedFilters\x12Q\n" +
 	"\x10required_filters\x18\x02 \x03(\x0e2&.warehouse.analytic_base.v1.FilterTypeR\x0frequiredFilters\x12S\n" +
 	"\x12supported_group_by\x18\x03 \x03(\x0e2%.warehouse.analytic_base.v1.GroupTypeR\x10supportedGroupBy\x12\x1b\n" +
-	"\tmetric_id\x18\x04 \x01(\tR\bmetricId\"O\n" +
+	"\tmetric_id\x18\x04 \x01(\tR\bmetricId\"{\n" +
 	"\n" +
 	"SortOption\x12\x19\n" +
 	"\bcan_sort\x18\x01 \x01(\bR\acanSort\x12&\n" +
-	"\x0frank_min_sample\x18\x02 \x01(\x03R\rrankMinSample\"'\n" +
+	"\x0frank_min_sample\x18\x02 \x01(\x03R\rrankMinSample\x12*\n" +
+	"\x11rank_sample_field\x18\x03 \x01(\tR\x0frankSampleField\"'\n" +
 	"\x06IDList\x12\x1d\n" +
 	"\x03ids\x18\x01 \x03(\x04B\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x03ids\"L\n" +
 	"\aDayList\x12A\n" +

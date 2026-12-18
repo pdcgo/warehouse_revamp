@@ -39,6 +39,15 @@ plugins:
     out: ../backend/gen
     opt: paths=source_relative
 
+  # The metric reads (docs/technical/packages/san_analytic/context_decision.md): for each proto file holding a
+  # `(warehouse.analytic_base.v1.metric)` message, `<name>v1metric/<file>.metric.go` in its OWN package beside the
+  # connect one (the-metric-code-is-its-own-package-beside-connect) — one interface per metric, the request checks, the
+  # sort, the page and the answer. A file with no metric gets nothing. Pinned like the two above: a `tool` line in the
+  # root go.mod, with a `replace` into backend/pkgs/san_analytic (its own module, which imports nothing from the root).
+  - local: ["go", "tool", "github.com/pdcgo/san_analytic/cmd/metric_generate"]
+    out: ../backend/gen
+    opt: paths=source_relative
+
   # ---- frontend (TypeScript) ----
   # include_imports IS required here. protoc-gen-es emits a RELATIVE import for every
   # dependency (e.g. ../../../buf/validate/validate_pb), so the imported schemas must be

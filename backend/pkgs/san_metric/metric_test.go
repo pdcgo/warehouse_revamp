@@ -137,10 +137,56 @@ func TestValidateDescriptors(t *testing.T) {
 					orderCount(),
 					withStat(field("order_total", 2, descriptorpb.FieldDescriptorProto_TYPE_INT64, nil), currency),
 					withStat(field("cancel_rate", 3, descriptorpb.FieldDescriptorProto_TYPE_DOUBLE,
-						&analytic_basev1.SortOption{CanSort: true, RankMinSample: 50}), ratio),
+						&analytic_basev1.SortOption{CanSort: true, RankMinSample: 50, RankSampleField: "order_count"}), ratio),
 					withStat(field("position_to_date", 4, descriptorpb.FieldDescriptorProto_TYPE_INT64, sortable), position),
 				), message("Order", nil)},
 			},
+		},
+		{
+			name: "a sample that is a column of the query, not a field (supplier's units)",
+			packages: map[string][]*descriptorpb.DescriptorProto{
+				"supplier.v1": {message("SupplierMetric", orderOption(),
+					withStat(field("broken_rate", 1, descriptorpb.FieldDescriptorProto_TYPE_DOUBLE,
+						&analytic_basev1.SortOption{CanSort: true, RankMinSample: 50, RankSampleField: "units"}), ratio))},
+			},
+		},
+		{
+			name: "a minimum sample with no sample field",
+			packages: map[string][]*descriptorpb.DescriptorProto{
+				"supplier.v1": {message("SupplierMetric", orderOption(),
+					withStat(field("broken_rate", 1, descriptorpb.FieldDescriptorProto_TYPE_DOUBLE,
+						&analytic_basev1.SortOption{CanSort: true, RankMinSample: 50}), ratio))},
+			},
+			wantErr: "carries rank_min_sample but no rank_sample_field",
+		},
+		{
+			name: "a sample field with no minimum",
+			packages: map[string][]*descriptorpb.DescriptorProto{
+				"selling.v1": {message("OrderMetric", orderOption(),
+					orderCount(),
+					withStat(field("cancel_rate", 2, descriptorpb.FieldDescriptorProto_TYPE_DOUBLE,
+						&analytic_basev1.SortOption{CanSort: true, RankSampleField: "order_count"}), ratio))},
+			},
+			wantErr: "but no rank_min_sample",
+		},
+		{
+			name: "a sample field that is not a number",
+			packages: map[string][]*descriptorpb.DescriptorProto{
+				"selling.v1": {message("OrderMetric", orderOption(),
+					field("shop_name", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, nil),
+					withStat(field("cancel_rate", 2, descriptorpb.FieldDescriptorProto_TYPE_DOUBLE,
+						&analytic_basev1.SortOption{CanSort: true, RankMinSample: 50, RankSampleField: "shop_name"}), ratio))},
+			},
+			wantErr: `names rank_sample_field "shop_name", which is not another single number`,
+		},
+		{
+			name: "a rate that is its own sample",
+			packages: map[string][]*descriptorpb.DescriptorProto{
+				"selling.v1": {message("OrderMetric", orderOption(),
+					withStat(field("cancel_rate", 1, descriptorpb.FieldDescriptorProto_TYPE_DOUBLE,
+						&analytic_basev1.SortOption{CanSort: true, RankMinSample: 50, RankSampleField: "cancel_rate"}), ratio))},
+			},
+			wantErr: "which is not another single number",
 		},
 		{
 			name: "two services declare one metric_id",
