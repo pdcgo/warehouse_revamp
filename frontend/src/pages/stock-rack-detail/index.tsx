@@ -41,7 +41,7 @@ const domId = (key: SectionKey) => `stock-rack-section-${key}`;
 // page (tampilan-ikut-layar-yang-ada). It answers the person standing at the shelf: what should be here, and why so many.
 //
 //   ←  A-01                              [Sesuaikan] [⇄ Pindahkan] [✎ Ubah]
-//   [5 SKU] [120 baik] [3 rusak]
+//   [120 baik] [3 rusak] [123 total] [5 produk]      each saying what it counts; good leads, broken is red once there is any
 //   (Isi Rak)(Info)(Riwayat)
 //   ┌ Isi Rak ── Produk · Tim · Baik · Rusak · Masuk terlama ┐  ┌ Info ── gambar · dibuat ┐
 //   │   ⌄ 12 Okt · JX123 · 50 baik                           │
@@ -195,10 +195,18 @@ function RackPage({ rackId }: { rackId: bigint }) {
     testId: `rack-detail-${key}`,
   });
 
-  const figure = (key: string, value: bigint) => (
+  const figure = (key: "good" | "broken" | "total" | "skuCount", value: bigint) => (
     <SummaryCard
       label={t(`stock.rackDetail.figures.${key}`)}
-      value={<Span data-testid={`rack-figure-${key}`}>{value.toLocaleString("id-ID")}</Span>}
+      value={
+        <Span color={key === "broken" && value > 0n ? "error.fg" : undefined} data-testid={`rack-figure-${key}`}>
+          {value.toLocaleString("id-ID")}
+        </Span>
+      }
+      note={t(`stock.rackDetail.figures.${key}Note`)}
+      noteLines={2}
+      // the-figure-sought-leads-and-each-says-what-it-counts
+      emphasis={key === "good"}
       testId={`rack-figure-card-${key}`}
     />
   );
@@ -241,9 +249,10 @@ function RackPage({ rackId }: { rackId: bigint }) {
 
       {titleRow(false)}
       <SummaryStrip testId="rack-figures">
-        {figure("skuCount", rack.skuCount)}
         {figure("good", query.data?.good ?? 0n)}
         {figure("broken", query.data?.broken ?? 0n)}
+        {figure("total", rack.skuSum)}
+        {figure("skuCount", rack.skuCount)}
       </SummaryStrip>
 
       {!isMobile && (

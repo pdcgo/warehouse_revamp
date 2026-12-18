@@ -62,6 +62,10 @@ export const Default: Story = {
     await expect(canvas.getByTestId("rack-figure-skuCount")).toHaveTextContent("4");
     await expect(canvas.getByTestId("rack-figure-good")).toHaveTextContent("189");
     await expect(canvas.getByTestId("rack-figure-broken")).toHaveTextContent("4");
+    await expect(canvas.getByTestId("rack-figure-total")).toHaveTextContent("193");
+    // Good leads the strip.
+    await expect(canvas.getByTestId("rack-figures").firstElementChild).toBe(canvas.getByTestId("rack-figure-card-good"));
+    await expect(canvas.getByTestId("rack-figure-card-good")).toHaveAttribute("data-emphasis");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     await tabTitleIs("A-01 · PDC Warehouse");
   },

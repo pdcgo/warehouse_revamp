@@ -7349,9 +7349,14 @@
         "history": "Riwayat"
       },
       "figures": {
-        "skuCount": "SKU di rak ini",
         "good": "Unit baik",
-        "broken": "Unit rusak"
+        "goodNote": "Bisa dipakai untuk pesanan",
+        "broken": "Unit rusak",
+        "brokenNote": "Masih di rak ini, tidak bisa dijual",
+        "total": "Total unit",
+        "totalNote": "Unit baik dan rusak di rak ini",
+        "skuCount": "Produk",
+        "skuCountNote": "Jenis produk yang ada di rak ini"
       },
       "shelf": {
         "search": "Cari nama atau kode produk",

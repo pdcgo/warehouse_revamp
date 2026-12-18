@@ -7390,9 +7390,14 @@
         "history": "History"
       },
       "figures": {
-        "skuCount": "SKUs on this rack",
         "good": "Good units",
-        "broken": "Broken units"
+        "goodNote": "Ready to fill orders",
+        "broken": "Broken units",
+        "brokenNote": "Still on this rack, cannot be sold",
+        "total": "Total units",
+        "totalNote": "Good and broken units on this rack",
+        "skuCount": "Products",
+        "skuCountNote": "Different products on this rack"
       },
       "shelf": {
         "search": "Search product name or code",
