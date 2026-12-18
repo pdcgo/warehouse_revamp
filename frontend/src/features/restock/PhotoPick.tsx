@@ -86,12 +86,15 @@ export function PhotoPick({
 
   const state = !value ? "" : uploadTo === undefined ? "shown" : value.documentId ? "kept" : "uploading";
 
+  // Read from the VALUE too: unmounted mid-upload and shown again, this control has forgotten an upload that still lands.
+  const uploading = busy || state === "uploading";
+
   return (
     <Flex gap="2" align="center" wrap="wrap" data-testid={testId}>
       {value && (
         <HStack gap="2" minW="0" flex="1" data-state={state} data-testid={`${testId}-shown`}>
           {shown ? (
-            <Image src={shown} alt={alt} boxSize="12" objectFit="cover" borderRadius="md" opacity={busy ? 0.6 : 1} />
+            <Image src={shown} alt={alt} boxSize="12" objectFit="cover" borderRadius="md" opacity={uploading ? 0.6 : 1} />
           ) : (
             <Box boxSize="12" borderRadius="md" bg="bg.muted" flexShrink={0} />
           )}
@@ -104,7 +107,7 @@ export function PhotoPick({
             aria-label={t("restock.photo.remove")}
             data-testid={`${testId}-remove`}
             // Not while it uploads: the upload would land after and put the photo back.
-            disabled={busy}
+            disabled={uploading}
             onClick={() => onChange(null)}
           >
             <Icon as={X} boxSize="4" />
@@ -118,7 +121,7 @@ export function PhotoPick({
         accept="image/*"
         capture="environment"
         maxFiles={1}
-        disabled={busy}
+        disabled={uploading}
         onFileChange={(details) => {
           const picked = details.acceptedFiles[0];
           if (picked) pick(picked);
@@ -127,7 +130,7 @@ export function PhotoPick({
       >
         <FileUpload.HiddenInput data-testid={`${testId}-input`} />
         <FileUpload.Trigger asChild>
-          <Button size="xs" variant="outline" loading={busy} data-testid={`${testId}-pick`}>
+          <Button size="xs" variant="outline" loading={uploading} data-testid={`${testId}-pick`}>
             <Icon as={Camera} boxSize="4" />
             {value ? t("restock.photo.replace") : t("restock.photo.add")}
           </Button>

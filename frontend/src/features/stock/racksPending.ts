@@ -1,4 +1,4 @@
-import type { PendingList, PendingPart } from "../../features/pending/registry";
+import type { PendingList, PendingPart } from "../pending/registry";
 
 // WHAT THE RACK SCREEN CANNOT DO YET — see `features/pending` for the four kinds.
 

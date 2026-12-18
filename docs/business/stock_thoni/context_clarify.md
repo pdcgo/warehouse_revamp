@@ -392,7 +392,7 @@ Tetangga: [order_creation](../order/order_creation_clarify.md) · [order_return]
 | ✅ restock — lengkap 2026-10-02, pencatatannya 16:02 | rusak dan hilang di jalan, ongkir per unit, batal | ✅ [rusak-dan-hilang-dikirim-bersama-penempatan](./context_decision.md#rusak-dan-hilang-dikirim-bersama-penempatan) · ✅ [ongkir-dibagi-ke-unit-yang-dikirim](./context_decision.md#ongkir-dibagi-ke-unit-yang-dikirim) · ✅ [penerimaan-dicatat-dalam-satu-transaksi-db](./context_decision.md#penerimaan-dicatat-dalam-satu-transaksi-db) |
 | ⛔ order — take, dan release saat dibatalkan | take dan release per slot | [take-dicatat-di-mana](./context_decision.md#take-dicatat-per-slot-di-order-slot-map) — satu-satunya penghalang OrderCreation |
 | return — utuh, lalu dengan 1 rusak | harga dari COGS order, satu retur per order | [jalan-balik-masih-berlaku](#jalan-balik-masih-berlaku) |
-| ⏸ opname — kurang 2, seminggu kemudian 1 ketemu — mekanismenya sedang Anda pikirkan | `ADJUSTMENTS`, baris hilang, `found` | [bentuk-adjustment](#bentuk-adjustment) · [ketemu-dicocokkan-ke-kehilangan-tertua](#ketemu-dicocokkan-ke-kehilangan-tertua) |
+| ⏸ opname — kurang 2, seminggu kemudian 1 ketemu — mekanismenya sedang Anda pikirkan | `ADJUSTMENTS`, baris hilang, `found` | [bentuk-adjustment](./context_decision.md#penyesuaian-dicatat-kepala-dan-baris) · [ketemu-dicocokkan-ke-kehilangan-tertua](./context_decision.md#ketemu-menutup-kehilangan-tertua) |
 
 **→ Rekomendasi:** ✅ alur restock lengkap (2026-10-02 16:02). Berikutnya alur order: tanpa take, OrderCreation tidak
 bisa dibangun.
@@ -624,7 +624,7 @@ recorded"*. Itu bukan alasan memilihnya — alasannya di tabel di atas — tapi 
 | **ketemu-di-rak-lain** | Slot asalnya di Rak A, barangnya ditemukan di Rak C. Menaruhnya di slot asal membuat sistem bilang Rak A, dan opname berikutnya menemukan selisih baru. 🔄 Saya sempat menulis sebaliknya. | Masuk ke slot **di rak tempat ditemukan**. Asal (`tx_id`), supplier dan harga diambil dari baris `SKU_ANOMALY_SLOT` `lost`. Kalau di rak itu sudah ada slot dengan asal yang sama, tambahkan ke slot itu. |
 | **ketemu-sebagian** | Hilang 3, ketemu 1. | `count` baris hilang 3 → 2 — pola yang sama dengan slot, asal jumlahnya memang boleh berubah ([angka-sekarang-dan-riwayat](#angka-sekarang-dan-riwayat)). 🔄 Ini menggantikan usulan `qty_found` saya: pola Anda sudah cukup. |
 | **uang-ikut-penanggung** | Yang dibalik tergantung siapa yang dulu menanggung. | `adjustment_id` **terisi** → balance `found`, gudang dikembalikan · **kosong** → tanpa balance; tim pemilik mendapat barangnya kembali ([penanggung-dibaca-dari-adjustment-id](./context_decision.md#penanggung-dibaca-dari-adjustment-id)). |
-| **lebih-tanpa-kehilangan** | Hitungan lebih, tapi tidak ada kehilangan terbuka untuk SKU itu. Asalnya tidak diketahui. | Pemiliknya **jelas** — satu SKU satu tim ([pemilik-adalah-tim-di-sku](./context_decision.md#pemilik-adalah-tim-di-sku)). Yang tidak jelas harganya — [lebih-tanpa-kehilangan](#lebih-tanpa-kehilangan). |
+| **lebih-tanpa-kehilangan** | Hitungan lebih, tapi tidak ada kehilangan terbuka untuk SKU itu. Asalnya tidak diketahui. | Pemiliknya **jelas** — satu SKU satu tim ([pemilik-adalah-tim-di-sku](./context_decision.md#pemilik-adalah-tim-di-sku)). Yang tidak jelas harganya — [lebih-tanpa-kehilangan](./context_decision.md#ketemu-menutup-kehilangan-tertua). |
 | **adjustment-satu-sku** | `ADJUSTMENTS` di model: `id`, `sku_id`, `type`. Opname satu rak = puluhan SKU = puluhan baris tanpa kaitan — tidak ada *"dihitung bersama, oleh siapa, jam berapa"*. Dan sekarang `SKU_ANOMALY_SLOT` dan `SKU_SLOT` **menunjuk** ke sana lewat `adjustment_id`, sementara barisnya tidak bilang **berapa**, **dari slot mana**, atau **oleh siapa**. 🆕 Garisnya kini digambar **nol atau satu**: satu adjustment paling banyak satu baris hilang — padahal SKU A yang kurang 2 di slot 1 (@ 12.000) dan 1 di slot 3 (@ 13.000) butuh **dua** baris, karena harga ikut asalnya. Dan adjustment `found` tidak ditunjuk baris mana pun. | Kepala + baris: `ADJUSTMENTS` (satu sesi opname atau satu kejadian) + `ADJUSTMENT_ITEMS` per slot, garisnya **nol atau banyak** — [kolom yang diusulkan](#kolom-adjustments-yang-diusulkan). |
 
 ### Rekomendasi
@@ -1076,25 +1076,14 @@ aturannya belum ada. **→ Rekomendasi:** satu kalimat di dokumen — *"di luar 
 
 ## Ditunda — mekanisme adjustment
 
-> ⏸ 2026-10-02 15:17: `ADJUSTMENTS` keluar dari ERD — *"Todo mekanisme `adjustment`, sedang saya pikirkan dulu."* Empat
-> pertanyaan ini menunggu sampai mekanismenya Anda tulis, dan **tidak dihitung** sebagai pertanyaan terbuka. Yang sudah
-> diputuskan tentang adjustment tetap di [context_decision](./context_decision.md) sebagai bahan.
+> ✅ 2026-12-18: rusak, hilang dan ketemu sudah dirancang di [adjustment_flow.md](./adjustment_flow.md)
+> ([penyesuaian-dicatat-kepala-dan-baris](./context_decision.md#penyesuaian-dicatat-kepala-dan-baris)). Yang masih ditunda:
+> opname dan tagihan ke gudang.
 
-### bentuk-adjustment
-Satu adjustment boleh melahirkan nol, satu, atau banyak baris rusak dan hilang
-([satu-adjustment-banyak-baris-anomali](./context_decision.md#satu-adjustment-banyak-baris-anomali) ·
-[adjustment-boleh-tanpa-baris-anomali](./context_decision.md#adjustment-boleh-tanpa-baris-anomali)). Sisanya:
-`ADJUSTMENTS` jadi **kepala**, barisnya per **slot** di `ADJUSTMENT_ITEMS`, dan akibatnya baru ditulis saat `final`?
-**→ Saran: ya** ([adjustment-satu-sku](#critique--barang-ketemu)).
-
-### ketemu-dicocokkan-ke-kehilangan-tertua
-Hitungan lebih menutup kehilangan terbuka **tertua** untuk SKU dan gudang yang sama — bukan dipilih petugas — dan
-unitnya masuk slot di rak tempat ditemukan, dengan harga baris hilang itu? **→ Saran: ya** ([unit-tidak-berlabel](#critique--barang-ketemu)).
-
-### lebih-tanpa-kehilangan
-Hitungan lebih dan tidak ada kehilangan terbuka — masuk stok dengan harga berapa? **→ Saran:** slot baru berasal
-`opname`, harga = harga slot terbaru SKU itu di gudang itu. Harga 0 membuat marginnya terlihat bagus saat terjual, dan
-itu bohong.
+### garis-adjustments-belum-di-diagram-stok-di-rak
+[model.md](./model.md#stok-di-rak) — empat garis `ADJUSTMENTS` sudah ada di diagram *Gambaran besar*, belum di diagram
+*Stok di rak*, jadi kotaknya berdiri tanpa garis. **→ Recommend:** tempel empat baris yang sama di bawah
+`SKU_BROKEN_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind broken"`.
 
 ---
 

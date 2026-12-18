@@ -97,6 +97,29 @@ func (s *Service) RestockDetail(
 	return connect.NewResponse(resp), nil
 }
 
+// What rack moves did to slot `s`, each asking for the slot's kind: the units they took off it, and whether one made it.
+// Then what adjustments did to a good slot: the units broken or lost off it, and whether found goods made it.
+const (
+	movedOffSQL = `COALESCE((
+				SELECT SUM(i.count)::bigint FROM stock_slot_move_items i WHERE i.kind = ? AND i.from_slot_id = s.id
+			), 0)`
+	notMadeByMoveSQL = `NOT EXISTS (
+				SELECT 1 FROM stock_slot_move_items i WHERE i.kind = ? AND i.to_slot_id = s.id
+			)`
+	adjustedOffSQL = `COALESCE((
+				SELECT SUM(i.count)::bigint FROM stock_adjustment_items i JOIN stock_adjustments a ON a.id = i.adjustment_id
+				WHERE i.from_slot_id = s.id AND a.type <> 'found'
+			), 0)`
+	notFoundAgainSQL = `NOT EXISTS (
+				SELECT 1 FROM stock_adjustment_items i JOIN stock_adjustments a ON a.id = i.adjustment_id
+				WHERE i.to_slot_id = s.id AND a.type = 'found'
+			)`
+	foundSinceSQL = `COALESCE((
+				SELECT SUM(i.count)::bigint FROM stock_adjustment_items i JOIN stock_adjustments a ON a.id = i.adjustment_id
+				WHERE i.from_slot_id = l.id AND a.type = 'found'
+			), 0)`
+)
+
 // unitCosts are the three costs a placement froze on every slot of one line.
 type unitCosts struct {
 	UnitPrice                  uint64
@@ -106,6 +129,10 @@ type unitCosts struct {
 
 // placedLines reads the three slot tables of one restock in one query, good then broken then lost, with each rack's
 // name — and the unit costs per line, which every slot of a line carries alike.
+//
+// A slot is read as it was PLACED, not as it stands: the units a rack move took off it are added back, and a slot a move
+// made is left out — otherwise the moved units would be listed twice, or the first rack at 0. The same for what an
+// adjustment broke, lost or found again in the warehouse since.
 func placedLines(db *gorm.DB, txID uint64) ([]*stockv1.PlacedLine, map[uint64]unitCosts, error) {
 	type placed struct {
 		TxItemID                   uint64
@@ -124,19 +151,22 @@ func placedLines(db *gorm.DB, txID uint64) ([]*stockv1.PlacedLine, map[uint64]un
 
 	err := db.Raw(`
 		SELECT * FROM (
-			SELECT s.id, 1 AS kind, s.tx_item_id, s.count, s.rack_id, r.name AS rack_name, NULL::text AS notes,
-			       NULL::text AS image_of_proof_url, s.unit_price, s.unit_shipping_cost, s.unit_additional_shipping_cost
-			FROM stock_sku_slots s JOIN stock_racks r ON r.id = s.rack_id WHERE s.tx_id = ?
+			SELECT s.id, 1 AS kind, s.tx_item_id, s.count + `+movedOffSQL+` + `+adjustedOffSQL+` AS count, s.rack_id, r.name AS rack_name,
+			       NULL::text AS notes, NULL::text AS image_of_proof_url, s.unit_price, s.unit_shipping_cost, s.unit_additional_shipping_cost
+			FROM stock_sku_slots s JOIN stock_racks r ON r.id = s.rack_id WHERE s.tx_id = ? AND `+notMadeByMoveSQL+`
+			      AND `+notFoundAgainSQL+`
 			UNION ALL
-			SELECT b.id, 2, b.tx_item_id, b.count, b.rack_id, r.name, b.notes,
-			       b.image_of_proof_url, b.unit_price, b.unit_shipping_cost, b.unit_additional_shipping_cost
-			FROM stock_sku_broken_slots b JOIN stock_racks r ON r.id = b.rack_id WHERE b.tx_id = ?
+			SELECT s.id, 2, s.tx_item_id, s.count + `+movedOffSQL+`, s.rack_id, r.name, s.notes,
+			       s.image_of_proof_url, s.unit_price, s.unit_shipping_cost, s.unit_additional_shipping_cost
+			FROM stock_sku_broken_slots s JOIN stock_racks r ON r.id = s.rack_id WHERE s.tx_id = ? AND `+notMadeByMoveSQL+`
+			      AND s.adjustment_id IS NULL
 			UNION ALL
-			SELECT l.id, 3, l.tx_item_id, l.count, NULL, NULL, l.notes,
+			SELECT l.id, 3, l.tx_item_id, l.count + `+foundSinceSQL+`, NULL, NULL, l.notes,
 			       NULL, l.unit_price, l.unit_shipping_cost, l.unit_additional_shipping_cost
-			FROM stock_sku_lost_slots l WHERE l.tx_id = ?
+			FROM stock_sku_lost_slots l WHERE l.tx_id = ? AND l.adjustment_id IS NULL
 		) p
-		ORDER BY kind, id`, txID, txID, txID,
+		ORDER BY kind, id`,
+		m.SlotKindGood, txID, m.SlotKindGood, m.SlotKindBroken, txID, m.SlotKindBroken, txID,
 	).Scan(&rows).Error
 	if err != nil {
 		return nil, nil, dbError(err)

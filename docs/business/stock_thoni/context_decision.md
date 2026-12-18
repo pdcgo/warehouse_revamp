@@ -222,6 +222,14 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [semua-rekening-aktif-tim-boleh-membayar](#semua-rekening-aktif-tim-boleh-membayar) | rekening aktif mana pun milik tim boleh membayar restock; tanda operasional sudah tidak ada |
 | [pindah-rak-dicatat-kepala-dan-baris](#pindah-rak-dicatat-kepala-dan-baris) | pindah rak = `SLOT_MOVES` (kepala, satu pasang rak) + `SLOT_MOVE_ITEMS` (satu baris per slot asal, `kind` baik/rusak); selalu slot baru; barang rusak ikut; barang ter-take belum dipacking ditunda |
 | [pindah-rak-oleh-semua-anggota-utuh-atau-ditolak](#pindah-rak-oleh-semua-anggota-utuh-atau-ditolak) | semua anggota gudang boleh memindah; satu `sku` kurang = semua ditolak; baik dan rusak diisi terpisah; semua data slot ikut disalin |
+| [rusak-dan-hilang-di-gudang-hanya-admin](#rusak-dan-hilang-di-gudang-hanya-admin) | penyesuaian stok dikerjakan sebelum opname; barang rusak atau hilang di gudang hanya boleh dicatat admin gudang |
+| [rusak-dan-hilang-mengurangi-slot-tertua](#rusak-dan-hilang-mengurangi-slot-tertua) | barang rusak atau hilang di gudang mengurangi slot tertua di rak itu lebih dulu, harga ikut slotnya |
+| [rak-barang-rusak-bisa-dipilih-saat-dicatat](#rak-barang-rusak-bisa-dipilih-saat-dicatat) | saat mencatat barang rusak, admin memilih: tetap di rak yang sama atau langsung ke rak lain |
+| [ketemu-menutup-kehilangan-tertua](#ketemu-menutup-kehilangan-tertua) | barang ketemu dicatat admin gudang, masuk rak tempat ditemukan, harga dari catatan hilang tertua; tanpa catatan hilang pakai harga slot terbaru |
+| [penyesuaian-dicatat-kepala-dan-baris](#penyesuaian-dicatat-kepala-dan-baris) | `ADJUSTMENTS` (kepala, satu rak, satu jenis) + `ADJUSTMENT_ITEMS` (satu baris per slot asal); bukan jenis `TRANSACTIONS`; langsung berlaku dan final |
+| [aksi-rak-tiga-tombol-sebaris](#aksi-rak-tiga-tombol-sebaris) | Tabel rak selalu menampilkan tiga tombol (Sesuaikan, Pindahkan, Ubah); yang tidak boleh dipakai dimatikan, bukan disembunyikan |
+| [penyesuaian-dibaca-ulang-sebelum-dicatat](#penyesuaian-dibaca-ulang-sebelum-dicatat) | Catat menampilkan ringkasan dulu; jumlah yang melebihi isi rak tetap tampil dan ditolak; alasan penolakan berbahasa Indonesia |
+| [detail-rak-punya-halaman-sendiri](#detail-rak-punya-halaman-sendiri) | Klik baris rak membuka halaman rak: ringkasan, isi, rincian per kedatangan, riwayat, info; navigasinya sebaris |
 
 ---
 
@@ -1920,7 +1928,7 @@ puluhan adjustment untuk satu sesi — dan tidak ada yang mengikat mereka sebaga
 
 ⚠ **Yang TIDAK ikut diputuskan:** garisnya masih ke tabel lama, dan kardinalitasnya terlalu ketat di dua sisi
 ([garis-ke-tabel-lama](./context_clarify.md#critique)) · baris per slot dan akibat yang baru ditulis saat `final`
-([bentuk-adjustment](./context_clarify.md#bentuk-adjustment)).
+([bentuk-adjustment](#penyesuaian-dicatat-kepala-dan-baris)).
 
 > ✅ **2026-10-01 10:32** — kini nol atau banyak: [adjustment-boleh-tanpa-baris-anomali](#adjustment-boleh-tanpa-baris-anomali).
 
@@ -6523,6 +6531,10 @@ Contoh — pindah 70 Kaos A-01 → B-02, slot #11 Okt 50 dan #12 Nov 50: baris 1
 
 ⛔ Belum dibangun. Belum ditulis di [model.md](./model.md) dan [rack_flow.md](./rack_flow.md).
 
+> ✅ **2026-12-15** — keduanya selesai: aturannya kini di [model.md](./model.md#stok-di-rak) dan
+> [rack_flow.md](./rack_flow.md#pindah-rak), dan sudah dibangun
+> ([pindah-rak-oleh-semua-anggota-utuh-atau-ditolak](#pindah-rak-oleh-semua-anggota-utuh-atau-ditolak)).
+
 ---
 
 ## pindah-rak-oleh-semua-anggota-utuh-atau-ditolak
@@ -6548,3 +6560,213 @@ flowchart LR
 ```
 
 ⛔ Belum dibangun.
+
+> ✅ **2026-12-15 — dibangun**, setelah layarnya disetujui di Storybook (*"dari storybooknya saya sudah setuju, impl
+> sekarang ya"*): migration `00004` dan RPC `RackMove` + `RackStockList` di stock_service. Alurnya di
+> [rpc.md](../../services/stock_service/rpc.md#moving-between-racks--rackmove).
+
+---
+
+## rusak-dan-hilang-di-gudang-hanya-admin
+
+> Chat 2026-12-18 — *"oke kita merambah ke penyesuaian stok yang bisa catat rusak atau hilang hanya admin gudang ya"*.
+> Saran saya sebelumnya: rusak boleh dicatat semua staf. **Tidak diambil.**
+
+**Putusannya.** Penyesuaian stok dikerjakan lebih dulu, opname menyusul. Barang yang rusak atau hilang **setelah** ada di
+rak hanya boleh dicatat oleh admin gudang.
+
+| kejadian | yang mencatat |
+| --- | --- |
+| rusak di gudang | admin gudang |
+| hilang di gudang | admin gudang |
+| rusak atau hilang **saat restock diterima** | tidak berubah, ikut penempatan restock |
+
+```mermaid
+flowchart LR
+  S["staf menemukan barang rusak atau kurang"] -->|"lapor"| A["admin gudang"]
+  A -->|"catat rusak atau hilang"| K["stok rak berkurang"]
+```
+
+⚠ **Yang TIDAK ikut diputuskan:** siapa yang mencatat barang **ketemu**, harga barang ketemu, bentuk tabelnya, dan semua
+aturan opname.
+
+⛔ Belum dibangun.
+
+---
+
+## rusak-dan-hilang-mengurangi-slot-tertua
+
+> Chat 2026-12-18 — *"Dua kaos hilang. Yang berkurang stok Oktober atau November? -> kurangi stok tertua"*. Sesuai saran.
+
+**Putusannya.** Admin mengisi rak, SKU dan jumlah. Sistem mengurangi slot tertua di rak itu lebih dulu, dan catatan rusak
+atau hilang membawa harga slot asalnya.
+
+| A-01 | sebelum | 2 hilang | sesudah |
+| --- | ---: | ---: | ---: |
+| slot Oktober @ Rp 12.000 | 50 | −2 | 48 |
+| slot November @ Rp 13.000 | 30 | 0 | 30 |
+
+Kerugiannya 2 × Rp 12.000 = Rp 24.000.
+
+```mermaid
+flowchart LR
+  A["A-01 — kaos hilang 2"] --> O["slot Oktober 50 jadi 48"]
+  O --> L["SKU_LOST_SLOT 2 @ 12.000"]
+```
+
+⛔ Belum dibangun.
+
+---
+
+## rak-barang-rusak-bisa-dipilih-saat-dicatat
+
+> Chat 2026-12-18 — *"apakah mungkin user bisa diberi pilihan, apakah mau langsung pindah rak atau tidak"*. Saran saya
+> sebelumnya: selalu di rak yang sama, lalu pindah rak terpisah. Pilihan ini menggantikannya.
+
+**Putusannya.** Saat mencatat barang rusak, admin memilih rak barang rusaknya: tetap di rak yang sama, atau langsung ke
+rak lain di gudang yang sama.
+
+```mermaid
+flowchart LR
+  B["1 kaos rusak di A-01"] --> Q{"pindah rak sekarang?"}
+  Q -->|"tidak"| S["slot rusak di A-01"]
+  Q -->|"ya, pilih B-09"| P["slot rusak di B-09"]
+```
+
+⛔ Belum dibangun.
+
+---
+
+## ketemu-menutup-kehilangan-tertua
+
+> Chat 2026-12-18 — *"Minggu depan satu kaos yang hilang ketemu di rak C-02. Bagaimana mencatatnya? -> saya ikut saran
+> kamu"*. Menjawab *ketemu-dicocokkan-ke-kehilangan-tertua* dan *lebih-tanpa-kehilangan*.
+
+**Putusannya.**
+
+| | aturan |
+| --- | --- |
+| siapa | admin gudang |
+| rak | rak tempat barang ditemukan |
+| harga, ada catatan hilang | ikut catatan hilang **tertua** SKU itu di gudang itu, dan jumlah catatannya berkurang |
+| harga, tidak ada catatan hilang | ikut slot **terbaru** SKU itu di gudang itu |
+
+```mermaid
+flowchart LR
+  F["1 kaos ketemu di C-02"] --> Q{"ada catatan hilang?"}
+  Q -->|"ada"| L["catatan hilang tertua 2 jadi 1 — slot baru di C-02 @ 12.000"]
+  Q -->|"tidak ada"| N["slot baru di C-02, harga slot terbaru"]
+```
+
+⛔ Belum dibangun.
+
+---
+
+## penyesuaian-dicatat-kepala-dan-baris
+
+> Chat 2026-12-18 — skema diusulkan, dijawab *"oke, file mana saja yang harus saya modif atau perlu saya buat?"*, lalu
+> ditempel: *"ok, i changed suggested files"*. Menjawab *bentuk-adjustment*. Aturannya kini di
+> [adjustment_flow.md](./adjustment_flow.md) dan [model.md](./model.md#stok-di-rak).
+
+**Putusannya.** Satu penyesuaian = satu jenis di satu rak, boleh banyak SKU, dengan satu baris per slot asal. Tabelnya
+sendiri, bukan jenis `TRANSACTIONS`: transaksi stok wajib punya resi dan kurir, penyesuaian tidak punya keduanya.
+
+```mermaid
+erDiagram
+  RACKS ||--o{ ADJUSTMENTS : "rak kejadian"
+  ADJUSTMENTS ||--|{ ADJUSTMENT_ITEMS : "berisi"
+  ADJUSTMENTS |o--o{ SKU_BROKEN_SLOT : "rusak di gudang"
+  ADJUSTMENTS |o--o{ SKU_LOST_SLOT : "hilang di gudang"
+```
+
+| aturan yang ikut ditempel | |
+| --- | --- |
+| berlaku | langsung, tidak bisa diubah atau dihapus |
+| jumlah kurang | satu SKU melebihi sisa di rak, seluruh pencatatan ditolak |
+| tanggal barang ketemu | ikut slot asalnya, supaya urutan FIFO kembali |
+| ketemu melebihi catatan hilang | sisanya memakai harga slot baik terbaru |
+| SKU belum pernah punya slot baik di gudang itu | ditolak, tidak ada harganya |
+
+⛔ Server belum dibangun. Layarnya menunggu persetujuan di Storybook.
+
+---
+
+## aksi-rak-tiga-tombol-sebaris
+
+> Chat 2026-12-18 — *"pada table rak, inline kan saja actionnya, saya ingin button tetap 3, tapi disabled yang perlu
+> dimatikan"*
+
+**Putusannya.** Baris tabel rak selalu punya tiga tombol ikon sebaris, bukan menu ⋯. Ini pengecualian untuk tabel rak dari
+aturan layar [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](../../technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+
+```mermaid
+flowchart LR
+  R[Baris rak] --> S[Sesuaikan] --> S1{admin gudang?}
+  R --> P[Pindahkan] --> P1{rak ada isinya?}
+  R --> U[Ubah] --> U1{admin gudang?}
+  S1 & P1 & U1 -->|ya| ON[aktif]
+  S1 & P1 & U1 -->|tidak| OFF[tetap tampil, mati]
+```
+
+Di HP tiga aksi yang sama ada di lembar ⋯, yang tidak boleh dipakai juga mati.
+
+---
+
+## penyesuaian-dibaca-ulang-sebelum-dicatat
+
+> Chat 2026-12-18 — jawaban atas tinjauan layar: *"`Perlu diperbaiki 1 - 3` saya ikut saranmu. point `4` saya tidak setuju
+> saranmu, point `5-6` saya ikut saranmu"*
+
+**Putusannya.** Penyesuaian tidak bisa diubah atau dihapus, jadi salah ketik harus kelihatan sebelum berlaku.
+
+```mermaid
+flowchart LR
+  F[Isi form] --> O{melebihi isi rak?}
+  O -->|ya| E[angka tetap tampil, pesan di bawahnya, Catat mati]
+  O -->|tidak| C[Catat] --> R[ringkasan: jenis, rak, barang, jumlah]
+  R -->|Kembali| F
+  R -->|Catat| S{server}
+  S -->|ditolak| X[alasan dalam bahasa Indonesia, isian tetap ada] --> F
+  S -->|diterima| D[berlaku]
+```
+
+| hal | putusan |
+| --- | --- |
+| jumlah melebihi isi rak | tidak diturunkan diam-diam ke isi rak |
+| alasan penolakan `StockAdjust` dari server | berbahasa Indonesia |
+| setelah ditolak | tulisan siap mencatat hilang sampai isian diubah |
+| tombol rak yang mati | tooltip menyebut alasannya |
+| ukuran tombol di HP | **tetap**, usul memperbesar ke 44 px ditolak |
+
+⛔ Server belum dibangun.
+
+---
+
+## detail-rak-punya-halaman-sendiri
+
+> Chat 2026-12-18 — *"saya ingin ada detail rak saat salah satu row rack di klik, saya ingin mengarah ke dedicated page"*;
+> setelah melihat Storybook dan bertanya soal kecukupan tabel: *"oke sip, implementasikan"*; tentang navigasi kiri: *"saya ingin
+> navigasi yang ini di bikin inline saja"*
+
+**Putusannya.** Klik baris di daftar rak membuka halaman rak itu, `/stock/racks/:rackId`.
+
+```mermaid
+flowchart TB
+  L[Daftar rak] -->|klik baris| D[Halaman rak]
+  D --> S["Ringkasan: SKU, unit baik, unit rusak"]
+  D --> N["Navigasi sebaris: Isi Rak, Info, Riwayat"]
+  N --> I["Isi Rak: produk, tim, baik, rusak, masuk terlama"]
+  I --> K["dibuka: sisa per kedatangan"]
+  N --> F["Info: gambar, tanggal dibuat"]
+  N --> R["Riwayat: penempatan, pindah rak, penyesuaian"]
+```
+
+| hal | putusan |
+| --- | --- |
+| yang boleh membuka | semua anggota gudang; Sesuaikan dan Ubah tetap hanya admin |
+| harga dan supplier | tidak ditampilkan, itu data pembelian tim penjual |
+| barang hilang | hanya di Riwayat; yang hilang saat penerimaan tidak pernah sampai ke rak, jadi tidak ada di riwayat rak mana pun |
+| riwayat | dihitung dari slot, `SLOT_MOVES` dan `ADJUSTMENTS`; tidak ada tabel atau kolom baru |
+| navigasi bagian | sebaris di bawah ringkasan dan ikut menempel saat digulir, bukan kolom di kiri |
+
+⏸ Order belum masuk riwayat, menunggu fitur order mengambil stok.

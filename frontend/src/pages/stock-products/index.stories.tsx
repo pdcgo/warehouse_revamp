@@ -5,6 +5,7 @@ import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { STOCK_WAREHOUSE } from "../../../.storybook/stockFixtures";
 import { allProducts } from "../../../.storybook/productStub";
+import { menuDialogGivesTheFocusBack, openMenuFrom } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { StockProductsPage } from "./index";
 
@@ -155,19 +156,29 @@ export const SearchNarrows: Story = {
   },
 };
 
-// Adjust and Move are the inventory Products' menu, shown only: disabled, each marked (owner: *"action nya samakan dulu
-// tapi sekedar di UI"*).
-export const ActionsAreShownOnly: Story = {
+// Adjust opens the stock adjustment on this SKU, and closing it gives the focus back to the row's ⋯.
+export const AdjustOpensTheAdjustment: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
-    await userEvent.click(canvas.getByTestId(`row-actions-${code(700n)}`));
+    await menuDialogGivesTheFocusBack(canvas.getByTestId(`row-actions-${code(700n)}`), `adjust-${code(700n)}`);
+  },
+};
 
-    for (const action of ["adjust", "move"]) {
-      const item = await screen.findByTestId(`${action}-${code(700n)}`);
-      await waitFor(() => expect(item).toBeVisible());
-      await expect(item).toHaveAttribute("data-disabled");
-      await expect(within(item).getByTestId(`not-implemented-${action}`)).toBeVisible();
-    }
+// Only the warehouse's admin adjusts (rusak-dan-hilang-di-gudang-hanya-admin); staff still move.
+export const StaffNeverAdjusts: Story = {
+  beforeEach: () => asRole(Role.WAREHOUSE_STAFF)(),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await openMenuFrom(canvas.getByTestId(`row-actions-${code(700n)}`));
+    await expect(screen.getByTestId(`move-${code(700n)}`)).toBeVisible();
+    await expect(screen.queryByTestId(`adjust-${code(700n)}`)).toBeNull();
+  },
+};
+
+// Move opens the rack move on this SKU, and closing it gives the focus back to the row's ⋯.
+export const MoveOpensTheRackMove: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await menuDialogGivesTheFocusBack(canvas.getByTestId(`row-actions-${code(700n)}`), `move-${code(700n)}`);
   },
 };

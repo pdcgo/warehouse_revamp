@@ -2,7 +2,7 @@ package stock_service_models
 
 import "time"
 
-// SkuLostSlot is a row of `stock_sku_lost_slots` — units of one line lost on the way. No rack.
+// SkuLostSlot is a row of `stock_sku_lost_slots` — units of one line lost. No rack. Count falls to 0 as they are found.
 type SkuLostSlot struct {
 	ID                         uint64 `gorm:"primaryKey"`
 	SkuID                      uint64
@@ -16,7 +16,9 @@ type SkuLostSlot struct {
 	UnitShippingCost           uint64
 	UnitAdditionalShippingCost uint64
 	Notes                      *string
-	CreatedAt                  time.Time
+	// AdjustmentID is nil for units lost on the way, set for units lost in the warehouse.
+	AdjustmentID *uint64
+	CreatedAt    time.Time
 }
 
 func (SkuLostSlot) TableName() string {

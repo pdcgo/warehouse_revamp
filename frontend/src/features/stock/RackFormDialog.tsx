@@ -4,13 +4,13 @@ import { Button, CloseButton, Dialog, Field, FileUpload, Icon, Input, Portal, St
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ImagePlus, Plus, Save } from "lucide-react";
 
-import { rpcError } from "../../../api/clients";
-import { toaster } from "../../../components/feedback/Toaster";
-import { CharCount } from "../../../components/inputs/CharCount";
-import { NotImplemented } from "../../../features/pending/NotImplemented";
-import { useSaveStockRack } from "../../../features/stock/queries";
-import type { Rack } from "../../../gen/warehouse/stock/v1/rack_pb";
-import { RACKS_PENDING } from "../pending";
+import { rpcError } from "../../api/clients";
+import { toaster } from "../../components/feedback/Toaster";
+import { CharCount } from "../../components/inputs/CharCount";
+import { NotImplemented } from "../pending/NotImplemented";
+import { useSaveStockRack } from "./queries";
+import type { Rack } from "../../gen/warehouse/stock/v1/rack_pb";
+import { RACKS_PENDING } from "./racksPending";
 
 // rack.proto: a name is 1–100 — the box stops where the server would refuse, and the count says so
 // (a-limited-field-shows-its-count).

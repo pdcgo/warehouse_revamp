@@ -23,6 +23,10 @@ erDiagram
     SLOT_MOVES ||--|{ SLOT_MOVE_ITEMS : "berisi"
     SKU_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind good"
     SKU_BROKEN_SLOT ||--o{ SLOT_MOVE_ITEMS : "kind broken"
+    RACKS ||--o{ ADJUSTMENTS : "rak kejadian"
+    ADJUSTMENTS ||--|{ ADJUSTMENT_ITEMS : "berisi"
+    ADJUSTMENTS |o--o{ SKU_BROKEN_SLOT : "rusak di gudang"
+    ADJUSTMENTS |o--o{ SKU_LOST_SLOT : "hilang di gudang"
     SKU_SLOT |o--o{ TRANSACTION_ITEMS : "asal item retur"
     ORDER_TAKES ||--o{ ORDER_SLOT_MAP : "dirinci per slot"
     SKU_SLOT ||--o{ ORDER_SLOT_MAP : "diambil lewat"
@@ -170,6 +174,7 @@ erDiagram
     SKU_BROKEN_SLOT {
         int id pk
         int tx_id fk
+        int adjustment_id fk "nullable, kosong = saat penerimaan"
         int rack_id fk
         int warehouse_id
         int sku_id
@@ -187,6 +192,7 @@ erDiagram
     SKU_LOST_SLOT {
         int id pk
         int tx_id fk
+        int adjustment_id fk "nullable, kosong = saat penerimaan"
         int warehouse_id
         int sku_id
         int team_id
@@ -215,6 +221,24 @@ erDiagram
         string kind "good atau broken"
         int from_slot_id "tanpa FK, menurut kind"
         int to_slot_id "slot baru, tanpa FK"
+        int count
+    }
+
+    ADJUSTMENTS {
+        int id pk
+        int warehouse_id
+        string type "broken | lost | found"
+        int rack_id fk "rak kejadian, atau rak tempat ketemu"
+        int created_by "admin gudang"
+        timestamptz created_at
+    }
+
+    ADJUSTMENT_ITEMS {
+        int id pk
+        int adjustment_id fk
+        int sku_id
+        int from_slot_id "tanpa FK, menurut type, nullable"
+        int to_slot_id "slot baru, tanpa FK, menurut type"
         int count
     }
 ```
@@ -249,6 +273,20 @@ di [rack_flow.md](./rack_flow.md).
 | `from_slot_id` | slot asal. Tanpa foreign key, karena tabelnya tergantung `kind`                 |
 | `to_slot_id`   | slot baru di rak tujuan. Tanpa foreign key, dan selalu sejenis dengan slot asal |
 | `count`        | jumlah unit yang pindah dari slot asal itu                                      |
+
+**`ADJUSTMENTS`**: satu kali penyesuaian stok di satu rak, boleh memuat banyak SKU. `created_by` = admin gudang yang
+mencatat. Aturannya di [adjustment_flow.md](./adjustment_flow.md).
+
+**`ADJUSTMENT_ITEMS`**: satu baris per slot asal. Tabel slotnya tergantung `type`, jadi tanpa foreign key.
+
+| `type`   | `from_slot_id`                                          | `to_slot_id`      |
+| -------- | ------------------------------------------------------- | ----------------- |
+| `broken` | `SKU_SLOT`                                              | `SKU_BROKEN_SLOT` |
+| `lost`   | `SKU_SLOT`                                              | `SKU_LOST_SLOT`   |
+| `found`  | `SKU_LOST_SLOT`, atau kosong kalau tanpa catatan hilang | `SKU_SLOT`        |
+
+`adjustment_id` di `SKU_BROKEN_SLOT` dan `SKU_LOST_SLOT`: kosong = rusak atau hilang saat penerimaan, terisi = terjadi di
+gudang. `SKU_LOST_SLOT.count` bisa menjadi 0 kalau semua barangnya sudah ketemu.
 
 ## Order
 
@@ -311,7 +349,3 @@ erDiagram
     - rencananya dihitung ulang (direkonsiliasi) **setiap tengah malam**;
     - bisa juga ada tombol **force reconcile** yang ditekan pengguna untuk memicu rekonsiliasi. Kalau ditekan di **jam
       kerja**, pengguna diberi peringatan.
-
-## Belum dirancang
-
-> Todo mekanisme `adjustment`, sedang saya pikirkan dulu.

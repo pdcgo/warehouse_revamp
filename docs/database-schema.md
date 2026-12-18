@@ -3678,6 +3678,12 @@ erDiagram
     stock_transaction_items ||--o{ stock_sku_lost_slots : "lost on the way"
     stock_racks ||--o{ stock_sku_slots : "holds"
     stock_racks ||--o{ stock_sku_broken_slots : "holds"
+    stock_racks ||--o{ stock_slot_moves : "from and to"
+    stock_slot_moves ||--|{ stock_slot_move_items : "one per source slot"
+    stock_racks ||--o{ stock_adjustments : "where it was taken or found"
+    stock_adjustments ||--|{ stock_adjustment_items : "one per new slot"
+    stock_adjustments |o--o{ stock_sku_broken_slots : "broke here"
+    stock_adjustments |o--o{ stock_sku_lost_slots : "lost here"
 
     stock_racks {
         bigserial   id           PK
@@ -3748,6 +3754,7 @@ erDiagram
         bigint    unit_price                    "line total / line count, floor"
         bigint    unit_shipping_cost            "shipping fee / all units, floor"
         bigint    unit_additional_shipping_cost "extra charge / all units, floor"
+        timestamptz created_at                  "the FIFO order - a moved slot keeps its source's"
     }
     stock_sku_broken_slots {
         bigserial id                 PK
@@ -3756,12 +3763,47 @@ erDiagram
         bigint    count
         text      notes              "nullable"
         text      image_of_proof_url "nullable"
+        bigint    adjustment_id      FK "null = it arrived broken"
     }
     stock_sku_lost_slots {
         bigserial id         PK
         bigint    tx_item_id FK
-        bigint    count
+        bigint    count      "what is still lost - a found lowers it, down to 0"
         text      notes      "nullable"
+        bigint    adjustment_id FK "null = lost before it was put away"
+    }
+    stock_slot_moves {
+        bigserial   id           PK
+        bigint      warehouse_id "both racks are this warehouse's"
+        bigint      from_rack_id FK
+        bigint      to_rack_id   FK "CHECK differs from from_rack_id"
+        bigint      created_by   "the user who moved them"
+        timestamptz created_at
+    }
+    stock_slot_move_items {
+        bigserial id           PK
+        bigint    move_id      FK
+        bigint    sku_id
+        text      kind         "good = stock_sku_slots, broken = stock_sku_broken_slots"
+        bigint    from_slot_id "no FK - its table is kind's"
+        bigint    to_slot_id   "a NEW slot, UNIQUE (kind, to_slot_id), no FK"
+        bigint    count        "greater than 0"
+    }
+    stock_adjustments {
+        bigserial   id           PK
+        bigint      warehouse_id
+        text        type         "broken, lost or found"
+        bigint      rack_id      FK "broken and lost - taken from, found - put on"
+        bigint      created_by   "the admin who recorded it"
+        timestamptz created_at
+    }
+    stock_adjustment_items {
+        bigserial id            PK
+        bigint    adjustment_id FK
+        bigint    sku_id
+        bigint    from_slot_id  "broken and lost - stock_sku_slots, found - stock_sku_lost_slots, null = no loss covered it"
+        bigint    to_slot_id    "a NEW slot in the type's table, no FK"
+        bigint    count         "greater than 0"
     }
 ```
 
@@ -3778,6 +3820,16 @@ erDiagram
 - **`tx_item_id` on the three slot tables is not in model.md.** One restock may carry the same SKU from the same supplier
   on two lines, so a slot names the line it was placed from. The broken and lost slots carry the same sku/team/supplier/
   warehouse/unit-cost columns as `stock_sku_slots` (left out of the diagram).
+- **A rack move (`00004`) splits slots, it never merges them** ([rack_flow.md](business/stock_thoni/rack_flow.md#pindah-rak)):
+  each source slot it takes from gives a new slot on the destination with the same `tx_id`, line, costs and `created_at`, and
+  one `stock_slot_move_items` row. So the slots of one `tx_id` are where its units are NOW. Where they were first PUT is those
+  no `to_slot_id` names, each with what has left it (`from_slot_id`) added back. No statement changes.
+- **An adjustment (`00005`) splits slots the same way** ([adjustment_flow.md](business/stock_thoni/adjustment_flow.md)): good
+  units become a new broken or lost slot, found units a new good one, with one `stock_adjustment_items` row for each. The
+  `adjustment_id` on a broken or lost slot is what keeps it off the restock's own page, and a rack move copies it. Two indexes
+  serve "found": the open losses of a SKU (partial, `count > 0`) and its newest good slot.
+- **A rack's history is read, not stored** (`00006`): `stock_slot_moves` is indexed by each of its two racks and
+  `stock_adjustments` by its rack. There is no history table.
 - **Not here yet:** the return-only columns (`ref_order_id`, `return_source`, `take_ref`, `origin_sku_id`,
   `origin_slot_id`, `publish_approved`) and `ORDER_TAKES` / `ORDER_SLOT_MAP` — they come with the return and order-take
   slices ([mulai-dari-restock-dan-rak](business/stock_thoni/context_decision.md#mulai-dari-restock-dan-rak)).

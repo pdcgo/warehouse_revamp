@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Badge,
   Box,
@@ -16,36 +17,37 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Pencil, Plus, SearchX, Warehouse } from "lucide-react";
+import { ArrowRightLeft, ClipboardCheck, Pencil, Plus, SearchX, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenuButton, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { IconHint } from "../../components/feedback/IconHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { AdjustStockDialog } from "../../features/stock/AdjustStockDialog";
+import { MoveRackDialog } from "../../features/stock/MoveRackDialog";
+import { RackFormDialog } from "../../features/stock/RackFormDialog";
 import { type RackSortKey, useStockRacks } from "../../features/stock/queries";
+import { RACKS_PENDING } from "../../features/stock/racksPending";
+import { isWarehouseAdmin } from "../../features/stock/warehouseAdmin";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
-import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import type { Rack } from "../../gen/warehouse/stock/v1/rack_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
+import { fromHere } from "../../lib/cameFrom";
 import { formatUnixDate } from "../../lib/datetime";
+import { boolCodec, nullableCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { useDebounced } from "../../lib/useDebounced";
-import { RackFormDialog } from "./components/RackFormDialog";
 import { RackSortSelect } from "./components/RackSortSelect";
-import { RACKS_PENDING } from "./pending";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
-// Only the warehouse's admin makes or renames a rack (rack_flow.md); every member searches them.
-const MANAGES = new Set([Role.WAREHOUSE_OWNER, Role.WAREHOUSE_ADMIN, Role.ROOT, Role.ADMINISTRATOR]);
+const SORT_CODEC = nullableCodec(sortCodec<RackSortKey>(["name", "skuCount", "skuSum", "createdAt"]));
 
 // StockRacksPage — a warehouse's racks, stock_thoni's rules (docs/business/stock_thoni/rack_flow.md) in the LOOK of the
 // existing racks page (tampilan-ikut-layar-yang-ada): its header, search row, columns, empty mark, phone blocks, pager.
@@ -54,11 +56,11 @@ const MANAGES = new Set([Role.WAREHOUSE_OWNER, Role.WAREHOUSE_ADMIN, Role.ROOT, 
 //   Rak di gudang ini — tempat barang disimpan, dan apa isinya.
 //   [⌕ Cari nama rak   ×]  [☐ Hanya rak kosong]
 //   Rak               SKU ↕   Unit ↕   Dibuat ↕                    Aksi
-//   ▣ A-01                1       60   12 Nov 2026                  [✎]
-//   ▣ B-02 [Kosong]       0        0   12 Nov 2026                  [✎]
+//   ▣ A-01                1       60   12 Nov 2026            [☑][⇄][✎]
+//   ▣ B-02 [Kosong]       0        0   12 Nov 2026            [☑][⇄][✎]
 //
 // What it does NOT carry from that page: a code and a description (a rack is a name and a picture here), the figure
-// strip, the delete (rak-tidak-bisa-dihapus) and the rack's own page — no RPC reads one rack, so a row opens nothing.
+// strip and the delete (rak-tidak-bisa-dihapus). A row opens the rack's own page (pages/stock-rack-detail).
 // The rules it keeps:
 //  - a rack's figures are what it holds, good and broken together (isi-rak-menjumlah-baik-dan-rusak);
 //  - it sorts by SKU count, unit count, created date or name, each ending on id (urutan-rak-diakhiri-id);
@@ -67,19 +69,30 @@ export function StockRacksPage() {
   const { current } = useTeam();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const [q, setQ] = useState("");
-  const [emptyOnly, setEmptyOnly] = useState(false);
-  const [sort, setSort] = useState<SortState<RackSortKey> | null>(null);
+  // In the URL, so Back from a rack's page finds the same list (a-lists-filters-live-in-the-url).
+  const [q, setQ] = useUrlState("q", "", textCodec);
+  const [emptyOnly, setEmptyOnly] = useUrlState("empty", false, boolCodec);
+  const [sort, setSort] = useUrlState<SortState<RackSortKey> | null>("sort", null, SORT_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   // The form, open on a new rack (`{}`) or on the rack being renamed; null when shut.
   const [form, setForm] = useState<{ rack?: Rack } | null>(null);
+  // The rack whose goods are being moved; null when shut.
+  const [moving, setMoving] = useState<Rack | null>(null);
+  // The rack whose stock is being adjusted; null when shut.
+  const [adjusting, setAdjusting] = useState<Rack | null>(null);
 
   const term = useDebounced(q.trim());
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
-  const canManage = isWarehouse && current !== null && canWrite(current) && MANAGES.has(current.role);
+  // Only the warehouse's admin makes or renames a rack (rack_flow.md) and adjusts its stock; every member searches them.
+  const canManage = isWarehouse && current !== null && canWrite(current) && isWarehouseAdmin(current.role);
+
+  // Every member moves goods, not only the admin (pindah-rak-oleh-semua-anggota-utuh-atau-ditolak).
+  const canMove = isWarehouse && current !== null && canWrite(current);
 
   const query = useStockRacks({ warehouseId, q: term, emptyOnly, sort, page, pageSize });
   const racks = query.data?.racks ?? [];
@@ -110,6 +123,7 @@ export function StockRacksPage() {
   }
 
   const isEmpty = (rack: Rack) => rack.skuSum === 0n;
+  const open = (rack: Rack) => navigate(`/stock/racks/${rack.id}`, { state: fromHere(location) });
 
   // KOSONG — a rack holding nothing, said in the plain tone: the one to put a delivery away into.
   const emptyBadge = (rack: Rack) => (
@@ -127,20 +141,38 @@ export function StockRacksPage() {
       </Box>
     );
 
-  // The row's one act — rename, by its icon. None for staff, nor while the admin team monitors the warehouse.
-  const editButton = (rack: Rack) =>
-    canManage ? (
-      <IconButton
-        size="xs"
-        variant="ghost"
-        aria-label={t("stock.racks.editOne", { name: rack.name })}
-        title={t("stock.racks.editOne", { name: rack.name })}
-        data-testid={`edit-rack-${rack.id}`}
-        onClick={() => setForm({ rack })}
-      >
-        <Icon as={Pencil} boxSize="4" />
-      </IconButton>
-    ) : null;
+  // The row's three acts, ALWAYS three, the ones that cannot be taken greyed (aksi-rak-tiga-tombol-sebaris): adjust its
+  // stock (the admin — an EMPTY rack too, goods are found there), move its goods (any member, a rack holding something),
+  // rename it (the admin). Icons in the table's row, the ⋯'s sheet on a phone.
+  const actions = (rack: Rack): RowMenuItem[] => [
+    {
+      id: "adjust",
+      label: t("inventory.adjust"),
+      icon: ClipboardCheck,
+      testId: `adjust-rack-${rack.id}`,
+      disabled: !canManage,
+      hint: canManage ? undefined : t("stock.racks.adminOnly"),
+      onSelect: () => setAdjusting(rack),
+    },
+    {
+      id: "move",
+      label: t("inventory.move"),
+      icon: ArrowRightLeft,
+      testId: `move-rack-${rack.id}`,
+      disabled: isEmpty(rack),
+      hint: isEmpty(rack) ? t("stock.racks.nothingHere") : undefined,
+      onSelect: () => setMoving(rack),
+    },
+    {
+      id: "edit",
+      label: t("racks.editAction"),
+      icon: Pencil,
+      testId: `edit-rack-${rack.id}`,
+      disabled: !canManage,
+      hint: canManage ? undefined : t("stock.racks.adminOnly"),
+      onSelect: () => setForm({ rack }),
+    },
+  ];
 
   function list() {
     if (racks.length === 0 && !error) {
@@ -178,7 +210,7 @@ export function StockRacksPage() {
     if (isMobile) {
       // A PHONE READS EACH RACK AS A BLOCK (a-phone-reads-each-line-as-a-block):
       //
-      //   ▣ A-02 [Kosong]                               [✎]
+      //   ▣ A-02 [Kosong]                               [⋯]
       //     1 SKU · 40 unit
       return (
         <Stack gap="3" data-testid="racks-table">
@@ -190,6 +222,9 @@ export function StockRacksPage() {
               borderRadius="md"
               p="4"
               gap="3"
+              cursor="pointer"
+              _active={{ bg: "bg.muted" }}
+              onClick={() => open(rack)}
             >
               {picture(rack)}
               <Stack gap="1" flex="1" minW="0">
@@ -205,7 +240,13 @@ export function StockRacksPage() {
                   <Span fontWeight="bold">{t("stock.racks.unitCount", { count: Number(rack.skuSum) })}</Span>
                 </Text>
               </Stack>
-              {editButton(rack)}
+              <RowMenuButton
+                title={rack.name}
+                items={canMove ? actions(rack) : []}
+                label={t("stock.racks.table.actions")}
+                testId={`rack-actions-${rack.id}`}
+                menuTestId={`rack-row-menu-${rack.id}`}
+              />
             </HStack>
           ))}
         </Stack>
@@ -222,13 +263,22 @@ export function StockRacksPage() {
               <SortableHeader column="skuCount" label={t("stock.racks.table.skuCount")} sort={sort} onSortChange={sortBy} end testId="rack-sort-sku-count" />
               <SortableHeader column="skuSum" label={t("stock.racks.table.skuSum")} sort={sort} onSortChange={sortBy} end testId="rack-sort-sku-sum" />
               <SortableHeader column="createdAt" label={t("stock.racks.table.createdAt")} sort={sort} onSortChange={sortBy} testId="rack-sort-created" />
-              {canManage && <Table.ColumnHeader textAlign="end">{t("stock.racks.table.actions")}</Table.ColumnHeader>}
+              {canMove && (
+                <Table.ColumnHeader textAlign="end">
+                  {t("stock.racks.table.actions")}
+                </Table.ColumnHeader>
+              )}
             </Table.Row>
           </Table.Header>
 
           <Table.Body>
             {racks.map((rack) => (
-              <Table.Row key={rack.id.toString()} data-testid={`rack-row-${rack.id}`} css={LIGHTS_UP}>
+              <Table.Row
+                key={rack.id.toString()}
+                data-testid={`rack-row-${rack.id}`}
+                cursor="pointer"
+                onClick={() => open(rack)}
+              >
                 {/* The name is what is written on the shelf, so it carries the row; an empty rack says so UNDER it,
                     where a row's status sits (one-context-per-column-and-never-three-lines). */}
                 <Table.Cell whiteSpace="nowrap">
@@ -250,7 +300,29 @@ export function StockRacksPage() {
                 <Table.Cell color="fg.muted" whiteSpace="nowrap">
                   {rack.createdAt ? formatUnixDate(rack.createdAt.seconds) : "—"}
                 </Table.Cell>
-                {canManage && <Table.Cell textAlign="end">{editButton(rack)}</Table.Cell>}
+                {canMove && (
+                  <Table.Cell textAlign="end" cursor="default" onClick={(e) => e.stopPropagation()}>
+                    <HStack gap="1" justify="flex-end">
+                      {actions(rack).map((act) => (
+                        <IconHint key={act.id} hint={act.hint ? `${act.label} · ${act.hint}` : act.label}>
+                          {/* The span hears the pointer where a greyed button does not. */}
+                          <Span display="inline-flex">
+                            <IconButton
+                              size="xs"
+                              variant="ghost"
+                              aria-label={act.label}
+                              disabled={act.disabled}
+                              data-testid={act.testId}
+                              onClick={act.onSelect}
+                            >
+                              <Icon as={act.icon} boxSize="4" />
+                            </IconButton>
+                          </Span>
+                        </IconHint>
+                      ))}
+                    </HStack>
+                  </Table.Cell>
+                )}
               </Table.Row>
             ))}
           </Table.Body>
@@ -347,6 +419,30 @@ export function StockRacksPage() {
         }}
         testId="racks-pager"
       />
+
+      {adjusting && (
+        <AdjustStockDialog
+          key={`adjust-${adjusting.id}`}
+          warehouseId={current.teamId}
+          from={{ rack: { id: adjusting.id, name: adjusting.name } }}
+          open
+          onOpenChange={(o) => {
+            if (!o) setAdjusting(null);
+          }}
+        />
+      )}
+
+      {moving && (
+        <MoveRackDialog
+          key={`move-${moving.id}`}
+          warehouseId={current.teamId}
+          from={{ rack: { id: moving.id, name: moving.name } }}
+          open
+          onOpenChange={(o) => {
+            if (!o) setMoving(null);
+          }}
+        />
+      )}
 
       {/* One form, a new rack or the row being renamed. Keyed so it opens fresh each time. */}
       {form && (

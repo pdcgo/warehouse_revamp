@@ -23,6 +23,8 @@ import { WarehouseTransferService } from "../gen/warehouse/inventory/v1/warehous
 import { CustomShipmentService } from "../gen/warehouse/inventory/v1/custom_shipment_pb";
 import { OpnameService } from "../gen/warehouse/inventory/v1/opname_pb";
 import { FoundRequestService } from "../gen/warehouse/inventory/v1/found_request_pb";
+import { AdjustmentService as StockAdjustmentService } from "../gen/warehouse/stock/v1/adjustment_pb";
+import { MoveService as StockMoveService } from "../gen/warehouse/stock/v1/move_pb";
 import { RackService as StockRackService } from "../gen/warehouse/stock/v1/rack_pb";
 import { RestockService as StockRestockService } from "../gen/warehouse/stock/v1/restock_pb";
 import { SkuService as StockSkuService } from "../gen/warehouse/stock/v1/sku_pb";
@@ -102,6 +104,8 @@ export const opnameClient = createClient(OpnameService, transport);
 // PROTOTYPE until design_accept: the server answers Unimplemented, Storybook's stub (foundRequestStub.ts) plays it.
 export const foundRequestClient = createClient(FoundRequestService, transport);
 // stock_service — Thoni's design (docs/business/stock_thoni), served by backend/services/stock_service.
+export const stockAdjustmentClient = createClient(StockAdjustmentService, transport);
+export const stockMoveClient = createClient(StockMoveService, transport);
 export const stockRackClient = createClient(StockRackService, transport);
 export const stockRestockClient = createClient(StockRestockService, transport);
 export const stockSkuClient = createClient(StockSkuService, transport);

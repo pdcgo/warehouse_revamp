@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package warehouse.stock.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1";
+
+// MoveService moves goods between two racks of one warehouse — Thoni's design, docs/business/stock_thoni/rack_flow.md
+// "Pindah rak".
+service MoveService {
+  rpc RackStockList(RackStockListRequest) returns (RackStockListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RackMove(RackMoveRequest) returns (RackMoveResponse);
+}
+
+// One rack's contents (`rack_id`), or the racks holding one SKU (`sku_id`) — at least one of the two.
+message RackStockListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+  option (buf.validate.message).cel = {
+    id: "rack_stock_list.one_subject"
+    message: "name a rack or a product"
+    expression: "this.rack_id > 0u || this.sku_id > 0u"
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  // 0 = any.
+  uint64 rack_id = 2;
+  // 0 = any.
+  uint64 sku_id = 3;
+  warehouse.common.v1.CommonPagination page = 4 [(buf.validate.field).required = true];
+  // Matches the product's name or code.
+  string q = 5 [(buf.validate.field).string.max_len = 100];
+}
+
+// Only rows still holding something, by product name, then rack name, then id.
+message RackStockListResponse {
+  repeated RackStock rows = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+message RackStock {
+  uint64 rack_id = 1;
+  string rack_name = 2;
+  uint64 sku_id = 3;
+  // The product's owner.
+  uint64 team_id = 4;
+  string product_code = 5;
+  string name = 6;
+  // Σ of the slots' remaining count.
+  int64 good = 7;
+  int64 broken = 8;
+  // When the oldest of these units was put away.
+  google.protobuf.Timestamp oldest_at = 9;
+}
+
+// Any member of the warehouse moves goods (pindah-rak-oleh-semua-anggota-utuh-atau-ditolak). The oldest slots go first,
+// each into a NEW slot on the destination. All or nothing: one SKU short refuses the whole move.
+message RackMoveRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+  option (buf.validate.message).cel = {
+    id: "rack_move.racks_differ"
+    message: "the two racks must differ"
+    expression: "this.from_rack_id != this.to_rack_id"
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 from_rack_id = 2 [(buf.validate.field).uint64.gt = 0];
+  uint64 to_rack_id = 3 [(buf.validate.field).uint64.gt = 0];
+  repeated RackMoveItem items = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+message RackMoveItem {
+  option (buf.validate.message).cel = {
+    id: "rack_move_item.moves_something"
+    message: "a line moves at least one unit"
+    expression: "this.good + this.broken > 0"
+  };
+
+  uint64 sku_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // Good and broken units are counted apart.
+  int64 good = 2 [(buf.validate.field).int64 = {
+    gte: 0
+    lte: 1000000000
+  }];
+  int64 broken = 3 [(buf.validate.field).int64 = {
+    gte: 0
+    lte: 1000000000
+  }];
+}
+
+message RackMoveResponse {
+  uint64 move_id = 1;
+}

@@ -61,22 +61,72 @@ Dev data made for the preview (local DB): supplier 1 "Konveksi Sumber Jaya" with
 Selling (team 3); racks A-01, A-02, B-01 in Dev Warehouse (team 2); restocks #1 arrived (left for placement on screen), #2
 approved, #3 ongoing.
 
+## Rack move — built (2026-12-15)
+
+Rules: [rack_flow.md](../../business/stock_thoni/rack_flow.md#pindah-rak). Flow: [rpc.md](../../services/stock_service/rpc.md).
+Screen accepted in Storybook. No e2e until the owner says so.
+
+| piece | where |
+| --- | --- |
+| contract | `proto/warehouse/stock/v1/move.proto` — `RackStockList` (a rack's contents, or the racks holding a SKU — one is required), `RackMove` |
+| tables | `00004_create_slot_moves.sql` — `stock_slot_moves`, `stock_slot_move_items` |
+| handlers | `stock_v1/rack_move.go` (one SQL statement per kind moves every SKU), `rack_stock_list.go` |
+| dialog | `frontend/src/features/stock/MoveRackDialog.tsx`, opened from a rack's row (`/stock/racks`, any member) and from Produk (Thoni)'s row menu |
+| rack picker | `PlacementRackSelect` became `features/stock/StockRackSelect.tsx` (two pages use it) |
+| audits | concurrency safe — [lock-order.md](../../../audits/services/stock_service/concurrency/lock-order.md). Performance not heavy (101k slots, 1.000 racks): `RackStockList` 1 query 2 ms, `RackMove` 5 queries 3 ms for 1 SKU and 34 ms for 200 |
+
+- **A restock's detail shows where its units were PUT**, not where they are now (`placedLines`): moved units are added back to the
+  slot they left, and slots a move made are skipped. The order take will lower `count` too — it must be added back there as well.
+- **Transfer between WAREHOUSES is not this** — its own flow, not designed yet; the owner discusses it next.
+- A product restocked in stock_service can only be ARCHIVED, never deleted: `product_history.go` now asks `stock_v1.ProductHasHistory`
+  too. Before, its units stayed on a rack whose contents no screen could name.
+
+## Stock adjustment — built (2026-12-18)
+
+Broken, lost, found, by the warehouse's admin. Rules: [adjustment_flow.md](../../business/stock_thoni/adjustment_flow.md). Flow:
+[rpc.md](../../services/stock_service/rpc.md#broken-lost-found--stockadjust). Uncommitted at the time of writing, together with the rack move.
+
+| piece | where |
+| --- | --- |
+| contract | `proto/warehouse/stock/v1/adjustment.proto` — `AdjustmentService.StockAdjust` |
+| tables | `00005_create_adjustments.sql` — `stock_adjustments`, `stock_adjustment_items`, `adjustment_id` on the broken and lost slots |
+| handler | `stock_v1/stock_adjust.go`; `restock_detail.go` adds adjusted and found units back, so a restock's page stays as it was put |
+| screens | `features/stock/AdjustStockDialog.tsx`, opened from Rak (Thoni) and Produk (Thoni) |
+| checked | unit, race and perf tests (200 SKUs: 6 queries, about 70 ms), stories. No e2e: the owner asked to wait |
+
+Open: [harga-dari-catatan-hilang](../../business/stock_thoni/adjustment_flow_clarify.md#harga-dari-catatan-hilang). Next: opname.
+
+## Rack detail — built (2026-12-18)
+
+Decision: [detail-rak-punya-halaman-sendiri](../../business/stock_thoni/context_decision.md#detail-rak-punya-halaman-sendiri). Reads:
+[rpc.md](../../services/stock_service/rpc.md#reading). Uncommitted at the time of writing.
+
+| piece | where |
+| --- | --- |
+| contract | `rack.proto` — `RackDetail`, `RackArrivalList`, `RackHistoryList`; `move.proto` — `RackStockList` got `q` and `oldest_at` |
+| tables | none new; `00006_index_rack_history.sql` adds three indexes |
+| handlers | `stock_v1/rack_detail.go`, `rack_arrival_list.go`, `rack_history_list.go`, one test each |
+| screen | `pages/stock-rack-detail`, route `/stock/racks/:rackId`, opened by a row of `/stock/racks` |
+| checked | unit and story tests. Not heavy on a rack with 5.825 events: history 2 queries, 30 ms; the other two 3–5 ms. No e2e: the owner asked to wait |
+
+When orders take stock: `rackPlacedSQL` and `placedLines` must add the taken units back, the take and its release become history
+events, and the release needs its own time (`ORDER_SLOT_MAP` only flips `type`; `ORDER_TAKES` has no `released_at`).
+
 ## Pending marks on screen
 
 | page | mark | kind | why |
 | --- | --- | --- | --- |
 | racks | `image` | dropped | no upload contract |
 | placement | `photo` | dropped | no upload contract |
-| stock-products | `adjust`, `move` | dropped | shown disabled — no adjustment or move in stock_service yet |
 
 ## Not done
 
 - **Events ("kirim kabar")** — `publish_*` columns exist and stay false; no publish, no retry job (`shortcut:` comments in the handlers). Until it lands, a restock does not reduce its paying account's balance.
 - Product `locked` / `reserved` not checked at create — the flow names them but sets no rule.
-- Performance and concurrency audits (RestockPlace and RestockCreate are the ones that matter; RestockList's line filters
+- Performance and concurrency audits of the RESTOCK RPCs (RestockPlace and RestockCreate are the ones that matter; RestockList's line filters
   are an `EXISTS` with no index on `stock_transaction_items` sku/supplier/store yet).
 - The supplier filter offers the team's own suppliers only (`shortcut:` in the page).
-- Return, order take, adjustment — later slices. Orders still take from inventory_service (`StockPicker` in `cmd/app_development/stock_picker.go`); the owner parked the switch on 2026-11-18.
+- Return, order take, opname — later slices. Orders still take from inventory_service (`StockPicker` in `cmd/app_development/stock_picker.go`); the owner parked the switch on 2026-11-18.
 - Produk (Thoni): table or masonry cards (`?view=card`, pictures read by `coversOf(…, full)` in BOTH views — one query key, so switching view refetches nothing (reading them only for cards made the switch flicker); `SkuImage` keeps each url's settled state for the page's life); the dev DB's product picture files 404, so live cards show the placeholder. No detail page; a row opens nothing. `SkuList` plucks every SKU id of the warehouse (`shortcut:` — `warehouse_id` has no index of its own).
 - Leftover i18n keys from the prototype under `stock.placement.*` / `stock.restockCreate.*` (the merge helper cannot delete).
 - Selling detail's Products table clips its last header ("Placement") at 1440px.

@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Grid, HStack, Icon, IconButton, Menu, Portal, Text, Tooltip } from "@chakra-ui/react";
 import { ArrowRightLeft, CircleHelp, MoreHorizontal, PackageCheck, PackageX, Pencil, Truck } from "lucide-react";
 
-import { NotImplemented } from "../../../features/pending/NotImplemented";
+import { useClosingMenuLetsGoOfTheFocus } from "../../../components/chrome/RowMenu";
+import { AdjustStockDialog } from "../../../features/stock/AdjustStockDialog";
+import { MoveRackDialog } from "../../../features/stock/MoveRackDialog";
 import type { StockSkuRow } from "../../../features/stock/queries";
+import { isWarehouseAdmin } from "../../../features/stock/warehouseAdmin";
 import { canWrite, useTeam } from "../../../features/team/TeamContext";
-import { STOCK_PRODUCTS_PENDING } from "../pending";
 
 // The pieces of one SKU that the table, the phone block and the card all show the same way.
 
@@ -98,18 +101,20 @@ export function SkuName({ row }: { row: StockSkuRow }) {
   );
 }
 
-// The inventory Products' overflow, shown only: each item disabled — with NO handler, a disabled Menu.Item still fires its
-// onClick — and carrying its mark.
+// The inventory Products' overflow: Adjust (the warehouse's admin only) and Move, each opening its dialog on this SKU.
 export function SkuActions({ row }: { row: StockSkuRow }) {
   const { current } = useTeam();
   const { t } = useTranslation();
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+  const [opened, setOpened] = useState<"adjust" | "move" | null>(null);
 
-  if (!canWrite(current)) return null;
+  if (!current || !canWrite(current)) return null;
 
   const code = row.productCode;
 
   return (
-    <Menu.Root>
+    <>
+    <Menu.Root onOpenChange={letGo.onOpenChange} onSelect={(e) => setOpened(e.value === "adjust" ? "adjust" : "move")}>
       <Menu.Trigger asChild>
         <IconButton size="xs" variant="ghost" aria-label={t("inventory.rowActions")} data-testid={`row-actions-${code}`}>
           <Icon as={MoreHorizontal} boxSize="4" />
@@ -118,21 +123,33 @@ export function SkuActions({ row }: { row: StockSkuRow }) {
 
       <Portal>
         <Menu.Positioner>
-          <Menu.Content>
-            <Menu.Item value="adjust" disabled data-testid={`adjust-${code}`}>
-              <Icon as={Pencil} boxSize="4" />
-              {t("inventory.adjust")}
-              <NotImplemented list={STOCK_PRODUCTS_PENDING} id="adjust" />
-            </Menu.Item>
+          <Menu.Content ref={letGo.contentRef}>
+            {isWarehouseAdmin(current.role) && (
+              <Menu.Item value="adjust" data-testid={`adjust-${code}`}>
+                <Icon as={Pencil} boxSize="4" />
+                {t("inventory.adjust")}
+              </Menu.Item>
+            )}
 
-            <Menu.Item value="move" disabled data-testid={`move-${code}`}>
+            <Menu.Item value="move" data-testid={`move-${code}`}>
               <Icon as={ArrowRightLeft} boxSize="4" />
               {t("inventory.move")}
-              <NotImplemented list={STOCK_PRODUCTS_PENDING} id="move" />
             </Menu.Item>
           </Menu.Content>
         </Menu.Positioner>
       </Portal>
     </Menu.Root>
+    {opened === "adjust" && (
+      <AdjustStockDialog warehouseId={current.teamId} from={{ sku: row }} open onOpenChange={() => setOpened(null)} />
+    )}
+    {opened === "move" && (
+      <MoveRackDialog
+        warehouseId={current.teamId}
+        from={{ sku: { id: row.skuId, name: row.name } }}
+        open
+        onOpenChange={() => setOpened(null)}
+      />
+    )}
+    </>
   );
 }

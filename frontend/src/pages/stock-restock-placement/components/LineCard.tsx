@@ -11,7 +11,7 @@ import { formatRupiah } from "../../../lib/money";
 import type { RestockItem } from "../../../gen/warehouse/stock/v1/restock_pb";
 import { type LineDraft, type LineState, type PlaceRow, type RowKind, newRow } from "../draft";
 import { PcsMark } from "./PcsMark";
-import { PlacementRackSelect } from "./PlacementRackSelect";
+import { StockRackSelect } from "../../../features/stock/StockRackSelect";
 
 /** Side by side when the lines column has the room for a rack picker beside the product; stacked below that. */
 export const lineLayout = (columnWidth: number) => (columnWidth >= 640 ? "two" : "stack");
@@ -158,7 +158,7 @@ export function LineCard({
                       </Badge>
                       {row.kind !== "lost" && (
                         <Box flex="1" minW="10rem">
-                          <PlacementRackSelect
+                          <StockRackSelect
                             warehouseId={warehouseId}
                             value={row.rack}
                             onChange={(rack) => patchRow(index, { rack })}

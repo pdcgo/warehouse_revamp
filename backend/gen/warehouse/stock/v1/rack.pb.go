@@ -130,6 +130,119 @@ func (RackRowSort) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{1}
 }
 
+type RackHistoryGroup int32
+
+const (
+	RackHistoryGroup_RACK_HISTORY_GROUP_UNSPECIFIED RackHistoryGroup = 0 // all
+	RackHistoryGroup_RACK_HISTORY_GROUP_PLACEMENT   RackHistoryGroup = 1
+	RackHistoryGroup_RACK_HISTORY_GROUP_MOVE        RackHistoryGroup = 2
+	RackHistoryGroup_RACK_HISTORY_GROUP_ADJUSTMENT  RackHistoryGroup = 3
+)
+
+// Enum value maps for RackHistoryGroup.
+var (
+	RackHistoryGroup_name = map[int32]string{
+		0: "RACK_HISTORY_GROUP_UNSPECIFIED",
+		1: "RACK_HISTORY_GROUP_PLACEMENT",
+		2: "RACK_HISTORY_GROUP_MOVE",
+		3: "RACK_HISTORY_GROUP_ADJUSTMENT",
+	}
+	RackHistoryGroup_value = map[string]int32{
+		"RACK_HISTORY_GROUP_UNSPECIFIED": 0,
+		"RACK_HISTORY_GROUP_PLACEMENT":   1,
+		"RACK_HISTORY_GROUP_MOVE":        2,
+		"RACK_HISTORY_GROUP_ADJUSTMENT":  3,
+	}
+)
+
+func (x RackHistoryGroup) Enum() *RackHistoryGroup {
+	p := new(RackHistoryGroup)
+	*p = x
+	return p
+}
+
+func (x RackHistoryGroup) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RackHistoryGroup) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_stock_v1_rack_proto_enumTypes[2].Descriptor()
+}
+
+func (RackHistoryGroup) Type() protoreflect.EnumType {
+	return &file_warehouse_stock_v1_rack_proto_enumTypes[2]
+}
+
+func (x RackHistoryGroup) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RackHistoryGroup.Descriptor instead.
+func (RackHistoryGroup) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{2}
+}
+
+type RackHistoryKind int32
+
+const (
+	RackHistoryKind_RACK_HISTORY_KIND_UNSPECIFIED RackHistoryKind = 0
+	RackHistoryKind_RACK_HISTORY_KIND_PLACED      RackHistoryKind = 1
+	RackHistoryKind_RACK_HISTORY_KIND_MOVED_IN    RackHistoryKind = 2
+	RackHistoryKind_RACK_HISTORY_KIND_MOVED_OUT   RackHistoryKind = 3
+	RackHistoryKind_RACK_HISTORY_KIND_BROKEN      RackHistoryKind = 4
+	RackHistoryKind_RACK_HISTORY_KIND_LOST        RackHistoryKind = 5
+	RackHistoryKind_RACK_HISTORY_KIND_FOUND       RackHistoryKind = 6
+)
+
+// Enum value maps for RackHistoryKind.
+var (
+	RackHistoryKind_name = map[int32]string{
+		0: "RACK_HISTORY_KIND_UNSPECIFIED",
+		1: "RACK_HISTORY_KIND_PLACED",
+		2: "RACK_HISTORY_KIND_MOVED_IN",
+		3: "RACK_HISTORY_KIND_MOVED_OUT",
+		4: "RACK_HISTORY_KIND_BROKEN",
+		5: "RACK_HISTORY_KIND_LOST",
+		6: "RACK_HISTORY_KIND_FOUND",
+	}
+	RackHistoryKind_value = map[string]int32{
+		"RACK_HISTORY_KIND_UNSPECIFIED": 0,
+		"RACK_HISTORY_KIND_PLACED":      1,
+		"RACK_HISTORY_KIND_MOVED_IN":    2,
+		"RACK_HISTORY_KIND_MOVED_OUT":   3,
+		"RACK_HISTORY_KIND_BROKEN":      4,
+		"RACK_HISTORY_KIND_LOST":        5,
+		"RACK_HISTORY_KIND_FOUND":       6,
+	}
+)
+
+func (x RackHistoryKind) Enum() *RackHistoryKind {
+	p := new(RackHistoryKind)
+	*p = x
+	return p
+}
+
+func (x RackHistoryKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RackHistoryKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_stock_v1_rack_proto_enumTypes[3].Descriptor()
+}
+
+func (RackHistoryKind) Type() protoreflect.EnumType {
+	return &file_warehouse_stock_v1_rack_proto_enumTypes[3]
+}
+
+func (x RackHistoryKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RackHistoryKind.Descriptor instead.
+func (RackHistoryKind) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{3}
+}
+
 type Rack struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -631,6 +744,593 @@ func (x *RackListResponse) GetPageInfo() *v1.PageInfo {
 	return nil
 }
 
+// Another warehouse's rack is NotFound.
+type RackDetailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WarehouseId   uint64                 `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	RackId        uint64                 `protobuf:"varint,2,opt,name=rack_id,json=rackId,proto3" json:"rack_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackDetailRequest) Reset() {
+	*x = RackDetailRequest{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackDetailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackDetailRequest) ProtoMessage() {}
+
+func (x *RackDetailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackDetailRequest.ProtoReflect.Descriptor instead.
+func (*RackDetailRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RackDetailRequest) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *RackDetailRequest) GetRackId() uint64 {
+	if x != nil {
+		return x.RackId
+	}
+	return 0
+}
+
+type RackDetailResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Rack  *Rack                  `protobuf:"bytes,1,opt,name=rack,proto3" json:"rack,omitempty"`
+	// rack.sku_sum, split.
+	Good          uint64 `protobuf:"varint,2,opt,name=good,proto3" json:"good,omitempty"`
+	Broken        uint64 `protobuf:"varint,3,opt,name=broken,proto3" json:"broken,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackDetailResponse) Reset() {
+	*x = RackDetailResponse{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackDetailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackDetailResponse) ProtoMessage() {}
+
+func (x *RackDetailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackDetailResponse.ProtoReflect.Descriptor instead.
+func (*RackDetailResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RackDetailResponse) GetRack() *Rack {
+	if x != nil {
+		return x.Rack
+	}
+	return nil
+}
+
+func (x *RackDetailResponse) GetGood() uint64 {
+	if x != nil {
+		return x.Good
+	}
+	return 0
+}
+
+func (x *RackDetailResponse) GetBroken() uint64 {
+	if x != nil {
+		return x.Broken
+	}
+	return 0
+}
+
+// The restocks whose units of one SKU still lie on the rack, oldest first — the order good units leave in.
+type RackArrivalListRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WarehouseId   uint64                 `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	RackId        uint64                 `protobuf:"varint,2,opt,name=rack_id,json=rackId,proto3" json:"rack_id,omitempty"`
+	SkuId         uint64                 `protobuf:"varint,3,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	Page          *v1.CommonPagination   `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackArrivalListRequest) Reset() {
+	*x = RackArrivalListRequest{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackArrivalListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackArrivalListRequest) ProtoMessage() {}
+
+func (x *RackArrivalListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackArrivalListRequest.ProtoReflect.Descriptor instead.
+func (*RackArrivalListRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RackArrivalListRequest) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *RackArrivalListRequest) GetRackId() uint64 {
+	if x != nil {
+		return x.RackId
+	}
+	return 0
+}
+
+func (x *RackArrivalListRequest) GetSkuId() uint64 {
+	if x != nil {
+		return x.SkuId
+	}
+	return 0
+}
+
+func (x *RackArrivalListRequest) GetPage() *v1.CommonPagination {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type RackArrivalListResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rows          []*RackArrival         `protobuf:"bytes,1,rep,name=rows,proto3" json:"rows,omitempty"`
+	PageInfo      *v1.PageInfo           `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackArrivalListResponse) Reset() {
+	*x = RackArrivalListResponse{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackArrivalListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackArrivalListResponse) ProtoMessage() {}
+
+func (x *RackArrivalListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackArrivalListResponse.ProtoReflect.Descriptor instead.
+func (*RackArrivalListResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RackArrivalListResponse) GetRows() []*RackArrival {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+func (x *RackArrivalListResponse) GetPageInfo() *v1.PageInfo {
+	if x != nil {
+		return x.PageInfo
+	}
+	return nil
+}
+
+// No supplier and no price: they are the selling team's purchase.
+type RackArrival struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	TxId    uint64                 `protobuf:"varint,1,opt,name=tx_id,json=txId,proto3" json:"tx_id,omitempty"`
+	Receipt string                 `protobuf:"bytes,2,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	// When the restock was put away.
+	PlacedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	// What is still on this rack.
+	Good          int64 `protobuf:"varint,4,opt,name=good,proto3" json:"good,omitempty"`
+	Broken        int64 `protobuf:"varint,5,opt,name=broken,proto3" json:"broken,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackArrival) Reset() {
+	*x = RackArrival{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackArrival) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackArrival) ProtoMessage() {}
+
+func (x *RackArrival) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackArrival.ProtoReflect.Descriptor instead.
+func (*RackArrival) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RackArrival) GetTxId() uint64 {
+	if x != nil {
+		return x.TxId
+	}
+	return 0
+}
+
+func (x *RackArrival) GetReceipt() string {
+	if x != nil {
+		return x.Receipt
+	}
+	return ""
+}
+
+func (x *RackArrival) GetPlacedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedAt
+	}
+	return nil
+}
+
+func (x *RackArrival) GetGood() int64 {
+	if x != nil {
+		return x.Good
+	}
+	return 0
+}
+
+func (x *RackArrival) GetBroken() int64 {
+	if x != nil {
+		return x.Broken
+	}
+	return 0
+}
+
+// What changed the rack's units, newest first: one row per SKU per event.
+type RackHistoryListRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WarehouseId   uint64                 `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	RackId        uint64                 `protobuf:"varint,2,opt,name=rack_id,json=rackId,proto3" json:"rack_id,omitempty"`
+	Group         RackHistoryGroup       `protobuf:"varint,3,opt,name=group,proto3,enum=warehouse.stock.v1.RackHistoryGroup" json:"group,omitempty"`
+	Page          *v1.CommonPagination   `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackHistoryListRequest) Reset() {
+	*x = RackHistoryListRequest{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackHistoryListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackHistoryListRequest) ProtoMessage() {}
+
+func (x *RackHistoryListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackHistoryListRequest.ProtoReflect.Descriptor instead.
+func (*RackHistoryListRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RackHistoryListRequest) GetWarehouseId() uint64 {
+	if x != nil {
+		return x.WarehouseId
+	}
+	return 0
+}
+
+func (x *RackHistoryListRequest) GetRackId() uint64 {
+	if x != nil {
+		return x.RackId
+	}
+	return 0
+}
+
+func (x *RackHistoryListRequest) GetGroup() RackHistoryGroup {
+	if x != nil {
+		return x.Group
+	}
+	return RackHistoryGroup_RACK_HISTORY_GROUP_UNSPECIFIED
+}
+
+func (x *RackHistoryListRequest) GetPage() *v1.CommonPagination {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type RackHistoryListResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rows          []*RackHistory         `protobuf:"bytes,1,rep,name=rows,proto3" json:"rows,omitempty"`
+	PageInfo      *v1.PageInfo           `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackHistoryListResponse) Reset() {
+	*x = RackHistoryListResponse{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackHistoryListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackHistoryListResponse) ProtoMessage() {}
+
+func (x *RackHistoryListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackHistoryListResponse.ProtoReflect.Descriptor instead.
+func (*RackHistoryListResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RackHistoryListResponse) GetRows() []*RackHistory {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+func (x *RackHistoryListResponse) GetPageInfo() *v1.PageInfo {
+	if x != nil {
+		return x.PageInfo
+	}
+	return nil
+}
+
+type RackHistory struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  RackHistoryKind        `protobuf:"varint,1,opt,name=kind,proto3,enum=warehouse.stock.v1.RackHistoryKind" json:"kind,omitempty"`
+	SkuId uint64                 `protobuf:"varint,2,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	// The product's owner.
+	TeamId      uint64 `protobuf:"varint,3,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ProductCode string `protobuf:"bytes,4,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`
+	Name        string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	// How the rack's units changed, signed.
+	Good      int64                  `protobuf:"varint,6,opt,name=good,proto3" json:"good,omitempty"`
+	Broken    int64                  `protobuf:"varint,7,opt,name=broken,proto3" json:"broken,omitempty"`
+	CreatedBy uint64                 `protobuf:"varint,8,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// PLACED: the restock.
+	TxId    uint64 `protobuf:"varint,10,opt,name=tx_id,json=txId,proto3" json:"tx_id,omitempty"`
+	Receipt string `protobuf:"bytes,11,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	// A move's other rack; BROKEN: the rack the broken units were put on or taken from, when it is another one. 0 = none.
+	OtherRackId   uint64 `protobuf:"varint,12,opt,name=other_rack_id,json=otherRackId,proto3" json:"other_rack_id,omitempty"`
+	OtherRackName string `protobuf:"bytes,13,opt,name=other_rack_name,json=otherRackName,proto3" json:"other_rack_name,omitempty"`
+	Notes         string `protobuf:"bytes,14,opt,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RackHistory) Reset() {
+	*x = RackHistory{}
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RackHistory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RackHistory) ProtoMessage() {}
+
+func (x *RackHistory) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RackHistory.ProtoReflect.Descriptor instead.
+func (*RackHistory) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RackHistory) GetKind() RackHistoryKind {
+	if x != nil {
+		return x.Kind
+	}
+	return RackHistoryKind_RACK_HISTORY_KIND_UNSPECIFIED
+}
+
+func (x *RackHistory) GetSkuId() uint64 {
+	if x != nil {
+		return x.SkuId
+	}
+	return 0
+}
+
+func (x *RackHistory) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RackHistory) GetProductCode() string {
+	if x != nil {
+		return x.ProductCode
+	}
+	return ""
+}
+
+func (x *RackHistory) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RackHistory) GetGood() int64 {
+	if x != nil {
+		return x.Good
+	}
+	return 0
+}
+
+func (x *RackHistory) GetBroken() int64 {
+	if x != nil {
+		return x.Broken
+	}
+	return 0
+}
+
+func (x *RackHistory) GetCreatedBy() uint64 {
+	if x != nil {
+		return x.CreatedBy
+	}
+	return 0
+}
+
+func (x *RackHistory) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *RackHistory) GetTxId() uint64 {
+	if x != nil {
+		return x.TxId
+	}
+	return 0
+}
+
+func (x *RackHistory) GetReceipt() string {
+	if x != nil {
+		return x.Receipt
+	}
+	return ""
+}
+
+func (x *RackHistory) GetOtherRackId() uint64 {
+	if x != nil {
+		return x.OtherRackId
+	}
+	return 0
+}
+
+func (x *RackHistory) GetOtherRackName() string {
+	if x != nil {
+		return x.OtherRackName
+	}
+	return ""
+}
+
+func (x *RackHistory) GetNotes() string {
+	if x != nil {
+		return x.Notes
+	}
+	return ""
+}
+
 // Only the warehouse's admin makes or renames a rack. A name is unique per warehouse, case-blind
 // (nama-rak-unik-per-gudang) — a clash answers AlreadyExists. There is no delete (rak-tidak-bisa-dihapus).
 type RackCreateRequest struct {
@@ -644,7 +1344,7 @@ type RackCreateRequest struct {
 
 func (x *RackCreateRequest) Reset() {
 	*x = RackCreateRequest{}
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[7]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +1356,7 @@ func (x *RackCreateRequest) String() string {
 func (*RackCreateRequest) ProtoMessage() {}
 
 func (x *RackCreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[7]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +1369,7 @@ func (x *RackCreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RackCreateRequest.ProtoReflect.Descriptor instead.
 func (*RackCreateRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{7}
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RackCreateRequest) GetWarehouseId() uint64 {
@@ -702,7 +1402,7 @@ type RackCreateResponse struct {
 
 func (x *RackCreateResponse) Reset() {
 	*x = RackCreateResponse{}
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[8]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -714,7 +1414,7 @@ func (x *RackCreateResponse) String() string {
 func (*RackCreateResponse) ProtoMessage() {}
 
 func (x *RackCreateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[8]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -727,7 +1427,7 @@ func (x *RackCreateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RackCreateResponse.ProtoReflect.Descriptor instead.
 func (*RackCreateResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{8}
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RackCreateResponse) GetId() uint64 {
@@ -750,7 +1450,7 @@ type RackUpdateRequest struct {
 
 func (x *RackUpdateRequest) Reset() {
 	*x = RackUpdateRequest{}
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[9]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +1462,7 @@ func (x *RackUpdateRequest) String() string {
 func (*RackUpdateRequest) ProtoMessage() {}
 
 func (x *RackUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[9]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +1475,7 @@ func (x *RackUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RackUpdateRequest.ProtoReflect.Descriptor instead.
 func (*RackUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{9}
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RackUpdateRequest) GetWarehouseId() uint64 {
@@ -814,7 +1514,7 @@ type RackUpdateResponse struct {
 
 func (x *RackUpdateResponse) Reset() {
 	*x = RackUpdateResponse{}
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[10]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +1526,7 @@ func (x *RackUpdateResponse) String() string {
 func (*RackUpdateResponse) ProtoMessage() {}
 
 func (x *RackUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[10]
+	mi := &file_warehouse_stock_v1_rack_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +1539,7 @@ func (x *RackUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RackUpdateResponse.ProtoReflect.Descriptor instead.
 func (*RackUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{10}
+	return file_warehouse_stock_v1_rack_proto_rawDescGZIP(), []int{18}
 }
 
 var File_warehouse_stock_v1_rack_proto protoreflect.FileDescriptor
@@ -886,7 +1586,57 @@ const file_warehouse_stock_v1_rack_proto_rawDesc = "" +
 	"\x10RackListResponse\x12>\n" +
 	"\x05items\x18\x01 \x03(\v2(.warehouse.stock.v1.RackListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\x95\x01\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"i\n" +
+	"\x11RackDetailRequest\x12'\n" +
+	"\fwarehouse_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\vwarehouseId\x12 \n" +
+	"\arack_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06rackId:\t\x92\xb5\x18\x05\n" +
+	"\x03\x06\t\b\"n\n" +
+	"\x12RackDetailResponse\x12,\n" +
+	"\x04rack\x18\x01 \x01(\v2\x18.warehouse.stock.v1.RackR\x04rack\x12\x12\n" +
+	"\x04good\x18\x02 \x01(\x04R\x04good\x12\x16\n" +
+	"\x06broken\x18\x03 \x01(\x04R\x06broken\"\xd1\x01\n" +
+	"\x16RackArrivalListRequest\x12'\n" +
+	"\fwarehouse_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\vwarehouseId\x12 \n" +
+	"\arack_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06rackId\x12\x1e\n" +
+	"\x06sku_id\x18\x03 \x01(\x04B\a\xbaH\x042\x02 \x00R\x05skuId\x12A\n" +
+	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\t\x92\xb5\x18\x05\n" +
+	"\x03\x06\t\b\"\x8a\x01\n" +
+	"\x17RackArrivalListResponse\x123\n" +
+	"\x04rows\x18\x01 \x03(\v2\x1f.warehouse.stock.v1.RackArrivalR\x04rows\x12:\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xa1\x01\n" +
+	"\vRackArrival\x12\x13\n" +
+	"\x05tx_id\x18\x01 \x01(\x04R\x04txId\x12\x18\n" +
+	"\areceipt\x18\x02 \x01(\tR\areceipt\x127\n" +
+	"\tplaced_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bplacedAt\x12\x12\n" +
+	"\x04good\x18\x04 \x01(\x03R\x04good\x12\x16\n" +
+	"\x06broken\x18\x05 \x01(\x03R\x06broken\"\xf7\x01\n" +
+	"\x16RackHistoryListRequest\x12'\n" +
+	"\fwarehouse_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\vwarehouseId\x12 \n" +
+	"\arack_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06rackId\x12D\n" +
+	"\x05group\x18\x03 \x01(\x0e2$.warehouse.stock.v1.RackHistoryGroupB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05group\x12A\n" +
+	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\t\x92\xb5\x18\x05\n" +
+	"\x03\x06\t\b\"\x8a\x01\n" +
+	"\x17RackHistoryListResponse\x123\n" +
+	"\x04rows\x18\x01 \x03(\v2\x1f.warehouse.stock.v1.RackHistoryR\x04rows\x12:\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xc4\x03\n" +
+	"\vRackHistory\x127\n" +
+	"\x04kind\x18\x01 \x01(\x0e2#.warehouse.stock.v1.RackHistoryKindR\x04kind\x12\x15\n" +
+	"\x06sku_id\x18\x02 \x01(\x04R\x05skuId\x12\x17\n" +
+	"\ateam_id\x18\x03 \x01(\x04R\x06teamId\x12!\n" +
+	"\fproduct_code\x18\x04 \x01(\tR\vproductCode\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x12\n" +
+	"\x04good\x18\x06 \x01(\x03R\x04good\x12\x16\n" +
+	"\x06broken\x18\a \x01(\x03R\x06broken\x12\x1d\n" +
+	"\n" +
+	"created_by\x18\b \x01(\x04R\tcreatedBy\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x13\n" +
+	"\x05tx_id\x18\n" +
+	" \x01(\x04R\x04txId\x12\x18\n" +
+	"\areceipt\x18\v \x01(\tR\areceipt\x12\"\n" +
+	"\rother_rack_id\x18\f \x01(\x04R\votherRackId\x12&\n" +
+	"\x0fother_rack_name\x18\r \x01(\tR\rotherRackName\x12\x14\n" +
+	"\x05notes\x18\x0e \x01(\tR\x05notes\"\x95\x01\n" +
 	"\x11RackCreateRequest\x12'\n" +
 	"\fwarehouse_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\vwarehouseId\x12\x1d\n" +
 	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12 \n" +
@@ -914,13 +1664,30 @@ const file_warehouse_stock_v1_rack_proto_rawDesc = "" +
 	"\x17RACK_ROW_SORT_SKU_COUNT\x10\x01\x12\x19\n" +
 	"\x15RACK_ROW_SORT_SKU_SUM\x10\x02\x12\x1c\n" +
 	"\x18RACK_ROW_SORT_CREATED_AT\x10\x03\x12\x16\n" +
-	"\x12RACK_ROW_SORT_NAME\x10\x042\x9e\x02\n" +
+	"\x12RACK_ROW_SORT_NAME\x10\x04*\x98\x01\n" +
+	"\x10RackHistoryGroup\x12\"\n" +
+	"\x1eRACK_HISTORY_GROUP_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cRACK_HISTORY_GROUP_PLACEMENT\x10\x01\x12\x1b\n" +
+	"\x17RACK_HISTORY_GROUP_MOVE\x10\x02\x12!\n" +
+	"\x1dRACK_HISTORY_GROUP_ADJUSTMENT\x10\x03*\xea\x01\n" +
+	"\x0fRackHistoryKind\x12!\n" +
+	"\x1dRACK_HISTORY_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18RACK_HISTORY_KIND_PLACED\x10\x01\x12\x1e\n" +
+	"\x1aRACK_HISTORY_KIND_MOVED_IN\x10\x02\x12\x1f\n" +
+	"\x1bRACK_HISTORY_KIND_MOVED_OUT\x10\x03\x12\x1c\n" +
+	"\x18RACK_HISTORY_KIND_BROKEN\x10\x04\x12\x1a\n" +
+	"\x16RACK_HISTORY_KIND_LOST\x10\x05\x12\x1b\n" +
+	"\x17RACK_HISTORY_KIND_FOUND\x10\x062\xe2\x04\n" +
 	"\vRackService\x12U\n" +
 	"\bRackList\x12#.warehouse.stock.v1.RackListRequest\x1a$.warehouse.stock.v1.RackListResponse\x12[\n" +
 	"\n" +
 	"RackCreate\x12%.warehouse.stock.v1.RackCreateRequest\x1a&.warehouse.stock.v1.RackCreateResponse\x12[\n" +
 	"\n" +
-	"RackUpdate\x12%.warehouse.stock.v1.RackUpdateRequest\x1a&.warehouse.stock.v1.RackUpdateResponseBJZHgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1b\x06proto3"
+	"RackUpdate\x12%.warehouse.stock.v1.RackUpdateRequest\x1a&.warehouse.stock.v1.RackUpdateResponse\x12`\n" +
+	"\n" +
+	"RackDetail\x12%.warehouse.stock.v1.RackDetailRequest\x1a&.warehouse.stock.v1.RackDetailResponse\"\x03\x90\x02\x01\x12o\n" +
+	"\x0fRackArrivalList\x12*.warehouse.stock.v1.RackArrivalListRequest\x1a+.warehouse.stock.v1.RackArrivalListResponse\"\x03\x90\x02\x01\x12o\n" +
+	"\x0fRackHistoryList\x12*.warehouse.stock.v1.RackHistoryListRequest\x1a+.warehouse.stock.v1.RackHistoryListResponse\"\x03\x90\x02\x01BJZHgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1b\x06proto3"
 
 var (
 	file_warehouse_stock_v1_rack_proto_rawDescOnce sync.Once
@@ -934,56 +1701,83 @@ func file_warehouse_stock_v1_rack_proto_rawDescGZIP() []byte {
 	return file_warehouse_stock_v1_rack_proto_rawDescData
 }
 
-var file_warehouse_stock_v1_rack_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_warehouse_stock_v1_rack_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_warehouse_stock_v1_rack_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_warehouse_stock_v1_rack_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_warehouse_stock_v1_rack_proto_goTypes = []any{
-	(RackListDataType)(0),         // 0: warehouse.stock.v1.RackListDataType
-	(RackRowSort)(0),              // 1: warehouse.stock.v1.RackRowSort
-	(*Rack)(nil),                  // 2: warehouse.stock.v1.Rack
-	(*RackListRequest)(nil),       // 3: warehouse.stock.v1.RackListRequest
-	(*RackListFilter)(nil),        // 4: warehouse.stock.v1.RackListFilter
-	(*RackListFilterSort)(nil),    // 5: warehouse.stock.v1.RackListFilterSort
-	(*RackRowMapItem)(nil),        // 6: warehouse.stock.v1.RackRowMapItem
-	(*RackListResponseItem)(nil),  // 7: warehouse.stock.v1.RackListResponseItem
-	(*RackListResponse)(nil),      // 8: warehouse.stock.v1.RackListResponse
-	(*RackCreateRequest)(nil),     // 9: warehouse.stock.v1.RackCreateRequest
-	(*RackCreateResponse)(nil),    // 10: warehouse.stock.v1.RackCreateResponse
-	(*RackUpdateRequest)(nil),     // 11: warehouse.stock.v1.RackUpdateRequest
-	(*RackUpdateResponse)(nil),    // 12: warehouse.stock.v1.RackUpdateResponse
-	nil,                           // 13: warehouse.stock.v1.RackRowMapItem.MapDataEntry
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
-	(*v1.CommonPagination)(nil),   // 15: warehouse.common.v1.CommonPagination
-	(v1.CommonSortType)(0),        // 16: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),           // 17: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),     // 18: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),           // 19: warehouse.common.v1.PageInfo
+	(RackListDataType)(0),           // 0: warehouse.stock.v1.RackListDataType
+	(RackRowSort)(0),                // 1: warehouse.stock.v1.RackRowSort
+	(RackHistoryGroup)(0),           // 2: warehouse.stock.v1.RackHistoryGroup
+	(RackHistoryKind)(0),            // 3: warehouse.stock.v1.RackHistoryKind
+	(*Rack)(nil),                    // 4: warehouse.stock.v1.Rack
+	(*RackListRequest)(nil),         // 5: warehouse.stock.v1.RackListRequest
+	(*RackListFilter)(nil),          // 6: warehouse.stock.v1.RackListFilter
+	(*RackListFilterSort)(nil),      // 7: warehouse.stock.v1.RackListFilterSort
+	(*RackRowMapItem)(nil),          // 8: warehouse.stock.v1.RackRowMapItem
+	(*RackListResponseItem)(nil),    // 9: warehouse.stock.v1.RackListResponseItem
+	(*RackListResponse)(nil),        // 10: warehouse.stock.v1.RackListResponse
+	(*RackDetailRequest)(nil),       // 11: warehouse.stock.v1.RackDetailRequest
+	(*RackDetailResponse)(nil),      // 12: warehouse.stock.v1.RackDetailResponse
+	(*RackArrivalListRequest)(nil),  // 13: warehouse.stock.v1.RackArrivalListRequest
+	(*RackArrivalListResponse)(nil), // 14: warehouse.stock.v1.RackArrivalListResponse
+	(*RackArrival)(nil),             // 15: warehouse.stock.v1.RackArrival
+	(*RackHistoryListRequest)(nil),  // 16: warehouse.stock.v1.RackHistoryListRequest
+	(*RackHistoryListResponse)(nil), // 17: warehouse.stock.v1.RackHistoryListResponse
+	(*RackHistory)(nil),             // 18: warehouse.stock.v1.RackHistory
+	(*RackCreateRequest)(nil),       // 19: warehouse.stock.v1.RackCreateRequest
+	(*RackCreateResponse)(nil),      // 20: warehouse.stock.v1.RackCreateResponse
+	(*RackUpdateRequest)(nil),       // 21: warehouse.stock.v1.RackUpdateRequest
+	(*RackUpdateResponse)(nil),      // 22: warehouse.stock.v1.RackUpdateResponse
+	nil,                             // 23: warehouse.stock.v1.RackRowMapItem.MapDataEntry
+	(*timestamppb.Timestamp)(nil),   // 24: google.protobuf.Timestamp
+	(*v1.CommonPagination)(nil),     // 25: warehouse.common.v1.CommonPagination
+	(v1.CommonSortType)(0),          // 26: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),             // 27: warehouse.common.v1.GeneralSort
+	(*v1.GeneralMapItem)(nil),       // 28: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),             // 29: warehouse.common.v1.PageInfo
 }
 var file_warehouse_stock_v1_rack_proto_depIdxs = []int32{
-	14, // 0: warehouse.stock.v1.Rack.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 1: warehouse.stock.v1.RackListRequest.filter:type_name -> warehouse.stock.v1.RackListFilter
-	5,  // 2: warehouse.stock.v1.RackListRequest.sort:type_name -> warehouse.stock.v1.RackListFilterSort
+	24, // 0: warehouse.stock.v1.Rack.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 1: warehouse.stock.v1.RackListRequest.filter:type_name -> warehouse.stock.v1.RackListFilter
+	7,  // 2: warehouse.stock.v1.RackListRequest.sort:type_name -> warehouse.stock.v1.RackListFilterSort
 	0,  // 3: warehouse.stock.v1.RackListRequest.data_request:type_name -> warehouse.stock.v1.RackListDataType
-	15, // 4: warehouse.stock.v1.RackListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	16, // 5: warehouse.stock.v1.RackListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	17, // 6: warehouse.stock.v1.RackListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	25, // 4: warehouse.stock.v1.RackListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	26, // 5: warehouse.stock.v1.RackListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	27, // 6: warehouse.stock.v1.RackListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	1,  // 7: warehouse.stock.v1.RackListFilterSort.rack:type_name -> warehouse.stock.v1.RackRowSort
-	13, // 8: warehouse.stock.v1.RackRowMapItem.map_data:type_name -> warehouse.stock.v1.RackRowMapItem.MapDataEntry
-	18, // 9: warehouse.stock.v1.RackListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	6,  // 10: warehouse.stock.v1.RackListResponseItem.rack:type_name -> warehouse.stock.v1.RackRowMapItem
-	7,  // 11: warehouse.stock.v1.RackListResponse.items:type_name -> warehouse.stock.v1.RackListResponseItem
-	19, // 12: warehouse.stock.v1.RackListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	2,  // 13: warehouse.stock.v1.RackRowMapItem.MapDataEntry.value:type_name -> warehouse.stock.v1.Rack
-	3,  // 14: warehouse.stock.v1.RackService.RackList:input_type -> warehouse.stock.v1.RackListRequest
-	9,  // 15: warehouse.stock.v1.RackService.RackCreate:input_type -> warehouse.stock.v1.RackCreateRequest
-	11, // 16: warehouse.stock.v1.RackService.RackUpdate:input_type -> warehouse.stock.v1.RackUpdateRequest
-	8,  // 17: warehouse.stock.v1.RackService.RackList:output_type -> warehouse.stock.v1.RackListResponse
-	10, // 18: warehouse.stock.v1.RackService.RackCreate:output_type -> warehouse.stock.v1.RackCreateResponse
-	12, // 19: warehouse.stock.v1.RackService.RackUpdate:output_type -> warehouse.stock.v1.RackUpdateResponse
-	17, // [17:20] is the sub-list for method output_type
-	14, // [14:17] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	23, // 8: warehouse.stock.v1.RackRowMapItem.map_data:type_name -> warehouse.stock.v1.RackRowMapItem.MapDataEntry
+	28, // 9: warehouse.stock.v1.RackListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	8,  // 10: warehouse.stock.v1.RackListResponseItem.rack:type_name -> warehouse.stock.v1.RackRowMapItem
+	9,  // 11: warehouse.stock.v1.RackListResponse.items:type_name -> warehouse.stock.v1.RackListResponseItem
+	29, // 12: warehouse.stock.v1.RackListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	4,  // 13: warehouse.stock.v1.RackDetailResponse.rack:type_name -> warehouse.stock.v1.Rack
+	25, // 14: warehouse.stock.v1.RackArrivalListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	15, // 15: warehouse.stock.v1.RackArrivalListResponse.rows:type_name -> warehouse.stock.v1.RackArrival
+	29, // 16: warehouse.stock.v1.RackArrivalListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	24, // 17: warehouse.stock.v1.RackArrival.placed_at:type_name -> google.protobuf.Timestamp
+	2,  // 18: warehouse.stock.v1.RackHistoryListRequest.group:type_name -> warehouse.stock.v1.RackHistoryGroup
+	25, // 19: warehouse.stock.v1.RackHistoryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	18, // 20: warehouse.stock.v1.RackHistoryListResponse.rows:type_name -> warehouse.stock.v1.RackHistory
+	29, // 21: warehouse.stock.v1.RackHistoryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	3,  // 22: warehouse.stock.v1.RackHistory.kind:type_name -> warehouse.stock.v1.RackHistoryKind
+	24, // 23: warehouse.stock.v1.RackHistory.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 24: warehouse.stock.v1.RackRowMapItem.MapDataEntry.value:type_name -> warehouse.stock.v1.Rack
+	5,  // 25: warehouse.stock.v1.RackService.RackList:input_type -> warehouse.stock.v1.RackListRequest
+	19, // 26: warehouse.stock.v1.RackService.RackCreate:input_type -> warehouse.stock.v1.RackCreateRequest
+	21, // 27: warehouse.stock.v1.RackService.RackUpdate:input_type -> warehouse.stock.v1.RackUpdateRequest
+	11, // 28: warehouse.stock.v1.RackService.RackDetail:input_type -> warehouse.stock.v1.RackDetailRequest
+	13, // 29: warehouse.stock.v1.RackService.RackArrivalList:input_type -> warehouse.stock.v1.RackArrivalListRequest
+	16, // 30: warehouse.stock.v1.RackService.RackHistoryList:input_type -> warehouse.stock.v1.RackHistoryListRequest
+	10, // 31: warehouse.stock.v1.RackService.RackList:output_type -> warehouse.stock.v1.RackListResponse
+	20, // 32: warehouse.stock.v1.RackService.RackCreate:output_type -> warehouse.stock.v1.RackCreateResponse
+	22, // 33: warehouse.stock.v1.RackService.RackUpdate:output_type -> warehouse.stock.v1.RackUpdateResponse
+	12, // 34: warehouse.stock.v1.RackService.RackDetail:output_type -> warehouse.stock.v1.RackDetailResponse
+	14, // 35: warehouse.stock.v1.RackService.RackArrivalList:output_type -> warehouse.stock.v1.RackArrivalListResponse
+	17, // 36: warehouse.stock.v1.RackService.RackHistoryList:output_type -> warehouse.stock.v1.RackHistoryListResponse
+	31, // [31:37] is the sub-list for method output_type
+	25, // [25:31] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_stock_v1_rack_proto_init() }
@@ -1000,15 +1794,15 @@ func file_warehouse_stock_v1_rack_proto_init() {
 		(*RackListResponseItem_General)(nil),
 		(*RackListResponseItem_Rack)(nil),
 	}
-	file_warehouse_stock_v1_rack_proto_msgTypes[7].OneofWrappers = []any{}
-	file_warehouse_stock_v1_rack_proto_msgTypes[9].OneofWrappers = []any{}
+	file_warehouse_stock_v1_rack_proto_msgTypes[15].OneofWrappers = []any{}
+	file_warehouse_stock_v1_rack_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_stock_v1_rack_proto_rawDesc), len(file_warehouse_stock_v1_rack_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   12,
+			NumEnums:      4,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

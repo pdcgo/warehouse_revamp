@@ -7277,6 +7277,8 @@
     },
     "racks": {
       "title": "Rak",
+      "adminOnly": "hanya admin gudang",
+      "nothingHere": "rak kosong",
       "lead": "Rak di gudang ini — nama yang tertulis di tiap rak, dan apa isinya. Hanya admin gudang yang menambah atau mengganti nama rak.",
       "warehouseOnly": "Rak milik gudang. Pindah ke tim gudang untuk melihatnya.",
       "search": "Cari nama rak",
@@ -7332,11 +7334,67 @@
         }
       },
       "emptyHint": "Daftarkan rak yang ada di gudang ini, dengan nama yang tertulis di tiap rak.",
-      "editOne": "Ubah nama rak {{name}}",
       "skuCount_one": "{{count}} SKU",
       "skuCount_other": "{{count}} SKU",
       "unitCount_one": "{{count}} unit",
       "unitCount_other": "{{count}} unit"
+    },
+    "rackDetail": {
+      "back": "Kembali ke daftar rak",
+      "notFound": "Rak tidak ditemukan di gudang ini.",
+      "navLabel": "Bagian rak",
+      "section": {
+        "shelf": "Isi Rak",
+        "info": "Info",
+        "history": "Riwayat"
+      },
+      "figures": {
+        "skuCount": "SKU di rak ini",
+        "good": "Unit baik",
+        "broken": "Unit rusak"
+      },
+      "shelf": {
+        "search": "Cari nama atau kode produk",
+        "product": "Produk",
+        "team": "Tim",
+        "good": "Baik",
+        "broken": "Rusak",
+        "oldest": "Masuk terlama",
+        "arrivals": "Rincian Kedatangan",
+        "arrivalsOf": "Rincian kedatangan {{name}}",
+        "goodCount_one": "{{count}} baik",
+        "goodCount_other": "{{count}} baik",
+        "brokenCount_one": "{{count}} rusak",
+        "brokenCount_other": "{{count}} rusak",
+        "moreArrivals_one": "{{count}} kedatangan lagi tidak ditampilkan",
+        "moreArrivals_other": "{{count}} kedatangan lagi tidak ditampilkan",
+        "empty": "Rak ini kosong",
+        "emptyHint": "Isinya muncul setelah barang restock ditempatkan atau dipindah ke sini.",
+        "none": "Tidak ada produk yang cocok di rak ini."
+      },
+      "history": {
+        "filter": "Saring riwayat",
+        "all": "Semua",
+        "placements": "Penempatan",
+        "moves": "Pindah Rak",
+        "adjustments": "Penyesuaian",
+        "when": "Waktu",
+        "event": "Kejadian",
+        "kind": {
+          "placed": "Penempatan",
+          "movedIn": "Pindah masuk",
+          "movedOut": "Pindah keluar",
+          "broken": "Rusak",
+          "lost": "Hilang",
+          "found": "Ketemu",
+          "other": "Lainnya"
+        },
+        "toRack": "ke",
+        "fromRack": "dari",
+        "goodChange": "{{change}} baik",
+        "brokenChange": "{{change}} rusak",
+        "empty": "Belum ada riwayat."
+      }
     },
     "restockCreate": {
       "title": "Restok Baru",
@@ -7660,19 +7718,94 @@
         "broken": "Rusak",
         "lost": "Hilang"
       },
-      "pending": {
-        "adjust": {
-          "label": "Sesuaikan",
-          "reason": "Hanya tampilan — stock_service belum punya penyesuaian."
-        },
-        "move": {
-          "label": "Pindahkan",
-          "reason": "Hanya tampilan — stock_service belum punya pindah antar rak."
-        }
-      },
       "view": {
         "table": "Tampilan tabel",
         "card": "Tampilan kartu"
+      }
+    },
+    "move": {
+      "titleRack": "Pindah Rak dari {{name}}",
+      "titleSku": "Pindah Rak — {{name}}",
+      "from": "Dari rak",
+      "to": "Ke rak",
+      "contents": "Isi {{name}}",
+      "everything": "Pindahkan Semua",
+      "good": "Baik",
+      "broken": "Rusak",
+      "goodOf": "Jumlah baik {{name}}",
+      "brokenOf": "Jumlah rusak {{name}}",
+      "held": "{{count}} di rak",
+      "pcs": "{{count}} pcs",
+      "missing": {
+        "from": "rak asal",
+        "to": "rak tujuan",
+        "count": "jumlah yang dipindah",
+        "whole": "{{name}} dalam angka bulat",
+        "over": "{{name}} melebihi isi rak"
+      },
+      "ready_one": "Siap pindah {{count}} unit",
+      "ready_other": "Siap pindah {{count}} unit",
+      "emptyRack": "Rak ini kosong — tidak ada yang bisa dipindah.",
+      "emptySku": "Produk ini belum ada di rak mana pun di gudang ini.",
+      "hidden": "{{count}} lainnya belum ditampilkan — hanya {{shown}} pertama.",
+      "refused": "Tidak ada yang dipindahkan",
+      "cancel": "Batal",
+      "submit": "Pindahkan",
+      "done_one": "{{count}} unit dipindah dari {{from}} ke {{to}}",
+      "done_other": "{{count}} unit dipindah dari {{from}} ke {{to}}"
+    },
+    "adjust": {
+      "titleRack": "Sesuaikan Stok di {{name}}",
+      "titleSku": "Sesuaikan Stok — {{name}}",
+      "what": "Yang terjadi",
+      "kind": {
+        "broken": "Rusak",
+        "lost": "Hilang",
+        "found": "Ketemu"
+      },
+      "rack": "Di rak",
+      "brokenRack": "Simpan barang rusak di",
+      "brokenRackHelp": "Rak yang sama, atau pilih rak lain untuk langsung dipindah.",
+      "foundRack": "Ketemu di rak",
+      "foundHelp": "Harga barang ketemu ikut catatan hilang tertua. Kalau tidak ada catatannya, ikut harga stok terbaru.",
+      "add": "Barang yang ketemu",
+      "addPlaceholder": "Cari nama atau kode produk",
+      "addEmpty": "Tidak ada produk yang cocok",
+      "addFailed": "Daftar produk gagal dibaca",
+      "remove": "Hapus {{name}}",
+      "held": "{{count}} baik di rak",
+      "over": "Hanya ada {{count}} di rak",
+      "confirm": {
+        "title": "Catat Penyesuaian Ini?",
+        "back": "Kembali",
+        "broken": "Rusak di {{rack}}, disimpan di {{kept}}:",
+        "lost": "Hilang dari {{rack}}:",
+        "found": "Ketemu di {{rack}}:"
+      },
+      "countOf": "Jumlah {{name}}",
+      "notesPlaceholder": {
+        "broken": "Contoh: sobek waktu dipindahkan",
+        "lost": "Contoh: kurang 2 waktu rak dicek"
+      },
+      "missing": {
+        "rack": "rak",
+        "count": "jumlah",
+        "photo": "foto {{name}} masih diunggah"
+      },
+      "ready_one": "Siap mencatat {{count}} unit",
+      "ready_other": "Siap mencatat {{count}} unit",
+      "emptyRack": "Tidak ada barang baik di rak ini. Pilih Ketemu kalau ada barang yang ditemukan di sini.",
+      "emptySku": "Tidak ada rak yang menyimpan barang baik produk ini. Pilih Ketemu kalau ada yang ditemukan.",
+      "final": "Langsung berlaku dan tidak bisa diubah atau dihapus.",
+      "refused": "Tidak ada yang dicatat",
+      "submit": "Catat",
+      "done": {
+        "broken_one": "{{count}} unit dicatat rusak di {{rack}}",
+        "broken_other": "{{count}} unit dicatat rusak di {{rack}}",
+        "lost_one": "{{count}} unit dicatat hilang dari {{rack}}",
+        "lost_other": "{{count}} unit dicatat hilang dari {{rack}}",
+        "found_one": "{{count}} unit dicatat ketemu di {{rack}}",
+        "found_other": "{{count}} unit dicatat ketemu di {{rack}}"
       }
     }
   }

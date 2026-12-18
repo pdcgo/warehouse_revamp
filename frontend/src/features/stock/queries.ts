@@ -1,17 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { stockRackClient, stockRestockClient, stockSkuClient } from "../../api/clients";
+import { stockAdjustmentClient, stockMoveClient, stockRackClient, stockRestockClient, stockSkuClient } from "../../api/clients";
 import { coversOf, ownerNames } from "../products/queries";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import {
   type Rack,
+  type RackHistory,
+  type RackHistoryGroup,
   type RackListResponse,
   RackListDataType,
   RackRowSort,
 } from "../../gen/warehouse/stock/v1/rack_pb";
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import type { StockAdjustRequestSchema } from "../../gen/warehouse/stock/v1/adjustment_pb";
+import type { RackMoveRequestSchema, RackStockListResponse } from "../../gen/warehouse/stock/v1/move_pb";
 import { WHO_FILTER_SIZE, peopleFor } from "../users/queries";
 import type {
   RestockArriveRequestSchema,
@@ -117,6 +121,147 @@ export function useSaveStockRack() {
       await stockRackClient.rackUpdate({ warehouseId, rackId, name, imageUrl });
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["stockRacks"] }),
+  });
+}
+
+// ── moving between racks ──────────────────────────────────────────────────────────────────────────
+
+/** One SKU on one rack — what a move may take. */
+export interface RackStockRow {
+  rackId: bigint;
+  rackName: string;
+  skuId: bigint;
+  teamId: bigint;
+  productCode: string;
+  name: string;
+  ownerName: string;
+  imageUrl: string;
+  good: bigint;
+  broken: bigint;
+  /** Unix seconds — when the oldest of these units was put away. */
+  oldestAt?: bigint;
+}
+
+export const RACK_STOCK_LIMIT = 200;
+
+/** What a rack holds (`rackId`), or the racks holding one SKU (`skuId`); 0n = any. Filed under stockRacks, so every write refreshes it. */
+export function useRackStock(args: { warehouseId: bigint; rackId: bigint; skuId: bigint; enabled: boolean }) {
+  const { warehouseId, rackId, skuId, enabled } = args;
+  const client = useQueryClient();
+
+  return useQuery({
+    queryKey: key.stockRacks(warehouseId, { stock: true, rack: rackId.toString(), sku: skuId.toString() }),
+    enabled,
+    queryFn: async () => {
+      const res = await stockMoveClient.rackStockList({ warehouseId, rackId, skuId, page: { page: 1, limit: RACK_STOCK_LIMIT } });
+      return rackStockRows(client, warehouseId, res);
+    },
+  });
+}
+
+/** The rows with their owners' names and pictures. */
+async function rackStockRows(client: QueryClient, warehouseId: bigint, res: RackStockListResponse) {
+  const [owners, covers] = await Promise.all([
+    ownerNames(client, res.rows.map((r) => r.teamId)),
+    coversOf(warehouseId, res.rows.map((r) => r.skuId)),
+  ]);
+  const rows: RackStockRow[] = res.rows.map((r) => ({
+    rackId: r.rackId,
+    rackName: r.rackName,
+    skuId: r.skuId,
+    teamId: r.teamId,
+    productCode: r.productCode,
+    name: r.name,
+    ownerName: owners[r.teamId.toString()] ?? "",
+    imageUrl: covers.get(r.skuId.toString()) ?? "",
+    good: r.good,
+    broken: r.broken,
+    oldestAt: r.oldestAt?.seconds,
+  }));
+  return { rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+}
+
+// ── one rack's page ───────────────────────────────────────────────────────────────────────────────
+
+// Filed under stockRacks, as everything read off a rack: a move, an adjustment or a rename refreshes the open page.
+
+/** One rack and its good and broken units. A by-id read: the plain default, never `listQuery`. */
+export function useStockRack(warehouseId: bigint | undefined, rackId: bigint) {
+  return useQuery({
+    queryKey: key.stockRacks(warehouseId, { detail: rackId.toString() }),
+    enabled: warehouseId !== undefined && rackId > 0n,
+    queryFn: () => stockRackClient.rackDetail({ warehouseId: warehouseId!, rackId }),
+  });
+}
+
+/** What one rack holds, searched and paged. */
+export function useRackContents(args: { warehouseId: bigint; rackId: bigint; q: string; page: number; pageSize: number }) {
+  const { warehouseId, rackId, q, page, pageSize } = args;
+  const client = useQueryClient();
+
+  return useQuery({
+    ...listQuery,
+    queryKey: key.stockRacks(warehouseId, { contents: rackId.toString(), q, page, pageSize }),
+    queryFn: async () =>
+      rackStockRows(client, warehouseId, await stockMoveClient.rackStockList({ warehouseId, rackId, q, page: { page, limit: pageSize } })),
+  });
+}
+
+/** The restocks one SKU's units on a rack came in with, oldest first. */
+export function useRackArrivals(args: { warehouseId: bigint; rackId: bigint; skuId: bigint }) {
+  const { warehouseId, rackId, skuId } = args;
+
+  return useQuery({
+    queryKey: key.stockRacks(warehouseId, { arrivals: rackId.toString(), sku: skuId.toString() }),
+    queryFn: async () => {
+      const res = await stockRackClient.rackArrivalList({ warehouseId, rackId, skuId, page: { page: 1, limit: 50 } });
+      return { rows: res.rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+    },
+  });
+}
+
+export type RackHistoryRow = RackHistory & { imageUrl: string };
+
+/** What changed a rack's units, newest first. */
+export function useRackHistory(args: {
+  warehouseId: bigint;
+  rackId: bigint;
+  group: RackHistoryGroup;
+  page: number;
+  pageSize: number;
+}) {
+  const { warehouseId, rackId, group, page, pageSize } = args;
+
+  return useQuery({
+    ...listQuery,
+    queryKey: key.stockRacks(warehouseId, { history: rackId.toString(), group, page, pageSize }),
+    queryFn: async () => {
+      const res = await stockRackClient.rackHistoryList({ warehouseId, rackId, group, page: { page, limit: pageSize } });
+      const covers = await coversOf(warehouseId, res.rows.map((r) => r.skuId));
+      const rows: RackHistoryRow[] = res.rows.map((r) => ({ ...r, imageUrl: covers.get(r.skuId.toString()) ?? "" }));
+      return { rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+    },
+  });
+}
+
+export function useMoveRackStock() {
+  const invalidate = useInvalidateStock();
+
+  return useMutation({
+    mutationFn: (req: MessageInitShape<typeof RackMoveRequestSchema>) => stockMoveClient.rackMove(req),
+    // A refusal too: it means the rack no longer holds what the dialog shows.
+    onSettled: () => invalidate(),
+  });
+}
+
+/** Goods on a rack broken, lost or found again (adjustment_flow.md). */
+export function useAdjustStock() {
+  const invalidate = useInvalidateStock();
+
+  return useMutation({
+    mutationFn: (req: MessageInitShape<typeof StockAdjustRequestSchema>) => stockAdjustmentClient.stockAdjust(req),
+    // A refusal too: it means the rack no longer holds what the dialog shows.
+    onSettled: () => invalidate(),
   });
 }
 

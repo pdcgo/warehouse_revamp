@@ -8,12 +8,12 @@ import (
 )
 
 // The REAL history product_service's Delete asks (a-used-product-is-archived-never-deleted): a product nothing names
-// has none; a product registered at a warehouse (inventory), or named by a return map (the order side), has one.
-func TestProductHistory_AsksInventoryAndTheOrderSide(t *testing.T) {
+// has none; a product registered at a warehouse (inventory), restocked in stock_service, or named by a return map (the order side), has one.
+func TestProductHistory_AsksEveryServiceThatHoldsIt(t *testing.T) {
 	db := san_testdb.DB(t)
 	history := NewProductHistory(db)
 
-	const fresh, stocked, mapped uint64 = 910_001, 910_002, 910_003
+	const fresh, stocked, mapped, restocked uint64 = 910_001, 910_002, 910_003, 910_004
 
 	err := db.Exec(`INSERT INTO warehouse_products (warehouse_id, product_id, owner_team_id) VALUES (11, ?, 12)`, stocked).Error
 	if err != nil {
@@ -25,7 +25,12 @@ func TestProductHistory_AsksInventoryAndTheOrderSide(t *testing.T) {
 		t.Fatalf("map a return: %v", err)
 	}
 
-	for id, want := range map[uint64]bool{fresh: false, stocked: true, mapped: true} {
+	err = db.Exec(`INSERT INTO stock_sku_statements (sku_id, warehouse_id) VALUES (?, 11)`, restocked).Error
+	if err != nil {
+		t.Fatalf("restock in stock_service: %v", err)
+	}
+
+	for id, want := range map[uint64]bool{fresh: false, stocked: true, mapped: true, restocked: true} {
 		got, err := history.ProductHasHistory(context.Background(), id)
 		if err != nil {
 			t.Fatalf("product %d: %v", id, err)

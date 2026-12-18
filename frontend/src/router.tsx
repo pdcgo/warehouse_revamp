@@ -158,6 +158,7 @@ const StockRestockWarehouseDetailPage = lazy(() => import("./pages/stock-restock
 const StockRestockCreatePage = lazy(() => import("./pages/stock-restock-create").then((m) => ({ default: m.StockRestockCreatePage })));
 const StockRestockPlacementPage = lazy(() => import("./pages/stock-restock-placement").then((m) => ({ default: m.StockRestockPlacementPage })));
 const StockRacksPage = lazy(() => import("./pages/stock-racks").then((m) => ({ default: m.StockRacksPage })));
+const StockRackDetailPage = lazy(() => import("./pages/stock-rack-detail").then((m) => ({ default: m.StockRackDetailPage })));
 const StockProductsPage = lazy(() => import("./pages/stock-products").then((m) => ({ default: m.StockProductsPage })));
 const BatchesPage = lazy(() => import("./pages/batches").then((m) => ({ default: m.BatchesPage })));
 const BatchDetailPage = lazy(() =>
@@ -648,6 +649,7 @@ export const router = createBrowserRouter([
       { path: "stock/restock/:txId", element: <StockRestockDetailRoute /> },
       { path: "stock/restock/:txId/placement", element: write(<StockRestockPlacementPage />) },
       { path: "stock/racks", element: <StockRacksPage /> },
+      { path: "stock/racks/:rackId", element: <StockRackDetailPage /> },
       { path: "stock/products", element: <StockProductsPage /> },
       // A selling team's transfers and a warehouse's two tabs — one path, two screens (WarehouseTransferRoute). `new` is
       // static, so it ranks above :transferId whatever the order here. Create only: lines are never edited.

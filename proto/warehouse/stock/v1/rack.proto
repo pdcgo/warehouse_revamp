@@ -18,6 +18,17 @@ service RackService {
   rpc RackList(RackListRequest) returns (RackListResponse);
   rpc RackCreate(RackCreateRequest) returns (RackCreateResponse);
   rpc RackUpdate(RackUpdateRequest) returns (RackUpdateResponse);
+  // One rack's own page: the rack, the arrivals its units came in with, and what happened to it. What it holds is
+  // MoveService.RackStockList.
+  rpc RackDetail(RackDetailRequest) returns (RackDetailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RackArrivalList(RackArrivalListRequest) returns (RackArrivalListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RackHistoryList(RackHistoryListRequest) returns (RackHistoryListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message Rack {
@@ -92,6 +103,108 @@ message RackListResponse {
   repeated RackListResponseItem items = 1;
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
+}
+
+// ---------------------------------------------------------------------------- one rack
+
+// Another warehouse's rack is NotFound.
+message RackDetailRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 rack_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+message RackDetailResponse {
+  Rack rack = 1;
+  // rack.sku_sum, split.
+  uint64 good = 2;
+  uint64 broken = 3;
+}
+
+// The restocks whose units of one SKU still lie on the rack, oldest first — the order good units leave in.
+message RackArrivalListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 rack_id = 2 [(buf.validate.field).uint64.gt = 0];
+  uint64 sku_id = 3 [(buf.validate.field).uint64.gt = 0];
+  warehouse.common.v1.CommonPagination page = 4 [(buf.validate.field).required = true];
+}
+
+message RackArrivalListResponse {
+  repeated RackArrival rows = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// No supplier and no price: they are the selling team's purchase.
+message RackArrival {
+  uint64 tx_id = 1;
+  string receipt = 2;
+  // When the restock was put away.
+  google.protobuf.Timestamp placed_at = 3;
+  // What is still on this rack.
+  int64 good = 4;
+  int64 broken = 5;
+}
+
+enum RackHistoryGroup {
+  RACK_HISTORY_GROUP_UNSPECIFIED = 0; // all
+  RACK_HISTORY_GROUP_PLACEMENT = 1;
+  RACK_HISTORY_GROUP_MOVE = 2;
+  RACK_HISTORY_GROUP_ADJUSTMENT = 3;
+}
+
+enum RackHistoryKind {
+  RACK_HISTORY_KIND_UNSPECIFIED = 0;
+  RACK_HISTORY_KIND_PLACED = 1;
+  RACK_HISTORY_KIND_MOVED_IN = 2;
+  RACK_HISTORY_KIND_MOVED_OUT = 3;
+  RACK_HISTORY_KIND_BROKEN = 4;
+  RACK_HISTORY_KIND_LOST = 5;
+  RACK_HISTORY_KIND_FOUND = 6;
+}
+
+// What changed the rack's units, newest first: one row per SKU per event.
+message RackHistoryListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 rack_id = 2 [(buf.validate.field).uint64.gt = 0];
+  RackHistoryGroup group = 3 [(buf.validate.field).enum.defined_only = true];
+  warehouse.common.v1.CommonPagination page = 4 [(buf.validate.field).required = true];
+}
+
+message RackHistoryListResponse {
+  repeated RackHistory rows = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+message RackHistory {
+  RackHistoryKind kind = 1;
+  uint64 sku_id = 2;
+  // The product's owner.
+  uint64 team_id = 3;
+  string product_code = 4;
+  string name = 5;
+  // How the rack's units changed, signed.
+  int64 good = 6;
+  int64 broken = 7;
+  uint64 created_by = 8;
+  google.protobuf.Timestamp created_at = 9;
+  // PLACED: the restock.
+  uint64 tx_id = 10;
+  string receipt = 11;
+  // A move's other rack; BROKEN: the rack the broken units were put on or taken from, when it is another one. 0 = none.
+  uint64 other_rack_id = 12;
+  string other_rack_name = 13;
+  string notes = 14;
 }
 
 // ---------------------------------------------------------------------------- create / update

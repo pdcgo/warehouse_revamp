@@ -9,7 +9,6 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useStockSkus } from "../../features/stock/queries";
 import { useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
@@ -17,7 +16,6 @@ import { oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { useDebounced } from "../../lib/useDebounced";
 import { SkuMasonry } from "./components/SkuMasonry";
 import { FIGURES, FigureIcon, SkuActions, SkuFigures, SkuName } from "./components/SkuParts";
-import { STOCK_PRODUCTS_PENDING } from "./pending";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // One letter matches most of a warehouse — the list stays unnarrowed until the second, as on the inventory Products.
@@ -28,7 +26,7 @@ const VIEW_CODEC = oneOfCodec(VIEWS);
 
 // ⚠ stock_thoni — PRODUK (THONI): what this warehouse holds on stock_service (SkuList over SKU_STATEMENT), in the look of
 // the inventory Products (tampilan-ikut-layar-yang-ada). Every SKU with a statement here — any team's, at 0 too — with
-// its four figures. Adjust and Move are shown and disabled (pending.ts); a row opens nothing yet.
+// its four figures. A row opens nothing yet.
 //
 // Two views of the same page (owner, 2026-11-18): the TABLE, and CARDS in a masonry grid, each with the product's
 // picture (SkuMasonry). The view lives in the URL with the search; both page with the same GrowingPager.
@@ -197,7 +195,6 @@ export function StockProductsPage() {
         </Text>
       </Stack>
 
-      <NotImplementedSummary list={STOCK_PRODUCTS_PENDING} />
 
       <FilterBar
         testId="stock-products-filter"

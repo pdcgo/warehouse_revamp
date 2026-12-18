@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package warehouse.stock.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1";
+
+// AdjustmentService corrects what a rack holds when goods turn out broken, lost, or found again — Thoni's design,
+// docs/business/stock_thoni/adjustment_flow.md.
+service AdjustmentService {
+  rpc StockAdjust(StockAdjustRequest) returns (StockAdjustResponse);
+}
+
+enum AdjustmentType {
+  ADJUSTMENT_TYPE_UNSPECIFIED = 0;
+  ADJUSTMENT_TYPE_BROKEN = 1;
+  ADJUSTMENT_TYPE_LOST = 2;
+  ADJUSTMENT_TYPE_FOUND = 3;
+}
+
+// Only the warehouse's admin records one (rusak-dan-hilang-di-gudang-hanya-admin). It counts at once and is final. All or
+// nothing: one SKU short refuses the whole record.
+message StockAdjustRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN]
+  };
+  option (buf.validate.message).cel = {
+    id: "stock_adjust.broken_rack"
+    message: "broken goods, and only they, name the rack they are kept on"
+    expression: "(this.type == 1) == (this.broken_rack_id > 0u)"
+  };
+  option (buf.validate.message).cel = {
+    id: "stock_adjust.notes"
+    message: "found goods carry no notes"
+    expression: "this.type != 3 || this.items.all(i, !has(i.notes))"
+  };
+  option (buf.validate.message).cel = {
+    id: "stock_adjust.photo"
+    message: "only broken goods carry a photo"
+    expression: "this.type == 1 || this.items.all(i, !has(i.image_of_proof_url))"
+  };
+  option (buf.validate.message).cel = {
+    id: "stock_adjust.one_line_per_sku"
+    message: "a product is named once"
+    expression: "this.items.map(i, i.sku_id).unique()"
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  AdjustmentType type = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Broken and lost: the rack they were on. Found: the rack they were found on.
+  uint64 rack_id = 3 [(buf.validate.field).uint64.gt = 0];
+  // The rack the broken goods are kept on — `rack_id` itself, or another of this warehouse.
+  uint64 broken_rack_id = 4;
+  repeated StockAdjustItem items = 5 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+message StockAdjustItem {
+  uint64 sku_id = 1 [(buf.validate.field).uint64.gt = 0];
+  int64 count = 2 [(buf.validate.field).int64 = {
+    gt: 0
+    lte: 1000000000
+  }];
+  optional string notes = 3 [(buf.validate.field).string.max_len = 200];
+  // The document id of the photo of the damage.
+  optional string image_of_proof_url = 4 [(buf.validate.field).string.max_len = 500];
+}
+
+message StockAdjustResponse {
+  uint64 adjustment_id = 1;
+}

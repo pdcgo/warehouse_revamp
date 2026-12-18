@@ -2,7 +2,7 @@ package stock_service_models
 
 import "time"
 
-// SkuBrokenSlot is a row of `stock_sku_broken_slots` — units of one line that arrived broken, kept on a rack.
+// SkuBrokenSlot is a row of `stock_sku_broken_slots` — units of one line broken, kept on a rack.
 type SkuBrokenSlot struct {
 	ID                         uint64 `gorm:"primaryKey"`
 	SkuID                      uint64
@@ -18,7 +18,9 @@ type SkuBrokenSlot struct {
 	UnitAdditionalShippingCost uint64
 	Notes                      *string
 	ImageOfProofURL            *string `gorm:"column:image_of_proof_url"`
-	CreatedAt                  time.Time
+	// AdjustmentID is nil for units that arrived broken, set for units that broke in the warehouse.
+	AdjustmentID *uint64
+	CreatedAt    time.Time
 }
 
 func (SkuBrokenSlot) TableName() string {

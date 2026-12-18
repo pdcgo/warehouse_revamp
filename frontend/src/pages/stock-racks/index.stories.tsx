@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam } from "../../../.storybook/pageStory";
+import { asTeam, LocationProbe, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { STOCK_TEAM, STOCK_WAREHOUSE } from "../../../.storybook/stockFixtures";
+import { buttonDialogGivesTheFocusBack, openRowSheet } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { StockRacksPage } from "./index";
 
@@ -59,6 +60,10 @@ export const Mobile: Story = {
     await expect(canvas.getByTestId("rack-holds-502")).toHaveTextContent("1 SKU · 40 units");
     await expect(canvas.getByTestId("rack-holds-505")).toHaveTextContent("0 SKUs · 0 units");
     await expect(canvas.getByTestId("rack-empty-505")).toHaveTextContent("Empty");
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    // Its acts are a sheet from the block's ⋯.
+    const sheet = await openRowSheet(canvas.getByTestId("rack-actions-501"), "rack-row-menu-501");
+    for (const act of ["adjust", "move", "edit"]) await expect(within(sheet).getByTestId(`${act}-rack-501`)).toBeVisible();
   },
 };
 
@@ -68,7 +73,51 @@ export const StaffOnlySearches: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(canvas.queryByTestId("open-create-rack")).toBeNull();
-    await expect(canvas.queryByTestId("edit-rack-501")).toBeNull();
+    // Nor adjusts its stock (rusak-dan-hilang-di-gudang-hanya-admin). The three buttons stay, theirs greyed.
+    await expect(canvas.getByTestId("adjust-rack-501")).toBeDisabled();
+    await expect(canvas.getByTestId("move-rack-501")).toBeEnabled();
+    await expect(canvas.getByTestId("edit-rack-501")).toBeDisabled();
+    // A greyed button says its name, and why.
+    await userEvent.hover(canvas.getByTestId("adjust-rack-501").parentElement!);
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent("Adjust · warehouse admin only");
+  },
+};
+
+const Routed = routedPage([{ path: "/stock/racks", element: <StockRacksPage /> }, marker("/stock/racks/:rackId", "at-rack")], "/stock/racks");
+
+const Narrowed = routedPage(
+  [{ path: "/stock/racks", element: <><StockRacksPage /><LocationProbe hidden /></> }],
+  "/stock/racks?q=A-0&sort=skuSum:asc",
+);
+
+// a-lists-filters-live-in-the-url: Back from a rack finds the list as it was left.
+export const FiltersLiveInTheUrl: Story = {
+  parameters: { dataRouter: true },
+  render: () => <Narrowed />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(rowIds(canvas)).toEqual(["503", "502", "501"]));
+    await userEvent.click(canvas.getByText("Empty racks only"));
+    await waitFor(() => expect(rowIds(canvas)).toEqual(["503"]));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("empty=1"));
+  },
+};
+
+// A row opens the rack's own page — for a staff member too; its buttons, greyed ones included, do not.
+export const ARowOpensTheRack: Story = {
+  parameters: { dataRouter: true },
+  beforeEach: standingIn(STOCK_WAREHOUSE, Role.WAREHOUSE_STAFF),
+  render: () => <Routed />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("edit-rack-501").parentElement!);
+    await userEvent.click(canvas.getByTestId("move-rack-501"));
+    await expect(await screen.findByTestId("move-rack-dialog")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("at-rack")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("move-rack-dialog")).toBeNull());
+    await userEvent.click(canvas.getByTestId("rack-sku-sum-501"));
+    await expect(await canvas.findByTestId("at-rack")).toBeVisible();
   },
 };
 
@@ -154,5 +203,23 @@ export const RenamingKeepsWhatItHolds: Story = {
     const row = canvas.getByTestId("rack-row-502");
     await waitFor(() => expect(row).toHaveTextContent("A-02-ATAS"));
     await expect(canvas.getByTestId("rack-sku-sum-502")).toHaveTextContent("40");
+  },
+};
+
+// The admin adjusts any rack, an empty one too: goods are found there.
+export const AdminAdjustsAnyRack: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("adjust-rack-505"));
+  },
+};
+
+// Any member moves goods off a rack that holds some — staff too; an empty rack has nothing to move.
+export const StaffMovesGoods: Story = {
+  beforeEach: standingIn(STOCK_WAREHOUSE, Role.WAREHOUSE_STAFF),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("move-rack-505")).toBeDisabled();
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("move-rack-501"));
   },
 };

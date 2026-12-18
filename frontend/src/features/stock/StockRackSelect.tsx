@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Combobox, Portal, Spinner, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { useStockRackOptions } from "../../../features/stock/queries";
-import { searchOnlyWhatIsTyped } from "../../../lib/comboboxSearch";
-import { useDebounced } from "../../../lib/useDebounced";
+import { ComboboxTextOnFill } from "../../components/pickers/ComboboxTextOnFill";
+import { useStockRackOptions } from "./queries";
+import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
+import { useDebounced } from "../../lib/useDebounced";
 
 export interface PickedRack {
   id: bigint;
@@ -16,26 +17,29 @@ export interface PickedRack {
 //
 // The picked rack rides in the collection even when the current search does not return it, so the field never
 // resolves its value against a list that lacks it (the #131 blank-field trap, from the server-search side).
-export function PlacementRackSelect({
+export function StockRackSelect({
   warehouseId,
   value,
   onChange,
+  excludeRackId,
+  clearable = true,
+  ariaLabel,
   testId,
 }: {
   warehouseId: bigint;
   value?: PickedRack;
   onChange: (rack: PickedRack | undefined) => void;
+  /** A rack never offered — the one the goods are leaving. */
+  excludeRackId?: bigint;
+  /** False where the field falls back to a default: cleared, it would read blank over a rack that is still set. */
+  clearable?: boolean;
+  ariaLabel?: string;
   testId: string;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim());
   const query = useStockRackOptions(warehouseId, term);
-  // A latch, not `query.data !== undefined`: every new search starts without data, and flipping the key back would
-  // remount the field mid-typing.
-  const [filled, setFilled] = useState(false);
-  if (!filled && query.data !== undefined) setFilled(true);
-
   const { collection, set } = useListCollection<PickedRack>({
     initialItems: [],
     itemToString: (r) => r.name,
@@ -43,15 +47,15 @@ export function PlacementRackSelect({
   });
 
   useEffect(() => {
-    const racks: PickedRack[] = (query.data ?? []).map((r) => ({ id: r.id, name: r.name }));
+    const racks: PickedRack[] = (query.data ?? [])
+      .filter((r) => r.id !== excludeRackId)
+      .map((r) => ({ id: r.id, name: r.name }));
     if (value && !racks.some((r) => r.id === value.id)) racks.push(value);
     set(racks);
-  }, [query.data, value, set]);
+  }, [query.data, value, excludeRackId, set]);
 
   return (
     <Combobox.Root
-      // Remounted once when the first page of racks lands — Zag derives the field's text at init (#131).
-      key={filled ? "ready" : "loading"}
       openOnClick
       collection={collection}
       value={value ? [value.id.toString()] : []}
@@ -62,13 +66,17 @@ export function PlacementRackSelect({
       }}
       {...searchOnlyWhatIsTyped(setSearch)}
       data-testid={testId}
-      // Says the remount above has happened — a story opens the field only after it, or the remount closes it.
-      data-ready={filled || undefined}
+      // The racks have landed — a story opens the field only then.
+      data-ready={query.data !== undefined || undefined}
     >
+      {/* A prefilled field reads its text again once its rack is in the list, cached racks or not (#131, #388). */}
+      <ComboboxTextOnFill
+        filled={value && collection.items.some((r) => r.id === value.id) ? `${value.id}:${value.name}` : null}
+      />
       <Combobox.Control>
-        <Combobox.Input placeholder={t("stock.placement.rackPlaceholder")} aria-label={t("stock.placement.rack")} />
+        <Combobox.Input placeholder={t("stock.placement.rackPlaceholder")} aria-label={ariaLabel ?? t("stock.placement.rack")} />
         <Combobox.IndicatorGroup>
-          <Combobox.ClearTrigger />
+          {clearable && <Combobox.ClearTrigger />}
           <Combobox.Trigger />
         </Combobox.IndicatorGroup>
       </Combobox.Control>

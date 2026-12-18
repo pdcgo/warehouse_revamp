@@ -155,7 +155,9 @@ import { teamCodeService } from "./teamCodeStub";
 import { teamMarkService } from "./teamMarkStub";
 import { FoundRequestService } from "../src/gen/warehouse/inventory/v1/found_request_pb";
 import { rackAdjusted, rackService } from "./rackStub";
-import { stockRackService, stockRestockService, stockSkuService } from "./stockStub";
+import { stockAdjustmentService, stockMoveService, stockRackService, stockRestockService, stockSkuService } from "./stockStub";
+import { AdjustmentService as StockAdjustmentService } from "../src/gen/warehouse/stock/v1/adjustment_pb";
+import { MoveService as StockMoveService } from "../src/gen/warehouse/stock/v1/move_pb";
 import { RackService as StockRackService } from "../src/gen/warehouse/stock/v1/rack_pb";
 import { RestockService as StockRestockService } from "../src/gen/warehouse/stock/v1/restock_pb";
 import { SkuService as StockSkuService } from "../src/gen/warehouse/stock/v1/sku_pb";
@@ -1409,6 +1411,8 @@ export const transport = createRouterTransport(({ service }) => {
   // rackStub.ts plays them, writeable, with the placement decisions.
   service(RackService, rackService);
   // stock_service — Thoni's design (docs/business/stock_thoni), a PROTOTYPE: stockStub.ts is its only implementation.
+  service(StockAdjustmentService, stockAdjustmentService);
+  service(StockMoveService, stockMoveService);
   service(StockRackService, stockRackService);
   service(StockRestockService, stockRestockService);
   service(StockSkuService, stockSkuService);

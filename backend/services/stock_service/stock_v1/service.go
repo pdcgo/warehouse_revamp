@@ -1,5 +1,5 @@
-// Package stock_v1 implements warehouse.stock.v1 — RackService and RestockService — Thoni's stock design:
-// docs/business/stock_thoni/restock_flow.md, rack_flow.md and model.md.
+// Package stock_v1 implements warehouse.stock.v1 — RackService, MoveService, AdjustmentService, RestockService and SkuService — Thoni's stock design:
+// docs/business/stock_thoni/restock_flow.md, rack_flow.md, adjustment_flow.md and model.md.
 //
 // Who may call each RPC is the proto's request_policy, enforced by the access interceptor before a handler runs, and
 // the request's scope field (team_id or warehouse_id) is the team the caller was checked against. A handler then checks
@@ -7,13 +7,15 @@
 package stock_v1
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	stockv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1/stockv1connect"
@@ -71,8 +73,10 @@ type Service struct {
 }
 
 var (
-	_ stockv1connect.RackServiceHandler    = (*Service)(nil)
-	_ stockv1connect.RestockServiceHandler = (*Service)(nil)
+	_ stockv1connect.RackServiceHandler       = (*Service)(nil)
+	_ stockv1connect.AdjustmentServiceHandler = (*Service)(nil)
+	_ stockv1connect.MoveServiceHandler       = (*Service)(nil)
+	_ stockv1connect.RestockServiceHandler    = (*Service)(nil)
 )
 
 func NewService(
@@ -191,33 +195,50 @@ type statementDelta struct {
 	ongoing, ready, lost, broken int64
 }
 
-// bumpStatements writes one statement per SKU, in sku_id order, the arithmetic in SQL (kunci sku_statement) — the unique
-// (sku_id, warehouse_id) row is the lock, and the fixed order keeps two steps from deadlocking on each other's rows.
-func bumpStatements(tx *gorm.DB, warehouseID uint64, deltas map[uint64]statementDelta) error {
-	skus := make([]uint64, 0, len(deltas))
-	for sku := range deltas {
-		skus = append(skus, sku)
+// lockStatements locks the SKUs' statements in sku_id order — what a step does before it lowers a slot's count.
+func lockStatements(tx *gorm.DB, warehouseID uint64, skus []uint64) error {
+	err := tx.Exec(`
+		SELECT id FROM stock_sku_statements
+		WHERE warehouse_id = ? AND sku_id IN ?
+		ORDER BY sku_id FOR UPDATE`, warehouseID, skus,
+	).Error
+	if err != nil {
+		return dbError(err)
 	}
 
-	sort.Slice(skus, func(i, j int) bool { return skus[i] < skus[j] })
+	return nil
+}
 
-	for _, sku := range skus {
-		d := deltas[sku]
+// bumpStatements writes one statement per SKU, all in one query and in sku_id order, the arithmetic in SQL (kunci
+// sku_statement) — the unique (sku_id, warehouse_id) row is the lock, and the fixed order keeps two steps from
+// deadlocking on each other's rows.
+func bumpStatements(tx *gorm.DB, warehouseID uint64, deltas map[uint64]statementDelta) error {
+	if len(deltas) == 0 {
+		return nil
+	}
 
-		err := tx.Exec(`
-			INSERT INTO stock_sku_statements (sku_id, warehouse_id, stock_ongoing, stock_ready, stock_lost, stock_broken)
-			VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (sku_id, warehouse_id) DO UPDATE SET
-				stock_ongoing = stock_sku_statements.stock_ongoing + EXCLUDED.stock_ongoing,
-				stock_ready   = stock_sku_statements.stock_ready   + EXCLUDED.stock_ready,
-				stock_lost    = stock_sku_statements.stock_lost    + EXCLUDED.stock_lost,
-				stock_broken  = stock_sku_statements.stock_broken  + EXCLUDED.stock_broken,
-				updated_at    = NOW()`,
-			sku, warehouseID, d.ongoing, d.ready, d.lost, d.broken,
-		).Error
-		if err != nil {
-			return dbError(err)
-		}
+	rows := make([]m.SkuStatement, 0, len(deltas))
+	for sku, d := range deltas {
+		rows = append(rows, m.SkuStatement{
+			SkuID: sku, WarehouseID: warehouseID,
+			StockOngoing: d.ongoing, StockReady: d.ready, StockLost: d.lost, StockBroken: d.broken,
+		})
+	}
+
+	slices.SortFunc(rows, func(a, b m.SkuStatement) int { return cmp.Compare(a.SkuID, b.SkuID) })
+
+	err := tx.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "sku_id"}, {Name: "warehouse_id"}},
+		DoUpdates: clause.Assignments(map[string]any{
+			"stock_ongoing": gorm.Expr("stock_sku_statements.stock_ongoing + EXCLUDED.stock_ongoing"),
+			"stock_ready":   gorm.Expr("stock_sku_statements.stock_ready + EXCLUDED.stock_ready"),
+			"stock_lost":    gorm.Expr("stock_sku_statements.stock_lost + EXCLUDED.stock_lost"),
+			"stock_broken":  gorm.Expr("stock_sku_statements.stock_broken + EXCLUDED.stock_broken"),
+			"updated_at":    gorm.Expr("NOW()"),
+		}),
+	}).Create(&rows).Error
+	if err != nil {
+		return dbError(err)
 	}
 
 	return nil

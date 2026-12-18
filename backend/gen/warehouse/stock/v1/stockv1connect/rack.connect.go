@@ -39,6 +39,14 @@ const (
 	RackServiceRackCreateProcedure = "/warehouse.stock.v1.RackService/RackCreate"
 	// RackServiceRackUpdateProcedure is the fully-qualified name of the RackService's RackUpdate RPC.
 	RackServiceRackUpdateProcedure = "/warehouse.stock.v1.RackService/RackUpdate"
+	// RackServiceRackDetailProcedure is the fully-qualified name of the RackService's RackDetail RPC.
+	RackServiceRackDetailProcedure = "/warehouse.stock.v1.RackService/RackDetail"
+	// RackServiceRackArrivalListProcedure is the fully-qualified name of the RackService's
+	// RackArrivalList RPC.
+	RackServiceRackArrivalListProcedure = "/warehouse.stock.v1.RackService/RackArrivalList"
+	// RackServiceRackHistoryListProcedure is the fully-qualified name of the RackService's
+	// RackHistoryList RPC.
+	RackServiceRackHistoryListProcedure = "/warehouse.stock.v1.RackService/RackHistoryList"
 )
 
 // RackServiceClient is a client for the warehouse.stock.v1.RackService service.
@@ -46,6 +54,11 @@ type RackServiceClient interface {
 	RackList(context.Context, *connect.Request[v1.RackListRequest]) (*connect.Response[v1.RackListResponse], error)
 	RackCreate(context.Context, *connect.Request[v1.RackCreateRequest]) (*connect.Response[v1.RackCreateResponse], error)
 	RackUpdate(context.Context, *connect.Request[v1.RackUpdateRequest]) (*connect.Response[v1.RackUpdateResponse], error)
+	// One rack's own page: the rack, the arrivals its units came in with, and what happened to it. What it holds is
+	// MoveService.RackStockList.
+	RackDetail(context.Context, *connect.Request[v1.RackDetailRequest]) (*connect.Response[v1.RackDetailResponse], error)
+	RackArrivalList(context.Context, *connect.Request[v1.RackArrivalListRequest]) (*connect.Response[v1.RackArrivalListResponse], error)
+	RackHistoryList(context.Context, *connect.Request[v1.RackHistoryListRequest]) (*connect.Response[v1.RackHistoryListResponse], error)
 }
 
 // NewRackServiceClient constructs a client for the warehouse.stock.v1.RackService service. By
@@ -77,14 +90,38 @@ func NewRackServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(rackServiceMethods.ByName("RackUpdate")),
 			connect.WithClientOptions(opts...),
 		),
+		rackDetail: connect.NewClient[v1.RackDetailRequest, v1.RackDetailResponse](
+			httpClient,
+			baseURL+RackServiceRackDetailProcedure,
+			connect.WithSchema(rackServiceMethods.ByName("RackDetail")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		rackArrivalList: connect.NewClient[v1.RackArrivalListRequest, v1.RackArrivalListResponse](
+			httpClient,
+			baseURL+RackServiceRackArrivalListProcedure,
+			connect.WithSchema(rackServiceMethods.ByName("RackArrivalList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		rackHistoryList: connect.NewClient[v1.RackHistoryListRequest, v1.RackHistoryListResponse](
+			httpClient,
+			baseURL+RackServiceRackHistoryListProcedure,
+			connect.WithSchema(rackServiceMethods.ByName("RackHistoryList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // rackServiceClient implements RackServiceClient.
 type rackServiceClient struct {
-	rackList   *connect.Client[v1.RackListRequest, v1.RackListResponse]
-	rackCreate *connect.Client[v1.RackCreateRequest, v1.RackCreateResponse]
-	rackUpdate *connect.Client[v1.RackUpdateRequest, v1.RackUpdateResponse]
+	rackList        *connect.Client[v1.RackListRequest, v1.RackListResponse]
+	rackCreate      *connect.Client[v1.RackCreateRequest, v1.RackCreateResponse]
+	rackUpdate      *connect.Client[v1.RackUpdateRequest, v1.RackUpdateResponse]
+	rackDetail      *connect.Client[v1.RackDetailRequest, v1.RackDetailResponse]
+	rackArrivalList *connect.Client[v1.RackArrivalListRequest, v1.RackArrivalListResponse]
+	rackHistoryList *connect.Client[v1.RackHistoryListRequest, v1.RackHistoryListResponse]
 }
 
 // RackList calls warehouse.stock.v1.RackService.RackList.
@@ -102,11 +139,31 @@ func (c *rackServiceClient) RackUpdate(ctx context.Context, req *connect.Request
 	return c.rackUpdate.CallUnary(ctx, req)
 }
 
+// RackDetail calls warehouse.stock.v1.RackService.RackDetail.
+func (c *rackServiceClient) RackDetail(ctx context.Context, req *connect.Request[v1.RackDetailRequest]) (*connect.Response[v1.RackDetailResponse], error) {
+	return c.rackDetail.CallUnary(ctx, req)
+}
+
+// RackArrivalList calls warehouse.stock.v1.RackService.RackArrivalList.
+func (c *rackServiceClient) RackArrivalList(ctx context.Context, req *connect.Request[v1.RackArrivalListRequest]) (*connect.Response[v1.RackArrivalListResponse], error) {
+	return c.rackArrivalList.CallUnary(ctx, req)
+}
+
+// RackHistoryList calls warehouse.stock.v1.RackService.RackHistoryList.
+func (c *rackServiceClient) RackHistoryList(ctx context.Context, req *connect.Request[v1.RackHistoryListRequest]) (*connect.Response[v1.RackHistoryListResponse], error) {
+	return c.rackHistoryList.CallUnary(ctx, req)
+}
+
 // RackServiceHandler is an implementation of the warehouse.stock.v1.RackService service.
 type RackServiceHandler interface {
 	RackList(context.Context, *connect.Request[v1.RackListRequest]) (*connect.Response[v1.RackListResponse], error)
 	RackCreate(context.Context, *connect.Request[v1.RackCreateRequest]) (*connect.Response[v1.RackCreateResponse], error)
 	RackUpdate(context.Context, *connect.Request[v1.RackUpdateRequest]) (*connect.Response[v1.RackUpdateResponse], error)
+	// One rack's own page: the rack, the arrivals its units came in with, and what happened to it. What it holds is
+	// MoveService.RackStockList.
+	RackDetail(context.Context, *connect.Request[v1.RackDetailRequest]) (*connect.Response[v1.RackDetailResponse], error)
+	RackArrivalList(context.Context, *connect.Request[v1.RackArrivalListRequest]) (*connect.Response[v1.RackArrivalListResponse], error)
+	RackHistoryList(context.Context, *connect.Request[v1.RackHistoryListRequest]) (*connect.Response[v1.RackHistoryListResponse], error)
 }
 
 // NewRackServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -134,6 +191,27 @@ func NewRackServiceHandler(svc RackServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(rackServiceMethods.ByName("RackUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	rackServiceRackDetailHandler := connect.NewUnaryHandler(
+		RackServiceRackDetailProcedure,
+		svc.RackDetail,
+		connect.WithSchema(rackServiceMethods.ByName("RackDetail")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	rackServiceRackArrivalListHandler := connect.NewUnaryHandler(
+		RackServiceRackArrivalListProcedure,
+		svc.RackArrivalList,
+		connect.WithSchema(rackServiceMethods.ByName("RackArrivalList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	rackServiceRackHistoryListHandler := connect.NewUnaryHandler(
+		RackServiceRackHistoryListProcedure,
+		svc.RackHistoryList,
+		connect.WithSchema(rackServiceMethods.ByName("RackHistoryList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.stock.v1.RackService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RackServiceRackListProcedure:
@@ -142,6 +220,12 @@ func NewRackServiceHandler(svc RackServiceHandler, opts ...connect.HandlerOption
 			rackServiceRackCreateHandler.ServeHTTP(w, r)
 		case RackServiceRackUpdateProcedure:
 			rackServiceRackUpdateHandler.ServeHTTP(w, r)
+		case RackServiceRackDetailProcedure:
+			rackServiceRackDetailHandler.ServeHTTP(w, r)
+		case RackServiceRackArrivalListProcedure:
+			rackServiceRackArrivalListHandler.ServeHTTP(w, r)
+		case RackServiceRackHistoryListProcedure:
+			rackServiceRackHistoryListHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -161,4 +245,16 @@ func (UnimplementedRackServiceHandler) RackCreate(context.Context, *connect.Requ
 
 func (UnimplementedRackServiceHandler) RackUpdate(context.Context, *connect.Request[v1.RackUpdateRequest]) (*connect.Response[v1.RackUpdateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.stock.v1.RackService.RackUpdate is not implemented"))
+}
+
+func (UnimplementedRackServiceHandler) RackDetail(context.Context, *connect.Request[v1.RackDetailRequest]) (*connect.Response[v1.RackDetailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.stock.v1.RackService.RackDetail is not implemented"))
+}
+
+func (UnimplementedRackServiceHandler) RackArrivalList(context.Context, *connect.Request[v1.RackArrivalListRequest]) (*connect.Response[v1.RackArrivalListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.stock.v1.RackService.RackArrivalList is not implemented"))
+}
+
+func (UnimplementedRackServiceHandler) RackHistoryList(context.Context, *connect.Request[v1.RackHistoryListRequest]) (*connect.Response[v1.RackHistoryListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.stock.v1.RackService.RackHistoryList is not implemented"))
 }

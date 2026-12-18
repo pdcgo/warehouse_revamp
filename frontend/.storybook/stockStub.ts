@@ -19,7 +19,15 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { FinancialAccountStatus } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
-import { RackRowSort, type Rack, type RackService } from "../src/gen/warehouse/stock/v1/rack_pb";
+import { AdjustmentType, type AdjustmentService, type StockAdjustRequest } from "../src/gen/warehouse/stock/v1/adjustment_pb";
+import type { MoveService, RackMoveRequest } from "../src/gen/warehouse/stock/v1/move_pb";
+import {
+  RackHistoryGroup,
+  RackHistoryKind,
+  RackRowSort,
+  type Rack,
+  type RackService,
+} from "../src/gen/warehouse/stock/v1/rack_pb";
 import {
   PlacedKind,
   RestockDateType,
@@ -35,6 +43,7 @@ import {
   type RackRecord,
   type RestockRecord,
   stockRackSeed,
+  daysAgo,
   stockRestockSeed,
 } from "./stockFixtures";
 import { SELF_ID } from "./userStub";
@@ -46,6 +55,24 @@ let racks: RackRecord[] = [];
 let restocks: RestockRecord[] = [];
 let nextId = 9000n;
 
+/** One SKU changed on one rack by one event — what RackHistoryList reads. */
+interface HistoryRecord {
+  rackId: bigint;
+  kind: RackHistoryKind;
+  skuId: bigint;
+  good: bigint;
+  broken: bigint;
+  createdBy: bigint;
+  createdAt: Date;
+  restock?: RestockRecord;
+  otherRackId?: bigint;
+  notes?: string;
+}
+let history: HistoryRecord[] = [];
+// The date the stub's writes carry; `fillStockRack` sets it to write a past.
+let clock: Date | undefined;
+const now = () => clock ?? new Date();
+
 /** The restock the last create stored — for a story to read what the screen sent. */
 export const lastStockRestock = () => restocks[restocks.length - 1]!;
 export const stockRestock = (id: bigint) => restocks.find((r) => r.id === id)!;
@@ -54,6 +81,93 @@ export function resetStockStub() {
   racks = stockRackSeed.map((r) => ({ ...r }));
   restocks = structuredClone(stockRestockSeed);
   nextId = 9000n;
+  history = [];
+  clock = undefined;
+  for (const r of restocks) if (r.placements.length > 0) recordPlacement(r);
+}
+
+const placedAt = (r: RestockRecord) => r.logs.find((l) => l.status === RestockStatus.APPROVED)!;
+
+// One row per SKU per rack it was put on, good and broken together.
+function recordPlacement(r: RestockRecord) {
+  const by = placedAt(r);
+  for (const p of r.placements) {
+    if (p.rackId === undefined) continue;
+    const skuId = r.items.find((i) => i.id === p.itemId)!.skuId;
+    let row = history.find((h) => h.restock === r && h.rackId === p.rackId && h.skuId === skuId);
+    if (!row) {
+      row = { rackId: p.rackId, kind: RackHistoryKind.PLACED, skuId, good: 0n, broken: 0n, createdBy: by.createdBy, createdAt: by.createdAt, restock: r };
+      history.push(row);
+    }
+    if (p.kind === PlacedKind.GOOD) row.good += p.count;
+    else {
+      row.broken += p.count;
+      row.notes = p.notes ?? row.notes;
+    }
+  }
+}
+
+/** A rack with a story: A-01 (501) holding two teams' goods from three restocks, some broken, lost, found and moved. */
+export function fillStockRack() {
+  const arrive = (r: Omit<RestockRecord, "warehouseId" | "shippingId" | "paymentId" | "shippingFee" | "additionalShippingFee" | "createdBy">) => {
+    const full: RestockRecord = { ...r, warehouseId: 11n, shippingId: 91n, paymentId: 1501n, shippingFee: 0n, additionalShippingFee: 0n, createdBy: 61n };
+    restocks.push(full);
+    recordPlacement(full);
+  };
+  const placed = (n: number, hour: number) => [{ status: RestockStatus.APPROVED, createdBy: 62n, createdAt: daysAgo(n, hour) }];
+
+  arrive({
+    id: 607n, teamId: 12n, receipt: "JNE0077771234", createdAt: daysAgo(6), logs: placed(5, 10),
+    items: [
+      { id: 6071n, skuId: 74n, supplierId: 31n, count: 20n, total: 1_200_000n },
+      { id: 6072n, skuId: 76n, supplierId: 31n, count: 48n, total: 720_000n },
+    ],
+    placements: [
+      { itemId: 6071n, kind: PlacedKind.GOOD, count: 20n, rackId: 501n },
+      { itemId: 6072n, kind: PlacedKind.GOOD, count: 45n, rackId: 501n },
+      { itemId: 6072n, kind: PlacedKind.BROKEN, count: 3n, rackId: 501n, notes: "Tutup bocor" },
+    ],
+  });
+  arrive({
+    id: 608n, teamId: 15n, receipt: "SCP000999888", createdAt: daysAgo(4), logs: placed(3, 14),
+    items: [
+      { id: 6081n, skuId: 700n, supplierId: 36n, count: 30n, total: 330_000n },
+      { id: 6082n, skuId: 702n, supplierId: 36n, count: 50n, total: 900_000n },
+    ],
+    placements: [
+      { itemId: 6081n, kind: PlacedKind.GOOD, count: 30n, rackId: 501n },
+      { itemId: 6082n, kind: PlacedKind.GOOD, count: 50n, rackId: 501n },
+    ],
+  });
+
+  const move = (from: bigint, to: bigint, skuId: bigint, good: bigint) =>
+    moveUnits({ warehouseId: 11n, fromRackId: from, toRackId: to, items: [{ skuId, good, broken: 0n }] });
+  const adjust = (type: AdjustmentType, skuId: bigint, count: bigint, notes?: string, brokenRackId = 0n) =>
+    adjustUnits({ warehouseId: 11n, type, rackId: 501n, brokenRackId, items: [{ skuId, count, notes }] });
+
+  clock = daysAgo(2, 9);
+  move(501n, 504n, 702n, 10n);
+  clock = daysAgo(2, 15);
+  adjust(AdjustmentType.LOST, 700n, 4n, "Tidak ada saat dicek");
+  clock = daysAgo(1, 10);
+  adjust(AdjustmentType.BROKEN, 74n, 2n, "Karung sobek", 505n);
+  clock = daysAgo(1, 11);
+  adjust(AdjustmentType.BROKEN, 702n, 1n, undefined, 501n);
+  clock = daysAgo(1, 16);
+  adjust(AdjustmentType.FOUND, 700n, 1n);
+  clock = undefined;
+}
+
+/** One unit each of eleven products on A-1 (506) — one more than a page of ten. Returns their codes, by name. */
+export function crowdStockRack() {
+  const eleven = allProducts().slice(0, 11);
+  restocks.push({
+    id: 609n, warehouseId: 11n, shippingId: 91n, paymentId: 1501n, shippingFee: 0n, additionalShippingFee: 0n, createdBy: 61n,
+    teamId: 12n, receipt: "JNE0099990000", createdAt: daysAgo(6), logs: [{ status: RestockStatus.APPROVED, createdBy: 62n, createdAt: daysAgo(5, 10) }],
+    items: eleven.map((p, i) => ({ id: 6091n + BigInt(i), skuId: p.id, supplierId: 31n, count: 1n, total: 1_000n })),
+    placements: eleven.map((_, i) => ({ itemId: 6091n + BigInt(i), kind: PlacedKind.GOOD, count: 1n, rackId: 506n })),
+  });
+  return eleven.sort((a, b) => a.name.localeCompare(b.name)).map((p) => p.productCode);
 }
 resetStockStub();
 
@@ -149,7 +263,265 @@ export const stockRackService: Partial<ServiceImpl<typeof RackService>> = {
     rack.imageUrl = req.imageUrl;
     return {};
   },
+
+  rackDetail(req) {
+    const rack = rackOf(req);
+    const sum = (kind: PlacedKind) => allProducts().reduce((n, p) => n + held(rack.id, p.id, kind), 0n);
+    return { rack: rackOut(rack), good: sum(PlacedKind.GOOD), broken: sum(PlacedKind.BROKEN) };
+  },
+
+  rackArrivalList(req) {
+    const rack = rackOf(req);
+    const rows = [...restocks]
+      .map((r) => {
+        const on = (kind: PlacedKind) =>
+          slotsOn(rack.id, req.skuId, kind).reduce((n, s) => (s.restock === r ? n + s.slot.count : n), 0n);
+        return { r, good: on(PlacedKind.GOOD), broken: on(PlacedKind.BROKEN) };
+      })
+      .filter((x) => x.good + x.broken > 0n)
+      .map(({ r, good, broken }) => ({
+        txId: r.id,
+        receipt: r.receipt,
+        placedAt: timestampFromDate(placedAt(r).createdAt),
+        good,
+        broken,
+      }))
+      .sort((a, b) => Number(a.placedAt.seconds - b.placedAt.seconds));
+    return paged(rows, req.page);
+  },
+
+  rackHistoryList(req) {
+    const rack = rackOf(req);
+    const rows = history
+      .filter((h) => h.rackId === rack.id)
+      .filter((h) => req.group === RackHistoryGroup.UNSPECIFIED || GROUP[h.kind] === req.group)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((h) => {
+        const p = allProducts().find((x) => x.id === h.skuId)!;
+        return {
+          kind: h.kind,
+          skuId: h.skuId,
+          teamId: p.teamId,
+          productCode: p.productCode,
+          name: p.name,
+          good: h.good,
+          broken: h.broken,
+          createdBy: h.createdBy,
+          createdAt: timestampFromDate(h.createdAt),
+          txId: h.restock?.id ?? 0n,
+          receipt: h.restock?.receipt ?? "",
+          otherRackId: h.otherRackId ?? 0n,
+          otherRackName: racks.find((r) => r.id === h.otherRackId)?.name ?? "",
+          notes: h.notes ?? "",
+        };
+      });
+    return paged(rows, req.page);
+  },
 };
+
+const GROUP: Record<RackHistoryKind, RackHistoryGroup> = {
+  [RackHistoryKind.UNSPECIFIED]: RackHistoryGroup.UNSPECIFIED,
+  [RackHistoryKind.PLACED]: RackHistoryGroup.PLACEMENT,
+  [RackHistoryKind.MOVED_IN]: RackHistoryGroup.MOVE,
+  [RackHistoryKind.MOVED_OUT]: RackHistoryGroup.MOVE,
+  [RackHistoryKind.BROKEN]: RackHistoryGroup.ADJUSTMENT,
+  [RackHistoryKind.LOST]: RackHistoryGroup.ADJUSTMENT,
+  [RackHistoryKind.FOUND]: RackHistoryGroup.ADJUSTMENT,
+};
+
+function rackOf(req: { warehouseId: bigint; rackId: bigint }) {
+  const rack = racks.find((r) => r.id === req.rackId && r.warehouseId === req.warehouseId);
+  if (!rack) throw fail(Code.NotFound, "rack not found");
+  return rack;
+}
+
+function paged<T>(all: T[], at?: { page: number; limit: number }) {
+  const { page = 1, limit = 20 } = at ?? {};
+  return {
+    rows: all.slice((page - 1) * limit, page * limit),
+    pageInfo: { currentPage: page, totalPage: Math.max(1, Math.ceil(all.length / limit)), totalItems: BigInt(all.length) },
+  };
+}
+
+// ── moving between racks ──────────────────────────────────────────────────────────────────────────
+
+// A placement stands in for a slot: the restock it came from keeps its price and date, so a move only changes its rack.
+function slotsOn(rackId: bigint, skuId: bigint, kind: PlacedKind) {
+  return [...restocks]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || Number(a.id - b.id))
+    .flatMap((r) =>
+      r.placements
+        .filter((p) => p.rackId === rackId && p.kind === kind && p.count > 0n)
+        .filter((p) => r.items.find((i) => i.id === p.itemId)!.skuId === skuId)
+        .map((p) => ({ restock: r, slot: p })),
+    );
+}
+const held = (rackId: bigint, skuId: bigint, kind: PlacedKind) =>
+  slotsOn(rackId, skuId, kind).reduce((sum, s) => sum + s.slot.count, 0n);
+
+export const stockMoveService: Partial<ServiceImpl<typeof MoveService>> = {
+  rackStockList(req) {
+    const q = req.q.trim().toLowerCase();
+    const rows = racks
+      .filter((r) => r.warehouseId === req.warehouseId && (req.rackId === 0n || r.id === req.rackId))
+      .flatMap((r) =>
+        allProducts()
+          .filter((p) => req.skuId === 0n || p.id === req.skuId)
+          .filter((p) => q === "" || `${p.name} ${p.productCode}`.toLowerCase().includes(q))
+          .map((p) => ({
+            rackId: r.id,
+            rackName: r.name,
+            skuId: p.id,
+            teamId: p.teamId,
+            productCode: p.productCode,
+            name: p.name,
+            good: held(r.id, p.id, PlacedKind.GOOD),
+            broken: held(r.id, p.id, PlacedKind.BROKEN),
+            oldestAt: oldestOn(r.id, p.id),
+          })),
+      )
+      .filter((row) => row.good + row.broken > 0n)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.rackName.localeCompare(b.rackName));
+    return paged(rows, req.page);
+  },
+
+  rackMove: (req) => moveUnits(req),
+};
+
+function oldestOn(rackId: bigint, skuId: bigint) {
+  const dates = [PlacedKind.GOOD, PlacedKind.BROKEN]
+    .flatMap((kind) => slotsOn(rackId, skuId, kind))
+    .map((s) => placedAt(s.restock).createdAt.getTime());
+  return dates.length > 0 ? timestampFromDate(new Date(Math.min(...dates))) : undefined;
+}
+
+type MoveInput = Pick<RackMoveRequest, "warehouseId" | "fromRackId" | "toRackId"> & {
+  items: Pick<RackMoveRequest["items"][number], "skuId" | "good" | "broken">[];
+};
+
+function moveUnits(req: MoveInput) {
+  for (const id of [req.fromRackId, req.toRackId]) {
+    if (!racks.some((r) => r.id === id && r.warehouseId === req.warehouseId)) {
+      throw fail(Code.InvalidArgument, "a rack is missing or belongs to another warehouse");
+    }
+  }
+  const takes = req.items.flatMap((i) => [
+    { skuId: i.skuId, kind: PlacedKind.GOOD, count: i.good },
+    { skuId: i.skuId, kind: PlacedKind.BROKEN, count: i.broken },
+  ]);
+  // All or nothing: every line is checked before the first one moves.
+  for (const take of takes) {
+    const have = held(req.fromRackId, take.skuId, take.kind);
+    if (have < take.count) {
+      const name = allProducts().find((p) => p.id === take.skuId)?.name ?? take.skuId;
+      throw fail(Code.FailedPrecondition, `${name}: only ${have} ${take.kind === PlacedKind.GOOD ? "good" : "broken"} units left on this rack`);
+    }
+  }
+  for (const take of takes) {
+    let left = take.count;
+    for (const { restock, slot } of slotsOn(req.fromRackId, take.skuId, take.kind)) {
+      const count = left < slot.count ? left : slot.count;
+      if (count === 0n) break;
+      slot.count -= count;
+      restock.placements.push({ ...slot, count, rackId: req.toRackId });
+      left -= count;
+    }
+  }
+  for (const { skuId, good, broken } of req.items) {
+    const row = { skuId, createdBy: SELF_ID, createdAt: now() };
+    history.push({ ...row, kind: RackHistoryKind.MOVED_OUT, rackId: req.fromRackId, otherRackId: req.toRackId, good: -good, broken: -broken });
+    history.push({ ...row, kind: RackHistoryKind.MOVED_IN, rackId: req.toRackId, otherRackId: req.fromRackId, good, broken });
+  }
+  return { moveId: nextId++ };
+}
+
+let lastAdjust: StockAdjustRequest | undefined;
+/** What the last adjustment sent. */
+export const lastStockAdjust = () => lastAdjust!;
+
+// adjustment_flow.md: oldest first, all or nothing; found goods close the oldest loss and land as a new slot.
+export const stockAdjustmentService: Partial<ServiceImpl<typeof AdjustmentService>> = {
+  stockAdjust(req) {
+    lastAdjust = req;
+    return adjustUnits(req);
+  },
+};
+
+type AdjustInput = Pick<StockAdjustRequest, "warehouseId" | "type" | "rackId" | "brokenRackId"> & {
+  items: Pick<StockAdjustRequest["items"][number], "skuId" | "count" | "notes" | "imageOfProofUrl">[];
+};
+
+function adjustUnits(req: AdjustInput) {
+  for (const id of [req.rackId, req.brokenRackId || req.rackId]) {
+    if (!racks.some((r) => r.id === id && r.warehouseId === req.warehouseId)) {
+      throw fail(Code.InvalidArgument, "rak tidak ditemukan atau milik gudang lain");
+    }
+  }
+  const isFound = req.type === AdjustmentType.FOUND;
+  const nameOf = (skuId: bigint) => allProducts().find((p) => p.id === skuId)?.name ?? skuId;
+  const inWarehouse = (skuId: bigint, kind: PlacedKind) =>
+    racklessSlots(skuId, kind).filter(({ restock }) => restock.warehouseId === req.warehouseId);
+
+  // Every line is checked before the first one is written.
+  for (const i of req.items) {
+    const have = held(req.rackId, i.skuId, PlacedKind.GOOD);
+    if (!isFound && have < i.count) {
+      throw fail(Code.FailedPrecondition, `${nameOf(i.skuId)}: barang baik di rak ini tinggal ${have}`);
+    }
+    // A loss carries a price, so only units no loss covers need a good slot to be priced by.
+    const gone = inWarehouse(i.skuId, PlacedKind.LOST).reduce((n, { slot }) => n + slot.count, 0n);
+    if (isFound && gone < i.count && inWarehouse(i.skuId, PlacedKind.GOOD).length === 0) {
+      throw fail(Code.FailedPrecondition, `${nameOf(i.skuId)}: belum pernah ada stoknya di gudang ini, jadi harganya tidak diketahui`);
+    }
+  }
+  for (const i of req.items) {
+    const kind = isFound ? PlacedKind.GOOD : req.type === AdjustmentType.BROKEN ? PlacedKind.BROKEN : PlacedKind.LOST;
+    const rackId = { [PlacedKind.GOOD]: req.rackId, [PlacedKind.BROKEN]: req.brokenRackId }[kind as number];
+    let left = i.count;
+    for (const { restock, slot } of isFound
+      ? inWarehouse(i.skuId, PlacedKind.LOST)
+      : slotsOn(req.rackId, i.skuId, PlacedKind.GOOD)) {
+      const count = left < slot.count ? left : slot.count;
+      if (count === 0n) continue;
+      slot.count -= count;
+      left -= count;
+      restock.placements.push({ itemId: slot.itemId, kind, count, rackId, notes: i.notes, imageOfProofUrl: i.imageOfProofUrl });
+    }
+    if (left > 0n) {
+      const { restock, slot } = inWarehouse(i.skuId, PlacedKind.GOOD).at(-1)!;
+      restock.placements.push({ itemId: slot.itemId, kind, count: left, rackId });
+    }
+
+    const row = { skuId: i.skuId, createdBy: SELF_ID, createdAt: now(), notes: i.notes, rackId: req.rackId };
+    const n = i.count;
+    if (isFound) history.push({ ...row, kind: RackHistoryKind.FOUND, good: n, broken: 0n });
+    else if (req.type === AdjustmentType.LOST) history.push({ ...row, kind: RackHistoryKind.LOST, good: -n, broken: 0n });
+    else if (req.brokenRackId === req.rackId) history.push({ ...row, kind: RackHistoryKind.BROKEN, good: -n, broken: n });
+    else {
+      history.push({ ...row, kind: RackHistoryKind.BROKEN, good: -n, broken: 0n, otherRackId: req.brokenRackId });
+      history.push({ ...row, kind: RackHistoryKind.BROKEN, good: 0n, broken: n, rackId: req.brokenRackId, otherRackId: req.rackId });
+    }
+  }
+  return { adjustmentId: nextId++ };
+}
+
+// A SKU's slots of one kind wherever they are, oldest restock first — emptied ones too, they still carry a price.
+function racklessSlots(skuId: bigint, kind: PlacedKind) {
+  return [...restocks]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || Number(a.id - b.id))
+    .flatMap((r) =>
+      r.placements
+        .filter((p) => p.kind === kind && r.items.find((i) => i.id === p.itemId)!.skuId === skuId)
+        .map((slot) => ({ restock: r, slot })),
+    );
+}
+
+/** Somebody else moves everything (or one kind) off a rack while a dialog is open on it. */
+export function emptyStockRack(rackId: bigint, toRackId: bigint, kind?: PlacedKind) {
+  for (const r of restocks) {
+    for (const p of r.placements) if (p.rackId === rackId && (!kind || p.kind === kind)) p.rackId = toRackId;
+  }
+}
 
 // ── restocks ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -385,6 +757,7 @@ export const stockRestockService: Partial<ServiceImpl<typeof RestockService>> = 
     }
     r.placements = lines;
     r.logs.push({ status: RestockStatus.APPROVED, createdBy: SELF_ID, createdAt: new Date() });
+    recordPlacement(r);
     return {};
   },
 

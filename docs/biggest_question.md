@@ -14,7 +14,9 @@ Every open question in every `_clarify.md`, rolled up to the seven that block th
 > lifecycle pass outranks one that merely matters. Several rows below are **one question asked in several
 > docs**, and merging those is most of what this file is for.
 
-**12 open questions across 45 files** on `thoni` — all twelve are stock_thoni's; `backup/inventory` itself is at **0** across 41. The per-file counts are at the bottom.
+**13 open questions across 46 files** on `thoni` — all thirteen are stock_thoni's; `backup/inventory` itself is at **0** across 41. The per-file counts are at the bottom.
+
+🔄 *(2026-12-18)* `adjustment_flow_clarify.md` added with 1 question, [harga-dari-catatan-hilang](business/stock_thoni/adjustment_flow_clarify.md#harga-dari-catatan-hilang) — not ranked: the server already answers it one way and nothing waits on it.
 
 🔄 *(2026-11-12)* **Merged into `thoni` again.** `backup/inventory` closed every question it had (0 across 41). `thoni` adds stock_thoni's four clarify files — `context_clarify.md` 11, `restock_flow_clarify.md` 1, `order_creation_provide_clarify.md` 0, `rack_flow_clarify.md` 0 — so **12** across **45**. None is ranked into the seven: the restock + rack slice they could block is being built against [mulai-dari-restock-dan-rak](business/stock_thoni/context_decision.md#mulai-dari-restock-dan-rak), and none of the twelve is about restock or racks except `penerimaan-tidak-mengabari-supplier`, which does not stop a screen.
 
@@ -365,6 +367,7 @@ the column sums to **0**, the whole set. *Overtaken* is how many of a file's ope
 | --- | ---: | ---: | --- |
 | [business/stock_thoni/context_clarify.md](business/stock_thoni/context_clarify.md#question) | 11 |  |  |
 | [business/stock_thoni/restock_flow_clarify.md](business/stock_thoni/restock_flow_clarify.md#question) | 1 |  |  |
+| [business/stock_thoni/adjustment_flow_clarify.md](business/stock_thoni/adjustment_flow_clarify.md#question) | 1 |  |  |
 | [business/stock_thoni/order_creation_provide_clarify.md](business/stock_thoni/order_creation_provide_clarify.md#question) | 0 |  |  |
 | [business/stock_thoni/rack_flow_clarify.md](business/stock_thoni/rack_flow_clarify.md#question) | 0 |  |  |
 | [technical/packages/receipt_readers/context_clarify.md](technical/packages/receipt_readers/context_clarify.md#question) | 0 |  |  |
@@ -411,7 +414,7 @@ the column sums to **0**, the whole set. *Overtaken* is how many of a file's ope
 
 > **Counted from each file's Question section, at either heading level** — a numbered item or a `###` named one. An
 > item marked ✅, moved (➡), withdrawn or ⏸ parked is not open, and **a question whose parts are all answered or moved
-> counts as closed** even when its own line carries no ✅. Rows sum to **12** across **45** files (stock_thoni's four rows added on `thoni`).
+> counts as closed** even when its own line carries no ✅. Rows sum to **13** across **46** files (stock_thoni's five rows added on `thoni`).
 >
 > ⚠ **Stale at source, found on this pass and not fixed** — each is a clarify's own text:
 > [product](business/product/context_clarify.md)'s preamble and its decision file cite drifted question numbers (Q9

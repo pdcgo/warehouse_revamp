@@ -11,6 +11,11 @@ export interface QuantityInputProps {
   onChange: (value: string) => void;
   min?: number;
   max?: number;
+  /**
+   * False where a typo must be SEEN: past `max` the box keeps what was typed, red, instead of settling back to it — the
+   * caller says what is wrong and holds its act.
+   */
+  clampOnBlur?: boolean;
   disabled?: boolean;
   /** The BOX's width — the two buttons sit outside it. Defaults to a table cell's narrow field. */
   width?: string;
@@ -53,6 +58,7 @@ export function QuantityInput({
   onChange,
   min = 0,
   max,
+  clampOnBlur = true,
   disabled,
   width = "12",
   size = "xs",
@@ -71,7 +77,7 @@ export function QuantityInput({
       size={size}
       // Typed past the ceiling it settles back on blur rather than fighting the keystroke — a field
       // that refuses the second digit of "12" while you are typing it is unusable.
-      clampValueOnBlur
+      clampValueOnBlur={clampOnBlur}
       // No wheel. See above: this is the bug the native control has.
       allowMouseWheel={false}
       inputMode="numeric"

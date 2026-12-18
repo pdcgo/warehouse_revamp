@@ -1,5 +1,5 @@
 import type { DoorPhoto } from "../../features/restock/doorPhoto";
-import type { PickedRack } from "./components/PlacementRackSelect";
+import type { PickedRack } from "../../features/stock/StockRackSelect";
 
 // WHAT IS TYPED AT THE RACKS for one line of an arrived restock (restock_flow.md, "Penempatan Rak"): its units split into
 // rows — good onto a rack (SlotPlacement), broken onto a rack (BrokenSlotPlacement), lost with no rack

@@ -7318,6 +7318,8 @@
     },
     "racks": {
       "title": "Racks",
+      "adminOnly": "warehouse admin only",
+      "nothingHere": "empty rack",
       "lead": "This warehouse's racks — the name on each, and what it holds. Only the warehouse admin adds or renames one.",
       "warehouseOnly": "Racks belong to a warehouse. Switch to a warehouse team to see them.",
       "search": "Search a rack name",
@@ -7373,11 +7375,67 @@
         }
       },
       "emptyHint": "Register the racks this warehouse has, by the name written on each.",
-      "editOne": "Rename rack {{name}}",
       "skuCount_one": "{{count}} SKU",
       "skuCount_other": "{{count}} SKUs",
       "unitCount_one": "{{count}} unit",
       "unitCount_other": "{{count}} units"
+    },
+    "rackDetail": {
+      "back": "Back to racks",
+      "notFound": "No such rack in this warehouse.",
+      "navLabel": "Rack sections",
+      "section": {
+        "shelf": "On This Rack",
+        "info": "Info",
+        "history": "History"
+      },
+      "figures": {
+        "skuCount": "SKUs on this rack",
+        "good": "Good units",
+        "broken": "Broken units"
+      },
+      "shelf": {
+        "search": "Search product name or code",
+        "product": "Product",
+        "team": "Team",
+        "good": "Good",
+        "broken": "Broken",
+        "oldest": "Oldest arrival",
+        "arrivals": "Arrivals",
+        "arrivalsOf": "Arrivals of {{name}}",
+        "goodCount_one": "{{count}} good",
+        "goodCount_other": "{{count}} good",
+        "brokenCount_one": "{{count}} broken",
+        "brokenCount_other": "{{count}} broken",
+        "moreArrivals_one": "{{count}} more arrival not shown",
+        "moreArrivals_other": "{{count}} more arrivals not shown",
+        "empty": "This rack is empty",
+        "emptyHint": "Goods appear here once a restock is put away on it or they are moved to it.",
+        "none": "No product on this rack matches."
+      },
+      "history": {
+        "filter": "Filter history",
+        "all": "All",
+        "placements": "Put Away",
+        "moves": "Rack Moves",
+        "adjustments": "Adjustments",
+        "when": "When",
+        "event": "Event",
+        "kind": {
+          "placed": "Put away",
+          "movedIn": "Moved in",
+          "movedOut": "Moved out",
+          "broken": "Broken",
+          "lost": "Lost",
+          "found": "Found",
+          "other": "Other"
+        },
+        "toRack": "to",
+        "fromRack": "from",
+        "goodChange": "{{change}} good",
+        "brokenChange": "{{change}} broken",
+        "empty": "Nothing has happened here yet."
+      }
     },
     "restockCreate": {
       "title": "New Restock",
@@ -7701,19 +7759,94 @@
         "broken": "Broken",
         "lost": "Lost"
       },
-      "pending": {
-        "adjust": {
-          "label": "Adjust",
-          "reason": "Shown only — stock_service has no adjustment yet."
-        },
-        "move": {
-          "label": "Move",
-          "reason": "Shown only — stock_service has no move between racks yet."
-        }
-      },
       "view": {
         "table": "Table view",
         "card": "Card view"
+      }
+    },
+    "move": {
+      "titleRack": "Move from {{name}}",
+      "titleSku": "Move — {{name}}",
+      "from": "From rack",
+      "to": "To rack",
+      "contents": "On {{name}}",
+      "everything": "Move Everything",
+      "good": "Good",
+      "broken": "Broken",
+      "goodOf": "Good units of {{name}}",
+      "brokenOf": "Broken units of {{name}}",
+      "held": "{{count}} on the rack",
+      "pcs": "{{count}} pcs",
+      "missing": {
+        "from": "the rack it leaves",
+        "to": "the rack it goes to",
+        "count": "how many",
+        "whole": "{{name}} in whole numbers",
+        "over": "{{name}} is more than the rack holds"
+      },
+      "ready_one": "Ready to move {{count}} unit",
+      "ready_other": "Ready to move {{count}} units",
+      "emptyRack": "This rack is empty — nothing to move.",
+      "emptySku": "This product is on no rack in this warehouse yet.",
+      "hidden": "{{count}} more not shown — only the first {{shown}}.",
+      "refused": "Nothing was moved",
+      "cancel": "Cancel",
+      "submit": "Move",
+      "done_one": "Moved {{count}} unit from {{from}} to {{to}}",
+      "done_other": "Moved {{count}} units from {{from}} to {{to}}"
+    },
+    "adjust": {
+      "titleRack": "Adjust Stock on {{name}}",
+      "titleSku": "Adjust Stock — {{name}}",
+      "what": "What happened",
+      "kind": {
+        "broken": "Broken",
+        "lost": "Lost",
+        "found": "Found"
+      },
+      "rack": "On rack",
+      "brokenRack": "Keep the broken goods on",
+      "brokenRackHelp": "The same rack, or pick another to move them right away.",
+      "foundRack": "Found on rack",
+      "foundHelp": "Found goods take the price of the oldest recorded loss, or of the newest stock when none is recorded.",
+      "add": "Product found",
+      "addPlaceholder": "Search product by name or code",
+      "addEmpty": "No product matches",
+      "addFailed": "The products could not be read",
+      "remove": "Remove {{name}}",
+      "held": "{{count}} good on the rack",
+      "over": "This rack holds only {{count}}",
+      "confirm": {
+        "title": "Record This Adjustment?",
+        "back": "Back",
+        "broken": "Broken on {{rack}}, kept on {{kept}}:",
+        "lost": "Lost from {{rack}}:",
+        "found": "Found on {{rack}}:"
+      },
+      "countOf": "Units of {{name}}",
+      "notesPlaceholder": {
+        "broken": "e.g. torn while being moved",
+        "lost": "e.g. 2 short when the rack was checked"
+      },
+      "missing": {
+        "rack": "the rack",
+        "count": "how many",
+        "photo": "the photo of {{name}} is still uploading"
+      },
+      "ready_one": "Ready to record {{count}} unit",
+      "ready_other": "Ready to record {{count}} units",
+      "emptyRack": "This rack holds no good units. Pick Found if something turned up here.",
+      "emptySku": "No rack holds good units of this product. Pick Found if some turned up.",
+      "final": "This counts at once and cannot be changed or deleted.",
+      "refused": "Nothing was recorded",
+      "submit": "Record",
+      "done": {
+        "broken_one": "{{count}} unit recorded broken on {{rack}}",
+        "broken_other": "{{count}} units recorded broken on {{rack}}",
+        "lost_one": "{{count}} unit recorded lost from {{rack}}",
+        "lost_other": "{{count}} units recorded lost from {{rack}}",
+        "found_one": "{{count}} unit recorded found on {{rack}}",
+        "found_other": "{{count}} units recorded found on {{rack}}"
       }
     }
   }
