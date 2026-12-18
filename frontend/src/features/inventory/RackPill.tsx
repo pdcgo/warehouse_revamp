@@ -4,27 +4,28 @@ import { Grid3x3 } from "lucide-react";
 import { useIsMobile } from "../../layouts/shell";
 
 export const description =
-  "One rack as a pill — the racks menu's icon, its code bold, its name beside it when given, ×units when given; rounded at both ends, grey, or in the warning tone for the unplaced pile. On a phone the name is left off and kept as the pill's title, unless the screen keeps it (`keepName`).";
+  "One rack as a pill — the racks menu's icon, its code bold, its name beside it when given, its units in a filled circle at its end when given; rounded at both ends, grey — blue where a pick says what to take from it, green where units were put on it — or in the warning tone for the unplaced pile. On a phone the name is left off and kept as the pill's title, unless the screen keeps it (`keepName`).";
 
-// A RACK IS A PILL (a-rack-is-a-pill-with-the-rack-icon — owner, on the pick page: *"untuk rack buat pill per rack dengan icon
-// rack di depannya"*; on the order's Barang: *"rak buat pill icon rak seperti dipick"*; on the batch list: *"rak badge"*,
-// then the batch's own page: *"iya sekalian"*):
+// A RACK IS A PILL (a-rack-is-a-pill-with-the-rack-icon):
 //
-//   (▦ A-01-1 Aisle A bawah ×5)   the icon · the code, bold · its name · ×units
+//   (▦ A-01-1 Aisle A bawah ⑤)    the icon · the code, bold · its name · its units in a filled circle
 //   (▦ A-01-1)                    a code alone — the batch list, which carries no names and no units
-//   (▦ Diproses ×1)               the unplaced pile, in the warning tone
+//   (▦ Diproses ①)                the unplaced pile, in the warning tone
 //
-// ON A PHONE THE CODE ALONE (owner: *"di rack tidak pakai nama saat di mobile baik di rack dan detail"*) — the name stays
-// its title. A screen whose owner asked for the name on a phone too keeps it (`keepName`: a batch's Penempatan and Riwayat,
+// WITH UNITS IT TAKES A TONE: a pick's racks are blue (an order's and a transfer's alike), a transfer's put-away green.
+//
+// ON A PHONE THE CODE ALONE — the name stays its title. A screen whose owner asked for the name on a phone too keeps it (`keepName`: a batch's Penempatan and Riwayat,
 // riwayat-on-a-phone-leads-with-the-rack). A JS breakpoint, as every phone arrangement is.
 //
-// Drawn by RackStack (a pick's cards, an order's Barang), the batch list's Rak, a batch's Penempatan and its Riwayat.
+// Drawn by RackStack (a pick's cards, an order's Barang), a transfer's products and its lines, the batch list's Rak, a
+// batch's Penempatan and its Riwayat.
 export function RackPill({
   label,
   rackCode = label,
   name = "",
   quantity,
   warning = false,
+  tone = "gray",
   keepName = false,
   testId,
 }: {
@@ -34,12 +35,14 @@ export function RackPill({
   rackCode?: string;
   /** The rack's name, beside its code; empty for a rack with none. */
   name?: string;
-  /** ×units after it — left off when not given. */
+  /** Its units, in a filled circle at its end — left off when not given. */
   quantity?: number | bigint;
   warning?: boolean;
+  /** Blue — what to take from it; green — what was put on it; grey otherwise. */
+  tone?: "gray" | "primary" | "success";
   /** The name stays on a phone too — a screen whose owner asked for it there. */
   keepName?: boolean;
-  /** The pill's test id; its name is `<testId>-name`. */
+  /** The pill's test id; its name is `<testId>-name`, its units `<testId>-count`. */
   testId?: string;
 }) {
   const isMobile = useIsMobile();
@@ -48,11 +51,13 @@ export function RackPill({
   return (
     <Badge
       variant="surface"
-      colorPalette={warning ? "warning" : "gray"}
+      colorPalette={warning ? "warning" : tone}
       size="md"
       rounded="full"
-      px="2.5"
+      ps="2.5"
+      pe={quantity === undefined ? "2.5" : "0.5"}
       gap="1.5"
+      maxW="full"
       title={name || undefined}
       data-testid={testId}
       data-rack-code={rackCode}
@@ -61,11 +66,35 @@ export function RackPill({
       <Icon as={Grid3x3} boxSize="3.5" />
       <Span fontWeight="bold">{label}</Span>
       {showName && (
-        <Span fontSize="xs" color="fg.muted" data-testid={testId ? `${testId}-name` : undefined}>
+        <Span fontSize="xs" color="fg.muted" truncate data-testid={testId ? `${testId}-name` : undefined}>
           {name}
         </Span>
       )}
-      {quantity !== undefined && <Span color="fg.muted">×{quantity.toString()}</Span>}
+      {quantity !== undefined && (
+        <>
+          {/* Not drawn between two flex items, but read: "A-01-1 4", never "A-01-14". */}{" "}
+          <UnitsCircle units={quantity} testId={testId ? `${testId}-count` : undefined} />
+        </>
+      )}
+    </Badge>
+  );
+}
+
+/** How many, in a circle filled with the pill's own tone. */
+export function UnitsCircle({ units, testId }: { units: number | bigint; testId?: string }) {
+  return (
+    <Badge
+      variant="solid"
+      size="sm"
+      rounded="full"
+      minW="5"
+      justifyContent="center"
+      fontWeight="bold"
+      fontVariantNumeric="tabular-nums"
+      flexShrink={0}
+      data-testid={testId}
+    >
+      {units.toString()}
     </Badge>
   );
 }

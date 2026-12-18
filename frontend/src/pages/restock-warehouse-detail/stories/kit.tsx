@@ -60,6 +60,24 @@ export function actionsIn(canvasElement: HTMLElement): string[] {
     .filter((id) => !id.endsWith("-sticky"));
 }
 
+/**
+ * A line's places as read off its rack pills — "A-01-1 (5)" per pill, joined as the cell used to say it, so a story still
+ * reads the places in one string (the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill).
+ */
+export function placesOf(canvasElement: HTMLElement, productId: number | bigint): string {
+  const cell = within(canvasElement).getByTestId(`restock-detail-placement-${productId}`);
+
+  return within(cell)
+    .queryAllByTestId(`restock-detail-placement-${productId}-place`)
+    .map((pill) => {
+      const code = within(pill).getByTestId(`restock-detail-placement-${productId}-code`).textContent;
+      const count = within(pill).getByTestId(`restock-detail-placement-${productId}-count`).textContent;
+
+      return `${code} (${count})`;
+    })
+    .join(", ");
+}
+
 export function trailRows(canvasElement: HTMLElement): HTMLElement[] {
   return [...canvasElement.querySelectorAll<HTMLElement>("[data-testid^='restock-timeline-'][data-kind]")];
 }

@@ -240,3 +240,35 @@ export const TheDefaultButtonsAreTranslated: Story = {
     await expect(dismiss).not.toHaveTextContent("Cancel");
   },
 };
+
+// ON A PHONE, A BOTTOM SHEET — `sheetOnPhone` (the-tandai-tiba-dialog-is-a-sheet-on-a-phone): from the screen's foot, across
+// it, the buttons two equal halves; Confirm runs and closes it as the dialog does. Without the flag a phone keeps the
+// dialog in the middle.
+export const SheetOnAPhone: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  args: { trigger: <Button>Set Arrived</Button>, destructive: false, title: "Set Arrived", sheetOnPhone: true },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Set Arrived" }));
+    const sheet = await screen.findByTestId("confirm-sheet");
+    await waitFor(() => expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThan(2));
+    await expect(Math.round(sheet.getBoundingClientRect().width)).toBe(window.innerWidth);
+    await expect(screen.getByRole("alertdialog")).toBe(sheet);
+    const dismiss = screen.getByTestId("confirm-dismiss").getBoundingClientRect();
+    const confirm = screen.getByTestId("confirm-action").getBoundingClientRect();
+    await expect(Math.abs(dismiss.width - confirm.width)).toBeLessThan(2);
+
+    await userEvent.click(screen.getByTestId("confirm-action"));
+    await expect(args.onConfirm).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId("confirm-sheet")).toBeNull());
+  },
+};
+
+export const NoSheetWithoutTheFlag: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  args: { trigger: <Button colorPalette="error">Delete</Button> },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible());
+    await expect(screen.queryByTestId("confirm-sheet")).toBeNull();
+  },
+};

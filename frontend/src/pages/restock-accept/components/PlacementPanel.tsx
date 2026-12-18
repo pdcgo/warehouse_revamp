@@ -87,7 +87,16 @@ export function PlacementPanel({
   }
 
   return (
-    <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.muted" p="card" h="full" data-locked={locked || undefined}>
+    <Box
+      borderWidth="1px"
+      borderColor="border"
+      borderRadius="md"
+      bg="bg.muted"
+      p="card"
+      h="full"
+      data-locked={locked || undefined}
+      data-testid={`accept-putaway-${productId}`}
+    >
       <Stack gap="card">
         <Flex align="center" gap="2" wrap="wrap">
           <Icon as={LayoutGrid} boxSize="4" color="brand.fg" />
@@ -104,30 +113,50 @@ export function PlacementPanel({
           </Text>
         ) : (
           <>
+            {/* PLACED HERE BEFORE, A CARD OF ITS OWN (owner, 2026-12-16: *"pernah ditaruh di sini buat jadi card yang bgnya
+                lebih gelap, lalu opsinya di bawahnya tanpa teks di sini, angkanya kasih circle bg juga"*,
+                placed-before-is-a-darker-card): its title, then each placement with what it already holds in a pill — no
+                "di sini". A BORDER, NO GROUND (owner, the same day, after a darker grey, an indigo and a pale indigo card:
+                *"masih terlalu mencolok, ubah saja tanpa bg cuma border untuk cardnya, dan pilihannya lebih gelap dari bg
+                sekarang"*, placed-before-is-a-bordered-card): the card is its hairline alone on the panel's grey; each
+                option a grey chip a step darker than that ground, its count in a dark round pill. */}
             {recommendations.length > 0 && (
-              <Flex align="center" gap="2" wrap="wrap">
-                <Flex align="center" gap="1" color="fg.muted">
+              <Stack gap="2" borderWidth="1px" borderColor="border" rounded="l2" p="3" data-testid={`accept-recs-${productId}`}>
+                <Flex align="center" gap="1.5" color="fg.muted">
                   <Icon as={History} boxSize="3.5" />
-                  <Text fontSize="xs">{t("restock.accept.placedBefore")}</Text>
+                  <Text fontSize="xs" fontWeight="bold">
+                    {t("restock.accept.placedBefore")}
+                  </Text>
                 </Flex>
-                {recommendations.map((rec) => (
-                  <Button
-                    key={rec.rackId.toString()}
-                    size="xs"
-                    variant="outline"
-                    disabled={locked || chosen.includes(rec.rackId.toString())}
-                    data-testid={`accept-rec-${productId}-${rec.rackId}`}
-                    onClick={() => recommend(rec.rackId)}
-                  >
-                    {rec.rackCode}
-                    <Text as="span" color="fg.muted" ml="1">
-                      {t("restock.accept.hereCount", {
-                        count: rec.onHand.toString(),
-                      })}
-                    </Text>
-                  </Button>
-                ))}
-              </Flex>
+                <Flex align="center" gap="2" wrap="wrap">
+                  {recommendations.map((rec) => (
+                    <Button
+                      key={rec.rackId.toString()}
+                      size="sm"
+                      variant="subtle"
+                      colorPalette="gray"
+                      gap="1.5"
+                      disabled={locked || chosen.includes(rec.rackId.toString())}
+                      aria-label={t("restock.accept.hereCount", { count: rec.onHand.toString(), rack: rec.rackCode })}
+                      data-testid={`accept-rec-${productId}-${rec.rackId}`}
+                      onClick={() => recommend(rec.rackId)}
+                    >
+                      {rec.rackCode}
+                      {/* Dark, never white (owner: *"bg angka di pernah taruh disini gelap saja jangan putih"*). */}
+                      <Badge
+                        colorPalette="gray"
+                        variant="solid"
+                        rounded="full"
+                        minW="5"
+                        justifyContent="center"
+                        data-testid={`accept-rec-${productId}-${rec.rackId}-count`}
+                      >
+                        {rec.onHand.toString()}
+                      </Badge>
+                    </Button>
+                  ))}
+                </Flex>
+              </Stack>
             )}
 
             {st.rows.map((row, index) => {
@@ -142,14 +171,19 @@ export function PlacementPanel({
                     value={row.place}
                     disabled={locked}
                     takenRackIds={takenBy(index)}
+                    size="md"
                     testId={`accept-placement-${productId}-${index}`}
                     onChange={(place) => patchRow(index, { place })}
                   />
                   <Flex align="center" gap="2" ml="auto">
+                    {/* THE ROW AT md (owner, 2026-12-16: *"input dan button di penempatan entah kenapa terlalu kecil,
+                        ukurannya md saja"*, the-terima-put-away-row-is-md) — the picker, the quantity and the trash one
+                        height, a thumb's target at the shelf. The quantity is Diterima's box, as wide as what it holds
+                        (*"di penempatan -+ juga sama seperti itu"*, a-count-at-the-door-is-a-box-across-the-form). */}
                     <QuantityInput
+                      boxed
                       min={0}
                       max={maxGood}
-                      width="16"
                       value={shown}
                       disabled={locked}
                       aria-label={t("restock.accept.placementQty")}
@@ -157,7 +191,7 @@ export function PlacementPanel({
                       onChange={(quantity) => patchRow(index, { quantity })}
                     />
                     <IconButton
-                      size="xs"
+                      size="md"
                       variant="ghost"
                       colorPalette="error"
                       flexShrink={0}
@@ -173,10 +207,14 @@ export function PlacementPanel({
               );
             })}
 
+            {/* Across the panel (owner, 2026-12-16: *"tambah penempatan buttonnya full"*), its words and edge in the primary
+                tone (*"button tambah penempatan teks dan border ganti buat berwarna"*) — the tone this page's other add
+                actions (Tambah) are drawn in. */}
             <Button
-              size="xs"
+              size="md"
               variant="outline"
-              alignSelf="flex-start"
+              colorPalette="primary"
+              w="full"
               disabled={locked}
               data-testid={`accept-add-placement-${productId}`}
               onClick={addRow}

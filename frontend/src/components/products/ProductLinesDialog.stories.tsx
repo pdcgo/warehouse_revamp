@@ -121,6 +121,43 @@ export const ItOpensAsADialog: Story = {
   },
 };
 
+// WITH THEIR PICTURES — given the team reading them, each line is the product as it is drawn everywhere: its picture, which
+// opens big, its name, its SKU to copy (the-restock-list-product-dialog-shows-pictures). A line's click still stays in the
+// dialog.
+const pictured: ProductLine[] = lines.map((line, i) => ({ ...line, productId: [71n, 72n, 73n][i] }));
+
+export const WithPictures: Story = {
+  args: { lines: pictured, showPrices: false, picturesFor: 11n },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-lines-more"));
+    const list = await screen.findByTestId("product-lines");
+    await waitFor(() => expect(list).toBeVisible());
+
+    await expect(within(list).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Qty"]);
+    for (const line of pictured) {
+      const item = within(list).getByTestId(`product-list-item-${line.productId}`);
+      await expect(item).toHaveTextContent(line.name);
+      await expect(within(item).getByTestId(`product-list-item-sku-${line.productId}`)).toHaveTextContent(line.productCode);
+    }
+    await expect(list).not.toHaveTextContent("Rp");
+  },
+};
+
+// …on a phone the same items, the count at each one's right — priced here, as the selling side may ask.
+export const WithPicturesOnAPhone: Story = {
+  args: { lines: pictured, picturesFor: 11n },
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-lines-more"));
+    const list = await screen.findByTestId("product-lines");
+    const content = list.closest('[data-part="content"]')!;
+
+    await expect(within(list).queryAllByRole("columnheader")).toHaveLength(0);
+    await expect(within(list).getByTestId("product-list-item-71")).toHaveTextContent(/3 × Rp/);
+    await expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth);
+  },
+};
+
 // ON A PHONE EACH LINE IS A BLOCK (a-phone-reads-each-line-as-a-block) — the name at full width, the SKU and the
 // arithmetic under it; no columns. The dialog fits the screen (nothing-runs-past-a-phones-edge).
 export const OnAPhoneEachLineIsABlock: Story = {

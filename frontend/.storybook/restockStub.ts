@@ -279,6 +279,19 @@ export function restockCodPaidForStory(id: bigint, charge: number, acceptedAtUni
   row.acceptedAtUnix = acceptedAtUnix;
 }
 
+/**
+ * For a story: the warehouse's note on restock `id`'s broken or missing units of `productId` — e.g. one longer than a
+ * detail page's badge shows (the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill).
+ */
+export function restockProblemNoteForStory(id: bigint, productId: bigint, type: RestockProblemType, note: string) {
+  const problem = rows
+    .find((r) => r.id === id)
+    ?.items.find((l) => l.productId === productId)
+    ?.problems.find((p) => p.type === type);
+  if (!problem) throw new Error(`no problem ${type} on product ${productId} of restock ${id} in the stub`);
+  problem.note = note;
+}
+
 /** For a story: who raised restock `id` — e.g. a former user, to show the list naming them (erase-keeps-the-row). */
 export function restockRaisedByForStory(id: bigint, userId: bigint) {
   const row = rows.find((r) => r.id === id);

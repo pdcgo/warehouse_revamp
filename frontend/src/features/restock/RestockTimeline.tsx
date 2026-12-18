@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { create } from "@bufbuild/protobuf";
-import { Box, Card, Flex, HStack, Icon, Separator, Stack, Text, Timeline } from "@chakra-ui/react";
+import { Card, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import { ArrowRight, Ban, BadgeCheck, ClipboardPen, Clock, FilePlus2, ListChecks, PackageCheck, PackageOpen, PackageX, Pencil, RotateCcw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -10,9 +10,7 @@ import type { ReceivedCountCorrection } from "../../gen/warehouse/inventory/v1/r
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { useRestockActors } from "./queries";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
-import { UserItem } from "../../components/entity/UserItem";
-import { RootTeamBadge } from "../../components/entity/ActorName";
-import { formatUnixDateTime } from "../../lib/datetime";
+import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
 import { formatRupiahNumber } from "../../lib/money";
 import { trailOf } from "../receivedCount/corrections";
 import { RestockEditChanges, type TrailNames, useTrailNames } from "./RestockEditChanges";
@@ -27,6 +25,16 @@ import { SettlementStep } from "../restockResolution/SettlementStep";
 // `purchase` — the selling team's page, which reads the purchase: an edit's price, totals, supplier, store, account,
 // Order ID and shipping. Off on the warehouse's (the-warehouse-reads-the-box-not-the-purchase). `teamId` is the reader's,
 // for the names the purchase's ids need.
+//
+// EACH STEP (owner, 2026-12-16, with a picture — a-timeline-step-is-headed-by-its-date-and-person): its date and who did
+// it first (TimelineHead: *16 Desember 2026 11:11 👤 Budi Santoso* on a wide timeline, *16 Des 11:11 … 👤 Budi* on a narrow
+// one), then what was done — *Restok dibuat [Dalam Perjalanan]* — then, small, why or what changed:
+//
+//   ● 16 Desember 2026 11:11  👤 Ani Rahayu
+//   │ Restok dibuat [Dalam Perjalanan]
+//   ● 17 Desember 2026 09:02  👤 Budi Santoso
+//   │ Paket ditandai tiba [Dalam Perjalanan] → [Tiba]
+//   │ set arrived at the door                          small, muted
 //
 // Who did it is resolved by id at read time — never a snapshot — through the shared user lookup; an id that does not
 // resolve names its number rather than claiming nobody did it.
@@ -132,6 +140,8 @@ export function RestockTimeline({
     ...request.countCorrections.map((c) => c.actorUserId),
   ]);
   const trail = trailOf(request.logs, request.countCorrections);
+  // The timeline's own width picks each step's date and where its person sits.
+  const [measure, wide] = useWideTimeline<HTMLDivElement>();
   const nameOf = (c: ReceivedCountCorrection) => request.items.find((item) => item.id === c.itemId)?.name ?? "";
 
   // The step that has NOT happened yet, while it still can — the honest end of the sequence rather than a dead stop.
@@ -144,7 +154,13 @@ export function RestockTimeline({
 
   const steps = (
         // `lg` so a 16px glyph fits its disc; `subtle` so each step is a quiet marker, not a heavy dot.
-        <Timeline.Root size="lg" variant="subtle" css={LAST_GAP} data-testid={bare ? "restock-detail-timeline" : undefined}>
+        <Timeline.Root
+          ref={measure}
+          size="lg"
+          variant="subtle"
+          css={LAST_GAP}
+          data-testid={bare ? "restock-detail-timeline" : undefined}
+        >
           {trail.map((step, i) =>
             step.kind === "log" ? (
               <LogStep
@@ -157,6 +173,7 @@ export function RestockTimeline({
                 purchase={purchase}
                 request={request}
                 teamId={teamId}
+                wide={wide}
               />
             ) : (
               <LogStep
@@ -167,6 +184,7 @@ export function RestockTimeline({
                 last={i === trail.length - 1 && !awaitingKey}
                 correction={step.correction}
                 productName={nameOf(step.correction)}
+                wide={wide}
               />
             ),
           )}
@@ -208,7 +226,7 @@ function correctionLog(c: ReceivedCountCorrection): RestockLog {
   });
 }
 
-// ONE ROW: the person, a rule, then what happened — the status move as two badges, what changed or why, and when.
+// ONE ROW: when and who, then what happened — the status move as two badges — then, small, why or what changed.
 function LogStep({
   log,
   actor,
@@ -220,6 +238,7 @@ function LogStep({
   purchase = false,
   request,
   teamId,
+  wide,
 }: {
   log: RestockLog;
   actor?: PublicUser;
@@ -234,6 +253,8 @@ function LogStep({
   /** The restock — a settlement row names its resolution, read from the restock's `resolutions`. */
   request?: RestockRequest;
   teamId?: bigint;
+  /** The timeline's width — the long date or the short one (TimelineHead). */
+  wide: boolean;
 }) {
   const { t } = useTranslation();
   const kind = correction ? "correction" : kindOf(log);
@@ -254,29 +275,21 @@ function LogStep({
       {/* minW="0" down the chain, so a narrow phone wraps a step instead of pushing it past the screen's edge — inside a
           section the timeline has no card of its own to clip it (nothing-runs-past-a-phones-edge). */}
       <Timeline.Content flex="1" minW="0">
-        <Flex align="center" gap="card" wrap="wrap" minW="0">
-          {actor ? (
-            // ONE WIDTH FOR EVERY STEP (owner: *"ukuran usernya lebih bagus kalau sama rata"*) — the rule beside it lines up
-            // down the timeline. A phone gives the person the whole line, the step under it.
-            <Box w={{ base: "full", sm: "40" }} flexShrink={0} minW="0" data-testid={`${testId}-by`}>
-              <UserItem user={actor} size="xs" />
-            </Box>
+        <Stack gap="1" minW="0">
+          {/* When, and who — a step Root or the System Administrator took from outside the team carries the shared "by
+              Root team" badge after the person (an-override-shows-a-platform-badge). */}
+          <TimelineHead
+            at={log.atUnix}
+            noDate={t("restock.timeline.noDate")}
+            user={actor}
+            name={actor ? undefined : fallback || undefined}
+            isOverride={log.isOverride}
+            wide={wide}
+            testId={testId}
+          />
+          {correction ? (
+            <CorrectionStep correction={correction} productName={productName} testId={testId} />
           ) : (
-            fallback && (
-              <Text fontSize="sm" fontWeight="medium" w={{ base: "full", sm: "40" }} flexShrink={0} lineClamp={1}>
-                {fallback}
-              </Text>
-            )
-          )}
-          {/* A step Root or the System Administrator took from outside the team: the shared "by Root team" badge right
-              after the person (an-override-shows-a-platform-badge). */}
-          {(actor || fallback) && log.isOverride && <RootTeamBadge />}
-          {(actor || fallback) && <Separator orientation="vertical" height="auto" alignSelf="stretch" hideBelow="sm" />}
-
-          <Stack gap="1" minW="0" flex="1">
-            {correction ? (
-              <CorrectionStep correction={correction} productName={productName} testId={testId} />
-            ) : (
             <HStack gap="2" wrap="wrap">
               <Timeline.Title>{t(look.titleKey)}</Timeline.Title>
               {/* The move itself — FROM → TO for a status change; an edit keeps its status, so it shows that once; a
@@ -291,29 +304,27 @@ function LogStep({
                 <RestockStatusBadge status={log.toStatus} />
               )}
             </HStack>
-            )}
-            {/* What changed (an edit) or why (a status change). A raise has no "why" — the row says it was raised. */}
-            {/* The server's bare "edited" says nothing the row's title does not — it is not shown: an edit's row names what
-                changed, field by field, under it (the-notes-are-one-per-writer, edits-are-in-the-same-trail). */}
-            {settlement && request && <SettlementStep log={log} request={request} teamId={teamId} testId={testId} />}
-            {!correction && !settlement && kind !== "created" && log.description && log.description !== "edited" && (
-              <Text
-                fontSize="sm"
-                whiteSpace="pre-wrap"
-                wordBreak="break-word"
-                data-testid={`${testId}-description`}
-              >
-                {log.description}
-              </Text>
-            )}
-            {!correction && kind === "edit" && names && log.changes.length > 0 && (
-              <RestockEditChanges changes={log.changes} names={names} purchase={purchase} testId={testId} />
-            )}
-            <Timeline.Description>
-              {log.atUnix > 0n ? formatUnixDateTime(log.atUnix) : t("restock.timeline.noDate")}
-            </Timeline.Description>
-          </Stack>
-        </Flex>
+          )}
+          {/* What changed (an edit) or why (a status change), small under what was done. A raise has no "why" — the row
+              says it was raised. The server's bare "edited" says nothing the row's title does not — it is not shown: an
+              edit's row names what changed, field by field, under it (the-notes-are-one-per-writer,
+              edits-are-in-the-same-trail). */}
+          {settlement && request && <SettlementStep log={log} request={request} teamId={teamId} testId={testId} />}
+          {!correction && !settlement && kind !== "created" && log.description && log.description !== "edited" && (
+            <Text
+              fontSize="xs"
+              color="fg.muted"
+              whiteSpace="pre-wrap"
+              wordBreak="break-word"
+              data-testid={`${testId}-description`}
+            >
+              {log.description}
+            </Text>
+          )}
+          {!correction && kind === "edit" && names && log.changes.length > 0 && (
+            <RestockEditChanges changes={log.changes} names={names} purchase={purchase} testId={testId} />
+          )}
+        </Stack>
       </Timeline.Content>
     </Timeline.Item>
   );

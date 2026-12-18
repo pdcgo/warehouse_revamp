@@ -9,6 +9,7 @@ import { rpcError } from "../../api/rpcError";
 import { toaster } from "../../components/feedback/Toaster";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import type { RestockTag as WireTag } from "../../gen/warehouse/inventory/v1/restock_tag_pb";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../team/TeamContext";
 import type { CurrentTeam } from "../team/TeamContext";
 import type { RestockTag, RestockTagType } from "./restockTags";
@@ -56,9 +57,13 @@ export function useRestockTagUsage(enabled: boolean) {
 export interface RestockTagsApi {
   /** The app-wide list, every team's, the system's first then by name — what the filter and the add box offer. */
   catalogue: RestockTag[];
-  /** Root or the Administrator (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps): may make a system tag,
-   *  put one on or take it off, and rename or delete any tag. */
+  /** Root or the Administrator (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps): may put a system tag on
+   *  or take it off, and rename or delete any tag. */
   admin: boolean;
+  /** May MAKE a system tag — an admin, and never from a selling or a warehouse team (owner, 2026-12-15: *"tag sistem
+   *  tidak boleh dibuat oleh selling dan warehouse"*, a-system-tag-is-not-made-from-a-selling-or-warehouse-team): Root
+   *  acting inside one is that team here. */
+  createSystem: boolean;
   /** May tag a restock — anyone the screen lets write (every role but a monitor), on either side (`mayTagRestock`). */
   writable: boolean;
   /** Makes a tag — or answers the one that already carries the name (never a twin). Null when refused. */
@@ -168,9 +173,12 @@ export function useRestockTags(): RestockTagsApi {
       );
     };
 
+    const admin = writable && platformRole !== undefined;
+
     return {
       catalogue: catalogue.data ?? [],
-      admin: writable && platformRole !== undefined,
+      admin,
+      createSystem: admin && current?.teamType !== TeamType.SELLING && current?.teamType !== TeamType.WAREHOUSE,
       writable,
       create: async (name, type) => {
         let made: RestockTag | null = null;
@@ -217,5 +225,5 @@ export function useRestockTags(): RestockTagsApi {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamId, catalogue.data, writable, platformRole]);
+  }, [teamId, catalogue.data, writable, platformRole, current?.teamType]);
 }

@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { marker, routedPage } from "../../../../.storybook/pageStory";
-import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
+import { DESKTOP, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { holdRpc } from "../../../../.storybook/holdRpc";
 import { restockClient } from "../../../api/clients";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { openRowMenu, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
@@ -15,9 +15,10 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // row-menu). The warehouse tags a restock coming to it as the selling team does — the restock pages' own gate (tagQueries
 // `mayTagRestock`: every role on either side but a monitor, in every status). *Edit Tags* (`restock-action-tags-<id>`)
 // leads the row's ⋯, before the door's moves; the row's one step button stays its only button. It opens the shared
-// row-tag shell (a dialog titled *Tags · #<id>*, a bottom sheet on a phone) holding the restock pages' Tag box
-// (`compact`); the answer is set into the list's cached page, so the row's chips change in place before the list re-reads
-// (held here to prove it). The same core as the selling list's (../../restock-selling/stories/TagEdit.stories.tsx).
+// row-tag shell (a dialog titled *Tags · #<id>*) holding the restock pages' Tag box (`compact`); the answer is set into
+// the list's cached page, so the row's chips change in place before the list re-reads (held here to prove it). The same
+// core as the selling list's (../../restock-selling/stories/TagEdit.stories.tsx). A phone's card has no ⋯ — its tags are
+// edited on the restock's own page (the-phones-restock-card-is-held-to-select).
 //
 // Gudang Pusat's queue (last 7 days): 501 (ongoing — Audit Gudang, Prioritas, Lebaran 2026), 502 (arrived — Prioritas)
 // and Toko Kenanga's 506 (ongoing — Barang Promo).
@@ -63,14 +64,11 @@ const shownIds = (canvasElement: HTMLElement) =>
     .sort();
 
 /**
- * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * The row's ⋯ → *Edit Tags* — the dialog, once it is live: in, holding the focus and hearing Esc and
  * a click outside (layerHears).
  */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
-  const menu =
-    window.innerWidth < 768
-      ? await openRowSheet(canvas.getByTestId(`restock-actions-${id}`), `restock-row-menu-${id}`)
-      : (await openRowMenu(canvas.getByTestId(`restock-row-${id}`), `restock-row-menu-${id}`)).menu;
+  const { menu } = await openRowMenu(canvas.getByTestId(`restock-row-${id}`), `restock-row-menu-${id}`);
   await pickRowMenuItem(menu, `restock-action-tags-${id}`);
   const popup = await screen.findByTestId(`restock-list-tag-popup-${id}`, {}, { timeout: 3000 });
   await layerHears(popup);
@@ -143,7 +141,10 @@ export const InboundAddFromTheRow: Story = {
   },
 };
 
-/** × IN THE DIALOG — the warehouse takes Toko Kenanga's *Barang Promo* off 506; its Tag cell empties in place. */
+/**
+ * × IN THE DIALOG — the warehouse takes Toko Kenanga's *Barang Promo* off 506; its Tag cell empties in place, to its round +
+ * (the-restock-tag-cell-offers-a-plus-and-darkens).
+ */
 export const InboundRemoveFromTheRow: Story = {
   name: "Restok Masuk — × takes a seller's tag off in place",
   play: async ({ canvasElement }) => {
@@ -153,7 +154,8 @@ export const InboundRemoveFromTheRow: Story = {
 
     await withTheListReReadHeld(async () => {
       await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.promo}-remove`));
-      await waitFor(() => expect(canvas.getByTestId("restock-tags-cell-506")).toBeEmptyDOMElement());
+      await waitFor(() => expect(rowTags(canvas, "506")).toEqual([]));
+      await expect(within(canvas.getByTestId("restock-tags-cell-506")).getByTestId("restock-tags-add-506")).toBeVisible();
     });
     await expect(restockTagScenario.calls.at(-1)).toEqual({ rpc: "RestockRequestTagRemove", teamId: 11n, requestId: 506n, tagId: TAG.promo });
   },
@@ -192,45 +194,6 @@ export const InboundFilteredListDropsTheRow: Story = {
     await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.prioritas}-remove`));
     await waitFor(() => expect(shownIds(canvasElement)).toEqual(["501"]), { timeout: 4000 });
     await waitFor(() => expect(screen.queryByTestId("restock-list-tag-popup-502")).toBeNull());
-  },
-};
-
-/**
- * ON A PHONE — 506's block keeps its *Set Arrived* button; its ⋯ sheet leads with *Edit Tags*, which opens a bottom sheet
- * holding the same box; Lebaran 2026 goes on and the block's chips show it; *Done* closes the sheet.
- */
-export const InboundPhoneSheet: Story = {
-  name: "Restok Masuk — phone: the block's ⋯ then Edit Tags opens a sheet",
-  globals: PHONE,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await expect(window.innerWidth).toBe(390);
-    const block = canvas.getByTestId("restock-row-506");
-    await expect(buttonsOf(block)).toEqual(["restock-action-sign-506"]);
-
-    const menu = await openRowSheet(within(block).getByTestId("restock-actions-506"), "restock-row-menu-506");
-    await expect(rowMenuOrder(menu)).toEqual([
-      "restock-row-menu-506-title",
-      "restock-action-tags-506",
-      "restock-action-sign-506-menu",
-      "restock-action-accept-506",
-    ]);
-    await pickRowMenuItem(menu, "restock-action-tags-506");
-    const sheet = await screen.findByTestId("restock-list-tag-popup-506", {}, { timeout: 3000 });
-    await layerHears(sheet);
-    await expect(within(sheet).getByText("Tags · #506")).toBeVisible();
-    await expect(sheet.getBoundingClientRect().width).toBeGreaterThanOrEqual(window.innerWidth - 1);
-    // A sheet from the bottom — its foot on the screen's foot (a dialog stands from the top).
-    await expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(1);
-
-    await withTheListReReadHeld(async () => {
-      await pickTag(sheet, TAG.lebaran);
-      await waitFor(() => expect(rowTags(canvas, "506")).toEqual(["Barang Promo", "Lebaran 2026"]));
-    });
-
-    await userEvent.click(within(sheet).getByTestId("restock-list-tag-done-506"));
-    await waitFor(() => expect(screen.queryByTestId("restock-list-tag-popup-506")).toBeNull());
-    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
   },
 };
 
@@ -285,5 +248,118 @@ export const InboundEveryCloseGivesTheFocusBack: Story = {
 
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
     await expect(restockTagScenario.calls).toEqual([]);
+  },
+};
+
+/**
+ * UBAH TAG SHOWS THE RESTOCK FIRST (owner, 2026-12-15, the-ubah-tag-popup-shows-the-restock): 501's identity card (a
+ * tile, the resi bold and copyable, the courier under it, the status at its right) over the box; the chips in a card of
+ * their own, a size up from the row's, a custom one with a tag icon as a system one has its lock; and that no system
+ * tag is made from a warehouse team.
+ */
+export const UbahTagShowsTheRestock: Story = {
+  name: "Restok Masuk — Ubah Tag shows the restock's identity card, its tags in a card",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const rowChip = canvas.getByTestId(`restock-tags-501-${TAG.audit}`);
+    const popup = await openRowTags(canvas, "501");
+    const inside = within(popup);
+
+    // The identity card, before the box: the tile, the resi as its title — bold, a copy button — the courier under it,
+    // the status at its right; and no more (no #id, no team, no products).
+    const card = inside.getByTestId("restock-list-tag-restock-501");
+    const title = inside.getByTestId("restock-list-tag-restock-501-title");
+    const resi = inside.getByTestId("restock-list-tag-restock-501-receipt-value");
+    await expect(title).toHaveTextContent(/^JNE0123456789$/);
+    await expect(title.contains(resi)).toBe(true);
+    await expect(resi.tagName).toBe("BUTTON");
+    await expect(Number(getComputedStyle(resi).fontWeight)).toBeGreaterThanOrEqual(700);
+    await waitFor(() => expect(inside.getByTestId("restock-list-tag-restock-501-courier")).toHaveTextContent(/^JNE$/));
+    const status = inside.getByTestId("restock-list-tag-restock-501-status");
+    await expect(status).toHaveTextContent("Ongoing");
+    await expect(card).not.toHaveTextContent("#501");
+    await expect(card).not.toHaveTextContent("Toko Melati");
+    await expect(card).not.toHaveTextContent("64 pcs");
+    const tile = inside.getByTestId("restock-list-tag-restock-501-tile").getBoundingClientRect();
+    const named = title.getBoundingClientRect();
+    const under = inside.getByTestId("restock-list-tag-restock-501-courier").getBoundingClientRect();
+    await expect(tile.right).toBeLessThanOrEqual(named.left);
+    await expect(under.top).toBeGreaterThanOrEqual(named.bottom - 1);
+    await expect(status.getBoundingClientRect().left).toBeGreaterThan(named.right);
+    const box = inside.getByTestId("restock-tags-box");
+    await expect(card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // The chips in a card of their own, at least 6rem tall though 501's three fit on one row; the add box under it.
+    const tagsCard = inside.getByTestId("restock-tags-card");
+    await expect(tagsCard.contains(inside.getByTestId("restock-tags"))).toBe(true);
+    await expect(tagsCard.getBoundingClientRect().height).toBeGreaterThanOrEqual(96);
+    await expect(tagsCard.contains(inside.getByTestId("restock-tag-add"))).toBe(false);
+    await expect(
+      tagsCard.compareDocumentPosition(inside.getByTestId("restock-tag-add")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // A size up from the row's chip; the system one locked, a custom one with its tag icon.
+    const system = inside.getByTestId(`restock-tag-${TAG.audit}`);
+    await expect(system.getBoundingClientRect().height).toBeGreaterThan(rowChip.getBoundingClientRect().height);
+    await expect(inside.getByTestId(`restock-tag-${TAG.audit}-lock`)).toBeInTheDocument();
+    await expect(inside.getByTestId(`restock-tag-${TAG.prioritas}-icon`)).toBeInTheDocument();
+    await expect(inside.queryByTestId(`restock-tag-${TAG.prioritas}-lock`)).toBeNull();
+    // The row's own chip keeps its room for the name — no icon there.
+    await expect(canvas.queryByTestId(`restock-tags-501-${TAG.prioritas}-icon`)).toBeNull();
+
+    // No system tag is made from a warehouse team — said, under the add box.
+    await expect(inside.getByTestId("restock-tags-system-note")).toHaveTextContent(
+      "System tags can't be created by selling or warehouse teams — only regular tags here.",
+    );
+  },
+};
+
+/**
+ * AN EMPTY TAG CELL OFFERS A + AND THE CELL DARKENS (owner, 2026-12-17, the-restock-tag-cell-offers-a-plus-and-darkens)
+ * — 506 with its one tag taken off: a round grey + where the chips were, named *Edit Tags*. Under the pointer the Tag
+ * cell alone goes a step darker than the lit row; pointing at another cell lights the row and leaves the Tag cell as
+ * the rest. A click on the + opens Ubah Tag, as the cell does (a-cell-with-a-modal-opens-it-not-the-record).
+ */
+export const InboundEmptyTagCellOffersAPlus: Story = {
+  name: "Restok Masuk — an empty Tag cell offers a +, darker under the pointer",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.queryByTestId("restock-tags-add-502")).toBeNull();
+    const dialog = await openRowTags(canvas, "506");
+    await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.promo}-remove`));
+    await waitFor(() => expect(rowTags(canvas, "506")).toEqual([]));
+    await userEvent.click(within(dialog).getByTestId("restock-list-tag-done-506"));
+    await waitFor(() => expect(screen.queryByTestId("restock-list-tag-popup-506")).toBeNull());
+
+    const plus = await canvas.findByTestId("restock-tags-add-506");
+    await expect(plus).toHaveAccessibleName("Edit Tags");
+    await expect(plus.querySelector("svg")).not.toBeNull();
+    await expect(parseFloat(getComputedStyle(plus).borderTopLeftRadius)).toBeGreaterThanOrEqual(plus.offsetHeight / 2 - 1);
+    await expect(Math.abs(plus.offsetWidth - plus.offsetHeight)).toBeLessThan(1);
+
+    const row = canvas.getByTestId("restock-row-506");
+    const cell = canvas.getByTestId("restock-tags-cell-506");
+    const other = row.querySelector("td")!;
+    const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+    // A synthetic pointer sets no CSS :hover, so the story drives it with data-hover, which Chakra's _hover honours (and
+    // the cell's own rule names). Pointing at the row's first cell: the row lit, the Tag cell with it.
+    row.setAttribute("data-hover", "");
+    await waitFor(() => expect(bg(other)).not.toBe("rgba(0, 0, 0, 0)"));
+    await expect(bg(cell)).toBe(bg(other));
+    // Pointing at the Tag cell: a step darker than the lit row.
+    cell.setAttribute("data-hover", "");
+    await waitFor(() => expect(bg(cell)).not.toBe(bg(other)));
+    const luma = (c: string) => {
+      const [r, g, b] = (c.match(/\d+/g) ?? []).map(Number);
+      return 0.299 * r + 0.587 * g + 0.114 * b;
+    };
+    await expect(luma(bg(cell))).toBeLessThan(luma(bg(other)));
+    cell.removeAttribute("data-hover");
+    row.removeAttribute("data-hover");
+
+    await userEvent.click(plus);
+    const popup = await screen.findByTestId("restock-list-tag-popup-506", {}, { timeout: 3000 });
+    await layerHears(popup);
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
   },
 };

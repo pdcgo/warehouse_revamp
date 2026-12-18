@@ -144,6 +144,18 @@ export interface OrderPick {
   units: number;
 }
 
+/**
+ * ONE TRANSACTION OF THE WALK — an order, or a transfer: its lines with their racks, as the pick page counts and groups
+ * them (PickListView), whichever it is.
+ */
+export interface PickSource {
+  id: bigint;
+  /** Picked here — a Dikonfirmasi order, a transfer not processed yet. Any other is listed and left out of the walk. */
+  pickable: boolean;
+  lines: OrderPickLine[];
+  units: number;
+}
+
 /** At most 50 orders a list — the warehouse list's largest page (one tick of its head), and both reads' cap. */
 export const BULK_PICK_MAX = 50;
 
@@ -171,7 +183,7 @@ export function bulkPickIdsOf(search: string): bigint[] {
 }
 
 /** Placed racks by their code (A-01-2 before A-01-10), the unplaced pile after them — the walk, then the pile. */
-function sortRacks(racks: PickRack[]): PickRack[] {
+export function sortRacks(racks: PickRack[]): PickRack[] {
   return [...racks].sort((a, b) => {
     if ((a.rackId === 0n) !== (b.rackId === 0n)) return a.rackId === 0n ? 1 : -1;
     return a.rackCode.localeCompare(b.rackCode, undefined, { numeric: true });
@@ -243,9 +255,14 @@ export function groupByOrder(answer: BulkPickAnswer): OrderPick[] {
  * a product with no placed rack goes last, ties by name.
  */
 export function groupByProduct(answer: BulkPickAnswer): ProductPick[] {
+  return productsOf(groupByOrder(answer));
+}
+
+/** The same, from the transactions' lines themselves — an order's or a transfer's. */
+export function productsOf(picks: readonly { lines: readonly OrderPickLine[] }[]): ProductPick[] {
   const byId = new Map<string, ProductPick>();
 
-  for (const { lines } of groupByOrder(answer)) {
+  for (const { lines } of picks) {
     for (const line of lines) {
       const key = line.productId.toString();
       const seen = byId.get(key);

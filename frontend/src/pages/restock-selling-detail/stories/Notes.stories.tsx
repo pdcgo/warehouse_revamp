@@ -12,8 +12,10 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { At503, SELLING_DETAIL_META, loaded, trailRows } from "./kit";
 
-// RESTOCK SELLING DETAIL — Catatan: the restock's notes as ONE timeline, the last added on top, with the box to add one
-// over it (a-restocks-notes-are-a-timeline-added-to-never-edited) — no Ubah; on a phone the add is a sheet.
+// RESTOCK SELLING DETAIL — Catatan: the restock's notes as ONE timeline, read like a chat — the oldest first, the last
+// added at the foot — with the box to add one under it (a-restocks-notes-are-a-timeline-added-to-never-edited,
+// the-restock-pages-notes-sit-above-the-add-box, the-restock-pages-notes-read-like-a-chat) — no Ubah; on a phone the add
+// is a sheet.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -35,8 +37,8 @@ async function notesSection(canvasElement: HTMLElement) {
   return { canvas, section };
 }
 
-// ONE TIMELINE FOR BOTH TEAMS — each note under its team's badge with its writer and time, the last added on top. The two
-// one-note blocks, their Ubah and the stand-in by-line are gone.
+// ONE TIMELINE FOR BOTH TEAMS — each note under its team's badge with its writer and time, the last added at the foot. The
+// two one-note blocks, their Ubah and the stand-in by-line are gone.
 export const TheNotesAreOneTimeline: Story = {
   name: "One timeline",
   beforeEach: () =>
@@ -47,8 +49,8 @@ export const TheNotesAreOneTimeline: Story = {
   play: async ({ canvasElement }) => {
     const { section } = await notesSection(canvasElement);
 
-    await expect(noteTexts(section)).toEqual(["Kardus penyok di sudut, isi aman", "Untuk promo 10.10"]);
-    const [warehouse, selling] = drawnNotes(section);
+    await expect(noteTexts(section)).toEqual(["Untuk promo 10.10", "Kardus penyok di sudut, isi aman"]);
+    const [selling, warehouse] = drawnNotes(section);
     await expect(warehouse).toHaveAttribute("data-side", "warehouse");
     await expect(selling).toHaveAttribute("data-side", "selling");
     await waitFor(() => expect(notePart(warehouse!, "by")).toHaveTextContent("Budi Santoso"));
@@ -113,8 +115,8 @@ export const OneLookupOfThePeople: Story = {
   },
 };
 
-// THE SELLING TEAM ADDS ON THE PAGE — the box over the timeline: what it sends, the toast, the note on top as Penjual, the
-// box empty. The Riwayat gains NO row: the timeline is its own history.
+// THE SELLING TEAM ADDS ON THE PAGE — the box under the timeline: what it sends, the toast, the note at the foot as
+// Penjual, the box empty. The Riwayat gains NO row: the timeline is its own history.
 export const TheSellingTeamAddsOnThePage: Story = {
   name: "Add on the page",
   play: async ({ canvasElement }) => {
@@ -132,14 +134,14 @@ export const TheSellingTeamAddsOnThePage: Story = {
     await expect(restockWriteScenario.writes.slice(from)).toEqual([
       { rpc: "RestockRequestNoteAdd", teamId: 12n, requestId: 501n, note: "Urgent" },
     ]);
-    await waitFor(() => expect(noteTexts(section)).toEqual(["Urgent", "Untuk promo 10.10"]));
-    await expect(drawnNotes(section)[0]).toHaveAttribute("data-side", "selling");
+    await waitFor(() => expect(noteTexts(section)).toEqual(["Untuk promo 10.10", "Urgent"]));
+    await expect(drawnNotes(section)[1]).toHaveAttribute("data-side", "selling");
     await expect(input).toHaveValue("");
     await expect(trailRows(canvasElement)).toHaveLength(trailBefore);
   },
 };
 
-// …IN ANY STATUS — 503 is accepted: the note lands on top, the restock stays accepted.
+// …IN ANY STATUS — 503 is accepted: the note lands at the foot, the restock stays accepted.
 export const AnAcceptedRestockTakesANote: Story = {
   name: "Accepted · added",
   render: () => <At503 />,
@@ -149,7 +151,7 @@ export const AnAcceptedRestockTakesANote: Story = {
     await userEvent.type(within(section).getByTestId("restock-note-add-input"), "Sudah lunas", { delay: 10 });
     await userEvent.click(within(section).getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(noteTexts(section)).toEqual(["Sudah lunas", "Stok bulanan"]));
+    await waitFor(() => expect(noteTexts(section)).toEqual(["Stok bulanan", "Sudah lunas"]));
     await expect(restockWire(503n).status).toBe(RestockRequestStatus.ACCEPTED);
   },
 };
@@ -168,7 +170,7 @@ export const AMonitorReadsWithNoBox: Story = {
 
 // ON A PHONE THE ADD IS A SHEET (owner: *"edit catatan di mobile tidak bagus"*, a-phone-edits-the-note-in-a-sheet, 🔄 for
 // adding) — Tambah Catatan opens a bottom sheet with the textarea focused and Batal | Simpan as two equal halves; nothing
-// is typed in the page. Simpan shuts it, and the page reads the new note on top.
+// is typed in the page. Simpan shuts it, and the page reads the new note at the foot.
 export const OnAPhoneTheAddIsASheet: Story = {
   name: "Phone · add in a sheet",
   globals: { viewport: { value: "mobile1" } },
@@ -192,7 +194,7 @@ export const OnAPhoneTheAddIsASheet: Story = {
     await userEvent.click(within(sheet).getByTestId("restock-note-add-submit"));
 
     await waitFor(() => expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull());
-    await waitFor(() => expect(noteTexts(section)).toEqual(["Urgent", "Untuk promo 10.10"]));
+    await waitFor(() => expect(noteTexts(section)).toEqual(["Untuk promo 10.10", "Urgent"]));
   },
 };
 

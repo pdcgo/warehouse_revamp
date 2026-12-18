@@ -90,8 +90,9 @@ export const TheChargeNotedAtTheDoorIsShown: Story = {
     const delivery = canvas.getByTestId("restock-detail-info");
     await waitFor(() => expect(within(delivery).getByTestId("restock-detail-courier-charge")).toHaveTextContent("Rp 15.000"));
     await expect(within(delivery).getByTestId("restock-detail-courier-charge-note")).toHaveTextContent("Biaya COD");
+    // The short line under it (the-warehouse-detail-says-its-cod-short).
     await expect(within(delivery).getByTestId("restock-detail-courier-charge-owed")).toHaveTextContent(
-      "Noted by this warehouse when the box was set arrived — final when it is accepted",
+      /^To be billed to the selling team$/,
     );
   },
 };
@@ -135,5 +136,35 @@ export const ALateLostBoxIsSignedForAsArrived: Story = {
     const move = await canvas.findByTestId("restock-timeline-3-move");
     await expect(within(move).getByTestId(`restock-status-${RestockRequestStatus.LOST}`)).toBeVisible();
     await expect(within(move).getByTestId(`restock-status-${RestockRequestStatus.ARRIVED}`)).toBeVisible();
+  },
+};
+
+// TANDAI TIBA IS A BOTTOM SHEET ON A PHONE (the-tandai-tiba-dialog-is-a-sheet-on-a-phone) — 501 on a phone: the header's icon
+// opens a sheet from the screen's foot, the COD choice and the restock's card in it, Batal and Tandai Tiba two equal halves
+// of its width; signing moves it to arrived, as the dialog does.
+export const OnAPhoneASheet: Story = {
+  name: "Phone · a bottom sheet",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
+    const sheet = await screen.findByTestId("confirm-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await expect(within(sheet).getByTestId("sign-courier")).toBeVisible();
+    // From the foot, across the screen.
+    const box = sheet.getBoundingClientRect();
+    await waitFor(() => expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThan(2));
+    await expect(Math.round(box.width)).toBe(window.innerWidth);
+    // The two buttons, halves.
+    const dismiss = within(sheet).getByTestId("confirm-dismiss").getBoundingClientRect();
+    const confirm = within(sheet).getByTestId("confirm-action");
+    await expect(Math.abs(dismiss.width - confirm.getBoundingClientRect().width)).toBeLessThan(2);
+    await expect(confirm).toHaveTextContent("Set Arrived");
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+    await userEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByTestId("confirm-sheet")).toBeNull());
+    await expectStatus(canvas, RestockRequestStatus.ARRIVED);
   },
 };

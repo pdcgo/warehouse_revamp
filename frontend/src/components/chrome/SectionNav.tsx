@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { Badge, Box, Button, Flex, Icon, Stack } from "@chakra-ui/react";
 
 export const description =
-  "The left navigation of a detail page — one item per section, the one being read lit by a rule on its left edge; a click scrolls to it. On a phone it is a strip of chips under the sticky header instead (`compact`), the lit chip kept in view. The page passes its sections, in order, and the active key from `useScrollSpy`. With `select` the items SWITCH what the page shows instead (the team page's ledger cuts and payment lists): a `tablist` of `tab`s, `aria-selected` on the chosen one, the arrow keys moving between them. An item may carry a `count` — what waits there.";
+  "The left navigation of a detail page — one item per section, the one being read lit by a rule on its left edge; a click scrolls to it. On a phone it is a strip of chips under the sticky header instead (`compact`), the lit chip kept in view. With `wrap` the chips take as many rows as they need instead of scrolling sideways, a size up for the thumb — a phone's tabs. The page passes its sections, in order, and the active key from `useScrollSpy`. With `select` the items SWITCH what the page shows instead (the team page's ledger cuts and payment lists): a `tablist` of `tab`s, `aria-selected` on the chosen one, the arrow keys moving between them. An item may carry a `count` — what waits there.";
 
 /** One item: the section's key, its SHORT label (already translated), and the icon its card shows. */
 export interface NavSection<K extends string> {
@@ -14,8 +14,7 @@ export interface NavSection<K extends string> {
   count?: number;
 }
 
-// THE LEFT NAVIGATION — one item per section, and the one you are reading lit (owner: *"navigasi di
-// kiri untuk auto scroll"*).
+// THE LEFT NAVIGATION — one item per section, and the one you are reading lit (owner).
 //
 // ⚠ TWO SHAPES, EXACTLY ONE MOUNTED. A column on a desktop; a strip of chips under the header on a
 // phone, where there is no left to put it in. The caller picks with `useIsMobile` — a JS branch, never
@@ -37,6 +36,7 @@ export function SectionNav<K extends string>({
   onSelect,
   ariaLabel,
   compact = false,
+  wrap = false,
   select = false,
   testIdOf = (key) => `section-nav-${key}`,
 }: {
@@ -48,6 +48,11 @@ export function SectionNav<K extends string>({
   ariaLabel: string;
   /** The phone's horizontal strip rather than the desktop column. */
   compact?: boolean;
+  /**
+   * The strip's chips take as many rows as they need, every one in sight and a size up (36px) — a phone's tabs
+   * (the-phones-warehouse-restock-is-in-tabs). With `compact`.
+   */
+  wrap?: boolean;
   /** The items switch the page's one view (tabs) rather than scroll to a section. */
   select?: boolean;
   /** Each item's test id — `section-nav-<key>` unless the page keeps the ids its tests already read. */
@@ -60,7 +65,7 @@ export function SectionNav<K extends string>({
   // own `scrollIntoView` would also scroll every ancestor — and in Chrome that cancels the page's smooth
   // scroll halfway, so tapping "Withdrawal" would stop somewhere in Timeline.
   useEffect(() => {
-    if (!compact || !strip.current) {
+    if (!compact || wrap || !strip.current) {
       return;
     }
 
@@ -69,7 +74,7 @@ export function SectionNav<K extends string>({
     if (chip) {
       strip.current.scrollTo({ left: chip.offsetLeft - 16, behavior: "smooth" });
     }
-  }, [active, compact]);
+  }, [active, compact, wrap]);
 
   // THE ARROW KEYS (select only) — the next or previous tab, wrapping; Home and End the first and last. The tab is
   // chosen and focused together.
@@ -108,7 +113,7 @@ export function SectionNav<K extends string>({
   // ⚠ A LONG LABEL WRAPS IN THE COLUMN (select only): the team page's *Riwayat pembayaran tim* and its count are wider
   // than the 13rem column, and a button keeps its one line — it ran past the column's edge. Two lines, the count still
   // at the end; a short label keeps the one-line height (`minH`).
-  const wrap = select ? { h: "auto", minH: "9", py: "1.5", whiteSpace: "normal" as const, textAlign: "start" as const } : {};
+  const wrapLabel = select ? { h: "auto", minH: "9", py: "1.5", whiteSpace: "normal" as const, textAlign: "start" as const } : {};
 
   // The count, at the item's end — the Pembayaran page's tab badge. ⚠ On the LIT CHIP it is the light pill: the chip is
   // solid in the main tone itself, and a solid badge on it drew the bare number.
@@ -132,9 +137,7 @@ export function SectionNav<K extends string>({
         <Flex
           ref={strip}
           gap="2"
-          overflowX="auto"
-          pb="1"
-          css={{ scrollbarWidth: "none" }}
+          {...(wrap ? { wrap: "wrap" as const } : { overflowX: "auto" as const, pb: "1", css: { scrollbarWidth: "none" } })}
           {...listRole}
         >
           {sections.map((section) => {
@@ -143,7 +146,7 @@ export function SectionNav<K extends string>({
             return (
               <Button
                 key={section.key}
-                size="xs"
+                size={wrap ? "sm" : "xs"}
                 rounded="full"
                 flexShrink="0"
                 variant={on ? "solid" : "outline"}
@@ -153,7 +156,7 @@ export function SectionNav<K extends string>({
                 data-testid={testIdOf(section.key)}
                 onClick={() => onSelect(section.key)}
               >
-                <Icon as={section.icon} boxSize="3.5" />
+                <Icon as={section.icon} boxSize={wrap ? "4" : "3.5"} />
                 {section.label}
                 {count(section, on)}
               </Button>
@@ -187,7 +190,7 @@ export function SectionNav<K extends string>({
               bg={on ? "bg.muted" : undefined}
               color={on ? "fg" : "fg.muted"}
               fontWeight={on ? "bold" : undefined}
-              {...wrap}
+              {...wrapLabel}
               {...itemRole(on, section.key)}
               data-section={section.key}
               data-testid={testIdOf(section.key)}

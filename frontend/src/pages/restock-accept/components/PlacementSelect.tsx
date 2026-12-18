@@ -24,6 +24,7 @@ export function PlacementSelect({
   testId,
   disabled,
   takenRackIds,
+  size,
 }: {
   warehouseId: bigint;
   value: string;
@@ -33,6 +34,8 @@ export function PlacementSelect({
   disabled?: boolean;
   /** Racks the line's other placement rows hold — disabled here (one-rack-once-per-line). */
   takenRackIds?: string[];
+  /** The picker's size — `md` in Terima's put-away row (the-terima-put-away-row-is-md). */
+  size?: "sm" | "md";
 }) {
   const { t } = useTranslation();
   const racks = useRacks({ warehouseId, rereadOnReturn: true });
@@ -48,6 +51,7 @@ export function PlacementSelect({
         disabled={disabled}
         allowUnplaced={false}
         takenRackIds={takenRackIds}
+        size={size}
         placeholder={t("restock.accept.placementPlaceholder")}
         onChange={onChange}
         racks={racks}

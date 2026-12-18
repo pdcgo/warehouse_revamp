@@ -11,6 +11,7 @@ import {
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import {
+  type MovementKind,
   WarehouseProductSearchDataType,
   type WarehouseProductSearchItem,
   type WarehouseProductSearchResponse,
@@ -776,6 +777,110 @@ export function useOwnerBatches(args: {
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
         readyValueTotal: res.readyValueTotal,
       };
+    },
+  });
+}
+
+/**
+ * EVERY BATCH THE TEAM OWNS, across its products — the selling team's Batch list (the-selling-team-has-a-batch-list).
+ * OwnerBatchList with no product: every delivery of the team's goods, newest first, in every warehouse or the one picked.
+ */
+export function useTeamBatches(args: { teamId: bigint | undefined; warehouseId: bigint; page: number; pageSize: number }) {
+  const { teamId, warehouseId, page, pageSize } = args;
+
+  return useQuery({
+    queryKey: key.products(teamId, {
+      batches: "all",
+      warehouseId: warehouseId.toString(),
+      page,
+      pageSize,
+    }),
+    ...listQuery,
+    enabled: teamId !== undefined,
+    queryFn: async () => {
+      const res = await inventoryClient.ownerBatchList({
+        teamId: teamId!,
+        filter: { productId: 0n, warehouseId },
+        dataRequest: ownerBatchData(),
+        page: { page, limit: pageSize },
+      });
+
+      return {
+        batches: batchesFromList(res),
+        totalItems: Number(res.pageInfo?.totalItems ?? 0n),
+        readyValueTotal: res.readyValueTotal,
+      };
+    },
+  });
+}
+
+/** A product's batches are few — its batch list in one page holds every one of them. */
+const ONE_PRODUCTS_BATCHES = 200;
+
+/**
+ * ONE BATCH THE TEAM OWNS — a selling team's batch page (the-selling-team-has-a-batch-list). Read the long way round
+ * (`interim`): its product's batches in one page, this one picked out — so the page needs its product, which the list's
+ * link carries. `batch` is null when the product holds no batch by that number.
+ */
+export function useOwnerBatch(args: { teamId: bigint | undefined; productId: bigint; batchId: bigint }) {
+  const { teamId, productId, batchId } = args;
+
+  return useQuery({
+    queryKey: key.products(teamId, { batch: batchId.toString(), of: productId.toString() }),
+    enabled: teamId !== undefined && productId > 0n && batchId > 0n,
+    queryFn: async () => {
+      const res = await inventoryClient.ownerBatchList({
+        teamId: teamId!,
+        filter: { productId, warehouseId: 0n },
+        dataRequest: ownerBatchData(),
+        page: { page: 1, limit: ONE_PRODUCTS_BATCHES },
+      });
+
+      return { batch: batchesFromList(res).find((b) => b.id === batchId) ?? null };
+    },
+  });
+}
+
+/** How many of the product's newest movements a batch's Riwayat reads, to keep the batch's own. */
+export const BATCH_HISTORY_READ = 200;
+
+/**
+ * ONE BATCH'S RIWAYAT, for the team that owns it — the product's ledger in the batch's warehouse, narrowed by the kind and
+ * the window on the server, the batch's rows kept here. Read the long way round (`interim`): the newest
+ * BATCH_HISTORY_READ movements, so an older one of the batch's past them is not on the list.
+ */
+export function useOwnerBatchHistory(args: {
+  teamId: bigint | undefined;
+  productId: bigint;
+  warehouseId: bigint;
+  batchId: bigint;
+  kind: MovementKind;
+  fromUnix: bigint;
+  toUnix: bigint;
+}) {
+  const { teamId, productId, warehouseId, batchId, kind, fromUnix, toUnix } = args;
+
+  return useQuery({
+    queryKey: key.products(teamId, {
+      batchHistory: batchId.toString(),
+      of: productId.toString(),
+      warehouseId: warehouseId.toString(),
+      kind,
+      fromUnix: fromUnix.toString(),
+      toUnix: toUnix.toString(),
+    }),
+    ...listQuery,
+    enabled: teamId !== undefined && productId > 0n && warehouseId > 0n && batchId > 0n,
+    queryFn: async () => {
+      const res = await inventoryClient.ownerStockHistory({
+        teamId: teamId!,
+        filter: { productId, warehouseId, kind, fromUnix, toUnix },
+        dataRequest: ownerMovementData(),
+        page: { page: 1, limit: BATCH_HISTORY_READ },
+      });
+      const own = movementsFromList(res).filter((m) => m.batchId === batchId);
+
+      return { movements: await withCorrections(own) };
     },
   });
 }

@@ -1,5 +1,5 @@
 import { HStack, Icon, Tag } from "@chakra-ui/react";
-import { Lock } from "lucide-react";
+import { Lock, Tag as TagIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { RestockTag } from "./restockTags";
@@ -11,16 +11,25 @@ import type { RestockTag } from "./restockTags";
 // on hover.
 
 export const description =
-  "A restock's tag as a chip (Chakra Tag): custom = grey; system = its own tint with a lock before the name. Cuts a long name at its width, whole on hover. With `onRemove` it carries a ×.";
+  "A restock's tag as a chip (Chakra Tag): custom = grey; system = its own tint with a lock before the name. Cuts a long name at its width, whole on hover. With `onRemove` it carries a ×. `size=\"lg\"` and `withIcon` (a tag icon before a custom tag's name too) are the Ubah Tag popup's.";
 
 export function RestockTagChip({
   tag,
   maxW = "10rem",
   shrink = false,
+  size = "md",
+  withIcon = false,
   onRemove,
   testId,
 }: {
   tag: RestockTag;
+  /** A size up in the Ubah Tag popup (owner, the-ubah-tag-popup-shows-the-restock). */
+  size?: "md" | "lg";
+  /**
+   * A CUSTOM tag carries an icon too — a tag's, where a system tag has its lock (owner). The Ubah Tag popup's; a list's
+   * narrow cell keeps its room for the name.
+   */
+  withIcon?: boolean;
   maxW?: string;
   /** In a one-line row (the narrow Tag column, #223) the chip gives way — its name cut, whole on hover — so what follows it stays on the line. */
   shrink?: boolean;
@@ -33,7 +42,7 @@ export function RestockTagChip({
 
   return (
     <Tag.Root
-      size="md"
+      size={size}
       variant="surface"
       colorPalette={system ? "purple" : "gray"}
       maxW={maxW}
@@ -46,6 +55,11 @@ export function RestockTagChip({
       {system && (
         <Tag.StartElement>
           <Icon as={Lock} aria-label={t("restock.tags.system")} data-testid={testId ? `${testId}-lock` : undefined} />
+        </Tag.StartElement>
+      )}
+      {!system && withIcon && (
+        <Tag.StartElement>
+          <Icon as={TagIcon} aria-hidden data-testid={testId ? `${testId}-icon` : undefined} />
         </Tag.StartElement>
       )}
       <Tag.Label>{tag.name}</Tag.Label>
@@ -84,6 +98,7 @@ export function RestockTagChips({
   max = 2,
   wrap = false,
   narrow = false,
+  line = false,
   testId,
 }: {
   tags: RestockTag[];
@@ -92,8 +107,11 @@ export function RestockTagChips({
   wrap?: boolean;
   /** The narrow Tag column (#223): one chip + `+N`, one line, inside `NARROW_TAG_CELL_MAX_W` (`max` is then 1). */
   narrow?: boolean;
+  /** A phone's block on ONE line across its width: two chips, their names giving way, then *+N lainnya*. */
+  line?: boolean;
   testId: string;
 }) {
+  const { t } = useTranslation();
   if (tags.length === 0) return null;
 
   const first = narrow ? 1 : max;
@@ -106,14 +124,14 @@ export function RestockTagChips({
     <HStack
       gap="1"
       rowGap="1"
-      wrap={narrow ? "nowrap" : "wrap"}
-      w={wrap ? undefined : "max-content"}
-      maxW={wrap ? undefined : narrow ? NARROW_TAG_CELL_MAX_W : "10.5rem"}
+      wrap={narrow || line ? "nowrap" : "wrap"}
+      w={wrap || line ? undefined : "max-content"}
+      maxW={wrap || line ? undefined : narrow ? NARROW_TAG_CELL_MAX_W : "10.5rem"}
       minW="0"
       data-testid={testId}
     >
       {shown.map((tag) => (
-        <RestockTagChip key={tag.id.toString()} tag={tag} maxW="8rem" shrink={narrow} testId={`${testId}-${tag.id}`} />
+        <RestockTagChip key={tag.id.toString()} tag={tag} maxW="8rem" shrink={narrow || line} testId={`${testId}-${tag.id}`} />
       ))}
       {rest.length > 0 && (
         <Tag.Root
@@ -124,7 +142,7 @@ export function RestockTagChips({
           title={rest.map((tag) => tag.name).join(", ")}
           data-testid={`${testId}-more`}
         >
-          <Tag.Label>+{rest.length}</Tag.Label>
+          <Tag.Label>{line ? t("restock.tags.more", { count: rest.length }) : `+${rest.length}`}</Tag.Label>
         </Tag.Root>
       )}
     </HStack>

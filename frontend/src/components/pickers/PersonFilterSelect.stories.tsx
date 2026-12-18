@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { create } from "@bufbuild/protobuf";
+import { Box, Flex } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -45,6 +46,31 @@ async function open(canvasElement: HTMLElement) {
 export const OnTheRows: Story = {};
 
 export const Loading: Story = { args: { people: undefined } };
+
+// FUSED INTO A GROUP, THE LIST AS WIDE AS THE GROUP — `panelFillsGroup`: on a phone the role before it takes a third of the
+// row, and a list as wide as the picker alone cut the names (the-phones-restock-filters-say-what-is-set).
+export const TheListFillsItsGroup: Story = {
+  args: { flush: true, panelFillsGroup: true },
+  render: (args) => (
+    <Flex data-filter-group data-testid="group" m="6" w="18rem" borderWidth="1px" borderRadius="l2" align="center">
+      <Box w="7rem" ps="3" flexShrink={0}>
+        Created by
+      </Box>
+      <Box flex="1" minW="0">
+        <PersonFilterSelect {...args} />
+      </Box>
+    </Flex>
+  ),
+  play: async ({ canvasElement }) => {
+    const input = await open(canvasElement);
+    const group = within(canvasElement).getByTestId("group");
+    await waitFor(() => {
+      const list = document.getElementById(input.getAttribute("aria-controls") ?? "")!.getBoundingClientRect();
+      expect(Math.abs(list.width - group.getBoundingClientRect().width)).toBeLessThan(3);
+      expect(Math.abs(list.left - group.getBoundingClientRect().left)).toBeLessThan(3);
+    });
+  },
+};
 
 // A list nobody has touched yet offers nobody, and says so.
 export const Nobody: Story = {

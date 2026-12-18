@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Select, createListCollection } from "@chakra-ui/react";
 
-import { BatchExpiryFilter } from "../../../gen/warehouse/inventory/v1/inventory_pb";
+import { BatchExpiryFilter } from "../../gen/warehouse/inventory/v1/inventory_pb";
 
 // THE EXPIRY FILTER — a plain list: three answers, static and small (a picker over data that grows is a search select;
 // this one never grows). A Chakra Select, inline, so it works in the phone's filter sheet; with a pick its × clears it

@@ -19,8 +19,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // THE TIMELINE LINES UP (the-timeline-is-centred-and-lines-up) — each step's icon at the middle of its step, not its top;
-// every person one width, so the rule beside them runs straight down; and the line runs from the first icon's centre to
-// the last's, unbroken — not above the first, not short of the last (owner: *"garis riwayatnya masih belum ngikut"*).
+// each step headed by its date with the person right after it, then what was done under them
+// (a-timeline-step-is-headed-by-its-date-and-person — it replaced the one-width person column); and the line runs from the
+// first icon's centre to the last's, unbroken — not above the first, not short of the last (owner: *"garis riwayatnya
+// masih belum ngikut"*).
 export const TheTimelineLinesUp: Story = {
   name: "Lines up",
   render: () => <At502 />,
@@ -29,8 +31,20 @@ export const TheTimelineLinesUp: Story = {
     await waitFor(() => expect(trailRows(canvasElement).length).toBeGreaterThanOrEqual(3));
     const steps = trailRows(canvasElement);
 
-    const widths = steps.map((step) => step.querySelector<HTMLElement>("[data-testid$='-by']")!.getBoundingClientRect().width);
-    await expect(new Set(widths.map(Math.round)).size).toBe(1);
+    for (const step of steps) {
+      const id = step.dataset.testid!;
+      const head = within(step).getByTestId(`${id}-head`);
+      const at = within(step).getByTestId(`${id}-at`).getBoundingClientRect();
+      // The page's Riwayat is wide: the date spelled out, every date at the same x, the person right after it.
+      await expect(head).toHaveAttribute("data-wide", "true");
+      await expect(within(step).getByTestId(`${id}-at`)).toHaveTextContent(/^\d{1,2} [A-Z][a-z]+ \d{4} \d{2}:\d{2}$/);
+      await expect(Math.abs(at.left - head.getBoundingClientRect().left)).toBeLessThan(1);
+      const by = within(step).queryByTestId(`${id}-by`);
+      if (by) await expect(by.getBoundingClientRect().left - at.right).toBeLessThanOrEqual(16);
+      // What was done sits under the head.
+      const title = step.querySelector<HTMLElement>(".chakra-timeline__title");
+      if (title) await expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(head.getBoundingClientRect().bottom - 1);
+    }
 
     for (const step of steps) {
       const indicator = step.querySelector<HTMLElement>(".chakra-timeline__indicator")!.getBoundingClientRect();

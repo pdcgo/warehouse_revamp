@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
 
+import { Stack } from "@chakra-ui/react";
+
 import { RowTagsPopup } from "../../components/chrome/RowTagsPopup";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { RestockIdentityCard } from "./RestockIdentityCard";
 import { RestockTagsBox } from "./RestockTagsBox";
 import { tagsOfRequest } from "./restockTags";
 import { useRestockTags } from "./tagQueries";
@@ -22,6 +25,10 @@ import { useRestockTags } from "./tagQueries";
 // read (the detail pages), so the row's chips change in place; then the domain re-reads — a Tag-filtered list drops a row
 // that no longer carries a picked tag, and its popup goes with it (the list mounts it only while the row is on its page).
 
+//
+// WHICH RESTOCK, FIRST (owner, 2026-12-15: *"tampilan edit tag kurang, kasih info restoknya"*, then *"buat semacam
+// identity card"*, the-ubah-tag-popup-shows-the-restock): the restock's identity card — *Restok #501*, the courier and
+// the resi under it, its status — over the box, whose chips are a size up and each carries its icon.
 export function RestockRowTagsPopup({
   request,
   phone,
@@ -29,8 +36,8 @@ export function RestockRowTagsPopup({
   onOpenChange,
   returnFocus,
 }: {
-  /** The row's restock as the list read it — its id and its own tags (`RestockRequest.tags`). */
-  request: Pick<RestockRequest, "id" | "tags">;
+  /** The row's restock as the list read it — its identity card and its own tags (`RestockRequest.tags`). */
+  request: RestockRequest;
   phone: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -53,7 +60,10 @@ export function RestockRowTagsPopup({
       }}
       returnFocus={returnFocus}
     >
-      <RowTagsBox request={request} />
+      <Stack gap="section">
+        <RestockIdentityCard request={request} testId={`restock-list-tag-restock-${request.id}`} />
+        <RowTagsBox request={request} />
+      </Stack>
     </RowTagsPopup>
   );
 }

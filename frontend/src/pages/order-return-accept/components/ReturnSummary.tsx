@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Printer } from "lucide-react";
 
 import { BoxStatCard, BoxStatCards } from "../../../features/inventory/BoxStatCards";
 import { useRackCodes } from "../../../features/racks/queries";
@@ -59,6 +60,7 @@ export function ReturnSummary({ totals, warehouseId }: { totals: ReturnTotals; w
       {totals.labels > 0 && (
         <BoxStatCard
           label={t("picking.returnAccept.summaryLabels")}
+          icon={Printer}
           count={totals.labels}
           line={t("picking.returnAccept.summaryLabelsHint")}
           testId="return-accept-stat-labels"

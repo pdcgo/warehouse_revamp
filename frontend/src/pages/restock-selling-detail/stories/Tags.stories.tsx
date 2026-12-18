@@ -199,11 +199,13 @@ export const SystemTagsAreNotOffered: Story = {
 };
 
 /**
- * THE ADMIN'S VIEW — Root, from outside Toko Melati: an admin's system tag (*Audit Gudang*) carries a ×, a new name
- * offers *Create system tag "…"* beside the custom one, the line says what an admin may do, and *Manage tags* is there.
+ * THE ADMIN'S VIEW — Root, from outside Toko Melati: an admin's system tag (*Audit Gudang*) carries a ×, the line says
+ * what an admin may do, and *Manage tags* is there. A new name offers *Create tag "…"* alone — no system tag is made
+ * from a selling team, Root's acting in it included (owner, 2026-12-15: *"tag sistem tidak boleh dibuat oleh selling dan
+ * warehouse"*, a-system-tag-is-not-made-from-a-selling-or-warehouse-team). Was *make a system tag, take one off*.
  */
 export const TheAdminsView: Story = {
-  name: "Admin — make a system tag, take one off",
+  name: "Admin — take a system tag off, make none from a selling team",
   render: () => <At501 />,
   beforeEach: () => {
     asPlatformOnly(Role.ROOT, [])();
@@ -213,21 +215,17 @@ export const TheAdminsView: Story = {
     const { canvas, section } = await box(canvasElement);
     await expect(section.getByTestId(`restock-tag-${TAG.audit}-remove`)).toBeVisible();
     await expect(section.getByTestId("restock-tags-hint")).toHaveTextContent("As an admin");
-    await expect(section.getByTestId("restock-tag-manage")).toHaveTextContent("Manage tags");
+    await expect(section.getByTestId("restock-tags-hint")).not.toHaveTextContent("make a system tag");
+    await expect(section.getByTestId("restock-tag-manage")).toHaveTextContent("Manage Tags");
 
     await typeTag(canvas, "Stok Opname");
     await expect(screen.getByTestId("restock-tag-add-create-custom")).toHaveTextContent("Create tag “Stok Opname”");
-    await expect(screen.getByTestId("restock-tag-add-create-system")).toHaveTextContent("Create system tag “Stok Opname”");
-    await userEvent.click(screen.getByTestId("restock-tag-add-create-system"));
-
-    await expect(await section.findByTestId("restock-tag-16")).toHaveAttribute("data-tag-type", "system");
-    await expect(section.getByTestId("restock-tag-16-lock")).toBeInTheDocument();
+    await expect(screen.queryByTestId("restock-tag-add-create-system")).toBeNull();
+    await userEvent.keyboard("{Escape}");
 
     await userEvent.click(section.getByTestId(`restock-tag-${TAG.audit}-remove`));
     await waitFor(() => expect(section.queryByTestId(`restock-tag-${TAG.audit}`)).toBeNull());
     await expect(restockTagScenario.calls).toEqual([
-      { rpc: "RestockTagSystemCreate", name: "Stok Opname" },
-      { rpc: "RestockRequestSystemTagAdd", teamId: 12n, requestId: 501n, tagId: 16n },
       { rpc: "RestockRequestSystemTagRemove", teamId: 12n, requestId: 501n, tagId: TAG.audit },
     ]);
   },
@@ -256,7 +254,8 @@ export const TheAppsProblemTagsStayLocked: Story = {
     await userEvent.click(section.getByTestId("restock-tag-manage"));
     const dialog = within(await screen.findByTestId("restock-tag-manage-dialog", {}, { timeout: 3000 }));
     for (const id of [TAG.missing, TAG.broken]) {
-      await expect(dialog.getByTestId(`restock-tag-manage-app-${id}`)).toHaveTextContent("Put on by the app");
+      // an-app-tag-in-kelola-tag-is-oleh-sistem
+      await expect(dialog.getByTestId(`restock-tag-manage-app-${id}`)).toHaveTextContent(/^by the system$/);
       await expect(dialog.queryByTestId(`restock-tag-manage-rename-${id}`)).toBeNull();
       await expect(dialog.queryByTestId(`restock-tag-manage-delete-${id}`)).toBeNull();
     }

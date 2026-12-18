@@ -33,7 +33,8 @@ export function Section({
   id?: string;
   /** The section's icon — the same one its nav item shows. */
   icon?: LucideIcon;
-  title: string;
+  /** Usually words; a node when part of it is read on its own — Terima's *Restok #502*, its number. */
+  title: ReactNode;
   /**
    * A line under the title saying what the section holds, where its short title does not (a batch's *Penempatan*: the
    * racks it was put on when accepted, not where it is now).

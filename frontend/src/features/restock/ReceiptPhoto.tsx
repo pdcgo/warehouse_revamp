@@ -22,6 +22,8 @@ export interface ReceiptPhotoProps {
    *     (the-restocks-warehouse-opens-its-label-photo). GetDownloadUrl as the warehouse is NotFound: nothing shares it.
    */
   opensAs: "owner" | "warehouse";
+  /** A bordered button a thumb finds, for a phone's list of facts — off, the quiet one of a desktop's card. */
+  boxed?: boolean;
 }
 
 /**
@@ -30,13 +32,13 @@ export interface ReceiptPhotoProps {
  * The link is MINTED ON CLICK, never rendered as an href: the stored value is a document id, and a signed URL minted on
  * render would expire on an open page. A refusal (another warehouse's restock, the file gone) is said in a toast.
  */
-export function ReceiptPhoto({ documentId, teamId, requestId, opensAs }: ReceiptPhotoProps) {
+export function ReceiptPhoto({ documentId, teamId, requestId, opensAs, boxed = false }: ReceiptPhotoProps) {
   const { t } = useTranslation();
   const [opening, setOpening] = useState(false);
 
   if (!documentId) {
     return (
-      <Span fontSize="xs" color="fg.muted" data-testid="restock-detail-receipt-photo">
+      <Span fontSize="xs" fontWeight="normal" color="fg.muted" data-testid="restock-detail-receipt-photo">
         {t("restock.detail.noReceiptPhoto")}
       </Span>
     );
@@ -60,15 +62,15 @@ export function ReceiptPhoto({ documentId, teamId, requestId, opensAs }: Receipt
 
   return (
     <Button
-      size="xs"
-      variant="ghost"
+      size={boxed ? "sm" : "xs"}
+      variant={boxed ? "outline" : "ghost"}
       // Under the tracking number, flush left — not stretched across the field by its Stack.
       alignSelf="flex-start"
       loading={opening}
       data-testid="restock-detail-receipt-photo-open"
       onClick={open}
     >
-      <Icon as={ImageIcon} boxSize="3" />
+      <Icon as={ImageIcon} boxSize={boxed ? "4" : "3"} />
       {t("restock.detail.openReceiptPhoto")}
     </Button>
   );

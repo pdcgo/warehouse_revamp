@@ -10,16 +10,15 @@ import {
   Flex,
   Heading,
   Icon,
-  Separator,
   Spacer,
   Stack,
   Table,
   Tabs,
   Text,
-  useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, SquareCheck, X, Zap } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
+import { BulkBar as SharedBulkBar } from "../../components/chrome/BulkBar";
 
 import { rpcError } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
@@ -1239,42 +1238,20 @@ function BulkBar({
   onClear: () => void;
 }) {
   const { t } = useTranslation();
-  const wide = useBreakpointValue({ base: false, xl: true }) ?? false;
   // Closing, the Change Step menu lets go of the focus — a confirm an item opens gives it back to the button (#246).
   const letGo = useClosingMenuLetsGoOfTheFocus();
-  const ticked = count > 0;
 
-  // WHAT IS PICKED — the instruction's title, or the count of the list's total.
-  const head = ticked ? (
-    <Flex align="center" gap="2" flexShrink="0">
-      <Badge colorPalette="primary" variant="subtle" data-testid="pick-queue-bulk-count">
-        {t("warehouseOrders.bulk.selected", { count })}
-      </Badge>
-      <Text textStyle="xs" color="fg.muted" whiteSpace="nowrap" data-testid="pick-queue-bulk-of">
-        {t("warehouseOrders.bulk.ofTotal", { count: total })}
-      </Text>
-    </Flex>
-  ) : (
-    <Flex align="center" gap="2" flexShrink="0">
-      <Icon as={SquareCheck} boxSize="4" color="fg.muted" />
-      <Text textStyle="sm" fontWeight="bold" data-testid="pick-queue-bulk-title">
-        {t("warehouseOrders.bulk.title")}
-      </Text>
-    </Flex>
-  );
-
-  // AT THE END — the way to let the ticks go; nothing while none is ticked (owner: *"0 dipilih tidak perlu"*,
-  // the-empty-bulk-bar-counts-nothing).
-  const end = ticked ? (
-    <Button variant="ghost" colorPalette="error" flexShrink="0" data-testid="pick-queue-bulk-clear" onClick={onClear}>
-      <Icon as={X} boxSize="4" />
-      {t("warehouseOrders.bulk.clear")}
-    </Button>
-  ) : null;
-
-  // WHAT TO DO — the instruction, or the actions that take one of the ticked orders.
-  const body = ticked ? (
-    <Flex align="center" gap="2" wrap="wrap">
+  // The card — its two states, the count, Batalkan Pilihan — is the shared one (components/chrome/BulkBar); what is
+  // the order list's own is its words and the actions that take one of the ticked orders.
+  return (
+    <SharedBulkBar
+      count={count}
+      of={t("warehouseOrders.bulk.ofTotal", { count: total })}
+      title={t("warehouseOrders.bulk.title")}
+      hint={t("warehouseOrders.bulk.hint")}
+      onClear={onClear}
+      testId="pick-queue-bulk"
+    >
       {mayWrite && movable > 0 && (
         <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
@@ -1325,47 +1302,7 @@ function BulkBar({
         <Icon as={Printer} boxSize="4" />
         {t("warehouseOrders.bulk.print")}
       </Button>
-
-    </Flex>
-  ) : (
-    <Text textStyle="xs" color="fg.muted" data-testid="pick-queue-bulk-hint">
-      {t("warehouseOrders.bulk.hint")}
-    </Text>
-  );
-
-  return (
-    <Box
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="l3"
-      px="4"
-      py="3"
-      data-testid="pick-queue-bulk-bar"
-      data-ticked={ticked ? "true" : undefined}
-    >
-      {wide ? (
-        // ONE LINE on a wide screen — 36px, whether a button is in it or not.
-        <Flex align="center" gap="4" minH="9">
-          {head}
-          {body}
-          <Spacer />
-          {end}
-        </Flex>
-      ) : (
-        // TWO ROWS split by a line — each 36px in both states, so the card keeps its height when the first row is ticked.
-        <Stack gap="3">
-          <Flex align="center" gap="2" minH="9">
-            {head}
-            <Spacer />
-            {end}
-          </Flex>
-          <Separator />
-          <Flex align="center" minH="9">
-            {body}
-          </Flex>
-        </Stack>
-      )}
-    </Box>
+    </SharedBulkBar>
   );
 }
 

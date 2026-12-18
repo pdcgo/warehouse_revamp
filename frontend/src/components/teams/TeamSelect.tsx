@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Combobox, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
+import { Box, Combobox, Icon, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -64,6 +64,12 @@ export interface TeamSelectProps {
    */
   loadOnOpen?: boolean;
   /**
+   * A small icon at the field's start, so a FILTER is known by its look before its words are read (owner, on the
+   * warehouse's restock list: *"filter kasih icon agar bisa dikenali"*, a-restock-filter-carries-its-icon). Nothing by
+   * default.
+   */
+  icon?: ElementType;
+  /**
    * ONLY THESE TEAMS, in this order — a list the page already knows, offered instead of every team
    * (the-liability-popups-pick-a-team-with-team-select): Buat Pembayaran's teams this team owes, Atur Ketentuan's teams
    * without a limit of their own. Their names and types are read for THESE ids only — the app's shared by-ids read
@@ -119,6 +125,7 @@ export function TeamSelect({
   portalled = true,
   optionNote,
   loadOnOpen = false,
+  icon,
   onlyTeamIds,
   onOpen,
   testId = "team-select",
@@ -304,8 +311,23 @@ export function TeamSelect({
     >
       <ComboboxTextOnFill filled={filled ? "ready" : null} />
       <Combobox.Control position="relative">
+        {icon && (
+          <Icon
+            as={icon}
+            boxSize="4"
+            color="fg.muted"
+            position="absolute"
+            insetStart="3"
+            top="50%"
+            translate="0 -50%"
+            pointerEvents="none"
+            zIndex="1"
+            data-testid="team-select-icon"
+          />
+        )}
         {/* Stock control height — the selected display is one line, so it fits a normal field. */}
         <Combobox.Input
+          ps={icon ? "9" : undefined}
           placeholder={placeholder}
           // The name is HIDDEN, not removed: the input keeps its value for Zag and for assistive
           // tech while the overlay draws the name and its badge. `caret-color` inherits
@@ -327,7 +349,7 @@ export function TeamSelect({
             bottom="1px"
             insetStart="1px"
             insetEnd="16"
-            ps="3"
+            ps={icon ? "9" : "3"}
             display="flex"
             alignItems="center"
             gap="2"

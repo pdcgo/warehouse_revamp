@@ -22,6 +22,11 @@ export interface PersonFilterSelectProps {
   disabled?: boolean;
   /** Drop the picker's own border, to sit fused inside a bordered group (as UserSelect's `flush`). */
   flush?: boolean;
+  /**
+   * The list as wide as the GROUP the picker is fused into (the nearest `data-filter-group`), not the picker alone — on a
+   * phone the role takes a third of the row and the names were cut.
+   */
+  panelFillsGroup?: boolean;
 }
 
 // PersonFilterSelect is a "who" filter's picker: created by, accepted by. It offers the people who appear on the
@@ -47,6 +52,7 @@ export function PersonFilterSelect({
   placeholder,
   disabled,
   flush,
+  panelFillsGroup = false,
 }: PersonFilterSelectProps) {
   const { t } = useTranslation();
 
@@ -94,6 +100,14 @@ export function PersonFilterSelect({
       // SEARCH ONLY WHAT IS TYPED (a-search-select-reopens-whole) — the picked name the machine writes into the field is
       // not a search, so the list opened again shows everyone, not the one picked.
       {...searchOnlyWhatIsTyped(filter)}
+      positioning={
+        panelFillsGroup
+          ? {
+              getAnchorRect: (el) =>
+                (el instanceof HTMLElement ? (el.closest("[data-filter-group]") ?? el) : el)?.getBoundingClientRect() ?? null,
+            }
+          : undefined
+      }
       selectionBehavior="replace"
       openOnClick
       value={value !== undefined && value > 0n ? [value.toString()] : []}

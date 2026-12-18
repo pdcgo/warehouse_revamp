@@ -29,7 +29,7 @@ export const EveryRackIsListed: Story = {
     await expect(line).toHaveTextContent("2");
     const first = await within(line).findByTestId("warehouse-order-rack-301-41");
     await expect(first).toHaveTextContent("A-01-1");
-    await expect(first).toHaveTextContent("×1");
+    await expect(within(first).getByTestId("warehouse-order-rack-301-41-count")).toHaveTextContent(/^1$/);
     await expect(within(line).getByTestId("warehouse-order-rack-301-42")).toHaveTextContent("A-01-2");
     // The rack's name under its code, once the warehouse's racks have answered.
     await waitFor(() => expect(first).toHaveTextContent("Aisle A bawah"));
@@ -37,9 +37,9 @@ export const EveryRackIsListed: Story = {
   },
 };
 
-// A RACK IS A PILL WITH THE RACK ICON, AS ON THE PICK PAGE (owner: *"rak buat pill icon rak seperti dipick"*,
-// a-rack-is-a-pill-with-the-rack-icon) — the racks menu's icon first, the code, the name beside it, ×units; rounded at
-// both ends; the unplaced pile and a line with no recorded rack are pills in the warning tone.
+// A RACK IS A PILL WITH THE RACK ICON, AS ON THE PICK PAGE (a-rack-is-a-pill-with-the-rack-icon) — the racks menu's icon
+// first, the code, the name beside it, its units in a circle; rounded at both ends; the unplaced pile and a line with no
+// recorded rack are pills in the warning tone.
 export const ARackIsAPill: Story = {
   name: "A rack is a pill",
   play: async ({ canvasElement }) => {
@@ -48,7 +48,7 @@ export const ARackIsAPill: Story = {
 
     await expect(pill.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2);
-    await waitFor(() => expect(pill).toHaveTextContent(/^A-01-1Aisle A bawah×1$/));
+    await waitFor(() => expect(pill).toHaveTextContent(/^A-01-1Aisle A bawah 1$/));
     const unplaced = canvas.getByTestId("warehouse-order-rack-302-0");
     await expect(getComputedStyle(unplaced).color).not.toBe(getComputedStyle(pill).color);
     await expect(canvas.getByTestId("warehouse-order-norack-303").firstElementChild?.tagName.toLowerCase()).toBe("svg");

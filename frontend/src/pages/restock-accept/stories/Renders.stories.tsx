@@ -1,7 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { ACCEPT_META, COFFEE, RICE, arrivedWithACharge, askCharge, count, lineOf, loaded } from "./kit";
+import {
+  ACCEPT_META,
+  COFFEE,
+  RICE,
+  arrivedWithACharge,
+  askCharge,
+  count,
+  lineOf,
+  loaded,
+  openProblemNote,
+  saveProblemNote,
+} from "./kit";
 
 // TERIMA — a key renders only the line card it is typed in (#421, as Order Create's cards — #135). The page's stories
 // are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share
@@ -64,6 +75,9 @@ const PARTS = {
   coffee: [`accept-line-${COFFEE.productId}`, "LineCard"],
   // Inside the line typed in: its expiry calendar, memoised of its own (memoFields.ts) — skipped unless its date changes.
   coffeeExpiry: [`accept-expiry-${COFFEE.productId}`, "ExpiryField"],
+  // …and its missing units' note, which holds its own draft while its dialog is open (ProblemNoteInfo). There only while
+  // something is short: a part not on the page at the first look is not watched.
+  coffeeNote: [`accept-missing-block-${COFFEE.productId}`, "ProblemNoteInfo"],
   rice: [`accept-line-${RICE.productId}`, "LineCard"],
   stats: ["accept-stats", "BoxStatCards"],
   summary: ["accept-restock-id", "AcceptSummary"],
@@ -75,13 +89,14 @@ type Part = keyof typeof PARTS;
 // A look at the parts' fibers; `rendered()` names those that rendered since.
 function look(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const parts = Object.keys(PARTS) as Part[];
   const before = new Map<Part, Set<unknown>>();
 
-  for (const part of parts) {
+  for (const part of Object.keys(PARTS) as Part[]) {
     const [testId, name] = PARTS[part];
-    before.set(part, new Set(marks(componentOf(canvas.getByTestId(testId), name))));
+    const el = canvas.queryByTestId(testId);
+    if (el) before.set(part, new Set(marks(componentOf(el, name))));
   }
+  const parts = [...before.keys()];
 
   return {
     rendered(): Part[] {
@@ -126,19 +141,24 @@ export const ACountKeyRendersItsLine: Story = {
   },
 };
 
-// A KEY IN A LINE'S NOTE RENDERS THAT LINE ALONE — no figure moves, so not even the stat cards.
+// A KEY IN A LINE'S NOTE RENDERS THE NOTE ALONE — the draft is its dialog's (the-problem-notes-are-info-that-opens-a-dialog),
+// so not even its line; Simpan renders the line and its note, and no figure moves, so not the stat cards.
 export const ANoteKeyRendersOnlyItsLine: Story = {
   name: "Note renders only its line",
   play: async ({ canvasElement }) => {
     await count(canvasElement, COFFEE.productId, "9");
-    const line = await lineOf(canvasElement, COFFEE.productId);
-    const note = await line.findByTestId(`accept-missing-note-${COFFEE.productId}`);
+    await lineOf(canvasElement, COFFEE.productId);
+    const dialog = await openProblemNote(canvasElement, "missing", COFFEE.productId);
+    const note = dialog.getByTestId(`accept-missing-note-${COFFEE.productId}`);
 
     const probe = await quietLook(canvasElement);
     await userEvent.type(note, "Kardus", { delay: 40 });
     await waitFor(() => expect(note).toHaveValue("Kardus"));
+    await expect(probe.rendered()).toEqual(["coffeeNote"]);
 
-    await expect(probe.rendered()).toEqual(["coffee"]);
+    const saved = await quietLook(canvasElement);
+    await saveProblemNote("missing", COFFEE.productId);
+    await expect(saved.rendered()).toEqual(["coffee", "coffeeNote"]);
   },
 };
 
@@ -147,8 +167,8 @@ export const AChargeNoteKeyRendersNoLine: Story = {
   name: "Charge note renders no line",
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    await askCharge(canvasElement);
-    const note = within(canvasElement).getByTestId("accept-courier-note");
+    const charge = await askCharge(canvasElement);
+    const note = charge.getByTestId("accept-courier-note");
 
     const probe = await quietLook(canvasElement);
     await userEvent.type(note, "COD", { delay: 40 });

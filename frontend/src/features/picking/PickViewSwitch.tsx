@@ -1,13 +1,26 @@
 import { useTranslation } from "react-i18next";
 import { Icon, SegmentGroup } from "@chakra-ui/react";
-import { Boxes, Truck } from "lucide-react";
+import { Boxes } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
+/** `awb` — grouped by the transaction: an order's AWB, a transfer. The address carries the value. */
 export type PickView = "product" | "awb";
 
-// PRODUCTS, OR GROUPED BY AWB (owner: *"produk card juga bisa 2 mode, mode produk saja atau mode group by resi atau
-// awb"*) — the same cards and the same count, read two ways: one card per product over every order, or each order's
-// products under its AWB. A segmented choice, drawn as every one in the app (a-segmented-choice-is-in-the-main-tone).
-export function PickViewSwitch({ value, onChange }: { value: PickView; onChange: (view: PickView) => void }) {
+// PRODUCTS, OR GROUPED BY TRANSACTION — the same cards and the same count, read two ways: one card per product over them
+// all, or each one's products under its AWB or its transfer number. A segmented choice, drawn as every one in the app
+// (a-segmented-choice-is-in-the-main-tone).
+export function PickViewSwitch({
+  value,
+  onChange,
+  groupLabel,
+  groupIcon,
+}: {
+  value: PickView;
+  onChange: (view: PickView) => void;
+  /** The grouped view's name — *Per AWB*, *Per Transfer*. */
+  groupLabel: string;
+  groupIcon: LucideIcon;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -25,8 +38,8 @@ export function PickViewSwitch({ value, onChange }: { value: PickView; onChange:
         <SegmentGroup.ItemHiddenInput />
       </SegmentGroup.Item>
       <SegmentGroup.Item value="awb" data-testid="pick-view-awb">
-        <Icon as={Truck} boxSize="3.5" />
-        <SegmentGroup.ItemText>{t("warehousePick.view.awb")}</SegmentGroup.ItemText>
+        <Icon as={groupIcon} boxSize="3.5" />
+        <SegmentGroup.ItemText>{groupLabel}</SegmentGroup.ItemText>
         <SegmentGroup.ItemHiddenInput />
       </SegmentGroup.Item>
     </SegmentGroup.Root>

@@ -183,7 +183,7 @@ export function ParcelCard({
  * GetDownloadUrl as B or the seller would be NotFound. The URL is minted on click, never on render (a signed link would
  * expire on an open page); a refusal is said in a toast.
  */
-function LabelPhoto({ transfer, teamId }: { transfer: WarehouseTransfer; teamId: bigint }) {
+export function LabelPhoto({ transfer, teamId }: { transfer: WarehouseTransfer; teamId: bigint }) {
   const { t } = useTranslation();
   const [opening, setOpening] = useState(false);
   const documentId = transfer.receiptFile;

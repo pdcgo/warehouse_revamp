@@ -22,10 +22,12 @@ import {
 
 // THE WAREHOUSE TYPES THE EXPIRY AT THE ACCEPT (owner: *"A"*, the-warehouse-types-the-expiry-at-the-accept,
 // docs/business/inventory/context_decision.md; accepted as shown, the-expiry-prototypes-are-accepted). Each product line
-// has an OPTIONAL expiry date, read off the box by the person counting it — so it sits in *Yang tiba* (What arrived),
-// under Diterima and Rusak. One date per line; a box mixing several printed dates takes the SOONEST (its hint says so).
-// Once picked it reads as the batch screens read an expiry (an-expiry-says-how-long-is-left): *20 hari lagi* amber
-// within 30 days, red once past, quiet beyond. × clears it. The confirm lists each line's date, or a dash.
+// has an OPTIONAL expiry date, read off the box by the person counting it — under the line's detail (Baik, Rusak, Kurang),
+// its picker across the column (the-terima-expiry-sits-under-the-detail). One date per line; a box mixing several printed
+// dates takes the SOONEST (its hint says so). Once picked it reads as the batch screens read an expiry
+// (an-expiry-says-how-long-is-left), in a badge UNDER the picker: *20 hari lagi* amber within 30 days, red once past,
+// quiet beyond; with none picked the badge says *Tanpa kedaluwarsa*. × clears it. The confirm lists each line's date, or a
+// dash.
 //
 // The accept SENDS it — `RestockRequestReceivedLine.expires_on`, recorded by the stub (`restockAcceptScenario`) — and
 // the batch the line mints carries it. A line with no good unit mints no batch, so its date is not sent.
@@ -61,6 +63,7 @@ function expiryOf(line: Scope, productId: bigint) {
     field: line.getByTestId(`accept-expiry-${productId}`),
     input: line.getByTestId(`accept-expiry-${productId}-input`),
     left: () => line.queryByTestId(`accept-expiry-${productId}-left`),
+    none: () => line.queryByTestId(`accept-expiry-${productId}-none`),
   };
 }
 
@@ -184,16 +187,20 @@ export const NoDate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const coffee = await lineOf(canvasElement, COFFEE.productId);
-    const { field, input, left } = expiryOf(coffee, COFFEE.productId);
+    const { field, input, left, none } = expiryOf(coffee, COFFEE.productId);
 
     await expect(field).toHaveTextContent("Expiry date");
     await expect(field).toHaveTextContent("(optional)");
     await expect(field).toHaveTextContent("Several dates in the box? Pick the soonest.");
     await expect(input).toHaveTextContent("Choose a date");
     await expect(left()).toBeNull();
-    // In What arrived, under the two counts — typed by the person counting.
-    const counts = coffee.getByTestId(`accept-broken-${COFFEE.productId}`);
-    await expect(counts.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // With no date, the badge under the picker says so (the-terima-expiry-sits-under-the-detail).
+    await expect(none()).toHaveTextContent("No expiry");
+    // Under the line's detail — what the box came to — in the product's column, before What arrived.
+    const outcome = coffee.getByTestId(`accept-outcome-${COFFEE.productId}`);
+    await expect(outcome.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const counts = coffee.getByTestId(`accept-received-${COFFEE.productId}`);
+    await expect(field.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await countWhole(canvasElement, COFFEE.productId, A_01_1);
     await countWhole(canvasElement, RICE.productId, A_01_2);
@@ -281,8 +288,8 @@ export const Clears: Story = {
 };
 
 /**
- * A PHONE (390px) — the line stacks; the field sits in What arrived under the counts, the picker and its reading on one
- * row, and nothing runs past the screen's edge.
+ * A PHONE (390px) — the line stacks; the field sits under the line's detail, the picker across it and its reading in a
+ * badge under the picker, and nothing runs past the screen's edge.
  */
 export const Phone: Story = {
   name: "Phone",
@@ -298,9 +305,9 @@ export const Phone: Story = {
 
     const { field, input } = expiryOf(coffee, COFFEE.productId);
     const left = await expectReading(coffee, COFFEE.productId, "20 days left", "soon");
-    // The picker and how long is left share a row.
-    const middle = (el: HTMLElement) => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2;
-    await expect(Math.abs(middle(input) - middle(left))).toBeLessThan(6);
+    // How long is left sits under the picker, and the picker takes the field's width.
+    await expect(left.getBoundingClientRect().top).toBeGreaterThanOrEqual(input.getBoundingClientRect().bottom - 1);
+    await expect(input.getBoundingClientRect().width).toBeGreaterThan(field.getBoundingClientRect().width - 2);
     // Inside the card, and the page never scrolls sideways.
     await expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(card.getBoundingClientRect().right);
     await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);

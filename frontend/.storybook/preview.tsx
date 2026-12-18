@@ -51,6 +51,7 @@ import { resetWarehouseFeeStub } from "./warehouseFeeStub";
 import { resetAppStub } from "./appStub";
 import { resetAgentStub } from "./agentStub";
 import { resetNotificationStub } from "./notificationStub";
+import { fillsPhoneCss } from "../src/layouts/shell";
 import { SYSTEM_FONT_STACK, system } from "../src/theme";
 import i18n from "../src/i18n/config";
 import type { Lang } from "../src/i18n/language";
@@ -154,9 +155,16 @@ function StoryProviders({
 
   // ⚠ THE PHONE SHELL'S GUTTER ON A PHONE — `card`, as MobileLayout's <main> has it — and `page` from `md` up, as
   // DesktopLayout's. A page story on a phone viewport used to get the desktop's 20px, and with a story's own
-  // `layout: "padded"` (Storybook's 16px) on top it showed 36px a side where the app has 12 (owner: *"di mobile, padding
-  // xnya kebesaran"* — *"padding semuanya kayaknya"*). A page story never sets `layout: "padded"`: the gutter is this.
-  const content = pageGutter ? <Box p={{ base: "card", md: "page" }}>{marked}</Box> : marked;
+  // `layout: "padded"` (Storybook's 16px) on top it showed 36px a side where the app has 12 (owner). A page story never
+  // sets `layout: "padded"`: the gutter is this.
+  // A page that fills the phone's screen fills the story's window, as it fills <main> in the app (shell.ts).
+  const content = pageGutter ? (
+    <Box p={{ base: "card", md: "page" }} css={fillsPhoneCss("100dvh")}>
+      {marked}
+    </Box>
+  ) : (
+    marked
+  );
 
   return (
     <ChakraProvider value={system}>
@@ -588,6 +596,8 @@ const preview: Preview = {
                 ["List", "Detail", "*"],
                 "Bundles",
                 ["List", "Detail", "Edit", "*"],
+                "Batches",
+                ["List", "Detail", "*"],
                 "*",
               ],
               "Inventories",

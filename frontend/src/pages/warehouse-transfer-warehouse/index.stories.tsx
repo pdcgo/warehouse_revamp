@@ -10,6 +10,8 @@ import { WAREHOUSE_META, loaded } from "./stories/kit";
 // ./stories (stories-are-grouped-by-the-part-of-the-screen):
 //
 //   Rows        what a desktop row shows — whose goods and who opened them — and the acts it runs
+//   Bulk        several picked at once — the boxes and the card over the table
+//   ScanToShip  Pindai untuk Dikirim — each scanned label fills the next box
 //   Filters     the direction tabs, the status tabs, the filters in the URL, the empty hint, the growing pager
 //   Phone       a block per transfer at 390 and 320px, its next act run from the block
 //               (the-transfer-lists-read-as-blocks-on-a-phone)
@@ -26,7 +28,7 @@ export const Default: Story = {};
 
 // A PHONE READS EACH TRANSFER AS A BLOCK (the-transfer-lists-read-as-blocks-on-a-phone, every-page-has-a-mobile-story),
 // at the 390px it was accepted at: the page names itself; the eight tabs on one row that slides; a block per transfer —
-// whose goods and who opened them, where it goes, the next act named at its foot — no values; the growing pager,
+// whose goods and who opened them, where it goes, its acts behind a hold — no values; the growing pager,
 // centred, no page size; and nothing runs past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",
@@ -43,9 +45,9 @@ export const Mobile: Story = {
     await tabsDoNotOverlap(canvasElement);
 
     await waitFor(() => expect(within(block).getByTestId("transfer-owner-601")).toHaveTextContent("Toko Melati"));
-    await waitFor(() => expect(within(block).getByTestId("transfer-created-by-601")).toHaveTextContent("by Ani Rahayu"));
-    await waitFor(() => expect(within(block).getByTestId("transfer-other-601")).toHaveTextContent(/^To Gudang Cabang$/));
-    await expect(within(block).getByTestId("transfer-action-process-601")).toBeVisible();
+    await waitFor(() => expect(within(block).getByTestId("transfer-created-by-601")).toHaveTextContent("Ani Rahayu"));
+    await waitFor(() => expect(within(block).getByTestId("transfer-other-601")).toHaveTextContent(/^To warehouse\s*Gudang Cabang$/));
+    await expect(canvas.getByTestId("transfers-hold-hint")).toBeVisible();
     await expect(canvas.queryByText(/Rp\s/)).toBeNull();
     await fitsTheScreen(canvasElement);
 
