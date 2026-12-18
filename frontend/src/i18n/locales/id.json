@@ -5007,6 +5007,8 @@
       "in": "Setor modal",
       "out": "Tarik modal",
       "help": "Uang pemilik usaha sendiri, dimasukkan atau diambil.",
+      "after": "{{name}} setelahnya: {{amount}}",
+      "belowZero": "{{name}} akan di bawah nol. Itu boleh, dan akan diberi peringatan.",
       "notePlaceholder": "mis. setoran modal bulanan dari pemilik"
     },
     "reconcile": {

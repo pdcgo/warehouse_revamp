@@ -25,7 +25,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //     (+ AD TestAccountAcceptance_36_APointedShopWithdrawsThere)
 //   - 42 (the repoint, selling:owner and selling:admin), unittest → FA TestAccountAcceptance_38_RepointAShop
 //   - 41's middle then (the withdrawals land in Account 2 from now on) — checked cheaper (integration, AD
-//     TestAccountAcceptance_39_ARepointedShopWithdrawsThere)
+//     TestAccountAcceptance_38_ARepointedShopWithdrawsThere)
 //
 // Shop 1 = this test's shop "E2E Melati Pindah sown <SUFFIX>" · Account 1 = "BCA" (bank BCA) · Account 2 = "BCA
 // TikTok" (a bank BCA here, where the doc's seed has bank BNI — the provider plays no part in the given).

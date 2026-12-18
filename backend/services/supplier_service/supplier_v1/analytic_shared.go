@@ -60,43 +60,6 @@ func salesSums(alias string) string {
 	return sumsOf(alias, salesColumns)
 }
 
-// zerosOf renders "0::bigint AS restock_count, 0::double precision AS restock_valuation, …" — the columns the other
-// table does not have, so a UNION ALL of the two grouped reads lines up. A count is a bigint, a value a double.
-func zerosOf(columns []string) string {
-	parts := make([]string, 0, len(columns))
-
-	for _, column := range columns {
-		kind := "bigint"
-		if !strings.HasSuffix(column, "_count") {
-			kind = "double precision"
-		}
-
-		parts = append(parts, fmt.Sprintf("0::%s AS %s", kind, column))
-	}
-
-	return strings.Join(parts, ", ")
-}
-
-// addRestock folds a restock read into a sum of the same key — a sales read carries zeros here, so it adds nothing.
-func addRestock(sums, read supplier_service_models.SupplierFigureSums) supplier_service_models.SupplierFigureSums {
-	sums.RestockCount += read.RestockCount
-	sums.RestockValuation += read.RestockValuation
-	sums.ShippingLostCount += read.ShippingLostCount
-	sums.ShippingLostValuation += read.ShippingLostValuation
-	sums.ShippingBrokenCount += read.ShippingBrokenCount
-	sums.ShippingBrokenValuation += read.ShippingBrokenValuation
-
-	return sums
-}
-
-// withSales folds a sales read into a restock read of the same key — a restock read carries zero sales.
-func withSales(sums supplier_service_models.SupplierFigureSums, sales supplier_service_models.SupplierFigureSums) supplier_service_models.SupplierFigureSums {
-	sums.SalesCount += sales.SalesCount
-	sums.SalesValue += sales.SalesValue
-
-	return sums
-}
-
 // int64Array renders a Postgres array literal — "{1,2,3}" — passed as ONE parameter and cast in SQL. ⚠ Not a Go slice:
 // GORM expands a slice argument into a comma list, which is right for IN and wrong for an array.
 func int64Array(values []int64) string {
@@ -165,8 +128,9 @@ func parseDate(raw string) (time.Time, error) {
 // (the-team-filter-picks-any-selling-team).
 // The team of a sale is the team that owns the goods, the restocking team.
 //
-// ⚠ EACH TABLE IS READ ON ITS OWN and the two summed after — in Go for a fill, in one UNION ALL of the two GROUPED reads
-// for a ranking — never as a UNION ALL of their rows: under one aggregate Postgres plans that as a Parallel Append, and
+// ⚠ EACH TABLE IS READ ON ITS OWN and the two summed after — the headline's two sums side by side, a group's two GROUPED
+// reads joined on the key (supplierQuery.read) — never as a UNION ALL of their rows: under one aggregate Postgres plans
+// that as a Parallel Append, and
 // on a 30-day headline the workers' start-up alone took it from 9 to 40 ms (audits/services/supplier_service/
 // performances/SalesFold.md).
 //

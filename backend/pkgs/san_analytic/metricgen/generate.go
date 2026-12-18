@@ -201,6 +201,16 @@ func (w *writer) metric(m *Metric) {
 	w.P("// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted")
 	w.P("// field and a rate's sample field.")
 	w.P("Select(fields []", fieldType, ")")
+
+	// A key the query has no row for (the-answer-side-is-generated-too): its plain fields answer 0; whether an optional
+	// one answers 0 or stays unset is the reader's — selling shows a seller its money at 0 and a warehouse none (#467).
+	if len(m.Optionals()) > 0 {
+		w.P("// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader")
+		w.P("// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per")
+		w.P("// MetricData read, after the filters and the group.")
+		w.P("ZeroFilled() []", fieldType)
+	}
+
 	w.P("// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.")
 	w.P("AsOf(ctx ", w.q(contextPackage.Ident("Context")), ") (", w.q(timePackage.Ident("Time")), ", error)")
 	w.P("// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its")
@@ -244,6 +254,31 @@ func (w *writer) metric(m *Metric) {
 	w.P("}")
 	w.P("}")
 	w.P()
+
+	if optionals := m.Optionals(); len(optionals) > 0 {
+		w.P("// zero", row, " is the row of an asked key the query has no row for: every plain field 0, an optional field 0")
+		w.P("// when ZeroFilled names it and unset otherwise — a fresh row per key.")
+		w.P("func zero", row, "(fields []", fieldType, ") func() *", row, " {")
+		w.P("return func() *", row, " {")
+		w.P("r := &", row, "{}")
+		w.P()
+		w.P("for _, field := range fields {")
+		w.P("switch field {")
+
+		for _, field := range optionals {
+			w.P("case ", name, "_", field.Proto.GoName, ":")
+			w.P("r.", field.Proto.GoName, " = new(", strings.TrimPrefix(w.goType(field), "*"), ")")
+		}
+
+		w.P("}")
+		w.P("}")
+		w.P()
+		w.P("return r")
+		w.P("}")
+		w.P("}")
+		w.P()
+	}
+
 	w.P("// ", lower, "Columns are every field's column — what a read that never calls Select must return.")
 	w.P("var ", lower, "Columns = []string{")
 
@@ -523,19 +558,32 @@ func (w *writer) metricData(m *Metric) {
 	}
 
 	w.P("return func(keys ", keysType, ") (*", data, ", error) {")
+	// A query whose read cost hangs on the asked keys beyond `key IN` is told them first (Asker, the gap #468 found).
+	w.P("// A query that reads by the asked keys is told them first — before ZeroFilled and Query.")
+	w.P(w.rt("Ask"), "(query, keys)")
+	w.P()
+	// zero is what an asked key with no row answers (FillIDs) — nil: every field 0, no optional one to decide.
+	zero := "nil"
+	if len(m.Optionals()) > 0 {
+		zero = "zero"
+
+		w.P("zero := zero", name, "Row(query.ZeroFilled())")
+		w.P()
+	}
+
 	w.P("switch key {")
 
 	// by id
 	if m.ByID != nil {
-		w.answer(m, m.ByID, "KeyID", "FillIDs", "uint64", "keys.IDs")
+		w.answer(m, m.ByID, "KeyID", "FillIDs", "uint64", "keys.IDs", zero)
 	}
 
 	if m.ByDay != nil {
-		w.answer(m, m.ByDay, "KeyDay", "FillDays", "string", "keys.Days")
+		w.answer(m, m.ByDay, "KeyDay", "FillDays", "string", "keys.Days", zero)
 	}
 
 	w.P("default:")
-	w.P("row, err := ", w.rt("FillSummary"), "(query.Query(), ", lower, "Columns, (*", name, "Row).column)")
+	w.P("row, err := ", w.rt("FillSummary"), "(query.Query(), ", lower, "Columns, (*", name, "Row).column, ", zero, ")")
 	w.P("if err != nil {")
 	w.P("return nil, err")
 	w.P("}")
@@ -547,7 +595,7 @@ func (w *writer) metricData(m *Metric) {
 	w.P()
 }
 
-func (w *writer) answer(m *Metric, field *protogen.Field, key, fill, keyType, keys string) {
+func (w *writer) answer(m *Metric, field *protogen.Field, key, fill, keyType, keys, zero string) {
 	name := m.Message.GoIdent.GoName
 	lower := lowerFirst(name)
 	service := w.file_.Service
@@ -556,7 +604,7 @@ func (w *writer) answer(m *Metric, field *protogen.Field, key, fill, keyType, ke
 	items := field.Message.Fields[0]
 
 	w.P("case ", w.rt(key), ":")
-	w.P("rows, err := ", w.rt(fill), "(query.Query(), ", keys, ", ", lower, "Columns, (*", name, "Row).column)")
+	w.P("rows, err := ", w.rt(fill), "(query.Query(), ", keys, ", ", lower, "Columns, (*", name, "Row).column, ", zero, ")")
 	w.P("if err != nil {")
 	w.P("return nil, err")
 	w.P("}")

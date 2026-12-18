@@ -9,6 +9,6 @@ categories and the bundles. Business: [context.md](../../business/product/contex
 | [catalogue](catalogue.md) | 35 | | | |
 | [cross](cross.md) | 19 | | 2 | |
 | [pricing](pricing.md) | 5 | | | |
-| [bundle](bundle.md) | 15 | | 4 | 1 |
+| [bundle](bundle.md) | 16 | | 4 | |
 
 Planned, not discussed yet: the rest of cross, category.

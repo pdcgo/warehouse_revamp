@@ -77,6 +77,10 @@ type SettlementMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []SettlementMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []SettlementMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -123,6 +127,23 @@ func (r *SettlementMetricRow) column(name string) any {
 		return &r.PositionToDate
 	default:
 		return nil
+	}
+}
+
+// zeroSettlementMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroSettlementMetricRow(fields []SettlementMetricField) func() *SettlementMetricRow {
+	return func() *SettlementMetricRow {
+		r := &SettlementMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case SettlementMetric_TakeRate:
+				r.TakeRate = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -308,9 +329,14 @@ func readSettlementMetric(query SettlementMetricQueryIface, msg *v11.MetricDataR
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroSettlementMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, settlementMetricColumns, (*SettlementMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, settlementMetricColumns, (*SettlementMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -322,7 +348,7 @@ func readSettlementMetric(query SettlementMetricQueryIface, msg *v11.MetricDataR
 
 			return &v11.MetricData{M: &v11.MetricData_SettlementById{SettlementById: &v11.SettlementMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, settlementMetricColumns, (*SettlementMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, settlementMetricColumns, (*SettlementMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -334,7 +360,7 @@ func readSettlementMetric(query SettlementMetricQueryIface, msg *v11.MetricDataR
 
 			return &v11.MetricData{M: &v11.MetricData_SettlementByDay{SettlementByDay: &v11.SettlementMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), settlementMetricColumns, (*SettlementMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), settlementMetricColumns, (*SettlementMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -667,9 +693,12 @@ func readSettlementTypeMetric(query SettlementTypeMetricQueryIface, msg *v11.Met
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, settlementTypeMetricColumns, (*SettlementTypeMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, settlementTypeMetricColumns, (*SettlementTypeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -681,7 +710,7 @@ func readSettlementTypeMetric(query SettlementTypeMetricQueryIface, msg *v11.Met
 
 			return &v11.MetricData{M: &v11.MetricData_TypesById{TypesById: &v11.SettlementTypeMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, settlementTypeMetricColumns, (*SettlementTypeMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, settlementTypeMetricColumns, (*SettlementTypeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -693,7 +722,7 @@ func readSettlementTypeMetric(query SettlementTypeMetricQueryIface, msg *v11.Met
 
 			return &v11.MetricData{M: &v11.MetricData_TypesByDay{TypesByDay: &v11.SettlementTypeMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), settlementTypeMetricColumns, (*SettlementTypeMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), settlementTypeMetricColumns, (*SettlementTypeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

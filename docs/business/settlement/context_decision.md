@@ -4039,6 +4039,8 @@ flowchart LR
 | the cost, accepted | over a single day most shops fall under it and almost nobody ranks. That is right: a day's take rate is mostly timing, because the money lands days after the sale |
 | ✅ built *(2026-11-02)* | the proto option on `take_rate`; `rankSample` in `metric_shared.go` names `sales` as its sample, and its `init` refuses a rate with a minimum and no sample; `MetricSearch` orders the keys under the minimum after the rest, in key order; `TestMetricSearch_ATakeRateRanksOnlyAboveAMillionOfSales` is the example above, both ways; the Storybook stub ranks the same way. The Analytic screen offers the sort with no change of its own — it reads `can_sort` off the proto |
 
+🔄 *(2026-12-18, backlog #465)* **Where the sample is named moved into the proto** ([the-sort-is-generated-whole](../../technical/packages/san_analytic/context_decision.md#the-sort-is-generated-whole)): `take_rate`'s `metric_sort` names it, `rank_sample_field: "sales"`, and the generated search orders by it — `rankSample` in `metric_shared.go` is gone. The rule is unchanged: Toko C still follows, both ways.
+
 ## a-cancel-reverses-the-live-sale
 
 > Owner, in chat (2026-11-02): *"i follow your recomendation"* — confirming the overtaken list, which named [Q5](./context_clarify.md#question), *a cancel undoes

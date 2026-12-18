@@ -5042,6 +5042,8 @@
       "in": "Add capital",
       "out": "Withdraw capital",
       "help": "The business owner's own money, put in or taken out.",
+      "after": "{{name}} after: {{amount}}",
+      "belowZero": "{{name}} will be below zero. That is allowed, and it will be warned.",
       "notePlaceholder": "e.g. monthly top-up from the owner"
     },
     "reconcile": {

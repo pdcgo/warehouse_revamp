@@ -7,4 +7,4 @@ rules: [guide.md](../guide.md)
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [member](member.md) | | | | 51 |
+| [member](member.md) | 51 | | | |

@@ -1,5 +1,13 @@
 # Development state — supplier
 
+> 🔄 **2026-12-19 — the figures are answered by the generated code** (#469, the last slice of
+> [san_analytic](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)):
+> `MetricSearch` / `MetricData` are `supplierv1metric.SupplierAnalyticServiceMetrics`; supplier writes only its query —
+> `supplier_v1/metric_query.go` (`supplierQuery`: the filters, the group's key, both reports' reads, the broken rate and
+> its `units` as SQL columns). `metric_shared.go` keeps `parseFilters` and the scope for the two exports; the Supplier
+> Report's file ranks over the same query; the Statistik tab's file fills each step through `MetricData`. Nothing on
+> the screen changes.
+
 > 🔄 **2026-10-30 — the Supplier Report's search is back** ([the-supplier-report-keeps-its-search](../../business/analytic/rpc_provide_decision.md#the-supplier-report-keeps-its-search),
 > on merging `frada`): a typed `FILTER_TYPE_SUPPLIER_KEYWORD` on `metrics/suppliers`, matched as the supplier list's `q`
 > is, the headline what it found. `metrics/suppliers` filters by the window, the restocking team, one supplier and the

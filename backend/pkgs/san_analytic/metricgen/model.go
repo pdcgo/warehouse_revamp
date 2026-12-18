@@ -72,6 +72,19 @@ func (m *Metric) Sorts() []*Field {
 	return sorts
 }
 
+// Optionals are the metric's `optional` number fields — those a key may answer unset.
+func (m *Metric) Optionals() []*Field {
+	var optionals []*Field
+
+	for _, field := range m.Fields {
+		if field.Proto.Desc.HasPresence() {
+			optionals = append(optionals, field)
+		}
+	}
+
+	return optionals
+}
+
 func (m *Metric) hasKey(kind KeyKind) bool {
 	for _, group := range m.Groups {
 		if group.Key == kind {

@@ -3025,7 +3025,7 @@ both land (the report takes no lock); the approval caps them. Proved through the
 Built 2026-11-05 ([inventory-lost-counts-the-warehouses-custody-losses](../../business/analytic/rpc_provide_decision.md#inventory-lost-counts-the-warehouses-custody-losses),
 [inventory-lost-is-gross](../../business/analytic/rpc_provide_decision.md#inventory-lost-is-gross),
 [a-warehouse-sees-its-lost-amount](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-its-lost-amount)) —
-[inventory_analytic.proto](../../../proto/warehouse/inventory/v1/inventory_analytic.proto), `inventory_v1/lost_metric_*.go`.
+[inventory_analytic.proto](../../../proto/warehouse/inventory/v1/inventory_analytic.proto), `inventory_v1/lost_metric_*.go`. Since #468 the request checks, the sort and the answer are generated (`inventoryv1metric`, [san_analytic](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)); inventory writes the query (`inventory_metric_query.go`).
 
 | | |
 | --- | --- |
@@ -3058,8 +3058,8 @@ Built 2026-11-12, the backend ([the-four-inventory-metrics-filter-like-lost-stoc
 [ready-stock-is-folded-in-the-stock-changes-own-step](../../business/analytic/rpc_provide_decision.md#ready-stock-is-folded-in-the-stock-changes-own-step)) —
 [inventory_analytic.proto](../../../proto/warehouse/inventory/v1/inventory_analytic.proto),
 `inventory_v1/inventory_metric_{shared,restock,return,transfer,ready}.go`, served by Lost stock's two RPCs
-(`lost_metric_search.go` / `lost_metric_data.go` dispatch by `metric_id`; MetricData answers every asked metric, in the
-asked order). The screens are not wired yet.
+(`lost_metric_search.go` / `lost_metric_data.go`; MetricData answers every asked metric, in the asked order). Since
+#468 both are the generated `inventoryv1metric.InventoryAnalyticServiceMetrics`; inventory writes each metric's query (`inventory_metric_query.go`) — one statement per asked metric, Transfer's movements and in transit included. The screens are not wired yet.
 
 | metric (`metric_id`, oneof prefix) | fields — `field_stat_type` | its day | warehouse · seller · supplier |
 | --- | --- | --- | --- |
@@ -3076,7 +3076,7 @@ asked order). The screens are not wired yet.
 | a warehouse caller | a WAREHOUSE role (`isWarehouseRole` of the caller's role) gets Restock's (ordered, lost and accepted), Transfer's and Returned stock's value fields **unset** (optional — absent, not 0) and cannot sort by one (InvalidArgument); Restock's courier COD it reads ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)), and Ready stock's value ([a-warehouse-sees-ready-value-but-a-shelf-only-units](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-ready-value-but-a-shelf-only-units)) |
 | movements | the window's sum (headline = the sum of its rows) |
 | **positions** (Ready's two fields, in transit) | read at an EDGE, never summed over time: the headline and an id row at the window's last day; a time row at its period's last day — both cut by the window's end and by today; keys add up. Ready is read **backwards from today**: Σ batches now (key) − Σ changes after the edge (key) — a window ending today reads the batches alone. In transit is read live from `warehouse_transfers` × the out-leg's `batch_logs` (⚠ a box set lost stays in transit until it turns up and is accepted) |
-| search | MetricSearch ranks every key of the scope with any figure, in Go, the key DESC breaking ties, `has_next` past the page; key 0 (a batch naming no supplier) counts everywhere but is never a Supplier row. A position's time search ranks every period of the window up to today |
+| search | MetricSearch ranks every key of the scope with any figure past dust (whichever field is sorted), in SQL — the generated search over the metric's query since #468 — the key DESC breaking ties, `has_next` past the page; key 0 (a batch naming no supplier) counts everywhere but is never a Supplier row. A position's time search ranks every period of the window up to today |
 | source | `inventory_stock_daily_changes` (00042: day × warehouse × owner × product × supplier × `change_type`, the signed units and value of every `batch_logs` row) — Restock = `restock` + `restock_correction`, Transfer = `transfer_out` negated / `transfer_in` + `transfer_correction` (a received-count correction on its own day, signed), Returned stock = `return`, Ready = all; `inventory_door_daily_reports` (00042: a restock's or a return's broken / missing; 00056: a restock's ordered, lost and COD). Both folded by `inventory_ledgers.StockTransaction` ([database-schema.md](../../database-schema.md#the-four-inventory-metrics-reports-00042)) |
 
 ```mermaid

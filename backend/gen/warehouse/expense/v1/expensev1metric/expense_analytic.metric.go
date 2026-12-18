@@ -291,9 +291,12 @@ func readAdsExpenseMetric(query AdsExpenseMetricQueryIface, msg *v11.MetricDataR
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, adsExpenseMetricColumns, (*AdsExpenseMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, adsExpenseMetricColumns, (*AdsExpenseMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -305,7 +308,7 @@ func readAdsExpenseMetric(query AdsExpenseMetricQueryIface, msg *v11.MetricDataR
 
 			return &v11.MetricData{M: &v11.MetricData_AdsById{AdsById: &v11.AdsExpenseMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, adsExpenseMetricColumns, (*AdsExpenseMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, adsExpenseMetricColumns, (*AdsExpenseMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -317,7 +320,7 @@ func readAdsExpenseMetric(query AdsExpenseMetricQueryIface, msg *v11.MetricDataR
 
 			return &v11.MetricData{M: &v11.MetricData_AdsByDay{AdsByDay: &v11.AdsExpenseMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), adsExpenseMetricColumns, (*AdsExpenseMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), adsExpenseMetricColumns, (*AdsExpenseMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -829,9 +832,12 @@ func readExpensesMetric(query ExpensesMetricQueryIface, msg *v11.MetricDataReque
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, expensesMetricColumns, (*ExpensesMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, expensesMetricColumns, (*ExpensesMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -843,7 +849,7 @@ func readExpensesMetric(query ExpensesMetricQueryIface, msg *v11.MetricDataReque
 
 			return &v11.MetricData{M: &v11.MetricData_ExpensesById{ExpensesById: &v11.ExpensesMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, expensesMetricColumns, (*ExpensesMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, expensesMetricColumns, (*ExpensesMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -855,7 +861,7 @@ func readExpensesMetric(query ExpensesMetricQueryIface, msg *v11.MetricDataReque
 
 			return &v11.MetricData{M: &v11.MetricData_ExpensesByDay{ExpensesByDay: &v11.ExpensesMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), expensesMetricColumns, (*ExpensesMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), expensesMetricColumns, (*ExpensesMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

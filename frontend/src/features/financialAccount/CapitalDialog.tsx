@@ -24,14 +24,21 @@ import { useTeam } from "../team/TeamContext";
 // ON A SELLING TEAM'S ACCOUNT the act is also Biaya's Setoran modal / Prive — one record, two doors
 // (prive-and-deposit-on-pengeluaran-are-the-accounts-capital; the server records it there from the account row), and the
 // dialog says so in one line. A warehouse team's Setor / Tarik Modal stays on the account page alone: no line.
+//
+// ⚠ GOING BELOW ZERO IS ALLOWED, and Tarik Modal says so before it happens rather than refusing — as the transfer
+// dialog does (below-zero-is-warned-never-refused; acceptance financial_account/capital.md 15, #477): the balance
+// after the act under the amount, and the transfer's own warning line once a withdrawal would take it under zero.
 export function CapitalDialog({
   teamId,
   account,
+  balance,
   open,
   onOpenChange,
 }: {
   teamId: bigint;
   account: FinancialAccount;
+  /** The account's balance now — for the "after" line and the below-zero warning. Undefined while it loads. */
+  balance: number | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -51,6 +58,10 @@ export function CapitalDialog({
 
   const value = amount === "" ? 0 : Number(amount);
   const canSave = value > 0 && occurredOn !== "";
+  // The sign is the server's to apply (capital-joins-the-types); the dialog only previews it.
+  const after = balance === undefined ? undefined : direction === CapitalDirection.OUT ? balance - value : balance + value;
+  // Only a WITHDRAWAL takes an account under zero — Setor never does, even on an account already below it.
+  const belowZero = direction === CapitalDirection.OUT && after !== undefined && after < 0 && value > 0;
 
   function submit() {
     setError("");
@@ -103,7 +114,18 @@ export function CapitalDialog({
         <Field.Label>{t("financialAccounts.amount")}</Field.Label>
         <CurrencyInput value={amount} data-testid="capital-amount" onChange={setAmount} />
         <Field.HelperText>{t("financialAccounts.capital.help")}</Field.HelperText>
+        {after !== undefined && (
+          <Field.HelperText data-testid="capital-after">
+            {t("financialAccounts.capital.after", { name: account.name, amount: formatRupiahNumber(after) })}
+          </Field.HelperText>
+        )}
       </Field.Root>
+
+      {belowZero && (
+        <Text fontSize="sm" color="fg.warning" data-testid="capital-below-zero">
+          {t("financialAccounts.capital.belowZero", { name: account.name })}
+        </Text>
+      )}
 
       <Field.Root required>
         <Field.Label>{t("financialAccounts.movedOn")}</Field.Label>

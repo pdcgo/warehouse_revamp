@@ -19,7 +19,8 @@ import (
 // reading a date range, a page of keys, the ORDER BY of a search, and the scan that refuses a missing column.
 //
 // The service behind a metric writes only its query: a `key` column (none for the summary) and one column per selected
-// field, named after the field's proto name (the-answer-side-is-generated-too).
+// field, named after the field's proto name (the-answer-side-is-generated-too). A request the service's tables cannot
+// answer (settlement's shop with a person) is refused by the query itself — Refuse — never by a hand-written check.
 
 // DateLayout is a metric's day: a Jakarta date, `YYYY-MM-DD` (a-day-is-a-jakarta-date-string).
 const DateLayout = time.DateOnly
@@ -38,8 +39,26 @@ func NotSortable(metric string, field string) error {
 		fmt.Errorf("%w: %s has no field %q that carries can_sort", ErrNotSortable, metric, field))
 }
 
+// readError is a read that failed — Internal; but a refusal the metric's query carries (Refuse) comes back as it is.
 func readError(err error) error {
+	var refused *connect.Error
+
+	if errors.As(err, &refused) {
+		return refused
+	}
+
 	return connect.NewError(connect.CodeInternal, err)
+}
+
+// Refuse is the query a metric returns for a request its tables cannot answer — a combination of filters and group no
+// table holds (settlement's shop with a person, one-settlement-metric-reads-both-tables). No SQL runs: the generated
+// search or fill returns err as it is, so `Refuse(db, Invalidf(…))` answers InvalidArgument, never Internal.
+func Refuse(db *gorm.DB, err error) *gorm.DB {
+	tx := db.Session(&gorm.Session{NewDB: true})
+
+	_ = tx.AddError(err)
+
+	return tx
 }
 
 // Key is what a row of a grouped read is keyed by.
@@ -166,6 +185,24 @@ func ReadKeys(group analytic_basev1.GroupType, keys *analytic_basev1.MetricKeys)
 		}
 
 		return Keys{IDs: keys.GetIds().GetIds()}, nil
+	}
+}
+
+// Asker is a metric query that is told the keys a MetricData fill asks for, before its ZeroFilled and Query — for a
+// read whose COST hangs on them beyond the generated `key IN`: a position read backwards from today needs the changes
+// after the EARLIEST asked period, never the window's first (inventory's Ready stock — the gap #468 found: `key IN`
+// narrows the periods, but cannot move that bound, and a year by day read a year of changes for a page of 20 days).
+// Optional: a query that is no Asker reads as before. A search is never told keys — it ranks every key of the scope.
+type Asker interface {
+	Asked(keys Keys)
+}
+
+// Ask tells a metric query that is an Asker the keys a fill asks for. The generated MetricData calls it first in
+// every read.
+func Ask(query any, keys Keys) {
+	asker, ok := query.(Asker)
+	if ok {
+		asker.Asked(keys)
 	}
 }
 
@@ -383,12 +420,31 @@ func keysIn(query *gorm.DB, keys any) *gorm.DB {
 		Where("g.key IN ?", keys)
 }
 
-// FillIDs reads the asked ids: every one comes back, an id the query has no row for as a zero T — never missing
+// zeroOf is the row of an asked key the query has no row for: `zero`'s, or a zero T when the metric gives none.
+func zeroOf[T any](zero func() *T) *T {
+	if zero == nil {
+		return new(T)
+	}
+
+	return zero()
+}
+
+// FillIDs reads the asked ids: every one comes back, an id the query has no row for as `zero` — never missing
 // (the-fill-step-scopes-its-numbers-by-the-filters). Whether id 0 is a row is the query's business.
-func FillIDs[T any](query *gorm.DB, ids []uint64, columns []string, column func(*T, string) any) (map[uint64]*T, error) {
+//
+// `zero` is the row of a key with nothing — a fresh one per key; nil is a zero T, every optional field unset. A metric
+// whose optional fields its reader is shown at 0 (selling's money to a seller) says which through its query's
+// ZeroFilled, and the generated code builds `zero` from it (the-answer-side-is-generated-too, the gap #467 found).
+func FillIDs[T any](
+	query *gorm.DB,
+	ids []uint64,
+	columns []string,
+	column func(*T, string) any,
+	zero func() *T,
+) (map[uint64]*T, error) {
 	items := make(map[uint64]*T, len(ids))
 	for _, id := range ids {
-		items[id] = new(T)
+		items[id] = zeroOf(zero)
 	}
 
 	if len(ids) == 0 {
@@ -415,10 +471,16 @@ func FillIDs[T any](query *gorm.DB, ids []uint64, columns []string, column func(
 }
 
 // FillDays reads the asked days, as FillIDs reads ids.
-func FillDays[T any](query *gorm.DB, days []string, columns []string, column func(*T, string) any) (map[string]*T, error) {
+func FillDays[T any](
+	query *gorm.DB,
+	days []string,
+	columns []string,
+	column func(*T, string) any,
+	zero func() *T,
+) (map[string]*T, error) {
 	items := make(map[string]*T, len(days))
 	for _, day := range days {
-		items[day] = new(T)
+		items[day] = zeroOf(zero)
 	}
 
 	if len(days) == 0 {
@@ -444,8 +506,8 @@ func FillDays[T any](query *gorm.DB, days []string, columns []string, column fun
 	return items, nil
 }
 
-// FillSummary reads the headline: one row; none reads as a zero T.
-func FillSummary[T any](query *gorm.DB, columns []string, column func(*T, string) any) (*T, error) {
+// FillSummary reads the headline: one row; none reads as `zero` (nil: a zero T).
+func FillSummary[T any](query *gorm.DB, columns []string, column func(*T, string) any, zero func() *T) (*T, error) {
 	rows, err := ScanRows(query, KeyNone, columns, column)
 	if err != nil {
 		return nil, err
@@ -453,7 +515,7 @@ func FillSummary[T any](query *gorm.DB, columns []string, column func(*T, string
 
 	switch len(rows) {
 	case 0:
-		return new(T), nil
+		return zeroOf(zero), nil
 	case 1:
 		return &rows[0].Figures, nil
 	default:

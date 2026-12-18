@@ -395,8 +395,11 @@ func TestReportAcceptance_3_OpeningNetChangeTransferNetsToZero(t *testing.T) {
 	})
 }
 
-// 4 — selling:all want to know what moved the money, call MetricSearch → account card: Account 1 (biggest) · provider
-// card: BCA (biggest). The *of 2* counts are the wording row reported with this pass — every seed account is a key.
+// 4 — selling:all want to know what moved the money, call MetricSearch → account card: Account 1, biggest of 5
+// accounts · provider card: BCA, biggest of 4 providers. The card's *of N* is the ranking's length (ReportSummary): an
+// ACCOUNT group holds every account of the team with a row up to the window's end, a quiet one included, and a
+// PROVIDER group the providers of those accounts — Account 1 to Account 5 hold BCA, BNI, ShopeePay and cash (Account 5
+// is BCA TikTok, so it shares BCA).
 func TestReportAcceptance_4_AccountAndProviderCards(t *testing.T) {
 	raEachRole(t, &financial_accountv1.MetricSearchRequest{}, raSellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := raMovedTheMoney(t, role)
@@ -406,9 +409,17 @@ func TestReportAcceptance_4_AccountAndProviderCards(t *testing.T) {
 			t.Errorf("account card: Account 1, biggest: the ranking reads %v — want Account 1 (%d) first", accounts, w.id("Account 1"))
 		}
 
+		if len(accounts) != 5 {
+			t.Errorf("account card: biggest of 5 accounts: the ranking holds %d (%v)", len(accounts), accounts)
+		}
+
 		providers := w.search(t, analytic_basev1.GroupType_GROUP_TYPE_PROVIDER)
 		if len(providers) == 0 || providers[0] != uint64(raBCA) {
 			t.Errorf("provider card: BCA, biggest: the ranking reads %v — want BCA (%d) first", providers, raBCA)
+		}
+
+		if len(providers) != 4 {
+			t.Errorf("provider card: biggest of 4 providers: the ranking holds %d (%v)", len(providers), providers)
 		}
 	})
 }

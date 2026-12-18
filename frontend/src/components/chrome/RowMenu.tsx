@@ -21,7 +21,7 @@ export interface RowMenuItem {
   disabled?: boolean;
   /**
    * Why a greyed item is greyed, said small and muted on the label's line, after it — *Arsipkan · hanya saat nol*, as the
-   * accounts list has always drawn it (acceptance financial_account/account.md #25: *"only at zero" beside it*). Test id
+   * accounts list has always drawn it (acceptance financial_account/account.md #27: *"only at zero" beside it*). Test id
    * `<testId>-hint`, on the desktop menu and the phone sheet alike.
    */
   hint?: string;

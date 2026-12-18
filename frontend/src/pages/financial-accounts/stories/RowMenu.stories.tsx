@@ -10,7 +10,7 @@ import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, UNKNOWN, loaded } from "./kit";
 // (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) read for an account, which has no status steps —
 // the frequent pair stays on the row (transfer-and-reconcile-sit-on-the-row), NEVER also in the ⋯; the ⋯ at the row's
 // right end holds the rest, Arsipkan last, red, after a rule, greyed with *hanya saat nol* after it while the balance is
-// not zero (an-account-is-archived-only-at-zero; acceptance financial_account/account.md #25: *"only at zero" beside it*). A right-click opens nothing of ours; nothing here opens the account.
+// not zero (an-account-is-archived-only-at-zero; acceptance financial_account/account.md #27: *"only at zero" beside it*). A right-click opens nothing of ours; nothing here opens the account.
 // A phone block's ⋯ is a bottom sheet with every action — it has no buttons. The page's stories are grouped by the part
 // of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 

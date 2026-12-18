@@ -2,10 +2,8 @@ package inventory_v1
 
 import (
 	"fmt"
-	"strings"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"gorm.io/gorm"
 )
 
 // RESTOCK — `metrics/inventory/restock` (the-inventory-metrics-prototype-is-accepted, widened before the accept by
@@ -39,11 +37,11 @@ var restockFields = []protoreflect.Name{
 // the accept.
 var restockDoorFields = []string{"ordered_count", "ordered_value", "lost_count", "lost_value", "cod_amount"}
 
-func readRestock(db *gorm.DB, q stockQuery) (map[string]figures, error) {
+func readRestock(q *stockQuery) (string, []any) {
 	src, args := doorMovementSource("restock", "'restock', 'restock_correction'", "accepted_count", "accepted_value", q,
 		restockDoorFields...)
 
-	return readMovement(db, q, src, args, restockFields)
+	return readMovement(q, src, args, restockFields)
 }
 
 // doorMovementSource is a stock-in with a door — a restock's or a return's: its change rows (units and value, one
@@ -52,7 +50,7 @@ func readRestock(db *gorm.DB, q stockQuery) (map[string]figures, error) {
 // `doorExtra` — door columns the change rows read as 0 (Restock's ordered, lost and COD). `kind` (the door source),
 // `changeTypes` (the change rows' quoted type list) and `doorExtra` are constants of this file's callers, never a
 // request's.
-func doorMovementSource(kind, changeTypes, countColumn, valueColumn string, q stockQuery, doorExtra ...string) (string, []any) {
+func doorMovementSource(kind, changeTypes, countColumn, valueColumn string, q *stockQuery, doorExtra ...string) (string, []any) {
 	changeScope, changeArgs := scopeSQL(reportColumns("c"), q.reader, q.filters)
 	doorScope, doorArgs := scopeSQL(reportColumns("d"), q.reader, q.filters)
 
@@ -78,24 +76,4 @@ WHERE d.source = '%[3]s' AND %[6]s AND %[7]s`,
 		changeExtra, doorExtraCols)
 
 	return sql, append(changeArgs, doorArgs...)
-}
-
-// readMovement sums a movement metric's rows over the window — the headline, or grouped by the query's key (the asked
-// keys, or every key for a search). ONE statement.
-func readMovement(db *gorm.DB, q stockQuery, src string, args []any, fields []protoreflect.Name) (map[string]figures, error) {
-	sums := make([]string, 0, len(fields))
-	for _, f := range fields {
-		sums = append(sums, fmt.Sprintf("COALESCE(SUM(r.%s), 0)::float8", f))
-	}
-
-	if q.summary() {
-		return scanFigures(db, false, fields, "SELECT "+strings.Join(sums, ", ")+" FROM ("+src+") AS r", args...)
-	}
-
-	where, keyArgs := q.keyFilter()
-
-	sql := "SELECT " + keyText(q.key) + " AS key, " + strings.Join(sums, ", ") +
-		" FROM (" + src + ") AS r" + where + " GROUP BY 1"
-
-	return scanFigures(db, true, fields, sql, append(args, keyArgs...)...)
 }

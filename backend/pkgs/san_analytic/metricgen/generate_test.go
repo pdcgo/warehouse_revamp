@@ -157,6 +157,14 @@ func TestGeneratedRules(t *testing.T) {
 		{"the constructor keeps the reader rule", "NewSaleMetricQuery(ctx context.Context, teamID uint64) (SaleMetricQueryIface, error)"},
 		{"a required filter is checked", `san_metric.Invalidf("%s requires %s", SaleMetricID, required)`},
 		{"RawSql is generated, never written", "func SaleMetricRawSql(query SaleMetricQueryIface) string"},
+		{"a metric with an optional field asks the query which it answers at 0 for a key with nothing",
+			"ZeroFilled() []SaleMetricField"},
+		{"the fill's zero is built from that answer, once per read", "zero := zeroSaleMetricRow(query.ZeroFilled())"},
+		{"an optional field ZeroFilled names is SET at 0", "r.TakeRate = new(float64)"},
+		{"the zero reaches the fill", "(*SaleMetricRow).column, zero)"},
+		{"a metric with no optional field fills a plain zero", "(*VisitMetricRow).column, nil)"},
+		{"a fill tells the query its keys before it reads", "san_metric.Ask(query, keys)\n\n		zero := zeroSaleMetricRow(query.ZeroFilled())"},
+		{"a metric with no optional field is told them too", "san_metric.Ask(query, keys)\n\n		switch key {"},
 	}
 
 	for _, must := range musts {
@@ -173,6 +181,8 @@ func TestGeneratedRules(t *testing.T) {
 		{"no sort method — the sort is generated whole", "SortBy"},
 		{"the message package is untouched — no gorm there", "package shopv1\n"},
 		{"a metric with no id group has no ByID answer", "VisitMetricByID"},
+		{"a metric with no optional field has nothing to zero-fill", "ZeroFilled() []VisitMetricField"},
+		{"a plain field is never asked about — it answers 0", "case SaleMetric_Sales:\n				r.Sales"},
 	}
 
 	for _, never := range nevers {

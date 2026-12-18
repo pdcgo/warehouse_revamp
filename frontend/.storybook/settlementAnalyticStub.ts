@@ -146,16 +146,17 @@ function fieldOf(figures: ReturnType<typeof figuresOf>, metricId: string, field:
 }
 
 /**
- * What a rate's minimum COUNTS — the service's `rankSample`: the take rate's is the key's sales, in rupiah
- * (a-take-rate-ranks-above-one-million-of-sales). The minimum itself is read off the proto, as the service reads it.
+ * A rate's minimum and what it COUNTS, both read off the proto as the service's generated sort reads them
+ * (`rank_min_sample`, `rank_sample_field`): the take rate ranks only the keys whose sales reach Rp 1.000.000
+ * (a-take-rate-ranks-above-one-million-of-sales). Any other field ranks on itself, with no minimum.
  */
-const RANK_SAMPLE: Record<string, string> = { take_rate: "sales" };
-
-function rankMinimum(metricId: string, field: string): number {
-  if (metricId !== "metrics/settlement") return 0;
+function rankOption(metricId: string, field: string): { minimum: number; sample: string } {
+  if (metricId !== "metrics/settlement") return { minimum: 0, sample: field };
   const descriptor = SettlementMetricSchema.fields.find((f) => f.name === field);
+  if (!descriptor) return { minimum: 0, sample: field };
+  const option = getOption(descriptor, metric_sort);
 
-  return descriptor ? Number(getOption(descriptor, metric_sort).rankMinSample) : 0;
+  return { minimum: Number(option.rankMinSample), sample: option.rankSampleField || field };
 }
 
 export const settlementAnalyticService: Partial<ServiceImpl<typeof SettlementAnalyticService>> = {
@@ -192,7 +193,7 @@ export const settlementAnalyticService: Partial<ServiceImpl<typeof SettlementAna
     const metricId = req.sort?.metricId ?? "";
     const field = req.sort?.field ?? "";
     const time = TIME[req.groupBy];
-    const sampleField = RANK_SAMPLE[field] ?? field;
+    const { minimum, sample: sampleField } = rankOption(metricId, field);
 
     let ranked: { key: string; value: number; sample: number; tie: string }[];
 
@@ -229,7 +230,6 @@ export const settlementAnalyticService: Partial<ServiceImpl<typeof SettlementAna
 
     // A rate with a minimum ranks only the keys whose sample reaches it; the rest follow, in key order, whichever way
     // it is sorted (a-rate-ranks-only-above-its-minimum-sample).
-    const minimum = rankMinimum(metricId, field);
     const sign = req.sort?.sortType === SortType.ASC ? 1 : -1;
     const byTie = (a: { tie: string }, b: { tie: string }) => (a.tie < b.tie ? 1 : a.tie > b.tie ? -1 : 0);
     ranked.sort((a, b) => {

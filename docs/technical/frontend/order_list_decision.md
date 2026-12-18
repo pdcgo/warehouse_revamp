@@ -651,6 +651,8 @@ flowchart LR
 
 ✅ **Built 2026-11-20 (backlog #98).** A change stamps `orders.receipt_changed_at` (selling `00054`) — a request that changes nothing stamps nothing — and the dialog says so in one line (`edit-receipt-reprint-hint`) when the label was already printed (`Order.label_printed_at_unix`); a marked parcel is refused at the handover ([a-parcel-marked-for-reprint-is-not-handed-over](../../business/inventory/order_decision.md#a-parcel-marked-for-reprint-is-not-handed-over)).
 
+🔄 *(2026-12-09)* Edit Resi also opens from San Warehouse Extension's side panel — *Unggah Resi* / *Ganti Resi* on the order card of an order before handover (owner A): [the-panel-uploads-the-label-file](san_warehouse_extension_decision.md#the-panel-uploads-the-label-file), #337.
+
 ---
 
 ## the-seller-list-filters-by-warehouse

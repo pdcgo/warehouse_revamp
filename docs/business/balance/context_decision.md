@@ -970,6 +970,10 @@ not lost, and it no longer runs as a test.
 ⚠ **The tag is the deferral made visible in the code**, and it must come off when the daily report
 comes back. It is not a fix.
 
+🔄 *(2026-12-15)* **The selling team's daily report is back** — as Laporan Keuangan's **Harian** tab, for both team types, and the warehouse's statement moves into it: [the-financial-report-has-a-harian-tab](../financial_report/context_decision.md#the-financial-report-has-a-harian-tab) (owner A, not yet built — #454 prototype, #455 read, #456 live). Q8 is answered by it: the daily report is Laporan Keuangan's, read from each owning service. The 80% warning's daily-report half stays deferred.
+
+🔄 *(2026-12-15, later)* **Not as a table of days.** The owner moved Harian into the periods (*"harian is in group bulanan and tahunan, not tab"*): Laporan Keuangan on Harian is ONE day's Laba Rugi and Neraca beside the day before; the warehouse's statement does **not** move — its Laporan stays — [harian-is-a-period-beside-bulanan-and-tahunan](../financial_report/context_decision.md#harian-is-a-period-beside-bulanan-and-tahunan). A selling team's day-by-day table stays deferred.
+
 ## found-posts-without-a-handshake
 
 > The owner, in chat — *"q2 no"*, answering [Q2](./context_clarify.md#question).

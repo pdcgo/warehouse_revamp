@@ -18,12 +18,12 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //
 // The section's other ids (FA = backend/services/financial_account_service/financial_account_v1/
 // account_acceptance_test.go, FD = frontend/src/pages/financial-account-detail/stories/):
-//   - 44 (the same rows, selling:all), unittest → FA TestAccountAcceptance_41_LogListRowsWithBalanceAfter
-//   - 45 (filter type: expense — a filter has no e2e), unittest → FA TestAccountAcceptance_42_LogListFilterExpense
+//   - 44 (the same rows, selling:all), unittest → FA TestAccountAcceptance_40_LogListRowsWithBalanceAfter
+//   - 45 (filter type: expense — a filter has no e2e), unittest → FA TestAccountAcceptance_41_LogListFilterExpense
 //   - 46 checked cheaper (frontend, FD RowOrigin.stories.tsx "account 43 · transfer by hand, withdrawal automatic")
 //   - 47 (the transfer row names its maker), unittest → FA TestAccountAcceptance_43_LogListTransferNamesItsMaker
 //   - 48 checked cheaper (frontend, FD RowOrigin.stories.tsx "account 44 · dated yesterday, recorded today")
-//   - 49 (moved yesterday, recorded today), unittest → FA TestAccountAcceptance_44_LogListMovedYesterdayRecordedToday
+//   - 49 (moved yesterday, recorded today), unittest → FA TestAccountAcceptance_45_LogListMovedYesterdayRecordedToday
 //
 // Account 1 = this test's "E2E BCA Baris S <SUFFIX>" (bank BCA).
 //

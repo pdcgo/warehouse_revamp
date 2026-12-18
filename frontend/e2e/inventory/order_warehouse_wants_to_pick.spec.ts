@@ -116,7 +116,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - `set picked refused` — the owner's page counted every unit while the order was processed; another person of the
 //   warehouse (its admin) moves it to packed first; the owner's Mark Packed is answered "not moved, already packed",
 //   the order stays packed, and its timeline still has ONE Packed step — the other person's.
-// - `message says already picked` — the page says so: its toast reads "already packed".
+// - `message says already packed` — the page says so: its toast reads "already packed" (the then read *already picked*
+//   until #476 reworded it to the screen's words).
 test.describe("warehouse:owner wants to validate an order's package", () => {
   test.describe.configure({ timeout: 180_000 });
 
@@ -772,7 +773,7 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       await expect.soft(otherPage.getByTestId("order-timeline-packed-by")).not.toContainText(username(OWNER.key));
     });
 
-    await test.step("then: message says already picked", async () => {
+    await test.step("then: message says already packed", async () => {
       await expect(page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "already packed" })).toBeVisible();
     });
 

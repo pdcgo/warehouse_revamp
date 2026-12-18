@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"gorm.io/gorm"
 )
 
 // TRANSFER — `metrics/inventory/transfer`, each side on its own day (a-transfer-counts-each-side-on-its-own-day):
@@ -25,13 +24,13 @@ import (
 // Two rows per transfer, one per side, so the warehouse filter matches either side and by warehouse each warehouse
 // shows its own. A warehouse reads the units only.
 
-var (
-	transferMoveFields    = []protoreflect.Name{"sent_count", "sent_value", "received_count", "received_value"}
-	transferTransitFields = []protoreflect.Name{"in_transit_count", "in_transit_value"}
-)
+var transferMoveFields = []protoreflect.Name{"sent_count", "sent_value", "received_count", "received_value"}
 
-func readTransfer(db *gorm.DB, q stockQuery) (map[string]figures, error) {
-	scope, args := scopeSQL(reportColumns("c"), q.reader, q.filters)
+// readTransfer is the movements beside in transit — ONE statement: the headline, the window's movements beside in
+// transit at its edge; or a row per key, the two reads' rows of a key added together (each read's own fields, the
+// other's 0), so a key is any key with a movement or something in transit.
+func readTransfer(q *stockQuery) (string, []any) {
+	scope, scopeArgs := scopeSQL(reportColumns("c"), q.reader, q.filters)
 
 	src := `
 SELECT c.day, c.warehouse_id, c.team_id, c.product_id, c.supplier_id,
@@ -42,31 +41,39 @@ SELECT c.day, c.warehouse_id, c.team_id, c.product_id, c.supplier_id,
 FROM inventory_stock_daily_changes c
 WHERE c.change_type IN ('transfer_out', 'transfer_in', 'transfer_correction') AND ` + windowSQL("c.day", q.filters) + ` AND ` + scope
 
-	out, err := readMovement(db, q, src, args, transferMoveFields)
-	if err != nil {
-		return nil, err
+	moves, moveArgs := readMovement(q, src, scopeArgs, transferMoveFields)
+	transit, transitArgs := readTransit(q)
+
+	args := make([]any, 0, len(moveArgs)+len(transitArgs))
+	args = append(args, moveArgs...)
+	args = append(args, transitArgs...)
+
+	if q.summary() {
+		return `
+SELECT m.sent_count, m.sent_value, m.received_count, m.received_value, t.in_transit_count, t.in_transit_value
+FROM (` + moves + `) AS m CROSS JOIN (` + transit + `) AS t`, args
 	}
 
-	transit, err := readTransit(db, q)
-	if err != nil {
-		return nil, err
-	}
-
-	for k, f := range transit {
-		if out[k] == nil {
-			out[k] = figures{}
-		}
-
-		out[k].add(f)
-	}
-
-	return out, nil
+	return `
+SELECT u.key,
+       SUM(u.sent_count) AS sent_count, SUM(u.sent_value) AS sent_value,
+       SUM(u.received_count) AS received_count, SUM(u.received_value) AS received_value,
+       SUM(u.in_transit_count) AS in_transit_count, SUM(u.in_transit_value) AS in_transit_value
+FROM (
+    SELECT m.key, m.sent_count, m.sent_value, m.received_count, m.received_value,
+           0::float8 AS in_transit_count, 0::float8 AS in_transit_value
+    FROM (` + moves + `) AS m
+    UNION ALL
+    SELECT t.key, 0::float8, 0::float8, 0::float8, 0::float8, t.in_transit_count, t.in_transit_value
+    FROM (` + transit + `) AS t
+) AS u
+GROUP BY u.key`, args
 }
 
 // transitSource is every out-leg take row of a transfer that may be in transit between `first` and `last` (created by
 // the last edge, not ended before the first): the RECEIVING warehouse, the batch's owner, product and supplier, the day
 // the units left, the day the transfer ended (accepted or cancelled; none yet), and the units and value on the road.
-func transitSource(q stockQuery, first, last time.Time) (string, []any) {
+func transitSource(q *stockQuery, first, last time.Time) (string, []any) {
 	scope, args := scopeSQL(keyColumns{
 		warehouse: "t.to_warehouse_id", team: "b.team_id", product: "b.product_id", supplier: "b.supplier_id",
 	}, q.reader, q.filters)
@@ -89,62 +96,39 @@ WHERE t.outbound_transaction_id IS NOT NULL
 	return sql, args
 }
 
-// readTransit is in transit at the edge — the window's for the headline and an id row, each period's for a time group.
-func readTransit(db *gorm.DB, q stockQuery) (map[string]figures, error) {
-	fields := transferTransitFields
-	sums := "COALESCE(SUM(r.in_transit_count), 0)::float8, COALESCE(SUM(r.in_transit_value), 0)::float8"
+// readTransit is in transit at the edge — the window's for the headline and an id row, each period's for a time group
+// (stockQuery.edges).
+func readTransit(q *stockQuery) (string, []any) {
+	sums := "COALESCE(SUM(r.in_transit_count), 0)::float8 AS in_transit_count, " +
+		"COALESCE(SUM(r.in_transit_value), 0)::float8 AS in_transit_value"
 
-	if q.summary() || !q.key.isDay {
+	key := metricKey(q.group)
+
+	if q.summary() || !key.isDay {
 		edge := windowEdge(q.filters, q.today)
 		src, args := transitSource(q, edge, edge)
-		at := fmt.Sprintf(" AND r.start_day <= %[1]s AND (r.end_day IS NULL OR r.end_day > %[1]s)", dayLiteral(edge))
+		at := fmt.Sprintf("r.start_day <= %[1]s AND (r.end_day IS NULL OR r.end_day > %[1]s)", dayLiteral(edge))
 
 		if q.summary() {
-			return scanFigures(db, false, fields, "SELECT "+sums+" FROM ("+src+") AS r WHERE TRUE"+at, args...)
+			return "SELECT " + sums + " FROM (" + src + ") AS r WHERE " + at, args
 		}
 
-		where, keyArgs := q.keyFilter()
-		if where == "" {
-			where = " WHERE TRUE"
-		}
-
-		sql := "SELECT " + keyText(q.key) + " AS key, " + sums + " FROM (" + src + ") AS r" + where + at + " GROUP BY 1"
-
-		return scanFigures(db, true, fields, sql, append(args, keyArgs...)...)
+		return "SELECT " + key.sql + " AS key, " + sums + " FROM (" + src + ") AS r WHERE " + at + " GROUP BY 1", args
 	}
 
 	edges := q.edges()
 	if len(edges) == 0 {
-		return map[string]figures{}, nil
+		return "SELECT NULL::date AS key, 0::float8 AS in_transit_count, 0::float8 AS in_transit_value WHERE FALSE", nil
 	}
 
 	first, last := edgeBounds(edges)
 	src, args := transitSource(q, first, last)
 
-	sql := `
+	return `
 WITH r AS (` + src + `),
      e(key, edge) AS (` + edgeValues(edges) + `)
-SELECT to_char(e.key, 'YYYY-MM-DD') AS key, ` + sums + `
+SELECT e.key AS key, ` + sums + `
 FROM e
 JOIN r ON r.start_day <= e.edge AND (r.end_day IS NULL OR r.end_day > e.edge)
-GROUP BY e.key`
-
-	return scanFigures(db, true, fields, sql, args...)
-}
-
-// edgeBounds is the earliest and the latest edge.
-func edgeBounds(edges map[string]time.Time) (time.Time, time.Time) {
-	var first, last time.Time
-
-	for _, e := range edges {
-		if first.IsZero() || e.Before(first) {
-			first = e
-		}
-
-		if last.IsZero() || e.After(last) {
-			last = e
-		}
-	}
-
-	return first, last
+GROUP BY e.key`, args
 }

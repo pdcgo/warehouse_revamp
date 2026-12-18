@@ -75,6 +75,10 @@ type OrderCreatedMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []OrderCreatedMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []OrderCreatedMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -109,6 +113,25 @@ func (r *OrderCreatedMetricRow) column(name string) any {
 		return &r.MpTotal
 	default:
 		return nil
+	}
+}
+
+// zeroOrderCreatedMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroOrderCreatedMetricRow(fields []OrderCreatedMetricField) func() *OrderCreatedMetricRow {
+	return func() *OrderCreatedMetricRow {
+		r := &OrderCreatedMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case OrderCreatedMetric_CreatedTotal:
+				r.CreatedTotal = new(float64)
+			case OrderCreatedMetric_MpTotal:
+				r.MpTotal = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -296,9 +319,14 @@ func readOrderCreatedMetric(query OrderCreatedMetricQueryIface, msg *v11.MetricD
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroOrderCreatedMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderCreatedMetricColumns, (*OrderCreatedMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderCreatedMetricColumns, (*OrderCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -310,7 +338,7 @@ func readOrderCreatedMetric(query OrderCreatedMetricQueryIface, msg *v11.MetricD
 
 			return &v11.MetricData{M: &v11.MetricData_CreatedById{CreatedById: &v11.OrderCreatedMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderCreatedMetricColumns, (*OrderCreatedMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderCreatedMetricColumns, (*OrderCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -322,7 +350,7 @@ func readOrderCreatedMetric(query OrderCreatedMetricQueryIface, msg *v11.MetricD
 
 			return &v11.MetricData{M: &v11.MetricData_CreatedByDay{CreatedByDay: &v11.OrderCreatedMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), orderCreatedMetricColumns, (*OrderCreatedMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), orderCreatedMetricColumns, (*OrderCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -390,6 +418,10 @@ type OrderCancelMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []OrderCancelMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []OrderCancelMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -424,6 +456,25 @@ func (r *OrderCancelMetricRow) column(name string) any {
 		return &r.MpTotal
 	default:
 		return nil
+	}
+}
+
+// zeroOrderCancelMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroOrderCancelMetricRow(fields []OrderCancelMetricField) func() *OrderCancelMetricRow {
+	return func() *OrderCancelMetricRow {
+		r := &OrderCancelMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case OrderCancelMetric_CancelTotal:
+				r.CancelTotal = new(float64)
+			case OrderCancelMetric_MpTotal:
+				r.MpTotal = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -611,9 +662,14 @@ func readOrderCancelMetric(query OrderCancelMetricQueryIface, msg *v11.MetricDat
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroOrderCancelMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderCancelMetricColumns, (*OrderCancelMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderCancelMetricColumns, (*OrderCancelMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -625,7 +681,7 @@ func readOrderCancelMetric(query OrderCancelMetricQueryIface, msg *v11.MetricDat
 
 			return &v11.MetricData{M: &v11.MetricData_CancelById{CancelById: &v11.OrderCancelMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderCancelMetricColumns, (*OrderCancelMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderCancelMetricColumns, (*OrderCancelMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -637,7 +693,7 @@ func readOrderCancelMetric(query OrderCancelMetricQueryIface, msg *v11.MetricDat
 
 			return &v11.MetricData{M: &v11.MetricData_CancelByDay{CancelByDay: &v11.OrderCancelMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), orderCancelMetricColumns, (*OrderCancelMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), orderCancelMetricColumns, (*OrderCancelMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -705,6 +761,10 @@ type OrderReturnCreatedMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []OrderReturnCreatedMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []OrderReturnCreatedMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -739,6 +799,25 @@ func (r *OrderReturnCreatedMetricRow) column(name string) any {
 		return &r.ReturnCreatedMpTotal
 	default:
 		return nil
+	}
+}
+
+// zeroOrderReturnCreatedMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroOrderReturnCreatedMetricRow(fields []OrderReturnCreatedMetricField) func() *OrderReturnCreatedMetricRow {
+	return func() *OrderReturnCreatedMetricRow {
+		r := &OrderReturnCreatedMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case OrderReturnCreatedMetric_ReturnCreatedTotal:
+				r.ReturnCreatedTotal = new(float64)
+			case OrderReturnCreatedMetric_ReturnCreatedMpTotal:
+				r.ReturnCreatedMpTotal = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -926,9 +1005,14 @@ func readOrderReturnCreatedMetric(query OrderReturnCreatedMetricQueryIface, msg 
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroOrderReturnCreatedMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderReturnCreatedMetricColumns, (*OrderReturnCreatedMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderReturnCreatedMetricColumns, (*OrderReturnCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -940,7 +1024,7 @@ func readOrderReturnCreatedMetric(query OrderReturnCreatedMetricQueryIface, msg 
 
 			return &v11.MetricData{M: &v11.MetricData_ReturnCreatedById{ReturnCreatedById: &v11.OrderReturnCreatedMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderReturnCreatedMetricColumns, (*OrderReturnCreatedMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderReturnCreatedMetricColumns, (*OrderReturnCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -952,7 +1036,7 @@ func readOrderReturnCreatedMetric(query OrderReturnCreatedMetricQueryIface, msg 
 
 			return &v11.MetricData{M: &v11.MetricData_ReturnCreatedByDay{ReturnCreatedByDay: &v11.OrderReturnCreatedMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), orderReturnCreatedMetricColumns, (*OrderReturnCreatedMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), orderReturnCreatedMetricColumns, (*OrderReturnCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1020,6 +1104,10 @@ type OrderReturnArrivedMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []OrderReturnArrivedMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []OrderReturnArrivedMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -1054,6 +1142,25 @@ func (r *OrderReturnArrivedMetricRow) column(name string) any {
 		return &r.ReturnArrivedMpTotal
 	default:
 		return nil
+	}
+}
+
+// zeroOrderReturnArrivedMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroOrderReturnArrivedMetricRow(fields []OrderReturnArrivedMetricField) func() *OrderReturnArrivedMetricRow {
+	return func() *OrderReturnArrivedMetricRow {
+		r := &OrderReturnArrivedMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case OrderReturnArrivedMetric_ReturnArrivedTotal:
+				r.ReturnArrivedTotal = new(float64)
+			case OrderReturnArrivedMetric_ReturnArrivedMpTotal:
+				r.ReturnArrivedMpTotal = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -1241,9 +1348,14 @@ func readOrderReturnArrivedMetric(query OrderReturnArrivedMetricQueryIface, msg 
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroOrderReturnArrivedMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderReturnArrivedMetricColumns, (*OrderReturnArrivedMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderReturnArrivedMetricColumns, (*OrderReturnArrivedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1255,7 +1367,7 @@ func readOrderReturnArrivedMetric(query OrderReturnArrivedMetricQueryIface, msg 
 
 			return &v11.MetricData{M: &v11.MetricData_ReturnArrivedById{ReturnArrivedById: &v11.OrderReturnArrivedMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderReturnArrivedMetricColumns, (*OrderReturnArrivedMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderReturnArrivedMetricColumns, (*OrderReturnArrivedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1267,7 +1379,7 @@ func readOrderReturnArrivedMetric(query OrderReturnArrivedMetricQueryIface, msg 
 
 			return &v11.MetricData{M: &v11.MetricData_ReturnArrivedByDay{ReturnArrivedByDay: &v11.OrderReturnArrivedMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), orderReturnArrivedMetricColumns, (*OrderReturnArrivedMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), orderReturnArrivedMetricColumns, (*OrderReturnArrivedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1335,6 +1447,10 @@ type OrderLostCreatedMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []OrderLostCreatedMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []OrderLostCreatedMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -1369,6 +1485,25 @@ func (r *OrderLostCreatedMetricRow) column(name string) any {
 		return &r.LostCreatedMpTotal
 	default:
 		return nil
+	}
+}
+
+// zeroOrderLostCreatedMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroOrderLostCreatedMetricRow(fields []OrderLostCreatedMetricField) func() *OrderLostCreatedMetricRow {
+	return func() *OrderLostCreatedMetricRow {
+		r := &OrderLostCreatedMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case OrderLostCreatedMetric_LostCreatedTotal:
+				r.LostCreatedTotal = new(float64)
+			case OrderLostCreatedMetric_LostCreatedMpTotal:
+				r.LostCreatedMpTotal = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -1556,9 +1691,14 @@ func readOrderLostCreatedMetric(query OrderLostCreatedMetricQueryIface, msg *v11
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroOrderLostCreatedMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderLostCreatedMetricColumns, (*OrderLostCreatedMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderLostCreatedMetricColumns, (*OrderLostCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1570,7 +1710,7 @@ func readOrderLostCreatedMetric(query OrderLostCreatedMetricQueryIface, msg *v11
 
 			return &v11.MetricData{M: &v11.MetricData_LostCreatedById{LostCreatedById: &v11.OrderLostCreatedMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderLostCreatedMetricColumns, (*OrderLostCreatedMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderLostCreatedMetricColumns, (*OrderLostCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1582,7 +1722,7 @@ func readOrderLostCreatedMetric(query OrderLostCreatedMetricQueryIface, msg *v11
 
 			return &v11.MetricData{M: &v11.MetricData_LostCreatedByDay{LostCreatedByDay: &v11.OrderLostCreatedMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), orderLostCreatedMetricColumns, (*OrderLostCreatedMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), orderLostCreatedMetricColumns, (*OrderLostCreatedMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1911,9 +2051,12 @@ func readOrderMovesMetric(query OrderMovesMetricQueryIface, msg *v11.MetricDataR
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderMovesMetricColumns, (*OrderMovesMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, orderMovesMetricColumns, (*OrderMovesMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -1925,7 +2068,7 @@ func readOrderMovesMetric(query OrderMovesMetricQueryIface, msg *v11.MetricDataR
 
 			return &v11.MetricData{M: &v11.MetricData_MovesById{MovesById: &v11.OrderMovesMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderMovesMetricColumns, (*OrderMovesMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, orderMovesMetricColumns, (*OrderMovesMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -1937,7 +2080,7 @@ func readOrderMovesMetric(query OrderMovesMetricQueryIface, msg *v11.MetricDataR
 
 			return &v11.MetricData{M: &v11.MetricData_MovesByDay{MovesByDay: &v11.OrderMovesMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), orderMovesMetricColumns, (*OrderMovesMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), orderMovesMetricColumns, (*OrderMovesMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -2218,9 +2361,12 @@ func readWarehouseFeeMetric(query WarehouseFeeMetricQueryIface, msg *v11.MetricD
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, warehouseFeeMetricColumns, (*WarehouseFeeMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, warehouseFeeMetricColumns, (*WarehouseFeeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -2232,7 +2378,7 @@ func readWarehouseFeeMetric(query WarehouseFeeMetricQueryIface, msg *v11.MetricD
 
 			return &v11.MetricData{M: &v11.MetricData_WarehouseFeeById{WarehouseFeeById: &v11.WarehouseFeeMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, warehouseFeeMetricColumns, (*WarehouseFeeMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, warehouseFeeMetricColumns, (*WarehouseFeeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -2244,7 +2390,7 @@ func readWarehouseFeeMetric(query WarehouseFeeMetricQueryIface, msg *v11.MetricD
 
 			return &v11.MetricData{M: &v11.MetricData_WarehouseFeeByDay{WarehouseFeeByDay: &v11.WarehouseFeeMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), warehouseFeeMetricColumns, (*WarehouseFeeMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), warehouseFeeMetricColumns, (*WarehouseFeeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

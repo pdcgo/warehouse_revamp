@@ -59,7 +59,7 @@ import { asRoot, call, login, root, signInAs, today } from "../shared/metric_gro
 //     then: ready stock of product X increases by 1 — 5 → 6;
 //     then: no debt between the warehouse and the selling team changes — the pair's balance and entries unchanged.
 //   24 (a row not counted yet) — X on rack A (counted) and rack B (not).
-//     then: finalize not offered, says how many rows are left — the watch page: 1 / 2 counted, Finalize disabled,
+//     then: finalize shown disabled, says how many rows are left — the watch page: 1 / 2 counted, Finalize disabled,
 //           *Finalize opens once every row is counted — 1 to go.*; the finalize page by its address: *1 rows are not
 //           counted yet.*, its Finalize disabled; OpnameSessionFinalize under the role's token refused, the count active.
 //   25 (this owner or admin counted a row in this count) — the role counted rack A's one row itself.
@@ -888,7 +888,7 @@ test.describe(`${GIVEN} (${CASE[24]})`, () => {
     test(`${r.given} ${WHEN} (${CASE[24]})`, async ({ page }) => {
       const b = ground.g[24][r.key];
 
-      await test.step("then: finalize not offered, says how many rows are left", async () => {
+      await test.step("then: finalize shown disabled, says how many rows are left", async () => {
         await signInAs(page, b.user, PASSWORD, b.warehouse);
         await page.goto(`/inventories/opname/sessions/${b.session}`);
         await expect(page.getByTestId("opname-detail-page")).toBeVisible();

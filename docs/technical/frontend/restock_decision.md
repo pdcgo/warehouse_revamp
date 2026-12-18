@@ -2461,6 +2461,8 @@ Diterima      Cetak · Struk          one per PLACEMENT  · count = put away  ·
 What it replaces: labels only once Diterima — Tiba offered Terima alone, and the labels page turned an arrived restock
 away.
 
+✅ **Pinned 2026-12-18 (#475, owner A on the untested-check count)** — two more stories sign for a box on the restock's page and print through the real Cetak Label: SignForBox's `A late lost box · its labels` (504, lost → arrived: 40 labels of Gula, *Ordered 40 pcs*, no placement) and `Courier charge · its labels` (501 signed for with Rp 15.000 at the door: 64 labels of 3 kinds, ordered counts, no placement). They prove [restock.md](../../acceptances/inventory/restock.md#receive)'s *can print barcode* for a lost box and a COD box — its givens 62 and 63, retyped `frontend` out of the `unittest` givens 39 and 40 (RestockRequestLabels serves an accepted restock only, so no Go test could prove them); the later givens moved up by two.
+
 ## labels-print-several-restocks
 
 > Owner, in chat (2026-11-06): *"nah sekarang kurang 1, yaitu halaman labels bisa print banyak restock sekaligus"*.

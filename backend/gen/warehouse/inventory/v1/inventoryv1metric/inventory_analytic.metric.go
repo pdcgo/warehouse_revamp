@@ -288,9 +288,12 @@ func readInventoryLostMetric(query InventoryLostMetricQueryIface, msg *v11.Metri
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryLostMetricColumns, (*InventoryLostMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryLostMetricColumns, (*InventoryLostMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -302,7 +305,7 @@ func readInventoryLostMetric(query InventoryLostMetricQueryIface, msg *v11.Metri
 
 			return &v11.MetricData{M: &v11.MetricData_LostById{LostById: &v11.InventoryLostMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryLostMetricColumns, (*InventoryLostMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryLostMetricColumns, (*InventoryLostMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -314,7 +317,7 @@ func readInventoryLostMetric(query InventoryLostMetricQueryIface, msg *v11.Metri
 
 			return &v11.MetricData{M: &v11.MetricData_LostByDay{LostByDay: &v11.InventoryLostMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), inventoryLostMetricColumns, (*InventoryLostMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), inventoryLostMetricColumns, (*InventoryLostMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -394,6 +397,10 @@ type InventoryRestockMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []InventoryRestockMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []InventoryRestockMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -452,6 +459,27 @@ func (r *InventoryRestockMetricRow) column(name string) any {
 		return &r.CodAmount
 	default:
 		return nil
+	}
+}
+
+// zeroInventoryRestockMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroInventoryRestockMetricRow(fields []InventoryRestockMetricField) func() *InventoryRestockMetricRow {
+	return func() *InventoryRestockMetricRow {
+		r := &InventoryRestockMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case InventoryRestockMetric_OrderedValue:
+				r.OrderedValue = new(float64)
+			case InventoryRestockMetric_LostValue:
+				r.LostValue = new(float64)
+			case InventoryRestockMetric_AcceptedValue:
+				r.AcceptedValue = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -651,9 +679,14 @@ func readInventoryRestockMetric(query InventoryRestockMetricQueryIface, msg *v11
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroInventoryRestockMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryRestockMetricColumns, (*InventoryRestockMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryRestockMetricColumns, (*InventoryRestockMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -665,7 +698,7 @@ func readInventoryRestockMetric(query InventoryRestockMetricQueryIface, msg *v11
 
 			return &v11.MetricData{M: &v11.MetricData_RestockById{RestockById: &v11.InventoryRestockMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryRestockMetricColumns, (*InventoryRestockMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryRestockMetricColumns, (*InventoryRestockMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -677,7 +710,7 @@ func readInventoryRestockMetric(query InventoryRestockMetricQueryIface, msg *v11
 
 			return &v11.MetricData{M: &v11.MetricData_RestockByDay{RestockByDay: &v11.InventoryRestockMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), inventoryRestockMetricColumns, (*InventoryRestockMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), inventoryRestockMetricColumns, (*InventoryRestockMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -751,6 +784,10 @@ type InventoryTransferMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []InventoryTransferMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []InventoryTransferMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -797,6 +834,27 @@ func (r *InventoryTransferMetricRow) column(name string) any {
 		return &r.InTransitValue
 	default:
 		return nil
+	}
+}
+
+// zeroInventoryTransferMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroInventoryTransferMetricRow(fields []InventoryTransferMetricField) func() *InventoryTransferMetricRow {
+	return func() *InventoryTransferMetricRow {
+		r := &InventoryTransferMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case InventoryTransferMetric_SentValue:
+				r.SentValue = new(float64)
+			case InventoryTransferMetric_ReceivedValue:
+				r.ReceivedValue = new(float64)
+			case InventoryTransferMetric_InTransitValue:
+				r.InTransitValue = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -990,9 +1048,14 @@ func readInventoryTransferMetric(query InventoryTransferMetricQueryIface, msg *v
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroInventoryTransferMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryTransferMetricColumns, (*InventoryTransferMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryTransferMetricColumns, (*InventoryTransferMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1004,7 +1067,7 @@ func readInventoryTransferMetric(query InventoryTransferMetricQueryIface, msg *v
 
 			return &v11.MetricData{M: &v11.MetricData_TransferById{TransferById: &v11.InventoryTransferMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryTransferMetricColumns, (*InventoryTransferMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryTransferMetricColumns, (*InventoryTransferMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1016,7 +1079,7 @@ func readInventoryTransferMetric(query InventoryTransferMetricQueryIface, msg *v
 
 			return &v11.MetricData{M: &v11.MetricData_TransferByDay{TransferByDay: &v11.InventoryTransferMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), inventoryTransferMetricColumns, (*InventoryTransferMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), inventoryTransferMetricColumns, (*InventoryTransferMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1086,6 +1149,10 @@ type InventoryReturnMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []InventoryReturnMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []InventoryReturnMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -1124,6 +1191,23 @@ func (r *InventoryReturnMetricRow) column(name string) any {
 		return &r.MissingCount
 	default:
 		return nil
+	}
+}
+
+// zeroInventoryReturnMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroInventoryReturnMetricRow(fields []InventoryReturnMetricField) func() *InventoryReturnMetricRow {
+	return func() *InventoryReturnMetricRow {
+		r := &InventoryReturnMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case InventoryReturnMetric_BackValue:
+				r.BackValue = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -1313,9 +1397,14 @@ func readInventoryReturnMetric(query InventoryReturnMetricQueryIface, msg *v11.M
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroInventoryReturnMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryReturnMetricColumns, (*InventoryReturnMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryReturnMetricColumns, (*InventoryReturnMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1327,7 +1416,7 @@ func readInventoryReturnMetric(query InventoryReturnMetricQueryIface, msg *v11.M
 
 			return &v11.MetricData{M: &v11.MetricData_ReturnById{ReturnById: &v11.InventoryReturnMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryReturnMetricColumns, (*InventoryReturnMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryReturnMetricColumns, (*InventoryReturnMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1339,7 +1428,7 @@ func readInventoryReturnMetric(query InventoryReturnMetricQueryIface, msg *v11.M
 
 			return &v11.MetricData{M: &v11.MetricData_ReturnByDay{ReturnByDay: &v11.InventoryReturnMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), inventoryReturnMetricColumns, (*InventoryReturnMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), inventoryReturnMetricColumns, (*InventoryReturnMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -1620,9 +1709,12 @@ func readInventoryReadyMetric(query InventoryReadyMetricQueryIface, msg *v11.Met
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryReadyMetricColumns, (*InventoryReadyMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryReadyMetricColumns, (*InventoryReadyMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -1634,7 +1726,7 @@ func readInventoryReadyMetric(query InventoryReadyMetricQueryIface, msg *v11.Met
 
 			return &v11.MetricData{M: &v11.MetricData_ReadyById{ReadyById: &v11.InventoryReadyMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryReadyMetricColumns, (*InventoryReadyMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryReadyMetricColumns, (*InventoryReadyMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -1646,7 +1738,7 @@ func readInventoryReadyMetric(query InventoryReadyMetricQueryIface, msg *v11.Met
 
 			return &v11.MetricData{M: &v11.MetricData_ReadyByDay{ReadyByDay: &v11.InventoryReadyMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), inventoryReadyMetricColumns, (*InventoryReadyMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), inventoryReadyMetricColumns, (*InventoryReadyMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

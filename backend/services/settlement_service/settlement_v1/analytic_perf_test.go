@@ -159,6 +159,7 @@ func TestPerf_Settlement(t *testing.T) {
 	}
 
 	measureRPC(t, probe, "MetricData summary 30d", data(analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, filters(monthBack)))
+	explain(t, base, probe)
 	measureRPC(t, probe, "MetricData summary 250d", data(analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, filters(firstDay)))
 	explain(t, base, probe)
 	measureRPC(t, probe, "MetricData daily 20 days", data(analytic_basev1.GroupType_GROUP_TYPE_DAILY, days(20), filters(monthBack)))
@@ -179,6 +180,27 @@ func TestPerf_Settlement(t *testing.T) {
 	measureRPC(t, probe, "MetricData shop 200 ids", data(analytic_basev1.GroupType_GROUP_TYPE_SHOP, idKeys(ids...), filters(monthBack)))
 	explain(t, base, probe)
 
+	// ONE METRIC per call — what the Settlement Report asks (frontend/src/features/settlement/analytics.ts). The pair
+	// above is one query per asked metric since the generated read (one-interface-per-metric); this one is a single read.
+	one := func(group analytic_basev1.GroupType, keys *analytic_basev1.MetricKeys, items []*analytic_basev1.FilterItem) func() error {
+		return func() error {
+			_, err := svc.MetricData(ctx, connect.NewRequest(&settlementv1.MetricDataRequest{
+				TeamId:    team,
+				GroupBy:   group,
+				Filters:   items,
+				Keys:      keys,
+				MetricIds: []string{metricSettlement},
+			}))
+
+			return err
+		}
+	}
+
+	measureRPC(t, probe, "MetricData one metric summary 250d", one(analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, filters(firstDay)))
+	measureRPC(t, probe, "MetricData one metric daily 20 days", one(analytic_basev1.GroupType_GROUP_TYPE_DAILY, days(20), filters(monthBack)))
+	measureRPC(t, probe, "MetricData one metric daily 200 days", one(analytic_basev1.GroupType_GROUP_TYPE_DAILY, days(200), filters(firstDay)))
+	measureRPC(t, probe, "MetricData one metric shop 200 ids", one(analytic_basev1.GroupType_GROUP_TYPE_SHOP, idKeys(ids...), filters(monthBack)))
+
 	search := func(group analytic_basev1.GroupType, start string, limit int32) func() error {
 		return func() error {
 			_, err := metricSearch(svc, group, filters(start), metricSettlement, "position_to_date",
@@ -191,6 +213,13 @@ func TestPerf_Settlement(t *testing.T) {
 	measureRPC(t, probe, "MetricSearch shop page20", search(analytic_basev1.GroupType_GROUP_TYPE_SHOP, monthBack, 20))
 	measureRPC(t, probe, "MetricSearch shop page200", search(analytic_basev1.GroupType_GROUP_TYPE_SHOP, monthBack, 200))
 	explain(t, base, probe)
+	measureRPC(t, probe, "MetricSearch shop by take rate page20", func() error {
+		// A rate with a minimum sample (a-take-rate-ranks-above-one-million-of-sales): the rate and its sample, sales.
+		_, err := metricSearch(svc, analytic_basev1.GroupType_GROUP_TYPE_SHOP, filters(monthBack), metricSettlement,
+			"take_rate", analytic_basev1.SortType_SORT_TYPE_DESC, 0, 20)
+
+		return err
+	})
 	measureRPC(t, probe, "MetricSearch user page20", search(analytic_basev1.GroupType_GROUP_TYPE_USER, monthBack, 20))
 	measureRPC(t, probe, "MetricSearch daily 250d page20", search(analytic_basev1.GroupType_GROUP_TYPE_DAILY, firstDay, 20))
 	explain(t, base, probe)

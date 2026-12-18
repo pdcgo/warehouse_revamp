@@ -47,8 +47,8 @@ The selling team places an order, and takes it back while it is still pending.
 <tr><td>order recorded in analytic metric</td><td>✅ ok</td></tr>
 <tr><td rowspan="4" valign="top">6</td><td rowspan="4" valign="top"><code>integration</code></td><td rowspan="4" valign="top"><code>selling:all</code><br>wants to create an order<ul><li><code>Product 2</code> of <code>Selling 2</code>, cross product, 1 unit Rp 12.000 with markup</li><li><code>Warehouse 1</code> fee Rp 1.000</li><li><code>Supplier 1</code></li><li>note</li><li>receipt label</li><li>typed in</li></ul></td><td rowspan="4" valign="top">call API <code>OrderService/OrderCreate</code></td><td>warehouse fee recorded in liability</td><td>✅ ok</td></tr>
 <tr><td>product fee recorded in liability to cross team</td><td>✅ ok</td></tr>
-<tr><td>sale recorded in order settlement</td><td>⬜ untested</td></tr>
-<tr><td>recorded at 1 supplier</td><td>⬜ untested</td></tr>
+<tr><td>sale recorded in order settlement</td><td>✅ ok</td></tr>
+<tr><td>recorded at 1 supplier</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">7</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to create an order<ul><li><code>Product 1</code> own product, 1 unit Rp 10.000</li><li><code>Warehouse 1</code> fee Rp 1.000</li><li><code>Supplier 1</code></li><li>note</li><li>receipt label</li><li>from draft</li></ul></td><td rowspan="2" valign="top">create order</td><td>order created with 1 product</td><td>✅ ok</td></tr>
 <tr><td>draft removed from drafts</td><td>✅ ok</td></tr>
 <tr><td rowspan="7" valign="top">8</td><td rowspan="7" valign="top"><code>unittest</code></td><td rowspan="7" valign="top"><code>selling:all</code><br>wants to create an order<ul><li><code>Product 1</code> own product, 1 unit Rp 10.000</li><li><code>Warehouse 1</code> fee Rp 1.000</li><li><code>Supplier 1</code></li><li>note</li><li>receipt label</li><li>from draft</li></ul></td><td rowspan="7" valign="top">call API <code>OrderService/OrderCreate</code></td><td>note shown in order timeline</td><td>✅ ok</td></tr>
@@ -208,8 +208,8 @@ The order's way out: the warehouse confirms, picks, packs and hands it over, cus
 <tr><td>no pick page opened</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">73</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>warehouse:owner</code><br>wants to validate an order's package<ul><li>status: cancel</li><li>receipt of cancelled order scanned</li></ul></td><td rowspan="2" valign="top">validate package order</td><td>scan marked with wrong sound</td><td>✅ ok</td></tr>
 <tr><td>no pick page opened</td><td>✅ ok</td></tr>
-<tr><td rowspan="2" valign="top">74</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>warehouse:all</code><br>wants to validate an order's package<ul><li>status: picked</li><li>set picked by another person</li></ul></td><td rowspan="2" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>set picked refused</td><td>⬜ untested</td></tr>
-<tr><td>message says already picked</td><td>⬜ untested</td></tr>
+<tr><td rowspan="2" valign="top">74</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>warehouse:all</code><br>wants to validate an order's package<ul><li>status: picked</li><li>set picked by another person</li></ul></td><td rowspan="2" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>set picked refused</td><td>✅ ok</td></tr>
+<tr><td>message says already packed</td><td>✅ ok</td></tr>
 </table>
 
 ### process: hand over
@@ -256,7 +256,7 @@ The order's way out: the warehouse confirms, picks, packs and hands it over, cus
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
 <tr><td>96</td><td><code>e2e</code></td><td><code>selling:owner</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td>mark shipped order</td><td>status changed from shipping to shipped</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">97</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td rowspan="2" valign="top">mark shipped order</td><td>parcel tracking shown on order</td><td>✅ ok</td></tr>
-<tr><td>needs confirm in frontend</td><td>⬜ untested</td></tr>
+<tr><td>needs confirm in frontend</td><td>✅ ok</td></tr>
 <tr><td rowspan="4" valign="top">98</td><td rowspan="4" valign="top"><code>unittest</code></td><td rowspan="4" valign="top"><code>selling:all</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td rowspan="4" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>shipped recorded in order timeline</td><td>✅ ok</td></tr>
 <tr><td>warehouse sees order shipped</td><td>✅ ok</td></tr>
 <tr><td>shipped recorded in analytic metric</td><td>✅ ok</td></tr>

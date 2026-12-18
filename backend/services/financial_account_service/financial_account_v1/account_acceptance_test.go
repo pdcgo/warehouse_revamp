@@ -36,7 +36,7 @@ import (
 //
 // The WHEN is called as the app serves it: financial_account_service's register behind the validator and the REAL
 // access interceptor, the caller's role resolved for their own team — so the role's run proves the request_policy
-// lets it in (or refuses it, id 40) as well as the handler's answer. The case's fixture is written straight on the
+// lets it in (or refuses it, id 22) as well as the handler's answer. The case's fixture is written straight on the
 // service, as the other tests of this package do.
 
 // THE SEED: Selling 1 (owner, admin, CS; Shop 1, Shop 2) and Warehouse 1 (owner, admin, staff), both holding
@@ -454,7 +454,7 @@ func TestAccountAcceptance_2_OverviewTotalPerType(t *testing.T) {
 	})
 }
 
-// ids 4 and 13 — `selling:all` `warehouse:all` wants to know where the money is (Account 1 −Rp 50.000, Account 2 −Rp 70.000,
+// id 4 — `selling:all` `warehouse:all` wants to know where the money is (Account 1 −Rp 50.000, Account 2 −Rp 70.000,
 // Account 3 above zero) → balance per account: Account 1 −Rp 50.000, Account 2 −Rp 70.000; below zero per type:
 // bank 2, wallet 0.
 func TestAccountAcceptance_4_OverviewBelowZero(t *testing.T) {
@@ -574,11 +574,9 @@ func TestAccountAcceptance_9_ListArchivedOnly(t *testing.T) {
 	})
 }
 
-// id 11 — `selling:all` wants to know where the money is (Account 1 operational, Shop 1 withdraws into it) →
-// Account 1 listed: operational, linked to Shop 1. The given's and the then's *operational* are dead words since
-// any-active-account-pays (#248 removed the mark and its field) — the row is the owner's / hfrada's to reword; the
-// link to Shop 1 is what is left to prove.
-func TestAccountAcceptance_11_ListOperationalAndLinkedShop(t *testing.T) {
+// id 11 — `selling:all` wants to know where the money is (Account 1, Shop 1 withdraws into it) → Account 1 listed:
+// linked to Shop 1.
+func TestAccountAcceptance_11_ListLinkedShop(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountListRequest{}, sellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -601,12 +599,12 @@ func TestAccountAcceptance_11_ListOperationalAndLinkedShop(t *testing.T) {
 	})
 }
 
-// id 14 — the operational-only filter — is gone with the mark (any-active-account-pays, #248): the list has no
-// `operational_only` any more. Its given (account.md 12) is the owner's / hfrada's to reword.
+// The operational-only filter is gone with the mark (any-active-account-pays, #248): the list has no
+// `operational_only` any more, and its given left account.md with it (#476).
 
-// id 15 — `selling:all` wants to know where the money is (Shop 1 withdraws into Account 1, Shop 2 into Account 2,
+// id 12 — `selling:all` wants to know where the money is (Shop 1 withdraws into Account 1, Shop 2 into Account 2,
 // filter shop: Shop 1) → only Account 1 listed.
-func TestAccountAcceptance_15_ListByShop(t *testing.T) {
+func TestAccountAcceptance_12_ListByShop(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountListRequest{}, sellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -649,10 +647,10 @@ func openingRow(t *testing.T, db *gorm.DB, account uint64) m.FinancialAccountLog
 	return rows[0]
 }
 
-// id 17 — `selling:owner` `selling:admin` `warehouse:owner` `warehouse:admin` wants to add an account (bank, BCA,
+// id 14 — `selling:owner` `selling:admin` `warehouse:owner` `warehouse:admin` wants to add an account (bank, BCA,
 // Account 5, 1234567890, Holder 1, opening Rp 500.000) → account created with those fields; opening balance row
 // Rp 500.000 recorded.
-func TestAccountAcceptance_17_CreateBank(t *testing.T) {
+func TestAccountAcceptance_14_CreateBank(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountCreateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -673,9 +671,9 @@ func TestAccountAcceptance_17_CreateBank(t *testing.T) {
 	})
 }
 
-// id 18 — the same roles want to add an account (bank, BCA, 1234567890 — the number already on an account of
+// id 16 — the same roles want to add an account (bank, BCA, 1234567890 — the number already on an account of
 // another team) → refused: already exists.
-func TestAccountAcceptance_18_CreateNumberOfAnotherTeam(t *testing.T) {
+func TestAccountAcceptance_16_CreateNumberOfAnotherTeam(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountCreateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -703,9 +701,9 @@ func TestAccountAcceptance_18_CreateNumberOfAnotherTeam(t *testing.T) {
 	})
 }
 
-// id 19 — the same roles want to add an account (name: Account 1, already used in this team) → refused: already
+// id 17 — the same roles want to add an account (name: Account 1, already used in this team) → refused: already
 // exists.
-func TestAccountAcceptance_19_CreateNameInUse(t *testing.T) {
+func TestAccountAcceptance_17_CreateNameInUse(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountCreateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -722,9 +720,9 @@ func TestAccountAcceptance_19_CreateNameInUse(t *testing.T) {
 	})
 }
 
-// id 20 — the same roles want to add an account (type other, provider other, no number, opening Rp 0) → account
+// id 18 — the same roles want to add an account (type other, provider other, no number, opening Rp 0) → account
 // created: type other, provider other.
-func TestAccountAcceptance_20_CreateOther(t *testing.T) {
+func TestAccountAcceptance_18_CreateOther(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountCreateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -743,8 +741,8 @@ func TestAccountAcceptance_20_CreateOther(t *testing.T) {
 	})
 }
 
-// id 21 — the same roles want to add an account (bank, BCA, opening Rp 0) → opening balance row Rp 0 recorded.
-func TestAccountAcceptance_21_CreateOpensAtZeroWithARow(t *testing.T) {
+// id 19 — the same roles want to add an account (bank, BCA, opening Rp 0) → opening balance row Rp 0 recorded.
+func TestAccountAcceptance_19_CreateOpensAtZeroWithARow(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountCreateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -756,9 +754,9 @@ func TestAccountAcceptance_21_CreateOpensAtZeroWithARow(t *testing.T) {
 	})
 }
 
-// id 22 — the same roles want to add an account (bank, BCA, opening Rp 500.000, true on 1 Nov) → opening balance row
+// id 20 — the same roles want to add an account (bank, BCA, opening Rp 500.000, true on 1 Nov) → opening balance row
 // dated 1 Nov.
-func TestAccountAcceptance_22_CreateOpeningDated(t *testing.T) {
+func TestAccountAcceptance_20_CreateOpeningDated(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountCreateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -772,9 +770,9 @@ func TestAccountAcceptance_22_CreateOpeningDated(t *testing.T) {
 	})
 }
 
-// id 40 (frontend; this is the server's side of it) — `selling:cs` `warehouse:staff` want to add an account (Account 1 to Account 4 active) → refused:
+// id 22 — `selling:cs` `warehouse:staff` want to add an account (Account 1 to Account 4 active) → refused:
 // permission denied.
-func TestAccountAcceptance_40_CreateRefusedToCSAndStaff(t *testing.T) {
+func TestAccountAcceptance_22_CreateRefusedToCSAndStaff(t *testing.T) {
 	name := "warehouse.financial_account.v1.FinancialAccountCreateRequest"
 	admitted := policyRoles(t, name)
 
@@ -796,9 +794,9 @@ func TestAccountAcceptance_40_CreateRefusedToCSAndStaff(t *testing.T) {
 
 // ═════ FinancialAccountUpdate · Archive · Restore ═════════════════════════════════════════════════════════════════
 
-// id 23 (e2e; the server's side) — the owners and admins want to fix an account's details (Account 1, holder Holder 1 → Holder 2) → account
+// id 24 — the owners and admins want to fix an account's details (Account 1, holder Holder 1 → Holder 2) → account
 // updated: holder Holder 2.
-func TestAccountAcceptance_23_UpdateHolder(t *testing.T) {
+func TestAccountAcceptance_24_UpdateHolder(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountUpdateRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -819,8 +817,8 @@ func TestAccountAcceptance_23_UpdateHolder(t *testing.T) {
 	})
 }
 
-// id 24 (e2e; the server's side) — the owners and admins want to close an account (Account 1 Rp 0) → Account 1 archived.
-func TestAccountAcceptance_24_ArchiveAtZero(t *testing.T) {
+// id 26 — the owners and admins want to close an account (Account 1 Rp 0) → Account 1 archived.
+func TestAccountAcceptance_26_ArchiveAtZero(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountArchiveRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -834,8 +832,8 @@ func TestAccountAcceptance_24_ArchiveAtZero(t *testing.T) {
 	})
 }
 
-// id 25 (frontend; the server's side) — the owners and admins want to close an account (Account 1 Rp 100.000) → refused: failed precondition.
-func TestAccountAcceptance_25_ArchiveRefusedAboveZero(t *testing.T) {
+// id 28 — the owners and admins want to close an account (Account 1 Rp 100.000) → refused: failed precondition.
+func TestAccountAcceptance_28_ArchiveRefusedAboveZero(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountArchiveRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role, opening{"Account 1", 100_000})
 
@@ -848,9 +846,9 @@ func TestAccountAcceptance_25_ArchiveRefusedAboveZero(t *testing.T) {
 	})
 }
 
-// id 26 (e2e; the server's side) — the owners and admins want to use a closed account again (Account 1 archived, Rp 0) → Account 1 active
+// id 30 — the owners and admins want to use a closed account again (Account 1 archived, Rp 0) → Account 1 active
 // again.
-func TestAccountAcceptance_26_Restore(t *testing.T) {
+func TestAccountAcceptance_30_Restore(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountRestoreRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -866,13 +864,13 @@ func TestAccountAcceptance_26_Restore(t *testing.T) {
 	})
 }
 
-// ids 28 and 31 — the owners and admins marking and unmarking an account operational — are gone with
-// FinancialAccountOperationalSet (any-active-account-pays, #248). Their givens (account.md 32–35) are the owner's /
-// hfrada's to reword.
+// Marking and unmarking an account operational is gone with FinancialAccountOperationalSet (any-active-account-pays,
+// #248): its API givens left account.md with it, and its e2e given (account.md 31) reads no Mark or Unmark
+// Operational action (#476).
 
 // ═════ FinancialAccountIdentify · ShopSet ═════════════════════════════════════════════════════════════════════════
 
-// id 33 (e2e; the server's side) — `selling:owner` `selling:admin` want to name where a withdrawal landed (unknown account Rp 300.000 from
+// id 33 — `selling:owner` `selling:admin` want to name where a withdrawal landed (unknown account Rp 300.000 from
 // Shop 1, its bank not registered; filled in: bank, BCA, Account 5) → the same account filled in: bank, BCA,
 // Account 5.
 func TestAccountAcceptance_33_IdentifyFillIn(t *testing.T) {
@@ -905,10 +903,10 @@ func TestAccountAcceptance_33_IdentifyFillIn(t *testing.T) {
 	})
 }
 
-// id 34 — `selling:owner` `selling:admin` want to name where a withdrawal landed (unknown account Rp 300.000 from
+// id 35 — `selling:owner` `selling:admin` want to name where a withdrawal landed (unknown account Rp 300.000 from
 // Shop 1, Account 2 already registered, moved into it) → Rp 300.000 moves into Account 2; the unknown account
-// archived (and Shop 1 linked to Account 2 — the link id 35's next withdrawal follows).
-func TestAccountAcceptance_34_IdentifyMoveIn(t *testing.T) {
+// archived (and Shop 1 linked to Account 2 — the link app_development's id 35 posts the next withdrawal into).
+func TestAccountAcceptance_35_IdentifyMoveIn(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountIdentifyRequest{}, sellingOwnerAdmin, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
@@ -939,7 +937,7 @@ func TestAccountAcceptance_34_IdentifyMoveIn(t *testing.T) {
 	})
 }
 
-// id 36 (integration; ShopSet, the link its withdrawal follows) — `selling:owner` `selling:admin` want a shop's withdrawals to land in an account (Shop 1 names no account
+// id 36 — `selling:owner` `selling:admin` want a shop's withdrawals to land in an account (Shop 1 names no account
 // yet, pointed at Account 1) → Shop 1 linked to Account 1.
 func TestAccountAcceptance_36_PointAShop(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountShopSetRequest{}, sellingOwnerAdmin, func(t *testing.T, role role_basev1.Role) {
@@ -955,7 +953,7 @@ func TestAccountAcceptance_36_PointAShop(t *testing.T) {
 	})
 }
 
-// id 38 (e2e; the server's side) — `selling:owner` `selling:admin` want a shop's withdrawals to land in an account (Shop 1 withdraws into
+// id 38 — `selling:owner` `selling:admin` want a shop's withdrawals to land in an account (Shop 1 withdraws into
 // Account 1, pointed at Account 2) → Shop 1 linked to Account 2, no longer to Account 1.
 func TestAccountAcceptance_38_RepointAShop(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountShopSetRequest{}, sellingOwnerAdmin, func(t *testing.T, role role_basev1.Role) {
@@ -992,10 +990,10 @@ func (w *seedWorld) payExpenseFrom(t *testing.T, eventID string, expense, accoun
 	mustPayExpense(t, w.svc, event)
 }
 
-// id 41 (e2e; the server's side) — `selling:all` wants to read an account's rows (Account 1 opening Rp 500.000, expense Rp 100.000, withdrawal
+// id 40 — `selling:all` wants to read an account's rows (Account 1 opening Rp 500.000, expense Rp 100.000, withdrawal
 // Rp 1.000.000) → rows: opening +500.000 balance after 500.000; expense −100.000 balance after 400.000; withdrawal
 // +1.000.000 balance after 1.400.000.
-func TestAccountAcceptance_41_LogListRowsWithBalanceAfter(t *testing.T) {
+func TestAccountAcceptance_40_LogListRowsWithBalanceAfter(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountLogListRequest{}, sellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role, opening{"Account 1", 500_000})
 		account1 := w.id("Account 1")
@@ -1032,9 +1030,9 @@ func TestAccountAcceptance_41_LogListRowsWithBalanceAfter(t *testing.T) {
 	})
 }
 
-// id 42 — `selling:all` wants to read an account's rows (Account 1: opening, 2 expenses, 1 withdrawal; filter type:
+// id 41 — `selling:all` wants to read an account's rows (Account 1: opening, 2 expenses, 1 withdrawal; filter type:
 // expense) → only the 2 expense rows.
-func TestAccountAcceptance_42_LogListFilterExpense(t *testing.T) {
+func TestAccountAcceptance_41_LogListFilterExpense(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountLogListRequest{}, sellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 		account1 := w.id("Account 1")
@@ -1066,13 +1064,14 @@ func TestAccountAcceptance_42_LogListFilterExpense(t *testing.T) {
 	})
 }
 
-// id 43 (frontend; the server's side) — `selling:all` wants to read an account's rows (Account 1, a transfer created by hand, a withdrawal created
-// from import settlement) → the transfer row names the person who made it.
+// id 43 — `selling:all` wants to read an account's rows (Account 1, a transfer created by hand, a withdrawal created
+// from import settlement), call FinancialAccountLogList → the transfer row names the person who made it · the
+// withdrawal row names the person who imported it.
 //
-// ⚠ Its second then — "the withdrawal row names no one" — is NOT asserted: settlement names a person on every row it
-// posts, an imported withdrawal the uploader (every-entry-names-its-actor), and a listener's row carries the event's
-// actor (an-override-is-stamped-in-every-service). The screen says "automatic" from the row's TYPE (frontend id 43's second then). Reported
-// as an open point, not kept as a failing test.
+// The withdrawal arrives as settlement posts an imported row: its source Importer, its actor the uploader — settlement
+// names a person on every row it posts (every-entry-names-its-actor) — and the account's row keeps that person beside
+// how it came (a-statement-row-says-how-it-came-where-from-and-who, which reversed the older "the withdrawal row names
+// no one"). TestWithdrawal_KeepsHowItCame pins the same rule below the roles, for every source.
 func TestAccountAcceptance_43_LogListTransferNamesItsMaker(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountLogListRequest{}, sellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
@@ -1090,16 +1089,20 @@ func TestAccountAcceptance_43_LogListTransferNamesItsMaker(t *testing.T) {
 
 		imported := settlementEvent("evt-acc47-w", w.team, shop1, settlementv1.SettlementType_SETTLEMENT_TYPE_WITHDRAWAL, -1_000_000, day(1))
 		imported.GetSettlementLogPosted().ActorId = uploader
+		imported.GetSettlementLogPosted().SourceType = settlementv1.SourceType_SOURCE_TYPE_IMPORTER
 
 		err = w.svc.WithdrawalHandler()(context.Background(), imported)
 		if err != nil {
 			t.Fatalf("imported withdrawal: %v", err)
 		}
 
-		var transferRow *financial_accountv1.FinancialAccountLog
+		var transferRow, withdrawalRow *financial_accountv1.FinancialAccountLog
 		for _, row := range w.rows(t, &financial_accountv1.FinancialAccountLogListFilter{AccountId: account1}) {
-			if row.GetChangeType() == financial_accountv1.FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER {
+			switch row.GetChangeType() {
+			case financial_accountv1.FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER:
 				transferRow = row
+			case financial_accountv1.FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_WITHDRAWAL:
+				withdrawalRow = row
 			}
 		}
 
@@ -1110,12 +1113,20 @@ func TestAccountAcceptance_43_LogListTransferNamesItsMaker(t *testing.T) {
 		if transferRow.GetActorId() != maker {
 			t.Fatalf("the transfer row names %d, want its maker %d", transferRow.GetActorId(), maker)
 		}
+
+		if withdrawalRow == nil {
+			t.Fatal("no withdrawal row")
+		}
+
+		if withdrawalRow.GetActorId() != uploader {
+			t.Fatalf("the withdrawal row names %d, want the person who imported it %d", withdrawalRow.GetActorId(), uploader)
+		}
 	})
 }
 
-// id 44 (frontend; the server's side) — `selling:all` `warehouse:all` want to read an account's rows (Account 1, a transfer created today, the money
+// id 45 — `selling:all` `warehouse:all` want to read an account's rows (Account 1, a transfer created today, the money
 // moved yesterday) → the row: money moved yesterday, recorded today.
-func TestAccountAcceptance_44_LogListMovedYesterdayRecordedToday(t *testing.T) {
+func TestAccountAcceptance_45_LogListMovedYesterdayRecordedToday(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountLogListRequest{}, joinRoles(sellingAll, warehouseAll), func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 		account1 := w.id("Account 1")

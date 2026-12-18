@@ -484,6 +484,31 @@ func TestExpenseAcceptance_8_AdsInTheAdsMetricByShop(t *testing.T) {
 	})
 }
 
+// 10 — selling:owner selling:admin want to record a cost (ads · no shop), call ExpenseCreate → ads expense recorded
+// with no shop (an-expense-names-a-shop-only-for-ads, 🔄 2026-11-30: a shop is optional on ads too).
+func TestExpenseAcceptance_10_AdsWithNoShopRecorded(t *testing.T) {
+	eaEachRole(t, &expensev1.ExpenseCreateRequest{}, eaOwnerAdmin, func(t *testing.T, w *eaWorld) {
+		today := eaDay(0)
+
+		res, err := eaCall(w, w.expenses.ExpenseCreate,
+			w.createRequest(expensev1.ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE, eaMillion, today, 0, "ads, no shop"))
+		if err != nil {
+			t.Fatalf("ads expense recorded with no shop: got %v — want it recorded", err)
+		}
+
+		if res.GetExpense().GetShopId() != 0 {
+			t.Errorf("ads expense recorded with no shop: the record names shop %d — want none", res.GetExpense().GetShopId())
+		}
+
+		rows := eaRows(w.list(t, today, today, 0))
+		if len(rows) != 1 ||
+			rows[0].GetType() != expensev1.ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE ||
+			rows[0].GetShopId() != 0 {
+			t.Errorf("ads expense recorded with no shop: rows %v — want one ads row naming no shop", rows)
+		}
+	})
+}
+
 // 11 — selling:owner selling:admin want to record a cost (team with no operational account), call ExpenseCreate →
 // REVERSED by any-active-account-pays (the given's *cannot record expense* awaits its rewrite): the request names
 // Account 1, active and marked by nobody, and the expense is recorded — one row, naming that account.

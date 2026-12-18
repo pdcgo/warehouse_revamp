@@ -8,8 +8,8 @@ moves one is checked in its own feature too (*recorded in analytic metric*). Bus
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [report](report.md) | 17 | | | 1 |
-| [order_metric](order_metric.md) | 17 | | | 1 |
+| [report](report.md) | 18 | | | |
+| [order_metric](order_metric.md) | 18 | | | |
 | [settlement_metric](settlement_metric.md) | 4 | | | |
 | [inventory_metric](inventory_metric.md) | 18 | | | |
 | [expense_metric](expense_metric.md) | 40 | | | |

@@ -17,7 +17,7 @@ mine. Answered points are **deleted**, so this file is always the current open s
 > ([a-time-graph-runs-oldest-first](./rpc_provide_decision.md#a-time-graph-runs-oldest-first)).
 > **One question is open**, from settlement's move ([Question](#question)). A balance is its own stat type
 > ([a-position-is-its-own-stat-type](./rpc_provide_decision.md#a-position-is-its-own-stat-type)). The picker follows your tree ([the-picker-follows-the-metric-tree](./rpc_provide_decision.md#the-picker-follows-the-metric-tree)). Still waiting on you:
-> the guideline's pointer, and the slips under [Contradiction](#contradiction). §Composite Metric ? is empty, so it isn't designed yet.
+> the guideline's pointer, and the slips under [Contradiction](#contradiction). §Composite Metric ? was decided in chat on 2026-12-16 ([a-composite-metric-reads-another-services-metric-through-rpc](./rpc_provide_decision.md#a-composite-metric-reads-another-services-metric-through-rpc)): a part from another service comes through its `MetricData` RPC, never a join — built only when one is really needed.
 >
 > ✅ The diagrams parse (`npm run lint:mermaid`).
 

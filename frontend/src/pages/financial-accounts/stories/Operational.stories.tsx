@@ -11,7 +11,7 @@ import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, loaded, openMenu, rp } from "./kit";
 // Biaya or a payment, so nothing marks one. The row's ⋯ has no *Tandai / Hapus Tanda Operasional*, there is no confirm
 // for it, and no row wears an Operasional badge — not even an account the fixtures still carry as marked (BCA
 // Operasional, Kas Gudang). For the owner of a selling team and for a warehouse's Admin, who keeps the accounts
-// (the-warehouse-admin-equals-the-owner-except-money). Replaces account.md 29, 30, 32's mark / unmark stories.
+// (the-warehouse-admin-equals-the-owner-except-money). The screen's side of account.md 31's first then.
 
 const meta = {
   title: "Pages/Every Team/Accounts/List/Operational",

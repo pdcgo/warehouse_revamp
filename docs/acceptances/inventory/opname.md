@@ -98,7 +98,7 @@ warehouse owes the selling team for them, a surplus first claims an old loss bac
 <tr><td rowspan="3" valign="top">35</td><td rowspan="3" valign="top"><code>unittest</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code> <code>warehouse:admin</code><br>wants to settle a count<ul><li><code>Product 1</code> 1 over</li><li>no old loss</li><li><code>Product 1</code>'s newest batch here at Rp 10.000</li></ul></td><td rowspan="3" valign="top">call API <code>OpnameService/OpnameSessionFinalize</code></td><td>a new batch at Rp 10.000</td><td>✅ ok</td></tr>
 <tr><td>ready stock of <code>Product 1</code> increases by 1</td><td>✅ ok</td></tr>
 <tr><td>no debt between the warehouse and the selling team changes</td><td>✅ ok</td></tr>
-<tr><td>36</td><td><code>frontend</code></td><td><code>warehouse:owner</code><br>wants to settle a count<ul><li>a row not counted yet</li></ul></td><td>finalize opname</td><td>finalize not offered, says how many rows are left</td><td>⬜ untested</td></tr>
+<tr><td>36</td><td><code>frontend</code></td><td><code>warehouse:owner</code><br>wants to settle a count<ul><li>a row not counted yet</li></ul></td><td>finalize opname</td><td>finalize shown disabled, says how many rows are left</td><td>✅ ok</td></tr>
 <tr><td>37</td><td><code>frontend</code></td><td><code>warehouse:owner</code><br>wants to settle a count<ul><li>this owner or admin counted a row in this count</li></ul></td><td>finalize opname</td><td>cannot finalize, says another owner or admin finalizes</td><td>✅ ok</td></tr>
 </table>
 

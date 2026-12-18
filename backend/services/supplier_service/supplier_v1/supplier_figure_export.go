@@ -11,6 +11,7 @@ import (
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	supplierv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_export"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 )
 
 // figureColumns are a figures row's columns after its key, as the Statistik tab heads them (sales-sit-beside-restocked,
@@ -75,9 +76,9 @@ func (s *Service) SupplierFigureExport(
 
 	if msg.GetGroupBy() == analytic_basev1.GroupType_GROUP_TYPE_PRODUCT {
 		prefix = "statistik-pemasok-per-produk"
-		err = s.exportFiguresByProduct(ctx, msg.GetTeamId(), scope, progress, book)
+		err = s.exportFiguresByProduct(ctx, msg, scope, progress, book)
 	} else {
-		err = s.exportFiguresByPeriod(ctx, scope, msg.GetGroupBy(), progress, book)
+		err = s.exportFiguresByPeriod(ctx, msg, scope, progress, book)
 	}
 
 	if err != nil {
@@ -108,11 +109,12 @@ func (s *Service) SupplierFigureExport(
 // exportFiguresByPeriod writes Per Periode: the window's periods newest first, a step at a time through MetricData.
 func (s *Service) exportFiguresByPeriod(
 	ctx context.Context,
+	msg *supplierv1.SupplierFigureExportRequest,
 	scope metricScope,
-	groupBy analytic_basev1.GroupType,
 	progress *san_export.Progress,
 	book *san_export.Workbook,
 ) error {
+	groupBy := msg.GetGroupBy()
 	periods := periodSpine(scope.start, scope.end, groupBy)
 
 	progress.Total = int64(len(periods))
@@ -126,7 +128,7 @@ func (s *Service) exportFiguresByPeriod(
 	for start := 0; start < len(periods); start += san_export.Batch {
 		keys := periods[start:min(start+san_export.Batch, len(periods))]
 
-		data, err := s.supplierMetricData(ctx, scope, groupBy, &analytic_basev1.MetricKeys{
+		data, err := s.figures(ctx, msg, &analytic_basev1.MetricKeys{
 			K: &analytic_basev1.MetricKeys_Days{Days: &analytic_basev1.DayList{Days: keys}},
 		})
 		if err != nil {
@@ -158,11 +160,13 @@ func (s *Service) exportFiguresByPeriod(
 // breaking a tie), then each step filled and named.
 func (s *Service) exportFiguresByProduct(
 	ctx context.Context,
-	teamID uint64,
+	msg *supplierv1.SupplierFigureExportRequest,
 	scope metricScope,
 	progress *san_export.Progress,
 	book *san_export.Workbook,
 ) error {
+	teamID := msg.GetTeamId()
+
 	ranked, err := s.rankedProducts(ctx, teamID, scope)
 	if err != nil {
 		return err
@@ -187,7 +191,7 @@ func (s *Service) exportFiguresByProduct(
 	for start := 0; start < len(ranked); start += san_export.Batch {
 		ids := ranked[start:min(start+san_export.Batch, len(ranked))]
 
-		data, err := s.supplierMetricData(ctx, scope, analytic_basev1.GroupType_GROUP_TYPE_PRODUCT, &analytic_basev1.MetricKeys{
+		data, err := s.figures(ctx, msg, &analytic_basev1.MetricKeys{
 			K: &analytic_basev1.MetricKeys_Ids{Ids: &analytic_basev1.IDList{Ids: ids}},
 		})
 		if err != nil {
@@ -277,6 +281,27 @@ func (s *Service) rankedProducts(ctx context.Context, teamID uint64, scope metri
 	}
 }
 
+// figures is the tab's own MetricData read of one step's keys, over the request's own filters and group — so the file's
+// figures are the screen's, one computation.
+func (s *Service) figures(
+	ctx context.Context,
+	msg *supplierv1.SupplierFigureExportRequest,
+	keys *analytic_basev1.MetricKeys,
+) (*supplierv1.MetricData, error) {
+	res, err := s.MetricData(ctx, connect.NewRequest(&supplierv1.MetricDataRequest{
+		TeamId:    msg.GetTeamId(),
+		GroupBy:   msg.GetGroupBy(),
+		Filters:   msg.GetFilters(),
+		Keys:      keys,
+		MetricIds: []string{supplierMetricOption.GetMetricId()},
+	}))
+	if err != nil {
+		return nil, err
+	}
+
+	return res.Msg.GetMetricDatas()[0], nil
+}
+
 // scopeFilters writes a scope back as the filters it was read from — the window, the supplier, and the team and the
 // warehouse chip when one is picked — so the ranking reads exactly what the tab's search reads.
 func scopeFilters(scope metricScope) []*analytic_basev1.FilterItem {
@@ -313,7 +338,7 @@ func periodSpine(start, end time.Time, groupBy analytic_basev1.GroupType) []stri
 	seen := map[string]bool{}
 
 	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
-		key := bucketStart(groupBy, day).Format(dateLayout)
+		key := san_metric.PeriodStart(groupBy, day).Format(dateLayout)
 		if !seen[key] {
 			seen[key] = true
 			keys = append(keys, key)

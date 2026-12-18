@@ -17,7 +17,7 @@ Every given starts from this, in a team of its own.
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
 <tr><td>1</td><td><code>e2e</code></td><td><code>selling:owner</code><br>wants to see statistics<ul><li>first open</li></ul></td><td>open menu <code>Analytic</code></td><td>grouped by shop over the last 30 days</td><td>✅ ok</td></tr>
-<tr><td>2</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to see statistics<ul><li>first open</li></ul></td><td>open menu <code>Analytic</code></td><td>hint to add a metric shown</td><td>⬜ untested</td></tr>
+<tr><td>2</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to see statistics<ul><li>first open</li></ul></td><td>open menu <code>Analytic</code></td><td><code>Orders created</code> shown, most orders first</td><td>✅ ok</td></tr>
 <tr><td>3</td><td><code>e2e</code></td><td><code>selling:owner</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: orders created, ads expense</b></li></ul></td><td>add analytic metric</td><td>each metric shown as its own column</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">4</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: orders created, ads expense</b></li></ul></td><td rowspan="2" valign="top">add analytic metric</td><td>one row per day</td><td>✅ ok</td></tr>
 <tr><td>as-of date and time shown</td><td>✅ ok</td></tr>

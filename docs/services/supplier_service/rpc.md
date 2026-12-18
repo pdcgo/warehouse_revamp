@@ -450,7 +450,9 @@ ONE metric, `metrics/suppliers` — `SupplierMetric`, the six figures, the broke
 pattern every service's figures share ([rpc_provide.md](../../business/analytic/rpc_provide.md),
 [the-pattern-replaces-the-shipped-analytics](../../business/analytic/rpc_provide_decision.md#the-pattern-replaces-the-shipped-analytics));
 it replaced `AnalyticTimeSearch`, `AnalyticProductSearch`, `AnalyticGroupSearch` and `AnalyticGroupMetric` on
-2026-10-27. Every read is `listQuery` on the screen and reads the folded table only. **Every selling team reads every
+2026-10-27. Since #469 (2026-12-19) both reads are the generated `supplierv1metric.SupplierAnalyticServiceMetrics` — the
+request checks, the sort with `broken_rate`'s minimum, the page and the answer ([san_analytic](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)); supplier writes only its
+query (`supplier_v1/metric_query.go`). Every read is `listQuery` on the screen and reads the folded table only. **Every selling team reads every
 team's figures** ([every-selling-team-sees-every-teams-figures](../../business/supplier/context_decision.md#every-selling-team-sees-every-teams-figures)) —
 a `TeamFilter` narrows to one restocking team
 ([the-team-filter-picks-any-selling-team](../../business/supplier/context_decision.md#the-team-filter-picks-any-selling-team)).
@@ -474,8 +476,8 @@ sequenceDiagram
 
 | read | groups | queries | note |
 | --- | --- | --- | --- |
-| `MetricSearch` | SUPPLIER, PRODUCT, DAILY … YEARLY — never SUMMARY | 1 — the scope grouped by the key, ordered, `limit + 1` | the sort is one `can_sort` field by its proto name; the key DESC breaks a tie; by `broken_rate`, units ≥ 50 ranked first ([rate-ranking-needs-50-units](../../business/supplier/context_decision.md#rate-ranking-needs-50-units)); no total, only `has_next` |
-| `MetricData` | the same, and SUMMARY | 2 — the restock table's, Penjualan's | every asked key comes back, zero when quiet; a period keyed by its first day — a Monday, the 1st, 1 January; SUMMARY takes no keys |
+| `MetricSearch` | SUPPLIER, PRODUCT, DAILY … YEARLY — never SUMMARY | 1 — the scope grouped by the key, ordered, `limit + 1`; only the sorted field summed (by `broken_rate` its broken units and `units`, the sample) | the sort is one `can_sort` field by its proto name; the key DESC breaks a tie; by `broken_rate`, units ≥ 50 ranked first ([rate-ranking-needs-50-units](../../business/supplier/context_decision.md#rate-ranking-needs-50-units)); no total, only `has_next` |
+| `MetricData` | the same, and SUMMARY | 1 — the restock table's and Penjualan's reads side by side (2 before #469); +1 for `as_of_unix` | every asked key comes back, zero when quiet; a period keyed by its first day — a Monday, the 1st, 1 January; SUMMARY takes no keys |
 
 | filter | narrows | screen |
 | --- | --- | --- |
@@ -485,8 +487,12 @@ sequenceDiagram
 | `WarehouseFilter` | the rows filed under one warehouse — a supplier page's Gudang terkait chip (`00006`, [§ The warehouse](#the-warehouse--both-reports-under-a-chip)); none = every warehouse | the Statistics tab |
 
 Each read narrows BOTH tables — `supplier_product_daily_reports` and `supplier_sale_daily_reports`, keyed alike, the
-warehouse included — by the same filters and sums them per key (over every warehouse when no chip narrows it): `MetricData` as two grouped statements added in Go, `MetricSearch` as one UNION ALL
-of the two GROUPED reads. Never a UNION ALL of the raw rows under one aggregate: Postgres plans that as a Parallel Append,
+warehouse included — by the same filters and sums them per key (over every warehouse when no chip narrows it), in ONE
+statement since #469: under a group the two GROUPED reads joined on the key — a FULL JOIN, so a key of either report is
+a key (a fill narrows each read to its asked keys — `Asked`) — the headline each table's one sum side by side. Not a
+UNION ALL of the two grouped reads, as the hand-written ranking read them: Postgres plans one as a Parallel Append under
+a Gather, whose workers' start-up cost ≈ 35 ms a read on this host (#469 measured it once the counts on both sides were
+bigints — the hand-written read escaped it only while they were a numeric and a bigint). Never a UNION ALL of the raw rows under one aggregate: Postgres plans that as a Parallel Append,
 and the workers' start-up alone took the 30-day headline from 9 to ≈ 40 ms. A supplier with sales and no restock in the
 window is a key of the ranking too.
 
@@ -637,7 +643,7 @@ sequenceDiagram
 
 | | |
 | --- | --- |
-| the rows | every supplier the report ranks with these filters, in its order — by restocked value, or by broken rate with the 50-unit minimum ranking as on screen — read in ONE statement: `ranking()` in metric_search.go, the statement `MetricSearch` cuts its pages from |
+| the rows | every supplier the report ranks with these filters, in its order — by restocked value, or by broken rate with the 50-unit minimum ranking as on screen — read in ONE statement: supplier's metric query grouped by SUPPLIER (`supplierQuery`, metric_query.go — the statement the generated `MetricSearch` cuts its pages from), ordered by the same `san_metric.Sort` the proto's `rank_min_sample` / `rank_sample_field` give the search (since #469; `ranking()` before) |
 | the columns | sheet *Peringkat*: Peringkat (1-based across every page, as the screen counts) · Pemasok (`Pemasok #<id>` when unnamed) · Status (*Dihapus* for a deleted supplier, its figures kept — the badge) · Dikelola oleh (`Tim #<id>` when unnamed) · then the tabs' figure columns — Direstok, Penjualan, Hilang di pengiriman, Rusak di pengiriman, each units and Rp, each loss's rate after it |
 | the figures | the sums that same statement holds for each supplier (`g`, read with the key — `rankedSuppliers`): every figure of both tables over the scope, summed per supplier, which is what `MetricData` fills the screen's rows with — so no second read (since 2026-11-14; until then each step of 200 was filled by `MetricData`). The metric's exact doubles; a rate the exact share under `0.0%`, empty when nothing arrived; Jakarta days |
 | refused | a supplier filter (one supplier's figures are its Statistik tab's file), a sort of another metric or an unsortable field, no window — InvalidArgument; no store — Unimplemented |

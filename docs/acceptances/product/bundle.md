@@ -45,7 +45,7 @@ stock are the case's.
 <tr><td rowspan="2" valign="top">13</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to create an order<ul><li><code>Bundle 1</code>: <code>Product 1</code> × 1, <code>Product 2</code> × 2</li><li>3 bundles ordered</li></ul></td><td rowspan="2" valign="top">add bundle to order</td><td>the order gets 3 of <code>Product 1</code> and 6 of <code>Product 2</code></td><td>✅ ok</td></tr>
 <tr><td>the order keeps the products, not the bundle</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">14</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to create an order<ul><li><code>Bundle 1</code> with <code>Product 3</code> of <code>Selling 2</code></li><li><code>Product 3</code> locked by its owner now</li><li>1 bundle ordered</li></ul></td><td rowspan="2" valign="top">add bundle to order</td><td><code>Product 3</code>'s slot shown unavailable</td><td>✅ ok</td></tr>
-<tr><td>the slot can be filled with another product, up to its quantity × the bundles ordered</td><td>⬜ untested</td></tr>
+<tr><td>the slot can be filled with another product, up to its quantity × the bundles ordered</td><td>✅ ok</td></tr>
 </table>
 
 ## ready stock

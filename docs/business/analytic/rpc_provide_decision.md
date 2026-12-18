@@ -1865,6 +1865,8 @@ Together they cover every grouping already decided for the move — Account, Pro
 
 ✅ Built 2026-11-05 — each account's last daily row before the window is read once, the window's rows summed per day, then a running sum per period (`metric_shared.go` `series`); a year daily at a page of 200 went from 1 482 ms to 11 ms (`TestPerf_FinanceMetric`, audit `AnalyticTimeSearch.md` marked resolved).
 
+🔄 *(2026-12-18, backlog #466)* **The running sum is one SQL statement now** — MetricData moved onto the generated code ([the-metrics-move-pilot-first-one-service-per-slice](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)), so the per-period sum the ✅ above added in Go after its two statements is finance's query: the balance before the window read once, the window's rows summed per day then per period, a window `SUM … OVER (ORDER BY …)` across the periods (`metric_query.go` `periodBase`). The rule is unchanged; a year by day, a page of 20, reads in 12.2 ms (`TestPerf_FinanceMetricOneMetric`).
+
 ---
 
 ## inventory-lost-counts-the-warehouses-custody-losses
@@ -2488,3 +2490,78 @@ Pinned by unit tests (`features/analytic/export.test.ts`, `pages/analytic/export
 Pinned by unit tests (`pages/analytic/metricHeadings.test.ts` — spans, the order picked, a one-field metric, a warehouse's fields, the fallback, both languages, every short key a real field; `exportSheet.test.ts`; `lib/xlsxFile.test.ts` — the file opened back from its zip: the two rows, the merges, the widths) and stories (*Pages/Every Team/Analytic/Two-row headings* — several metrics in both languages, a one-field metric by day, fourteen columns at 1440 beside the sidebar, a wide metric's name in view while its columns scroll, the phone in both languages; *Headings* now measures both rows at most two lines).
 
 🔄 *(2026-12-14)* **A metric's name is centred over its fields.** Owner, in revamp_dev's desktop chat: *"next is my correction about analytic table header for metric, its centered, not align to left"*. It reverses #417's build default — the name at its columns' start, beside the rule (chosen so a wide metric's name stayed in view). ⚠ *my spec:* a metric wider than the screen (Expenses by day) has its name centred on the part of its columns in view, still held in view while they scroll; the Excel's merged metric headings are centred too, as the file carries the screen's headings. ✅ Built in that chat the same day — backlog #447 (card t_eafc5ca6): `ReportTable.tsx`, `lib/xlsxFile.ts`, their story and test.
+
+---
+
+## a-composite-metric-reads-another-services-metric-through-rpc
+
+> Owner (2026-12-16), in revamp_dev's desktop chat, during the `san_analytic` design
+> ([its decisions](../../technical/packages/san_analytic/context_decision.md)), showing a composite metric built from two
+> others — *"this just explain how flexibility. not real name"*: an `AssetMetric` whose query `FULL JOIN`s
+> `readyStock.Select([ReadyStockMetric_Amount]).Query()` and `balance.Select([BalanceMetric_Balance]).Query()` and adds
+> the two. The reply's critique: the join reads two services' tables in one statement (CLAUDE.md HARD RULE 3 — a service
+> owns its data); §Composite Metric ? of [rpc_provide.md](./rpc_provide.md) is empty; a composite needs matching keys
+> and a stat type of its own. Then Q8 (*Where can a composite metric take its parts from? A (recommended): from its own
+> service only — built as sketched, declared as its own metric; a figure across services waits for the §Composite Metric ?
+> design; B: across services, through RPC — the composite's service calls the other service's `MetricData` for the same
+> keys and adds them in Go, no table crossed, but it cannot rank by the combined figure without reading every key from
+> both, which gets slow as data grows; C: across services through a SQL join, as sketched — runs today on the one shared
+> database, but reverses HARD RULE 3 and "each service serves its own metrics"*): **"B. slow when data grown is right, so
+> we carefully of that, and its just implement if we do really need complexed metric"** — **against my recommendation**
+> (A).
+
+**The verdict.** A composite metric — a figure computed from other metrics — is a metric of its own, declared in ONE
+service. A part that lives in ANOTHER service is read through that service's `MetricData` RPC, for the same keys and
+filters, and combined in Go; no service ever joins another service's tables. It is built only when a complex metric is
+really needed — none is now — and its cost as the data grows is weighed before it ships.
+
+```mermaid
+sequenceDiagram
+  participant UI as Analytic screen
+  participant A as service A - owns the composite Z
+  participant B as service B
+  UI->>A: MetricData - Z, keys, filters
+  A->>A: its own part X - its own tables
+  A->>B: MetricData - part Y, the same keys and filters
+  B-->>A: Y per key
+  A-->>UI: Z per key = X + Y, added in Go
+```
+
+| Point | Settled as |
+| --- | --- |
+| what it is | a metric message of its own in one service — its own `metric_id`, filters and groups that every part supports, its own `field_stat_type` |
+| a part in another service | read through that service's `MetricData` RPC for the same keys and filters, combined in Go — never a SQL join across services (HARD RULE 3 stands) |
+| a part in the same service | ⚠ My reading — the owner may correct it: joined in SQL from the sibling metrics' `Select(...).Query()`, as the owner's sketch, since no service boundary is crossed |
+| ranking by the composite | needs every key's figure from the other service (no paging there) — the owner's *"slow when data grown is right, so we carefully of that"*. ⚠ My reading: measured at volume before such a metric ships, and the figure told to the owner |
+| when it is built | *"just implement if we do really need complexed metric"* — only when a real composite is asked for; nothing is built now |
+| what is given up | availability: when the other service is down, the composite cannot answer; and one query's speed — a cross-service composite is at least two reads plus the Go step |
+
+**What it amends.** Fills the empty §Composite Metric ? of [rpc_provide.md](./rpc_provide.md) (the owner's doc — not
+edited). It does not change [the-pattern-replaces-the-shipped-analytics](#the-pattern-replaces-the-shipped-analytics):
+each service still serves its own metrics; a composite's service only ASKS the other.
+
+**What it does NOT settle**
+- the first composite metric — none is named: the owner's `AssetMetric` / `ReadyStockMetric` / `BalanceMetric` TEACH THE
+  PATTERN, they are not a use case (*"this just explain how flexibility. not real name"*, then *"i teach the pattern, not
+  use case"*) — no real metric, service or pairing is implied by them
+- how a cross-service composite fits the generated `san_analytic` interface, whose sort and answer run over ONE query
+  (its figures come from Go, not SQL) — designed with the first composite
+- whether a fold (each service publishing, the composite's service keeping its own copy — the proposal in
+  [context_clarify.md](./context_clarify.md#name-the-coupling-not-the-benefit)) replaces the RPC once one proves slow
+
+⛔ Not built, and no card: it waits for the first composite metric asked for. The `san_analytic` cards (#464–#469)
+are unchanged by it.
+
+🔄 *(2026-12-16)* **No composite metric for now — the pattern is kept for later.** Asked to explain *how a composite
+fits the generated interface*, the reply laid it out: a normal metric ranks and fills inside ONE SQL statement (the
+generated `ORDER BY … LIMIT` and `WHERE key IN …` over the metric's `Query()`); a cross-service composite has half its
+figures in a Go map from the other service's `MetricData`, so there is no single query. **Filling** a page is cheap (the
+page's keys, one RPC of ≤ 200 keys, added in Go); **ranking** needs every key from the other service — by warehouse ~50
+keys = 1 RPC, by shop ~500 = 3, by product ~5,000 = 25 RPCs and a Go sort, again on every page. Three ways, chosen when
+the first composite is named: **(1, recommended)** the composite is fill-only (no `can_sort`), the table ranked by one
+of its parts in that part's own SQL, the composite computed for the rows shown — a *fill from Go* hook beside `Query()`;
+**(2)** the generated code ranks in Go over every key, with a key cap; **(3)** a fold — the composite's service keeps its
+own copy of the other part from events, so it is SQL again and fully sortable. Owner: **"for now, we dont use composite
+metric, but later, i think thats the pattern"**. ⚠ My reading — the owner may correct it: no composite metric is built
+or planned now; when one is needed, it follows this explanation (parts through RPC, filled per page in Go, one of the
+three ways picked by its size), and the choice among (1)–(3) is asked then.

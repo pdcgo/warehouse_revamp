@@ -115,3 +115,4 @@ money (a migration of both report tables).
 | 2026-11-07 | 1 093 ms | 31 | the ranking read whole through MetricSearch's statement (`ranking()`) |
 | 2026-11-14 | 1 139–1 171 ms | 31 | re-measured before the change: the old code on today's seed, the old and new export on ONE seed, both orders, the seeded tables vacuumed first (the reports carry `warehouse_id` since 00006) |
 | 2026-11-14 | 294–362 ms | 11 | finding 1 applied — the figures are the ranking statement's own sums (`rankedSuppliers`); the file byte-identical to the old one on the export test's fixture; the committed probe alone reads 403 ms |
+| 2026-12-19 | 351–354 ms (base 358–361 on the same seed, VACUUM FULL before each run) | 11 | #469 — the ranking statement is supplier's metric query (`supplierQuery`, the two reports joined on the key) ordered by the proto's `san_metric.Sort`; by rate 321–333 (base 325–330), one team 192–196 (192–196), a search 522–528 (547–553), 30 days 125–134 (126–129) |

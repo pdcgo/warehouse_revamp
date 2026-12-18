@@ -330,9 +330,12 @@ func readSupplierMetric(query SupplierMetricQueryIface, msg *v11.MetricDataReque
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, supplierMetricColumns, (*SupplierMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, supplierMetricColumns, (*SupplierMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -344,7 +347,7 @@ func readSupplierMetric(query SupplierMetricQueryIface, msg *v11.MetricDataReque
 
 			return &v11.MetricData{M: &v11.MetricData_SupplierById{SupplierById: &v11.SupplierMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, supplierMetricColumns, (*SupplierMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, supplierMetricColumns, (*SupplierMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -356,7 +359,7 @@ func readSupplierMetric(query SupplierMetricQueryIface, msg *v11.MetricDataReque
 
 			return &v11.MetricData{M: &v11.MetricData_SupplierByDay{SupplierByDay: &v11.SupplierMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), supplierMetricColumns, (*SupplierMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), supplierMetricColumns, (*SupplierMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

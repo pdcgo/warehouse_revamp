@@ -163,7 +163,7 @@ const fourShops = `(5::bigint, 10.5::float8, 0.2::float8, 60::bigint), (7, 30, N
 func TestFillIDs(t *testing.T) {
 	db := san_testdb.DB(t)
 
-	items, err := FillIDs(values(db, fourShops), []uint64{7, 0, 404}, figureColumns, (*figures).column)
+	items, err := FillIDs(values(db, fourShops), []uint64{7, 0, 404}, figureColumns, (*figures).column, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestFillDays(t *testing.T) {
 
 	query := db.Table("(VALUES (DATE '2026-10-12', 4::float8, 0.1::float8)) AS v(key, amount, rate)")
 
-	items, err := FillDays(query, []string{"2026-10-12", "2026-10-19"}, figureColumns, (*figures).column)
+	items, err := FillDays(query, []string{"2026-10-12", "2026-10-19"}, figureColumns, (*figures).column, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestScanRefusesAMissingColumn(t *testing.T) {
 	// The query names its figure `amt`, not after the field: a quiet 0 before san_analytic, an error now.
 	query := db.Table("(VALUES (5::bigint, 10.5::float8)) AS v(key, amt)")
 
-	_, err := FillIDs(query, []uint64{5}, []string{"amount"}, (*figures).column)
+	_, err := FillIDs(query, []uint64{5}, []string{"amount"}, (*figures).column, nil)
 	if err == nil || !strings.Contains(err.Error(), `no "amount" column`) {
 		t.Fatalf("want a missing-column error, got %v", err)
 	}
@@ -215,7 +215,7 @@ func TestFillRefusesAKeyTwice(t *testing.T) {
 
 	query := db.Table("(VALUES (5::bigint, 1::float8, 0::float8), (5, 2, 0)) AS v(key, amount, rate)")
 
-	_, err := FillIDs(query, []uint64{5}, figureColumns, (*figures).column)
+	_, err := FillIDs(query, []uint64{5}, figureColumns, (*figures).column, nil)
 	if err == nil || !strings.Contains(err.Error(), "twice") {
 		t.Fatalf("want a key-twice error, got %v", err)
 	}
@@ -224,15 +224,49 @@ func TestFillRefusesAKeyTwice(t *testing.T) {
 func TestFillSummary(t *testing.T) {
 	db := san_testdb.DB(t)
 
-	row, err := FillSummary(db.Table("(VALUES (12::float8, NULL::float8)) AS v(amount, rate)"), figureColumns, (*figures).column)
+	row, err := FillSummary(db.Table("(VALUES (12::float8, NULL::float8)) AS v(amount, rate)"), figureColumns, (*figures).column, nil)
 	if err != nil || row.Amount != 12 || row.Rate != nil {
 		t.Fatalf("want one row read, got %+v %v", row, err)
 	}
 
 	row, err = FillSummary(db.Table("(VALUES (12::float8, NULL::float8)) AS v(amount, rate)").Where("false"), figureColumns,
-		(*figures).column)
+		(*figures).column, nil)
 	if err != nil || row.Amount != 0 {
 		t.Fatalf("no row: want zero, got %+v %v", row, err)
+	}
+}
+
+// A KEY WITH NOTHING IS THE METRIC'S ZERO: an asked key, day or headline with no row answers what `zero` builds — a
+// fresh row each (selling's money SET at 0 for a seller, #467) — and a nil `zero` leaves every optional field unset.
+func TestFillAnswersAKeyWithNothingAsItsZero(t *testing.T) {
+	db := san_testdb.DB(t)
+
+	zero := func() *figures { return &figures{Rate: new(float64)} }
+
+	items, err := FillIDs(values(db, fourShops), []uint64{7, 404, 405}, figureColumns, (*figures).column, zero)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if items[7].Rate != nil || items[7].Amount != 30 {
+		t.Fatalf("a key WITH a row keeps what the query answered (7's rate NULL, unset), got %+v", items[7])
+	}
+
+	if items[404].Rate == nil || *items[404].Rate != 0 || items[404].Amount != 0 || items[404].Rate == items[405].Rate {
+		t.Fatalf("a key with nothing: want zero's row, its rate SET at 0, one per key — got %+v %+v", items[404], items[405])
+	}
+
+	days, err := FillDays(db.Table("(VALUES (DATE '2026-10-12', 4::float8, NULL::float8)) AS v(key, amount, rate)"),
+		[]string{"2026-10-12", "2026-10-19"}, figureColumns, (*figures).column, zero)
+	if err != nil || days["2026-10-12"].Rate != nil || days["2026-10-19"].Rate == nil {
+		t.Fatalf("by day: want the found day as read and the empty one zero's, got %+v %+v %v",
+			days["2026-10-12"], days["2026-10-19"], err)
+	}
+
+	row, err := FillSummary(db.Table("(VALUES (12::float8, NULL::float8)) AS v(amount, rate)").Where("false"), figureColumns,
+		(*figures).column, zero)
+	if err != nil || row.Rate == nil || *row.Rate != 0 {
+		t.Fatalf("a headline with no row: want zero's, got %+v %v", row, err)
 	}
 }
 
@@ -269,6 +303,67 @@ func TestSearch(t *testing.T) {
 	if err != nil || len(keys.GetDays().GetDays()) != 1 || keys.GetDays().GetDays()[0] != "2026-10-12" {
 		t.Fatalf("want the day as YYYY-MM-DD, got %v %v", keys, err)
 	}
+}
+
+// A query that refuses the request (Refuse) runs no SQL, and its refusal comes back as it is — InvalidArgument from a
+// search, a fill and a summary alike, never wrapped as an Internal read error. A read that truly fails stays Internal.
+func TestRefuseComesBackAsItIs(t *testing.T) {
+	db := san_testdb.DB(t)
+
+	refused := Refuse(db, Invalidf("a shop and a person cannot be read together"))
+
+	_, _, err := Search(refused, KeyID, Sort{Column: "amount"}.Order(analytic_basev1.SortType_SORT_TYPE_DESC),
+		&analytic_basev1.PaginationFilter{Limit: 5})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("search: want InvalidArgument, got %v", err)
+	}
+
+	_, err = FillIDs(refused, []uint64{5}, figureColumns, (*figures).column, nil)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("fill ids: want InvalidArgument, got %v", err)
+	}
+
+	_, err = FillDays(refused, []string{"2026-10-12"}, figureColumns, (*figures).column, nil)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("fill days: want InvalidArgument, got %v", err)
+	}
+
+	_, err = FillSummary(refused, figureColumns, (*figures).column, nil)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "a shop and a person") {
+		t.Fatalf("summary: want the refusal itself, got %v", err)
+	}
+
+	// The db it was made from is untouched: the next read runs.
+	_, err = FillSummary(db.Table("(VALUES (12::float8, NULL::float8)) AS v(amount, rate)"), figureColumns, (*figures).column, nil)
+	if err != nil {
+		t.Fatalf("a read after a refusal: %v", err)
+	}
+
+	_, err = FillSummary(db.Table("no_such_table"), figureColumns, (*figures).column, nil)
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("a failing read: want Internal, got %v", err)
+	}
+}
+
+// The keys reach a query that asks for them, and only such a query (Asker, the gap #468 found).
+type askingQuery struct {
+	told *Keys
+}
+
+func (q *askingQuery) Asked(keys Keys) {
+	q.told = &keys
+}
+
+func TestAskTellsAnAskerItsKeys(t *testing.T) {
+	asker := &askingQuery{}
+
+	Ask(asker, Keys{Days: []string{"2026-12-01", "2026-11-01"}})
+
+	if asker.told == nil || len(asker.told.Days) != 2 || asker.told.Days[0] != "2026-12-01" {
+		t.Fatalf("an Asker is told the asked keys — got %+v", asker.told)
+	}
+
+	Ask(struct{}{}, Keys{IDs: []uint64{1}}) // a query that is no Asker: nothing to tell, no panic
 }
 
 func TestOldest(t *testing.T) {

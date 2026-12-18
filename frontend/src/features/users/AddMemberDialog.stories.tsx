@@ -12,6 +12,10 @@ import { AddMemberDialog } from "./AddMemberDialog";
 //
 // Gudang Pusat (team 11): Dewi (Owner, phone 0812-3456-7890), Budi (Admin), Eko (Staff), Citra (Staff,
 // suspended). Ani Lestari (`anil`, phone ending 8888) is in no team. Every play() is one decided rule.
+//
+// The selling team's stories at the foot are the `frontend` thens of docs/acceptances/user/member.md, each named by its
+// given: Toko Melati (team 12) holds the same people — Dewi its Owner, Budi its Admin, Eko (phone +62 812-9876-1234) and
+// Citra its Customer Service.
 
 const meta = {
   title: "Features/Users/AddMemberDialog",
@@ -207,5 +211,133 @@ export const WhatIsNotAPhoneIsRefused: Story = {
 
     await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("8 to 15 digits"));
     await expect(within(dialog).queryByTestId("add-member-find-taken")).toBeNull();
+  },
+};
+
+// ── The acceptance's `frontend` thens (docs/acceptances/user/member.md) ─────────────────────────
+
+/** A `beforeEach`: signed in as `role`, in team `teamId`. */
+const inTeamAs = (teamId: bigint, role: Role) => () => {
+  asTeam(teamId)();
+  asRole(role)();
+};
+
+/**
+ * The role picker after a person not in the team is picked: what it starts on, and the roles it offers, by their
+ * labels, in its order — read with the list opened from its toggle.
+ */
+async function rolePickerFor(canvasElement: HTMLElement, username: string) {
+  const dialog = await search(canvasElement, username);
+  await pick(dialog, username);
+
+  const startsOn = (within(dialog).getByRole("combobox") as HTMLInputElement).value;
+
+  await userEvent.click(within(dialog).getByRole("button", { name: /toggle/i }));
+  const options = await screen.findAllByTestId(/^role-select-option-\d+$/);
+  await waitFor(() => expect(options[0]).toBeVisible());
+
+  return { startsOn, offers: options.map((option) => option.textContent?.trim() ?? "") };
+}
+
+// Given 29 — selling:owner adds User 1 (an account, not in the team): the picker offers Admin and Customer Service, and
+// starts on Customer Service (an-owner-never-makes-another-owner, a-root-team-form-starts-with-no-role). The rule's own
+// table: src/lib/roles.test.ts.
+export const ASellingOwnerOffersAdminAndCustomerService: Story = {
+  beforeEach: inTeamAs(12n, Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    const { startsOn, offers } = await rolePickerFor(canvasElement, "anil");
+
+    await expect(offers).toEqual(["Team Admin", "Customer Service"]);
+    await expect(startsOn).toBe("Customer Service");
+  },
+};
+
+// Given 30 — selling:admin: Customer Service only (no-admin-makes-another-admin).
+export const ASellingAdminOffersCustomerServiceOnly: Story = {
+  beforeEach: inTeamAs(12n, Role.SELLING_ADMIN),
+  play: async ({ canvasElement }) => {
+    const { offers } = await rolePickerFor(canvasElement, "anil");
+
+    await expect(offers).toEqual(["Customer Service"]);
+  },
+};
+
+// Given 31 — warehouse:owner: Admin and Staff, starting on Staff.
+export const AWarehouseOwnerOffersAdminAndStaff: Story = {
+  beforeEach: inTeamAs(11n, Role.WAREHOUSE_OWNER),
+  play: async ({ canvasElement }) => {
+    const { startsOn, offers } = await rolePickerFor(canvasElement, "anil");
+
+    await expect(offers).toEqual(["Warehouse Admin", "Warehouse Staff"]);
+    await expect(startsOn).toBe("Warehouse Staff");
+  },
+};
+
+// Given 32 — warehouse:admin: Staff only.
+export const AWarehouseAdminOffersStaffOnly: Story = {
+  beforeEach: inTeamAs(11n, Role.WAREHOUSE_ADMIN),
+  play: async ({ canvasElement }) => {
+    const { offers } = await rolePickerFor(canvasElement, "anil");
+
+    await expect(offers).toEqual(["Warehouse Staff"]);
+  },
+};
+
+// Given 5 — selling:owner, nobody matches `user2`: Create New User is offered only when nobody matches, and the new
+// account's username is filled from the search (an-account-is-made-only-from-the-member-search).
+export const ASellingOwnerCreatesOnlyWhenNobodyMatches: Story = {
+  beforeEach: inTeamAs(12n, Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    // Somebody matches: their row, and no Create.
+    const dialog = await search(canvasElement, "anil");
+    await within(dialog).findByTestId("add-member-result-anil", {}, { timeout: 4000 });
+    await expect(within(dialog).queryByTestId("add-member-create")).toBeNull();
+
+    // Nobody matches: Create New User. Pasted, as `search` does — one input event, so the settled term is the whole one.
+    const field = within(dialog).getByTestId("add-member-search");
+    await userEvent.clear(field);
+    await userEvent.paste("user2");
+
+    const nobody = await within(dialog).findByTestId("add-member-no-match", {}, { timeout: 4000 });
+    await expect(nobody).toHaveTextContent("user2");
+    await expect(within(nobody).getByTestId("add-member-create")).toHaveTextContent("Create New User");
+
+    await userEvent.click(within(nobody).getByTestId("add-member-create"));
+    await expect(within(dialog).getByTestId("add-member-new-username")).toHaveValue("user2");
+  },
+};
+
+// Given 9 — selling:owner, nobody matches `user3`, and the phone typed for them is already Eko's account's, written
+// another way (0812 9876 1234 against +62 812-9876-1234): Create is refused and Find That Person is offered
+// (a-phone-or-email-belongs-to-one-account).
+export const ASellingOwnerIsOfferedFindThatPerson: Story = {
+  beforeEach: inTeamAs(12n, Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    const dialog = await search(canvasElement, "user3");
+    await userEvent.click(await within(dialog).findByTestId("add-member-create", {}, { timeout: 4000 }));
+
+    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "user3pass", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "User 3", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0812 9876 1234", { delay: 20 });
+    await userEvent.click(within(dialog).getByTestId("submit-add-member"));
+
+    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("already another account's"));
+    await expect(within(dialog).getByTestId("add-member-find-taken")).toHaveTextContent("Find That Person");
+  },
+};
+
+// Given 15 — selling:owner finds User 1, already in the team as Customer Service: the popup says so, and the step reads
+// Change Role (an-existing-member-gets-change-role).
+export const ASellingOwnerFindsACustomerServiceAndGetsChangeRole: Story = {
+  beforeEach: inTeamAs(12n, Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    const dialog = await search(canvasElement, "eko");
+    await pick(dialog, "eko");
+
+    await expect(within(dialog).getByTestId("add-member-current-role")).toHaveTextContent("Already in this team as Customer Service.");
+    // The picker's field and the button both read Change Role — never Select Role and Add.
+    await expect(within(dialog).getByText("Change role")).toBeInTheDocument();
+    await expect(within(dialog).queryByText("Select role")).toBeNull();
+    await expect(within(dialog).getByTestId("submit-add-member")).toHaveTextContent("Change Role");
   },
 };

@@ -68,6 +68,10 @@ type SaleMetricQueryIface interface {
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
 	// field and a rate's sample field.
 	Select(fields []SaleMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []SaleMetricField
 	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
 	AsOf(ctx context.Context) (time.Time, error)
 	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
@@ -106,6 +110,23 @@ func (r *SaleMetricRow) column(name string) any {
 		return &r.Returns
 	default:
 		return nil
+	}
+}
+
+// zeroSaleMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroSaleMetricRow(fields []SaleMetricField) func() *SaleMetricRow {
+	return func() *SaleMetricRow {
+		r := &SaleMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case SaleMetric_TakeRate:
+				r.TakeRate = new(float64)
+			}
+		}
+
+		return r
 	}
 }
 
@@ -281,9 +302,14 @@ func readSaleMetric(query SaleMetricQueryIface, msg *v11.MetricDataRequest) (fun
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroSaleMetricRow(query.ZeroFilled())
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, saleMetricColumns, (*SaleMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, saleMetricColumns, (*SaleMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -295,7 +321,7 @@ func readSaleMetric(query SaleMetricQueryIface, msg *v11.MetricDataRequest) (fun
 
 			return &v11.MetricData{M: &v11.MetricData_SalesById{SalesById: &v11.SaleMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, saleMetricColumns, (*SaleMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, saleMetricColumns, (*SaleMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -307,7 +333,7 @@ func readSaleMetric(query SaleMetricQueryIface, msg *v11.MetricDataRequest) (fun
 
 			return &v11.MetricData{M: &v11.MetricData_SalesByDay{SalesByDay: &v11.SaleMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), saleMetricColumns, (*SaleMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), saleMetricColumns, (*SaleMetricRow).column, zero)
 			if err != nil {
 				return nil, err
 			}
@@ -527,9 +553,12 @@ func readVisitMetric(query VisitMetricQueryIface, msg *v11.MetricDataRequest) (f
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, visitMetricColumns, (*VisitMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, visitMetricColumns, (*VisitMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -541,7 +570,7 @@ func readVisitMetric(query VisitMetricQueryIface, msg *v11.MetricDataRequest) (f
 
 			return &v11.MetricData{M: &v11.MetricData_VisitsByDay{VisitsByDay: &v11.VisitMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), visitMetricColumns, (*VisitMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), visitMetricColumns, (*VisitMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

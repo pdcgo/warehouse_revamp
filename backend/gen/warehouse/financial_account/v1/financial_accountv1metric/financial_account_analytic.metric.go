@@ -347,9 +347,12 @@ func readAccountChangeMetric(query AccountChangeMetricQueryIface, msg *v11.Metri
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, accountChangeMetricColumns, (*AccountChangeMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, accountChangeMetricColumns, (*AccountChangeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -361,7 +364,7 @@ func readAccountChangeMetric(query AccountChangeMetricQueryIface, msg *v11.Metri
 
 			return &v11.MetricData{M: &v11.MetricData_ChangesById{ChangesById: &v11.AccountChangeMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, accountChangeMetricColumns, (*AccountChangeMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, accountChangeMetricColumns, (*AccountChangeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -373,7 +376,7 @@ func readAccountChangeMetric(query AccountChangeMetricQueryIface, msg *v11.Metri
 
 			return &v11.MetricData{M: &v11.MetricData_ChangesByDay{ChangesByDay: &v11.AccountChangeMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), accountChangeMetricColumns, (*AccountChangeMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), accountChangeMetricColumns, (*AccountChangeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -624,9 +627,12 @@ func readAccountChangeTypeMetric(query AccountChangeTypeMetricQueryIface, msg *v
 	}
 
 	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
 		switch key {
 		case san_metric.KeyID:
-			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, accountChangeTypeMetricColumns, (*AccountChangeTypeMetricRow).column)
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, accountChangeTypeMetricColumns, (*AccountChangeTypeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -638,7 +644,7 @@ func readAccountChangeTypeMetric(query AccountChangeTypeMetricQueryIface, msg *v
 
 			return &v11.MetricData{M: &v11.MetricData_TypesById{TypesById: &v11.AccountChangeTypeMetricByID{Items: items}}}, nil
 		case san_metric.KeyDay:
-			rows, err := san_metric.FillDays(query.Query(), keys.Days, accountChangeTypeMetricColumns, (*AccountChangeTypeMetricRow).column)
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, accountChangeTypeMetricColumns, (*AccountChangeTypeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -650,7 +656,7 @@ func readAccountChangeTypeMetric(query AccountChangeTypeMetricQueryIface, msg *v
 
 			return &v11.MetricData{M: &v11.MetricData_TypesByDay{TypesByDay: &v11.AccountChangeTypeMetricByDay{Items: items}}}, nil
 		default:
-			row, err := san_metric.FillSummary(query.Query(), accountChangeTypeMetricColumns, (*AccountChangeTypeMetricRow).column)
+			row, err := san_metric.FillSummary(query.Query(), accountChangeTypeMetricColumns, (*AccountChangeTypeMetricRow).column, nil)
 			if err != nil {
 				return nil, err
 			}

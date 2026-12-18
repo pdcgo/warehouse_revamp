@@ -19,7 +19,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // Account 1 = this test's "BCA Operasional" (bank BCA, opened at Rp 0, number `32<SUFFIX>11`) · Holder 1 → Holder 2 = the doc's holders, literally · User 1 = the team's selling owner.
 //
 // Removed: the selling:admin, warehouse:owner and warehouse:admin tests of 24 and the teams seeded for them — who may
-// edit is the doc's unittest 25, proven by FA TestAccountAcceptance_23_UpdateHolder (backend/services/
+// edit is the doc's unittest 25, proven by FA TestAccountAcceptance_24_UpdateHolder (backend/services/
 // financial_account_service/financial_account_v1/account_acceptance_test.go, every owner and admin).
 //
 // The ground (root, once): a selling team of its own, its owner, and Account 1 opened at Rp 0, its holder Holder 1.
