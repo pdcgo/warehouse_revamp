@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Span, Stack, Text } from "@chakra-ui/react";
-import { Grid3x3, Package } from "lucide-react";
+import { Box, Button, CloseButton, Dialog, Flex, Portal, Span, Stack, Text } from "@chakra-ui/react";
 
 import type { WarehouseTransfer, WarehouseTransferItem } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { ProductListItem } from "../../components/products/ProductListItem";
 import { CountPill } from "../inventory/LineOutcome";
+import { RackPill } from "../inventory/RackPill";
 import { useProductsByIds } from "../products/queries";
 import { useRacks } from "../racks/queries";
 import { unitsSent } from "./summary";
@@ -34,7 +34,7 @@ function racksFor(transfer: WarehouseTransfer, teamId: bigint): Racks {
   return "none";
 }
 
-/** The list alone — inside a dialog of its own (TransferProductsDialog), or in an act's dialog (Proses). */
+/** The list alone — TransferProductsDialog's content. */
 export function TransferProductList({
   transfer,
   teamId,
@@ -105,12 +105,12 @@ export function TransferProductList({
                   const rack = rackOf.get(key);
 
                   return (
-                    <RackChip
+                    <RackPill
                       key={key}
-                      code={rack?.code ?? `#${key}`}
+                      label={rack?.code ?? `#${key}`}
                       name={rack?.name ?? ""}
-                      units={place.quantity}
-                      palette={racks === "picks" ? "primary" : "success"}
+                      quantity={place.quantity}
+                      tone={racks === "picks" ? "primary" : "success"}
                       testId={`${id}-rack`}
                     />
                   );
@@ -126,63 +126,10 @@ export function TransferProductList({
   );
 }
 
-// ONE RACK AND ITS UNITS — in a tone of its own, so the racks stand out from the product's other pills: the rack's
-// icon, its code bold over its name (when it has one), and the units in a filled circle.
-//
-//   ╭ ▦  A-01-1        ④ ╮
-//   ╰    Aisle A bawah    ╯
-function RackChip({
-  code,
-  name,
-  units,
-  palette,
-  testId,
-}: {
-  code: string;
-  name: string;
-  units: bigint;
-  palette: "primary" | "success";
-  testId: string;
-}) {
-  return (
-    <Flex
-      align="center"
-      gap="2"
-      ps="2.5"
-      pe="1.5"
-      py="1"
-      borderRadius="l2"
-      borderWidth="1px"
-      colorPalette={palette}
-      bg="colorPalette.subtle"
-      borderColor="colorPalette.muted"
-      maxW="full"
-      minW="0"
-      data-testid={testId}
-      data-rack-code={code}
-    >
-      <Icon as={Grid3x3} boxSize="4" color="colorPalette.fg" flexShrink={0} />
-      <Stack gap="0" minW="0">
-        <Span fontSize="sm" fontWeight="bold" color="colorPalette.fg" lineHeight="short" data-testid={`${testId}-code`}>
-          {code}
-        </Span>
-        {name !== "" && (
-          <Span fontSize="2xs" color="fg.muted" lineHeight="short" truncate data-testid={`${testId}-name`}>
-            {name}
-          </Span>
-        )}
-      </Stack>
-      <Badge variant="solid" size="sm" rounded="full" minW="5" justifyContent="center" fontWeight="bold" flexShrink={0} data-testid={`${testId}-count`}>
-        {units.toString()}
-      </Badge>
-    </Flex>
-  );
-}
-
 // A row is clickable, and a portalled dialog's clicks still bubble through React to it — so every click here stops.
 const stop = (e: MouseEvent) => e.stopPropagation();
 
-/** The products in a dialog of their own — opened from a list row, or from an act's dialog to check the box against. */
+/** The products in a dialog of their own — opened from a list row. */
 export function TransferProductsDialog({
   transfer,
   teamId,
@@ -274,21 +221,5 @@ export function TransferProductsCell({ transfer, teamId }: { transfer: Warehouse
       </Button>
       <TransferProductsDialog transfer={transfer} teamId={teamId} open={open} onOpenChange={setOpen} testId={`transfer-products-${id}`} />
     </Stack>
-  );
-}
-
-/** A button that opens the products to check the box against — in an act's dialog (Kirim). */
-export function TransferProductsButton({ transfer, teamId, testId }: { transfer: WarehouseTransfer; teamId: bigint; testId: string }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      <Button variant="outline" size="sm" alignSelf="flex-start" data-testid={testId} onClick={() => setOpen(true)}>
-        <Icon as={Package} boxSize="4" />
-        {t("warehouseTransfer.products.open")}
-      </Button>
-      <TransferProductsDialog transfer={transfer} teamId={teamId} open={open} onOpenChange={setOpen} testId={`${testId}-list`} />
-    </>
   );
 }

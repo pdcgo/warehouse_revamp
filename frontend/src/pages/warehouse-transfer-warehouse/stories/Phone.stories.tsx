@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
 import { userNamedForStory } from "../../../../.storybook/userStub";
-import { transferWire } from "../../../../.storybook/warehouseTransferStub";
+import { transferProcessedForStory, transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
 import { layerHears } from "../../../components/chrome/layerStory";
@@ -59,7 +59,7 @@ export const TheBlock: Story = {
         /^To warehouse\s*Gudang Cabang$/,
       ),
     );
-    await expect(canvas.queryByTestId("transfer-action-process-601")).toBeNull();
+    await expect(canvas.queryByTestId("transfer-action-pick-601")).toBeNull();
     // The parcel, once A has shipped it — the other warehouse on a line of its own.
     await expect(canvas.getByTestId("transfer-other-603")).toHaveTextContent(/^To Gudang Cabang$/);
     await expect(canvas.getByTestId("transfer-parcel-603")).toHaveTextContent("JNE7788990011");
@@ -125,20 +125,33 @@ export const HeldWithNoAct: Story = {
   },
 };
 
-// PROCESS, THEN SHIP — held, the block offers its act: Process confirms and moves 601 to process (held again it offers
-// Ship), Ship records the tracking number and moves it on (the block then shows the number). Neither opens the transfer.
-export const ProcessThenShipFromTheBlock: Story = {
-  name: "Process, then Ship, from the block",
+// PICK — held, a block just opened offers its pick list, and to be picked with others.
+export const PickFromTheBlock: Story = {
+  name: "Pick, from the block",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const sheet = await heldSheet(canvas.getByTestId("transfer-row-601"), "601");
+    await expect(rowMenuOrder(sheet)).toEqual([
+      "transfer-row-menu-601-title",
+      "transfer-action-pick-601-menu",
+      "transfer-select-601",
+    ]);
+    await pickRowMenuItem(sheet, "transfer-action-pick-601-menu");
+    const page = await canvas.findByTestId("pick-order-page", {}, { timeout: 5000 });
+    await expect(within(page).getByTestId("pick-order-row-601")).toBeInTheDocument();
+    await fitsTheScreen(canvasElement);
+  },
+};
+
+// SHIP — held, a processed block offers Ship alone: it records the tracking number and moves it on (the block then shows
+// the number). It does not open the transfer.
+export const ShipFromTheBlock: Story = {
+  name: "Ship, from the block",
+  beforeEach: () => transferProcessedForStory(601n),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const block = canvas.getByTestId("transfer-row-601");
-
-    await pickRowMenuItem(await heldSheet(block, "601"), "transfer-action-process-601-menu");
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-    await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.PROCESS));
-    await waitFor(() => expect(block).toHaveTextContent("Process"), { timeout: 4000 });
-    await waitFor(() => expect(screen.queryByTestId("confirm-sheet")).toBeNull(), { timeout: 5000 });
-    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
 
     const sheet = await heldSheet(block, "601");
     await expect(rowMenuOrder(sheet)).toEqual(["transfer-row-menu-601-title", "transfer-action-ship-601-menu"]);
@@ -153,6 +166,33 @@ export const ProcessThenShipFromTheBlock: Story = {
     await expect(transferWire(601n).receipt).toBe("JNE5566");
     await waitFor(() => expect(within(block).getByTestId("transfer-parcel-601")).toHaveTextContent("JNE5566"));
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+  },
+};
+
+// SEVERAL AT ONCE — *Select Several* from one card's sheet, then a tap on another puts it in or lets it go; one that
+// cannot be picked says why, and nothing opens its transfer while picking. The card over the blocks opens one pick list
+// for them all.
+export const SeveralFromTheBlocks: Story = {
+  name: "Several picked, from the blocks",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("transfer-bulk-hint")).toHaveTextContent(/^Hold the card/);
+    await pickRowMenuItem(await heldSheet(canvas.getByTestId("transfer-row-601"), "601"), "transfer-select-601");
+    await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).toHaveAttribute("data-picked"));
+    await waitFor(() => expect(screen.queryByTestId("transfer-row-menu-601")).toBeNull(), { timeout: 5000 });
+
+    await userEvent.click(canvas.getByTestId("transfer-row-609"));
+    await expect(canvas.getByTestId("transfer-bulk-count")).toHaveTextContent("2");
+    await userEvent.click(canvas.getByTestId("transfer-row-603"));
+    await toastSays("Only transfers just opened can be selected to pick.");
+    await expect(canvas.getByTestId("transfer-bulk-count")).toHaveTextContent("2");
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+
+    await userEvent.click(canvas.getByTestId("transfer-bulk-pick"));
+    const page = await canvas.findByTestId("pick-order-page", {}, { timeout: 5000 });
+    await expect(within(page).getByTestId("pick-order-row-601")).toBeInTheDocument();
+    await expect(within(page).getByTestId("pick-order-row-609")).toBeInTheDocument();
   },
 };
 

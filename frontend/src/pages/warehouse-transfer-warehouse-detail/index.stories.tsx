@@ -1,11 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, inTabTitleFrame, marker, markerWithSearch, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
-import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
-import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferWarehouseDetailPage } from "./index";
 import { buttonDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
@@ -20,12 +18,14 @@ function routedAt(id: bigint) {
       { path: "/inventories/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
       markerWithSearch("/inventories/transfer", "at-transfer-list"),
       marker("/inventories/transfer/:transferId/accept", "at-transfer-accept"),
+      markerWithSearch("/inventories/transfer/pick", "at-transfer-pick"),
     ],
     `/inventories/transfer/${id}`,
   );
 }
 
 const At601 = routedAt(601n);
+const At602 = routedAt(602n);
 const At603 = routedAt(603n);
 const At604 = routedAt(604n);
 const At605 = routedAt(605n);
@@ -43,8 +43,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// A's view of a created transfer: the PICK LIST — which racks to take each product from, chosen at create — and the
-// next act, Process. No values. The browser tab names the transfer by its number
+// A's view of a created transfer: the racks to take each product from, chosen at create — a blue pill per rack, its name
+// beside its code and its units in a circle — and the next act, Pick. No values. The browser tab names the transfer by its number
 // (the-browser-tab-names-the-page-and-its-record).
 export const SenderSeesThePickList: Story = {
   decorators: [inTabTitleFrame],
@@ -53,23 +53,22 @@ export const SenderSeesThePickList: Story = {
 
     await expect(await canvas.findByTestId("transfer-detail-side")).toHaveTextContent(/outgoing/i);
     await tabTitleIs("#601 · PDC Warehouse");
-    // A pill per rack, its units in its circle.
-    await waitFor(() => expect(canvas.getByTestId("transfer-line-6011-picks")).toHaveTextContent(/A-01-1\s*4\s*A-01-2\s*6/));
-    await expect(canvas.getByTestId("transfer-action-process-601")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(canvas.getByTestId("transfer-line-6011-picks")).toHaveTextContent(/A-01-1\s*Aisle A bawah\s*4\s*A-01-2.*6$/),
+    );
+    await expect(canvas.getByTestId("transfer-action-pick-601")).toBeInTheDocument();
     await expect(canvas.queryByText(/Rp\s/)).toBeNull();
   },
 };
 
-// Processing confirms, and the team loses its cancel.
-export const Process: Story = {
+// PICK opens the transfer's pick list, for it alone.
+export const Pick: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByTestId("transfer-action-process-601"));
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-
-    await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.PROCESS));
-    await waitFor(() => expect(canvas.getByTestId("transfer-action-ship-601")).toBeInTheDocument());
+    await userEvent.click(await canvas.findByTestId("transfer-action-pick-601"));
+    await canvas.findByTestId("at-transfer-pick");
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=601");
   },
 };
 
@@ -159,17 +158,18 @@ export const ReceiverAfterTheCount: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await waitFor(() => expect(canvas.getByTestId("transfer-line-6051-put-away")).toHaveTextContent(/C-01-1\s*4/));
+    await waitFor(() => expect(canvas.getByTestId("transfer-line-6051-put-away")).toHaveTextContent(/C-01-1.*4/));
     await expect(canvas.getByTestId("transfer-detail-on-site")).toHaveTextContent("5.000");
   },
 };
 
 /** ON A PHONE THE HEADER'S ONE ACT IS ITS ICON, and its dialog gives the focus back to it — every time (#246). */
-export const PhoneProcessGivesTheFocusBack: Story = {
-  name: "Phone — the header's Process gives the focus back to it",
+export const PhoneShipGivesTheFocusBack: Story = {
+  name: "Phone — the header's Ship gives the focus back to it",
+  render: () => <At602 />,
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
-    const button = await within(canvasElement).findByTestId("transfer-action-process-601", {}, { timeout: 5000 });
+    const button = await within(canvasElement).findByTestId("transfer-action-ship-602", {}, { timeout: 5000 });
     await buttonDialogGivesTheFocusBack(button);
   },
 };

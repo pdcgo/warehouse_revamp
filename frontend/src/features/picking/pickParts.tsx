@@ -17,7 +17,7 @@ const STATE_PALETTE: Record<PickState, string> = { waiting: "gray", partial: "wa
 
 /**
  * THE STATE, AS A BADGE — *Menunggu* gray, *Sebagian* the warning tone, *Diambil* green; the same three on a card and on
- * the progress (owner: *"jadikan saja badge di sebelah n/n item, sama kaya card ada waiting sama partial"*).
+ * the progress.
  */
 export function PickStateBadge({ state, testId }: { state: PickState; testId?: string }) {
   const { t } = useTranslation();

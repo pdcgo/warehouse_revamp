@@ -15,9 +15,10 @@ import {
 import { ImagePreview, type PreviewTarget } from "../../../components/feedback/ImagePreview";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { CountPill, ProblemNoteCard } from "../../../features/inventory/LineOutcome";
+import { RackPill } from "../../../features/inventory/RackPill";
 import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
 import { useProductsByIds } from "../../../features/products/queries";
-import { useRackCodes } from "../../../features/racks/queries";
+import { useRacks } from "../../../features/racks/queries";
 import { type LineCorrectionView, lineCorrection } from "../../../features/receivedCount/corrections";
 import { missingMark } from "../../../features/receivedCount/marks";
 import { brokenOf, goodOf, missingOf, unitsSent } from "../../../features/warehouseTransfer/summary";
@@ -46,9 +47,12 @@ export function LinesCard({
   const items = transfer.items;
   const counted = transfer.status === S.ACCEPTED;
 
-  const fromRacks = useRackCodes({ warehouseId: transfer.fromWarehouseId, enabled: showPicks });
-  const toRacks = useRackCodes({ warehouseId: transfer.toWarehouseId, enabled: counted });
-  const codes = (showPicks ? fromRacks.data : toRacks.data) ?? {};
+  // The racks named are this warehouse's own: the sender's while it picks, the receiver's once counted.
+  const rackList = useRacks({
+    warehouseId: showPicks ? transfer.fromWarehouseId : transfer.toWarehouseId,
+    enabled: showPicks || counted,
+  }).data;
+  const racks = useMemo(() => new Map((rackList ?? []).map((rack) => [rack.id.toString(), rack])), [rackList]);
   // Where to take the units from, or where they went; null — the line says neither yet.
   const placesOf = (item: WarehouseTransferItem) => (showPicks ? item.picks : counted ? item.placements : null);
   const placesLabel = showPicks ? t("warehouseTransfer.table.pickFrom") : t("warehouseTransfer.table.putAway");
@@ -144,7 +148,7 @@ export function LinesCard({
                     <Text fontSize="xs" color="fg.muted">
                       {placesLabel}
                     </Text>
-                    <Places places={places} codes={codes} picks={showPicks} testId={id} />
+                    <Places places={places} racks={racks} picks={showPicks} testId={id} />
                   </Flex>
                 )}
                 {wrong && <Problems item={item} correction={correction} phone testId={id} />}
@@ -212,7 +216,7 @@ export function LinesCard({
                       {places && (
                         <Table.Cell>
                           {places.length > 0 ? (
-                            <Places places={places} codes={codes} picks={showPicks} testId={id} />
+                            <Places places={places} racks={racks} picks={showPicks} testId={id} />
                           ) : (
                             <Text color="fg.muted">—</Text>
                           )}
@@ -372,15 +376,16 @@ function WrongCell({ figure, testId }: { figure: string; testId: string }) {
   );
 }
 
-// A pill per rack — grey while the units are to be taken from it, green once good units stand on it.
+// A pill per rack, the pick list's (RackPill) — blue while the units are to be taken from it, green once good units stand
+// on it.
 function Places({
   places,
-  codes,
+  racks,
   picks,
   testId,
 }: {
   places: WarehouseTransferPlacement[];
-  codes: Record<string, string>;
+  racks: ReadonlyMap<string, { code: string; name: string }>;
   picks: boolean;
   testId: string;
 }) {
@@ -388,16 +393,16 @@ function Places({
     <Flex gap="1.5" wrap="wrap" data-testid={`${testId}-${picks ? "picks" : "put-away"}`}>
       {places.map((place) => {
         const key = place.placementId.toString();
+        const rack = racks.get(key);
 
         return (
-          <CountPill
+          <RackPill
             key={key}
-            label={codes[key] ?? `#${key}`}
-            figure={place.quantity}
-            palette={picks ? "gray" : "success"}
-            bold
+            label={rack?.code ?? `#${key}`}
+            name={rack?.name ?? ""}
+            quantity={place.quantity}
+            tone={picks ? "primary" : "success"}
             testId={`${testId}-place`}
-            figureTestId={`${testId}-place-count`}
           />
         );
       })}

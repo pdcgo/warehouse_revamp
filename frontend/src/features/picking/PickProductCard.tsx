@@ -1,8 +1,8 @@
 import { Box, Card, Flex, Stack, Text } from "@chakra-ui/react";
 
-import type { RackStackEntry } from "../../../features/picking/RackStack";
-import { RackStack } from "../../../features/picking/RackStack";
-import { ProductListItem, type ProductListItemProps } from "../../../components/products/ProductListItem";
+import type { RackStackEntry } from "./RackStack";
+import { RackStack } from "./RackStack";
+import { ProductListItem, type ProductListItemProps } from "../../components/products/ProductListItem";
 import { CountButtons, PickQty } from "./pickParts";
 
 /** The test ids a card carries. */
@@ -22,14 +22,13 @@ export interface PickCardTestIds {
 //   ┌──────────────────────────────────────────────────────────────┐
 //   │ [img] Kaos Polos Hitam — M · KPH-M ⧉                    1 / 4 │   the count over its state
 //   │       untuk 3 pesanan                              [Sebagian] │   (Menunggu · Sebagian · Diambil)
-//   │ (▦ A-01-1 Aisle A bawah ×1) (▦ A-01-2 ×1) (▦ B-02-1 ×2)        │   a pill per rack
+//   │ (▦ A-01-1 Aisle A bawah ①) (▦ A-01-2 ①) (▦ B-02-1 ②)          │   a pill per rack
 //   │                                     [−] [+] [✓✓ Penuhi]       │
 //   └──────────────────────────────────────────────────────────────┘
 //
-// THE COUNT IS A NUMBER OVER ITS STATE, NO BAR (owner, with a picture of it: *"buat seperti ini saja qty di produknya, tidak
-// perlu progress per card"*); A RACK IS A PILL with the rack icon before it (*"untuk rack buat pill per rack dengan icon
-// rack di depannya"*). Fulfilled, quietly: *Diambil* in green and the border with it — no green ground, no extra line. The
-// picture opens big (a-small-picture-opens-its-preview). A reader who does not write sees no buttons.
+// THE COUNT IS A NUMBER OVER ITS STATE, NO BAR; A RACK IS A PILL with the rack icon before it
+// (a-rack-is-a-pill-with-the-rack-icon). Fulfilled, quietly: *Diambil* in green and the border with it — no green ground,
+// no extra line. The picture opens big (a-small-picture-opens-its-preview). A reader who does not write sees no buttons.
 export function PickProductCard({
   product,
   need,

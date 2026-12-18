@@ -5562,7 +5562,7 @@
     "emptyIncoming": "Nothing is coming to this warehouse.",
     "none": "No transfers match.",
     "emptyHint": "Open a transfer to move stock from one warehouse to another.",
-    "emptyOutgoingHint": "A transfer leaving this warehouse shows here once its selling team opens it — process it, then ship it.",
+    "emptyOutgoingHint": "A transfer leaving this warehouse shows here once its selling team opens it — pick its goods, then ship it.",
     "emptyIncomingHint": "A transfer coming here shows from the moment it is opened, so the space for it can be planned.",
     "shippingCost": "Shipping {{amount}}",
     "direction": {
@@ -5575,7 +5575,7 @@
     "status": {
       "unspecified": "Unknown",
       "created": "Created",
-      "process": "Process",
+      "process": "Processed",
       "shipped": "Shipped",
       "arrived": "Arrived",
       "accepted": "Accepted",
@@ -5627,10 +5627,12 @@
       "editCost": "Edit Cost",
       "cancel": "Cancel Transfer",
       "markLost": "Mark Lost",
-      "process": "Process",
       "ship": "Ship",
       "arrive": "Set Arrived",
-      "accept": "Accept"
+      "accept": "Accept",
+      "pick": "Pick",
+      "pickSeveral": "Select Several",
+      "unpick": "Unselect"
     },
     "cost": {
       "title": "Shipping Cost for Transfer #{{id}}",
@@ -5657,14 +5659,6 @@
       "confirm": "Mark Lost",
       "keep": "Keep Waiting"
     },
-    "process": {
-      "title": "Process Transfer #{{id}}",
-      "dismiss": "Not Yet",
-      "becomesLine": "The transfer will be marked as in process.",
-      "noteTitle": "The selling team can no longer cancel",
-      "note": "Once confirmed, take the goods from the racks listed and pack them to ship.",
-      "listHint": "* This list can still be seen on the transfer's page."
-    },
     "ship": {
       "title": "Ship Transfer #{{id}}",
       "message": "Record what is on the label as the box is handed over.",
@@ -5688,14 +5682,14 @@
       "created": "Created",
       "edited": "Edited",
       "changed": "Status changed",
-      "process": "Confirmed by the sending warehouse",
+      "process": "Processed by the sending warehouse",
       "shipped": "Handed to the courier",
       "arrived": "Set arrived at the receiving warehouse",
       "accepted": "Counted in",
       "cancelled": "Cancelled",
       "lost": "Marked lost",
-      "awaitingProcess": "Waiting for the sending warehouse to confirm",
-      "awaitingShip": "Being picked and packed",
+      "awaitingProcess": "Waiting for the sending warehouse to process",
+      "awaitingShip": "Waiting to ship",
       "awaitingArrival": "On its way",
       "awaitingCount": "Waiting to be counted",
       "noDate": "No date"
@@ -5709,8 +5703,7 @@
       "cancelFailed": "Could not cancel the transfer",
       "lost": "Transfer marked lost",
       "lostFailed": "Could not mark the transfer lost",
-      "processed": "Transfer confirmed",
-      "processFailed": "Could not confirm the transfer",
+      "processFailed": "Could not mark the transfer processed",
       "shipped": "Transfer shipped",
       "shipFailed": "Could not ship the transfer",
       "arrived": "Box set arrived",
@@ -5826,14 +5819,14 @@
       "toShip": "To ship",
       "onTheWay": "On the way",
       "toCount": "To count",
-      "beingPacked": "Being packed",
+      "beingPacked": "Waiting to ship",
       "unit": "transfers",
       "toProcessNote": "just opened by the selling team",
-      "toShipNote": "being picked and packed",
+      "toShipNote": "packed, waiting to ship",
       "onTheWayOutNote": "handed to the courier",
       "onTheWayInNote": "coming to this warehouse",
       "toCountNote": "already at this warehouse",
-      "beingPackedNote": "at the sending warehouse",
+      "beingPackedNote": "packed by the sending warehouse",
       "arrived": "Arrived",
       "arrivedNote": "at the destination, not counted yet"
     },
@@ -5841,18 +5834,83 @@
       "summaryCount": {
         "label": "The summary cards' figures",
         "reason": "Each card counts through the transfer list: one call per card, and only its total is read. The summary needs an RPC of its own that counts per status, not the table's."
+      },
+      "shipEach": {
+        "label": "Shipping several transfers from Scan to Ship",
+        "reason": "Each transfer ships on its own: one call per transfer. It needs an RPC that ships several in one call."
       }
     },
     "holdHint": "Hold a card to open its actions.",
     "holdNoActions": "Transfer #{{id}} has no action for this warehouse yet.",
     "products": {
       "title": "Products of Transfer #{{id}}",
-      "open": "View Products",
       "intro": {
         "picks": "Below are the products being transferred and the racks to take them from.",
         "putAway": "Below are the products transferred and the racks they were put on.",
         "none": "Below are the products being transferred."
       }
+    },
+    "bulk": {
+      "title": "Select transfers to pick at once",
+      "hint": "Tick the transfers just opened to take their goods together.",
+      "hintHold": "Hold the card of a transfer just opened, then Select Several.",
+      "ofMax": "of at most {{max}}",
+      "pickAll": "Select every transfer on this page that can be picked",
+      "pickOne": "Select transfer #{{id}} to pick",
+      "tapHint": "Tap a card to select it or let it go.",
+      "notPickable": "Only transfers just opened can be selected to pick.",
+      "full": "At most {{max}} transfers a pick."
+    },
+    "pick": {
+      "warehouseOnly": "The pick list is for the sending warehouse. Switch to a warehouse team to see it.",
+      "rowLine": "To {{to}} · {{owner}}",
+      "forTransfers_one": "for {{count}} transfer",
+      "forTransfers_other": "for {{count}} transfers",
+      "group": "Per Transfer",
+      "groupLine": "Each transfer's goods, grouped per transfer",
+      "listLine": "Tick the transfers that are fulfilled, then mark them processed",
+      "check": "Tick transfer {{id}}",
+      "open": "Open transfer {{id}}",
+      "leftOut": "Not picked here",
+      "setProcessed_one": "Mark {{count}} Transfer Processed",
+      "setProcessed_other": "Mark {{count}} Transfers Processed",
+      "setNote": "Once marked, the selling team can no longer cancel it.",
+      "processed_one": "{{count}} transfer processed",
+      "processed_other": "{{count}} transfers processed",
+      "empty": {
+        "title": "No transfer selected",
+        "hint": "Tick the transfers just opened on the list, then Pick."
+      },
+      "notFound": {
+        "title": "No transfer to pick",
+        "hint": "None of these transfers ship from this warehouse."
+      },
+      "nothingHint": "No transfer here was just opened — none is waiting to be picked.",
+      "pending": {
+        "oneByOne": {
+          "label": "Picking several transfers at once",
+          "reason": "Each transfer is read and marked on its own: one call per transfer. It needs an RPC that reads and marks several in one call."
+        }
+      },
+      "set": "Mark Processed"
+    },
+    "shipScan": {
+      "title": "Scan to Ship",
+      "subtitle": "A scanned tracking number fills the transfer that is up.",
+      "hint": "Scan the box's label — its number fills in by itself, then the next transfer is up.",
+      "courierHint": "Optional, and for every transfer shipped here.",
+      "waiting_one": "{{count}} transfer waiting to ship",
+      "waiting_other": "{{count}} transfers waiting to ship",
+      "up": "Scan this box's label",
+      "noNumber": "No number yet",
+      "clear": "Clear the number of transfer #{{id}}",
+      "allFilled": "Every transfer has a number. Ship them first, or clear one.",
+      "submit_one": "Ship {{count}} Transfer",
+      "submit_other": "Ship {{count}} Transfers",
+      "done_one": "{{count}} transfer shipped",
+      "done_other": "{{count}} transfers shipped",
+      "emptyTitle": "Nothing is waiting to ship",
+      "emptyHint": "A transfer shows here once it is processed."
     }
   },
   "emptyHint": {

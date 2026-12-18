@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Flex, Icon, Span, Stack, Text } from "@chakra-ui/react";
-import { Truck, UserRound, Users, Warehouse } from "lucide-react";
+import { ListChecks, Truck, UserRound, Users, Warehouse, X } from "lucide-react";
 
 import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
@@ -19,8 +19,11 @@ import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../
 import { PRESSABLE } from "../../../lib/motion";
 
 // ONE TRANSFER ON A WAREHOUSE'S PHONE — the restock card's shape (RestockPhoneBlock), NO values (the goods are a selling
-// team's). A tap opens the transfer; HELD, it opens its acts as a sheet from the bottom (the card has no tick to hold
-// for) — with none to offer, a toast says so. Until it is shipped the parcel's slot names the other warehouse, and the line above it is not drawn:
+// team's). A tap opens the transfer; HELD, it opens its acts as a sheet from the bottom — with none to offer, a toast says
+// so. Until it is shipped the parcel's slot names the other warehouse, and the line above it is not drawn.
+//
+// SEVERAL ARE PICKED BY TAP once one is (the sheet's *Pilih Beberapa* picks the first): a picked card is pale rose with a
+// rose edge, a tap puts another in or lets it go, and one that cannot be picked says why. With none picked, taps open again.
 //
 //   ╭────────────────────────────────────────╮
 //   │ #601 [Dibuat]               13 Nov 08:47 │
@@ -38,6 +41,9 @@ export function WarehouseTransferBlock({
   createdBy,
   courier,
   badges,
+  picked,
+  selecting,
+  onPick,
   onOpen,
 }: {
   transfer: WarehouseTransfer;
@@ -52,6 +58,12 @@ export function WarehouseTransferBlock({
   courier: ShipmentChannel | undefined;
   /** What the count found wrong, after the status. */
   badges?: ReactNode;
+  /** Picked for the bulk card. */
+  picked: boolean;
+  /** Some card is picked, so a tap picks instead of opening. */
+  selecting: boolean;
+  /** Puts it in or lets it go — left out when it cannot be picked. */
+  onPick?: () => void;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -60,12 +72,30 @@ export function WarehouseTransferBlock({
   const shipped = transfer.shippedAtUnix > 0n;
   const courierName = courier?.name ?? (transfer.shipmentId > 0n ? `#${transfer.shipmentId}` : "—");
   const acts = useWarehouseTransferRow(transfer, teamId);
+  const items = onPick
+    ? [
+        ...acts.allItems,
+        {
+          id: "select",
+          label: t(picked ? "warehouseTransfer.actions.unpick" : "warehouseTransfer.actions.pickSeveral"),
+          icon: picked ? X : ListChecks,
+          testId: `transfer-select-${id}`,
+          onSelect: onPick,
+        },
+      ]
+    : acts.allItems;
   const [sheet, setSheet] = useState(false);
   // Held: its acts, or — with none to offer — a word saying so, so a hold never looks ignored.
   const hold = useHold(() => {
-    if (acts.allItems.length > 0) setSheet(true);
+    if (items.length > 0) setSheet(true);
     else toaster.create({ type: "info", title: t("warehouseTransfer.holdNoActions", { id }) });
   });
+
+  function tap() {
+    if (!selecting) onOpen();
+    else if (onPick) onPick();
+    else toaster.create({ type: "info", title: t("warehouseTransfer.bulk.notPickable") });
+  }
 
   return (
     <>
@@ -76,10 +106,15 @@ export function WarehouseTransferBlock({
       borderRadius="md"
       minW="0"
       data-testid={`transfer-row-${id}`}
-      data-holds={acts.allItems.length > 0 || undefined}
+      data-holds={items.length > 0 || undefined}
+      data-picked={picked || undefined}
       {...PRESSABLE}
+      // Over PRESSABLE's grey: a phone keeps the hover of the last touch, which would hide the colour just put on.
+      {...(picked
+        ? { bg: "brand.subtle", borderColor: "brand.solid", _hover: { bg: "brand.subtle" }, _active: { bg: "brand.subtle", scale: "0.99" } }
+        : {})}
       {...hold}
-      onClick={onOpen}
+      onClick={tap}
     >
       <Flex align="center" gap="2" wrap="wrap">
         <Text fontWeight="bold">#{id}</Text>
@@ -153,7 +188,7 @@ export function WarehouseTransferBlock({
     {/* BESIDE the card, so a tap in the sheet or a dialog never reaches the card's own tap. */}
     <RowMenuSheet
       title={acts.title}
-      items={acts.allItems}
+      items={items}
       open={sheet}
       onOpenChange={setSheet}
       menuTestId={`transfer-row-menu-${id}`}

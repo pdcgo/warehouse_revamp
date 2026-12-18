@@ -1,5 +1,20 @@
 # Development state — inventory / warehouse_transfer
 
+✅ **2026-12-18: the warehouse picks and ships several transfers** — screens only, no backend
+([warehouse_transfer_decision.md](../../technical/frontend/warehouse_transfer_decision.md)). New page
+`pages/warehouse-transfer-pick` (`/inventories/transfer/pick?ids=`), the orders' pick page with a transfer's data: the body
+of `pages/warehouse-order-pick` moved to `features/picking/PickListView` with its cards, and both pages are thin over it.
+*Ambil* is a created transfer's only act (the Process dialog is gone); `process` reads *Selesai Diproses*. Keluar has boxes
+and the bulk card, and *Pindai untuk Dikirim* (`components/ShipScanDialog`). A desktop row's ⋯ no longer repeats its button.
+
+⚠ **The long way, marked on screen:** `useTransferPicks`, `useProcessWarehouseTransfers` and `useShipWarehouseTransfers` call
+one RPC per transfer; the summary cards count through the list. Wanted from the backend: a detail / a process / a ship that
+take several ids, and a per-status summary. ⚠ **Not decided by this lane:** a status between *Dibuat* and *Selesai Diproses*.
+
+⚠ **e2e not adjusted:** `e2e/inventory/transfer_wants_to_move_stock.spec.ts` and `transfer_warehouse_wants_to_process.spec.ts`
+still press `transfer-action-process-<id>` and confirm a dialog; the act is now `transfer-action-pick-<id>` → fill on the
+pick page (`pick-line-fill-<productId>`) → `pick-order-check-<id>` → `pick-order-set-packed`.
+
 ✅ **2026-11-14: the transfer lists read as blocks on a phone** — uncommitted
 ([the-transfer-lists-read-as-blocks-on-a-phone](../../business/inventory/warehouse_transfer_decision.md#the-transfer-lists-read-as-blocks-on-a-phone)).
 Both lists (`pages/warehouse-transfer-selling`, `-warehouse`) read `useIsMobile()` — the prototype gate

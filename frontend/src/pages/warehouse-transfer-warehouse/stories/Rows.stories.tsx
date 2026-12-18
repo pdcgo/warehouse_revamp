@@ -2,14 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
-import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { userNamedForStory } from "../../../../.storybook/userStub";
 import { warehouseTransferClient } from "../../../api/clients";
-import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import {
   buttonDialogGivesTheFocusBack,
-  dialogGivesTheFocusBack,
   openRowMenu,
   pickRowMenuItem,
   rightClickOpensNothing,
@@ -20,9 +17,9 @@ import { formatUnixDateTime } from "../../../lib/datetime";
 import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot } from "./kit";
 
 // TRANSFER WAREHOUSE — what a DESKTOP row shows and the acts it runs: ONE button, this side's next step, then a ⋯ opening
-// every act (a right-click opens the same menu), the button's own as `<its id>-menu` (a-rows-crucial-actions-sit-at-its-
-// right-the-rest-open-on-right-click, backlog #208). The page's stories are grouped by the part of the
-// screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
+// the OTHER acts — never the button's own again, and no ⋯ when there is no other (the-dots-never-repeat-the-rows-button).
+// The page's stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen);
+// what they share is ./kit.tsx.
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Transfers/List/Rows",
@@ -54,8 +51,8 @@ export const Outgoing: Story = {
     await expect(canvas.getByTestId("transfer-row-609")).toBeInTheDocument();
     // …and the one coming IN is not on the outgoing list.
     await expect(canvas.queryByTestId("transfer-row-608")).toBeNull();
-    // The next act is on the row: process a created one, ship a processed one.
-    await expect(canvas.getByTestId("transfer-action-process-601")).toBeInTheDocument();
+    // The next act is on the row: pick a created one, ship a processed one.
+    await expect(canvas.getByTestId("transfer-action-pick-601")).toHaveTextContent(/^Pick$/);
     await expect(canvas.getByTestId("transfer-action-ship-602")).toBeInTheDocument();
   },
 };
@@ -69,14 +66,13 @@ export const Incoming: Story = {
 
     await waitFor(() => expect(canvas.queryByTestId("transfer-row-601")).toBeNull());
     await expect(canvas.getByTestId("transfer-row-608")).toBeInTheDocument();
-    // A shipped box's step is signing for it (the same as Restok Masuk's); Accept is one right-click away.
+    // A shipped box's step is signing for it (the same as Restok Masuk's); the ⋯ holds Accept, and not the button's own.
     await expect(canvas.getByTestId("transfer-action-arrive-608")).toHaveTextContent(/^Set Arrived$/);
     await expect(canvas.queryByTestId("transfer-action-accept-608")).toBeNull();
     const { menu } = await rightClickRow(canvas.getByTestId("transfer-row-608"), "transfer-row-menu-608");
     await expect(within(menu).getByTestId("transfer-row-menu-608-title")).toHaveTextContent("Transfer #608");
     await expect(rowMenuOrder(menu)).toEqual([
       "transfer-row-menu-608-title",
-      "transfer-action-arrive-608-menu",
       "transfer-action-accept-608",
     ]);
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
@@ -111,18 +107,16 @@ export const AnIncomingRowOpensItsTransfer: Story = {
   },
 };
 
-// PROCESS FROM THE ROW — the act runs: it confirms, the transfer moves to process, and the row now offers Ship. The row
-// is not opened by it.
-export const ProcessFromTheRow: Story = {
-  name: "Process from the row",
+// PICK FROM THE ROW — the button opens the transfer's pick list, for it alone; the row is not opened by it.
+export const PickFromTheRow: Story = {
+  name: "Pick from the row",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("transfer-action-process-601"));
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-    await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.PROCESS));
-    await canvas.findByTestId("transfer-action-ship-601", {}, { timeout: 4000 });
-    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+    await userEvent.click(canvas.getByTestId("transfer-action-pick-601"));
+    const page = await canvas.findByTestId("pick-order-page", {}, { timeout: 5000 });
+    await expect(within(page).getByTestId("pick-order-row-601")).toBeInTheDocument();
+    await expect(page.querySelectorAll("[data-testid^='pick-order-row-']")).toHaveLength(1);
   },
 };
 
@@ -235,11 +229,11 @@ export const OneActNoDots: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const row = canvas.getByTestId("transfer-row-601");
-    const button = canvas.getByTestId("transfer-action-process-601");
+    const button = canvas.getByTestId("transfer-action-pick-601");
     await expect([...row.querySelectorAll("td")].at(-1)!.contains(button)).toBe(true);
     await expect(canvasElement.querySelectorAll("[data-testid^='transfer-actions-']")).toHaveLength(0);
     await rightClickOpensNothing(row, "transfer-row-menu-601");
-    await userEvent.click(button);
+    await userEvent.click(canvas.getByTestId("transfer-action-ship-602"));
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeVisible(), { timeout: 5000 });
     await userEvent.click(screen.getByTestId("confirm-dismiss"));
     await new Promise((r) => setTimeout(r, 200));
@@ -255,29 +249,33 @@ export const AMonitorHasNoActs: Story = {
     const canvas = await loaded(canvasElement);
     await expect(canvasElement.querySelectorAll("[data-testid^='transfer-action-']")).toHaveLength(0);
     await expect(canvasElement.querySelectorAll("[data-testid^='transfer-actions-']")).toHaveLength(0);
+    // Nothing to tick and nothing to scan either.
+    await expect(canvas.queryByTestId("transfer-bulk-bar")).toBeNull();
+    await expect(canvas.queryByTestId("transfer-pick-all")).toBeNull();
+    await expect(canvas.queryByTestId("transfer-ship-scan")).toBeNull();
     await expect(canvas.getByTestId("transfer-row-601")).not.toHaveAttribute("tabindex");
   },
 };
 
 /**
- * A DIALOG GIVES THE FOCUS BACK TO WHAT OPENED IT — every time (#240, #246): outgoing 601's Process button, three times
+ * A DIALOG GIVES THE FOCUS BACK TO WHAT OPENED IT — every time (#240, #246): outgoing 602's Ship button, three times
  * over; the focus is back on the button each time, never on the page.
  */
-export const ProcessGivesTheFocusBack: Story = {
-  name: "Outgoing — Process's dialog gives the focus back to its button",
+export const ShipGivesTheFocusBack: Story = {
+  name: "Outgoing — Ship's dialog gives the focus back to its button",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await buttonDialogGivesTheFocusBack(canvas.getByTestId("transfer-action-process-601"));
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("transfer-action-ship-602"));
   },
 };
 
-/** …and incoming 608's ⋯ → Set Arrived, back to the ⋯. */
+/** …and incoming 608's Set Arrived button. */
 export const ArriveGivesTheFocusBack: Story = {
-  name: "Incoming — Set Arrived's dialog gives the focus back to the ⋯",
+  name: "Incoming — Set Arrived's dialog gives the focus back to its button",
   render: () => <AtIncoming />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "transfer-row-608");
-    await dialogGivesTheFocusBack(canvas.getByTestId("transfer-row-608"), "transfer-row-menu-608", "transfer-action-arrive-608-menu");
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("transfer-action-arrive-608"));
   },
 };
 
@@ -315,22 +313,15 @@ export const TheReceiverReadsNoSendersRacks: Story = {
   },
 };
 
-/** PROCESS SAYS WHAT TO TAKE AND FROM WHERE; Ship opens the same list, to check the box against it. */
-export const TheActsShowTheProducts: Story = {
-  name: "Process and Ship show the products",
+/** SHIP ASKS ONLY WHAT THE LABEL SAYS — the courier, the number, its photo; the products are the row's own dialog. */
+export const ShipAsksForTheLabel: Story = {
+  name: "Ship asks for the label only",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("transfer-action-process-601"));
-    const process = within(await screen.findByTestId("transfer-process"));
-    await waitFor(() => expect(process.getByTestId("transfer-process-products-6011-racks")).toHaveTextContent("A-01-1"));
-    await expect(process.getByTestId("transfer-process-list-hint")).toHaveTextContent(/^\*/);
-    await userEvent.click(screen.getByTestId("confirm-dismiss"));
-    await waitFor(() => expect(screen.queryByTestId("transfer-process")).toBeNull(), { timeout: 5000 });
-
     await userEvent.click(canvas.getByTestId("transfer-action-ship-602"));
     await expect(await screen.findByTestId("transfer-ship-tracking")).toHaveAttribute("placeholder", "Example: JNE0123456789");
-    await userEvent.click(screen.getByTestId("transfer-ship-products"));
-    await waitFor(() => expect(screen.getByTestId("transfer-ship-products-list-dialog")).toBeVisible(), { timeout: 5000 });
+    await expect(screen.getByTestId("transfer-ship-label")).toBeInTheDocument();
+    await expect(screen.queryByTestId("transfer-ship-products")).toBeNull();
   },
 };

@@ -9,7 +9,7 @@ import { WarehouseTransferActions } from "./WarehouseTransferActions";
 import { storyTransfer } from "./storyTransfer";
 
 // WHAT A WAREHOUSE MAY DO, by status AND by which end it is (the-team-opens-the-sender-ships-the-receiver-accepts):
-// A processes and ships; B signs and accepts. The same transfer offers different acts to its two warehouses.
+// A picks and ships; B signs and accepts. The same transfer offers different acts to its two warehouses.
 const meta = {
   title: "Features/WarehouseTransfer/WarehouseTransferActions",
   component: WarehouseTransferActions,
@@ -20,12 +20,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Gudang Pusat is A for 601: it may process it.
-export const SenderProcesses: Story = {
+// Gudang Pusat is A for 601: it may pick it.
+export const SenderPicks: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.getByTestId("transfer-action-process-601")).toBeInTheDocument();
+    await expect(canvas.getByTestId("transfer-action-pick-601")).toHaveTextContent("Pick");
     await expect(canvas.queryByTestId("transfer-action-accept-601")).toBeNull();
   },
 };

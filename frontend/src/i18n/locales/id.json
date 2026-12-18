@@ -5525,7 +5525,7 @@
     "emptyIncoming": "Tidak ada yang menuju gudang ini.",
     "none": "Tidak ada transfer yang cocok.",
     "emptyHint": "Buat transfer untuk memindahkan stok dari satu gudang ke gudang lain.",
-    "emptyOutgoingHint": "Transfer yang keluar dari gudang ini muncul di sini begitu tim penjualnya membuatnya — proses, lalu kirim.",
+    "emptyOutgoingHint": "Transfer yang keluar dari gudang ini muncul di sini begitu tim penjualnya membuatnya — ambil barangnya, lalu kirim.",
     "emptyIncomingHint": "Transfer yang menuju gudang ini muncul sejak dibuat, jadi tempatnya bisa disiapkan.",
     "shippingCost": "Ongkir {{amount}}",
     "direction": {
@@ -5538,7 +5538,7 @@
     "status": {
       "unspecified": "Tidak diketahui",
       "created": "Dibuat",
-      "process": "Diproses",
+      "process": "Selesai Diproses",
       "shipped": "Dikirim",
       "arrived": "Tiba",
       "accepted": "Diterima",
@@ -5590,10 +5590,12 @@
       "editCost": "Ubah Biaya",
       "cancel": "Batalkan Transfer",
       "markLost": "Tandai Hilang",
-      "process": "Proses",
       "ship": "Kirim",
       "arrive": "Tandai Tiba",
-      "accept": "Terima"
+      "accept": "Terima",
+      "pick": "Ambil",
+      "pickSeveral": "Pilih Beberapa",
+      "unpick": "Batal Pilih"
     },
     "cost": {
       "title": "Biaya Kirim Transfer #{{id}}",
@@ -5620,14 +5622,6 @@
       "confirm": "Tandai Hilang",
       "keep": "Tetap Menunggu"
     },
-    "process": {
-      "title": "Proses Transfer #{{id}}",
-      "dismiss": "Nanti Saja",
-      "becomesLine": "Transfer akan ditandai diproses.",
-      "noteTitle": "Tim penjual tidak bisa membatalkan lagi",
-      "note": "Setelah dikonfirmasi, ambil barang dari rak yang tercantum lalu kemas untuk dikirim.",
-      "listHint": "* Daftar ini masih bisa dilihat di detail transfer."
-    },
     "ship": {
       "title": "Kirim Transfer #{{id}}",
       "message": "Catat isi resi saat paket diserahkan.",
@@ -5651,14 +5645,14 @@
       "created": "Dibuat",
       "edited": "Diubah",
       "changed": "Status berubah",
-      "process": "Dikonfirmasi gudang pengirim",
+      "process": "Selesai diproses gudang pengirim",
       "shipped": "Diserahkan ke kurir",
       "arrived": "Ditandai tiba di gudang penerima",
       "accepted": "Dihitung masuk",
       "cancelled": "Dibatalkan",
       "lost": "Ditandai hilang",
-      "awaitingProcess": "Menunggu konfirmasi gudang pengirim",
-      "awaitingShip": "Sedang diambil dan dikemas",
+      "awaitingProcess": "Menunggu diproses gudang pengirim",
+      "awaitingShip": "Menunggu dikirim",
       "awaitingArrival": "Dalam perjalanan",
       "awaitingCount": "Menunggu dihitung",
       "noDate": "Tanpa tanggal"
@@ -5672,8 +5666,7 @@
       "cancelFailed": "Gagal membatalkan transfer",
       "lost": "Transfer ditandai hilang",
       "lostFailed": "Gagal menandai transfer hilang",
-      "processed": "Transfer dikonfirmasi",
-      "processFailed": "Gagal mengonfirmasi transfer",
+      "processFailed": "Gagal menandai transfer selesai diproses",
       "shipped": "Transfer dikirim",
       "shipFailed": "Gagal mengirim transfer",
       "arrived": "Paket ditandai tiba",
@@ -5789,14 +5782,14 @@
       "toShip": "Perlu dikirim",
       "onTheWay": "Dalam perjalanan",
       "toCount": "Perlu dihitung",
-      "beingPacked": "Sedang disiapkan",
+      "beingPacked": "Menunggu dikirim",
       "unit": "transfer",
       "toProcessNote": "baru dibuat tim penjual",
-      "toShipNote": "sedang diambil dan dikemas",
+      "toShipNote": "sudah dikemas, menunggu dikirim",
       "onTheWayOutNote": "sudah diserahkan ke kurir",
       "onTheWayInNote": "menuju gudang ini",
       "toCountNote": "sudah tiba di gudang ini",
-      "beingPackedNote": "di gudang pengirim",
+      "beingPackedNote": "sudah dikemas gudang pengirim",
       "arrived": "Sudah tiba",
       "arrivedNote": "di gudang tujuan, belum dihitung"
     },
@@ -5804,18 +5797,83 @@
       "summaryCount": {
         "label": "Angka kartu ringkasan",
         "reason": "Tiap kartu menghitung lewat daftar transfer: satu panggilan per kartu, dan hanya totalnya yang dibaca. Ringkasan ini butuh RPC sendiri yang menghitung per status, bukan dari tabel."
+      },
+      "shipEach": {
+        "label": "Kirim beberapa transfer dari Pindai untuk Dikirim",
+        "reason": "Tiap transfer dikirim satu per satu: satu panggilan per transfer. Butuh RPC yang mengirim beberapa transfer dalam satu panggilan."
       }
     },
     "holdHint": "Tahan kartu untuk membuka aksinya.",
     "holdNoActions": "Transfer #{{id}} belum punya aksi untuk gudang ini.",
     "products": {
       "title": "Produk Transfer #{{id}}",
-      "open": "Lihat Produk",
       "intro": {
         "picks": "Di bawah ini daftar produk yang ditransfer dan rak tempat mengambilnya.",
         "putAway": "Di bawah ini daftar produk yang ditransfer dan rak tempat menyimpannya.",
         "none": "Di bawah ini daftar produk yang ditransfer."
       }
+    },
+    "bulk": {
+      "title": "Pilih transfer untuk diambil sekaligus",
+      "hint": "Centang transfer yang baru dibuat untuk mengambil barangnya bersamaan.",
+      "hintHold": "Tahan kartu transfer yang baru dibuat, lalu Pilih Beberapa.",
+      "ofMax": "dari maks. {{max}}",
+      "pickAll": "Pilih semua transfer di halaman ini yang bisa diambil",
+      "pickOne": "Pilih transfer #{{id}} untuk diambil",
+      "tapHint": "Ketuk kartu untuk memilih atau melepas.",
+      "notPickable": "Hanya transfer yang baru dibuat yang bisa dipilih untuk diambil.",
+      "full": "Maksimal {{max}} transfer sekali ambil."
+    },
+    "pick": {
+      "warehouseOnly": "Daftar ambil dipakai gudang pengirim. Ganti ke tim gudang untuk melihatnya.",
+      "rowLine": "Ke {{to}} · {{owner}}",
+      "forTransfers_one": "untuk {{count}} transfer",
+      "forTransfers_other": "untuk {{count}} transfer",
+      "group": "Per Transfer",
+      "groupLine": "Barang tiap transfer, dikelompokkan per transfer",
+      "listLine": "Centang transfer yang sudah terpenuhi, lalu tandai selesai diproses",
+      "check": "Centang transfer {{id}}",
+      "open": "Buka transfer {{id}}",
+      "leftOut": "Tidak ikut diambil",
+      "setProcessed_one": "Tandai {{count}} Transfer Selesai Diproses",
+      "setProcessed_other": "Tandai {{count}} Transfer Selesai Diproses",
+      "setNote": "Setelah ditandai, tim penjual tidak bisa membatalkannya lagi.",
+      "processed_one": "{{count}} transfer selesai diproses",
+      "processed_other": "{{count}} transfer selesai diproses",
+      "empty": {
+        "title": "Belum ada transfer dipilih",
+        "hint": "Centang transfer yang baru dibuat di daftar, lalu Ambil."
+      },
+      "notFound": {
+        "title": "Tidak ada transfer untuk diambil",
+        "hint": "Tidak ada transfer ini yang dikirim dari gudang ini."
+      },
+      "nothingHint": "Tidak ada transfer yang baru dibuat di sini — tidak ada yang menunggu diambil.",
+      "pending": {
+        "oneByOne": {
+          "label": "Ambil beberapa transfer sekaligus",
+          "reason": "Tiap transfer dibaca dan ditandai satu per satu: satu panggilan per transfer. Butuh RPC yang membaca dan menandai beberapa transfer dalam satu panggilan."
+        }
+      },
+      "set": "Tandai Selesai Diproses"
+    },
+    "shipScan": {
+      "title": "Pindai untuk Dikirim",
+      "subtitle": "Resi yang dipindai diisikan ke transfer yang sedang ditandai.",
+      "hint": "Scan resi paketnya — nomornya terisi sendiri, lalu lanjut ke transfer berikutnya.",
+      "courierHint": "Opsional, dan berlaku untuk semua transfer yang dikirim di sini.",
+      "waiting_one": "{{count}} transfer menunggu dikirim",
+      "waiting_other": "{{count}} transfer menunggu dikirim",
+      "up": "Scan resi paket ini",
+      "noNumber": "Belum ada resi",
+      "clear": "Hapus resi transfer #{{id}}",
+      "allFilled": "Semua transfer sudah terisi resi. Kirim dulu, atau hapus salah satunya.",
+      "submit_one": "Kirim {{count}} Transfer",
+      "submit_other": "Kirim {{count}} Transfer",
+      "done_one": "{{count}} transfer dikirim",
+      "done_other": "{{count}} transfer dikirim",
+      "emptyTitle": "Tidak ada yang menunggu dikirim",
+      "emptyHint": "Transfer muncul di sini setelah selesai diproses."
     }
   },
   "emptyHint": {

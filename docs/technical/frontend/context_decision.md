@@ -135,7 +135,7 @@ when it applies one of these.
 | [a-lit-section-nav-item-is-a-left-line-only](#a-lit-section-nav-item-is-a-left-line-only) | the lit item of a page's left section nav is marked by a brand line on its left edge only (with the muted tint and bold) — no box round it; every page with `SectionNav` | owner, 2026-12-02 |
 | [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
 | [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) | a table with no pager under it — every row shown, or its pager stepped aside — has no line under its last row (`ENDS_BARE`) | a batch's tables 2026-11-28; the warehouse order's Barang 2026-12-01 |
-| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone; 🔄 the batch list's Rak too, its codes with no units ([the-batch-lists-racks-are-pills](batches_decision.md#the-batch-lists-racks-are-pills)), and a batch's Penempatan and Riwayat, the name kept on a phone ([the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills)); the pill is `RackPill` | the pick page and the warehouse order's Barang, 2026-12-01 |
+| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone; 🔄 the batch list's Rak too, its codes with no units ([the-batch-lists-racks-are-pills](batches_decision.md#the-batch-lists-racks-are-pills)), and a batch's Penempatan and Riwayat, the name kept on a phone ([the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills)); 🔄 2026-12-18: its units in a filled circle, not ×units — blue where they are taken from it, green where they were put on it; the pill is `RackPill` | the pick page and the warehouse order's Barang, 2026-12-01; a transfer's racks, 2026-12-18 |
 | [ubah-tag-is-in-every-tagged-lists-row-menu](#ubah-tag-is-in-every-tagged-lists-row-menu) | every list that shows tags puts *Ubah Tag* in its row ⋯, opening a popup (a dialog; a sheet on a phone) with that list's own Tag box — as the custom-shipment lists | owner, as recommended, 2026-12-02 |
 | [a-default-story-fills-the-canvas](#a-default-story-fills-the-canvas) | a page's Default story pins no viewport — it fills Storybook's canvas; the test run draws it at 1200 × 900; a pin is for a story about a width | the print page's Default, 2026-12-02 |
 | [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle) | every dialog opens in the middle of the screen — the theme's default (`placement: "center"`), never a prop on each; a drawer keeps its edge | the print page's Konfirmasi Pesanan, 2026-12-02 |
@@ -3300,6 +3300,20 @@ would show; the later word holds for the pills. Pinned by both pages' *Mobile* s
 tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
 **Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
 The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.
+
+🔄 *(2026-12-18)* **The units are a filled circle, not ×units** — owner, as understood: a transfer's racks look like the
+pick list's, with the count in a circle instead of *× n*, and the orders' pick list takes that too; blue.
+
+```
+(▦ A-01-1 Aisle A bawah ④)  (▦ A-01-2 Aisle A tengah ⑥)  (▦ Diproses ①)
+```
+
+| | |
+| --- | --- |
+| the tone | a pill with units takes one: **blue** where they are taken from that rack — an order's and a transfer's pick, an order's Barang; **green** where they were put on it — a transfer's put-away. A pill with no units stays grey, the unplaced pile and *Tidak ada* keep the warning tone |
+| how | `RackPill`'s `quantity` and `tone`; the circle is `UnitsCircle`, test id `<pill>-count` |
+| where | everywhere `RackPill` draws units: both pick lists, the warehouse order's Barang, a transfer's products and lines |
+| pinned by | *Features/Inventory/RackPill*: `Forms` |
 
 ---
 

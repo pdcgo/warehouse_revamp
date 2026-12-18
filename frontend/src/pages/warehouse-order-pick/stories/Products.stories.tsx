@@ -21,10 +21,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // ONE CARD PER PRODUCT, IN WALK ORDER — Kaos Polos Hitam is wanted by all three orders: ONE card, its count over its state
-// at the right and no bar (owner, with a picture of it: *"buat seperti ini saja qty di produknya, tidak perlu progress per
-// card"*), and every rack side by side with its units summed over the orders (B-02-1 ×2 from 103 and 104), never one chosen
-// for the picker. Cards go by their first rack (A-01-1 before the unplaced pile, a product with no rack last). Under the
-// title, what the list is (owner: *"Daftar produk yang harus diambil pada sesi kali ini"*).
+// at the right and no bar, and every rack side by side with its units summed over the orders (B-02-1: 2, from 103 and 104),
+// never one chosen for the picker. Cards go by their first rack (A-01-1 before the unplaced pile, a product with no rack
+// last). Under the title, what the list is.
 export const OneCardPerProduct: Story = {
   name: "One card per product",
   play: async ({ canvasElement }) => {
@@ -52,15 +51,15 @@ export const OneCardPerProduct: Story = {
 
     await waitFor(() => expect(within(kaos).getByTestId("pick-shelf-301-41")).toHaveTextContent("A-01-1"));
     await expect(within(kaos).getByTestId("pick-shelf-301-41")).toHaveTextContent("Aisle A bawah");
-    await expect(within(kaos).getByTestId("pick-shelf-301-43")).toHaveTextContent("×2");
+    await expect(within(kaos).getByTestId("pick-shelf-301-43-count")).toHaveTextContent(/^2$/);
     await expect(canvas.getByTestId("pick-shelf-302-0")).toHaveTextContent("Processing");
-    await expect(canvas.getByTestId("pick-line-noshelf-303")).toHaveTextContent("None ×1");
+    await expect(canvas.getByTestId("pick-line-noshelf-303")).toHaveTextContent("None 1");
   },
 };
 
-// A RACK IS A PILL, THE RACK ICON BEFORE IT (owner: *"untuk rack buat pill per rack dengan icon rack di depannya"*) — the
-// racks menu's icon first, the code, the name, ×units; rounded at both ends. The unplaced pile is a pill in the warning
-// tone, as the summary counts it.
+// A RACK IS A PILL, THE RACK ICON BEFORE IT (a-rack-is-a-pill-with-the-rack-icon) — the racks menu's icon first, the code,
+// the name, its units in a circle; rounded at both ends. The unplaced pile is a pill in the warning tone, as the summary
+// counts it.
 export const ARackIsAPill: Story = {
   name: "A rack is a pill",
   play: async ({ canvasElement }) => {
@@ -69,7 +68,7 @@ export const ARackIsAPill: Story = {
 
     await expect(pill.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2);
-    await waitFor(() => expect(pill).toHaveTextContent(/^A-01-1Aisle A bawah×1$/));
+    await waitFor(() => expect(pill).toHaveTextContent(/^A-01-1Aisle A bawah 1$/));
     const unplaced = canvas.getByTestId("pick-shelf-302-0");
     await expect(unplaced.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     await expect(getComputedStyle(unplaced).color).not.toBe(getComputedStyle(pill).color);

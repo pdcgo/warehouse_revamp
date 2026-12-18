@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite, useTeam } from "../team/TeamContext";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Box, Button, Field, HStack, Icon, IconButton, Input, Menu, Portal, Stack, Text } from "@chakra-ui/react";
-import { ClipboardCheck, ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Truck } from "lucide-react";
+import { ClipboardList, ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -13,12 +13,11 @@ import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/w
 import {
   useArriveWarehouseTransfer,
   useCorrectTransferReceivedCount,
-  useProcessWarehouseTransfer,
   useShipWarehouseTransfer,
 } from "./queries";
 import { TRANSFER_PATH, brokenOf, directionFor } from "./summary";
+import { transferPickPath } from "./transferPick";
 import { TransferActEffect, TransferInfoCard } from "./TransferInfoCard";
-import { TransferProductList, TransferProductsButton } from "./TransferProducts";
 import { canCorrectReceivedCount } from "../receivedCount/rules";
 import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -29,12 +28,14 @@ import { toaster } from "../../components/feedback/Toaster";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
 import { ReceiptUpload, type ReceiptValue, emptyReceipt } from "../../components/orders/ReceiptUpload";
 import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
+import { fromHere } from "../../lib/cameFrom";
 
 // WHAT A WAREHOUSE MAY DO TO A TRANSFER, BY STATUS AND BY SIDE — the one matrix both the warehouse list's rows and the
 // warehouse detail's header read (the-team-opens-the-sender-ships-the-receiver-accepts). A warehouse is A for the
 // transfers leaving it and B for those coming to it, so which acts it sees depends on which end it is:
 //
-//   A (outgoing)  created  → Process        confirm and print the pick list; from here the team cannot cancel
+//   A (outgoing)  created  → Pick           its Daftar Ambil (pages/warehouse-transfer-pick), where it is picked and marked
+//                                           processed; from then on the team cannot cancel
 //                 process  → Ship           courier, tracking number, label photo (the-sender-enters-the-courier-at-ship)
 //   B (incoming)  shipped  → Sign · Accept  a box opened and counted on arrival is signed and accepted as one act
 //                 arrived  → Accept         signed for, waiting to be counted
@@ -43,14 +44,14 @@ import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu"
 //                                                     the System Administrator (the-received-count-prototype-is-accepted)
 //
 // Cancelling, marking lost and editing the cost are the SELLING team's, and never appear here.
-export type WarehouseTransferAction = "process" | "ship" | "arrive" | "accept" | "correctCount";
+export type WarehouseTransferAction = "pick" | "ship" | "arrive" | "accept" | "correctCount";
 
 export function warehouseTransferActions(
   status: S,
   side: "outgoing" | "incoming" | "none",
 ): WarehouseTransferAction[] {
   if (side === "outgoing") {
-    if (status === S.CREATED) return ["process"];
+    if (status === S.CREATED) return ["pick"];
     if (status === S.PROCESS) return ["ship"];
 
     return [];
@@ -65,7 +66,7 @@ export function warehouseTransferActions(
 }
 
 const LOOK: Record<WarehouseTransferAction, { icon: LucideIcon; labelKey: string; slug: string; primary?: boolean }> = {
-  process: { icon: ClipboardCheck, labelKey: "warehouseTransfer.actions.process", slug: "process", primary: true },
+  pick: { icon: ClipboardList, labelKey: "warehouseTransfer.actions.pick", slug: "pick", primary: true },
   ship: { icon: Truck, labelKey: "warehouseTransfer.actions.ship", slug: "ship", primary: true },
   arrive: { icon: PackageOpen, labelKey: "warehouseTransfer.actions.arrive", slug: "arrive" },
   accept: { icon: PackageCheck, labelKey: "warehouseTransfer.actions.accept", slug: "accept", primary: true },
@@ -74,28 +75,35 @@ const LOOK: Record<WarehouseTransferAction, { icon: LucideIcon; labelKey: string
 };
 
 // THE LIST ROW'S ONE BUTTON (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208) — this
-// side's next step; every act is in the row's right-click menu (a phone block's ⋯), the button's own too:
+// side's next step. The ⋯ beside it opens the OTHER acts, never the button's own again — and is not drawn when there is no
+// other. A phone's card has no button: held, its sheet carries them all.
 //
-//   A  created  → [Proses]        the menu: Proses
-//      process  → [Kirim]         the menu: Kirim
-//   B  shipped  → [Tandai Tiba]   the menu: Tandai Tiba · Terima      (the same step as Restok Masuk's)
-//      arrived  → [Terima]        the menu: Terima
-//      lost     → —               the menu: Tandai Tiba               (a late box is the rare case)
+//   A  created  → [Ambil]         no ⋯
+//      process  → [Kirim]         no ⋯
+//   B  shipped  → [Tandai Tiba]   the ⋯: Terima                (the same step as Restok Masuk's)
+//      arrived  → [Terima]        no ⋯
+//      lost     → —               the ⋯: Tandai Tiba           (a late box is the rare case)
 const ROW_STEP: Partial<Record<S, WarehouseTransferAction>> = {
-  [S.CREATED]: "process",
+  [S.CREATED]: "pick",
   [S.PROCESS]: "ship",
   [S.SHIPPED]: "arrive",
   [S.ARRIVED]: "accept",
 };
 
-/** Process, Ship, Sign and Accept, run the same from the list row and the transfer's own page. */
+/** Pick, Ship, Sign and Accept, run the same from the list row and the transfer's own page. */
 function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
   const navigate = useNavigate();
-  const [dialog, setDialog] = useState<"" | "process" | "ship" | "arrive">("");
+  const location = useLocation();
+  const [dialog, setDialog] = useState<"" | "ship" | "arrive">("");
   const id = transfer.id.toString();
   const close = () => setDialog("");
 
   function run(action: Exclude<WarehouseTransferAction, "correctCount">) {
+    if (action === "pick") {
+      // Its pick list, which brings the crew back here once done.
+      navigate(transferPickPath([id]), { state: fromHere(location) });
+      return;
+    }
     if (action === "accept") {
       // Accepting is COUNTING and PUTTING AWAY, line by line — a form with sections, so a PAGE, not a dialog.
       navigate(`${TRANSFER_PATH}/${id}/accept`);
@@ -106,7 +114,6 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
 
   const dialogs = (
     <>
-      {dialog === "process" && <ProcessDialog transfer={transfer} teamId={teamId} onClose={close} />}
       {dialog === "ship" && <ShipDialog transfer={transfer} teamId={teamId} onClose={close} />}
       {dialog === "arrive" && <ArriveDialog transfer={transfer} teamId={teamId} onClose={close} />}
     </>
@@ -116,9 +123,9 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
 }
 
 /**
- * A LIST ROW's acts: its one step button (or null), every act as a menu item — the button's own under its id + `-menu`,
- * so a test opening the menu finds each once — and the act's dialog, which the caller mounts BESIDE the row. A monitor
- * has none (the-admin-team-monitors-read-only).
+ * A LIST ROW's acts: its one step button (or null), the others for its ⋯ (`items`), every one for a phone's sheet
+ * (`allItems` — the button's own under its id + `-menu`), and the act's dialog, which the caller mounts BESIDE the row. A
+ * monitor has none (the-admin-team-monitors-read-only).
  */
 export function useWarehouseTransferRow(
   transfer: WarehouseTransfer,
@@ -135,7 +142,7 @@ export function useWarehouseTransferRow(
     if (action !== "correctCount") door.run(action);
   };
 
-  const allItems = actions.map((action) => ({
+  const allItems: RowMenuItem[] = actions.map((action) => ({
     id: action,
     label: t(LOOK[action].labelKey),
     icon: LOOK[action].icon,
@@ -145,8 +152,8 @@ export function useWarehouseTransferRow(
 
   return {
     title: t("warehouseTransfer.actions.rowMenuTitle", { id }),
-    // The ⋯ only when it holds something the button does not: a row whose one act is its button draws none.
-    items: step !== undefined && actions.length === 1 ? [] : allItems,
+    // What the button does not already do; none, and the row draws no ⋯.
+    items: allItems.filter((item) => item.id !== step),
     // Every act — a phone's card has no button, so its sheet (opened by a hold) carries them all.
     allItems,
     step:
@@ -304,63 +311,6 @@ export function WarehouseTransferActions({ transfer, teamId, variant, idSuffix =
   );
 }
 
-// PROCESS — A confirms it will send the box and starts picking. It is the moment the team loses its cancel
-// (cancel-before-processed-lost-only-in-transit), so it confirms, in the brand colour: it is not destructive.
-function ProcessDialog({
-  transfer,
-  teamId,
-  onClose,
-}: {
-  transfer: WarehouseTransfer;
-  teamId: bigint;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const process = useProcessWarehouseTransfer();
-
-  async function confirm() {
-    try {
-      await process.mutateAsync({ teamId, transferId: transfer.id });
-      toaster.create({ type: "success", title: t("warehouseTransfer.toast.processed") });
-    } catch (err) {
-      toaster.create({ type: "error", title: t("warehouseTransfer.toast.processFailed"), description: rpcError(err) });
-    }
-  }
-
-  return (
-    <ConfirmDialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      destructive={false}
-      title={t("warehouseTransfer.process.title", { id: transfer.id.toString() })}
-      confirmLabel={t("warehouseTransfer.actions.process")}
-      dismissLabel={t("warehouseTransfer.process.dismiss")}
-      onConfirm={confirm}
-      sheetOnPhone
-    >
-      {/* What to take and from which racks, what the act changes, then what to know. */}
-      <Stack gap="field" data-testid="transfer-process">
-        <Stack gap="1.5">
-          {/* The pick list scrolls by itself, so a long transfer keeps the buttons on screen. */}
-          <Box layerStyle="scrollList" maxH="40dvh" bg="bg.muted" borderRadius="l2" px="4">
-            <TransferProductList transfer={transfer} teamId={teamId} testId="transfer-process-products" />
-          </Box>
-          <Text fontSize="xs" color="fg.muted" data-testid="transfer-process-list-hint">
-            {t("warehouseTransfer.process.listHint")}
-          </Text>
-        </Stack>
-        <TransferActEffect
-          status={S.PROCESS}
-          line={t("warehouseTransfer.process.becomesLine")}
-          noteTitle={t("warehouseTransfer.process.noteTitle")}
-          note={t("warehouseTransfer.process.note")}
-          testId="transfer-process"
-        />
-      </Stack>
-    </ConfirmDialog>
-  );
-}
-
 // SHIP — A hands the box over and records what is on the label: the courier, the tracking number, a photo of it
 // (the-sender-enters-the-courier-at-ship). All optional: a warehouse's own vehicle has none
 // (a-transfer-may-travel-without-a-courier).
@@ -406,8 +356,6 @@ function ShipDialog({
       onConfirm={confirm}
     >
       <Stack gap="field">
-        {/* The box checked against its products, when that is wanted — the same list, with the racks it came from. */}
-        <TransferProductsButton transfer={transfer} teamId={teamId} testId="transfer-ship-products" />
         <Field.Root>
           <Field.Label>{t("warehouseTransfer.ship.courier")}</Field.Label>
           <Box w="full" data-testid="transfer-ship-courier">

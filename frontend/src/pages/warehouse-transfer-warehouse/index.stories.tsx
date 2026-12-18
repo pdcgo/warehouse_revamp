@@ -10,6 +10,8 @@ import { WAREHOUSE_META, loaded } from "./stories/kit";
 // ./stories (stories-are-grouped-by-the-part-of-the-screen):
 //
 //   Rows        what a desktop row shows — whose goods and who opened them — and the acts it runs
+//   Bulk        several picked at once — the boxes and the card over the table
+//   ScanToShip  Pindai untuk Dikirim — each scanned label fills the next box
 //   Filters     the direction tabs, the status tabs, the filters in the URL, the empty hint, the growing pager
 //   Phone       a block per transfer at 390 and 320px, its next act run from the block
 //               (the-transfer-lists-read-as-blocks-on-a-phone)

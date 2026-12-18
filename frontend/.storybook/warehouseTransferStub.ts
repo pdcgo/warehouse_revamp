@@ -72,6 +72,15 @@ export function transferLogByForStory(id: bigint, logId: bigint, userId: bigint,
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
+/** For a story: transfer `id` already Selesai Diproses — waiting to ship. */
+export function transferProcessedForStory(id: bigint) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new Error(`no transfer ${id} in the stub`);
+  row.processedByUserId = SELF_ID;
+  row.processedAtUnix = now();
+  move(row, S.PROCESS);
+}
+
 // The one building the fixture stock is held in (stubTransport's stockAvailability answers the same).
 const STOCKED_WAREHOUSE = 11n;
 
