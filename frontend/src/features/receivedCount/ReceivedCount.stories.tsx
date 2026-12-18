@@ -712,7 +712,7 @@ export const TheTransfersReceiverCorrects: Story = {
     await expect(within(rowEl).getByText("Received count corrected · 10 → 8")).toBeVisible();
     // Units only on the warehouse's side — no money in the row or the lines (a-warehouse-sees-no-seller-money).
     await expect(rowEl).not.toHaveTextContent(/Rp/);
-    await expect(canvas.getByTestId("transfer-lines-card")).not.toHaveTextContent(/Rp/);
+    await expect(canvas.getByTestId("transfer-detail-products")).not.toHaveTextContent(/Rp/);
   },
 };
 

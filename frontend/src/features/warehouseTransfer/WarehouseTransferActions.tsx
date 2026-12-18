@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite, useTeam } from "../team/TeamContext";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Field, HStack, Icon, IconButton, Input, Menu, Portal, Stack } from "@chakra-ui/react";
+import { Box, Button, Field, HStack, Icon, IconButton, Input, Menu, Portal, Stack, Text } from "@chakra-ui/react";
 import { ClipboardCheck, ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -17,8 +17,11 @@ import {
   useShipWarehouseTransfer,
 } from "./queries";
 import { TRANSFER_PATH, brokenOf, directionFor } from "./summary";
+import { TransferActEffect, TransferInfoCard } from "./TransferInfoCard";
+import { TransferProductList, TransferProductsButton } from "./TransferProducts";
 import { canCorrectReceivedCount } from "../receivedCount/rules";
 import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
+import { CompactActions } from "../../components/chrome/CompactActions";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -120,7 +123,7 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
 export function useWarehouseTransferRow(
   transfer: WarehouseTransfer,
   teamId: bigint,
-): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
+): { title: string; items: RowMenuItem[]; allItems: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
   const { t } = useTranslation();
   const writable = useCanWrite();
   const door = useTransferDoor(transfer, teamId);
@@ -132,18 +135,24 @@ export function useWarehouseTransferRow(
     if (action !== "correctCount") door.run(action);
   };
 
+  const allItems = actions.map((action) => ({
+    id: action,
+    label: t(LOOK[action].labelKey),
+    icon: LOOK[action].icon,
+    testId: `transfer-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+    onSelect: () => runRow(action),
+  }));
+
   return {
     title: t("warehouseTransfer.actions.rowMenuTitle", { id }),
-    items: actions.map((action) => ({
-      id: action,
-      label: t(LOOK[action].labelKey),
-      icon: LOOK[action].icon,
-      testId: `transfer-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
-      onSelect: () => runRow(action),
-    })),
+    // The ⋯ only when it holds something the button does not: a row whose one act is its button draws none.
+    items: step !== undefined && actions.length === 1 ? [] : allItems,
+    // Every act — a phone's card has no button, so its sheet (opened by a hold) carries them all.
+    allItems,
     step:
       step === undefined ? null : (
         <RowStepButton
+          prominent
           icon={LOOK[step].icon}
           label={t(LOOK[step].labelKey)}
           fullLabel={t(LOOK[step].labelKey)}
@@ -159,11 +168,16 @@ export interface WarehouseTransferActionsProps {
   transfer: WarehouseTransfer;
   /** The warehouse reading it — A or B, which decides the acts. */
   teamId: bigint;
-  /** `buttons` — a desktop header. `menu` — one ⋯, for a phone header. A LIST row is `useWarehouseTransferRow`'s. */
-  variant: "buttons" | "menu";
+  /**
+   * `buttons` — a desktop header. `compact` — a phone header's, and a sticky bar's: each act its icon, past two all of them
+   * under ⋯ (a-phone-header-action-is-an-icon). `menu` — one ⋯. A LIST row is `useWarehouseTransferRow`'s.
+   */
+  variant: "buttons" | "menu" | "compact";
+  /** Appended to every test id — the sticky bar's copy (`-sticky`). */
+  idSuffix?: string;
 }
 
-export function WarehouseTransferActions({ transfer, teamId, variant }: WarehouseTransferActionsProps) {
+export function WarehouseTransferActions({ transfer, teamId, variant, idSuffix = "" }: WarehouseTransferActionsProps) {
   const { t } = useTranslation();
   const door = useTransferDoor(transfer, teamId);
   const [correcting, setCorrecting] = useState(false);
@@ -202,7 +216,19 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
 
   return (
     <>
-      {variant === "menu" ? (
+      {variant === "compact" ? (
+        <CompactActions
+          menuLabel={t("warehouseTransfer.actions.menu")}
+          menuTestId={`transfer-actions-${id}${idSuffix}`}
+          actions={actions.map((action) => ({
+            id: action,
+            label: t(LOOK[action].labelKey),
+            icon: LOOK[action].icon,
+            testId: `transfer-action-${LOOK[action].slug}-${id}${idSuffix}`,
+            onClick: () => run(action),
+          }))}
+        />
+      ) : variant === "menu" ? (
         <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
             <IconButton
@@ -307,11 +333,31 @@ function ProcessDialog({
       onOpenChange={(open) => !open && onClose()}
       destructive={false}
       title={t("warehouseTransfer.process.title", { id: transfer.id.toString() })}
-      message={t("warehouseTransfer.process.message")}
       confirmLabel={t("warehouseTransfer.actions.process")}
       dismissLabel={t("warehouseTransfer.process.dismiss")}
       onConfirm={confirm}
-    />
+      sheetOnPhone
+    >
+      {/* What to take and from which racks, what the act changes, then what to know. */}
+      <Stack gap="field" data-testid="transfer-process">
+        <Stack gap="1.5">
+          {/* The pick list scrolls by itself, so a long transfer keeps the buttons on screen. */}
+          <Box layerStyle="scrollList" maxH="40dvh" bg="bg.muted" borderRadius="l2" px="4">
+            <TransferProductList transfer={transfer} teamId={teamId} testId="transfer-process-products" />
+          </Box>
+          <Text fontSize="xs" color="fg.muted" data-testid="transfer-process-list-hint">
+            {t("warehouseTransfer.process.listHint")}
+          </Text>
+        </Stack>
+        <TransferActEffect
+          status={S.PROCESS}
+          line={t("warehouseTransfer.process.becomesLine")}
+          noteTitle={t("warehouseTransfer.process.noteTitle")}
+          note={t("warehouseTransfer.process.note")}
+          testId="transfer-process"
+        />
+      </Stack>
+    </ConfirmDialog>
   );
 }
 
@@ -360,6 +406,8 @@ function ShipDialog({
       onConfirm={confirm}
     >
       <Stack gap="field">
+        {/* The box checked against its products, when that is wanted — the same list, with the racks it came from. */}
+        <TransferProductsButton transfer={transfer} teamId={teamId} testId="transfer-ship-products" />
         <Field.Root>
           <Field.Label>{t("warehouseTransfer.ship.courier")}</Field.Label>
           <Box w="full" data-testid="transfer-ship-courier">
@@ -375,6 +423,7 @@ function ShipDialog({
           <Input
             value={receipt}
             maxLength={100}
+            placeholder={t("warehouseTransfer.ship.trackingPlaceholder")}
             data-testid="transfer-ship-tracking"
             onChange={(e) => setReceipt(e.target.value)}
           />
@@ -420,10 +469,28 @@ function ArriveDialog({
       onOpenChange={(open) => !open && onClose()}
       destructive={false}
       title={t("warehouseTransfer.arrive.title", { id: transfer.id.toString() })}
-      message={late ? t("warehouseTransfer.arrive.messageLost") : t("warehouseTransfer.arrive.message")}
       confirmLabel={t("warehouseTransfer.actions.arrive")}
       dismissLabel={t("warehouseTransfer.arrive.dismiss")}
       onConfirm={confirm}
-    />
+      sheetOnPhone
+    >
+      {/* The restock's Tandai Tiba, without its COD choice: a transfer's courier charge is entered at Terima
+          (the-on-site-charge-is-paid-by-b-at-accept). */}
+      <Stack gap="field" data-testid="transfer-arrive">
+        {late && (
+          <Text fontSize="sm" color="fg.muted" data-testid="transfer-arrive-late">
+            {t("warehouseTransfer.arrive.messageLost")}
+          </Text>
+        )}
+        <TransferInfoCard transfer={transfer} side="incoming" testId="transfer-arrive-info" />
+        <TransferActEffect
+          status={S.ARRIVED}
+          line={t("warehouseTransfer.arrive.becomesLine")}
+          noteTitle={t("warehouseTransfer.arrive.noteTitle")}
+          note={t("warehouseTransfer.arrive.note")}
+          testId="transfer-arrive"
+        />
+      </Stack>
+    </ConfirmDialog>
   );
 }

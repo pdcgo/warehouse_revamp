@@ -5531,7 +5531,9 @@
     "direction": {
       "label": "Arah",
       "outgoing": "Keluar",
-      "incoming": "Masuk"
+      "incoming": "Masuk",
+      "outgoingNote": "Untuk memproses transfer stok keluar",
+      "incomingNote": "Untuk menerima transfer stok masuk"
     },
     "status": {
       "unspecified": "Tidak diketahui",
@@ -5574,7 +5576,13 @@
       "problemUnits_other": "{{count}} unit rusak atau kurang",
       "perPiece": "{{amount}} / pcs",
       "userRef": "Pengguna #{{id}}",
-      "by": "oleh {{name}}"
+      "by": "oleh {{name}}",
+      "shipment": "Pengiriman",
+      "created": "Dibuat",
+      "shippedAt": "Dikirim",
+      "arrivedAt": "Tiba",
+      "toWarehouse": "Ke gudang",
+      "fromWarehouse": "Dari gudang"
     },
     "actions": {
       "rowMenuTitle": "Transfer #{{id}}",
@@ -5614,8 +5622,11 @@
     },
     "process": {
       "title": "Proses Transfer #{{id}}",
-      "message": "Konfirmasi dan mulai mengambil barang. Setelah ini tim penjual tidak bisa membatalkannya lagi.",
-      "dismiss": "Nanti Saja"
+      "dismiss": "Nanti Saja",
+      "becomesLine": "Transfer akan ditandai diproses.",
+      "noteTitle": "Tim penjual tidak bisa membatalkan lagi",
+      "note": "Setelah dikonfirmasi, ambil barang dari rak yang tercantum lalu kemas untuk dikirim.",
+      "listHint": "* Daftar ini masih bisa dilihat di detail transfer."
     },
     "ship": {
       "title": "Kirim Transfer #{{id}}",
@@ -5625,13 +5636,16 @@
       "tracking": "Nomor resi",
       "labelPhoto": "Foto resi",
       "optionalHint": "Semua opsional — kendaraan gudang sendiri tidak punya resi.",
-      "dismiss": "Nanti Saja"
+      "dismiss": "Nanti Saja",
+      "trackingPlaceholder": "Contoh: JNE0123456789"
     },
     "arrive": {
       "title": "Tandai Tiba Transfer #{{id}}",
-      "message": "Paket sudah sampai. Anda bisa menghitungnya sekarang atau nanti.",
       "messageLost": "Paket ini sudah ditandai hilang. Menandainya tiba mencatat bahwa paket ternyata sampai.",
-      "dismiss": "Nanti Saja"
+      "dismiss": "Nanti Saja",
+      "becomesLine": "Transfer akan ditandai tiba.",
+      "noteTitle": "Periksa paketnya terlebih dahulu",
+      "note": "Pastikan resi dan pengirimnya sesuai. Stok belum bertambah sampai paket dihitung saat Terima; ongkir COD juga diisi saat Terima."
     },
     "timeline": {
       "created": "Dibuat",
@@ -5723,7 +5737,18 @@
       "pickHint": "Ambil tiap produk dari rak yang tercantum — dipilih saat transfer dibuat, yang paling sedikit dulu.",
       "labelPhoto": "Foto resi",
       "noLabelPhoto": "Belum ada foto resi",
-      "openLabelPhoto": "Buka Foto"
+      "openLabelPhoto": "Buka Foto",
+      "navLabel": "Bagian transfer",
+      "delivery": "Pengiriman",
+      "timeline": "Riwayat",
+      "shippedAt": "Dikirim",
+      "arrivedAt": "Tiba",
+      "good": "Baik",
+      "statProducts": "Produk",
+      "statSent": "{{count}} pcs dikirim",
+      "statRacks": "Rak diambil",
+      "statOfSent": "dari {{count}} dikirim",
+      "statIntoStock": "masuk stok"
     },
     "accept": {
       "back": "Kembali ke Transfer",
@@ -5755,6 +5780,42 @@
       "confirmTitle": "Terima Transfer #{{id}}",
       "confirmMessage": "{{good}} dari {{sent}} unit masuk ke rak Anda. Tindakan ini tidak bisa dibatalkan.",
       "keepCounting": "Lanjut Menghitung"
+    },
+    "subtitle": "Transfer stok antar gudang: yang keluar disiapkan dan dikirim, yang masuk diterima dan dihitung.",
+    "statusNav": "Status transfer",
+    "summaryCaption": "Filter tim dan gudang mempengaruhi statistik.",
+    "stat": {
+      "toProcess": "Perlu diproses",
+      "toShip": "Perlu dikirim",
+      "onTheWay": "Dalam perjalanan",
+      "toCount": "Perlu dihitung",
+      "beingPacked": "Sedang disiapkan",
+      "unit": "transfer",
+      "toProcessNote": "baru dibuat tim penjual",
+      "toShipNote": "sedang diambil dan dikemas",
+      "onTheWayOutNote": "sudah diserahkan ke kurir",
+      "onTheWayInNote": "menuju gudang ini",
+      "toCountNote": "sudah tiba di gudang ini",
+      "beingPackedNote": "di gudang pengirim",
+      "arrived": "Sudah tiba",
+      "arrivedNote": "di gudang tujuan, belum dihitung"
+    },
+    "pending": {
+      "summaryCount": {
+        "label": "Angka kartu ringkasan",
+        "reason": "Tiap kartu menghitung lewat daftar transfer: satu panggilan per kartu, dan hanya totalnya yang dibaca. Ringkasan ini butuh RPC sendiri yang menghitung per status, bukan dari tabel."
+      }
+    },
+    "holdHint": "Tahan kartu untuk membuka aksinya.",
+    "holdNoActions": "Transfer #{{id}} belum punya aksi untuk gudang ini.",
+    "products": {
+      "title": "Produk Transfer #{{id}}",
+      "open": "Lihat Produk",
+      "intro": {
+        "picks": "Di bawah ini daftar produk yang ditransfer dan rak tempat mengambilnya.",
+        "putAway": "Di bawah ini daftar produk yang ditransfer dan rak tempat menyimpannya.",
+        "none": "Di bawah ini daftar produk yang ditransfer."
+      }
     }
   },
   "emptyHint": {

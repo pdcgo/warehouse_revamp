@@ -5568,7 +5568,9 @@
     "direction": {
       "label": "Direction",
       "outgoing": "Outgoing",
-      "incoming": "Incoming"
+      "incoming": "Incoming",
+      "outgoingNote": "To process outgoing stock transfers",
+      "incomingNote": "To receive incoming stock transfers"
     },
     "status": {
       "unspecified": "Unknown",
@@ -5611,7 +5613,13 @@
       "problemUnits_other": "{{count}} units broken or missing",
       "perPiece": "{{amount}} / pcs",
       "userRef": "User #{{id}}",
-      "by": "by {{name}}"
+      "by": "by {{name}}",
+      "shipment": "Shipment",
+      "created": "Created",
+      "shippedAt": "Shipped",
+      "arrivedAt": "Arrived",
+      "toWarehouse": "To warehouse",
+      "fromWarehouse": "From warehouse"
     },
     "actions": {
       "rowMenuTitle": "Transfer #{{id}}",
@@ -5651,8 +5659,11 @@
     },
     "process": {
       "title": "Process Transfer #{{id}}",
-      "message": "Confirm and start picking. From here on the selling team can no longer cancel it.",
-      "dismiss": "Not Yet"
+      "dismiss": "Not Yet",
+      "becomesLine": "The transfer will be marked as in process.",
+      "noteTitle": "The selling team can no longer cancel",
+      "note": "Once confirmed, take the goods from the racks listed and pack them to ship.",
+      "listHint": "* This list can still be seen on the transfer's page."
     },
     "ship": {
       "title": "Ship Transfer #{{id}}",
@@ -5662,13 +5673,16 @@
       "tracking": "Tracking number",
       "labelPhoto": "Label photo",
       "optionalHint": "All optional — a warehouse's own vehicle has none of them.",
-      "dismiss": "Not Yet"
+      "dismiss": "Not Yet",
+      "trackingPlaceholder": "Example: JNE0123456789"
     },
     "arrive": {
       "title": "Set Arrived — Transfer #{{id}}",
-      "message": "The box is here. You can count it in now or later.",
       "messageLost": "This box was marked lost. Setting it arrived records that it turned up after all.",
-      "dismiss": "Not Yet"
+      "dismiss": "Not Yet",
+      "becomesLine": "The transfer will be marked as arrived.",
+      "noteTitle": "Check the box first",
+      "note": "Make sure the tracking number and the sender match. Stock is not added until the box is counted at Accept; a COD charge is entered at Accept too."
     },
     "timeline": {
       "created": "Created",
@@ -5760,7 +5774,18 @@
       "pickHint": "Take each product from the racks listed — chosen when the transfer was created, the fewest first.",
       "labelPhoto": "Label photo",
       "noLabelPhoto": "No photo of the label",
-      "openLabelPhoto": "Open Photo"
+      "openLabelPhoto": "Open Photo",
+      "navLabel": "Transfer sections",
+      "delivery": "Delivery",
+      "timeline": "History",
+      "shippedAt": "Shipped",
+      "arrivedAt": "Arrived",
+      "good": "Good",
+      "statProducts": "Products",
+      "statSent": "{{count}} pcs sent",
+      "statRacks": "Racks to visit",
+      "statOfSent": "of {{count}} sent",
+      "statIntoStock": "into stock"
     },
     "accept": {
       "back": "Back to Transfer",
@@ -5792,6 +5817,42 @@
       "confirmTitle": "Accept Transfer #{{id}}",
       "confirmMessage": "{{good}} of {{sent}} units go onto your racks. This cannot be undone.",
       "keepCounting": "Keep Counting"
+    },
+    "subtitle": "Stock moving between warehouses: pack and ship what leaves, sign for and count what comes in.",
+    "statusNav": "Transfer status",
+    "summaryCaption": "The team and warehouse filters narrow these figures.",
+    "stat": {
+      "toProcess": "To process",
+      "toShip": "To ship",
+      "onTheWay": "On the way",
+      "toCount": "To count",
+      "beingPacked": "Being packed",
+      "unit": "transfers",
+      "toProcessNote": "just opened by the selling team",
+      "toShipNote": "being picked and packed",
+      "onTheWayOutNote": "handed to the courier",
+      "onTheWayInNote": "coming to this warehouse",
+      "toCountNote": "already at this warehouse",
+      "beingPackedNote": "at the sending warehouse",
+      "arrived": "Arrived",
+      "arrivedNote": "at the destination, not counted yet"
+    },
+    "pending": {
+      "summaryCount": {
+        "label": "The summary cards' figures",
+        "reason": "Each card counts through the transfer list: one call per card, and only its total is read. The summary needs an RPC of its own that counts per status, not the table's."
+      }
+    },
+    "holdHint": "Hold a card to open its actions.",
+    "holdNoActions": "Transfer #{{id}} has no action for this warehouse yet.",
+    "products": {
+      "title": "Products of Transfer #{{id}}",
+      "open": "View Products",
+      "intro": {
+        "picks": "Below are the products being transferred and the racks to take them from.",
+        "putAway": "Below are the products transferred and the racks they were put on.",
+        "none": "Below are the products being transferred."
+      }
     }
   },
   "emptyHint": {

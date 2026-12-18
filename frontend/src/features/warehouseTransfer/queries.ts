@@ -22,12 +22,15 @@ export interface TransferListArgs {
   ownerTeamId?: bigint;
   /** Free text over number / tracking number / SKU / product name. */
   q?: string;
+  /** Opened within these unix seconds; both 0 = any time. */
+  fromUnix?: bigint;
+  toUnix?: bigint;
   page: number;
   pageSize: number;
 }
 
 export function useWarehouseTransfers(args: TransferListArgs) {
-  const { teamId, status, direction = 0, warehouseId = 0n, ownerTeamId = 0n, q = "", page, pageSize } = args;
+  const { teamId, status, direction = 0, warehouseId = 0n, ownerTeamId = 0n, q = "", fromUnix = 0n, toUnix = 0n, page, pageSize } = args;
 
   return useQuery({
     // EVERY filter is server-side, so every one is in the key — each combination is a different question with its own
@@ -38,6 +41,8 @@ export function useWarehouseTransfers(args: TransferListArgs) {
       warehouseId: warehouseId.toString(),
       ownerTeamId: ownerTeamId.toString(),
       q,
+      fromUnix: fromUnix.toString(),
+      toUnix: toUnix.toString(),
       page,
       pageSize,
     }),
@@ -46,16 +51,52 @@ export function useWarehouseTransfers(args: TransferListArgs) {
     queryFn: async () => {
       const res = await warehouseTransferClient.warehouseTransferList({
         teamId: teamId!,
-        filter: { status, direction, warehouseId, ownerTeamId, q },
+        filter: { status, direction, warehouseId, ownerTeamId, q, fromUnix, toUnix },
         dataRequest: transferListRowData(),
         page: { page, limit: pageSize },
       });
 
       const transfers = transfersFromList(res.items, res.ids);
-      // Who opened each row, resolved once for the page rather than by each row.
-      const actors = await fetchActors(transfers.map((r) => r.createdByUserId));
+      // Who opened, shipped and signed for each row, resolved once for the page rather than by each row.
+      const actors = await fetchActors(transfers.flatMap((r) => [r.createdByUserId, r.shippedByUserId, r.arrivedByUserId]));
 
       return { transfers, actors, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+    },
+  });
+}
+
+/**
+ * HOW MANY transfers one step holds, for the cards over a warehouse's list — the list's own total for that step, so a card
+ * and the tab under it never disagree.
+ */
+export function useWarehouseTransferCount(args: {
+  teamId: bigint | undefined;
+  status: WarehouseTransferStatus;
+  direction: WarehouseTransferDirection;
+  warehouseId: bigint;
+  ownerTeamId: bigint;
+}) {
+  const { teamId, status, direction, warehouseId, ownerTeamId } = args;
+
+  return useQuery({
+    queryKey: key.warehouseTransfer(teamId, {
+      count: true,
+      status,
+      direction,
+      warehouseId: warehouseId.toString(),
+      ownerTeamId: ownerTeamId.toString(),
+    }),
+    ...listQuery,
+    enabled: teamId !== undefined,
+    queryFn: async () => {
+      const res = await warehouseTransferClient.warehouseTransferList({
+        teamId: teamId!,
+        filter: { status, direction, warehouseId, ownerTeamId },
+        dataRequest: transferListRowData(),
+        page: { page: 1, limit: 1 },
+      });
+
+      return Number(res.pageInfo?.totalItems ?? 0n);
     },
   });
 }

@@ -347,6 +347,8 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
       .filter((r) => !f?.status || r.status === f.status)
       .filter((r) => !f?.warehouseId || r.fromWarehouseId === f.warehouseId || r.toWarehouseId === f.warehouseId)
       .filter((r) => !f?.ownerTeamId || r.teamId === f.ownerTeamId)
+      .filter((r) => !f?.fromUnix || r.createdAtUnix >= f.fromUnix)
+      .filter((r) => !f?.toUnix || r.createdAtUnix <= f.toUnix)
       .filter(
         (r) =>
           !q ||

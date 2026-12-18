@@ -25,10 +25,15 @@ export const toaster = createToaster({
 // (`update` is not wrapped: no screen updates a toast into an error.)
 const plainCreate = toaster.create;
 
+//
+// EVERY TOAST CAN BE CLOSED (a-toast-can-be-closed) — an × at its corner, set here once too: a toast lies over the
+// screen's lower corner, on a phone over the list's last card, and nobody should wait it out. A call site that names
+// `closable` itself keeps its word; a loading toast has no × — it ends when its work does.
 toaster.create = (options) => {
   const traceId = claimShown(options.title, options.description);
+  const closable = options.closable ?? options.type !== "loading";
 
-  return plainCreate(traceId === undefined ? options : { ...options, meta: { ...options.meta, traceId } });
+  return plainCreate({ ...options, closable, ...(traceId === undefined ? {} : { meta: { ...options.meta, traceId } }) });
 };
 
 /** The code under an unexpected error's message: the trace id's first 8 characters; the copy is the whole id. */

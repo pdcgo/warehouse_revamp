@@ -167,6 +167,7 @@ when it applies one of these.
 | [a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person) | a timeline step is headed by its date and who did it — wide: *16 Desember 2026 11:11* and the person right after it; narrow (a phone, a side column, a popup): *16 Des 11:11* and the person at the far right — an icon and the name, cut with an ellipsis, their card in a popover; what was done under them, then a small note. `components/chrome/TimelineHead` | the restock's Riwayat and Catatan, 2026-12-16 |
 | [a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards) | on a phone a detail page's sections lie on the page, with no card around them; what has a shape of its own inside one — a product line — keeps its card, and **Tag, Catatan and Riwayat** keep theirs. A page drawn before takes it when it is next worked on | the warehouse's restock page, 2026-12-17 |
 | [a-sku-copies-on-a-click](#a-sku-copies-on-a-click) | a product's SKU copies on a click wherever a list or a detail page shows it (`ProductListItem productCodeCopyable`), without opening the row; a screen drawn before takes it when it is next worked on | products, batches, Koreksi Jumlah Terima; the warehouse's restock page, 2026-12-17 |
+| [a-toast-can-be-closed](#a-toast-can-be-closed) | every toast carries an × that closes it — set once in the toast host, never per call; a loading toast has none | [warehouse transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/components/WarehouseTransferBlock.tsx) |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4525,3 +4526,25 @@ flowchart LR
 | not | a picker's options — the click there picks |
 | applied | here: both the table and a phone's blocks. ⚠ mine: a screen drawn before takes it when it is next worked on, so the selling team's restock page is not changed yet |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Product · its SKU copies`, `Phone · its SKU copies` |
+
+## a-toast-can-be-closed
+
+> Owner, 2026-12-18 — as understood: a toast can be closed by the person, and that holds for every toast from here on.
+> Said on the warehouse's transfer list, where holding a card with no action answers with a toast that then lay over the
+> last card until its time ran out.
+
+| | |
+| --- | --- |
+| the rule | every toast carries an × at its corner; a press closes it at once. It still leaves by itself when its time is up |
+| where | the toast host's wrapped `toaster.create` (`components/feedback/Toaster.tsx`) sets `closable` — once, as the error code is; never at a call site |
+| not | a loading toast — it ends when its work does, and closing it would hide work still running. A call site that names `closable` itself keeps its word |
+| applied | every toast in the app, the ones written before too — they all pass through the host |
+| pinned by | *Components/Feedback/Toaster*: `Closes On Its Cross` |
+
+```mermaid
+flowchart LR
+  C["toaster.create at any screen"] --> H["the toast host"]
+  H --> Q{"loading?"}
+  Q -->|"no"| X["drawn with an × — closes on a press, or when its time is up"]
+  Q -->|"yes"| L["no × — ends with its work"]
+```

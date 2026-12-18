@@ -78,6 +78,36 @@ export const ShowsAToast: Story = {
   },
 };
 
+/** EVERY TOAST CAN BE CLOSED (a-toast-can-be-closed) — its × takes it away at once; a loading one has none. */
+export const ClosesOnItsCross: Story = {
+  render: () => (
+    <HStack gap="3">
+      <Button data-testid="fire" onClick={() => toaster.create({ title: "Nothing to do here", type: "info", duration: 60_000 })}>
+        Say it
+      </Button>
+      <Button data-testid="fire-loading" onClick={() => toaster.create({ title: "Saving the file…", type: "loading" })}>
+        Load
+      </Button>
+    </HStack>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rootOf = (text: string) => screen.getByText(text).closest<HTMLElement>('[data-scope="toast"][data-part="root"]')!;
+    const crossOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-part="close-trigger"]');
+    toaster.remove();
+
+    await userEvent.click(canvas.getByTestId("fire"));
+    await toastSays("Nothing to do here");
+    await userEvent.click(crossOf(rootOf("Nothing to do here"))!);
+    await waitFor(() => expect(screen.queryByText("Nothing to do here")).toBeNull(), { timeout: 5000 });
+
+    await userEvent.click(canvas.getByTestId("fire-loading"));
+    await toastSays("Saving the file…");
+    await expect(crossOf(rootOf("Saving the file…"))).toBeNull();
+    toaster.remove();
+  },
+};
+
 // An error carries a DESCRIPTION as well as a title: "Could not cancel order" alone leaves the
 // operator with nothing to do next, and the reason is the actionable half.
 export const ErrorCarriesTheReason: Story = {

@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Flex, HStack, Icon, Span, Stack, Table, Text } from "@chakra-ui/react";
-import { ImageOff } from "lucide-react";
+import { Badge, Flex, Stack, Table, Text } from "@chakra-ui/react";
 
 import type { RestockRequest, RestockRequestItem } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockProblemType, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -12,6 +11,7 @@ import { IconHint } from "../../../components/feedback/IconHint";
 import { ImagePreview, type PreviewTarget } from "../../../components/feedback/ImagePreview";
 import { useProductsByIds } from "../../../features/products/queries";
 import { ProductListItem } from "../../../components/products/ProductListItem";
+import { CountPill, ProblemNoteCard } from "../../../features/inventory/LineOutcome";
 import { BoxStats } from "../../../features/restock/BoxStats";
 import {
   brokenQuantity,
@@ -353,7 +353,6 @@ function ProblemNotes({
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
-  const words = phone ? "xs" : "sm";
 
   const card = (type: RestockProblemType) => {
     const broken = type === RestockProblemType.BROKEN;
@@ -361,64 +360,19 @@ function ProblemNotes({
     const corrected = broken ? undefined : correction;
     if (count === 0n && !corrected) return null;
     const testId = `restock-detail-${broken ? "broken" : "missing"}-${pid}`;
-    const note = problemNotes(item, type);
-    const shot = broken ? photo : null;
 
     return (
-      <HStack
-        align="flex-start"
-        gap="3"
-        bg="bg.muted"
-        rounded="l2"
-        px="3"
-        py="2"
-        flex="1 1 16rem"
-        minW="0"
-        data-testid={`${testId}-detail`}
-      >
-        <Box flexShrink={0} minW="max-content">
-          {shot || (
-            <Flex
-              boxSize="42px"
-              align="center"
-              justify="center"
-              rounded="md"
-              borderWidth="1px"
-              bg="bg"
-              color="fg.subtle"
-              role="img"
-              aria-label={t("restock.detail.problemNoPhoto")}
-              data-testid={`${testId}-no-photo`}
-            >
-              <Icon as={ImageOff} boxSize="4" />
-            </Flex>
-          )}
-        </Box>
-        <Stack gap="2" minW="0" flex="1">
-          {note ? (
-            <Text fontSize={words} whiteSpace="pre-wrap" wordBreak="break-word" data-testid={`${testId}-note`}>
-              {note}
-            </Text>
-          ) : (
-            <Text fontSize={words} color="fg.muted" data-testid={`${testId}-no-note`}>
-              {t("restock.detail.problemNoNote")}
-            </Text>
-          )}
-          <HStack gap="1.5" wrap="wrap">
-            <Pill
-              label={broken ? t("restock.problem.broken") : t("restock.problem.missing")}
-              figure={corrected ? missingMark(t, count, corrected.netOut) : count}
-              palette={broken ? "error" : "warning"}
-              tinted
-              testId={`${testId}-kind`}
-              figureTestId={`${testId}-kind-count`}
-            />
-            {hasWorth(item, type) && (
-              <LossBadge type={type} value={problemValue(item, type)} testId={`${testId}-value`} />
-            )}
-          </HStack>
-        </Stack>
-      </HStack>
+      <ProblemNoteCard
+        kind={broken ? "broken" : "missing"}
+        figure={corrected ? missingMark(t, count, corrected.netOut) : count}
+        note={problemNotes(item, type)}
+        photo={broken ? photo : null}
+        worth={
+          hasWorth(item, type) && <LossBadge type={type} value={problemValue(item, type)} testId={`${testId}-value`} />
+        }
+        phone={phone}
+        testId={testId}
+      />
     );
   };
 
@@ -430,60 +384,6 @@ function ProblemNotes({
   );
 }
 
-// A PILL, ITS FIGURE IN A CIRCLE AT ITS END — a rack and the good units on it, what went wrong and how many, or on a phone a
-// count and its figure. A grey pill, or with `tinted` the figure's tone pale; the circle filled in that tone. One size,
-// on a table and on a phone's block alike (a-phones-counts-are-pills).
-function Pill({
-  label,
-  figure,
-  palette,
-  tinted = false,
-  bold,
-  testId,
-  labelTestId,
-  figureTestId,
-}: {
-  label: ReactNode;
-  /** A count — or the words a correction makes of one, *1 + 2 (koreksi)*. */
-  figure: bigint | string;
-  palette: "gray" | "success" | "error" | "warning";
-  /** The whole pill in the figure's tone, pale — what went wrong is told by its colour. */
-  tinted?: boolean;
-  /** A rack's code is bold — it is what is painted on the aisle; a count's name is not. */
-  bold?: boolean;
-  testId: string;
-  labelTestId?: string;
-  figureTestId: string;
-}) {
-  return (
-    <Badge
-      colorPalette={tinted ? palette : "gray"}
-      variant="subtle"
-      rounded="full"
-      gap="1.5"
-      ps="2.5"
-      pe="0.5"
-      fontWeight={bold ? "bold" : "normal"}
-      data-testid={testId}
-    >
-      <Span data-testid={labelTestId}>{label}</Span>
-      {/* Not drawn between two flex items, but read: "Rusak 2", never "Rusak2". */}{" "}
-      <Badge
-        colorPalette={palette}
-        variant="solid"
-        size="sm"
-        rounded="full"
-        minW="5"
-        justifyContent="center"
-        fontWeight="bold"
-        data-testid={figureTestId}
-      >
-        {figure.toString()}
-      </Badge>
-    </Badge>
-  );
-}
-
 // WHERE THE GOOD UNITS WENT — each rack a pill, its units in a green circle at its end (owner, 2026-12-17,
 // the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill).
 // Green because they are the GOOD units — Baik's tone. The pills wrap between racks, never inside one.
@@ -491,7 +391,7 @@ function Places({ places, testId }: { places: LinePlace[]; testId: string }) {
   return (
     <Flex gap="1.5" wrap="wrap">
       {places.map((place) => (
-        <Pill
+        <CountPill
           key={place.key}
           label={place.code}
           figure={place.quantity}
@@ -551,7 +451,7 @@ function LineBlock({
       {product}
       {/* How many were ordered, came and were good — no price: the money is the selling team's purchase. */}
       <Flex gap="1.5" wrap="wrap" data-testid={`restock-detail-counts-${pid}`}>
-        <Pill
+        <CountPill
           label={t("restock.detail.ordered")}
           figure={item.count}
           palette="gray"
@@ -560,14 +460,14 @@ function LineBlock({
         />
         {counted && (
           <>
-            <Pill
+            <CountPill
               label={t("restock.detail.received")}
               figure={item.receivedCount}
               palette="gray"
               testId={`restock-detail-received-${pid}-pill`}
               figureTestId={`restock-detail-received-${pid}`}
             />
-            <Pill
+            <CountPill
               label={t("restock.detail.good")}
               figure={goodQuantity(item)}
               palette="success"
