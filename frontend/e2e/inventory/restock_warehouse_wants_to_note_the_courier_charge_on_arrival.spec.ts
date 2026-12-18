@@ -22,8 +22,9 @@ import { SUFFIX, api } from "../shared/restock_helpers";
 // The note is OPTIONAL since #146 (the-couriers-charge-note-is-optional): this file types one each time and still
 // proves it kept; a charge with NO note is restock_warehouse_wants_to_charge_the_courier_without_a_note.spec.ts.
 //
-// ⚠ NOT PINNED: how the "noted" line is worded beyond its opening (*Noted by …* — not asked, the build's default), and the
-// broken units' rack (waits on the owner).
+// ⚠ NOT PINNED: how the selling page's "noted" line is worded beyond its opening (*Noted by …* — not asked, the build's
+// default), and the broken units' rack (waits on the owner). The warehouse's page says one short line
+// (the-warehouse-detail-says-its-cod-short).
 
 const PASSWORD = "e2e-tiba-pass-1";
 const SERVICE = "inventory.v1.RestockRequestService";
@@ -233,12 +234,14 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     expect(kept.warehouseAdditionalCostNote).toBe(NOTE);
     expect(String(kept.warehouseAdditionalCostFile ?? "")).toBe(String(sent.warehouseAdditionalCostFile));
 
-    // ── THE WAREHOUSE'S PAGE (Dedi): Kiriman's charge, its note and slip, said as NOTED — final at Terima ──────────────
+    // ── THE WAREHOUSE'S PAGE (Dedi): Kiriman's charge, its note and slip, and the ONE short line of who is billed ───────
     await door.goto(`/inventories/restock/${id}`);
     await expect(door.getByTestId("restock-detail-page")).toBeVisible();
     await expect(door.getByTestId("restock-detail-courier-charge")).toContainText("8.000");
     await expect(door.getByTestId("restock-detail-courier-charge-note")).toHaveText(NOTE);
-    await expect(door.getByTestId("restock-detail-courier-charge-owed")).toContainText("Noted by this warehouse when the box was set arrived");
+    // the-warehouse-detail-says-its-cod-short: the warehouse's page says ONE short line, at Tiba as after Terima — its
+    // "Noted by this warehouse when the box was set arrived" is gone (the selling team's page keeps its long lines).
+    await expect(door.getByTestId("restock-detail-courier-charge-owed")).toHaveText("To be billed to the selling team");
     await expect(door.getByTestId("restock-detail-courier-photo")).toBeVisible();
     await opensWhole(door, "restock-detail-courier-photo");
 
@@ -260,12 +263,17 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     await door.goto(`/inventories/restock/${id}/accept`);
     await expect(door.getByTestId(`accept-line-${g.product.id}`)).toBeVisible();
     await expect(door.getByTestId("accept-courier-owed")).toContainText("8.000");
-    await expect(door.getByTestId("accept-courier-paid-line")).toContainText(NOTE);
+    // the-accept-cod-reads-as-the-owners-mock: the charge's note is a line of its own (accept-courier-paid-line is gone).
+    await expect(door.getByTestId("accept-courier-paid-note")).toHaveText(NOTE);
+    // the-accept-cod-is-its-info-and-a-button: Ubah opens a dialog holding the form alone (a portal — read from the page);
+    // Simpan writes it to the page.
     await door.getByTestId("accept-courier-edit").click();
+    await expect(door.getByTestId("accept-courier-dialog")).toBeVisible();
     await expect(door.getByTestId("accept-courier-note")).toHaveValue(NOTE);
     await expect(door.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept");
     await door.getByTestId("accept-courier-charge").fill("10000");
-    await door.getByTestId("accept-courier-done").click();
+    await door.getByTestId("accept-courier-save").click();
+    await expect(door.getByTestId("accept-courier-dialog")).toHaveCount(0);
     await expect(door.getByTestId("accept-courier-owed")).toContainText("10.000");
     await countAllIn(door, g);
     const accepted = await terima(door, id);

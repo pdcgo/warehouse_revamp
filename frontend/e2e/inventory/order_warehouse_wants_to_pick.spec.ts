@@ -84,7 +84,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   its AWB and Order ID), and *Pick Orders 1* (`pick-station-pick`) answers with the pick page of that one order
 //   (`/warehouse-orders/pick?ids=<id>`, its line).
 // - `pick page shows 1 rack for 1 product` — the pick list's line for the product names exactly the rack the take drew
-//   from, with its quantity (×n).
+//   from, with its quantity (in the pill's units circle `…-count`, no longer ×n — a-rack-is-a-pill-with-the-rack-icon).
 // - `every scanned item correct` — each scan is taken (the scanner's good sound, no problem said), the line reads n / n
 //   and the page says all items are scanned.
 // - `status changed from processed to picked` — the order's box ticked, Mark Packed pressed: the page lists the order
@@ -522,11 +522,12 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   }
 
   // The rack cells of one product's pick-list line — each a RackPill since hfrada's 85946fe4, whose rack NAME carries
-  // `<its id>-name` under the same prefix: only the pills themselves are counted.
+  // `<its id>-name` and whose units circle `<its id>-count` (a-rack-is-a-pill-with-the-rack-icon, 🔄 2026-12-18) under
+  // the same prefix: only the pills themselves are counted.
   const shelvesOf = (page: Page, productId: string) =>
     page
       .getByTestId(`pick-line-${productId}`)
-      .locator(`[data-testid^='pick-shelf-${productId}-']:not([data-testid$='-name'])`);
+      .locator(`[data-testid^='pick-shelf-${productId}-']:not([data-testid$='-name']):not([data-testid$='-count'])`);
 
   test(`${OWNER.given} validate package order (${COND_SCAN})`, async ({ page, browser }) => {
     await installEar(page);
@@ -554,7 +555,8 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       await expect.soft(shelvesOf(page, ground.one)).toHaveCount(1);
       const shelf = page.getByTestId(`pick-shelf-${ground.one}-${ground.rackA}`);
       await expect.soft(shelf).toContainText(RACK_A);
-      await expect.soft(shelf).toContainText(`×${QTY}`);
+      // a-rack-is-a-pill-with-the-rack-icon (🔄 2026-12-18): the quantity reads in the pill's filled circle, not as ×n.
+      await expect.soft(shelf.getByTestId(`pick-shelf-${ground.one}-${ground.rackA}-count`)).toHaveText(String(QTY));
     });
 
     await test.step("then: every scanned item correct", async () => {

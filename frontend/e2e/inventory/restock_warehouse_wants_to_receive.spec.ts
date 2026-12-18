@@ -197,12 +197,14 @@ test.describe("warehouse:all wants to receive a restock", () => {
 
         if (c.cod) {
           await test.step("then: COD recorded on restock", async () => {
-            // The restock's own page, as the role that signed for it: Kiriman's charge, its note, said as noted at the sign.
+            // The restock's own page, as the role that signed for it: Kiriman's charge, its note, and who it is billed to.
             await page.goto(`/inventories/restock/${id}`);
             await expect(page.getByTestId("restock-detail-page")).toBeVisible();
             await expect.soft(page.getByTestId("restock-detail-courier-charge")).toContainText(COD.shown, { timeout: 10_000 });
             await expect.soft(page.getByTestId("restock-detail-courier-charge-note")).toHaveText(COD.note);
-            await expect.soft(page.getByTestId("restock-detail-courier-charge-owed")).toContainText("Noted by this warehouse");
+            // the-warehouse-detail-says-its-cod-short: ONE short line, the same at Tiba as after Terima ("Noted by this
+            // warehouse …" is gone from the warehouse's page).
+            await expect.soft(page.getByTestId("restock-detail-courier-charge-owed")).toHaveText("To be billed to the selling team");
           });
         }
       });

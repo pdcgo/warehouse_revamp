@@ -328,7 +328,9 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       await expect(page.getByTestId("restock-detail-page")).toBeVisible();
       await expect(page.getByTestId("restock-detail-courier-charge")).toHaveText(new RegExp(`^${rpText(SIGN_CHARGE)}$`));
       await expect(page.getByTestId("restock-detail-courier-charge-note")).toHaveText("");
-      await expect(page.getByTestId("restock-detail-courier-charge-owed")).toContainText("Noted by this warehouse when the box was set arrived");
+      // the-warehouse-detail-says-its-cod-short: a charge says its figure and ONE short line — the selling team is billed —
+      // noted at Tiba or final at Terima alike (it said *Noted by this warehouse when the box was set arrived* before).
+      await expect(page.getByTestId("restock-detail-courier-charge-owed")).toHaveText("To be billed to the selling team");
 
       const arrived = statusRows(page).filter({ hasText: "Set arrived" });
       await expect(arrived).toHaveCount(1);
@@ -351,18 +353,24 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       await pickRack(page.getByTestId(`accept-placement-${pid}-0`), ground.rack);
       await expect(page.getByTestId(`accept-balanced-${pid}`)).toBeVisible();
 
-      await page.getByTestId("accept-courier-edit").click();
-      await page.getByTestId("accept-courier-asked-yes").click();
+      // the-accept-cod-is-its-info-and-a-button: no charge yet, so Tambah opens a dialog holding the form alone (no Ada / Tidak
+      // ada pills at Terima any more); the note is left empty in it.
+      await page.getByTestId("accept-courier-add").click();
+      const dialog = page.getByTestId("accept-courier-dialog");
+      await expect(dialog).toBeVisible();
       await page.getByTestId("accept-courier-charge").fill(String(ACCEPT_CHARGE));
       await noteLeftEmpty(page, "accept-courier");
-      // Terima no longer waits for the note — enabled with the form still open, and Done closes it on the amount alone.
-      await expect(page.getByTestId("accept-submit")).toBeEnabled();
-      await expect(page.getByTestId("accept-courier-done")).toBeEnabled();
-      await page.getByTestId("accept-courier-done").click();
+      // Nothing waits for the note — the dialog's Simpan (now what a half-filled charge would hold; Terima waits for the box
+      // alone) is enabled and saves the amount alone, and Terima is enabled with it.
+      await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+      await page.getByTestId("accept-courier-save").click();
+      await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId("accept-courier-owed")).toHaveText(new RegExp(`^${rpText(ACCEPT_CHARGE)}$`));
-      // No note, so the line under it is who owes it back — no "<note> · " in front.
-      await expect(page.getByTestId("accept-courier-paid-line")).toHaveText(/^Owed back by \S/);
-      await expect(page.getByTestId("accept-courier-paid-line")).not.toContainText("·");
+      // No note, so no note line — under the figure, only who is billed (the-accept-cod-reads-as-the-owners-mock: the note
+      // on a line of its own, none when there is none; *Akan ditagih ke {team}* under it — was *Owed back by …*).
+      await expect(page.getByTestId("accept-courier-paid-note")).toHaveCount(0);
+      await expect(page.getByTestId("accept-courier-billed")).toHaveText(/^To be billed to \S/);
+      await expect(page.getByTestId("accept-courier-billed")).not.toContainText("·");
       await expect(page.getByTestId("accept-submit")).toBeEnabled();
     });
 
@@ -525,7 +533,12 @@ test.describe("the courier's charge with no note saves at every site (the-courie
 
     await test.step("regression: the transfer's page shows the charge — the amount alone", async () => {
       await page.reload();
-      await expect(page.getByTestId("transfer-detail-on-site")).toHaveText(new RegExp(`^${rpText(TRANSFER_CHARGE)}$`));
+      // The warehouse's transfer page is drawn in the shape of its restock page (236834d4): its charge reads as the
+      // restock's warehouse detail does (the-warehouse-detail-says-its-cod-short) — the figure, the note's line only when
+      // there is a note, then the one short line that the selling team is billed. No note here: the amount, then that line.
+      await expect(page.getByTestId("transfer-detail-on-site")).toHaveText(
+        new RegExp(`^${rpText(TRANSFER_CHARGE)}To be billed to the selling team$`),
+      );
     });
   });
 

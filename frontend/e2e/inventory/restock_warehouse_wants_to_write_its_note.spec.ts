@@ -16,6 +16,10 @@ import { jakartaDayOfMs, pastHalfYear } from "../shared/table_date";
 //     box) read the same timeline; on a phone the page's Tambah Catatan opens a bottom sheet (Batal | Simpan);
 //   an-override-shows-a-platform-badge (docs/business/user/context_decision.md) — a note root adds from outside the
 //     warehouse carries the "by Root team" badge.
+//   the-restock-pages-notes-sit-above-the-add-box, the-restock-pages-notes-read-like-a-chat
+//     (docs/technical/frontend/restock_decision.md) — on a restock PAGE the box is under the notes and each page of notes
+//     is drawn oldest first, the newest at the foot; the server's list, the ⋯ Catatan popup and Terima keep the last
+//     added on top.
 //
 // The people: SARI, a selling admin, owns the selling team that raises the restock; DEDI is STAFF of the receiving
 // warehouse (owned by WATI, so root holds no role there and its add is an override); EKO is staff of ANOTHER warehouse.
@@ -159,6 +163,10 @@ async function expectOrder(timeline: Locator, notes: Note[]) {
   for (const [i, n] of notes.entries()) await expect(items.nth(i)).toHaveAttribute("data-testid", `restock-note-item-${n.id}`);
 }
 
+// the-restock-pages-notes-read-like-a-chat: a restock PAGE draws each page of notes OLDEST first — the server's page
+// (newest first) turned over; the list's ⋯ Catatan popup and Terima keep the last added on top.
+const chat = (newestFirst: Note[]) => [...newestFirst].reverse();
+
 // One drawn note: its side (and its team's badge — 3 warehouse, 4 selling), its writer, its words.
 async function expectNote(scope: Locator, n: Note, side: "selling" | "warehouse", by: string) {
   const tid = `restock-note-item-${n.id}`;
@@ -169,9 +177,9 @@ async function expectNote(scope: Locator, n: Note, side: "selling" | "warehouse"
   await expect(item.getByTestId(`${tid}-text`)).toHaveText(n.note);
 }
 
-// A note's time as the timeline draws it (lib/datetime.ts shortDateTime): Jakarta time, "1 Dec 22:15"; past the 6-month
-// line (more than 183 Jakarta days from today — shared/table_date.ts, #397) "1 Dec 2025", no clock — formatted in the
-// browser, in the page's language.
+// A note's time as a NARROW timeline draws it — the list's ⋯ Catatan popup, Terima, a phone (lib/datetime.ts
+// shortDateTime): Jakarta time, "1 Dec 22:15"; past the 6-month line (more than 183 Jakarta days from today —
+// shared/table_date.ts, #397) "1 Dec 2025", no clock — formatted in the browser, in the page's language.
 async function atText(page: Page, unix: string): Promise<string> {
   const past = pastHalfYear(jakartaDayOfMs(Number(unix) * 1000));
   return page.evaluate(
@@ -190,6 +198,25 @@ async function atText(page: Page, unix: string): Promise<string> {
     },
     [unix, past] as const,
   );
+}
+
+// A note's time as a restock PAGE's (wide) timeline draws it (a-note-is-a-grey-card-under-its-date-and-writer;
+// lib/datetime.ts formatUnixDateTimeLong): Jakarta time, the month spelled out, the year always, the clock —
+// "1 December 2026 22:15" — formatted in the browser, in the page's language.
+async function atTextLong(page: Page, unix: string): Promise<string> {
+  return page.evaluate((u) => {
+    const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Asia/Jakarta",
+    });
+    const p = Object.fromEntries(fmt.formatToParts(new Date(Number(u) * 1000)).map((x) => [x.type, x.value]));
+    return `${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute}`;
+  }, unix);
 }
 
 const nowUnix = () => Math.floor(Date.now() / 1000);
@@ -259,27 +286,30 @@ test.describe("the receiving warehouse writes its own note", () => {
     expect(after.status).toBe("RESTOCK_REQUEST_STATUS_ONGOING");
     expect(after.logs).toHaveLength(logsBefore);
 
-    // THEN — drawn on ONE timeline: Dedi's on top under the warehouse's badge with his name and WIB time, Sari's under
-    // it; and still so after a reload. Still nothing to edit.
-    await expectOrder(timeline, notes);
+    // THEN — drawn on ONE timeline: Dedi's under the warehouse's badge with his name and WIB time, Sari's with hers — the
+    // page reads oldest first, so his sits at the foot, right over the box (the-restock-pages-notes-read-like-a-chat; the
+    // server still lists it first, above); and still so after a reload. Still nothing to edit.
+    await expectOrder(timeline, chat(notes));
     await expectNote(timeline, mine, "warehouse", g.dediName);
-    await expect(timeline.getByTestId(`restock-note-item-${mine.id}-at`)).toHaveText(await atText(g.door, mine.createdAtUnix));
+    // a-note-is-a-grey-card-under-its-date-and-writer: the wide page spells the date out — still Jakarta time.
+    await expect(timeline.getByTestId(`restock-note-item-${mine.id}-at`)).toHaveText(await atTextLong(g.door, mine.createdAtUnix));
     await expectNote(timeline, sellers, "selling", g.sariName);
     await g.door.reload();
-    await expectOrder(timeline, notes);
+    await expectOrder(timeline, chat(notes));
     await expectNote(timeline, mine, "warehouse", g.dediName);
     await expect(timeline.getByRole("button", { name: EDIT })).toHaveCount(0);
 
-    // THEN — Sari's page reads the same timeline: the warehouse's note on top with Dedi's name, her own under it — and
-    // offers her no Ubah on either.
+    // THEN — Sari's page reads the same timeline: the warehouse's note with Dedi's name, her own with hers — oldest first,
+    // as every restock page — and offers her no Ubah on either.
     await page.goto(`/inventories/restock/${id}`);
     const hers = page.getByTestId("restock-note-timeline");
-    await expectOrder(hers, notes);
+    await expectOrder(hers, chat(notes));
     await expectNote(hers, mine, "warehouse", g.dediName);
     await expectNote(hers, sellers, "selling", g.sariName);
     await expect(hers.getByRole("button", { name: EDIT })).toHaveCount(0);
 
-    // THEN — Sari's list, the row's ⋯ › Catatan: the same timeline, the same writers, nothing to edit.
+    // THEN — Sari's list, the row's ⋯ › Catatan: the same timeline, the last added on top (the popup keeps it), the same
+    // writers, nothing to edit; the popup is narrow, so the short date — still Jakarta time.
     await page.goto("/inventories/restock");
     await page.getByTestId(`restock-actions-${id}`).click();
     await page.getByTestId(`restock-action-notes-${id}`).click();
@@ -287,6 +317,7 @@ test.describe("the receiving warehouse writes its own note", () => {
     await expect(dialog).toBeVisible();
     await expectOrder(dialog.getByTestId("restock-note-timeline"), notes);
     await expectNote(dialog, mine, "warehouse", g.dediName);
+    await expect(dialog.getByTestId(`restock-note-item-${mine.id}-at`)).toHaveText(await atText(page, mine.createdAtUnix));
     await expectNote(dialog, sellers, "selling", g.sariName);
     await expect(dialog.getByRole("button", { name: EDIT })).toHaveCount(0);
 
@@ -313,14 +344,18 @@ test.describe("the receiving warehouse writes its own note", () => {
     const r1 = await raise(page, g, 1, "urgent");
     const id1 = String(r1.id);
 
-    await test.step("ongoing, on a phone: Tambah Catatan opens the bottom sheet — Batal adds nothing, Simpan adds Dedi's note on top", async () => {
+    await test.step("ongoing, on a phone: Tambah Catatan opens the bottom sheet — Batal adds nothing, Simpan adds Dedi's note at the foot", async () => {
       // Signed in wide (the phone shell has no current-user), then the screen narrows.
       await g.door.setViewportSize(PHONE);
       await g.door.goto(`/inventories/restock/${id1}`);
+      // the-phones-warehouse-restock-is-in-tabs: on a phone the page's sections are tabs, Produk first — Catatan is picked.
+      await g.door.getByTestId("restock-detail-tab-note").click();
       const timeline = g.door.getByTestId("restock-note-timeline");
+      // the-restock-pages-notes-sit-above-the-add-box: Tambah Catatan under the notes, at the tab's foot.
       const open = timeline.getByTestId("restock-note-add-open");
       await expect(open).toBeVisible();
-      await expectOrder(timeline, await notesOf(g.door, g.warehouse, id1));
+      await expect(timeline).toHaveAttribute("data-add-at", "bottom");
+      await expectOrder(timeline, chat(await notesOf(g.door, g.warehouse, id1)));
       // No field on the page itself — the box is the sheet.
       await expect(timeline.getByTestId("restock-note-add-input")).toHaveCount(0);
 
@@ -347,7 +382,8 @@ test.describe("the receiving warehouse writes its own note", () => {
         ["selling", "urgent"],
       ]);
       expect(notes[0].createdByUserId).toBe(g.dedi);
-      await expectOrder(timeline, notes);
+      // the-restock-pages-notes-read-like-a-chat: the page reads oldest first — Dedi's, the newest, at the foot.
+      await expectOrder(timeline, chat(notes));
       await expectNote(timeline, notes[0], "warehouse", g.dediName);
     });
 
@@ -373,7 +409,7 @@ test.describe("the receiving warehouse writes its own note", () => {
       expect((await detail(g.door, g.warehouse, id1)).status).toBe("RESTOCK_REQUEST_STATUS_ARRIVED");
     });
 
-    await test.step("accepted: root, who holds no role in the warehouse, adds one — the warehouse's side, an override; Sari's page reads it on top with the by Root team badge", async () => {
+    await test.step("accepted: root, who holds no role in the warehouse, adds one — the warehouse's side, an override; Sari's page reads it at the foot with the by Root team badge", async () => {
       const d0 = await detail(g.door, g.warehouse, id1);
       await api(g.root, `${SERVICE}/RestockRequestAccept`, {
         teamId: g.warehouse,
@@ -386,13 +422,14 @@ test.describe("the receiving warehouse writes its own note", () => {
       expect(n.isOverride).toBe(true);
       expect((await detail(g.door, g.warehouse, id1)).status).toBe("RESTOCK_REQUEST_STATUS_ACCEPTED");
 
-      // Sari's page: root's note on top of the four, under the warehouse's badge, its writer carrying the "by Root team"
+      // Sari's page: root's note the newest of the four — at the foot, as the page reads oldest first
+      // (the-restock-pages-notes-read-like-a-chat) — under the warehouse's badge, its writer carrying the "by Root team"
       // badge — not Dedi's name.
       await page.goto(`/inventories/restock/${id1}`);
       const timeline = page.getByTestId("restock-note-timeline");
-      await expectOrder(timeline, await notesOf(page, g.seller, id1));
+      await expectOrder(timeline, chat(await notesOf(page, g.seller, id1)));
       const tid = `restock-note-item-${n.id}`;
-      await expect(timeline.locator(ITEM).first()).toHaveAttribute("data-testid", tid);
+      await expect(timeline.locator(ITEM).last()).toHaveAttribute("data-testid", tid);
       await expect(timeline.getByTestId(tid)).toHaveAttribute("data-side", "warehouse");
       await expect(timeline.getByTestId(`${tid}-text`)).toHaveText("counted in whole by root");
       await expect(timeline.getByTestId(`${tid}-by`).getByTestId("root-team-badge")).toBeVisible();

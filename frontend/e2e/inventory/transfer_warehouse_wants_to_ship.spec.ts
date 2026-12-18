@@ -211,6 +211,7 @@ test.beforeAll(async () => {
 
 // ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// the-transfers-are-picked-on-the-orders-page: status `process` reads "Processed" (Selesai Diproses) — it read "Process".
 async function openTransfer(page: Page, transfer: string, status: string) {
   await page.goto(`/inventories/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
@@ -253,7 +254,7 @@ async function shippedStep(page: Page, token: string, transfer: string, r: Role)
 
   const step = page.getByTestId(`transfer-timeline-${log!.id}`);
   await expect(step).toBeVisible();
-  await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Process");
+  await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Processed");
   await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Shipped");
   await expect(step.getByTestId(`transfer-timeline-${log!.id}-by`)).toContainText(personName(r));
 
@@ -293,16 +294,16 @@ test.describe(`${GIVEN} (${C13})`, () => {
       // The other two sides, on pages of their own: before the ship no courier is named.
       const seller = await browser.newPage();
       await signInAs(seller, SELLER_OWNER, PASSWORD, ground.seller);
-      await openTransfer(seller, g.t13, "Process");
+      await openTransfer(seller, g.t13, "Processed");
       await expect(seller.getByTestId("transfer-detail-courier")).toContainText("Not shipped yet");
       const whB = await browser.newPage();
       await signInAs(whB, B_STAFF, PASSWORD, ground.whB);
-      await openTransfer(whB, g.t13, "Process");
+      await openTransfer(whB, g.t13, "Processed");
       await expect(whB.getByTestId("transfer-detail-side")).toHaveText("Incoming");
 
       // The given: A's person opens the transfer — outgoing, in process, Ship its next act.
       await signInAs(page, username(r), PASSWORD, ground.whA);
-      await openTransfer(page, g.t13, "Process");
+      await openTransfer(page, g.t13, "Processed");
       await expect(page.getByTestId("transfer-detail-side")).toHaveText("Outgoing");
 
       // THE WHEN — Ship, with the courier, the tracking number and a photo of the label.
@@ -361,7 +362,7 @@ test.describe(`${GIVEN} (${C14})`, () => {
       const token = await login(username(r), PASSWORD);
 
       await signInAs(page, username(r), PASSWORD, ground.whA);
-      await openTransfer(page, g.t14, "Process");
+      await openTransfer(page, g.t14, "Processed");
       await expect(page.getByTestId("transfer-detail-side")).toHaveText("Outgoing");
 
       // THE WHEN — Ship with every field left empty: no courier, no tracking number, no photo.
@@ -386,7 +387,13 @@ test.describe(`${GIVEN} (${C14})`, () => {
         for (const side of [page, seller]) {
           await openTransfer(side, g.t14, "Shipped");
           await expect(side.getByTestId("transfer-detail-courier").getByTestId("shipment-channel-badge-none")).toBeVisible();
-          await expect(side.getByTestId("transfer-detail-tracking")).toContainText("—");
+          if (side === page) {
+            // The warehouse's page in its restock page's shape (TransferTitleRow): the tracking number sits under the
+            // transfer's number only once there is one — none is drawn, where the old parcel card wrote "—".
+            await expect(side.getByTestId("transfer-detail-tracking")).toHaveCount(0);
+          } else {
+            await expect(side.getByTestId("transfer-detail-tracking")).toContainText("—");
+          }
           await expect(side.getByTestId("transfer-detail-label-photo")).toContainText("No photo of the label");
           await expect(side.getByTestId("transfer-detail-label-photo-open")).toHaveCount(0);
         }

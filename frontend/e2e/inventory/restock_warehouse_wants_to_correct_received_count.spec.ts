@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
@@ -94,6 +94,22 @@ async function useTeam(page: Page, teamId: string) {
 async function saveAndConfirm(page: Page) {
   await page.getByTestId("rc-save").click();
   await page.getByRole("alertdialog").getByTestId("confirm-action").click();
+}
+
+// What a line of the form says it holds — a-received-count-line-reads-product-batch-then-the-count: four figures, each its
+// name then its number on a pill — Ordered (a transfer's: Sent), Received, Broken, Missing (the line less what was
+// received) — each number read from its own pill.
+async function expectFacts(form: Locator, item: string, ceiling: [string, number], received: number, broken: number, missing: number) {
+  const figures: [string, string, number][] = [
+    ["ceiling", ceiling[0], ceiling[1]],
+    ["received", "Received", received],
+    ["broken", "Broken", broken],
+    ["missing", "Missing", missing],
+  ];
+  for (const [key, label, value] of figures) {
+    await expect(form.getByTestId(`rc-line-${item}-${key}`)).toContainText(label);
+    await expect(form.getByTestId(`rc-line-${item}-${key}-value`)).toHaveText(String(value));
+  }
 }
 
 test.describe.configure({ mode: "serial" });
@@ -218,13 +234,20 @@ test("Wati corrects 12 → 10 with a reason: corrected from 12, Kurang 2 (correc
   await page.getByTestId(`restock-action-correct-count-${state.restock}`).click();
   const form = page.getByTestId("rc-dialog");
   await expect(form).toBeVisible();
-  await expect(form.getByTestId(`rc-line-${state.item}-facts`)).toHaveText("Ordered 12 · Received 12");
-  await expect(form.getByTestId(`rc-line-${state.item}-batch`)).toHaveText(`Batch #${state.batch} · 12 still in this warehouse`);
+  // a-received-count-line-reads-product-batch-then-the-count: the line's figures are four pills (was "Ordered 12 ·
+  // Received 12"); its batch at the product's right, what it still holds in a badge under it (was "Batch #n · 12 still
+  // in this warehouse").
+  await expectFacts(form, state.item, ["Ordered", 12], 12, 0, 0);
+  await expect(form.getByTestId(`rc-line-${state.item}-batch`).getByText(`Batch #${state.batch}`, { exact: true })).toBeVisible();
+  await expect(form.getByTestId(`rc-line-${state.item}-holds`)).toHaveText("12 left");
   // Units only — the batch's price is the selling team's (a-warehouse-sees-no-seller-money).
   await expect(form).not.toContainText("Rp");
 
   await form.getByTestId(`rc-line-${state.item}-real`).fill("10");
-  await expect(form.getByTestId(`rc-line-${state.item}-effect`)).toHaveText(`2 Missing (correction) — out of batch #${state.batch}`);
+  // The units out, a card under the line (same decision): Missing (correction) and its pcs — the batch is the line's,
+  // named above (was "2 Missing (correction) — out of batch #n").
+  await expect(form.getByTestId(`rc-line-${state.item}-effect`)).toContainText("Missing (correction)");
+  await expect(form.getByTestId(`rc-line-${state.item}-effect-pcs`)).toHaveText("2 pcs");
   // The rack the units come off — the one holding the product.
   await expect(form.getByTestId(`rc-line-${state.item}-from`)).toContainText(`trm-a-${SUFFIX}`);
   await form.getByTestId("rc-reason").fill(REASON);
@@ -340,12 +363,15 @@ test("A transfer typed one short at B: Wati corrects 3 → 4 — the unit goes i
 
   await page.getByTestId(`transfer-action-correct-count-${state.transfer}`).click();
   const form = page.getByTestId("rc-dialog");
-  await expect(form.getByTestId(`rc-line-${state.transferItem}-facts`)).toHaveText("Sent 4 · Received 3");
-  // Never above what was sent.
+  // a-received-count-line-reads-product-batch-then-the-count: four pills (was "Sent 4 · Received 3").
+  await expectFacts(form, state.transferItem, ["Sent", 4], 3, 0, 1);
+  // Never above what was sent — the short word under the box (same decision; was "More than sent (4)").
   await form.getByTestId(`rc-line-${state.transferItem}-real`).fill("5");
-  await expect(form.getByTestId(`rc-line-${state.transferItem}-error`)).toHaveText("More than sent (4)");
+  await expect(form.getByTestId(`rc-line-${state.transferItem}-error`)).toHaveText("Not more than sent (4)");
   await form.getByTestId(`rc-line-${state.transferItem}-real`).fill("4");
-  await expect(form.getByTestId(`rc-line-${state.transferItem}-effect`)).toContainText("1 into");
+  // The units in, a card under the line: into the line's batch, and its pcs (was "1 into …").
+  await expect(form.getByTestId(`rc-line-${state.transferItem}-effect`)).toContainText("Into batch #");
+  await expect(form.getByTestId(`rc-line-${state.transferItem}-effect-pcs`)).toHaveText("1 pcs");
   await form.getByTestId(`rc-line-${state.transferItem}-to`).click();
   await page.getByTestId(`rack-select-option-${state.rackB2}`).click();
   await form.getByTestId("rc-reason").fill("Satu kaos terselip di dasar kardus");
@@ -386,7 +412,8 @@ test("A stale form is refused: a correction lands while Wati's form is open, and
 
   await page.getByTestId(`restock-action-correct-count-${state.restock}`).click();
   const form = page.getByTestId("rc-dialog");
-  await expect(form.getByTestId(`rc-line-${state.item}-facts`)).toHaveText("Ordered 12 · Received 10");
+  // a-received-count-line-reads-product-batch-then-the-count: four pills (was "Ordered 12 · Received 10").
+  await expectFacts(form, state.item, ["Ordered", 12], 10, 0, 2);
   await form.getByTestId(`rc-line-${state.item}-real`).fill("9");
   await form.getByTestId("rc-reason").fill("Dihitung ulang sekali lagi");
 

@@ -439,16 +439,25 @@ test.describe("restock tags", () => {
     await refused(sela, `${SERVICE}/RestockTagSystemCreate`, { name: `E2E Sela Sys ${SUFFIX}` }, "permission_denied");
     expect(await tagsNamed(sela, ground.seller, `E2E Sela Sys ${SUFFIX}`)).toEqual([]);
 
-    // Root, on the seller's restock page: Buat tag sistem.
+    // Root, on the seller's restock page: a name nobody has offers Buat tag alone — no system tag is made from a selling
+    // or a warehouse team, Root acting in one included (a-system-tag-is-not-made-from-a-selling-or-warehouse-team).
     await as(page, ROOT_USERNAME, ROOT_PASSWORD, ground.seller);
-    const box = await openDetail(page, id);
+    await openDetail(page, id);
     await typeTag(page, name);
     await expect(page.getByTestId("restock-tag-add-create-custom")).toBeVisible();
-    await page.getByTestId("restock-tag-add-create-system").click();
-    await expect(box.getByTestId("restock-tags")).toContainText(name);
+    await expect(page.getByTestId("restock-tag-add-create-system")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // So root makes it where the server still answers him (the same decision: RestockTagSystemCreate unchanged, the
+    // screen no longer asks it), and puts it on from the restock's add box — a system tag is an admin's to put on.
+    await api(page, `${SERVICE}/RestockTagSystemCreate`, { name });
+    const box = await openDetail(page, id);
     const tag = await tagCalled(page, ground.seller, name);
     expect(tag.type).toBe(SYSTEM);
     expect(tag.appTask ?? "").toBe("");
+    await typeTag(page, name);
+    await page.getByTestId(`restock-tag-add-option-${tag.id}`).click();
+    await expect(box.getByTestId("restock-tags")).toContainText(name);
     const chip = box.getByTestId(`restock-tag-${tag.id}`);
     await expect(chip).toHaveText(name);
     await expect(chip).toHaveAttribute("data-tag-type", "system");
@@ -976,7 +985,8 @@ test.describe("restock tags", () => {
       await expect(inbound.getByTestId(`restock-tags-${id}-${monRead}`)).toHaveText(`E2E TG Dibaca ${SUFFIX}`);
       await inbound.getByTestId(`restock-actions-${id}`).click();
       const whMenu = page.getByTestId(`restock-row-menu-${id}`);
-      await expect(whMenu.getByTestId(`restock-action-labels-${id}-menu`)).toBeVisible();
+      // an-accepted-row-has-no-print-button: Cetak is the ⋯'s own item now, no longer the row button's twin — no `-menu`.
+      await expect(whMenu.getByTestId(`restock-action-labels-${id}`)).toBeVisible();
       await expect(whMenu.getByTestId(`restock-action-tags-${id}`)).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(page.getByTestId(`restock-list-tag-popup-${id}`)).toHaveCount(0);

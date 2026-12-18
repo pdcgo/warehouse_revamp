@@ -622,6 +622,12 @@ command — no publish step in the middle of the design loop.
   machine. Now `protoc-gen-go` and `protoc-gen-connect-go` are `tool` directives in the root
   [go.mod](go.mod) and `protoc-gen-es` is a devDependency in
   [frontend/package.json](frontend/package.json).
+  - **`metric_generate` is the fourth plugin** — a `tool` directive too, `replace`d into
+    [backend/pkgs/san_analytic](backend/pkgs/san_analytic/) (a folder of this repo with its own module, which imports
+    nothing from the root). For every proto file holding a `(warehouse.analytic_base.v1.metric)` message it writes
+    `<name>v1metric/<file>.metric.go` beside the connect package: one interface per metric, the request checks, the
+    sort, the page and the answer ([san_analytic's decisions](docs/technical/packages/san_analytic/context_decision.md)).
+    A service serving metrics writes only `New<Metric>Query` and the query behind it; never edit the generated file.
   - **Prerequisite: `cd frontend && npm install` must have run** — the TS plugin lives in
     `frontend/node_modules`, so generation fails without it.
   - **Run it from `proto/`.** Two plugin paths are relative to the working directory.
@@ -645,6 +651,7 @@ it once a real domain service replaces it.
 | Run the API (`:8080`) | `cd backend && go run ./cmd/app_development` |
 | Build / vet / test Go | `go build ./... && go vet ./... && go test ./...` — **from the repo root**, so it covers `tools/` too |
 | Fetch / test a submodule package | `git submodule update --init` after a clone (the build needs it), then `cd backend/pkgs/san_receipt_readers && go test ./...` — root `./...` never enters a nested module. A change there is committed and pushed **in the submodule first**, then committed here as a pointer move |
+| Test the metric generator | `cd backend/pkgs/san_analytic && go vet ./... && go test ./...` — its own module, not a submodule, so root `./...` never enters it (CI runs it as `go test (san_analytic)`). After editing a test proto: `cd metricgen && buf build testdata/proto -o testdata/image.binpb`, then `go test -update` to rewrite the golden file — read its diff first |
 | Migrations | `go run ./tools/san migrate <cmd> --service <svc>` |
 | Operations CLI (`san`) | `go run ./tools/san user reset-password --username <u>` — from the repo root |
 | Create the event topics + subscriptions | `go run ./tools/san pubsub ensure --project warehouse-dev --emulator` — **nothing else creates them** |
@@ -743,7 +750,7 @@ reflection at runtime**, so the contract is readable from the `.proto` alone.
 | `warehouse.events.v1.event_config` | `MessageOptions` | 50001 | which Pub/Sub topic an event VARIANT belongs to |
 | `warehouse.role_base.v1.request_policy` *(planned)* | `MessageOptions` | 50002 | who may call an RPC (see the roling section above) |
 | `warehouse.analytic_base.v1.metric` | `MessageOptions` | 50003 | that a message is an analytic METRIC — its id, filters and groups (`docs/business/analytic/rpc_provide.md`); checked at startup by `san_metric.ValidateDescriptors` |
-| `warehouse.analytic_base.v1.metric_sort` | `FieldOptions` | 50003 | that a metric's number field can sort a report, and a rate's minimum sample |
+| `warehouse.analytic_base.v1.metric_sort` | `FieldOptions` | 50003 | that a metric's number field can sort a report, a rate's minimum sample, and what that sample counts (`rank_sample_field` — a field of the metric, or a column its query carries); checked at startup by `san_metric.ValidateDescriptors` |
 | `warehouse.analytic_base.v1.field_stat_type` | `FieldOptions` | 50004 | what kind of number a metric's field is — `QTY`, `CURRENCY`, `RATIO` or `POSITION` (a balance, never summed over time). Required on every number field, checked at startup; the screen formats by it and draws one graph per type |
 
 **The generated option package must be linked into the binary**, or `proto.HasExtension`

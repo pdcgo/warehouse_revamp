@@ -8,8 +8,10 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 // *send*, given 12 (when *process transfer*). The given names warehouse:all; it runs as ONE sample role,
 // warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in
 // as a person of that role in warehouse A, processing as a person does: the
-// transfer's page › Process › the dialog's Process. The then the SELLING team sees is read by one role there
-// (selling:owner, on a page of its own).
+// transfer's page › Pick (its one act, no dialog) › its pick list — the product counted (Fill), the transfer ticked once
+// fulfilled, the button under the list, Mark 1 Transfer Processed — › Back to the transfer's page
+// (the-transfers-are-picked-on-the-orders-page; it was the page's Process and a dialog's Process). The then the SELLING
+// team sees is read by one role there (selling:owner, on a page of its own).
 // transfer_selling_wants_to_create / _edit_cost / _cancel / _mark_lost.spec.ts are the selling team's acts;
 // transfer_wants_to_move_stock.spec.ts the transfer's end-to-end regression.
 //
@@ -26,13 +28,14 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 // one and a big one. Per role a product of S's with 2 on the small rack and 6 on the big one (one restock, two
 // placements), and a transfer of 4 of it A → B with no shipping cost, still created — so the out-leg took the small
 // rack's 2 first and 2 from the big rack.
-//   12  then: status process — the page's status Process, Ship the next act (Process gone), the role's own
-//             WarehouseTransferDetail, and the trail's step Created → Process by the role's person.
+//   12  then: status process — the page's status Processed (Selesai Diproses), Ship the next act (Pick gone), the role's
+//             own WarehouseTransferDetail, and the trail's step Created → Processed by the role's person.
 //       then: selling team can no longer cancel — S's owner saw Cancel Transfer on that transfer BEFORE the process;
-//             after it the page reads Process with Edit Cost and no Cancel Transfer, and the cancel sent anyway under
+//             after it the page reads Processed with Edit Cost and no Cancel Transfer, and the cancel sent anyway under
 //             the owner's token is refused, the transfer still in process.
 //       then: pick list names the racks to take from — on A's page the pick hint and the line's *Pick from* cell name
-//             both racks with their counts (small × 2 · big × 2), exactly the picks the transfer carries.
+//             both racks with their counts (small × 2 · big × 2), exactly the picks the transfer carries (and the pick
+//             list the when walks names them so, a pill per rack).
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-transfer-process-1";
@@ -196,6 +199,7 @@ test.beforeAll(async () => {
 
 // ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// the-transfers-are-picked-on-the-orders-page: status `process` reads "Processed" (Selesai Diproses) — it read "Process".
 async function openTransfer(page: Page, transfer: string, status: string) {
   await page.goto(`/inventories/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
@@ -203,17 +207,56 @@ async function openTransfer(page: Page, transfer: string, status: string) {
   await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);
 }
 
-// Process on the transfer's page — the dialog says the team loses its cancel; its Process must process.
-async function processIt(page: Page, transfer: string) {
-  await page.getByTestId(`transfer-action-process-${transfer}`).click();
-  const dialog = page.getByRole("alertdialog", { name: `Process Transfer #${transfer}` });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("can no longer cancel");
+type Take = { rack: string; code: string; units: number };
+
+// Process from the transfer's page (the-transfers-are-picked-on-the-orders-page): its one act is Pick, which opens its
+// pick list — no dialog. There each rack to take from is a pill with its units; the product is counted by hand (Fill —
+// a-product-is-fulfilled-by-scan-or-by-hand), which makes the transfer tickable; ticked, the button under the list marks
+// it Processed, the line under the button saying the team loses its cancel — the call must process. Back returns to the
+// transfer's page. (It was the page's Process and the dialog's Process, the dialog saying the team loses its cancel.)
+async function processIt(page: Page, transfer: string, product: string, takes: Take[]) {
+  await page.getByTestId(`transfer-action-pick-${transfer}`).click();
+  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/pick\\?ids=${transfer}(&|$)`));
+  await expect(page.getByTestId("pick-order-page")).toBeVisible();
+  const row = page.getByTestId(`pick-order-row-${transfer}`);
+  await expect(row).toBeVisible();
+
+  for (const take of takes) {
+    const pill = page.getByTestId(`pick-line-${product}`).getByTestId(`pick-shelf-${product}-${take.rack}`);
+    await expect(pill).toHaveAttribute("data-rack-code", take.code);
+    await expect(pill.getByTestId(`pick-shelf-${product}-${take.rack}-count`)).toHaveText(String(take.units));
+  }
+
+  await page.getByTestId(`pick-line-fill-${product}`).click();
+  await expect(row).toHaveAttribute("data-fulfilled", "true");
+  await page.getByTestId(`pick-order-check-${transfer}`).click();
+  const mark = page.getByTestId("pick-order-set-packed");
+  await expect(mark).toHaveText("Mark 1 Transfer Processed");
+  await expect(page.getByTestId("pick-order-set-note")).toContainText("can no longer cancel");
+
   const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferProcess`));
-  await dialog.getByTestId("confirm-action").click();
+  await mark.click();
   const res = await answer;
   expect(res.ok(), `WarehouseTransferProcess: ${res.status()}`).toBe(true);
-  await expect(dialog).toBeHidden();
+  // Marked, it stays listed — left out of the walk, its status beside it.
+  await expect(page.getByTestId(`pick-order-left-out-${transfer}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-order-fulfilled-${transfer}`)).toContainText("Processed");
+
+  await page.getByTestId("pick-order-back").click();
+  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${transfer}$`));
+}
+
+// A line's racks to take from on the transfer's page — a pill per rack (RackPill): its code (`data-rack-code`) and its
+// units in the circle (`-place-count`). The pill draws the rack's NAME beside its code (here the same words), so its
+// text alone reads the code twice; it read "<code> × <n> · …" as text.
+async function picksAre(page: Page, item: string, takes: { code: string; units: string }[]) {
+  const id = `transfer-line-${item}`;
+  const pills = page.getByTestId(`${id}-picks`).getByTestId(`${id}-place`);
+  await expect(pills).toHaveCount(takes.length);
+  for (const [i, take] of takes.entries()) {
+    await expect(pills.nth(i)).toHaveAttribute("data-rack-code", take.code);
+    await expect(pills.nth(i).getByTestId(`${id}-place-count`)).toHaveText(take.units);
+  }
 }
 
 async function detail(token: string, teamId: string, transfer: string) {
@@ -237,35 +280,39 @@ test.describe(`${GIVEN} (${C12})`, () => {
       await openTransfer(seller, g.transfer, "Created");
       await expect(seller.getByTestId(`transfer-action-cancel-${g.transfer}`)).toBeVisible();
 
-      // The given: A's person opens the transfer — outgoing, still created, Process its next act.
+      // The given: A's person opens the transfer — outgoing, still created, Pick its one act
+      // (the-transfers-are-picked-on-the-orders-page: it was Process).
       await signInAs(page, username(r), PASSWORD, ground.whA);
       await openTransfer(page, g.transfer, "Created");
       await expect(page.getByTestId("transfer-detail-side")).toHaveText("Outgoing");
-      await expect(page.getByTestId(`transfer-action-process-${g.transfer}`)).toBeVisible();
+      await expect(page.getByTestId(`transfer-action-pick-${g.transfer}`)).toBeVisible();
 
-      // THE WHEN — Process.
-      await processIt(page, g.transfer);
+      // THE WHEN — Pick, counted on its pick list and marked Processed there: the small rack's 2, then 2 off the big one.
+      await processIt(page, g.transfer, g.product.id, [
+        { rack: ground.rackSmall, code: RACK_SMALL, units: SMALL },
+        { rack: ground.rackBig, code: RACK_BIG, units: SENT - SMALL },
+      ]);
 
       await test.step("then: status process", async () => {
-        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Process");
+        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Processed");
         await expect(page.getByTestId(`transfer-action-ship-${g.transfer}`)).toBeVisible();
-        await expect(page.getByTestId(`transfer-action-process-${g.transfer}`)).toHaveCount(0);
+        await expect(page.getByTestId(`transfer-action-pick-${g.transfer}`)).toHaveCount(0);
 
         const t = await detail(token, ground.whA, g.transfer);
         expect(t.status).toBe("WAREHOUSE_TRANSFER_STATUS_PROCESS");
         const log = (t.logs as Record<string, any>[]).find((l) => l.toStatus === "WAREHOUSE_TRANSFER_STATUS_PROCESS");
         expect(log, JSON.stringify(t.logs)).toBeTruthy();
 
-        await openTransfer(page, g.transfer, "Process");
+        await openTransfer(page, g.transfer, "Processed");
         const step = page.getByTestId(`transfer-timeline-${log!.id}`);
         await expect(step).toBeVisible();
         await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Created");
-        await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Process");
+        await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Processed");
         await expect(step.getByTestId(`transfer-timeline-${log!.id}-by`)).toContainText(personName(r));
       });
 
       await test.step("then: selling team can no longer cancel", async () => {
-        await openTransfer(seller, g.transfer, "Process");
+        await openTransfer(seller, g.transfer, "Processed");
         // What process still allows (Edit Cost) — and no Cancel Transfer.
         await expect(seller.getByTestId(`transfer-action-edit-cost-${g.transfer}`)).toBeVisible();
         await expect(seller.getByTestId(`transfer-action-cancel-${g.transfer}`)).toHaveCount(0);
@@ -298,11 +345,15 @@ test.describe(`${GIVEN} (${C12})`, () => {
         );
         const codeOf: Record<string, string> = { [ground.rackSmall]: RACK_SMALL, [ground.rackBig]: RACK_BIG };
 
-        await openTransfer(page, g.transfer, "Process");
+        await openTransfer(page, g.transfer, "Processed");
         await expect(page.getByTestId("transfer-detail-pick-hint")).toBeVisible();
-        await expect(page.getByTestId("transfer-lines-card").getByRole("columnheader", { name: "Pick from" })).toBeVisible();
-        await expect(page.getByTestId(`transfer-line-${item.id}-picks`)).toHaveText(
-          picks.map((p) => `${codeOf[p.placementId]} × ${p.quantity}`).join(" · "),
+        // The page's lines are a table of their own now (transfer-lines-card is gone with the restock page's shape).
+        await expect(page.getByTestId("transfer-lines-table").getByRole("columnheader", { name: "Pick from" })).toBeVisible();
+        // the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill: a pill per rack, its units in a circle.
+        await picksAre(
+          page,
+          String(item.id),
+          picks.map((p) => ({ code: codeOf[p.placementId]!, units: p.quantity })),
         );
       });
 

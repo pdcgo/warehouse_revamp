@@ -220,12 +220,25 @@ async function correctIt(page: Page, g: Leg, real: number, why: string) {
   await page.getByTestId(`transfer-action-correct-count-${g.transfer}`).click();
   const form = page.getByTestId("rc-dialog");
   await expect(form).toBeVisible();
-  await expect(form.getByTestId(`rc-line-${g.item}-facts`)).toHaveText(`Sent ${COUNTED} · Received ${COUNTED}`);
+  // a-received-count-line-reads-product-batch-then-the-count: the line's figures are four, each its name then its number
+  // on a pill (was "Sent 5 · Received 5") — each number read from its own pill.
+  const figures: [string, string, number][] = [
+    ["ceiling", "Sent", COUNTED],
+    ["received", "Received", COUNTED],
+    ["broken", "Broken", 0],
+    ["missing", "Missing", 0],
+  ];
+  for (const [key, label, value] of figures) {
+    await expect(form.getByTestId(`rc-line-${g.item}-${key}`)).toContainText(label);
+    await expect(form.getByTestId(`rc-line-${g.item}-${key}-value`)).toHaveText(String(value));
+  }
 
   const box = form.getByTestId(`rc-line-${g.item}-real`);
   await box.fill(String(real));
   await expect(box).toHaveValue(String(real));
-  await expect(form.getByTestId(`rc-line-${g.item}-effect`)).toContainText(`${COUNTED - real} Missing (correction)`);
+  // The units out, a card under the line (same decision): Missing (correction) and its pcs (was "1 Missing (correction)").
+  await expect(form.getByTestId(`rc-line-${g.item}-effect`)).toContainText("Missing (correction)");
+  await expect(form.getByTestId(`rc-line-${g.item}-effect-pcs`)).toHaveText(`${COUNTED - real} pcs`);
   await expect(form.getByTestId(`rc-line-${g.item}-from`)).toContainText(RACK_B1);
   await form.getByTestId("rc-reason").fill(why);
 

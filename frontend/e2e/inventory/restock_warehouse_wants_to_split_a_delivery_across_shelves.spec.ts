@@ -90,7 +90,15 @@ test("Accept: a delivery is counted, split across shelves, and its breakage writ
   // 10 arrived, 2 crushed — so 8 good and nothing missing.
   await page.getByTestId(`accept-received-${pid}`).fill("10");
   await page.getByTestId(`accept-broken-${pid}`).fill("2");
+  // the-problem-notes-are-info-that-opens-a-dialog: the broken units' note is written in its block's dialog (portalled),
+  // and Simpan writes it to the line.
+  const brokenBlock = `accept-broken-block-${pid}`;
+  await page.getByTestId(`${brokenBlock}-edit`).click();
+  await expect(page.getByTestId(`${brokenBlock}-dialog`)).toBeVisible();
   await page.getByTestId(`accept-broken-note-${pid}`).fill("crushed in transit");
+  await page.getByTestId(`${brokenBlock}-save`).click();
+  await expect(page.getByTestId(`${brokenBlock}-dialog`)).toHaveCount(0);
+  await expect(page.getByTestId(`${brokenBlock}-note`)).toHaveText("crushed in transit");
   await expect(page.getByTestId(`accept-good-${pid}`)).toContainText("8");
 
   // RackSelect is a Chakra Select, not a native one, so a place is CHOSEN — open the trigger, click the option — rather
@@ -114,19 +122,29 @@ test("Accept: a delivery is counted, split across shelves, and its breakage writ
   // (the-couriers-ask-is-in-the-unit-price). The line shows no price per piece (the-accept-line-shows-no-price).
   const worth = page.getByTestId(`accept-broken-value-${pid}`);
   const before = await worth.innerText();
-  // Said as text, changed on Ubah (the-cod-paid-is-said-in-its-own-section); then asked first
-  // (the-charge-is-asked-for-before-it-is-filled) — Ada reveals the charge.
-  await page.getByTestId("accept-courier-edit").click();
-  await page.getByTestId("accept-courier-asked-yes").click();
+  // the-accept-cod-is-its-info-and-a-button: the charge is its info and one button — with none, Tambah opens a dialog
+  // holding the form alone, and Simpan writes the charge to the page; the worth moves once it is there.
+  const chargeDialog = page.getByTestId("accept-courier-dialog");
+  await page.getByTestId("accept-courier-add").click();
+  await expect(chargeDialog).toBeVisible();
   await page.getByTestId("accept-courier-charge").fill("8000");
-  await expect(worth).not.toHaveText(before);
 
   // What it was for is OPTIONAL (the-couriers-charge-note-is-optional): with the charge typed and no note there is no
-  // error and Accept is enabled. A note given is still kept as typed, so the test goes on with one.
+  // error, the dialog saves it, and Accept is enabled. A note given is still kept as typed, so the test goes on with one
+  // — Ubah reopens the dialog with the charge in it.
   await expect(page.getByTestId("accept-courier-note-optional")).toBeVisible();
   await expect(page.getByTestId("accept-courier-note-error")).toHaveCount(0);
+  await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+  await page.getByTestId("accept-courier-save").click();
+  await expect(chargeDialog).toHaveCount(0);
+  await expect(worth).not.toHaveText(before);
   await expect(page.getByTestId("accept-submit")).toBeEnabled();
+  await page.getByTestId("accept-courier-edit").click();
+  await expect(chargeDialog).toBeVisible();
   await page.getByTestId("accept-courier-note").fill("courier asked at the door");
+  await page.getByTestId("accept-courier-save").click();
+  await expect(chargeDialog).toHaveCount(0);
+  await expect(page.getByTestId("accept-courier-paid-note")).toHaveText("courier asked at the door");
 
   await expect(page.getByTestId("accept-submit")).toBeEnabled();
   await page.getByTestId("accept-submit").click();
@@ -135,8 +153,15 @@ test("Accept: a delivery is counted, split across shelves, and its breakage writ
   // It lands on the restock, accepted, showing BOTH shelves with their quantities — read back from the accept's own
   // rack rows (putting-away-at-accept-is-not-a-move).
   await expect(page.getByTestId("restock-detail-page")).toBeVisible();
-  await expect(page.getByTestId("restock-detail-page")).toContainText("acc-01 (5)");
-  await expect(page.getByTestId("restock-detail-page")).toContainText("acc-02 (3)");
+  // the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill: each rack is a pill — its code, then its units
+  // in a circle — no longer the text *acc-01 (5)*.
+  const places = page.getByTestId(`restock-detail-placement-${pid}-place`);
+  await expect(places).toHaveCount(2);
+  for (const [code, units] of [["acc-01", "5"], ["acc-02", "3"]] as const) {
+    const pill = places.filter({ has: page.getByTestId(`restock-detail-placement-${pid}-code`).filter({ hasText: new RegExp(`^${code}$`) }) });
+    await expect(pill).toHaveCount(1);
+    await expect(pill.getByTestId(`restock-detail-placement-${pid}-count`)).toHaveText(units);
+  }
 
   // #207 — once accepted, the warehouse prints the shelf labels for exactly what entered stock.
   // The OLD address — it lands on the labels' one address with this restock on it (the-labels-have-one-address).

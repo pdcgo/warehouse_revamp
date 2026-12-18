@@ -141,9 +141,13 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
   async function expectRacks(page: Page, productId: string, racks: Rack[], what: string) {
     const card = page.getByTestId(`pick-line-${productId}`);
     const prefix = `pick-shelf-${productId}`;
-    // Only the pills: each RackPill's rack name carries `<its id>-name` under the same prefix (hfrada's 85946fe4).
+    // Only the pills: each RackPill's rack name carries `<its id>-name` under the same prefix (hfrada's 85946fe4), and its
+    // units circle `<its id>-count` (a-rack-is-a-pill-with-the-rack-icon, 🔄 2026-12-18: the units are a filled circle).
     await expect
-      .soft(card.locator(`[data-testid^='${prefix}-']:not([data-testid$='-name'])`), `${what}: its racks, no more`)
+      .soft(
+        card.locator(`[data-testid^='${prefix}-']:not([data-testid$='-name']):not([data-testid$='-count'])`),
+        `${what}: its racks, no more`,
+      )
       .toHaveCount(racks.length);
     await expect.soft(page.getByTestId(`pick-line-noshelf-${productId}`), `${what}: nothing unrecorded`).toHaveCount(0);
     for (const rack of racks) {
@@ -151,7 +155,10 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
       await expect.soft(cell, `${what}: rack ${rack.code}`).toHaveAttribute("data-rack-code", rack.code);
       await expect.soft(cell, `${what}: rack ${rack.code}'s quantity`).toHaveAttribute("data-quantity", String(rack.quantity));
       await expect.soft(cell, `${what}: rack ${rack.code} as read`).toContainText(rack.code);
-      await expect.soft(cell, `${what}: rack ${rack.code} as read`).toContainText(`×${rack.quantity}`);
+      // a-rack-is-a-pill-with-the-rack-icon (🔄 2026-12-18): the units read in the pill's filled circle, not as ×n.
+      await expect
+        .soft(cell.getByTestId(`${prefix}-${rack.id}-count`), `${what}: rack ${rack.code} as read`)
+        .toHaveText(String(rack.quantity));
     }
   }
 

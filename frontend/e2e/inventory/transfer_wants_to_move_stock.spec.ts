@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
@@ -82,6 +82,51 @@ async function onRack(page: Page, warehouse: string, rack: string): Promise<stri
   await expect(cell).toBeVisible();
 
   return (await cell.innerText()).trim();
+}
+
+// The transfer's pick list, opened by its Pick (the-transfers-are-picked-on-the-orders-page): the product counted by
+// hand (Fill — a-product-is-fulfilled-by-scan-or-by-hand), the transfer ticked once fulfilled, the button under the list
+// marking it Processed — the call must process — then Back, to wherever Pick was pressed.
+async function markOnPickList(page: Page, transfer: string) {
+  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/pick\\?ids=${transfer}(&|$)`));
+  const row = page.getByTestId(`pick-order-row-${transfer}`);
+  await expect(row).toBeVisible();
+  await page.getByTestId(`pick-line-fill-${state.product}`).click();
+  await expect(row).toHaveAttribute("data-fulfilled", "true");
+  await page.getByTestId(`pick-order-check-${transfer}`).click();
+  const mark = page.getByTestId("pick-order-set-packed");
+  await expect(mark).toHaveText("Mark 1 Transfer Processed");
+  const answer = page.waitForResponse(
+    (res) =>
+      res.url().endsWith("/warehouse.inventory.v1.WarehouseTransferService/WarehouseTransferProcess") &&
+      res.request().method() === "POST",
+  );
+  await mark.click();
+  const res = await answer;
+  expect(res.ok(), `WarehouseTransferProcess: ${res.status()}`).toBe(true);
+  await expect(page.getByTestId(`pick-order-left-out-${transfer}`)).toBeVisible();
+  await page.getByTestId("pick-order-back").click();
+}
+
+// A just-opened transfer's Pick on its own page — its one act, no dialog before it.
+async function pickAndMark(page: Page, transfer: string) {
+  await page.getByTestId(`transfer-action-pick-${transfer}`).click();
+  await markOnPickList(page, transfer);
+}
+
+// HELD, a phone's block opens its acts as a sheet from the bottom (lib/useHold: a press kept past its long-press time) —
+// pressed until the sheet is up, then let go; the click that ends a hold is swallowed, so the block opens nothing.
+async function holdForActs(page: Page, block: Locator, transfer: string): Promise<Locator> {
+  const sheet = page.getByTestId(`transfer-row-menu-${transfer}`);
+  const box = await block.boundingBox();
+  expect(box, "the block is on screen").toBeTruthy();
+  const at = { button: 0, clientX: box!.x + 12, clientY: box!.y + 12 };
+  await block.dispatchEvent("pointerdown", { ...at, isPrimary: true });
+  await expect(sheet).toBeVisible();
+  await block.dispatchEvent("pointerup", at);
+  await block.dispatchEvent("click", at);
+
+  return sheet;
 }
 
 test.describe.configure({ mode: "serial" });
@@ -197,9 +242,12 @@ test("Transfer: A processes and ships it", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.whA);
 
+  // the-transfers-are-picked-on-the-orders-page: a just-opened transfer's one act is Pick — its pick list, no dialog;
+  // counted there (Fill), ticked, and marked Processed by the button under the list; Back returns to the transfer.
+  // (It was the page's Process and the dialog's confirm.)
   await page.goto(`/inventories/transfer/${state.transfer}`);
-  await page.getByTestId(`transfer-action-process-${state.transfer}`).click();
-  await page.getByTestId("confirm-action").click();
+  await pickAndMark(page, state.transfer);
+  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${state.transfer}$`));
   await expect(page.getByTestId(`transfer-action-ship-${state.transfer}`)).toBeVisible();
 
   await page.getByTestId(`transfer-action-ship-${state.transfer}`).click();
@@ -376,9 +424,10 @@ test("Transfer: every side opens the label photo, a fourth team is refused", asy
 });
 
 // the-transfer-lists-read-as-blocks-on-a-phone — A's desktop row names who opened the transfer under the owning team; on a
-// 390px phone both lists draw a block per transfer, the block's next act does what it names (the desktop row's own
-// handler: Process confirms and the transfer moves on), and the block opens the transfer. One unit, no cost — it moves no
-// money, so the account and balance checks above stay true.
+// 390px phone both lists draw a block per transfer, the block's next act does what it names (held, its sheet's Pick opens
+// the transfer's pick list, where A marks it Processed — the-transfers-are-picked-on-the-orders-page; it was the block's
+// Process and its confirm), and the block opens the transfer. One unit, no cost — it moves no money, so the account and
+// balance checks above stay true.
 test("Transfer: on a phone the lists read as blocks, and A processes one from its block", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
@@ -394,7 +443,10 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
   await useTeam(page, state.whA);
   await page.goto("/inventories/transfer");
   await expect(page.getByTestId("transfers-table")).toBeVisible();
-  await expect(page.getByTestId(`transfer-owner-${transfer}`).getByTestId(`transfer-created-by-${transfer}`)).toHaveText(/^by \S/);
+  const createdBy = page.getByTestId(`transfer-owner-${transfer}`).getByTestId(`transfer-created-by-${transfer}`);
+  await expect(createdBy).toHaveText(/^by \S/);
+  const opener = (await createdBy.locator("span").first().innerText()).trim().replace(/^by /, "");
+  expect(opener, "the desktop row names who opened it").not.toBe("");
 
   // A phone — signed in on the desktop shell first (login waits for its current-user), then narrowed.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -403,19 +455,28 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
   await expect(page.locator("table")).toHaveCount(0);
   const block = page.getByTestId(`transfer-row-${transfer}`);
   await expect(block).toBeVisible();
-  await expect(block.getByTestId(`transfer-created-by-${transfer}`)).toHaveText(/by \S/);
+  // the-phones-restock-card-is-held-to-select (the restock card's shape): the person sits by its icon on the team's
+  // line, without "by" — the same person the desktop row names.
+  await expect(block.getByTestId(`transfer-created-by-${transfer}`)).toContainText(opener);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-  // The block's Process does what it names — and does not open the transfer.
-  await block.getByTestId(`transfer-action-process-${transfer}`).click();
-  await page.getByTestId("confirm-action").click();
-  await expect(block.getByTestId(`transfer-action-ship-${transfer}`)).toBeVisible();
-  await expect(page).toHaveURL(/\/inventories\/transfer$/);
+  // The block's Pick does what it names — opens the pick list, not the transfer: a phone's card has no button, held its
+  // sheet lists every act (the-dots-never-repeat-the-rows-button). Marked there, Back returns to the list.
+  const sheet = await holdForActs(page, block, transfer);
+  await sheet.getByTestId(`transfer-action-pick-${transfer}-menu`).click();
+  await markOnPickList(page, transfer);
+  await expect(page).toHaveURL(/\/inventories\/transfer(\?[^/]*)?$/);
   const detail = await rpc<{ transfer: { status: string } }>(page, "inventory.v1.WarehouseTransferService/WarehouseTransferDetail", {
     teamId: state.whA,
     transferId: transfer,
   });
   expect(detail.transfer.status).toBe("WAREHOUSE_TRANSFER_STATUS_PROCESS");
+  // Held again, the block offers its next act, Ship — and Pick no more.
+  const next = await holdForActs(page, block, transfer);
+  await expect(next.getByTestId(`transfer-action-ship-${transfer}-menu`)).toBeVisible();
+  await expect(next.getByTestId(`transfer-action-pick-${transfer}-menu`)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(next).toBeHidden();
 
   // The block opens the transfer.
   await block.getByTestId(`transfer-other-${transfer}`).click();

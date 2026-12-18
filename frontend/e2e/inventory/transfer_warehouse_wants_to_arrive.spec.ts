@@ -224,6 +224,8 @@ async function arriveIt(page: Page, transfer: string, message: RegExp) {
   const dialog = page.getByRole("alertdialog", { name: `Set Arrived — Transfer #${transfer}` });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(message);
+  // Which box it is: the card names where it comes from (the-tandai-tiba-restock-info-is-drawn-as-the-picture).
+  await expect(dialog.getByTestId("transfer-arrive-info-other")).toHaveText(WH.a.name);
 
   const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferArrive`));
   await dialog.getByTestId("confirm-action").click();
@@ -299,7 +301,9 @@ test.describe(`${GIVEN} (${C15})`, () => {
       await expect(page.getByTestId(`transfer-action-accept-${g.t15}`)).toBeVisible();
 
       // THE WHEN — Set Arrived.
-      await arriveIt(page, g.t15, /The box is here/);
+      // the-tandai-tiba-dialog-shows-the-restock (the restock's Tandai Tiba, drawn for a transfer): the dialog names the box
+      // and what confirming does — it said "The box is here".
+      await arriveIt(page, g.t15, /The transfer will be marked as arrived/);
 
       await test.step("then: status arrived", async () => {
         await expect(page.getByTestId("transfer-detail-status")).toHaveText("Arrived");

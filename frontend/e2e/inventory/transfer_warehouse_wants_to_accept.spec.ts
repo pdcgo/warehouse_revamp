@@ -532,6 +532,20 @@ async function lineCell(page: Page, item: string, header: string): Promise<Locat
   return page.getByTestId(`transfer-line-${item}`).getByRole("cell").nth(i);
 }
 
+// Where a line's good units went, on the transfer's page — a pill per rack
+// (the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill): its code (`data-rack-code`) and its units in
+// the circle (`-place-count`). The pill draws the rack's NAME beside its code (here the same words), so its text alone
+// reads the code twice; it read "<code> × <n>" as text.
+async function putAwayIs(page: Page, item: string, want: { code: string; units: number }[]) {
+  const id = `transfer-line-${item}`;
+  const pills = page.getByTestId(`${id}-put-away`).getByTestId(`${id}-place`);
+  await expect(pills).toHaveCount(want.length);
+  for (const [i, w] of want.entries()) {
+    await expect(pills.nth(i)).toHaveAttribute("data-rack-code", w.code);
+    await expect(pills.nth(i).getByTestId(`${id}-place-count`)).toHaveText(String(w.units));
+  }
+}
+
 // S and B's pair from S's side (S's own LiabilityLogList — what S owes reads negative), and its entries.
 async function pairOfSeller(): Promise<number> {
   const res = await call(ground.sellerToken, "liability.v1.LiabilityService/LiabilityLogList", {
@@ -596,7 +610,7 @@ test.describe(`${GIVEN} (${C17})`, () => {
         await onRack(page, ground.rackB1, p, HELD_B);
         await openTransfer(page, g.t17.transfer, "Accepted");
         await expect(page.getByTestId(`transfer-line-${g.t17.item}-arrived`)).toHaveText("2");
-        await expect(page.getByTestId(`transfer-line-${g.t17.item}-put-away`)).toHaveText(`${RACK_B2} × 2`);
+        await putAwayIs(page, g.t17.item, [{ code: RACK_B2, units: 2 }]);
       });
 
       await test.step("then: batch at warehouse B with warehouse A's price, expiry and supplier", async () => {
@@ -661,7 +675,7 @@ test.describe(`${GIVEN} (${C18})`, () => {
         expect(log, JSON.stringify(logs)).toBeTruthy();
         expect(log!.fromStatus).toBe(STATUS.shipped);
         await stepShown(page, String(log!.id), "Shipped", "Accepted", personName(r));
-        await expect(page.getByTestId(`transfer-line-${g.t18.item}-put-away`)).toHaveText(`${RACK_B2} × 1`);
+        await putAwayIs(page, g.t18.item, [{ code: RACK_B2, units: 1 }]);
       });
     });
   }
@@ -688,12 +702,16 @@ test.describe(`${GIVEN} (${C19})`, () => {
 
       await test.step("then: broken and missing rows, with their notes", async () => {
         await openTransfer(page, g.t19.transfer, "Accepted");
-        const line = page.getByTestId(`transfer-line-${g.t19.item}`);
         await expect(page.getByTestId(`transfer-line-${g.t19.item}-arrived`)).toHaveText("3");
         await expect(await lineCell(page, g.t19.item, "Broken")).toHaveText("1");
         await expect(page.getByTestId(`transfer-line-${g.t19.item}-missing`)).toHaveText("1");
-        await expect(line).toContainText(brokenNote);
-        await expect(line).toContainText(missingNote);
+        // a-lines-problems-are-a-note-row-under-it: each problem is a note card in a row of its own under the line — its
+        // note whole, its kind and count under it — no longer inside the line's row.
+        const notes = page.getByTestId(`transfer-line-${g.t19.item}-problems`);
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-broken-note`)).toHaveText(brokenNote);
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-broken-kind-count`)).toHaveText("1");
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-missing-note`)).toHaveText(missingNote);
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-missing-kind-count`)).toHaveText("1");
 
         const t = await detail(token, ground.whB, g.t19.transfer);
         const problems = (t.items[0].problems ?? []) as Record<string, any>[];
@@ -753,7 +771,9 @@ test.describe(`${GIVEN} (${C20})`, () => {
 
       await test.step("then: courier charge shown on the transfer", async () => {
         await openTransfer(page, g.t20.transfer, "Accepted");
-        await expect(page.getByTestId("transfer-parcel-card")).toContainText("Courier's charge at the door");
+        // the-warehouse-detail-says-its-cod-short: the warehouse's page — now in its restock page's shape, Delivery's facts
+        // in place of the parcel card — names the charge Courier COD; it read "Courier's charge at the door".
+        await expect(page.getByTestId("transfer-detail-delivery").getByText("Courier COD", { exact: true })).toBeVisible();
         await expect(page.getByTestId("transfer-detail-on-site")).toContainText(rupiah(CHARGE));
         await expect(page.getByTestId("transfer-detail-on-site")).toContainText(chargeNote);
         const t = await detail(token, ground.whB, g.t20.transfer);

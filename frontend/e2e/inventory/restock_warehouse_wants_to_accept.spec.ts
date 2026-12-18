@@ -9,6 +9,20 @@ import { send } from "../shared/warehouse_hours_helpers";
 // warehouse:all wants to accept a restock — split out of restock.spec.ts by its describe block (backlog #51), every test and title
 // unchanged. Self-contained: the block seeds its own ground in beforeAll; the helpers live in restock_helpers.ts.
 
+// The broken units' note on Terima — info on the line with one button (the-problem-notes-are-info-that-opens-a-dialog):
+// Tambah / Ubah opens the block's dialog (portalled, so read from the page), the note is typed there, and Simpan writes it
+// to the line, which then says it.
+async function writeBrokenNote(page: Page, productId: string, note: string) {
+  const block = `accept-broken-block-${productId}`;
+  await page.getByTestId(`${block}-edit`).click();
+  const dialog = page.getByTestId(`${block}-dialog`);
+  await expect(dialog).toBeVisible();
+  await page.getByTestId(`accept-broken-note-${productId}`).fill(note);
+  await page.getByTestId(`${block}-save`).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`${block}-note`)).toHaveText(note);
+}
+
 // ── warehouse:all wants to accept a restock — the checks behind docs/acceptances/inventory/restock.md ─────────────────
 //
 // One test per GIVEN, run as ONE sample warehouse role, warehouse:owner (e2e-tests-one-role, #445 realign — who may act
@@ -373,9 +387,13 @@ test.describe("warehouse:all wants to accept a restock", () => {
 
   // THEN — the accepted row offers Print (labels-print-from-arrived): Cetak Label on this restock, one label per unit put
   // away, each with its rack and its QR code, the arrived-only note gone; Cetak reaches the browser's print (stubbed).
+  // an-accepted-row-has-no-print-button: a Diterima row has no step button — Cetak is an item of the row's ⋯ menu.
   async function printsBarcode(page: Page, id: string, code: string, units: number) {
     await inboundRow(page, id, code);
-    await page.getByTestId(`restock-action-labels-${id}`).click();
+    await page.getByTestId(`restock-actions-${id}`).click();
+    const menu = page.getByTestId(`restock-row-menu-${id}`);
+    await expect(menu).toBeVisible();
+    await menu.getByTestId(`restock-action-labels-${id}`).click();
     await expect(page.getByTestId("labels-page")).toBeVisible();
     const group = page.getByTestId(`labels-group-${id}`);
     await expect(group).toBeVisible();
@@ -424,7 +442,9 @@ test.describe("warehouse:all wants to accept a restock", () => {
     await expect(page.getByTestId(`accept-line-${productId}`)).toBeVisible();
     await page.getByTestId(`accept-all-arrived-${productId}`).click();
     await page.getByTestId(`accept-broken-${productId}`).fill(String(BROKEN));
-    await page.getByTestId(`accept-broken-note-${productId}`).fill("crushed in transit");
+    // the-problem-notes-are-info-that-opens-a-dialog: the broken units' note is written in its block's dialog (Simpan
+    // writes it to the line).
+    await writeBrokenNote(page, productId, "crushed in transit");
     await expect(page.getByTestId(`accept-broken-block-${productId}`)).toBeVisible();
     await expect(page.getByTestId(`accept-broken-to-rack-${productId}`)).toHaveCount(0);
     await expect(page.getByTestId(`accept-broken-to-discard-${productId}`)).toHaveCount(0);
@@ -975,7 +995,8 @@ test.describe("warehouse:all wants to accept a restock in a warehouse with no ra
         // WHEN — …and once the box is counted (X: 10 in, 2 broken, with a note; Y: 4 in), still: a place is what is missing.
         await page.getByTestId(`accept-received-${x}`).fill(String(X.count));
         await page.getByTestId(`accept-broken-${x}`).fill(String(X.broken));
-        await page.getByTestId(`accept-broken-note-${x}`).fill(BROKEN_NOTE);
+        // the-problem-notes-are-info-that-opens-a-dialog: the note is written in the broken block's dialog.
+        await writeBrokenNote(page, x, BROKEN_NOTE);
         await page.getByTestId(`accept-received-${y}`).fill(String(Y.count));
         await expect.soft(page.getByTestId(`accept-placement-${x}-0-no-rack`)).toBeVisible();
         await expect.soft(page.getByTestId(`accept-placement-${y}-0-no-rack`)).toBeVisible();
@@ -1076,7 +1097,8 @@ test.describe("warehouse:all wants to accept a restock in a warehouse with no ra
         // The counts typed before the trip are still in their boxes.
         await expect.soft(page.getByTestId(`accept-received-${x}`)).toHaveValue(String(X.count));
         await expect.soft(page.getByTestId(`accept-broken-${x}`)).toHaveValue(String(X.broken));
-        await expect.soft(page.getByTestId(`accept-broken-note-${x}`)).toHaveValue(BROKEN_NOTE);
+        // the-problem-notes-are-info-that-opens-a-dialog: the kept note is said on the line's broken block, as text.
+        await expect.soft(page.getByTestId(`accept-broken-block-${x}-note`)).toHaveText(BROKEN_NOTE);
         await expect.soft(page.getByTestId(`accept-received-${y}`)).toHaveValue(String(Y.count));
 
         // …and the new rack can be picked: each line then balances, its good units on it.
