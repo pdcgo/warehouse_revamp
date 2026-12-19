@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
+import { productDiscoverCalls } from "../../../../.storybook/productListScenario";
 import { liveProducts } from "../../../../.storybook/productStub";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { DiscoverProductsPage } from "../index";
@@ -100,5 +103,74 @@ export const NothingMatches: Story = {
     await canvas.findByTestId(`discover-card-${KOPI.productCode}`, {}, { timeout: 4000 });
     // …and the box emptied with it: the box holds its own typed word (#483), and a word the page sets is shown in it.
     await expect(canvas.getByTestId("discover-search")).toHaveValue("");
+  },
+};
+
+// HAPUS FILTER RIGHT AFTER A SETTLED WORD CLEARS AT ONCE (#487). The box hands the page a word only while that word is
+// still what the box holds (DiscoverSearch's `settled !== typed`): Hapus Filter empties the page's word, and the box's
+// last settled word stays the old one for one more pause. Handed back, that old word would be written to the address
+// again and read again, and only 250 ms later would both clear.
+//
+// The address is logged per NAVIGATION, not per change on the screen: the old word handed back is written in the same
+// gathered write as the clear (lib/urlState.ts), so the address the router commits is `?q=zzz` again — the very text it
+// already showed, a navigation that changes nothing a person could see until the late clear.
+const navigations: string[] = [];
+
+function NavigationLog() {
+  const { key, search } = useLocation();
+  useEffect(() => {
+    navigations.push(search);
+  }, [key, search]);
+  return null;
+}
+
+const AtDiscoverLogged = routedPage(
+  [
+    {
+      path: "/products/discover",
+      element: (
+        <>
+          <DiscoverProductsPage />
+          <LocationProbe hidden />
+          <NavigationLog />
+        </>
+      ),
+    },
+  ],
+  "/products/discover",
+);
+
+export const ClearRightAfterASettledWord: Story = {
+  name: "Hapus Filter right after a settled word",
+  parameters: { dataRouter: true },
+  render: () => <AtDiscoverLogged />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const search = canvas.getByTestId("discover-search");
+    const location = canvas.getByTestId("location-search");
+
+    await fillIn(search, "zzz");
+    // Settled: the address holds the word (and the log has its write), and the grid has answered it.
+    await waitFor(() => expect(location).toHaveTextContent("q=zzz"), { timeout: 4000 });
+    await waitFor(() => expect(navigations.at(-1)).toBe("?q=zzz"), { timeout: 4000 });
+    await waitFor(() => expect(canvas.queryByTestId("discover-none-match")).not.toBeNull(), { timeout: 4000 });
+    const hint = canvas.getByTestId("discover-none-match");
+    const written = navigations.length;
+    const asked = productDiscoverCalls.length;
+
+    await userEvent.click(within(hint).getByRole("button"));
+    await waitFor(() => expect(search).toHaveValue(""));
+    await waitFor(() => expect(location).not.toHaveTextContent("q="), { timeout: 4000 });
+    const kopi = `discover-card-${KOPI.productCode}`;
+    await waitFor(() => expect(canvas.queryByTestId(kopi)).not.toBeNull(), { timeout: 4000 });
+    // Past one more pause: where the old word, handed back, would have gone back to the page and out again.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    await expect(search).toHaveValue("");
+    // The address written once, cleared — never the old word again.
+    await expect(navigations.slice(written)).toEqual([""]);
+    await expect(location).not.toHaveTextContent("q=");
+    // One read — the cleared search's; the old word was not asked again.
+    await expect(productDiscoverCalls.slice(asked).map((call) => call.q)).toEqual([""]);
   },
 };
