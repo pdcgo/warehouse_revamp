@@ -186,6 +186,8 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select) | on a phone a restock's card has no box, no button and no ⋯: a tap opens the restock, where its acts are; holding it selects it for printing, and the card's colour says so |
 | [the-phones-restock-list-is-compact](#the-phones-restock-list-is-compact) | on a phone the warehouse's restock list has small summary cards, *Restok belum selesai* on a row of its own, and its statuses as pills on as many rows as they need |
 | [the-phones-restock-filters-say-what-is-set](#the-phones-restock-filters-say-what-is-set) | on a phone the filters set in the sheet are chips under the search; the date opens a drawer of its own; the people list is as wide as the whole *Dibuat oleh* control |
+| [the-door-charge-is-a-grey-cod-badge-under-the-status](#the-door-charge-is-a-grey-cod-badge-under-the-status) | on the warehouse's list a restock whose door charge the warehouse paid shows a grey *COD {amount}* under its status, *Dibayar oleh gudang* on hover; nothing otherwise |
+| [the-restock-product-dialog-names-its-restock](#the-restock-product-dialog-names-its-restock) | both restock lists' product dialog is headed by the restock's identity card |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -4893,3 +4895,32 @@ well; who may correct, the form, the confirm and the result are that decision's,
 | where | Terima of a restock and of a stock transfer, one component (`features/receiving/PlacementPanel`) |
 | ⚠ asked, not answered | whether the quantity also fills its row on a desktop; whether *Terima Retur*'s product card takes the phone's sections |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Accept/PutAway*: `Phone · the quantity fills its row` |
+
+## the-door-charge-is-a-grey-cod-badge-under-the-status
+
+> Owner, 2026-12-19 — as understood, while the custom shipment list got its freight: on the warehouse's restock list the
+> freight shows only when the warehouse paid it — the amount alone, a tooltip saying the warehouse paid — as a grey badge
+> named COD.
+
+```
+ Status
+ [Tiba]
+ [COD Rp 5.000]   ← hover: Dibayar oleh gudang
+```
+
+| | |
+| --- | --- |
+| when | the restock's door charge paid by the warehouse is above 0; otherwise no badge, and no "no charge" wording |
+| the badge | grey, *COD {amount}* — not *Ongkir COD* — under the status badge, inside `IconHint` |
+| where | the warehouse's restock list only |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: the door charge under the status |
+
+## the-restock-product-dialog-names-its-restock
+
+> Owner, 2026-12-19 — as understood: the product dialog carries its record's identity, on the restock lists too.
+
+| | |
+| --- | --- |
+| what | `RestockItemsCell` passes `RestockIdentityCard` as the dialog's `identity` — the selling team's list and the warehouse's |
+| the rule | [a-product-dialog-names-its-record](context_decision.md#a-product-dialog-names-its-record) |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: `Products dialog — names its restock` |

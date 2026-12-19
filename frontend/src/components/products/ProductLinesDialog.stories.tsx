@@ -173,3 +173,19 @@ export const OnAPhoneEachLineIsABlock: Story = {
     await expect(content.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
   },
 };
+
+// WHOSE LINES THESE ARE — given `identity`, the record's own identity card heads the dialog, over the list
+// (a-product-dialog-names-its-record).
+export const NamesItsRecord: Story = {
+  name: "Names its record",
+  args: { identity: <div data-testid="its-identity">Restock #501</div>, showPrices: false },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-lines-more"));
+    const dialog = await screen.findByTestId("product-lines-dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+
+    const identity = within(dialog).getByTestId("its-identity");
+    const list = within(dialog).getByTestId("product-lines");
+    await expect(identity.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+};

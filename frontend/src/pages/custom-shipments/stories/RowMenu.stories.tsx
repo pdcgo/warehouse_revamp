@@ -137,7 +137,7 @@ export const WarehouseRightClick: Story = {
     await waitFor(() => expect(screen.queryByTestId("custom-shipment-row-menu-807")).toBeNull());
     const { menu } = await rightClickRow(canvas.getByTestId("custom-shipment-row-807"), "custom-shipment-row-menu-807");
     await expect(rowMenuOrder(menu)).toEqual(["custom-shipment-row-menu-807-title", "custom-shipment-action-edit-tags-807"]);
-    await expect(canvas.queryByTestId("custom-shipment-pick-page")).toBeNull();
+    await expect(canvas.queryByTestId("custom-shipment-warehouse-page")).toBeNull();
   },
 };
 
@@ -226,7 +226,7 @@ export const PhoneWarehouseSheet: Story = {
     const canvas = await loaded(canvasElement);
     const sheet = await openRowSheet(canvas.getByTestId("custom-shipment-actions-807"), "custom-shipment-row-menu-807");
     await expect(rowMenuOrder(sheet)).toEqual(["custom-shipment-row-menu-807-title", "custom-shipment-action-edit-tags-807"]);
-    await expect(canvas.queryByTestId("custom-shipment-pick-page")).toBeNull();
+    await expect(canvas.queryByTestId("custom-shipment-warehouse-page")).toBeNull();
   },
 };
 

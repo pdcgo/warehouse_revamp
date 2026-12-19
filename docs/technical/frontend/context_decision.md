@@ -171,6 +171,14 @@ when it applies one of these.
 | [every-tab-answers-the-pointer](#every-tab-answers-the-pointer) | a tab under the pointer shows it — an underlined tab a pale underline, a segmented one a ground; set once in the theme | every `Tabs`, from the warehouse's [transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/) |
 | [a-phones-card-holds-no-cards](#a-phones-card-holds-no-cards) | on a phone the parts of a card are not cards in it: a line from one edge of the card to the other parts them; a part with a ground of its own keeps it, edge to edge | Terima's product card (restock and stock transfer), *Yang Dicetak* on both label pages, 2026-12-19 |
 | [the-steppers-sit-at-the-ends-on-a-phone](#the-steppers-sit-at-the-ends-on-a-phone) | a quantity box across its field keeps its − and + beside the figure on a desktop; on a phone they sit at the box's two ends — `QuantityInput fill` does it everywhere | Terima's counts, 2026-12-19 |
+| [a-list-counts-the-statuses-still-open](#a-list-counts-the-statuses-still-open) | a list over statuses carries summary cards for the statuses that are not final — what is still owed — and their sum first | the warehouse's custom shipment list, 2026-12-19 |
+| [a-strip-filter-carries-its-icon](#a-strip-filter-carries-its-icon) | every filter on a strip but the search carries a small icon at its start — the restock list's rule, for every list | the warehouse's custom shipment list, 2026-12-19 |
+| [a-kind-filter-is-drawn-as-its-badge](#a-kind-filter-is-drawn-as-its-badge) | a filter over a kind that the rows draw as a badge shows that badge — in its list of choices and, picked, in the field | the warehouse's custom shipment list, 2026-12-19 |
+| [the-id-column-has-no-heading](#the-id-column-has-no-heading) | a table's number column has no visible heading; it is named for a screen reader | the warehouse's custom shipment list, 2026-12-19 |
+| [a-from-cell-opens-the-team-and-the-person](#a-from-cell-opens-the-team-and-the-person) | a list's *Dari* — the team, who made it under it — opens a popover with the team's card and the person's, never the record — `FromCell` | the warehouse's custom shipment list, 2026-12-19 |
+| [a-list-product-cell-is-the-restock-lists](#a-list-product-cell-is-the-restock-lists) | a list row's products read as the restock lists' — how many and how many pieces, the first SKU, *+N lainnya* opening them all in `ProductLinesDialog` | the warehouse's custom shipment list, 2026-12-19 |
+| [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) | the product dialog opened from a list is headed by its record's identity card | the restock lists and the warehouse's custom shipment list, 2026-12-19 |
+| [a-tag-cell-offers-a-plus-and-opens-its-editor](#a-tag-cell-offers-a-plus-and-opens-its-editor) | for whoever may tag, a list's tag cell opens Ubah Tag and not the record; a round grey + while it holds none; that cell alone a step darker under the pointer — the restock list's rule, for every tagged list | the warehouse's custom shipment list, 2026-12-19 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4644,3 +4652,167 @@ flowchart LR
 | not touched | `boxed`, as wide as what it holds, and the plain box |
 | what it changes | on a phone, *4px off the figure* in [a-count-at-the-door-is-a-box-across-the-form](restock_decision.md#a-count-at-the-door-is-a-box-across-the-form): the gap is still 4px, but to the figure's own room, not to its digits |
 | pinned by | *Components/Inputs/QuantityInput*: `Across the form, phone`, and `Across the form (fill)` for a desktop |
+
+## a-list-counts-the-statuses-still-open
+
+> Owner, 2026-12-19 — as understood: a status that is not final yet gets a statistic in the list's summary; and the
+> summary also carries one total of what is still to process.
+
+```
+ [Paket untuk diproses ▦ 5]  [Menunggu diambil ▤ 3]  [Menunggu diserahkan ▣ 2]
+  the sum, leading            one card per status that is not final
+```
+
+| | |
+| --- | --- |
+| which statuses | every one a record still leaves — never a final one (done, cancelled, lost): a final count only grows, and says nothing about today's work |
+| the sum | first, the strip's leading card ([a-summary-card-is-grey-with-a-thin-border](#a-summary-card-is-grey-with-a-thin-border)) |
+| the filters | do not move the cards — they say what is owed, whatever is being looked at; a filter that restates the question (a team) may, and the screen then says so under the strip |
+| the cards | the order list's `SummaryStrip` / `SummaryCard` ([a-list-summary-is-the-order-lists-card-strip](#a-list-summary-is-the-order-lists-card-strip)), an icon and a large figure |
+| with no read for it | the figures are marked ([an-interim-read-is-marked](#an-interim-read-is-marked)) while each is counted by its own call |
+| applied | the warehouse's custom shipment list — [the-open-parcels-are-counted-and-marked](custom_shipment_warehouse_decision.md#the-open-parcels-are-counted-and-marked). A list drawn before takes it when it is next worked on |
+| pinned by | *Pages/Warehouse/Inventories/Custom Shipments/List/Summary* |
+
+```mermaid
+flowchart LR
+  S["a list's statuses"] --> F{"final"}
+  F -->|"no"| C["a card with its count"]
+  F -->|"yes"| N["no card"]
+  C --> T["their sum, the leading card"]
+```
+
+## a-strip-filter-carries-its-icon
+
+> Owner, 2026-12-19 — as understood: beside the search, every other filter has an icon. Said first on the warehouse's
+> restock list ([a-restock-filter-carries-its-icon](restock_decision.md#a-restock-filter-carries-its-icon)); said again on
+> the custom shipment list, so it is every list's.
+
+```
+ [⌕ Cari …                         ] [👥 Dari semua tim ⌄] [◇ Semua jenis ⌄] [🏷 Tag ⌄] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| which | every picker on the strip; the search has its own (the magnifier) |
+| the icon | lucide, `boxSize="4"`, `fg.muted`, at the field's start — the filter is known by its look before its words are read |
+| how | each picker's `icon` prop: `TeamSelect`, `RestockTagFilter`, `CustomShipmentTagFilter`, `ChoiceFilter`. A picker without one gets the prop, never an icon laid over it by the page |
+| with | the search across the room the strip leaves and Reset at its end, a button from the start ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) |
+| pinned by | *…/Custom Shipments/List/Filters*: `The strip`; *Components/Pickers/ChoiceFilter*: `An icon, and choices drawn as badges` |
+
+## a-kind-filter-is-drawn-as-its-badge
+
+> Owner, 2026-12-19 — as understood: a type filter shows a badge in its field, and its options are badges too.
+
+```
+ [◇ [🎁 Sampel]      × ⌄]        ┌──────────────────┐
+                                 │ [🎁 Sampel]     ✓ │
+                                 │ [↩ Retur Supplier]│
+                                 └──────────────────┘
+```
+
+| | |
+| --- | --- |
+| when | the filter picks a kind the rows already draw as a badge — the eye matches the filter to the column |
+| how | `ChoiceFilter` options carry `node` — the same badge component the rows use; nothing picked still reads the plain "any" placeholder |
+| not | a second colour mapping in the filter: the badge is the row's own component |
+| pinned by | *Components/Pickers/ChoiceFilter*: `An icon, and choices drawn as badges`; *…/Custom Shipments/List/Filters*: `The kind is its badge` |
+
+## the-id-column-has-no-heading
+
+> Owner, 2026-12-19 — as understood: the id needs no heading.
+
+| | |
+| --- | --- |
+| what | the column holding a record's number (`#801`) has an empty heading cell — the `#` says what it is |
+| for the ear | the heading cell keeps an `aria-label` naming the column |
+| applied | the warehouse's restock list (already so) and the warehouse's custom shipment list. A table drawn before takes it when it is next worked on |
+| pinned by | *…/Custom Shipments/List/Columns*: `Their order` |
+
+## a-from-cell-opens-the-team-and-the-person
+
+> Owner, 2026-12-19 — as understood: beside the id sits *Dari*, the team's name with who made it; and it opens a popover
+> with the team's and the user's detail.
+
+```
+ Dari                       ┌────────────────────────┐
+ Toko Melati    ── click ─▶ │ Tim                    │
+ oleh Eko Prasetyo          │ (TM) Toko Melati [Jual]│
+                            │ Dibuat oleh            │
+                            │ (EP) Eko Prasetyo      │
+                            └────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the cell | the team's name on one line, *oleh {name}* small and muted under it — one context, two lines ([one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines)) |
+| a click | opens the popover and never the record; a click inside it does not reach the row either |
+| the popover | `TeamItem` and `UserItem` — the cards these are drawn with everywhere; the person's part is left out when the reader is not given one |
+| component | [`FromCell`](../../../frontend/src/components/entity/FromCell.tsx) |
+| applied | the warehouse's custom shipment list. The restock lists' *Dari* is plain text still, and takes it when next worked on |
+| pinned by | *Components/Entity/FromCell*; *…/Custom Shipments/List/Columns*: `Dari opens the team and the person` |
+
+## a-list-product-cell-is-the-restock-lists
+
+> Owner, 2026-12-19 — as understood: the product field is the same as the restock's, its dialog too.
+
+```
+ 2 produk · 6 pcs            one product:   1 produk · 3 pcs
+ SKU-BERAS-5K +1 lainnya                    SKU-BERAS-5K
+ └ opens every line in a dialog
+```
+
+| | |
+| --- | --- |
+| line one | how many products and how many pieces, bold |
+| line two | the first SKU; with more than one, *{SKU} +N lainnya*, dotted — it opens `ProductLinesDialog` with every line |
+| the dialog | each line as a product is drawn everywhere when the reader's team is given (`picturesFor`); priced only for a reader who may see the money |
+| a click | on the trigger never reaches the row |
+| components | `RestockItemsCell` (restock), `CustomShipmentItemsCell` (custom shipments) — a new list writes its own thin cell over `ProductLinesDialog`, mapping its lines |
+| pinned by | *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
+
+## a-product-dialog-names-its-record
+
+> Owner, 2026-12-19 — as understood: the product dialog carries the record's identity too — on the restock lists as well,
+> and for every transaction like it.
+
+```
+ ┌ Produk ───────────────────────────── × ┐
+ │ ┌────────────────────────────────────┐ │
+ │ │ [▣] #802 [Sampel]        [Diambil] │ │   ← the record's identity card
+ │ │     [JNE] Belum ada resi           │ │
+ │ └────────────────────────────────────┘ │
+ │ Nama                            Jumlah │
+ │ …                                      │
+ └────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| why | the dialog covers the row it was opened from, so it has to say whose lines these are |
+| how | `ProductLinesDialog`'s `identity` — the record's own identity card (`RestockIdentityCard`, `CustomShipmentIdentityCard`), over the list |
+| the card | the record's number or resi, its courier, its status — the one already heading that record's action dialogs |
+| applied | both restock lists and the warehouse's custom shipment list |
+| pinned by | *Components/Products/ProductLinesDialog*: `Names its record`; *…/Restock/List/Rows*: `Products dialog — names its restock`; *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
+
+## a-tag-cell-offers-a-plus-and-opens-its-editor
+
+> Owner, 2026-12-19 — as understood: an empty tag field shows a + in a circle; the tag column alone goes darker, and a
+> click on it opens the edit dialog — as on the restock list. Said there first
+> ([a-cell-with-a-modal-opens-it-not-the-record](restock_decision.md#a-cell-with-a-modal-opens-it-not-the-record),
+> [the-restock-tag-cell-offers-a-plus-and-darkens](restock_decision.md#the-restock-tag-cell-offers-a-plus-and-darkens));
+> said again on the custom shipment list, so it is every tagged list's.
+
+| | |
+| --- | --- |
+| for whom | whoever may tag the record. A reader who may not (a monitor) gets the chips alone, and the click opens the record |
+| empty | a round grey `+` where the chips would be |
+| under the pointer | that cell alone a step darker than the row (`bg.emphasized`) — it says the click does something else here |
+| a click | opens the same Ubah Tag the row's ⋯ offers (`RowTagsPopup`), never the record |
+| pinned by | *…/Custom Shipments/List/Columns*: `The tag cell opens Ubah Tag`; the restock lists' *TagEdit* stories |
+
+```mermaid
+flowchart LR
+  C["a click on the tag cell"] --> M{"may tag this record"}
+  M -->|"yes"| E["Ubah Tag opens, the record stays shut"]
+  M -->|"no"| R["the record opens, as any cell"]
+```

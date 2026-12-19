@@ -375,7 +375,6 @@ export function CustomShipmentWarehousePage() {
                         )}
                         <Table.ColumnHeader aria-label={t("customShipment.table.parcel")} />
                         <Table.ColumnHeader>{t("customShipment.table.from")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.recipient")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.products")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.shipping")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.kind")}</Table.ColumnHeader>
@@ -495,7 +494,7 @@ function WarehouseRow({
           <Table.Cell>
             <Span fontWeight="medium">#{s.id.toString()}</Span>
           </Table.Cell>
-          <Table.Cell maxW="14rem" onClick={(e) => e.stopPropagation()} cursor="default">
+          <Table.Cell maxW="11rem" onClick={(e) => e.stopPropagation()} cursor="default">
             <FromCell
               team={team ? { teamName: team.name, teamType: team.type, teamId: team.id, imageUrl: team.imageUrl } : undefined}
               teamName={owner}
@@ -503,14 +502,6 @@ function WarehouseRow({
               by={by ? t("customShipment.table.by", { name: by }) : ""}
               testId={`custom-shipment-other-${s.id}`}
             />
-          </Table.Cell>
-          <Table.Cell data-testid={`custom-shipment-recipient-${s.id}`}>
-            <Stack gap="0">
-              <Span>{s.recipient.name}</Span>
-              <Span fontSize="xs" color="fg.muted">
-                {s.recipient.phone}
-              </Span>
-            </Stack>
           </Table.Cell>
           <Table.Cell>
             <CustomShipmentItemsCell shipment={s} picturesFor={picturesFor} />
@@ -565,7 +556,7 @@ function WarehouseRow({
                 <Icon as={Plus} boxSize="3.5" />
               </Badge>
             )}
-            <CustomShipmentRowTags parcel={s} phone={false} tags={menu.tags} />
+            <CustomShipmentRowTags parcel={s} phone={false} narrow tags={menu.tags} />
           </Table.Cell>
           <Table.Cell>
             <Span fontSize="sm" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`custom-shipment-when-${s.id}`}>

@@ -62,7 +62,7 @@ async function nothingBeforeTheTeam(canvasElement: HTMLElement) {
   await expect(customShipmentScenario.calls).toHaveLength(0);
   await expect(canvas.queryByTestId("custom-shipment-wrong-team")).toBeNull();
   await expect(canvas.queryByTestId("custom-shipment-loading")).toBeNull();
-  await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
+  await expect(canvas.queryByTestId("custom-shipment-warehouse-page")).toBeNull();
   await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
 }
 
@@ -75,7 +75,7 @@ export const AWarehouseKnownLate: Story = {
 
     membershipsHeld?.release();
     const canvas = within(canvasElement);
-    await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
+    await canvas.findByTestId("custom-shipment-warehouse-page", {}, { timeout: 4000 });
 
     await expect(canvas.getByTestId("custom-shipment-title")).toBeVisible();
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
@@ -101,7 +101,7 @@ export const ASellingTeamKnownLate: Story = {
     await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
 
     await expect(canvas.getByTestId("custom-shipment-title")).toBeVisible();
-    await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
+    await expect(canvas.queryByTestId("custom-shipment-warehouse-page")).toBeNull();
     await expect(canvas.queryByTestId("custom-shipment-wrong-team")).toBeNull();
     await expect(new Set(readAs())).toEqual(new Set([12n]));
   },

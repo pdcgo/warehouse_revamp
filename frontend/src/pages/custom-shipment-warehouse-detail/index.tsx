@@ -202,7 +202,7 @@ export function CustomShipmentWarehouseDetailPage() {
 
   if (isMobile) {
     return (
-      <Flex {...FILLS_PHONE} direction="column" flex="1" minW="0" layerStyle="phoneText" animationStyle="enter" data-testid="custom-shipment-detail-page">
+      <Flex {...FILLS_PHONE} direction="column" flex="1" minW="0" layerStyle="phoneText" animationStyle="enter" data-testid="custom-shipment-warehouse-page">
         {strip}
         <Stack gap="section" flex="1" minW="0">
           {titleRow(false)}
@@ -236,7 +236,7 @@ export function CustomShipmentWarehouseDetailPage() {
     <Stack
       gap="section"
       animationStyle="enter"
-      data-testid="custom-shipment-detail-page"
+      data-testid="custom-shipment-warehouse-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
       {strip}

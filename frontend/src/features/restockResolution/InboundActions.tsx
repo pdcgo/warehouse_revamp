@@ -4,16 +4,11 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Button,
-  CloseButton,
-  Dialog,
   Field,
-  Flex,
   HStack,
   Icon,
   Input,
-  Portal,
   Separator,
-  Span,
   Stack,
   Text,
   Textarea,
@@ -30,13 +25,10 @@ import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
-import { QuantityInput } from "../../components/inputs/QuantityInput";
-import { RackSelect } from "../../components/pickers/RackSelect";
-import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
 import type { InboundParcel } from "./resolutions";
 import { inboundParcelPath } from "./resolutions";
-import { useArriveInbound, useMarkInboundLost, useReceiveInbound, useSetInboundPrices, useSetInboundResi } from "./queries";
+import { useArriveInbound, useMarkInboundLost, useSetInboundPrices, useSetInboundResi } from "./queries";
 
 // THE ACTS ON AN INBOUND RESHIPPING PARCEL, by side and step, as a restock box's
 // (a-suppliers-reshipping-comes-in-as-a-custom-shipment, 🔄 *"A"* — Tiba → Terima, or Hilang; the Tiba / Terima rules of a
@@ -151,7 +143,6 @@ export function useInboundActItems(parcel: InboundParcel, side: "selling" | "war
         {open === "prices" && <PricesDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
         {open === "lost" && <LostDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
         {open === "arrive" && <ArriveDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
-        {open === "receive" && <ReceiveDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
       </>
     ),
   };
@@ -322,152 +313,5 @@ function ArriveDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; team
         testId="inbound-sign-courier"
       />
     </ConfirmDialog>
-  );
-}
-
-interface CountDraft {
-  received: string;
-  broken: string;
-  rack: string;
-}
-
-// TERIMA — the count in, a restock box's rules (any-warehouse-member-counts-what-arrived, a-short-unit-at-the-door-is-
-// missing): what is IN THE BOX is typed, broken among it typed; good = received − broken goes on a rack; short = sent −
-// received is worked out. More than was sent is refused (accept-refuses-more-than-the-line-says). The door charge opens
-// with Tiba's and is final here. Short or broken units reopen the restock (🔄 A) — the server does it in the same step.
-// A dialog, one rack per line, as accepted.
-function ReceiveDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; teamId: bigint; onClose: () => void }) {
-  const { t } = useTranslation();
-  const isMobile = useIsMobile();
-  const receive = useReceiveInbound();
-  const [drafts, setDrafts] = useState<Record<string, CountDraft>>(() =>
-    Object.fromEntries(parcel.lines.map((l) => [l.id.toString(), { received: "", broken: "", rack: "" }])),
-  );
-  const [asked, setAsked] = useState(parcel.doorCharge > 0);
-  const [amount, setAmount] = useState(parcel.doorCharge > 0 ? String(parcel.doorCharge) : "");
-  const [note, setNote] = useState(parcel.doorChargeNote);
-  const charge = asked ? toRupiah(amount) : 0;
-
-  const counted = parcel.lines.map((line) => {
-    const d = drafts[line.id.toString()]!;
-    const received = d.received === "" ? undefined : BigInt(d.received);
-    const broken = d.broken === "" ? 0n : BigInt(d.broken);
-    const good = received === undefined ? 0n : received - broken;
-    const over = received !== undefined && received > line.count;
-    const badBroken = received !== undefined && broken > received;
-
-    return { line, d, received, broken, good, over, badBroken, short: received === undefined || over ? 0n : line.count - received };
-  });
-  const ready =
-    counted.every((c) => c.received !== undefined && !c.over && !c.badBroken && (c.good <= 0n || c.d.rack !== "")) &&
-    !(asked && charge <= 0) &&
-    !receive.isPending;
-  const set = (id: bigint, patch: Partial<CountDraft>) => setDrafts((prev) => ({ ...prev, [id.toString()]: { ...prev[id.toString()]!, ...patch } }));
-
-  async function confirm() {
-    try {
-      await receive.mutateAsync({
-        teamId,
-        id: parcel.id,
-        lines: counted.map((c) => ({
-          itemId: c.line.id,
-          received: c.received ?? 0n,
-          broken: c.broken,
-          rackId: c.good > 0n && c.d.rack !== "" ? BigInt(c.d.rack) : 0n,
-        })),
-        doorCharge: charge,
-        doorChargeNote: charge > 0 ? note.trim() : "",
-      });
-      toaster.create({ type: "success", title: t("restockResolution.toast.received") });
-      onClose();
-    } catch (err) {
-      failed(t, err);
-    }
-  }
-
-  return (
-    <Dialog.Root open onOpenChange={(e) => !e.open && onClose()} size={isMobile ? "full" : "lg"} scrollBehavior="inside">
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content data-testid="inbound-receive-dialog">
-            <Dialog.Header>
-              <Dialog.Title>{t("restockResolution.inbound.receiveTitle", { id: parcel.id.toString() })}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" />
-            </Dialog.CloseTrigger>
-            <Dialog.Body>
-              <Stack gap="card">
-                <Text fontSize="sm" color="fg.muted">
-                  {t("restockResolution.inbound.receiveMessage")}
-                </Text>
-                {counted.map(({ line, d, good, short, over, badBroken }) => (
-                  <Stack key={line.id.toString()} gap="2" borderWidth="1px" borderRadius="md" p="3" data-testid={`inbound-count-${line.productId}`}>
-                    <Flex justify="space-between" gap="2" wrap="wrap">
-                      <Text fontWeight="bold" fontSize="sm">
-                        {line.name}
-                        <Span color="fg.muted" fontWeight="normal">{` · ${line.productCode}`}</Span>
-                      </Text>
-                      <Text fontSize="sm">{t("restockResolution.inbound.sent", { count: Number(line.count) })}</Text>
-                    </Flex>
-                    <Flex gap="field" wrap="wrap" align="flex-end">
-                      <Field.Root required invalid={over} w="auto">
-                        <Field.Label>
-                          {t("restockResolution.inbound.received")}
-                          <Field.RequiredIndicator />
-                        </Field.Label>
-                        <QuantityInput value={d.received} onChange={(v) => set(line.id, { received: v })} min={0} testId={`inbound-received-${line.productId}`} />
-                        {over && <Field.ErrorText>{t("restockResolution.inbound.over")}</Field.ErrorText>}
-                      </Field.Root>
-                      <Field.Root invalid={badBroken} w="auto">
-                        <Field.Label>{t("restockResolution.inbound.broken")}</Field.Label>
-                        <QuantityInput value={d.broken} onChange={(v) => set(line.id, { broken: v })} min={0} testId={`inbound-broken-${line.productId}`} />
-                      </Field.Root>
-                      <Field.Root required flex="1" minW="12rem" disabled={good <= 0n}>
-                        <Field.Label>
-                          {t("restockResolution.inbound.rack", { count: Number(good > 0n ? good : 0n) })}
-                          {good > 0n && <Field.RequiredIndicator />}
-                        </Field.Label>
-                        <RackSelect
-                          warehouseId={parcel.warehouseId}
-                          value={d.rack}
-                          onChange={(v) => set(line.id, { rack: v })}
-                          allowUnplaced={false}
-                          disabled={good <= 0n}
-                          testId={`inbound-rack-${line.productId}`}
-                        />
-                      </Field.Root>
-                    </Flex>
-                    <Text fontSize="xs" color={short > 0n ? "warning.fg" : "fg.muted"} data-testid={`inbound-short-${line.productId}`}>
-                      {t("restockResolution.inbound.countLine", { good: Number(good > 0n ? good : 0n), short: Number(short) })}
-                    </Text>
-                  </Stack>
-                ))}
-                <Separator />
-                <CourierCharge
-                  asked={asked}
-                  onAsked={setAsked}
-                  amount={amount}
-                  note={note}
-                  onAmount={setAmount}
-                  onNote={setNote}
-                  testId="inbound-receive-courier"
-                />
-              </Stack>
-            </Dialog.Body>
-            <Dialog.Footer>
-              <Dialog.ActionTrigger asChild>
-                <Button variant="outline">{t("common.cancel")}</Button>
-              </Dialog.ActionTrigger>
-              <Button colorPalette="brand" disabled={!ready} loading={receive.isPending} data-testid="inbound-receive-confirm" onClick={() => void confirm()}>
-                <Icon as={PackageCheck} boxSize="4" />
-                {t("restockResolution.inbound.receive")}
-              </Button>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
   );
 }

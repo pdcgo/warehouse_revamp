@@ -7348,6 +7348,11 @@
       "stats": {
         "label": "Statistics",
         "reason": "There is no read of its own for these figures — each card counts one status's rows, one call per card."
+      },
+      "handoverCost": {
+        "label": "Freight at the handover",
+        "reason": "The freight may be left empty — an empty field is sent as 0.",
+        "conflict": "The written business rule: freight the warehouse pays must be typed at the handover (0 allowed), an empty field is refused."
       }
     },
     "freight": {
@@ -7355,6 +7360,22 @@
       "team": "Team pays",
       "notYet": "No freight yet",
       "none": "No freight"
+    },
+    "accept": {
+      "pending": {
+        "racks": {
+          "label": "A second rack",
+          "reason": "An inbound parcel keeps one rack per product — units put on a second rack go to the first."
+        },
+        "notes": {
+          "label": "Broken and missing notes",
+          "reason": "A note typed here is not sent."
+        },
+        "photos": {
+          "label": "Photos",
+          "reason": "Photos are shown, not kept."
+        }
+      }
     }
   },
   "restockResolution": {

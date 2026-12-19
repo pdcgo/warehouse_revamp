@@ -210,11 +210,11 @@ export const TagACancelledParcel: Story = {
 };
 
 /**
- * THE WAREHOUSE'S PICK PAGE — Gudang Pusat (its Admin) reads 801's same three tags in a Tag card right before the team's
- * note, and tags the parcel too: the put-on names the WAREHOUSE as the side (team 11).
+ * THE WAREHOUSE'S PARCEL PAGE — Gudang Pusat (its Admin) reads 801's same three tags in the parcel's own card, where the
+ * selling team's page has them, and tags the parcel too: the put-on names the WAREHOUSE as the side (team 11).
  */
 export const TheWarehouseTagsToo: Story = {
-  name: "Warehouse — the pick page's Tag card, before the team's note",
+  name: "Warehouse — the parcel page's tags, in the parcel's card",
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_ADMIN)();
@@ -222,8 +222,9 @@ export const TheWarehouseTagsToo: Story = {
   render: () => <PickAt801 />,
   play: async ({ canvasElement }) => {
     const { canvas, section } = await box(canvasElement);
-    const card = canvas.getByTestId("custom-shipment-tags-card");
-    await expect(card.nextElementSibling).toBe(canvas.getByTestId("custom-shipment-pick-note"));
+    const found = canvas.getByTestId("custom-shipment-tags-box");
+    await expect(canvas.getByTestId("custom-shipment-detail-delivery").contains(found)).toBe(true);
+    await expect(canvas.queryByTestId("custom-shipment-tags-card")).toBeNull();
     await expect(chipIds(canvasElement)).toEqual([
       `custom-shipment-tag-${TAG.bungkusUlang}`,
       `custom-shipment-tag-${TAG.fragile}`,

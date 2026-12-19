@@ -28,12 +28,12 @@ export const TheRequestedTabIsTheWorkWaiting: Story = {
 
 // A row opens its parcel page.
 export const ARowOpensItsParcelPage: Story = {
-  name: "A row opens its pick page",
+  name: "A row opens its parcel page",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("custom-shipment-row-801"));
-    await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-page")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(canvas.getByTestId("custom-shipment-warehouse-page")).toBeVisible(), { timeout: 5000 });
   },
 };
 

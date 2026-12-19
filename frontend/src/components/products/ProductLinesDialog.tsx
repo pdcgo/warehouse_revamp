@@ -43,7 +43,7 @@ export interface ProductLine {
 // dialog gives the list the middle of the screen; on a phone each line is a block (a-phone-reads-each-line-as-a-block),
 // never five columns in a scroll box.
 export const description =
-  "A “+N more” trigger that opens a Dialog listing a document's full product lines — SKU, name, qty, and optionally unit price / line total with a goods total; on a phone each line is a block. Given `picturesFor` (the team reading them) each line is the product as it is drawn everywhere — its picture, opening big, its name and a SKU to copy. Used by the restock and transfer lists to show a whole delivery without leaving the table; map any row type to ProductLine[] at the call site. Its clicks never reach the row it sits on.";
+  "A “+N more” trigger that opens a Dialog listing a document's full product lines — SKU, name, qty, and optionally unit price / line total with a goods total; on a phone each line is a block. Given `picturesFor` (the team reading them) each line is the product as it is drawn everywhere — its picture, opening big, its name and a SKU to copy. Used by the restock and transfer lists to show a whole delivery without leaving the table; map any row type to ProductLine[] at the call site. Given `identity` — the record's identity card — it heads the dialog, so the list says whose it is. Its clicks never reach the row it sits on.";
 
 // A row is usually clickable, and a portalled dialog's clicks still bubble through React to it — so every click here
 // stops: opening the summary, reading it, closing it, must not also navigate away from the list it summarises.

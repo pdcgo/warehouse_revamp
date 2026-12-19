@@ -17,6 +17,9 @@ import { useTeam } from "../../features/team/TeamContext";
 import { useTeamDetail } from "../../features/teams/queries";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { ParcelSummary } from "./components/ParcelSummary";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { CUSTOM_SHIPMENT_ACCEPT_PENDING } from "./pending";
 
 function parseId(raw: string | undefined): bigint {
   try {
@@ -33,6 +36,8 @@ function parseId(raw: string | undefined): bigint {
 //
 // WHAT A RESTOCK HAS AND THIS DOES NOT (CustomShipmentReceive): one rack per line (the first placement row is sent), no
 // notes, no photos, no expiry, no price for a loss (a-warehouse-sees-no-seller-money).
+const PHOTO_MARK = <NotImplemented list={CUSTOM_SHIPMENT_ACCEPT_PENDING} id="photos" />;
+
 export function CustomShipmentAcceptPage() {
   const { t } = useTranslation();
   const { parcelId } = useParams();
@@ -159,6 +164,8 @@ export function CustomShipmentAcceptPage() {
       team={owner.data?.name || t("restock.teamRef", { id: parcel.teamId.toString() })}
       busy={receive.isPending}
       onAccept={send}
+      marks={<NotImplementedSummary list={CUSTOM_SHIPMENT_ACCEPT_PENDING} />}
+      photoMark={PHOTO_MARK}
       info={<ParcelSummary parcel={parcel} narrow={beside} />}
     />
   );

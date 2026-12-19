@@ -7305,6 +7305,11 @@
       "stats": {
         "label": "Statistik",
         "reason": "Belum ada bacaan khusus untuk angka ini — tiap kartu menghitung baris satu status, satu panggilan per kartu."
+      },
+      "handoverCost": {
+        "label": "Ongkir saat diserahkan",
+        "reason": "Ongkir boleh dikosongkan — kolom kosong dikirim sebagai 0.",
+        "conflict": "Aturan bisnis yang tertulis: ongkir yang dibayar gudang wajib diisi saat diserahkan (boleh 0), kolom kosong ditolak."
       }
     },
     "freight": {
@@ -7312,6 +7317,22 @@
       "team": "Dibayar tim",
       "notYet": "Belum ada ongkir",
       "none": "Tidak ada ongkir"
+    },
+    "accept": {
+      "pending": {
+        "racks": {
+          "label": "Rak kedua",
+          "reason": "Paket masuk hanya menyimpan satu rak per produk — unit yang ditaruh di rak kedua ikut masuk ke rak pertama."
+        },
+        "notes": {
+          "label": "Catatan rusak dan kurang",
+          "reason": "Catatan yang diketik tidak ikut terkirim."
+        },
+        "photos": {
+          "label": "Foto",
+          "reason": "Foto hanya ditampilkan, belum disimpan."
+        }
+      }
     }
   },
   "restockResolution": {

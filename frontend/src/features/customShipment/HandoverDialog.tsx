@@ -9,7 +9,9 @@ import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { useTeamsByIds } from "../teams/queries";
 import { CustomShipmentIdentityCard } from "./CustomShipmentIdentityCard";
+import { NotImplemented } from "../pending/NotImplemented";
 import type { CustomShipment } from "./customShipments";
+import { HANDOVER_PENDING } from "./handoverPending";
 import { useHandOverCustomShipment } from "./queries";
 
 // SERAHKAN KE KURIR — the warehouse's last step, picked → handed over (the parcel is done).
@@ -77,7 +79,10 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
           <Field.Root>
             <Field.Label>
               {t("customShipment.handover.cost")}
-              <Span fontWeight="normal" color="fg.muted">{t("restock.accept.courier.optional")}</Span>
+              <Span fontWeight="normal" color="fg.muted">
+                {t("restock.accept.courier.optional")}
+              </Span>
+              <NotImplemented list={HANDOVER_PENDING} id="handoverCost" />
             </Field.Label>
             <CurrencyInput value={cost} onChange={setCost} data-testid="custom-shipment-handover-cost" />
           </Field.Root>

@@ -9,7 +9,7 @@ import { aSampleOverTwoRacks, goodsMissingSent, noteRowIds, seedGoodsMissing } f
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 
 // *BARANG TIDAK KETEMU* — backlog #88 P6, `missing-goods-leave-a-note-on-the-custom-shipment`, LIVE: the WAREHOUSE's side.
-// Gudang Pusat (11), its Admin, on the pick page; the stub plays CustomShipmentMissingReport and the parcel's
+// Gudang Pusat (11), its Admin, on the parcel's page; the stub plays CustomShipmentMissingReport and the parcel's
 // `goods_missing` / GOODS_MISSING trail rows (.storybook/customShipmentStub.ts); a story seeds the notes the server
 // already holds (goodsMissingStoryKit's seedGoodsMissing).
 //
@@ -38,7 +38,7 @@ type Story = StoryObj<typeof meta>;
 
 async function opened(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
+  await canvas.findByTestId("custom-shipment-warehouse-page", {}, { timeout: 4000 });
   return canvas;
 }
 
@@ -62,8 +62,8 @@ const otherWrites = () => customShipmentWrites().filter((c) => c.rpc !== "Custom
 // The notes this file's stories seed, by parcel — filled in each story's beforeEach.
 let seeded: Record<string, bigint> = {};
 
-// THE CONTROL — *Barang Tidak Ketemu* in the header of a Diminta parcel, beside nothing else (the page's step while
-// Diminta is the scan below). The warehouse never gets a cancel here, and the scan is still the page's way forward.
+// THE CONTROL — *Barang Tidak Ketemu* in the header of a Diminta parcel, beside Ambil. The warehouse never gets a cancel
+// here, and Ambil (the pick list) is still the page's way forward.
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
@@ -71,7 +71,7 @@ export const Default: Story = {
     const open = await canvas.findByTestId("custom-shipment-goods-missing-open");
     await expect(open).toHaveTextContent("Goods Missing");
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");
-    await expect(canvas.getByTestId("pick-scan")).toBeVisible();
+    await expect(canvas.getByTestId("custom-shipment-pick-open")).toBeVisible();
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-notice")).toBeNull();
     await expect(canvas.queryByTestId("custom-shipment-action-cancel-801")).toBeNull();
   },
@@ -86,10 +86,10 @@ export const Mobile: Story = {
     await expect(window.innerWidth).toBe(390);
     const open = await canvas.findByTestId("custom-shipment-goods-missing-open");
     await expect(open).toHaveAttribute("aria-label", "Goods Missing");
-    // In the title row, on the same line as the parcel's number.
+    // In the title row, level with the parcel's number and the badges under it (the transfer page's header).
     const title = canvas.getByTestId("custom-shipment-title").getBoundingClientRect();
     const icon = open.getBoundingClientRect();
-    await expect(Math.abs(icon.top + icon.height / 2 - (title.top + title.height / 2))).toBeLessThan(12);
+    await expect(Math.abs(icon.top + icon.height / 2 - (title.top + title.height / 2))).toBeLessThan(16);
     await fitsTheScreen(canvasElement);
   },
 };
@@ -217,7 +217,7 @@ export const RecordingKeepsItRequested: Story = {
       expect.objectContaining({ teamId: 11n, id: 801n, lines: [expect.objectContaining({ itemId: 80101n, rackId: 41n, quantity: 3n })], note: "Sudah cek rak sebelah" }),
     ]);
     await expect(otherWrites()).toEqual([]);
-    await expect(canvas.getByTestId("pick-scan")).toBeVisible();
+    await expect(canvas.getByTestId("custom-shipment-pick-open")).toBeVisible();
     await expect(canvas.getByTestId("custom-shipment-goods-missing-open")).toBeVisible();
   },
 };
@@ -274,8 +274,8 @@ export const TheWarehouseReadsTheNote: Story = {
   },
 };
 
-// FOUND AFTER ALL — the parcel is still Diminta, so the scan and Sudah Diambil go on as ever; once picked, the control and
-// the notice are gone and the trail keeps the note before the pick.
+// FOUND AFTER ALL — the parcel is still Diminta, so Ambil opens its pick list as ever; once set picked there, the control
+// and the notice are gone from its page and the trail keeps the note before the pick.
 export const FoundAfterAllThePickGoesOn: Story = {
   name: "Found after all, the pick goes on",
   beforeEach: () => {
@@ -285,11 +285,15 @@ export const FoundAfterAllThePickGoesOn: Story = {
     const canvas = await opened(canvasElement);
     await canvas.findByTestId("custom-shipment-goods-missing-notice");
 
-    const input = canvas.getByTestId("pick-scan-input");
-    // Three scans of the item, each a scanner's burst — no timer between keys (pick-queue kit.tsx scan's note, #402).
-    for (let i = 0; i < 3; i++) await userEvent.type(input, "SKU-BERAS-5K{Enter}", { delay: null });
-    await waitFor(() => expect(canvas.getByTestId("pick-order-set-picked")).toBeEnabled());
-    await userEvent.click(canvas.getByTestId("pick-order-set-picked"));
+    await userEvent.click(canvas.getByTestId("custom-shipment-pick-open"));
+    await canvas.findByTestId("pick-order-page", {}, { timeout: 5000 });
+    await userEvent.click(canvas.getByTestId("pick-line-fill-74"));
+    await waitFor(() => expect(canvas.getByTestId("pick-order-row-801")).toHaveAttribute("data-fulfilled", "true"));
+    await userEvent.click(canvas.getByTestId("pick-order-check-801"));
+    await userEvent.click(canvas.getByTestId("pick-order-set-packed"));
+    await waitFor(() => expect(canvas.getByTestId("pick-order-left-out-801")).toBeInTheDocument(), { timeout: 5000 });
+    await userEvent.click(canvas.getByTestId("pick-order-open-801"));
+    await opened(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Picked"));
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-open")).toBeNull();
@@ -319,7 +323,7 @@ export const AnotherParcelsNoteStaysOnIt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
 
-    await expect(canvas.getByTestId("pick-scan")).toBeVisible();
+    await expect(canvas.getByTestId("custom-shipment-pick-open")).toBeVisible();
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-goods-missing-open")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-notice")).toBeNull();
     await expect(kinds(canvasElement)).toEqual(["created"]);

@@ -8,7 +8,7 @@ import { Icon, Select, createListCollection } from "@chakra-ui/react";
 // the "none" sentinel. Chakra's composable Select, never a NativeSelect (chakra-first-whenever-it-has-the-component).
 // Rendered inline (no Portal), as MarketplaceSelect is, so it also works inside the phone's Filter sheet.
 export const description =
-  "One of a few fixed choices as a filter (Chakra Select, inline): the placeholder reads as \"any\", a pick carries an × that clears it back, emitting undefined.";
+  "One of a few fixed choices as a filter (Chakra Select, inline): the placeholder reads as \"any\", a pick carries an × that clears it back, emitting undefined. Given `icon` it carries one at its start, as every filter on a strip; an option given `node` is drawn as that (a kind as its badge) in the list and, picked, in the field.";
 
 export function ChoiceFilter<V extends string>({
   value,

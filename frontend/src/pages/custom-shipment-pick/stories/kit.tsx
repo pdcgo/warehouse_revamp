@@ -1,3 +1,5 @@
+import { within } from "storybook/test";
+
 import { WAREHOUSE_META, warehouseAt } from "../../../features/customShipment/storyKit";
 
 // WHAT EVERY STORY FILE OF THE PARCELS' PICK LIST SHARES — `../index.stories.tsx` is what the page leads with (Default,
@@ -10,3 +12,9 @@ export const pickAt = (ids: string) => warehouseAt(`/inventories/custom-shipment
 
 /** Everything in a file's meta but its title: Gudang Pusat's Admin picking 801. */
 export const PICK_META = { component: pickAt("801"), ...WAREHOUSE_META };
+
+export async function loaded(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await canvas.findByTestId("pick-order-page", {}, { timeout: 5000 });
+  return canvas;
+}

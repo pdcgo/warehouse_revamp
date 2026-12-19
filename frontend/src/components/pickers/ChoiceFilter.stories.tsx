@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Box, Text } from "@chakra-ui/react";
+import { Badge, Box, Text } from "@chakra-ui/react";
+import { Shapes } from "lucide-react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { ChoiceFilter, description } from "./ChoiceFilter";
@@ -90,5 +91,50 @@ export const ItIsChakrasSelectNotANative: Story = {
     await expect(trigger).toHaveTextContent("Selling team");
     await userEvent.click(trigger);
     await waitFor(() => expect(canvas.getByRole("listbox")).toBeVisible());
+  },
+};
+
+// A FILTER IS KNOWN BY ITS ICON, AND A CHOICE MAY BE DRAWN AS WHAT IT IS — `icon` sits at the field's start; an option's
+// `node` (a kind's badge) is drawn in the list and, once picked, in the field, in place of the plain label.
+function WithBadges() {
+  const [value, setValue] = useState<string | undefined>(undefined);
+
+  return (
+    <Box w="56">
+      <ChoiceFilter
+        icon={Shapes}
+        value={value}
+        onChange={setValue}
+        options={[
+          { value: "a", label: "Sample", node: <Badge data-testid="badge-a">Sample</Badge> },
+          { value: "b", label: "Return", node: <Badge data-testid="badge-b">Return</Badge> },
+        ]}
+        placeholder="All kinds"
+        testId="kind"
+      />
+    </Box>
+  );
+}
+
+export const AnIconAndChoicesDrawnAsBadges: Story = {
+  name: "An icon, and choices drawn as badges",
+  render: () => <WithBadges />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByTestId("kind");
+
+    await expect(canvas.getByTestId("kind-icon")).toBeVisible();
+    // The placeholder starts right after the icon — it is not pushed to the field's far end, under the chevron.
+    const icon = canvas.getByTestId("kind-icon").getBoundingClientRect();
+    const words = canvas.getByText("All kinds").getBoundingClientRect();
+    await expect(words.left - icon.right).toBeLessThan(16);
+
+    await userEvent.click(trigger);
+    const option = await canvas.findByTestId("kind-option-b");
+    await waitFor(() => expect(option).toBeVisible());
+    await expect(within(option).getByTestId("badge-b")).toBeVisible();
+    await userEvent.click(option);
+
+    await waitFor(() => expect(within(trigger).getByTestId("badge-b")).toBeVisible());
   },
 };
