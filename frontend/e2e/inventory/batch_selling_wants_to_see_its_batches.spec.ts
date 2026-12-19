@@ -258,3 +258,180 @@ test.describe(`selling:all wants to see its batches (${C17})`, () => {
     });
   }
 });
+
+// selling:owner wants to see its batches — batch.md, section *team's batches*, when *open menu Products ▸ Batches*
+// (given 24): the selling team's OWN Batch list (/products/batches, the-selling-team-has-a-batch-list,
+// docs/technical/frontend/batches_decision.md) — every batch of its goods, in every warehouse, each row naming the
+// warehouse holding it.
+//
+//  24 (restock of Product 1 accepted at Warehouse 1: 10 at Rp 10.000 · Product 1 at Warehouse 2: 5 at Rp 15.000) — a
+//     selling team T of this given's own, with nothing else in it (the headline is the ready value of EVERY batch the team
+//     owns, so another batch would pollute it), one product, one restock into each of the file's warehouses A and B,
+//     accepted whole onto a rack there — one batch each
+//     then: each batch with its warehouse — exactly two rows, each naming its own warehouse
+//     then: ready, cost a pc and ready value on each row — 10 · Rp 10.000 · Rp 100.000 and 5 · Rp 15.000 · Rp 75.000
+//     then: restock it came from on its row — the row's source badge reads *Restock #<that restock's id>*
+//     then: ready value of both batches together — the *Ready value* card reads Rp 175.000
+const C24 = "restock of Product 1 accepted at Warehouse 1 : 10 at Rp 10.000 · Product 1 at Warehouse 2 : 5 at Rp 15.000";
+
+// What each warehouse's batch of T must read: arrived (all of it ready) and its unit cost.
+const TEAM_STOCK = {
+  a: { arrived: 10, cost: 10000 },
+  b: { arrived: 5, cost: 15000 },
+} as const;
+
+const team24 = {
+  seller: "",
+  restock: {} as Record<Side, string>,
+  batch: {} as Record<Side, string>,
+};
+
+test.describe(`selling:owner wants to see its batches (${C24})`, () => {
+  // Given 24's own ground (root, once), on top of the file's: the team T and its person, one product, two restocks.
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(300_000);
+    const page = await browser.newPage();
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+
+    team24.seller = String(
+      (
+        await api(page, "team.v1.TeamService/TeamCreate", {
+          name: `E2E Batch Lihat Tim ${SUFFIX}`,
+          teamCode: `BOT${SUFFIX}`,
+          type: "TEAM_TYPE_SELLING",
+          ownerUserId: ROOT_USER_ID,
+        })
+      ).team.id,
+    );
+    await api(page, "user.v1.UserService/CreateUser", {
+      teamId: team24.seller,
+      username: username("tim"),
+      password: PASSWORD,
+      name: `Batch Lihat Tim ${SUFFIX}`,
+      role: "ROLE_SELLING_OWNER",
+    });
+
+    const category = (await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Batch Lihat Tim ${SUFFIX}` })).category.id;
+    const account = String(
+      (
+        await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+          teamId: team24.seller,
+          type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+          provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+          name: `E2E batch lihat tim restock ${SUFFIX}`,
+          holderName: "E2E",
+          // its own number: a number is one real account across teams (E2E-BSELL- is the file's seller's)
+          accountNumber: `E2E-BSELT-${SUFFIX}`,
+          openingBalance: 0,
+          openingOn: today(),
+        })
+      ).account.id,
+    );
+
+    const productName = `Barang Batch Lihat Tim ${SUFFIX}`;
+    const p = (
+      await api(page, "product.v1.ProductService/ProductCreate", {
+        teamId: team24.seller,
+        productCodePart: `BOT${SUFFIX}`,
+        name: productName,
+        categoryId: category,
+      })
+    ).product;
+    const productId = String(p.id);
+    const productCode = String(p.productCode);
+
+    // One restock into each warehouse, accepted whole onto a rack of its own there — one batch each.
+    for (const s of SIDES) {
+      const w = ground.warehouse[s];
+      const k = TEAM_STOCK[s];
+      const rack = String((await api(page, "inventory.v1.RackService/RackCreate", { teamId: w, code: `bot${s}-${SUFFIX}` })).rack.id);
+      const raised = (
+        await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
+          teamId: team24.seller,
+          warehouseId: w,
+          financeAccountId: account,
+          items: [{ productId, productCode, name: productName, count: k.arrived, total: k.arrived * k.cost }],
+        })
+      ).request;
+      team24.restock[s] = String(raised.id);
+      await api(page, "inventory.v1.RestockRequestService/RestockRequestAccept", {
+        teamId: w,
+        requestId: raised.id,
+        lines: (raised.items as { id: string }[]).map((it) => ({
+          itemId: it.id,
+          receivedCount: k.arrived,
+          placements: [{ placementId: rack, quantity: k.arrived }],
+        })),
+      });
+      const listed = await api(page, "inventory.v1.InventoryService/BatchList", {
+        teamId: w,
+        filter: { productId },
+        dataRequest: ["BATCH_LIST_DATA_TYPE_BATCH"],
+        page: { page: 1, limit: 10 },
+      });
+      expect(listed.ids, `one batch of T's product in warehouse ${s}`).toHaveLength(1);
+      team24.batch[s] = String(listed.ids[0]);
+    }
+
+    await page.close();
+  });
+
+  test(`selling:owner open menu Products ▸ Batches (${C24})`, async ({ page }) => {
+    await login(page, username("tim"), PASSWORD);
+    await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), team24.seller);
+    await page.goto("/");
+
+    // WHEN — open menu Products ▸ Batches: the side menu's Products group, then its Batches line. The group's fold is
+    // read and the line clicked as one retried step (a click while the group settles leaves the page on "/").
+    const link = page.getByTestId("sidebar").locator('a[href="/products/batches"]');
+    await expect(link).toHaveCount(1);
+    await expect(async () => {
+      if (!(await link.isVisible())) await page.getByTestId("nav-group-toggle-nav.products").click();
+      await link.click({ timeout: 3_000 });
+      await expect(page).toHaveURL(/\/products\/batches$/, { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
+    const table = page.getByTestId("selling-batches-table");
+    await expect(table).toBeVisible();
+    const row = (s: Side) => page.getByTestId(`selling-batches-row-${team24.batch[s]}`);
+    for (const s of SIDES) await expect(row(s)).toBeVisible();
+
+    await test.step("then: each batch with its warehouse", async () => {
+      // Exactly T's two batches — the list reads every warehouse, never one picked.
+      await expect.soft(table.locator("tbody tr")).toHaveCount(2);
+      await expect.soft(page.getByTestId("selling-batches-stat-count")).toHaveText("2");
+      await expect.soft(table.getByRole("columnheader", { name: "Warehouse", exact: true })).toBeVisible();
+      for (const s of SIDES) {
+        await expect.soft(page.getByTestId(`selling-batches-warehouse-${team24.batch[s]}`)).toHaveText(STOCK[s].name);
+      }
+    });
+
+    await test.step("then: ready, cost a pc and ready value on each row", async () => {
+      // On a desktop the cost and value cells carry no id: each is read in its own column, found by its header.
+      const heads = (await table.locator("thead th").allTextContents()).map((h) => h.trim());
+      const col = (h: string) => heads.indexOf(h);
+      for (const h of ["Ready", "Cost / pc", "Ready value"]) expect.soft(col(h), `the ${h} column`).toBeGreaterThan(-1);
+      for (const s of SIDES) {
+        const k = TEAM_STOCK[s];
+        const cells = row(s).locator("td");
+        await expect.soft(page.getByTestId(`selling-batches-ready-${team24.batch[s]}`)).toHaveText(String(k.arrived));
+        await expect.soft(cells.nth(col("Cost / pc"))).toHaveText(rp(k.cost));
+        await expect.soft(cells.nth(col("Ready value"))).toHaveText(rp(k.arrived * k.cost));
+      }
+    });
+
+    await test.step("then: restock it came from on its row", async () => {
+      for (const s of SIDES) {
+        const source = row(s).getByTestId(`selling-batches-source-${team24.batch[s]}`);
+        await expect.soft(source).toHaveText(`Restock #${team24.restock[s]}`);
+        await expect.soft(source).toHaveAttribute("data-kind", "restock");
+      }
+    });
+
+    await test.step("then: ready value of both batches together", async () => {
+      // 10 × Rp 10.000 + 5 × Rp 15.000 — T holds nothing else.
+      await expect
+        .soft(page.getByTestId("selling-batches-stat-value"))
+        .toHaveText(rp(TEAM_STOCK.a.arrived * TEAM_STOCK.a.cost + TEAM_STOCK.b.arrived * TEAM_STOCK.b.cost));
+    });
+  });
+});

@@ -90,7 +90,7 @@ The selling team orders goods for a warehouse, and changes the restock while it 
 <tr><td rowspan="3" valign="top">21</td><td rowspan="3" valign="top"><code>integration</code></td><td rowspan="3" valign="top"><code>selling:all</code><br>wants to edit a restock<ul><li>status: ongoing</li><li><code>Product 1</code> 10 pcs Rp 100.000</li><li>change shipping cost: Rp 10.000 to Rp 25.000</li><li><code>Warehouse 1</code></li><li><code>Account 1</code></li></ul></td><td rowspan="3" valign="top">call API <code>RestockRequestService/RestockRequestUpdate</code></td><td>paying account balance follows difference</td><td>✅ ok</td></tr>
 <tr><td>edit recorded in account history</td><td>✅ ok</td></tr>
 <tr><td>edit recorded in finance analytic metric</td><td>✅ ok</td></tr>
-<tr><td rowspan="2" valign="top">22</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:all</code><br>wants to add a restock note<ul><li>status: ongoing</li><li><code>Product 1</code> 10 pcs Rp 100.000</li><li>1 earlier note</li><li><code>Warehouse 1</code></li><li><code>Account 1</code></li></ul></td><td rowspan="2" valign="top">call API <code>RestockRequestService/RestockRequestNoteAdd</code></td><td>new note shows on top with writer and time</td><td>✅ ok</td></tr>
+<tr><td rowspan="2" valign="top">22</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:all</code><br>wants to add a restock note<ul><li>status: ongoing</li><li><code>Product 1</code> 10 pcs Rp 100.000</li><li>1 earlier note</li><li><code>Warehouse 1</code></li><li><code>Account 1</code></li></ul></td><td rowspan="2" valign="top">call API <code>RestockRequestService/RestockRequestNoteAdd</code></td><td>new note first in the notes list, newest first, with writer and time</td><td>✅ ok</td></tr>
 <tr><td>target warehouse sees new note</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">23</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to edit a restock<ul><li>status: arrived</li><li><code>Product 1</code> 10 pcs Rp 100.000</li><li>add product: <code>Product 2</code> 5 pcs Rp 50.000</li><li><code>Warehouse 1</code></li><li><code>Account 1</code></li></ul></td><td rowspan="2" valign="top">edit restock</td><td>new product added</td><td>✅ ok</td></tr>
 <tr><td>edit recorded in restock timeline</td><td>✅ ok</td></tr>
@@ -269,6 +269,31 @@ warehouse together — the picker's every-warehouse total, agreed with the bundl
 <tr><td>85</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to restock<ul><li>no warehouse picked</li><li><code>Product 1</code> owned at <code>Warehouse 1</code> and <code>Warehouse 2</code></li></ul></td><td>add products to restock</td><td><code>Product 1</code> ready shown as owned at <code>Warehouse 1</code> and <code>Warehouse 2</code> together</td><td>🚧 unimplemented</td></tr>
 </table>
 
+## correct from the list
+
+The receiving warehouse corrects a received count from a *Diterima* row's ⋯ on the restock list — the same correction
+as on the restock's page ([receive](#receive)), its form over the list
+([the-list-corrects-a-received-count-from-its-menu](../../technical/frontend/restock_decision.md#the-list-corrects-a-received-count-from-its-menu)).
+
+<table style="border-collapse: collapse; text-align: left;" border="1">
+<tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
+<tr><td rowspan="4" valign="top">86</td><td rowspan="4" valign="top"><code>e2e</code></td><td rowspan="4" valign="top"><code>warehouse:owner</code><br>wants to correct a received count<ul><li>status: accepted</li><li>all received: 10 of 10</li><li>received count too high: 8</li><li><code>Product 1</code> 10 pcs Rp 100.000</li><li><code>Rack 1</code></li><li><code>Supplier 1</code></li><li>on the restock list</li></ul></td><td rowspan="4" valign="top">correct received count restock</td><td>stays on restock list</td><td>✅ ok</td></tr>
+<tr><td>missing items shown on its row</td><td><a href="#a-corrected-restock-shows-no-missing-on-the-list-row">❌ error</a></td></tr>
+<tr><td>restock shows corrected received count</td><td>✅ ok</td></tr>
+<tr><td>correction recorded in restock timeline</td><td>✅ ok</td></tr>
+</table>
+
+## notes
+
+How a restock page draws its notes: each page oldest first, the newest at the foot, right over the box it was typed in
+([the-restock-pages-notes-read-like-a-chat](../../technical/frontend/restock_decision.md#the-restock-pages-notes-read-like-a-chat)).
+The server still answers newest first — [given 22](#create).
+
+<table style="border-collapse: collapse; text-align: left;" border="1">
+<tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
+<tr><td>87</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to add a restock note<ul><li>status: ongoing</li><li>1 earlier note</li><li>on the restock page</li></ul></td><td>add restock note</td><td>new note last, right over the box</td><td>✅ ok</td></tr>
+</table>
+
 ## Warnings
 
 ### cancel-restock-is-yes-or-no
@@ -277,3 +302,16 @@ warehouse together — the picker's every-warehouse total, agreed with the bundl
 back into the paying account; no posts nothing. Money that comes back in part, or more than was paid, is not
 handled: the team answers yes or no (owner A, 2026-12-09: a cancel is just a cancel, nobody reviews it). The cancel
 givens above check exactly that.
+
+## Errors
+
+### a-corrected-restock-shows-no-missing-on-the-list-row
+
+| | |
+| --- | --- |
+| then | `warehouse:owner` wants to correct a received count (status: accepted · all received: 10 of 10 · received count too high: 8 · Product 1 10 pcs Rp 100.000 · Rack 1 · Supplier 1 · on the restock list) · correct received count restock · missing items shown on its row |
+| expected | after the correction 10 → 8 from the list's ⋯, the restock's row shows *2 missing* — units a correction takes out read under the restock's existing *Kurang* word, marked (koreksi) ([a-wrong-stock-in-is-a-received-count-correction](../../business/inventory/adjustment_decision.md#a-wrong-stock-in-is-a-received-count-correction)) |
+| actual | the row shows no missing at all, right after the save and on a fresh load alike. The restock's own page reads the correction right (*Received 8 · corrected from 10*, the timeline row) |
+| cause | the row's *N missing* adds the door's MISSING problems and the line's `missing_by_correction` ([summary.ts](../../../frontend/src/features/restock/summary.ts#L36)), but `RestockRequestList` fills only the door's problem counts (`withRestockProblemCounts`, [restock_request_list.go](../../../backend/services/inventory_service/inventory_v1/restock_request_list.go#L175)); `missing_by_correction` is filled by `RestockRequestDetail` alone ([restock_request_detail.go](../../../backend/services/inventory_service/inventory_v1/restock_request_detail.go#L75)). The service doc says so on purpose — *a list row's kurang is the door's* ([rpc.md](../../services/inventory_service/rpc.md)) — written before this then |
+| seen | the e2e run for owner (2026-12-19, [20261219-072732-478-acceptance-hfrada-screens.md](../../../e2e_report/tester/20261219-072732-478-acceptance-hfrada-screens.md)) |
+| check | `warehouse:owner correct received count restock (status: accepted · all received: 10 of 10 · received count too high: 8 · Product 1 10 pcs Rp 100.000 · Rack 1 · Supplier 1 · on the restock list) — missing on its row` in [restock_warehouse_wants_to_correct_count.spec.ts](../../../frontend/e2e/inventory/restock_warehouse_wants_to_correct_count.spec.ts), marked `test.fail` until this is fixed |

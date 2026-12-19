@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	role_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
@@ -311,6 +312,150 @@ func TestBatchAcceptance_14_ACorrectedPriceRaisesTheReadyValue(t *testing.T) {
 		if len(rows) == 0 || rows[0].GetKind() != inventoryv1.MovementKind_MOVEMENT_KIND_REVALUATION ||
 			rows[0].GetReason() != "supplier invoice corrected" || !san_money.Equal(rows[0].GetPriceUnitAfter(), 11_000) {
 			t.Fatalf("the batch's newest history row %+v — want the price correction with its reason", rows)
+		}
+	})
+}
+
+// ═════ the team's batches (## team's batches, backlog #478) ══════════════════════════════════════════════════════════
+//
+// The selling team's Batch list (Products ▸ Batches, the-selling-team-has-a-batch-list) reads OwnerBatchList with no
+// product: every batch the team owns, in every warehouse. The WHEN goes through the validator and the real access
+// interceptor as the SELLING role; the batches are received in-process before it — at Warehouse 1 through the seed's
+// harness, at Warehouse 2 onto a rack of its own (acceptOwnedBy, owner_stock_test.go).
+
+// bacOwned is the WHEN of the team's Batch list: OwnerBatchList with no product, as Selling 1's `role`, narrowed to
+// `warehouse` (0 = every warehouse) — its batches in the answer's order and the ready value it adds up.
+func (w *icWorld) bacOwned(t *testing.T, role role_basev1.Role, warehouse uint64, page *commonv1.CommonPagination) ([]*inventoryv1.StockBatch, float64) {
+	t.Helper()
+
+	res, err := w.stock().OwnerBatchList(context.Background(), icReq(t, w.icApp, icPerson(icSelling1, role), &inventoryv1.OwnerBatchListRequest{
+		TeamId: icSelling1, Filter: &inventoryv1.OwnerBatchListFilter{WarehouseId: warehouse}, Page: page,
+	}))
+	icMust(t, role, "OwnerBatchList", err)
+
+	var rows map[uint64]*inventoryv1.StockBatch
+
+	for _, item := range res.Msg.GetItems() {
+		batch := item.GetBatch()
+		if batch != nil {
+			rows = batch.GetMapData()
+		}
+	}
+
+	out := make([]*inventoryv1.StockBatch, 0, len(res.Msg.GetIds()))
+
+	for _, id := range res.Msg.GetIds() {
+		row, ok := rows[id]
+		if ok {
+			out = append(out, row)
+		}
+	}
+
+	return out, res.Msg.GetReadyValueTotal()
+}
+
+// bacAtWarehouse2 receives n of a Selling 1 product at `unit` a piece into Warehouse 2, on its rack; it answers the batch.
+func (w *icWorld) bacAtWarehouse2(t *testing.T, rack, product uint64, n, unit int64) uint64 {
+	t.Helper()
+
+	acceptOwnedBy(t, w.svc, icSelling1, icWarehouse2, rack, product, n, n*unit)
+
+	var batch uint64
+
+	err := w.db.Raw(`SELECT id FROM batches WHERE product_id = ? AND warehouse_id = ? ORDER BY id DESC LIMIT 1`, product, icWarehouse2).
+		Scan(&batch).
+		Error
+	if err != nil || batch == 0 {
+		t.Fatalf("the batch at Warehouse 2: %d, %v", batch, err)
+	}
+
+	return batch
+}
+
+// bacWhere is each listed batch's warehouse and product, by its id.
+func bacWhere(rows []*inventoryv1.StockBatch) map[uint64][2]uint64 {
+	out := map[uint64][2]uint64{}
+	for _, b := range rows {
+		out[b.GetId()] = [2]uint64{b.GetWarehouseId(), b.GetProductId()}
+	}
+
+	return out
+}
+
+// 25 · selling:owner selling:admin selling:cs (Product 1 and Product 2 at Warehouse 1 and Warehouse 2 · a batch of
+// Selling 2 at Warehouse 1) · OwnerBatchList → every batch of Selling 1 listed, both products, both warehouses ·
+// Selling 2's batch not listed · ready value over every batch.
+func TestBatchAcceptance_25_EveryBatchOfTheTeamListed(t *testing.T) {
+	icEach(t, icSellingAll, func(t *testing.T, role role_basev1.Role) {
+		w := icSeed(t)
+		rack := newRack(t, w.svc, icWarehouse2, "W2-1")
+
+		p1w1 := w.receive(t, icProduct1, 10_000, icPut{w.rack1, 10})
+		p2w1 := w.receive(t, icProduct2, 12_000, icPut{w.rack1, 4})
+		p1w2 := w.bacAtWarehouse2(t, rack, icProduct1, 5, 15_000)
+		p2w2 := w.bacAtWarehouse2(t, rack, icProduct2, 2, 20_000)
+		selling2 := w.receive(t, icProduct4, 10_000, icPut{w.rack1, 3})
+
+		want := map[uint64][2]uint64{
+			p1w1: {icWarehouse1, icProduct1},
+			p2w1: {icWarehouse1, icProduct2},
+			p1w2: {icWarehouse2, icProduct1},
+			p2w2: {icWarehouse2, icProduct2},
+		}
+
+		rows, value := w.bacOwned(t, role, 0, page1())
+		got := bacWhere(rows)
+
+		// every batch of Selling 1 listed, both products, both warehouses
+		for id, at := range want {
+			if got[id] != at {
+				t.Errorf("batch %d listed at %v — want warehouse/product %v", id, got[id], at)
+			}
+		}
+
+		// Selling 2's batch not listed
+		if _, listed := got[selling2]; listed || len(got) != len(want) {
+			t.Errorf("listed %v — want Selling 1's four batches only, not Selling 2's %d", got, selling2)
+		}
+
+		// ready value over every batch: 100.000 + 48.000 + 75.000 + 40.000, Selling 2's 30.000 not in it
+		if !san_money.Equal(value, 263_000) {
+			t.Errorf("ready value %v — want Rp 263.000 over Selling 1's every batch", value)
+		}
+
+		// …over EVERY batch, not the page: a page of one still adds up all four.
+		one, onePageValue := w.bacOwned(t, role, 0, &commonv1.CommonPagination{Page: 1, Limit: 1})
+		if len(one) != 1 || !san_money.Equal(onePageValue, 263_000) {
+			t.Errorf("a page of one: %d rows, ready value %v — want 1 row and still Rp 263.000", len(one), onePageValue)
+		}
+	})
+}
+
+// 26 · selling:owner selling:admin selling:cs (batches at Warehouse 1 and Warehouse 2 · filter warehouse: Warehouse 1)
+// · OwnerBatchList → only Warehouse 1's batches.
+func TestBatchAcceptance_26_FilterWarehouseOnlyThatWarehouse(t *testing.T) {
+	icEach(t, icSellingAll, func(t *testing.T, role role_basev1.Role) {
+		w := icSeed(t)
+		rack := newRack(t, w.svc, icWarehouse2, "W2-1")
+
+		inWarehouse1 := []uint64{
+			w.receive(t, icProduct1, 10_000, icPut{w.rack1, 10}),
+			w.receive(t, icProduct2, 12_000, icPut{w.rack1, 4}),
+		}
+		w.bacAtWarehouse2(t, rack, icProduct1, 5, 15_000)
+
+		rows, _ := w.bacOwned(t, role, icWarehouse1, page1())
+
+		var got []uint64
+		for _, b := range rows {
+			got = append(got, b.GetId())
+		}
+
+		slices.Sort(got)
+		slices.Sort(inWarehouse1)
+
+		if !slices.Equal(got, inWarehouse1) {
+			t.Fatalf("listed %v — want only Warehouse 1's batches %v", got, inWarehouse1)
 		}
 	})
 }

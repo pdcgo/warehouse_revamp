@@ -15,8 +15,9 @@ import (
 // interceptor (rsaSeed), every role of the given:
 //
 // 22 — selling:all wants to add a restock note (status ongoing, Product 1 10 pcs Rp 100.000, 1 earlier note, Warehouse 1,
-// Account 1 operational), call RestockRequestNoteAdd → new note shows on top with writer and time · target warehouse sees
-// new note.
+// Account 1 operational), call RestockRequestNoteAdd → new note first in the notes list, newest first, with writer and
+// time · target warehouse sees new note. The API's order: a restock PAGE draws each page oldest first
+// (the-restock-pages-notes-read-like-a-chat) — given 87, a frontend given.
 
 // rsaNotes is a restock's timeline, newest first, as `team` reads it through RestockRequestNoteList: the selling team
 // through the role's own client, the warehouse in-process as its owner.
@@ -40,7 +41,7 @@ func (w *rsaWorld) rsaNotes(t *testing.T, team, id uint64) []*inventoryv1.Restoc
 	return res.Msg.GetNotes()
 }
 
-// 22 — the new note is on top of the timeline, by the role's own person with a time, on the selling side; Warehouse 1 —
+// 22 — the new note is first in the notes list (newest first), by the role's own person with a time, on the selling side; Warehouse 1 —
 // the restock's target — reads the same note on top.
 func TestRestockAcceptance_22_AddARestockNote(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
@@ -61,15 +62,15 @@ func TestRestockAcceptance_22_AddARestockNote(t *testing.T) {
 
 		added := res.Msg.GetNote()
 
-		// new note shows on top with writer and time
+		// new note first in the notes list, newest first, with writer and time
 		mine := w.rsaNotes(t, rsaSelling1, r.GetId())
 		if len(mine) != 2 {
 			t.Fatalf("the timeline holds %d notes, want the earlier one and the new one: %v", len(mine), mine)
 		}
 
 		top := mine[0]
-		rsaWant(t, "new note shows on top", top.GetNote(), "titip ke driver")
-		rsaWant(t, "new note shows on top (its id)", top.GetId(), added.GetId())
+		rsaWant(t, "new note first in the notes list", top.GetNote(), "titip ke driver")
+		rsaWant(t, "new note first in the notes list (its id)", top.GetId(), added.GetId())
 		rsaWant(t, "with writer", top.GetCreatedByUserId(), w.person)
 		rsaWant(t, "on the selling side", top.GetSide(), inventoryv1.RestockNoteSide_RESTOCK_NOTE_SIDE_SELLING)
 		rsaWant(t, "the earlier note below it", mine[1].GetNote(), "catatan awal")

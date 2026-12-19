@@ -88,6 +88,7 @@ Kurir  [ Pilih kurir                              ⌄ ]        one for all, opti
 | --- | --- |
 | the order | the first with no number is up; filled, the next. A waiting transfer's own number (*602*, *#602*) scanned or typed puts that one up |
 | the same label twice | taken once — a gun that fires twice never fills the next box |
+| how many | ✅ at most 50 waiting transfers (`ShipScanDialog.tsx` `WAITING_MAX`), like the pick list's 50 — a 51st joins once one ships. Owner A, 2026-12-19 (revamp_dev Telegram, #478's ⚠ 2) |
 | shipping | one button, one call per transfer (⚠ marked). A refused one keeps its number and says why on its own row; one that left stays listed as *Dikirim* |
 | who | the sender's crew, from Keluar's header |
 | pinned by | *…/List/Scan to ship* |

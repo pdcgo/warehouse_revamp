@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Response as PwResponse } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, login, signInAs, today } from "../shared/metric_ground";
@@ -401,4 +401,171 @@ test.describe(`${GIVEN} (${C14})`, () => {
       });
     });
   }
+});
+
+// ── 37 · Warehouse 1, two processed, a label scanned for each ───────────────────────────────────────────────────────
+//
+// docs/acceptances/inventory/warehouse_transfer.md, section *send several*, given 37 (when *ship transfer*), as its ONE
+// role warehouse:owner. boxes-are-shipped-by-scanning-their-labels (docs/technical/frontend/warehouse_transfer_decision.md):
+// *Pindai untuk Dikirim* (Scan to Ship) from Keluar's header lists the boxes waiting to ship; a transfer has no number
+// before it ships, so each scanned label FILLS the box that is up — the first with no number (the list reads newest
+// first, so the newer of the two), then the next; the courier is picked once for all; one button, one ship call per
+// transfer. Seed words: Warehouse 1 = warehouse A, Warehouse 2 = warehouse B; the given's own product of S's (its own
+// restock, 2 onto A's rack) and its own two transfers of 1 unit A → B, processed by A.
+//   then: both transfers status shipped — Ship 2 Transfers sends one ship call per transfer, both OK; the dialog keeps
+//         both listed as Shipped; on Keluar each row reads Shipped; each transfer's own record is shipped and its page
+//         reads Shipped, the trail's step Processed → Shipped by the role's person.
+//   then: each transfer with the tracking number scanned for it — each call carried its own box's label; Keluar's row,
+//         the transfer's own record and its page each name that label, the other's nowhere.
+//   then: courier on both — both calls carried the one courier picked (JNE); each record holds it, and each transfer's
+//         page and Keluar row show the JNE badge.
+
+const C37 = "Warehouse 1 · status: process · 2 transfers · courier · a label scanned for each";
+// Two labels, different, unique to the run — the first scan's and the second's.
+const LABELS_37 = [`JXS37A${SUFFIX}`, `JXS37B${SUFFIX}`] as const;
+
+const g37 = { transfers: [] as string[] };
+
+test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => {
+  const r = WAREHOUSE[0];
+
+  // The given's own product, its own restock onto A's rack, and its two transfers — processed by A.
+  test.beforeAll(async () => {
+    test.setTimeout(120_000);
+    const p = await product("37");
+    const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+      teamId: ground.seller,
+      warehouseId: ground.whA,
+      financeAccountId: ground.restockAccount,
+      items: [{ productId: p.id, productCode: p.code, name: p.name, count: 2, total: 2 * PRICE }],
+    });
+    await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+      teamId: ground.whA,
+      requestId: restock.request.id,
+      lines: (restock.request.items as { id: string; count: string }[]).map((i) => ({
+        itemId: i.id,
+        receivedCount: i.count,
+        placements: [{ placementId: ground.rack, quantity: "2" }],
+      })),
+    });
+    g37.transfers = [];
+    for (let i = 0; i < 2; i++) {
+      const made = await asRoot(`${T}WarehouseTransferCreate`, {
+        teamId: ground.seller,
+        fromWarehouseId: ground.whA,
+        toWarehouseId: ground.whB,
+        lines: [{ productId: p.id, count: "1" }],
+      });
+      const id = String(made.transfer.id);
+      await asRoot(`${T}WarehouseTransferProcess`, { teamId: ground.whA, transferId: id });
+      g37.transfers.push(id);
+    }
+  });
+
+  test(`warehouse:owner ship transfer (${C37})`, async ({ page }) => {
+    const token = await login(username(r), PASSWORD);
+    // The waiting boxes read newest first (WarehouseTransferList, id DESC): the newer is up first, the older next.
+    const order = [...g37.transfers].sort((a, b) => Number(b) - Number(a));
+    const scanned: Record<string, string> = { [order[0]!]: LABELS_37[0], [order[1]!]: LABELS_37[1] };
+    const both = [...order];
+
+    // The given: A's person on Keluar — both rows processed, waiting to ship.
+    await signInAs(page, username(r), PASSWORD, ground.whA);
+    await page.goto("/inventories/transfer?direction=outgoing");
+    await expect(page.getByTestId("transfer-page")).toBeVisible();
+    for (const id of both) {
+      await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Processed");
+    }
+
+    // THE WHEN — Scan to Ship from Keluar's header: the courier once for all, a label scanned for each, one button.
+    await page.getByTestId("transfer-ship-scan").click();
+    const dialog = page.getByTestId("ship-scan-dialog");
+    await expect(dialog).toBeVisible();
+    for (const id of both) await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toHaveAttribute("data-state", "waiting");
+    await dialog.getByTestId("ship-scan-courier").getByRole("combobox").click();
+    await page.getByTestId(`shipment-channel-option-${COURIER}`).click();
+    const up = dialog.locator("[data-testid^='ship-scan-row-'][data-up]");
+    for (const id of order) {
+      // The first with no number is up; the scan fills it.
+      await expect(up).toHaveAttribute("data-testid", `ship-scan-row-${id}`);
+      const input = dialog.getByTestId("ship-scan-input");
+      await input.fill(scanned[id]!);
+      await input.press("Enter");
+      await expect(dialog.getByTestId(`ship-scan-code-${id}`)).toHaveText(scanned[id]!);
+      await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toHaveAttribute("data-state", "ready");
+    }
+    const submit = dialog.getByTestId("ship-scan-submit");
+    await expect(submit).toHaveText("Ship 2 Transfers");
+    const answers: PwResponse[] = [];
+    page.on("response", (res) => {
+      if (res.url().endsWith(`/warehouse.${T}WarehouseTransferShip`)) answers.push(res);
+    });
+    await submit.click();
+    await expect.poll(() => answers.length, { timeout: 15_000 }).toBe(2);
+    // What each call carried, by its transfer.
+    const sent: Record<string, Record<string, any>> = {};
+    for (const res of answers) {
+      const body = res.request().postDataJSON() as Record<string, any>;
+      sent[String(body.transferId)] = body;
+    }
+
+    await test.step("then: both transfers status shipped", async () => {
+      for (const res of answers) expect(res.ok(), `WarehouseTransferShip: ${res.status()}`).toBe(true);
+      expect(Object.keys(sent).sort()).toEqual([...both].sort());
+      // The dialog keeps both listed — left, Shipped.
+      for (const id of both) {
+        await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toHaveAttribute("data-state", "sent");
+        await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toContainText("Shipped");
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+
+      // Keluar: each row Shipped.
+      for (const id of both) {
+        await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Shipped");
+      }
+      // Each transfer's own record and page: shipped, the trail's step Processed → Shipped by the role's person.
+      for (const id of both) {
+        await openTransfer(page, id, "Shipped");
+        await shippedStep(page, token, id, r);
+      }
+    });
+
+    await test.step("then: each transfer with the tracking number scanned for it", async () => {
+      // Each call carried its own box's label.
+      for (const id of both) expect(sent[id]!.receipt).toBe(scanned[id]);
+
+      await page.goto("/inventories/transfer?direction=outgoing");
+      await expect(page.getByTestId("transfer-page")).toBeVisible();
+      for (const id of both) {
+        const other = both.find((x) => x !== id)!;
+        await expect(page.getByTestId(`transfer-receipt-${id}`)).toContainText(scanned[id]!);
+        await expect(page.getByTestId(`transfer-receipt-${id}`)).not.toContainText(scanned[other]!);
+      }
+      for (const id of both) {
+        const t = await detail(token, ground.whA, id);
+        expect(t.receipt).toBe(scanned[id]);
+        await openTransfer(page, id, "Shipped");
+        await expect(page.getByTestId("transfer-detail-tracking")).toContainText(scanned[id]!);
+      }
+    });
+
+    await test.step("then: courier on both", async () => {
+      // Both calls carried the one courier picked.
+      const channel = String(sent[both[0]!]!.shipmentId ?? "0");
+      expect(Number(channel), JSON.stringify(sent)).toBeGreaterThan(0);
+      for (const id of both) {
+        expect(String(sent[id]!.shipmentId)).toBe(channel);
+        const t = await detail(token, ground.whA, id);
+        expect(String(t.shipmentId)).toBe(channel);
+        await openTransfer(page, id, "Shipped");
+        await expect(page.getByTestId("transfer-detail-courier").getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
+      }
+      await page.goto("/inventories/transfer?direction=outgoing");
+      await expect(page.getByTestId("transfer-page")).toBeVisible();
+      for (const id of both) {
+        await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
+      }
+    });
+  });
 });

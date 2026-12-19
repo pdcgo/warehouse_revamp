@@ -7,6 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-19 · acceptance checks for hfrada's new screens
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Tested: acceptance checks for hfrada's new screens: the selling team's Batch list and batch page, several transfers sent in one walk and shipped by scan, Koreksi Jumlah Terima from the restock list's ⋯ — and the restock notes' order worded (#478)** | Nothing on the screen changes. Your acceptance list gains 15 checks (29 points) for screens that had none, worded as you accepted this morning: 12 points already read ok from passing tests (two server checks written today, and the screen checks — one new for a batch with nothing left, one for a note added on a restock page), the 17 browser points wait for the tester's specs. The note-order check now names the server's order (newest first) and a new check the restock page's (the newest at the foot, over the box). The tester tests it next. |
+
 ## 2026-12-18 · the analytic reads start coming from a code generator
 
 | What shipped | What it means for a person |

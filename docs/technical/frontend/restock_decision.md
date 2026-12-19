@@ -3626,7 +3626,7 @@ Catatan
 | the pages | still the server's, **newest first**: page 1 is the newest five (`RESTOCK_NOTES_PAGE`), page 2 the five before them. Only each page is turned over — `RestockRequestNoteListRequest` has no order to ask for, and nothing is asked of the server |
 | the pager | **over** the list, so going back in time is going up; still hidden while page 1 holds them all ([a-short-section-hides-its-pager](products_decision.md#a-short-section-hides-its-pager)) |
 | a note added | back to page 1, at its foot |
-| where | both restock pages' Catatan section (`RestockNoteTimeline addBelow`). ⚠ my scope: the list's ⋯ Catatan popup and Terima's read-only notes keep the last added on top — the owner asked on the page |
+| where | both restock pages' Catatan section (`RestockNoteTimeline addBelow`). ✅ the list's ⋯ Catatan popup and Terima's read-only notes keep the last added on top — owner A, 2026-12-19 (revamp_dev Telegram, #478's ⚠ 1): a popup is a glance at the latest note, so only the pages read like a chat |
 | test ids | `restock-note-timeline` carries `data-order="oldest-first"` on a page, `"newest-first"` in the popup and at Terima |
 | pinned by | *Features/Restock/RestockNoteTimeline*: *Read · a restock page, like a chat* (12 notes: 8–12, the pager over the list, › 3–7, › 1–2, an added note at page 1's foot); both detail pages' *Notes* stories at the new order |
 

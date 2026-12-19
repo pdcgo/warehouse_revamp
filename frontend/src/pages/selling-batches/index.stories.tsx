@@ -3,6 +3,7 @@ import { Text } from "@chakra-ui/react";
 import { useLocation, useParams } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { emptyBatchForStory } from "../../../.storybook/batchPriceStub";
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -206,7 +207,10 @@ export const CorrectPriceFromTheRow: Story = {
   },
 };
 
-/** A CS reads the rows only — no ⋯, no Koreksi Harga (the-owning-team-revalues-with-a-reason). */
+/**
+ * A CS reads the rows only — no ⋯, no Koreksi Harga (the-owning-team-revalues-with-a-reason). Acceptance:
+ * docs/acceptances/inventory/batch.md given 22.
+ */
 export const ACsReadsOnly: Story = {
   name: "Row Menu · a CS reads only",
   beforeEach: asRole(Role.SELLING_CS),
@@ -215,6 +219,22 @@ export const ACsReadsOnly: Story = {
 
     await expect(canvas.queryByTestId("selling-batches-actions-7003")).toBeNull();
     await expect(canvas.queryByRole("columnheader", { name: "Batch actions" })).toBeNull();
+  },
+};
+
+/**
+ * A BATCH WITH NOTHING LEFT KEEPS ITS ROW, marked Depleted in red (habis-is-red-and-tersedia-green) — 7003's last
+ * units went; the batch beside it still reads Available. Acceptance: docs/acceptances/inventory/batch.md given 27.
+ */
+export const ADepletedBatchKeepsItsRow: Story = {
+  name: "Rows · a batch with nothing left is depleted",
+  beforeEach: () => emptyBatchForStory(7003n),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("selling-batches-depleted-7003")).toHaveTextContent("Depleted");
+    await expect(canvas.queryByTestId("selling-batches-available-7003")).toBeNull();
+    await expect(canvas.getByTestId("selling-batches-available-7002")).toHaveTextContent("Available");
   },
 };
 

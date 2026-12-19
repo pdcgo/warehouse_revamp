@@ -68,7 +68,8 @@ export const Default: Story = {
     await expect(canvas.getByTestId("selling-batch-detail-arrived-amount")).toHaveTextContent("Rp 2.742.000");
     await expect(canvas.getByTestId("selling-batch-detail-used")).toHaveTextContent("30");
 
-    // Riwayat — this batch's two rows, not the product's third batch's.
+    // Riwayat — this batch's two rows, not the product's third batch's (7003, in the same warehouse: three rows in the
+    // lens). Acceptance: docs/acceptances/inventory/batch.md given 29.
     await waitFor(() => expect(historyRows(canvasElement)).toHaveLength(2));
     await expect(canvas.getByTestId("selling-batch-history-panel")).toHaveTextContent("After, in that warehouse");
 
@@ -131,7 +132,10 @@ export const CorrectPrice: Story = {
   },
 };
 
-/** A CS reads the batch only — no Koreksi Harga (the-owning-team-revalues-with-a-reason). */
+/**
+ * A CS reads the batch only — no Koreksi Harga (the-owning-team-revalues-with-a-reason). Acceptance:
+ * docs/acceptances/inventory/batch.md given 23.
+ */
 export const ACsReadsOnly: Story = {
   name: "Header · a CS reads only",
   beforeEach: asRole(Role.SELLING_CS),

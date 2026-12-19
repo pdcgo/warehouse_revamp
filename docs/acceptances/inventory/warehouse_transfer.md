@@ -104,3 +104,22 @@ Warehouse B signs for the box, counts it in, and corrects a wrong count.
 <tr><td>correction and its reason shown on the transfer</td><td>✅ ok</td></tr>
 <tr><td>received adjusted in transfer analytic metric</td><td>✅ ok</td></tr>
 </table>
+
+## send several
+
+Warehouse A ticks several transfers, picks them in one walk, and ships the boxes by scanning each one's label
+([several-transfers-are-picked-in-one-walk](../../technical/frontend/warehouse_transfer_decision.md#several-transfers-are-picked-in-one-walk),
+[boxes-are-shipped-by-scanning-their-labels](../../technical/frontend/warehouse_transfer_decision.md#boxes-are-shipped-by-scanning-their-labels)).
+Each transfer is its own process and ship call, as in [send](#send).
+
+<table style="border-collapse: collapse; text-align: left;" border="1">
+<tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
+<tr><td rowspan="2" valign="top">36</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: created</li><li>2 transfers to <code>Warehouse 2</code></li><li><code>Product 1</code> on <code>Rack 1</code> and <code>Rack 2</code></li><li>both ticked</li></ul></td><td rowspan="2" valign="top">process transfer</td><td>both transfers status process</td><td>✅ ok</td></tr>
+<tr><td>one pick list names the racks of both</td><td>✅ ok</td></tr>
+<tr><td rowspan="3" valign="top">37</td><td rowspan="3" valign="top"><code>e2e</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: process</li><li>2 transfers</li><li>courier</li><li>a label scanned for each</li></ul></td><td rowspan="3" valign="top">ship transfer</td><td>both transfers status shipped</td><td>✅ ok</td></tr>
+<tr><td>each transfer with the tracking number scanned for it</td><td>✅ ok</td></tr>
+<tr><td>courier on both</td><td>✅ ok</td></tr>
+<tr><td rowspan="3" valign="top">38</td><td rowspan="3" valign="top"><code>frontend</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: process</li><li>3 transfers waiting</li><li>labels scanned</li></ul></td><td rowspan="3" valign="top">ship transfer</td><td>each scan fills the next transfer with no number</td><td>✅ ok</td></tr>
+<tr><td>same label scanned twice taken once</td><td>✅ ok</td></tr>
+<tr><td>transfer's own number scanned puts it up next</td><td>✅ ok</td></tr>
+</table>

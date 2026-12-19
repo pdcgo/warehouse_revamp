@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page, Response as PwResponse } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, login, signInAs, today } from "../shared/metric_ground";
@@ -360,4 +360,199 @@ test.describe(`${GIVEN} (${C12})`, () => {
       await seller.close();
     });
   }
+});
+
+// ── 36 · Warehouse 1, two created, both ticked — one walk ───────────────────────────────────────────────────────────
+//
+// docs/acceptances/inventory/warehouse_transfer.md, section *send several*, given 36 (when *process transfer*), as its ONE
+// role warehouse:owner. several-transfers-are-picked-in-one-walk (docs/technical/frontend/warehouse_transfer_decision.md):
+// on Keluar a transfer just opened has a box; the BulkBar's *Ambil* (Pick) opens ONE pick list for the ticked ones
+// (`/inventories/transfer/pick?ids=a,b`), the product counted there once for both; the button under the list marks the
+// ticked ones Processed — each by its own WarehouseTransferProcess call (the long way, each answering for itself).
+// Seed words: Warehouse 1 = warehouse A, Warehouse 2 = warehouse B, Rack 1 = the small rack, Rack 2 = the big one, and
+// Product 1 = this given's own product of S's — its own restock: 2 on Rack 1, 6 on Rack 2. Two transfers of it A → B,
+// 2 units then 3, so the out-leg (the fewest first) takes the first's from Rack 1 and the second's from Rack 2.
+//   then: one pick list names the racks of both — read on the list the when walks, BEFORE it is marked (a marked
+//         transfer is left out of the walk, its racks leave the list): the one address names both; the details read
+//         2 transfers over 2 racks; Product (the view it opens on) has Product 1 once, for 2 transfers, a pill per rack
+//         with both transfers' units summed; Per Transfer gives each transfer's card exactly the racks its own picks
+//         carry (WarehouseTransferDetail).
+//   then: both transfers status process — Mark 2 Transfers Processed sends one process call per transfer, both OK; on the
+//         list each is left out, Processed; back on Keluar each row reads Processed and its box is off; each transfer's
+//         own record is in process and its page reads Processed, the trail's step by the role's person.
+
+const C36 = "Warehouse 1 · status: created · 2 transfers to Warehouse 2 · Product 1 on Rack 1 and Rack 2 · both ticked";
+const ON_RACK_1 = 2; // Product 1 on Rack 1 (the small rack) — fewer, so taken first
+const ON_RACK_2 = 6; // Product 1 on Rack 2 (the big rack)
+const SENT_36 = [2, 3]; // the first transfer empties Rack 1, the second takes from Rack 2
+
+type RackTake = { rack: string; units: number };
+
+const g36 = { product: { id: "", code: "", name: "" } as Product, transfers: [] as string[] };
+
+// The racks a card names — exactly these pills (RackStack: `<prefix>-<rack>`, its name `-name` and units `-count` under
+// the same prefix, so those are skipped), each its rack's code and its units.
+async function pillsAre(scope: Locator, prefix: string, takes: RackTake[]) {
+  const codeOf: Record<string, string> = { [ground.rackSmall]: RACK_SMALL, [ground.rackBig]: RACK_BIG };
+  await expect(scope.locator(`[data-testid^='${prefix}-']:not([data-testid$='-name']):not([data-testid$='-count'])`)).toHaveCount(
+    takes.length,
+  );
+  for (const take of takes) {
+    const pill = scope.getByTestId(`${prefix}-${take.rack}`);
+    await expect(pill).toHaveAttribute("data-rack-code", codeOf[take.rack]!);
+    await expect(pill).toHaveAttribute("data-quantity", String(take.units));
+    await expect(pill.getByTestId(`${prefix}-${take.rack}-count`)).toHaveText(String(take.units));
+  }
+}
+
+test.describe(`warehouse:owner wants to send several transfers (${C36})`, () => {
+  const r = WAREHOUSE[0];
+
+  // The given's own Product 1, its own restock onto Rack 1 and Rack 2, and its two transfers — still created.
+  test.beforeAll(async () => {
+    test.setTimeout(120_000);
+    const p = await product("36");
+    const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+      teamId: ground.seller,
+      warehouseId: ground.whA,
+      financeAccountId: ground.restockAccount,
+      items: [{ productId: p.id, productCode: p.code, name: p.name, count: ON_RACK_1 + ON_RACK_2, total: (ON_RACK_1 + ON_RACK_2) * PRICE }],
+    });
+    await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+      teamId: ground.whA,
+      requestId: restock.request.id,
+      lines: (restock.request.items as { id: string; count: string }[]).map((i) => ({
+        itemId: i.id,
+        receivedCount: i.count,
+        placements: [
+          { placementId: ground.rackSmall, quantity: String(ON_RACK_1) },
+          { placementId: ground.rackBig, quantity: String(ON_RACK_2) },
+        ],
+      })),
+    });
+    g36.product = p;
+    g36.transfers = [];
+    for (const count of SENT_36) {
+      const made = await asRoot(`${T}WarehouseTransferCreate`, {
+        teamId: ground.seller,
+        fromWarehouseId: ground.whA,
+        toWarehouseId: ground.whB,
+        lines: [{ productId: p.id, count: String(count) }],
+      });
+      g36.transfers.push(String(made.transfer.id));
+    }
+  });
+
+  test(`warehouse:owner process transfer (${C36})`, async ({ page }) => {
+    const both = [...g36.transfers];
+    const pid = g36.product.id;
+    const token = await login(username(r), PASSWORD);
+
+    // What each transfer carries — the racks the system chose at create (a-transfer-takes-from-the-sender-at-create).
+    const carried: Record<string, RackTake[]> = {};
+    for (const id of both) {
+      const t = await detail(token, ground.whA, id);
+      expect(t.status).toBe("WAREHOUSE_TRANSFER_STATUS_CREATED");
+      const item = (t.items as Record<string, any>[])[0]!;
+      carried[id] = (item.picks as { placementId: string; quantity: string }[]).map((p) => ({
+        rack: String(p.placementId),
+        units: Number(p.quantity),
+      }));
+    }
+    // The given: Product 1 on Rack 1 and Rack 2 — between them the two transfers take from both.
+    expect([...new Set(both.flatMap((id) => carried[id]!.map((p) => p.rack)))].sort(), JSON.stringify(carried)).toEqual(
+      [ground.rackSmall, ground.rackBig].sort(),
+    );
+
+    // The given: A's person on Keluar — both rows just opened, both ticked; the card counts them.
+    await signInAs(page, username(r), PASSWORD, ground.whA);
+    await page.goto("/inventories/transfer?direction=outgoing");
+    await expect(page.getByTestId("transfer-page")).toBeVisible();
+    for (const id of both) {
+      await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Created");
+      await page.getByTestId(`transfer-pick-${id}`).click();
+      await expect(page.getByTestId(`transfer-pick-${id}`).locator("input")).toBeChecked();
+    }
+    await expect(page.getByTestId("transfer-bulk-count")).toHaveText("2 selected");
+
+    // THE WHEN — the card's Pick: ONE pick list for both, no dialog.
+    await page.getByTestId("transfer-bulk-pick").click();
+    await expect(page).toHaveURL(/\/inventories\/transfer\/pick\?/);
+    await expect(page.getByTestId("pick-order-page")).toBeVisible({ timeout: 15_000 });
+    for (const id of both) await expect(page.getByTestId(`pick-order-row-${id}`)).toBeVisible();
+
+    // Read on the list the when walks, before it is marked: once marked, a transfer is left out and its racks go.
+    await test.step("then: one pick list names the racks of both", async () => {
+      const asked = (new URL(page.url()).searchParams.get("ids") ?? "").split(",").filter(Boolean);
+      expect([...asked].sort()).toEqual([...both].sort());
+      await expect(page.getByTestId("pick-details-orders")).toHaveText("2");
+      await expect(page.getByTestId("pick-details-racks")).toHaveText("2");
+
+      // Product, the view it opens on: Product 1 once, for both transfers, each rack once with both transfers' units.
+      await expect(page.getByTestId("pick-view-product")).toHaveAttribute("data-state", "checked");
+      const card = page.getByTestId(`pick-line-${pid}`);
+      await expect(card).toContainText("for 2 transfers");
+      const summed = new Map<string, number>();
+      for (const take of both.flatMap((id) => carried[id]!)) summed.set(take.rack, (summed.get(take.rack) ?? 0) + take.units);
+      await pillsAre(card, `pick-shelf-${pid}`, [...summed].map(([rack, units]) => ({ rack, units })));
+
+      // Per Transfer: each transfer's card names exactly the racks its own picks carry.
+      await page.getByTestId("pick-view-awb").click();
+      await expect(page.getByTestId("pick-view-awb")).toHaveAttribute("data-state", "checked");
+      for (const id of both) await pillsAre(page.getByTestId(`pick-awb-${id}`), `pick-awb-shelf-${id}-${pid}`, carried[id]!);
+      await page.getByTestId("pick-view-product").click();
+      await expect(page.getByTestId("pick-view-product")).toHaveAttribute("data-state", "checked");
+    });
+
+    // THE WHEN, on: the product counted by hand once for both (Fill), each transfer ticked once fulfilled, and the button
+    // under the list — one process call per transfer, each answering for itself.
+    await page.getByTestId(`pick-line-fill-${pid}`).click();
+    for (const id of both) {
+      await expect(page.getByTestId(`pick-order-row-${id}`)).toHaveAttribute("data-fulfilled", "true");
+      await page.getByTestId(`pick-order-check-${id}`).click();
+    }
+    const mark = page.getByTestId("pick-order-set-packed");
+    await expect(mark).toHaveText("Mark 2 Transfers Processed");
+    await expect(page.getByTestId("pick-order-set-note")).toContainText("can no longer cancel");
+    const answers: PwResponse[] = [];
+    page.on("response", (res) => {
+      if (res.url().endsWith(`/warehouse.${T}WarehouseTransferProcess`)) answers.push(res);
+    });
+    await mark.click();
+    await expect.poll(() => answers.length, { timeout: 15_000 }).toBe(2);
+
+    await test.step("then: both transfers status process", async () => {
+      for (const res of answers) expect(res.ok(), `WarehouseTransferProcess: ${res.status()}`).toBe(true);
+      const sentFor = answers.map((res) => String((res.request().postDataJSON() as Record<string, unknown>).transferId));
+      expect(sentFor.sort()).toEqual([...both].sort());
+
+      // On the list: each marked one stays listed, left out of the walk, Processed beside it.
+      for (const id of both) {
+        await expect(page.getByTestId(`pick-order-left-out-${id}`)).toBeVisible();
+        await expect(page.getByTestId(`pick-order-fulfilled-${id}`)).toContainText("Processed");
+      }
+
+      // Back where the list was opened — Keluar: each row Processed, its box off (nothing left to pick).
+      await page.getByTestId("pick-order-back").click();
+      await expect(page).toHaveURL(/\/inventories\/transfer(\?|$)/);
+      await expect(page.getByTestId("transfer-page")).toBeVisible();
+      for (const id of both) {
+        await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Processed");
+        await expect(page.getByTestId(`transfer-pick-${id}`).locator("input")).toBeDisabled();
+      }
+
+      // Each transfer's own record and its page: in process, the trail's step Created → Processed by the role's person.
+      for (const id of both) {
+        const t = await detail(token, ground.whA, id);
+        expect(t.status).toBe("WAREHOUSE_TRANSFER_STATUS_PROCESS");
+        const log = (t.logs as Record<string, any>[]).find((l) => l.toStatus === "WAREHOUSE_TRANSFER_STATUS_PROCESS");
+        expect(log, JSON.stringify(t.logs)).toBeTruthy();
+
+        await openTransfer(page, id, "Processed");
+        const step = page.getByTestId(`transfer-timeline-${log!.id}`);
+        await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Processed");
+        await expect(step.getByTestId(`transfer-timeline-${log!.id}-by`)).toContainText(personName(r));
+      }
+    });
+  });
 });

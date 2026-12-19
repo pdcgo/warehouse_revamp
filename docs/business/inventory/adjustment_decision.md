@@ -207,6 +207,8 @@ Which day the Analytic and supplier figures move is asked separately. ⚠ Not bu
 
 ✅ Built 2026-11-13 (screens) — the prototype is live: *Correct Received Count* on the restock and transfer pages of the receiving warehouse (its Owner and Admin, Root stamped *by Root team*; accepted only; an icon on a phone, the ⋯ menu on a transfer), the form and its phone sheet on the server's facts (what the batch still holds, the racks holding the product), its refusals inline and the server's own message, the confirm; the lines' *corrected from N* and *Kurang N (correction)*, the history row with reason and who, the selling team's *worth Rp … · borne by the selling team*, and the batch's history row. Stories `features/receivedCount/ReceivedCount.stories.tsx`, e2e `the_received_count_is_corrected.spec.ts`.
 
+🔄 **2026-12-19 (owner, "A" to the acceptance rows of #478)** — *never in list rows* no longer holds for the restock list: *Koreksi Jumlah Terima* also sits in a *Diterima* row's ⋯ there ([the-list-corrects-a-received-count-from-its-menu](../../technical/frontend/restock_decision.md#the-list-corrects-a-received-count-from-its-menu), the owner's word of 2026-12-17). Who may correct, the form, the confirm and the result stay this entry's; the transfer list keeps it off its rows. Acceptance: [restock.md given 86](../../acceptances/inventory/restock.md#correct-from-the-list).
+
 ---
 
 ## a-received-count-correction-counts-on-its-own-day

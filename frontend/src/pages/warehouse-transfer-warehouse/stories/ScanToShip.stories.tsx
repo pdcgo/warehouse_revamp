@@ -14,7 +14,10 @@ import {
 import { WAREHOUSE_META, loaded } from "./kit";
 
 // PINDAI UNTUK DIKIRIM (boxes-are-shipped-by-scanning-their-labels) with three boxes waiting (609, 602, 601) — a transfer
-// has no tracking number before it ships, so each scan FILLS the one that is up, then the next is up.
+// has no tracking number before it ships, so each scan FILLS the one that is up, then the next is up. Acceptance:
+// docs/acceptances/inventory/warehouse_transfer.md given 38 — *Each scan fills the next* (each scan fills the next
+// transfer with no number · the same label scanned twice taken once), *Another is put up* (a transfer's own number
+// scanned puts it up next).
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Transfers/List/Scan to ship",

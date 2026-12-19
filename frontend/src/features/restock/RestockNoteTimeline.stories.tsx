@@ -354,6 +354,31 @@ export const AnAddLandsOnTop: Story = {
   },
 };
 
+// ON A RESTOCK PAGE THE ADD LANDS LAST, RIGHT OVER THE BOX (`addBelow`, the-restock-pages-notes-read-like-a-chat) — one
+// earlier note, a new one added: drawn oldest first, the new note the last in the list and the box right under it.
+// Acceptance: docs/acceptances/inventory/restock.md given 87.
+export const OnARestockPageAnAddLandsLast: Story = {
+  name: "Add · on a restock page, last over the box",
+  args: { addBelow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("restock-note-list");
+    await expect(noteTexts(canvasElement)).toEqual(["Untuk promo 10.10"]);
+
+    await userEvent.type(canvas.getByTestId("restock-note-add-input"), "Titip ke driver", { delay: 10 });
+    await userEvent.click(canvas.getByTestId("restock-note-add-submit"));
+
+    await waitFor(() => expect(noteTexts(canvasElement)).toEqual(["Untuk promo 10.10", "Titip ke driver"]));
+    const notes = drawnNotes(canvasElement);
+    const last = notes[notes.length - 1]!;
+    const box = canvas.getByTestId("restock-note-add");
+    // Right over the box: the box comes after the last note, and starts below it.
+    await expect(last.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvas.getByTestId("restock-note-list").compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.getBoundingClientRect().top + 1);
+  },
+};
+
 // BLANK IS NO NOTE — spaces alone keep Tambah Catatan off, and nothing is sent.
 export const BlankKeepsTheButtonOff: Story = {
   name: "Add · blank is off",
