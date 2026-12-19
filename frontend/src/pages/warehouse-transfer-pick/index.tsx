@@ -117,8 +117,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
       check: (id) => t("warehouseTransfer.pick.check", { id }),
       open: (id) => t("warehouseTransfer.pick.open", { id }),
       leftOut: t("warehouseTransfer.pick.leftOut"),
-      set: (count) =>
-        count > 0 ? t("warehouseTransfer.pick.setProcessed", { count }) : t("warehouseTransfer.pick.set"),
+      set: t("warehouseTransfer.pick.set"),
       setNote: (
         <>
           <Span me="1.5">{t("warehouseTransfer.pick.setNote")}</Span>

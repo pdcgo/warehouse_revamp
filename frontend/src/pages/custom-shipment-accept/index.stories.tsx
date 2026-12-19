@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { A_01_1, confirmAccept, count, countWhole, expectAccept, place } from "../../features/receiving/storyReceiving";
-import { DESKTOP, PHONE, WAREHOUSE_META, resolutionCalls, warehouseAt } from "../../features/restockResolution/storyKit";
+import { atThePhonesFoot, isABottomDrawer } from "../../components/chrome/phoneFootStory";
+import { A_01_1, acceptControl, confirmAccept, count, countWhole, expectAccept, place } from "../../features/receiving/storyReceiving";
+import { PHONE, WAREHOUSE_META, resolutionCalls, warehouseAt } from "../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 
 // TERIMA — the warehouse counts an inbound custom shipment in, on a page of its own (the restock's and the transfer's
@@ -18,7 +19,6 @@ const meta = {
   title: "Pages/Warehouse/Inventories/Custom Shipments/Accept",
   component: Accept902,
   ...WAREHOUSE_META,
-  globals: DESKTOP,
 } satisfies Meta;
 
 export default meta;
@@ -58,13 +58,27 @@ export const Default: Story = {
   },
 };
 
+/**
+ * A PHONE — Terima across the foot of the screen, what it waits for over it (a-foot-button-takes-the-tab-bars-place); its
+ * confirm a drawer from the bottom (a-phones-dialog-is-a-drawer), which sends the count.
+ */
 export const Mobile: Story = {
   globals: PHONE,
   play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
+    const canvas = await loaded(canvasElement);
 
     await expect(window.innerWidth).toBe(390);
+    await atThePhonesFoot(acceptControl(canvasElement));
     await fitsTheScreen(canvasElement);
+
+    await countWhole(canvasElement, 73n, A_01_1);
+    await expectAccept(canvasElement, true);
+    await userEvent.click(acceptControl(canvasElement));
+    const confirm = await screen.findByTestId("confirm-action");
+    await isABottomDrawer(await screen.findByRole("alertdialog"));
+    await userEvent.click(confirm);
+    await canvas.findByTestId("inbound-detail-page", {}, { timeout: 5000 });
+    await expect(resolutionCalls().map((c) => c.rpc)).toEqual(["CustomShipmentReceive"]);
   },
 };
 

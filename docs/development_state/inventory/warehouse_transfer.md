@@ -1,5 +1,11 @@
 # Development state — inventory / warehouse_transfer
 
+✅ **2026-12-19 (later): the warehouse's transfer page on a phone, and its note** — screens only, no backend
+([the-transfers-note-is-its-own-section](../../technical/frontend/warehouse_transfer_decision.md#the-transfers-note-is-its-own-section)).
+Its acts are at the foot of the screen (`transfer-detail-foot`), Terima's and Cetak's on their pages too; what the three
+warehouse pages share, and the test ids that moved, are in
+[custom_shipment_warehouse.md](custom_shipment_warehouse.md). The selling team's transfer page is not reworked.
+
 ✅ **2026-12-19: Terima Transfer is the restock's accept page** — screens only, no backend
 ([terima-transfer-is-the-restocks-accept-page](../../technical/frontend/warehouse_transfer_decision.md#terima-transfer-is-the-restocks-accept-page)).
 New `features/receiving/`: `ReceiveBoxView` (the body both accept pages mount), `source.ts` (what a transfer has none of),

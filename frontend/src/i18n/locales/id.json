@@ -1949,7 +1949,8 @@
       "arrivedNote": "Restok ini baru Tiba — label tanpa penempatan, dan jumlahnya dari yang dipesan. Setelah diterima, labelnya per penempatan.",
       "printShortcut": "Cetak (Ctrl+P)",
       "nothingToPrint": "Tidak ada label untuk dicetak — semua jumlahnya 0.",
-      "headingMany": "Label · {{count}} Restok",
+      "headingMany": "{{count}} Restok",
+      "titleMany": "Label",
       "backAny": "Kembali",
       "restocks": {
         "title": "Restok",
@@ -3688,8 +3689,8 @@
       "unknown": "Tidak ada di order ini: {{code}}",
       "over": "{{name}} — melebihi jumlah pesanan",
       "complete": "Semua barang sudah pas",
-      "setPicked": "Tandai Sudah Diambil",
-      "setPacked": "Tandai Selesai Dikemas"
+      "setPicked": "Sudah Diambil",
+      "setPacked": "Selesai Dikemas"
     },
     "pending": {
       "barcode": {}
@@ -5745,9 +5746,11 @@
       "good": "Baik",
       "statProducts": "Produk",
       "statSent": "{{count}} pcs dikirim",
+      "noNote": "Tim tidak menulis catatan.",
       "statRacks": "Rak diambil",
       "statOfSent": "dari {{count}} dikirim",
-      "statIntoStock": "masuk stok"
+      "statIntoStock": "masuk stok",
+      "noteFromTeam": "Catatan dari tim"
     },
     "accept": {
       "heading": "Terima Transfer",
@@ -5833,7 +5836,7 @@
     },
     "labels": {
       "heading": "Label · Transfer #{{id}}",
-      "headingMany": "Label · {{count}} Transfer",
+      "headingMany": "{{count}} Transfer",
       "back": "Kembali ke Transfer #{{id}}",
       "warehouseOnly": "Hanya gudang yang menerima transfer yang dapat mencetak labelnya.",
       "notPrintableTitle": "Transfer #{{id}} belum bisa dilabeli",
@@ -5868,8 +5871,6 @@
       "check": "Centang transfer {{id}}",
       "open": "Buka transfer {{id}}",
       "leftOut": "Tidak ikut diambil",
-      "setProcessed_one": "Tandai {{count}} Transfer Selesai Diproses",
-      "setProcessed_other": "Tandai {{count}} Transfer Selesai Diproses",
       "setNote": "Setelah ditandai, tim penjual tidak bisa membatalkannya lagi.",
       "processed_one": "{{count}} transfer selesai diproses",
       "processed_other": "{{count}} transfer selesai diproses",
@@ -5888,7 +5889,7 @@
           "reason": "Tiap transfer dibaca dan ditandai satu per satu: satu panggilan per transfer. Butuh RPC yang membaca dan menandai beberapa transfer dalam satu panggilan."
         }
       },
-      "set": "Tandai Selesai Diproses"
+      "set": "Selesai Diproses"
     },
     "shipScan": {
       "courierHint": "Opsional, dan berlaku untuk semua transfer yang dikirim di sini.",
@@ -7020,6 +7021,7 @@
       "created": "Dibuat",
       "from": "Dari",
       "status": "Status",
+      "pickFrom": "Ambil dari",
       "firstAndMore": "{{productCode}} +{{count}} lainnya",
       "addTag": "Tambah tag",
       "freight": "Ongkir"
@@ -7121,6 +7123,10 @@
       "owedByTeam": "{{amount}} — ditagih ke {{team}}",
       "lines": "Barang",
       "brokenHint": "Unit rusak restok #{{id}} — tidak pernah di rak.",
+      "info": "Info",
+      "noNote": "Tim tidak menulis catatan.",
+      "statProducts": "Produk",
+      "statRacks": "Rak diambil",
       "noteFromTeam": "Catatan dari tim"
     },
     "pick": {
@@ -7135,9 +7141,7 @@
       "check": "Centang paket {{id}}",
       "open": "Buka paket {{id}}",
       "leftOut": "Tidak ikut diambil",
-      "setPicked_one": "Tandai {{count}} Paket Sudah Diambil",
-      "setPicked_other": "Tandai {{count}} Paket Sudah Diambil",
-      "set": "Tandai Sudah Diambil",
+      "set": "Sudah Diambil",
       "picked_one": "{{count}} paket diambil",
       "picked_other": "{{count}} paket diambil",
       "empty": {
@@ -7152,7 +7156,7 @@
     },
     "timeline": {
       "title": "Riwayat",
-      "created": "Diminta",
+      "created": "Dibuat",
       "picked": "Diambil",
       "handedOver": "Diserahkan ke kurir",
       "cancelled": "Dibatalkan",
@@ -7205,34 +7209,30 @@
       "badgeHint_one": "{{count}} unit tidak ketemu di gudang — tim yang memutuskan",
       "badgeHint_other": "{{count}} unit tidak ketemu di gudang — tim yang memutuskan",
       "title": "Barang Tidak Ketemu · Paket #{{id}}",
-      "warning": "Paket tetap Diminta — {{team}} yang memutuskan: membatalkan atau menunggu. Gudang tidak membatalkan, dan stok tidak berubah: hitung stok yang menemukan kekurangannya.",
-      "warningReship": "Paket tetap Diminta — {{team}} yang memutuskan: membatalkan atau menunggu. Gudang tidak membatalkan; stok rak tidak berubah.",
-      "otherRack": "Ada di rak lain? Ambil saja dari sana — hitung stok berikutnya merapikan raknya. Catat di sini hanya yang tidak ada di rak mana pun.",
-      "brokenHint": "Unit rusak restok #{{id}} — tidak pernah di rak. Catat unit yang tidak ketemu atau sudah dibuang.",
+      "warning": "Beritahu ke tim bahwa barang yang diminta tidak ditemukan, mereka akan memutuskan untuk membatalkan atau menunggu gudang menemukan kembali barang yang diminta.",
+      "warningShort": "Beritahu ke tim bahwa barang yang diminta tidak ditemukan.",
       "ofBroken": "×{{count}} rusak",
-      "missing": "Tidak ketemu",
       "missingOf": "Tidak ketemu — {{name}}",
       "note": "Catatan untuk tim",
       "notePlaceholder": "Contoh: sudah cek A-01-1 dan rak di sebelahnya",
       "total_one": "{{count}} unit tidak ketemu",
       "total_other": "{{count}} unit tidak ketemu",
       "waiting": "Isi berapa yang tidak ketemu",
-      "confirm": "Catat Barang Tidak Ketemu",
+      "confirm": "Catat",
       "toast": "Barang tidak ketemu dicatat",
       "toastDetail": "{{team}} melihatnya di paket ini dan memutuskan.",
       "lineRack": "{{name}} ×{{count}} · rak {{rack}}",
       "lineNoRack": "{{name}} ×{{count}} · tidak ada rak tercatat",
       "lineBroken": "{{name}} ×{{count}} · rusak, tidak pernah di rak",
       "trailTitle": "Barang tidak ketemu",
-      "trailWarehouse": "Paket tetap Diminta — {{team}} yang memutuskan: batalkan atau tunggu.",
-      "trailSelling": "Dari {{warehouse}} · paket tetap Diminta — batalkan, atau tunggu.",
       "notice": {
         "sellingTitle": "{{warehouse}} tidak menemukan barangnya",
         "sellingSample": "Paket tetap Diminta. Batalkan bila tidak bisa menunggu — unitnya kembali tercatat di rak asalnya, dan hitung stok gudang menemukan kekurangannya.",
         "sellingReship": "Paket tetap Diminta. Batalkan bila tidak bisa menunggu — stok rak tidak berubah.",
-        "warehouseTitle": "Barang tidak ketemu sudah dicatat · {{when}}",
-        "warehouse": "Menunggu keputusan {{team}} — batalkan, atau tunggu. Ternyata ketemu? Pindai seperti biasa."
-      }
+        "warehouseTitle": "Barang tidak ketemu, dicatat pada {{date}}"
+      },
+      "enter": "Masukkan jumlah yang tidak ketemu.",
+      "rowBadge": "{{count}} tidak ketemu"
     },
     "tags": {
       "title": "Tag",
@@ -7570,9 +7570,7 @@
       "leftOut": "Tidak ikut diambil — bukan Dikemas",
       "checkAll": "Centang semua yang terpenuhi",
       "check": "Centang pesanan {{id}}",
-      "open": "Buka pesanan {{id}}",
-      "setPacked_one": "Tandai {{count}} Pesanan Selesai Dikemas",
-      "setPacked_other": "Tandai {{count}} Pesanan Selesai Dikemas"
+      "open": "Buka pesanan {{id}}"
     },
     "nothing": {
       "title": "Tidak ada yang perlu diambil",

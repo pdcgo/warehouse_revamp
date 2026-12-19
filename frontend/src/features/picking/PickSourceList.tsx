@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Box, Button, Checkbox, Flex, Icon, Stack, StackSeparator, Text } from "@chakra-ui/react";
 import { ListChecks, PackageCheck } from "lucide-react";
 
+import { ButtonCount } from "../../components/chrome/ButtonCount";
 import { Section } from "../../components/chrome/DetailSection";
 import { PickQty } from "./pickParts";
 
@@ -32,8 +33,8 @@ export interface PickSourceWords {
   open: (id: string) => string;
   /** Under the status of one that is not picked here. */
   leftOut: string;
-  /** The button — with how many are ticked, 0 for none. */
-  set: (count: number) => string;
+  /** The button's act, short — how many are ticked is drawn after it, in a circle (ButtonCount). */
+  set: string;
   /** Under the button — what marking them means, when that has to be said. */
   setNote?: ReactNode;
 }
@@ -171,7 +172,8 @@ export function PickSourceList({
               data-testid="pick-order-set-packed"
             >
               <Icon as={PackageCheck} boxSize="4" />
-              {words.set(tickedCount)}
+              {words.set}
+              <ButtonCount count={tickedCount} testId="pick-order-set-count" />
             </Button>
             {words.setNote && (
               <Text fontSize="xs" color="fg.muted" data-testid="pick-order-set-note">

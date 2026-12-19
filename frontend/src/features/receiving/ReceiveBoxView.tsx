@@ -7,7 +7,7 @@ import { PackageCheck } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { ProductPlace } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { PcsMark } from "../../components/badges/PcsMark";
-import { CompactActions } from "../../components/chrome/CompactActions";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import type { ReadyLineItem } from "../../components/feedback/ReadyLine";
@@ -405,8 +405,8 @@ export function ReceiveBoxView<T extends BoxItem>({
       style={{ ["--accept-header-h" as string]: `${header.height}px` }}
     >
       {/* The action header rides at the top of the scroll: on a long delivery Terima and what it waits for must stay in
-          reach. On a phone it is ONE row — back, the title, the status, Terima as its icon
-          (the-phone-header-is-one-row, a-phone-header-action-is-an-icon) — and the progress comes down under it. */}
+          reach. On a phone it is ONE row — back, the title, the status (the-phone-header-is-one-row) — and Terima with its
+          progress is at the foot of the screen instead (a-foot-button-takes-the-tab-bars-place). */}
       <Box
         ref={headerRef}
         position="sticky"
@@ -425,22 +425,7 @@ export function ReceiveBoxView<T extends BoxItem>({
           {badge}
           <Spacer />
 
-          {mobile ? (
-            <CompactActions
-              menuLabel={t("restock.accept.actions")}
-              actions={[
-                {
-                  id: "accept",
-                  label: action,
-                  icon: PackageCheck,
-                  primary: true,
-                  disabled: !ready || busy,
-                  testId: "accept-submit",
-                  onClick: () => setConfirmOpen(true),
-                },
-              ]}
-            />
-          ) : (
+          {!mobile && (
             <>
               {progress}
               {/* The same icon as the act that opened this page — an-action-button-carries-its-icon. */}
@@ -459,7 +444,6 @@ export function ReceiveBoxView<T extends BoxItem>({
         </Flex>
       </Box>
 
-      {mobile && progress}
       {marks}
 
       {submitError && (
@@ -499,13 +483,36 @@ export function ReceiveBoxView<T extends BoxItem>({
         </>
       )}
 
-      {/* Accepting moves stock and cannot be undone, so it confirms first. One dialog for both shells — the desktop
-          button and the phone's icon both open it. It SAYS THE COUNT (the-confirm-says-the-count): the figures first, then
+      {/* ON A PHONE TERIMA IS AT THE FOOT OF THE SCREEN (a-foot-button-takes-the-tab-bars-place) — how far the count has
+          got over it, the button across the screen; the shell's tab bar is gone while it is there. */}
+      {mobile && (
+        <PhoneFoot testId="accept-foot">
+          <Stack gap="2">
+            {progress}
+            <Button
+              colorPalette="brand"
+              size="md"
+              w="full"
+              disabled={!ready}
+              loading={busy}
+              data-testid="accept-submit"
+              onClick={() => setConfirmOpen(true)}
+            >
+              <Icon as={PackageCheck} boxSize="4" />
+              {action}
+            </Button>
+          </Stack>
+        </PhoneFoot>
+      )}
+
+      {/* Accepting moves stock and cannot be undone, so it confirms first. One confirm for both shells — a dialog on a
+          desktop, a drawer from the bottom on a phone (a-phones-dialog-is-a-drawer). It SAYS THE COUNT (the-confirm-says-the-count): the figures first, then
           what happens to them. */}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         destructive={false}
+        sheetOnPhone
         title={confirmTitle}
         confirmLabel={t("restock.accept.confirm.label")}
         onConfirm={submit}

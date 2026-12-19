@@ -1966,7 +1966,8 @@
       "arrivedNote": "This restock has only Arrived — its labels carry no placement, and the counts are what was ordered. Once accepted, its labels are per placement.",
       "printShortcut": "Print (Ctrl+P)",
       "nothingToPrint": "No labels to print — every count is 0.",
-      "headingMany": "Labels · {{count}} Restocks",
+      "headingMany": "{{count}} Restocks",
+      "titleMany": "Labels",
       "backAny": "Back",
       "restocks": {
         "title": "Restocks",
@@ -3713,8 +3714,8 @@
       "unknown": "Not on this order: {{code}}",
       "over": "{{name}} — more than ordered",
       "complete": "Every item is exact",
-      "setPicked": "Set Picked",
-      "setPacked": "Mark Packed"
+      "setPicked": "Picked",
+      "setPacked": "Packed"
     },
     "pending": {
       "barcode": {}
@@ -5782,9 +5783,11 @@
       "good": "Good",
       "statProducts": "Products",
       "statSent": "{{count}} pcs sent",
+      "noNote": "The team wrote no note.",
       "statRacks": "Racks to visit",
       "statOfSent": "of {{count}} sent",
-      "statIntoStock": "into stock"
+      "statIntoStock": "into stock",
+      "noteFromTeam": "Note from the team"
     },
     "accept": {
       "heading": "Accept Transfer",
@@ -5870,7 +5873,7 @@
     },
     "labels": {
       "heading": "Labels · Transfer #{{id}}",
-      "headingMany": "Labels · {{count}} Transfers",
+      "headingMany": "{{count}} Transfers",
       "back": "Back to Transfer #{{id}}",
       "warehouseOnly": "Only the warehouse that receives a transfer can print its labels.",
       "notPrintableTitle": "Transfer #{{id}} has no labels yet",
@@ -5905,8 +5908,6 @@
       "check": "Tick transfer {{id}}",
       "open": "Open transfer {{id}}",
       "leftOut": "Not picked here",
-      "setProcessed_one": "Mark {{count}} Transfer Processed",
-      "setProcessed_other": "Mark {{count}} Transfers Processed",
       "setNote": "Once marked, the selling team can no longer cancel it.",
       "processed_one": "{{count}} transfer processed",
       "processed_other": "{{count}} transfers processed",
@@ -5925,7 +5926,7 @@
           "reason": "Each transfer is read and marked on its own: one call per transfer. It needs an RPC that reads and marks several in one call."
         }
       },
-      "set": "Mark Processed"
+      "set": "Processed"
     },
     "shipScan": {
       "courierHint": "Optional, and for every transfer shipped here.",
@@ -7063,6 +7064,7 @@
       "created": "Created",
       "from": "From",
       "status": "Status",
+      "pickFrom": "Pick from",
       "firstAndMore": "{{productCode}} +{{count}} more",
       "addTag": "Add tag",
       "freight": "Freight"
@@ -7164,6 +7166,10 @@
       "owedByTeam": "{{amount}} — billed to {{team}}",
       "lines": "Goods",
       "brokenHint": "Broken units of restock #{{id}} — never on a rack.",
+      "info": "Info",
+      "noNote": "The team wrote no note.",
+      "statProducts": "Products",
+      "statRacks": "Racks to visit",
       "noteFromTeam": "Note from the team"
     },
     "pick": {
@@ -7178,9 +7184,7 @@
       "check": "Tick parcel {{id}}",
       "open": "Open parcel {{id}}",
       "leftOut": "Not in this pick",
-      "setPicked_one": "Mark {{count}} Parcel Picked",
-      "setPicked_other": "Mark {{count}} Parcels Picked",
-      "set": "Mark Picked",
+      "set": "Picked",
       "picked_one": "{{count}} parcel picked",
       "picked_other": "{{count}} parcels picked",
       "empty": {
@@ -7195,7 +7199,7 @@
     },
     "timeline": {
       "title": "Timeline",
-      "created": "Requested",
+      "created": "Created",
       "picked": "Picked",
       "handedOver": "Handed over to the courier",
       "cancelled": "Cancelled",
@@ -7248,34 +7252,30 @@
       "badgeHint_one": "{{count}} unit the warehouse cannot find — yours to decide",
       "badgeHint_other": "{{count}} units the warehouse cannot find — yours to decide",
       "title": "Goods Missing · Parcel #{{id}}",
-      "warning": "The parcel stays Requested — {{team}} decides: cancel it, or wait. The warehouse does not cancel, and no stock moves: a stock count finds the shortfall.",
-      "warningReship": "The parcel stays Requested — {{team}} decides: cancel it, or wait. The warehouse does not cancel; no rack stock moves.",
-      "otherRack": "On another rack? Take it from there — the next stock count puts the racks right. Write here only what is on no rack.",
-      "brokenHint": "Broken units of restock #{{id}} — never on a rack. Write the units that cannot be found or were already thrown away.",
+      "warning": "Tell the team that the goods they asked for were not found; they will decide to cancel, or to wait for the warehouse to find them again.",
+      "warningShort": "Tell the team that the goods it asked for were not found.",
       "ofBroken": "×{{count}} broken",
-      "missing": "Missing",
       "missingOf": "Missing — {{name}}",
       "note": "Note for the team",
       "notePlaceholder": "e.g. checked A-01-1 and the racks beside it",
       "total_one": "{{count}} unit missing",
       "total_other": "{{count}} units missing",
       "waiting": "Type how many are missing",
-      "confirm": "Record Goods Missing",
+      "confirm": "Record",
       "toast": "Goods missing recorded",
       "toastDetail": "{{team}} sees it on this parcel and decides.",
       "lineRack": "{{name}} ×{{count}} · rack {{rack}}",
       "lineNoRack": "{{name}} ×{{count}} · no rack recorded",
       "lineBroken": "{{name}} ×{{count}} · broken, never on a rack",
       "trailTitle": "Goods missing",
-      "trailWarehouse": "The parcel stays Requested — {{team}} decides: cancel, or wait.",
-      "trailSelling": "From {{warehouse}} · the parcel stays Requested — cancel it, or wait.",
       "notice": {
         "sellingTitle": "{{warehouse}} cannot find the goods",
         "sellingSample": "The parcel stays Requested. Cancel it if it cannot wait — its units go back on the book of the racks they left, and the warehouse's stock count finds the shortfall.",
         "sellingReship": "The parcel stays Requested. Cancel it if it cannot wait — no rack stock moves.",
-        "warehouseTitle": "Goods missing recorded · {{when}}",
-        "warehouse": "Waiting for {{team}} to decide — cancel, or wait. Found after all? Scan it as usual."
-      }
+        "warehouseTitle": "Goods not found, recorded on {{date}}"
+      },
+      "enter": "Enter how many were not found.",
+      "rowBadge": "{{count}} not found"
     },
     "tags": {
       "title": "Tags",
@@ -7613,9 +7613,7 @@
       "leftOut": "Not on this pick — not in Packing",
       "checkAll": "Tick every fulfilled order",
       "check": "Tick order {{id}}",
-      "open": "Open order {{id}}",
-      "setPacked_one": "Mark {{count}} Order Packed",
-      "setPacked_other": "Mark {{count}} Orders Packed"
+      "open": "Open order {{id}}"
     },
     "nothing": {
       "title": "Nothing to pick",

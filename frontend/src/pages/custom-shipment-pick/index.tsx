@@ -116,7 +116,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
       check: (id) => t("customShipment.pick.check", { id }),
       open: (id) => t("customShipment.pick.open", { id }),
       leftOut: t("customShipment.pick.leftOut"),
-      set: (count) => (count > 0 ? t("customShipment.pick.setPicked", { count }) : t("customShipment.pick.set")),
+      set: t("customShipment.pick.set"),
     },
     empty: { title: t("customShipment.pick.empty.title"), hint: t("customShipment.pick.empty.hint") },
     notFound: { title: t("customShipment.pick.notFound.title"), hint: t("customShipment.pick.notFound.hint") },

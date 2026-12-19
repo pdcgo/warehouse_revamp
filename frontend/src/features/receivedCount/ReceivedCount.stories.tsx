@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { Box } from "@chakra-ui/react";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
@@ -818,9 +819,17 @@ export const TheBatchHistoryShowsIt: Story = {
 
 // ── A PHONE ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** ON A PHONE — the action is its icon in the header; the form a bottom sheet, Cancel | Save Correction as halves. */
+/** The phone shell's gutter — `Features/*` stories have none, and the page's foot runs over it to the screen's edges. */
+const inThePhonesGutter: Decorator = (Story) => (
+  <Box p="card" pb="12">
+    <Story />
+  </Box>
+);
+
+/** ON A PHONE — the action is at the foot of the screen; the form a bottom sheet, Cancel | Save Correction as halves. */
 export const OnAPhone: Story = {
-  name: "Phone — the icon, then a sheet",
+  name: "Phone — the foot, then a sheet",
+  decorators: [inThePhonesGutter],
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement, "restock-detail-page");
@@ -859,9 +868,10 @@ export const OnAPhone: Story = {
   },
 };
 
-/** A TRANSFER ON A PHONE — the action sits in the header's ⋯; the same sheet. */
+/** A TRANSFER ON A PHONE — its action at the foot too; the same sheet. */
 export const TransferOnAPhone: Story = {
-  name: "Phone — a transfer: ⋯, then a sheet",
+  name: "Phone — a transfer: the foot, then a sheet",
+  decorators: [inThePhonesGutter],
   globals: { viewport: { value: "mobile1" } },
   render: () => <Transfer605 />,
   beforeEach: () => {

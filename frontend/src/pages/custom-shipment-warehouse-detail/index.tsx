@@ -1,9 +1,9 @@
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Box, Button, Card, Flex, Grid, Icon, Stack, Text } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, ClipboardList, History, Package, StickyNote, Truck } from "lucide-react";
+import { ArrowLeft, ClipboardList, History, Info, NotebookText, Package, PackageX, Tags, Truck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -12,34 +12,47 @@ import { CUSTOM_SHIPMENTS_PATH } from "../../features/customShipment/customShipm
 import { customShipmentPickPath } from "../../features/customShipment/customShipmentPick";
 import { useCustomShipmentPick } from "../../features/customShipment/queries";
 import { CustomShipmentKindBadge, CustomShipmentStatusBadge } from "../../features/customShipment/CustomShipmentBadges";
-import { LinesCard, ParcelCard } from "../../features/customShipment/CustomShipmentCards";
 import { CustomShipmentTimeline } from "../../features/customShipment/CustomShipmentTimeline";
 import { HandoverDialog } from "../../features/customShipment/HandoverDialog";
-import { GoodsMissingAction, GoodsMissingNotice } from "../../features/customShipment/GoodsMissing";
+import { GoodsMissingAction, GoodsMissingDialog, GoodsMissingNotice } from "../../features/customShipment/GoodsMissing";
 import { CustomShipmentTagsBox } from "../../features/customShipment/tags/CustomShipmentTagsBox";
 import { useCustomShipmentTags } from "../../features/customShipment/tags/tagQueries";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
+import { Section, SectionEmpty } from "../../components/chrome/DetailSection";
+import { FootActions } from "../../components/chrome/FootActions";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
+import { NoteAlert } from "../../components/feedback/NoteAlert";
+import { FILLS_PHONE, useHoldsPhoneFoot, useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { cameFrom, fromHere } from "../../lib/cameFrom";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { parseShipmentId } from "../custom-shipment-pick";
+import { ParcelFacts } from "./components/ParcelFacts";
+import { ParcelLines } from "./components/ParcelLines";
 import { ParcelTitleRow } from "./components/ParcelTitleRow";
 
-type SectionKey = "products" | "delivery" | "timeline";
+type SectionKey = "products" | "delivery" | "info" | "tags" | "note" | "timeline";
 
-// The page's sections, in order — the goods first, then where they go, then how the parcel got here.
+// The page's sections, in order — the goods first, then where they go, whose they are, their tags, the team's note, and
+// how the parcel got here. Each is its own, as the warehouse's restock page has them.
 const SECTIONS: { key: SectionKey; titleKey: string; icon: LucideIcon }[] = [
   { key: "products", titleKey: "customShipment.detail.lines", icon: Package },
   { key: "delivery", titleKey: "customShipment.detail.parcel", icon: Truck },
+  { key: "info", titleKey: "customShipment.detail.info", icon: Info },
+  { key: "tags", titleKey: "customShipment.tags.title", icon: Tags },
+  { key: "note", titleKey: "customShipment.detail.note", icon: NotebookText },
   { key: "timeline", titleKey: "customShipment.timeline.title", icon: History },
 ];
 const KEYS = SECTIONS.map((section) => section.key);
-const MAIN_KEYS = KEYS.filter((key) => key !== "delivery");
+// Beside the goods where there is room: the parcel, its info and its tags.
+const SIDE_KEYS: SectionKey[] = ["delivery", "info", "tags"];
+const MAIN_KEYS = KEYS.filter((key) => !SIDE_KEYS.includes(key));
+// On a phone these lie on the page; the others are in a card (a-phone-detail-pages-sections-are-not-cards).
+// (the Tag tab draws its own, its buttons outside it at the foot).
+const ON_THE_PAGE: SectionKey[] = ["products", "delivery", "info", "tags"];
 const domId = (key: SectionKey) => `custom-shipment-section-${key}`;
 const tabTestId = (key: SectionKey) => `custom-shipment-detail-tab-${key}`;
 
@@ -50,10 +63,14 @@ const PRODUCTS_FLOOR_PX = 582;
 //
 //   ┌ Barang     ┐  ←  Paket #801  [Diminta] [Sampel]                    [Ambil] [Barang Tidak Ketemu]
 //   │ Paket      │     Resi JNE7788990011 ⧉
-//   └ Riwayat    ┘  ┌ Barang ── the lines, their racks ───────────┐  ┌ Paket ── penerima · kurir · ongkir ┐
-//                   ┌ Riwayat ───────────────────────────────────┐
+//   │ Info       │  ┌ Barang ── the lines, their racks ───────────┐  ┌ Paket ── penerima · kurir · ongkir ┐
+//   │ Tag        │  ┌ Catatan ── the team's note ────────────────┐  ┌ Info ─── pemilik · jenis · dibuat ─┐
+//   │ Catatan    │  ┌ Riwayat ───────────────────────────────────┐  ┌ Tag ───────────────────────────────┐
+//   └ Riwayat    ┘
 //
-// On a phone the sections are tabs, one shown at a time. The header carries the warehouse's next act: Diminta → Ambil
+// Each section is the page's own card (DetailSection) and its content is bare — the goods as the transfer page's lines
+// (ParcelLines), the parcel as its facts (ParcelFacts), the trail's steps. On a phone the sections are tabs, one shown
+// at a time, and Info is part of Paket: Barang and Paket lie on the page (a-phone-detail-pages-sections-are-not-cards), Riwayat is in a card. The header carries the warehouse's next act: Diminta → Ambil
 // (the pick list, pages/custom-shipment-pick) and Barang Tidak Ketemu; Diambil → Serahkan ke Kurir. No seller money
 // (a-warehouse-sees-no-seller-money).
 export function CustomShipmentWarehouseDetailPage() {
@@ -74,6 +91,9 @@ export function CustomShipmentWarehouseDetailPage() {
   usePageTitle({ record: warehouse && shipment && !query.isError ? `#${shipment.id.toString()}` : undefined });
 
   const [tab, setTab] = useState<SectionKey>("products");
+  const [missingOpen, setMissingOpen] = useState(false);
+  // No tab bar on a phone, on any of its tabs (a-phone-detail-page-has-no-tab-bar).
+  useHoldsPhoneFoot(isMobile);
   const [areaRef, wide] = useSideBySide<HTMLDivElement>(PRODUCTS_FLOOR_PX);
   const stick = useStickyTitle(shipment !== null, isMobile);
   const { active, scrollTo } = useScrollSpy(shipment !== null && !isMobile, stick.bar, KEYS, domId, wide ? MAIN_KEYS : undefined);
@@ -144,7 +164,8 @@ export function CustomShipmentWarehouseDetailPage() {
       shipment={shipment}
       onBack={back}
       titleRef={stick.title}
-      badgesUnder={isMobile}
+      // Two badges sit beside the title, a phone's too (a-phone-titles-badges-sit-beside-it).
+      badgesUnder={false}
       badges={
         <>
           <Box flexShrink={0} data-testid={stuck ? undefined : "custom-shipment-detail-status"}>
@@ -153,44 +174,53 @@ export function CustomShipmentWarehouseDetailPage() {
           <CustomShipmentKindBadge kind={shipment.kind} />
         </>
       }
-      actions={acts(stuck)}
+      // A phone's acts are at the foot of the screen, on the Barang tab.
+      actions={isMobile ? null : acts(stuck)}
     />
   );
 
-  const note = shipment.note && (
-    <Card.Root borderColor="warning.emphasized" borderWidth="1px" data-testid="custom-shipment-pick-note">
-      <Card.Body>
-        <Flex align="center" gap="2" mb="2">
-          <Icon as={StickyNote} boxSize="4" color="warning.fg" />
-          <Text fontSize="sm" fontWeight="medium" color="fg.muted">
-            {t("customShipment.detail.noteFromTeam")}
-          </Text>
-        </Flex>
-        <Text fontSize="sm" whiteSpace="pre-wrap">
-          {shipment.note}
-        </Text>
-      </Card.Body>
-    </Card.Root>
-  );
-
-  // Each part draws its own card (never a card inside a card) — the page only places them.
+  // The racks are read while the parcel is still in the warehouse; once handed over the goods are gone from them.
+  const showPicks = shipment.status === "REQUESTED" || shipment.status === "PICKED";
+  const trail = <CustomShipmentTimeline shipment={shipment} side="warehouse" bare />;
+  // Each part is bare — the page's Section is its card (never a card inside a card).
   const content: Record<SectionKey, ReactNode> = {
     products: (
-      <Stack gap="section" minW="0">
-        {note}
-        <LinesCard shipment={shipment} showValue={false} picks={picks} />
-      </Stack>
-    ),
-    delivery: (
-      <ParcelCard
+      <ParcelLines
         shipment={shipment}
-        side="warehouse"
-        tags={<CustomShipmentTagsBox parcelId={shipment.id} tags={shipment.tags} api={tagsApi} />}
+        picks={picks}
+        teamId={current.teamId}
+        showPicks={showPicks}
+        // ON A PHONE THE TEAM'S NOTE IS READ HERE, under the summary and over the lines — one note nobody adds to needs
+        // no tab of its own (a-single-note-is-a-grey-alert-over-the-lines).
+        underStats={
+          isMobile && shipment.note ? (
+            <NoteAlert title={t("customShipment.detail.noteFromTeam")} testId="custom-shipment-pick-note">
+              {shipment.note}
+            </NoteAlert>
+          ) : undefined
+        }
       />
     ),
-    timeline: <CustomShipmentTimeline shipment={shipment} side="warehouse" />,
+    // On a phone Paket holds the info too — one tab for both.
+    delivery: <ParcelFacts shipment={shipment} part={isMobile ? "all" : "parcel"} narrow={wide} asList={isMobile} />,
+    info: <ParcelFacts shipment={shipment} part="info" narrow={wide} asList={isMobile} />,
+    tags: <CustomShipmentTagsBox parcelId={shipment.id} tags={shipment.tags} api={tagsApi} fill={isMobile} />,
+    // The selling team's note for whoever packs it — read whole; none says so.
+    note: shipment.note ? (
+      <Text whiteSpace="pre-wrap" wordBreak="break-word" data-testid="custom-shipment-pick-note">
+        {shipment.note}
+      </Text>
+    ) : (
+      <SectionEmpty>{t("customShipment.detail.noNote")}</SectionEmpty>
+    ),
+    timeline: trail,
   };
-  const navSections = SECTIONS.map(({ key, titleKey, icon }) => ({ key, label: t(titleKey), icon }));
+  // A phone has no Info tab — it is in Paket — and no Catatan tab: the note is on Barang.
+  const navSections = SECTIONS.filter(({ key }) => !(isMobile && (key === "info" || key === "note"))).map(({ key, titleKey, icon }) => ({
+    key,
+    label: t(titleKey),
+    icon,
+  }));
   const notice = <GoodsMissingNotice shipment={shipment} side="warehouse" />;
   const dialog = handing && <HandoverDialog shipment={shipment} onClose={() => setHanding(false)} />;
 
@@ -217,20 +247,76 @@ export function CustomShipmentWarehouseDetailPage() {
             onSelect={setTab}
             testIdOf={tabTestId}
           />
-          <Box key={tab} id={domId(tab)} role="tabpanel" aria-labelledby={tabTestId(tab)} minW="0" animationStyle="swap">
-            {content[tab]}
+          <Box
+            key={tab}
+            id={domId(tab)}
+            role="tabpanel"
+            aria-labelledby={tabTestId(tab)}
+            // A column as tall as the screen leaves it, so a tab's own buttons can sit at its foot (the Tag tab's).
+            display="flex"
+            flexDirection="column"
+            flex="1"
+            minW="0"
+            animationStyle="swap"
+            data-testid={`custom-shipment-detail-${tab}`}
+          >
+            {ON_THE_PAGE.includes(tab) ? (
+              content[tab]
+            ) : (
+              <Card.Root>
+                <Card.Body>{content[tab]}</Card.Body>
+              </Card.Root>
+            )}
           </Box>
+          {/* THE ACTS, AT THE FOOT, ON BARANG ONLY (a-phone-pages-main-act-is-the-big-button-at-the-foot) — the next step
+              the big button, Barang Tidak Ketemu its icon beside it. */}
+          {tab === "products" && writable && (
+            <FootActions
+              menuLabel={t("customShipment.actions.menu")}
+              testId="custom-shipment-detail-foot"
+              actions={[
+                shipment.status === "REQUESTED" && {
+                  id: "pick",
+                  label: t("customShipment.actions.pick"),
+                  icon: ClipboardList,
+                  primary: true,
+                  testId: "custom-shipment-pick-open",
+                  onClick: () => navigate(customShipmentPickPath([shipment.id]), { state: fromHere(location) }),
+                },
+                shipment.status === "PICKED" && {
+                  id: "handover",
+                  label: t("customShipment.actions.handover"),
+                  icon: Truck,
+                  primary: true,
+                  testId: "custom-shipment-handover-open",
+                  onClick: () => setHanding(true),
+                },
+                shipment.status === "REQUESTED" && {
+                  id: "goods-missing",
+                  label: t("customShipment.goodsMissing.action"),
+                  icon: PackageX,
+                  testId: "custom-shipment-goods-missing-open",
+                  onClick: () => setMissingOpen(true),
+                },
+              ]}
+            />
+          )}
         </Stack>
         {dialog}
+        {missingOpen && <GoodsMissingDialog shipment={shipment} picks={picks} onClose={() => setMissingOpen(false)} />}
       </Flex>
     );
   }
 
-  const section = (key: SectionKey) => (
-    <Box id={domId(key)} minW="0" data-testid={`custom-shipment-detail-${key}`}>
-      {content[key]}
-    </Box>
-  );
+  const section = (key: SectionKey) => {
+    const { titleKey, icon } = SECTIONS.find((entry) => entry.key === key)!;
+
+    return (
+      <Section id={domId(key)} icon={icon} title={t(titleKey)} testId={`custom-shipment-detail-${key}`}>
+        {content[key]}
+      </Section>
+    );
+  };
 
   return (
     <Stack
@@ -257,10 +343,17 @@ export function CustomShipmentWarehouseDetailPage() {
           <Grid templateColumns={wide ? `minmax(0, 1fr) ${SIDE_COLUMN}` : "minmax(0, 1fr)"} gap="section" alignItems="start" minW="0">
             <Stack gap="section" minW="0">
               {section("products")}
-              {!wide && section("delivery")}
+              {!wide && SIDE_KEYS.map((key) => <Fragment key={key}>{section(key)}</Fragment>)}
+              {section("note")}
               {section("timeline")}
             </Stack>
-            {wide && section("delivery")}
+            {wide && (
+              <Stack gap="section" minW="0">
+                {SIDE_KEYS.map((key) => (
+                  <Fragment key={key}>{section(key)}</Fragment>
+                ))}
+              </Stack>
+            )}
           </Grid>
         </Stack>
       </Grid>

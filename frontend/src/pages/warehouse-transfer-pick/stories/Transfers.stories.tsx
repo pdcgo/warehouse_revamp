@@ -28,7 +28,7 @@ export const MarkedProcessed: Story = {
     await waitFor(() => expect(canvas.getByTestId("pick-order-row-601")).toHaveAttribute("data-fulfilled", "true"));
     await expect(canvas.getByTestId("pick-order-set-packed")).toBeDisabled();
     await userEvent.click(canvas.getByTestId("pick-order-check-601"));
-    await expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent("Mark 1 Transfer Processed");
+    await expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent(/^Processed1$/);
     await userEvent.click(canvas.getByTestId("pick-order-set-packed"));
 
     await toastSays("1 transfer processed");
@@ -55,7 +55,7 @@ export const OneRefused: Story = {
 
     for (const pid of ["74", "71", "73"]) await userEvent.click(canvas.getByTestId(`pick-line-fill-${pid}`));
     await userEvent.click(await canvas.findByTestId("pick-order-check-all"));
-    await expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent("Mark 2 Transfers Processed");
+    await expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent(/^Processed2$/);
     await userEvent.click(canvas.getByTestId("pick-order-set-packed"));
 
     await toastSays(/#609: .*the team cancelled it/);

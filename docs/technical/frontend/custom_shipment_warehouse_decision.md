@@ -24,6 +24,8 @@ courier and its statuses are the business record,
 | [an-incoming-parcel-is-counted-in-on-its-own-page](#an-incoming-parcel-is-counted-in-on-its-own-page) | Terima of an incoming parcel is the restock's accept body on a page; three parts are not kept yet |
 | [the-warehouses-table-has-no-recipient](#the-warehouses-table-has-no-recipient) | the warehouse's table drops *Penerima*, and fits 1440 beside the open sidebar |
 | [the-handover-cost-is-optional-on-screen](#the-handover-cost-is-optional-on-screen) | the cost reads optional; an empty one is sent as 0 |
+| [the-warehouses-parcel-page-is-in-sections](#the-warehouses-parcel-page-is-in-sections) | the parcel's page is the restock's and the transfer's: Barang, Paket, Info, Tag, Catatan, Riwayat, each its own section; four tabs on a phone |
+| [goods-missing-is-a-dated-line-and-a-count-on-the-row](#goods-missing-is-a-dated-line-and-a-count-on-the-row) | the warehouse's notice is one line with its date, the count a badge on the product; the dialog asks for numbers only |
 
 ---
 
@@ -263,3 +265,70 @@ on it says so (`handoverCost`, `conflict: true`).
 | the screen | *Ongkir (opsional)*; left empty, 0 is sent |
 | the mark | stays on the field (`handoverCost`, `conflict: true`) while the business record still words the cost as typed at handover — that record is not this file's to change |
 | see | [serahkan-names-the-parcel-and-who-pays](#serahkan-names-the-parcel-and-who-pays) |
+
+## the-warehouses-parcel-page-is-in-sections
+
+> Owner, 2026-12-19 — as understood: make the parcel's page like the transfer's and the restock's, with the tags, the
+> note, the parcel and the info each a section of its own; on a phone Info and Paket are one.
+
+```
+ DESKTOP                                                        PHONE
+ Barang    ‹ Paket #801 [Diminta] [Sampel]   [Ambil] [Barang…]  ‹ Paket #801 [Diminta] [Sampel]
+ Paket     ┌ Barang ───────────────────┐ ┌ Paket ──────────┐    (Barang) (Paket) (Tag) (Riwayat)
+ Info      │ [Produk][Jumlah][Rak]     │ │ penerima, kurir │    [Produk] [Jumlah] [Rak]
+ Tag       │ Produk · Jumlah · Ambil   │ └─────────────────┘    ┌ 🗒 Catatan dari tim ┐
+ Catatan   └───────────────────────────┘ ┌ Info ───────────┐    ┌ a block per product ┐
+ Riwayat   ┌ Catatan ──────────────────┐ └─────────────────┘
+           ┌ Riwayat ──────────────────┐ ┌ Tag ────────────┐    [⊠] [        Ambil        ]
+```
+
+| | |
+| --- | --- |
+| Barang | three cards — products, units, racks to walk to — then a row per product, a pill per rack with what to take from it. A reship has no racks: its lines say what is broken |
+| Paket | who receives it and where, the courier, the resi, the freight over who pays |
+| Info | whose parcel it is, its kind, when it was asked for |
+| Tag, Catatan, Riwayat | a section each; a parcel with no note says so |
+| on a phone | four tabs: Info is in Paket, and the note is a grey alert on Barang ([a-single-note-is-a-grey-alert-over-the-lines](context_decision.md#a-single-note-is-a-grey-alert-over-the-lines)) |
+| the acts on a phone | at the foot, on Barang only ([a-phone-pages-main-act-is-the-big-button-at-the-foot](context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot)); no tab bar ([a-phone-detail-page-has-no-tab-bar](context_decision.md#a-phone-detail-page-has-no-tab-bar)) |
+| the Tag tab | the restock's: the chips in a card, *Tambah Tag* at the foot opening the restock's own drawer ([a-phone-adds-a-tag-in-a-sheet](restock_decision.md#a-phone-adds-a-tag-in-a-sheet)) |
+| the history | [every-history-is-drawn-as-the-restocks](context_decision.md#every-history-is-drawn-as-the-restocks); the first step reads *Dibuat*, as a transfer's. The selling team's page shares it |
+| code | `components/ParcelLines`, `components/ParcelFacts` |
+| pinned by | *…/Custom Shipments/Detail/Sections*, `Lines`; *Pages/Selling/Inventories/Custom Shipments/Detail/Tags*: the warehouse's story |
+
+## goods-missing-is-a-dated-line-and-a-count-on-the-row
+
+> Owner, 2026-12-19 — as understood: the warning says only that goods were not found and the date it was recorded, with
+> no "already checked" and no "waiting for a decision"; how many is a badge under the product's quantity. The dialog
+> tells the team's choice in its alert, asks for the numbers, draws products as the transfer's dialog does, and its
+> button reads *Catat*; on a phone it is a drawer whose alert is one short sentence.
+
+```
+ ┌ ⊠ Barang tidak ketemu, dicatat pada 19 Desember 2026 15:34 ┐     Jumlah
+                                                                        3
+                                                               [3 tidak ketemu]
+ the dialog
+ ⚠ Beritahu ke tim bahwa barang yang diminta tidak ditemukan, mereka akan memutuskan …
+ Masukkan jumlah yang tidak ketemu.
+ [img] Beras Pandan Wangi 5kg
+ (▦ A-01-1 ③)                         [ − | 0 | + ]
+ Catatan untuk tim  [            ]
+ 0 unit …                             [Batal] [Catat]
+```
+
+| | |
+| --- | --- |
+| the warehouse's notice | its title and the date, one line. The note and who wrote it are in Riwayat |
+| the team's notice | unchanged: what is missing, the note, and what the team may do |
+| the count | a warning badge under the product's quantity, while the note is open |
+| the dialog | a product once, with its picture; a row per rack, its pill and a quantity. No "on another rack" line, no label over the quantity |
+| on a phone | a drawer; the alert stops at *…tidak ditemukan* |
+| the history's row | no line telling the team what to do next: it went stale once the parcel was picked or cancelled |
+| pinned by | *…/Custom Shipments/Detail/GoodsMissing*; *Pages/Selling/Inventories/Custom Shipments/Detail/GoodsMissing* |
+
+```mermaid
+flowchart LR
+  D["Barang Tidak Ketemu — numbers, a note"] -->|"Catat"| N["the notice: its title and date"]
+  D --> B["a badge on each product's row"]
+  D --> H["a step in Riwayat: lines, racks, the note"]
+  N --> T["the team cancels, or waits"]
+```

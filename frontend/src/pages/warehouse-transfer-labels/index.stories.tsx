@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { LABELS_META, sheet } from "./stories/kit";
 
 // THE TRANSFERS' LABELS — Default and Mobile sit first; the same title holds the folders below, one file each in ./stories
@@ -22,7 +23,8 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await sheet(canvasElement);
 
-    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent("Labels · 2 Transfers");
+    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent(/^Labels$/);
+    await expect(canvas.getByTestId("labels-heading-count")).toHaveTextContent("2 Transfers");
     const arrived = within(canvas.getByTestId("labels-group-604"));
     await expect(arrived.getByTestId("labels-arrived-note")).toHaveTextContent("only Arrived");
     await expect(within(canvas.getByTestId("labels-group-605")).queryByTestId("labels-arrived-note")).toBeNull();
@@ -33,7 +35,8 @@ export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
-    await sheet(canvasElement);
+    const canvas = await sheet(canvasElement);
+    await atThePhonesFoot(canvas.getByTestId("labels-print"));
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };

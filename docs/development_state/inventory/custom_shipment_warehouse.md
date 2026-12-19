@@ -1,5 +1,27 @@
 # Development state — inventory / custom_shipment_warehouse
 
+✅ **2026-12-19 (later): the warehouse's three detail pages on a phone, and the parcel's page in sections** — screens only,
+no backend ([the-warehouses-parcel-page-is-in-sections](../../technical/frontend/custom_shipment_warehouse_decision.md#the-warehouses-parcel-page-is-in-sections),
+[goods-missing-is-a-dated-line-and-a-count-on-the-row](../../technical/frontend/custom_shipment_warehouse_decision.md#goods-missing-is-a-dated-line-and-a-count-on-the-row);
+the every-screen rules are in [context_decision.md](../../technical/frontend/context_decision.md) from
+`a-default-story-pins-no-viewport` on). It covers the restock's and the transfer's warehouse pages too.
+
+- New shared: `components/chrome/PhoneFoot` (holds the foot; `layouts/shell.ts` `holdPhoneFoot` / `useHoldsPhoneFoot`
+  takes the tab bar away), `FootActions`, `ButtonCount`, `components/feedback/NoteAlert`. Stories measure a foot with
+  `components/chrome/phoneFootStory.ts`.
+- `RestockTagAdder`'s `TagAddSheet` serves the parcels' tags too (`prefix` is its test id stem). `CustomShipmentTimeline`
+  is drawn with the restock's `StepLines` and `TimelineHead`.
+- `.storybook/preview.tsx`: a page story's bottom gutter on a phone is the shell's 48px, not 12.
+
+⚠ **Open:** the transfers' *Pindai Paket* tab keeps the tab bar; the selling team's transfer and restock pages are not
+reworked; an order's and a payment's history do not have the one format yet.
+
+⚠ **For the tester:** on a phone the warehouse's acts are in `restock-detail-foot`, `transfer-detail-foot`,
+`custom-shipment-detail-foot` (same act ids, Produk / Barang tab only), Terima in `accept-foot`, Cetak in `labels-foot`.
+The pick lists' button reads *Sudah Diambil* / *Selesai Dikemas* / *Selesai Diproses* with `pick-order-set-count`. Gone:
+`custom-shipment-timeline-missing-<id>-stays`, the warehouse's `custom-shipment-goods-missing-notice-{lines,note,next}`.
+New: `custom-shipment-missing-<pid>`, `custom-shipment-info-card`, `labels-heading-count`. No e2e spec was adjusted.
+
 ✅ **2026-12-19: the warehouse's custom shipment screens, first layout accepted** — screens only, no backend
 ([custom_shipment_warehouse_decision.md](../../technical/frontend/custom_shipment_warehouse_decision.md); the every-screen
 rules it produced are in [context_decision.md](../../technical/frontend/context_decision.md) from

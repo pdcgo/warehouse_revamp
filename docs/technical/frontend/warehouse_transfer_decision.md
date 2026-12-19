@@ -21,6 +21,7 @@ statuses are the business record, [inventory/warehouse_transfer.md](../../busine
 | [an-incoming-transfer-prints-its-labels](#an-incoming-transfer-prints-its-labels) | *Cetak* on a transfer at the door or counted in, one or up to 50, on the restocks' label page |
 | [the-dots-never-repeat-the-rows-button](#the-dots-never-repeat-the-rows-button) | on a desktop the ⋯ holds only what the row's button does not do, and is gone when that is nothing |
 | [terima-transfer-is-the-restocks-accept-page](#terima-transfer-is-the-restocks-accept-page) | Terima counts a transfer in on the restock's own accept page: one body for both, what a transfer has none of left out |
+| [the-transfers-note-is-its-own-section](#the-transfers-note-is-its-own-section) | the team's note leaves Kiriman for a section of its own; on a phone it is an alert over the products |
 
 ---
 
@@ -280,3 +281,16 @@ flowchart TB
   T["pages/warehouse-transfer-accept"] -->|"its record, its words, its request"| V
   V --> S["source.ts — what differs, in one table"]
 ```
+
+## the-transfers-note-is-its-own-section
+
+> Owner, 2026-12-19 — as understood: the note on the transfer's page is split off too; on a phone, being one note nobody
+> adds to, it needs no tab and sits on the products tab.
+
+| | |
+| --- | --- |
+| a desktop | *Catatan*, in the nav and as a card; a transfer with no note says so. Kiriman no longer carries it |
+| a phone | three tabs — Produk, Kiriman, Riwayat — and the note a grey alert between the summary and the lines ([a-single-note-is-a-grey-alert-over-the-lines](context_decision.md#a-single-note-is-a-grey-alert-over-the-lines)) |
+| the acts on a phone | at the foot, on Produk only, with no tab bar ([a-phone-pages-main-act-is-the-big-button-at-the-foot](context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot)) |
+| not here | the selling team's transfer page: its note stays where it was |
+| pinned by | *Pages/Warehouse/Inventories/Transfers/Detail/Note*, `Mobile`, `Actions` |

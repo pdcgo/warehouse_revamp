@@ -21,6 +21,7 @@ import { TransferActEffect, TransferInfoCard } from "./TransferInfoCard";
 import { canCorrectReceivedCount } from "../receivedCount/rules";
 import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { FootActions } from "../../components/chrome/FootActions";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -185,9 +186,10 @@ export interface WarehouseTransferActionsProps {
   teamId: bigint;
   /**
    * `buttons` — a desktop header. `compact` — a phone header's, and a sticky bar's: each act its icon, past two all of them
-   * under ⋯ (a-phone-header-action-is-an-icon). `menu` — one ⋯. A LIST row is `useWarehouseTransferRow`'s.
+   * under ⋯ (a-phone-header-action-is-an-icon). `menu` — one ⋯. A LIST row is `useWarehouseTransferRow`'s. `foot` — a phone page's: the main act a big
+   * button at the foot of the screen, the rest small beside it (FootActions).
    */
-  variant: "buttons" | "menu" | "compact";
+  variant: "buttons" | "menu" | "compact" | "foot";
   /** Appended to every test id — the sticky bar's copy (`-sticky`). */
   idSuffix?: string;
 }
@@ -231,7 +233,21 @@ export function WarehouseTransferActions({ transfer, teamId, variant, idSuffix =
 
   return (
     <>
-      {variant === "compact" ? (
+      {variant === "foot" ? (
+        <FootActions
+          menuLabel={t("warehouseTransfer.actions.menu")}
+          menuTestId={`transfer-actions-${id}${idSuffix}`}
+          testId="transfer-detail-foot"
+          actions={actions.map((action) => ({
+            id: action,
+            label: t(LOOK[action].labelKey),
+            icon: LOOK[action].icon,
+            primary: LOOK[action].primary,
+            testId: `transfer-action-${LOOK[action].slug}-${id}${idSuffix}`,
+            onClick: () => run(action),
+          }))}
+        />
+      ) : variant === "compact" ? (
         <CompactActions
           menuLabel={t("warehouseTransfer.actions.menu")}
           menuTestId={`transfer-actions-${id}${idSuffix}`}

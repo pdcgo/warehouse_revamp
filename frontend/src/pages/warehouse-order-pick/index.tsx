@@ -144,7 +144,7 @@ function PickPage({ ids, own }: { ids: bigint[]; own: boolean }) {
       check: (id) => t("warehousePick.orders.check", { id }),
       open: (id) => t("warehousePick.orders.open", { id }),
       leftOut: t("warehousePick.orders.leftOut"),
-      set: (count) => (count > 0 ? t("warehousePick.orders.setPacked", { count }) : t("picking.scan.setPacked")),
+      set: t("picking.scan.setPacked"),
     },
     empty: { title: t("bulkPick.empty.title"), hint: t("bulkPick.empty.hint") },
     notFound: { title: t("warehousePick.notFound.title"), hint: t("warehousePick.notFound.hint") },

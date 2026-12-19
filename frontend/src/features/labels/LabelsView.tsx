@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Card,
@@ -21,7 +22,7 @@ import {
 import { ArrowLeft, ArrowUpRight, Info, Printer, Tags, TriangleAlert } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { CompactActions } from "../../components/chrome/CompactActions";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
@@ -310,7 +311,7 @@ export function LabelsView({
     );
   }
 
-  // How many will print — beside the actions on a desktop, under the title's row on a phone.
+  // How many will print — beside Cetak on a desktop, over it at the foot of a phone's screen.
   const summary = (
     <Stack gap="0" textAlign={mobile ? "start" : "end"} data-testid="labels-count">
       <Text fontSize="sm">
@@ -331,34 +332,38 @@ export function LabelsView({
       <PrintStyles settings={settings} />
 
       {/* THE TITLE'S ROW — back, the title, the status, and Cetak: the browser's own print dialog, which is where a PDF
-          is saved too — so there is no Unduh PDF beside it (cetak-is-the-one-print-button). On a phone ONE row with Cetak as its icon
-          (the-phone-header-is-one-row, a-phone-header-action-is-an-icon), and how many will print comes down under it. */}
-      <Flex align="center" gap={mobile ? "2" : "card"} wrap={mobile ? "nowrap" : "wrap"} className="no-print">
+          is saved too — so there is no Unduh PDF beside it (cetak-is-the-one-print-button). On a phone ONE row
+          (the-phone-header-is-one-row), and Cetak with how many will print is at the foot of the screen
+          (a-foot-button-takes-the-tab-bars-place). */}
+      {/* It rides at the top of the scroll, as the accept page's — the title and, on a desktop, Cetak stay in reach down
+          a long run of labels. */}
+      <Flex
+        align="center"
+        gap={mobile ? "2" : "card"}
+        wrap={mobile ? "nowrap" : "wrap"}
+        className="no-print"
+        position="sticky"
+        top="0"
+        zIndex="1"
+        bg="bg"
+        borderBottomWidth="1px"
+        borderColor="border"
+        py="card"
+      >
         {back}
-        {/* One names itself and its status; several are counted, and the card names each. */}
+        {/* One names itself and its status; several are counted in a badge, and the card names each. */}
         <Heading size="md" truncate data-testid="labels-heading">
-          {one
-            ? words.heading(first.id.toString())
-            : words.headingMany(ids.length)}
+          {one ? words.heading(first.id.toString()) : t("restock.labels.titleMany")}
         </Heading>
-        {one && sourceOf(first.id).status}
-        <Spacer />
-        {mobile ? (
-          <CompactActions
-            menuLabel={t("restock.accept.actions")}
-            actions={[
-              {
-                id: "print",
-                label: t("restock.labels.print"),
-                icon: Printer,
-                primary: true,
-                disabled: papers.length === 0,
-                testId: "labels-print",
-                onClick: printLabels,
-              },
-            ]}
-          />
+        {one ? (
+          sourceOf(first.id).status
         ) : (
+          <Badge colorPalette="gray" rounded="full" flexShrink={0} data-testid="labels-heading-count">
+            {words.headingMany(ids.length)}
+          </Badge>
+        )}
+        <Spacer />
+        {!mobile && (
           <>
             {summary}
             <Button
@@ -375,7 +380,6 @@ export function LabelsView({
         )}
       </Flex>
 
-      {mobile && <Box className="no-print">{summary}</Box>}
 
       {marks && <Box className="no-print">{marks}</Box>}
 
@@ -571,6 +575,25 @@ export function LabelsView({
           )}
         </Stack>
       </Grid>
+
+      {mobile && (
+        <PhoneFoot className="no-print" testId="labels-foot">
+          <Stack gap="2">
+            {summary}
+            <Button
+              colorPalette="brand"
+              size="md"
+              w="full"
+              disabled={papers.length === 0}
+              onClick={printLabels}
+              data-testid="labels-print"
+            >
+              <Icon as={Printer} boxSize="4" />
+              {t("restock.labels.print")}
+            </Button>
+          </Stack>
+        </PhoneFoot>
+      )}
 
       {/* WHAT PRINTS — every paper of the run, at its true size, one paper a page. Hidden on screen; outside the app's
           root, so the print can drop everything else whole. */}

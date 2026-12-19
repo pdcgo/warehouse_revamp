@@ -179,6 +179,15 @@ when it applies one of these.
 | [a-list-product-cell-is-the-restock-lists](#a-list-product-cell-is-the-restock-lists) | a list row's products read as the restock lists' — how many and how many pieces, the first SKU, *+N lainnya* opening them all in `ProductLinesDialog` | the warehouse's custom shipment list, 2026-12-19 |
 | [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) | the product dialog opened from a list is headed by its record's identity card | the restock lists and the warehouse's custom shipment list, 2026-12-19 |
 | [a-tag-cell-offers-a-plus-and-opens-its-editor](#a-tag-cell-offers-a-plus-and-opens-its-editor) | for whoever may tag, a list's tag cell opens Ubah Tag and not the record; a round grey + while it holds none; that cell alone a step darker under the pointer — the restock list's rule, for every tagged list | the warehouse's custom shipment list, 2026-12-19 |
+| [a-default-story-pins-no-viewport](#a-default-story-pins-no-viewport) | a page's Default story — and its file's meta — sets no viewport; only Mobile and a story that measures a width set their own | the custom shipment accept page, 2026-12-19 |
+| [a-foot-button-takes-the-tab-bars-place](#a-foot-button-takes-the-tab-bars-place) | on a phone, a page that keeps its act floating at the foot of the screen shows no tab bar under it — `PhoneFoot` | the three accept pages, 2026-12-19 |
+| [a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer) | from now on a phone opens a drawer from the bottom where a desktop opens a dialog — starting with the accept pages' confirm | the three accept pages, 2026-12-19 |
+| [a-button-says-its-act-and-counts-in-a-circle](#a-button-says-its-act-and-counts-in-a-circle) | a button acting on several things says the act alone — no *Tandai*, no noun — and how many in a circle after it — `ButtonCount` | the three pick lists, 2026-12-19 |
+| [a-phone-pages-main-act-is-the-big-button-at-the-foot](#a-phone-pages-main-act-is-the-big-button-at-the-foot) | on a phone a detail page's acts are at the foot of the screen: the main one (or the only one) the big button, a second its icon, the rest behind ⋯ in a drawer — on the tab they belong to — `FootActions` | the warehouse's restock, transfer and custom shipment pages, 2026-12-19 |
+| [a-phone-detail-page-has-no-tab-bar](#a-phone-detail-page-has-no-tab-bar) | a detail page whose acts are at the foot shows no tab bar on any of its tabs | the same three pages, 2026-12-19 |
+| [a-phone-titles-badges-sit-beside-it](#a-phone-titles-badges-sit-beside-it) | with the acts gone from a phone's title row, one or two badges sit beside the title where there is room | the same three pages, 2026-12-19 |
+| [a-single-note-is-a-grey-alert-over-the-lines](#a-single-note-is-a-grey-alert-over-the-lines) | on a phone, a note that is one and cannot be added to has no tab: it is a grey alert on the products tab, under the summary and over the lines — `NoteAlert` | the warehouse's transfer and custom shipment pages, 2026-12-19 |
+| [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks) | every Riwayat is drawn as the restock's: the icon centred on its step, the line icon to icon, the date and the person first, then what was done with its status badges, then one small quiet line of why | the custom shipment's Riwayat, 2026-12-19 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4487,7 +4496,7 @@ WIDE (a page's main column)                        NARROW (a phone, a side colum
 | under the head | what was done — *Restok dibuat [Dalam Perjalanan]*, a status move as two badges — then, small and muted, why (the step's description) or what changed |
 | a note | no "what was done" line: its words in a grey card — the restock's: [a-note-is-a-grey-card-under-its-date-and-writer](restock_decision.md#a-note-is-a-grey-card-under-its-date-and-writer) |
 | where now | the restock's Riwayat (`RestockTimeline`) and Catatan (`RestockNoteTimeline`) — both restock pages, the list's ⋯ Catatan popup, Terima |
-| the rest | ⚠ my scope: the other timelines — an order's Riwayat and Catatan, a transfer's, a custom shipment's, a product's history — take it when their screen is next reworked; not a sweep |
+| the rest | ⚠ my scope: the other timelines — an order's Riwayat and Catatan, a transfer's, a custom shipment's, a product's history — take it when their screen is next reworked; not a sweep. 🔄 2026-12-19: the transfer's and the custom shipment's have it, and it is the format of every Riwayat from now on — [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks) |
 | test ids | `<step>-head` (`data-wide`), `<step>-at`, `<step>-by`, `<step>-by-open` and `<step>-by-card` (the popover) |
 | pinned by | *Components/Chrome/TimelineHead* (wide, narrow, the 480px line, a long name cut, the card, a name not looked up, no time); *Restock / Detail (selling) / Timeline*: *Lines up*; *Features/Restock/RestockNoteTimeline*: *Read · a note is a grey card*, *Read · narrow, the short date* |
 
@@ -4815,4 +4824,232 @@ flowchart LR
   C["a click on the tag cell"] --> M{"may tag this record"}
   M -->|"yes"| E["Ubah Tag opens, the record stays shut"]
   M -->|"no"| R["the record opens, as any cell"]
+```
+
+## a-default-story-pins-no-viewport
+
+> Owner, 2026-12-19 — as understood: a Default story that opens at 1440 by itself keeps turning up, and a new story file
+> must not do it again. Found on the custom shipment accept page, whose file was started from one that pinned 1440.
+
+```ts
+const meta = {
+  title: "Pages/…/Accept",
+  ...WAREHOUSE_META,
+  // no `globals` here — whatever is set here is Default's too
+} satisfies Meta;
+
+export const Default: Story = {};                                  // the canvas's own size
+export const Mobile: Story = { globals: PHONE };                    // every-page-has-a-mobile-story
+export const FitsBesideTheSidebar: Story = { globals: DESKTOP };    // it measures a width, so it names it
+```
+
+| | |
+| --- | --- |
+| Default | no `globals.viewport` — it is drawn at the size the reviewer's canvas has, as the app would be |
+| the file's meta | none either: a viewport there is every story's, Default's first |
+| who sets one | **Mobile**, and a story whose claim is about a width (*fits 1440 beside the open sidebar*) — on the story itself |
+| a new file started from another | read the copied meta and kit spread for `globals` before anything else; a kit's shared meta carries no viewport |
+| the tests | a play that only passes at one width says so by setting it on that story, never by leaning on the meta |
+| today | many page files still set a desktop viewport in their meta — each loses it when its screen is next worked on, not in a sweep |
+| with | [every-page-has-a-mobile-story](#every-page-has-a-mobile-story) |
+
+```mermaid
+flowchart LR
+  S["a page story"] --> Q{"is its claim about a width"}
+  Q -->|"no"| N["no viewport — the canvas's size"]
+  Q -->|"a phone"| M["Mobile sets the phone"]
+  Q -->|"a desktop width"| D["that story sets it, never the meta"]
+```
+
+## a-foot-button-takes-the-tab-bars-place
+
+> Owner, 2026-12-19 — as understood: on the accept pages the Terima button is not at the top but stuck at the bottom; and
+> for any button floating at the bottom, the navigation under it goes.
+
+```
+ before                         now
+ ┌──────────────────────────┐   ┌──────────────────────────┐
+ │ ‹ Terima #902 [Tiba] [▣] │   │ ‹ Terima #902 [Tiba]     │
+ │ …the lines…              │   │ …the lines…              │
+ │                          │   ├──────────────────────────┤
+ ├──────────────────────────┤   │ Diterima 15/15 pcs ✓ Siap│
+ │  ⌂   🛒  (TM)  📦   ☰     │   │ [        ▣ Terima       ]│
+ └──────────────────────────┘   └──────────────────────────┘
+                                 no tab bar while the button is there
+```
+
+| | |
+| --- | --- |
+| the foot | [`PhoneFoot`](../../../frontend/src/components/chrome/PhoneFoot.tsx) — sticks at the bottom of the page's scroll, its ground to the screen's edges, clear of the home indicator |
+| the tab bar | not drawn while a `PhoneFoot` is mounted (`holdPhoneFoot` / `usePhoneFootHeld` in `layouts/shell.ts`, read by `MobileLayout`); it returns when the page leaves |
+| the way out | the page's own back — so ⚠ mine: only a page that HAS a back takes a foot button |
+| what is in it | the page's one act across the screen, and what it waits for over it ([a-save-button-says-what-it-waits-for](#a-save-button-says-what-it-waits-for)) |
+| the header | loses that act: it is the foot's now, never in both places |
+| a desktop | unchanged — the act stays in the header |
+| applied | Terima of a restock, a stock transfer and an incoming custom shipment (one body, `ReceiveBoxView`) |
+| pinned by | *Layouts/Mobile/AppShell*: `A foot button takes the tab bar's place`; *Components/Chrome/PhoneFoot*; the `Mobile` story of the three accept pages and the two label pages |
+| and | Cetak on the label pages of a restock and a stock transfer (one body, `LabelsView`) — how many will print over the button. There the title of several reads *Label* with how many in a grey badge beside it (*3 Restok*), not in the title |
+| ⚠ not applied, asked | the transfers' *Pindai Paket* tab keeps its acts over the tab bar: it is a list with no back, and without the bar there would be no way to leave it |
+
+```mermaid
+flowchart LR
+  P["a phone page mounts PhoneFoot"] --> H["the shell's foot is held"]
+  H --> N["MobileLayout draws no tab bar"]
+  L["the page leaves"] --> R["the hold is let go, the tab bar is back"]
+```
+
+## a-phones-dialog-is-a-drawer
+
+> Owner, 2026-12-19 — as understood: the accept's confirm is a drawer, not a modal; and on a phone we start using drawers.
+
+| | |
+| --- | --- |
+| the rule | where a desktop opens a dialog, a phone opens a drawer from the bottom — its buttons across its width, under the thumb |
+| from now on | every dialog a screen gains or has reworked; a dialog built before takes it when its screen is next worked on |
+| a confirm | `ConfirmDialog sheetOnPhone` — already Tandai Tiba's and Koreksi Jumlah Terima's |
+| a form | Chakra's `Drawer` with `placement="bottom"`, the same body as the desktop's dialog — one body, two frames, never two forms |
+| a field's focus | not given on opening: the phone's keyboard would cover the sheet |
+| applied | the confirm of Terima on the three accept pages |
+| pinned by | *…/Custom Shipments/Accept*: `Mobile`; *…/Custom Shipments/Detail/GoodsMissing*: `Mobile · the dialog` |
+| with | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) — the shell's own panels; this is the same answer for a page's dialogs |
+
+## a-button-says-its-act-and-counts-in-a-circle
+
+> Owner, 2026-12-19 — as understood: every *Tandai … Sudah Diambil* button on the pick lists reads *Sudah Diambil* with
+> the number in a circle; other buttons are written this way from now on.
+
+```
+ before   [ ▣ Tandai 3 Paket Sudah Diambil ]
+ now      [ ▣ Sudah Diambil ③ ]            nothing ticked:  [ ▣ Sudah Diambil ]  (off)
+```
+
+| | |
+| --- | --- |
+| the words | the act alone, as the result it leaves — *Sudah Diambil*, *Selesai Dikemas*, *Selesai Diproses*; no *Tandai*, no count and no noun in the sentence |
+| the count | [`ButtonCount`](../../../frontend/src/components/chrome/ButtonCount.tsx) inside the button, after the words: a circle on the page's ground, the number in the button's tone; nothing at 0 |
+| why | the label stays one short phrase at any count and in both languages — no plural forms, no button that grows with the number |
+| from now on | any button whose act covers a counted set (ticked rows, scanned boxes); one built before takes it when its screen is next worked on |
+| applied | the pick lists' button under the list — orders, stock transfers, custom shipments (one component, `PickSourceList`); and the one-record scan card's button, which has no count |
+| pinned by | *Components/Chrome/ButtonCount*; the three pick lists' stories |
+
+## a-phone-pages-main-act-is-the-big-button-at-the-foot
+
+> Owner, 2026-12-19 — as understood: on a phone's detail page the acts go to the bottom. The main act, or the only one,
+> is the biggest; with two, the other is only its icon; past two the rest go into an ellipsis that opens a drawer. The
+> buttons are on the Produk tab only. A button another tab has (Tag's) is made bigger.
+
+```
+ one            [            ▣ Terima            ]
+ two            [🖨] [         ▣ Terima          ]
+ three or more  [⋯] [         ▣ Terima          ]     ⋯ → a drawer from the bottom, each of the others by name
+```
+
+| | |
+| --- | --- |
+| the main act | the action the list marks `primary`; with none marked, the first. A big button (`md`) across the screen, in the main tone |
+| a second | its icon, the same height, at the big button's left |
+| a third and on | all the others behind one ⋯ — never an icon and a menu of one; the ⋯ opens a drawer ([a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer)) |
+| where | the tab the acts belong to — Produk / Barang; the other tabs show none of them |
+| a tab's own button | Tambah Tag, Kelola Tag, Tambah Catatan: the same foot, the same size (`md`), on their own tab |
+| the header | carries no act on a phone ([a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon) stays the rule for a page that keeps its acts in the header: a list) |
+| component | [`FootActions`](../../../frontend/src/components/chrome/FootActions.tsx), over `PhoneFoot` — it takes the list `CompactActions` takes; the action components gain `variant="foot"` |
+| applied | the warehouse's restock page (every status), its stock transfer page, its custom shipment page |
+| pinned by | *Components/Chrome/FootActions* (one, two, three, none); *…/Restock/Detail/PhoneTabs*: `Products · …`; *…/Transfers/Detail*: `Mobile`; *…/Custom Shipments/Detail/Sections*: `Phone · …` |
+| with | [a-foot-button-takes-the-tab-bars-place](#a-foot-button-takes-the-tab-bars-place), [a-phone-detail-page-has-no-tab-bar](#a-phone-detail-page-has-no-tab-bar) |
+
+```mermaid
+flowchart LR
+  A["the page's acts on a phone"] --> N{"how many"}
+  N -->|"one"| B["the big button"]
+  N -->|"two"| C["an icon, and the big button"]
+  N -->|"more"| D["⋯ opening a drawer, and the big button"]
+```
+
+## a-phone-detail-page-has-no-tab-bar
+
+> Owner, 2026-12-19 — as understood: so those three detail pages have no bottom navigation.
+
+| | |
+| --- | --- |
+| what | on a phone, a detail page whose acts are at the foot draws no tab bar — on every tab, the ones with no button too, so the bar does not come and go as tabs are switched |
+| how | the page holds the foot itself — `useHoldsPhoneFoot(isMobile)` (`layouts/shell.ts`) |
+| the way out | the title row's back |
+| applied | the warehouse's restock, stock transfer and custom shipment pages |
+
+## a-phone-titles-badges-sit-beside-it
+
+> Owner, 2026-12-19 — as understood: because the acts moved to the bottom, chips and badges — while there are one or two
+> and the place still has room, like the status — may move beside the title.
+
+```
+ before   ‹ Paket #801              [▣][⊠]        now   ‹ Paket #801 [Diminta] [Sampel]
+            [Diminta] [Sampel]
+```
+
+| | |
+| --- | --- |
+| one or two badges | beside the title, on its row; they wrap under it by themselves when the title is long (a resi) |
+| three or more | on a line of their own under the title, as before |
+| applied | the restock page (status, and *kurang* when there is one), the custom shipment page (status, kind); the transfer page while it has only status and direction — with *kurang* or *rusak* too they go under |
+| pinned by | *…/Restock/Detail*: `Mobile`; *…/Custom Shipments/Detail/Sections*: `Phone · the acts at the foot` |
+| 🔄 replaces, on these pages | the phone's badges under the resi ([the-phones-restock-badges-sit-under-the-resi](restock_decision.md#the-phones-restock-badges-sit-under-the-resi)) — that was decided while the acts were still in the row |
+
+## a-single-note-is-a-grey-alert-over-the-lines
+
+> Owner, 2026-12-19 — as understood: on the transfer and custom shipment pages, a note that cannot be added to — there is
+> only one — needs no tab of its own on a phone; it goes on the Produk / Barang tab, the summary over it and the products
+> under it, as a grey alert with the note icon at its top.
+
+```
+ [Produk 2] [Jumlah 5 pcs] [Rak diambil 3]
+ ┌──────────────────────────────────────┐
+ │ 🗒 Catatan dari tim                   │
+ │   Tolong bungkus bubble wrap dua kali │
+ └──────────────────────────────────────┘
+ …the lines…
+```
+
+| | |
+| --- | --- |
+| which notes | one note, written once by the other side, that this page cannot add to. A list of notes that grows (the restock's) keeps its tab and its Tambah Catatan |
+| on a phone | no Catatan tab; [`NoteAlert`](../../../frontend/src/components/feedback/NoteAlert.tsx) on the products tab, between the summary cards and the lines. No note, nothing drawn |
+| the alert | grey (`bg.muted`), the note icon at the top, whose note it is as the title, the note whole under it |
+| a desktop | unchanged: Catatan is a section of its own |
+| applied | the warehouse's stock transfer page and its custom shipment page |
+| pinned by | *Components/Feedback/NoteAlert*; *…/Transfers/Detail/Note*; *…/Custom Shipments/Detail/Sections*: `Phone · four tabs, the note over the lines` |
+
+## every-history-is-drawn-as-the-restocks
+
+> Owner, 2026-12-19 — as understood: make the custom shipment's history like the restock's and the transfer's, and note
+> that a history takes this format from now on.
+
+```
+ ⊕ 16 Desember 2026 11:11  👤 Ani Rahayu
+ │ Dibuat [Diminta]
+ ⊠ 17 Desember 2026 09:02  👤 Budi Santoso
+ │ Barang tidak ketemu [Diminta]
+ │ Kopi Arabika ×1 · rak A-01-1           ← small, quiet
+ ◷ Menunggu gudang mengambil              ← the step not taken yet, quiet
+```
+
+| | |
+| --- | --- |
+| which | every Riwayat — a record's steps, oldest first. A new one is built this way from the start |
+| a step's icon | in its disc at the left, at the MIDDLE of its step; the line runs from icon to icon, none above the first or under the last (`CENTRED`, `LAST_GAP`, `StepLines` — today exported by `RestockTimeline`) |
+| its first line | the date and who did it — `TimelineHead`, by the timeline's own width ([a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person)). Never a person card beside the step, never the date at its foot |
+| its second line | what was done, and its status: a move as *[from] → [to]*, anything else as the one status it was in |
+| under it | why, or what changed — small and quiet. What already happened only: no line telling the reader what to do next, it goes stale once the record moves on |
+| the last row | the step not taken yet, quiet, with a clock — while it can still happen |
+| the card | one: inside a section that is already a card the steps are bare (`bare`) |
+| built | the restock's, the stock transfer's, the custom shipment's (both sides' pages share it) |
+| pinned by | *…/Custom Shipments/Detail/GoodsMissing*: `The warehouse reads the note`; *Features/WarehouseTransfer/TransferTimeline* and *…/Restock/Detail/Timeline* |
+| not yet | an order's Riwayat (`TimelinePanel`) and a payment's (`PaymentDetailDialog`) — when their screen is next reworked |
+
+```mermaid
+flowchart TB
+  H["the date, then who did it"] --> W["what was done, with its status badges"]
+  W --> Y["why or what changed — small, quiet"]
+  Y --> N{"can a next step still happen"}
+  N -->|"yes"| A["one quiet row with a clock"]
+  N -->|"no"| E["the trail ends on its last step"]
 ```

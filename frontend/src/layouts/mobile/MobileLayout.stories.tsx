@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { RouteObject } from "react-router-dom";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Link, type RouteObject } from "react-router-dom";
+import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -9,6 +9,8 @@ import { manySuppliers } from "../../../.storybook/supplierFixtures";
 import { addSupplierRows } from "../../../.storybook/supplierStub";
 import { asAdminTeam, asPlatformOnly, asRole, withTeamName } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { FILLS_PHONE } from "../shell";
 import { MobileLayout } from "./MobileLayout";
 import { SUPPLIER_ROUTES } from "../../../.storybook/supplierRoutes";
@@ -65,6 +67,21 @@ const SHELL: RouteObject = {
         </Flex>
       ),
     },
+    // A page that keeps its act at the foot of the screen (a-foot-button-takes-the-tab-bars-place).
+    {
+      path: "foot-probe",
+      element: (
+        <Flex {...FILLS_PHONE} direction="column" flex="1">
+          <Box h="1500px" flexShrink={0} />
+          <Link to="/">back</Link>
+          <PhoneFoot testId="foot-probe">
+            <Button size="md" w="full">
+              Act
+            </Button>
+          </PhoneFoot>
+        </Flex>
+      ),
+    },
     // Every OTHER menu link needs somewhere to land: an <a> to a route the router does not know
     // throws a 404 element in place of the whole shell, which would read as the nav having broken.
     marker("*", "at-elsewhere"),
@@ -89,6 +106,7 @@ const AtUsers = at("/users");
 const AtBatchDetail = at("/inventories/batches/301");
 const AtStickyProbe = at("/sticky-probe");
 const AtFillProbe = at("/fill-probe");
+const AtFootProbe = at("/foot-probe");
 
 const meta = {
   title: "Layouts/Mobile/AppShell",
@@ -246,6 +264,30 @@ export const APageMayFillTheScreen: Story = {
     await expect(main.scrollHeight).toBeLessThanOrEqual(main.clientHeight);
     const bubble = await within(canvas.getByTestId("bottom-nav")).findByTestId("team-switcher", {}, { timeout: 4000 });
     await expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(bubble.getBoundingClientRect().top);
+  },
+};
+
+// A PAGE'S ACT AT THE FOOT TAKES THE TAB BAR'S PLACE (a-foot-button-takes-the-tab-bars-place) — no tab bar while it is on
+// the page, the button in sight wherever the page is scrolled to, the page's end clear of it; leaving brings the bar back.
+export const AFootButtonTakesTheTabBarsPlace: Story = {
+  name: "A foot button takes the tab bar's place",
+  render: () => <AtFootProbe />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("foot-probe", {}, { timeout: 4000 });
+    const button = canvas.getByRole("button", { name: "Act" });
+    const main = canvas.getByRole("main");
+
+    await waitFor(() => expect(canvas.queryByTestId("bottom-nav")).toBeNull());
+    await atThePhonesFoot(button);
+    main.scrollTop = main.scrollHeight;
+    const back = canvas.getByRole("link", { name: "back" });
+    await waitFor(() => expect(back.getBoundingClientRect().bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top));
+    await atThePhonesFoot(button);
+
+    await userEvent.click(back);
+    await canvas.findByTestId("at-home");
+    await canvas.findByTestId("bottom-nav");
   },
 };
 

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { Badge, Box, Button, Card, Flex, Grid, Icon, Stack, Text } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, History, Package, Truck } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, History, Package, Truck, NotebookText } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
@@ -21,11 +21,12 @@ import { WarehouseTransferActions } from "../../features/warehouseTransfer/Wareh
 import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimeline";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
-import { Section } from "../../components/chrome/DetailSection";
+import { Section, SectionEmpty } from "../../components/chrome/DetailSection";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
+import { NoteAlert } from "../../components/feedback/NoteAlert";
+import { FILLS_PHONE, useHoldsPhoneFoot, useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
@@ -33,12 +34,13 @@ import { DeliveryFacts } from "./components/DeliveryFacts";
 import { LinesCard } from "./components/LinesCard";
 import { TransferTitleRow } from "./components/TransferTitleRow";
 
-type SectionKey = "products" | "delivery" | "timeline";
+type SectionKey = "products" | "delivery" | "note" | "timeline";
 
-// The page's sections, in order — the box first, then where it is going, then how it got there.
+// The page's sections, in order — the box first, then where it is going, the selling team's note, then how it got there.
 const SECTIONS: { key: SectionKey; titleKey: string; icon: LucideIcon }[] = [
   { key: "products", titleKey: "warehouseTransfer.detail.products", icon: Package },
   { key: "delivery", titleKey: "warehouseTransfer.detail.delivery", icon: Truck },
+  { key: "note", titleKey: "warehouseTransfer.detail.note", icon: NotebookText },
   { key: "timeline", titleKey: "warehouseTransfer.detail.timeline", icon: History },
 ];
 const KEYS = SECTIONS.map((section) => section.key);
@@ -54,7 +56,8 @@ const PRODUCTS_FLOOR_PX = 582;
 //
 //   ┌ Produk      ┐  ←  Transfer #603  [Dikirim] [↓ Masuk]                       [⊡ Tandai Tiba] [✓ Terima]
 //   │ Pengiriman  │     Resi JNE7788990011 ⧉
-//   └ Riwayat     ┘  ┌ Produk ── the cards, the lines ───────────┐  ┌ Pengiriman ── Dari · Pemilik · Kurir … ┐
+//   │ Catatan     │  ┌ Produk ── the cards, the lines ───────────┐  ┌ Pengiriman ── Dari · Pemilik · Kurir … ┐
+//   └ Riwayat     ┘  ┌ Catatan ── the selling team's note ───────┐
 //                    ┌ Riwayat ──────────────────────────────────┐
 //
 // On a phone the sections are tabs, one shown at a time. WHICH WAREHOUSE READS IT decides what it shows:
@@ -86,6 +89,8 @@ export function WarehouseTransferWarehouseDetailPage() {
 
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────
   const [tab, setTab] = useState<SectionKey>("products");
+  // No tab bar on a phone, on any of its tabs (a-phone-detail-page-has-no-tab-bar).
+  useHoldsPhoneFoot(isMobile);
   const [areaRef, wide] = useSideBySide<HTMLDivElement>(PRODUCTS_FLOOR_PX);
   const stick = useStickyTitle(transfer !== null, isMobile);
   const { active, scrollTo } = useScrollSpy(
@@ -143,7 +148,8 @@ export function WarehouseTransferWarehouseDetailPage() {
       transfer={transfer}
       onBack={back}
       titleRef={stick.title}
-      badgesUnder={isMobile}
+      // One or two badges sit beside the title, a phone's too (a-phone-titles-badges-sit-beside-it); more go under it.
+      badgesUnder={isMobile && missing + broken > 0n}
       badges={
         <>
           <Box flexShrink={0} data-testid={stuck ? undefined : "transfer-detail-status"}>
@@ -166,20 +172,38 @@ export function WarehouseTransferWarehouseDetailPage() {
         </>
       }
       actions={
-        // Labelled buttons on a desktop; on a phone, and in the bar, their icons (a-phone-header-action-is-an-icon).
-        <WarehouseTransferActions
-          transfer={transfer}
-          teamId={teamId}
-          variant={stuck || isMobile ? "compact" : "buttons"}
-          idSuffix={stuck ? "-sticky" : ""}
-        />
+        // Labelled buttons on a desktop, their icons in the bar. A phone's are at the foot of the screen, on the Produk
+        // tab (a-phone-pages-main-act-is-the-big-button-at-the-foot).
+        isMobile ? null : (
+          <WarehouseTransferActions
+            transfer={transfer}
+            teamId={teamId}
+            variant={stuck ? "compact" : "buttons"}
+            idSuffix={stuck ? "-sticky" : ""}
+          />
+        )
       }
     />
   );
 
   const trail = <TransferTimeline transfer={transfer} bare />;
   const content: Record<SectionKey, ReactNode> = {
-    products: <LinesCard transfer={transfer} teamId={teamId} showPicks={showPicks} />,
+    products: (
+      <LinesCard
+        transfer={transfer}
+        teamId={teamId}
+        showPicks={showPicks}
+        // ON A PHONE THE SELLING TEAM'S NOTE IS READ HERE, under the summary and over the lines — one note nobody adds to
+        // needs no tab of its own (a-single-note-is-a-grey-alert-over-the-lines).
+        underStats={
+          isMobile && transfer.note ? (
+            <NoteAlert title={t("warehouseTransfer.detail.noteFromTeam")} testId="transfer-detail-note">
+              {transfer.note}
+            </NoteAlert>
+          ) : undefined
+        }
+      />
+    ),
     delivery: (
       <DeliveryFacts
         transfer={transfer}
@@ -191,9 +215,22 @@ export function WarehouseTransferWarehouseDetailPage() {
         asList={isMobile}
       />
     ),
+    // The selling team's note, a section of its own — read whole; none says so.
+    note: transfer.note ? (
+      <Text whiteSpace="pre-wrap" wordBreak="break-word" data-testid="transfer-detail-note">
+        {transfer.note}
+      </Text>
+    ) : (
+      <SectionEmpty>{t("warehouseTransfer.detail.noNote")}</SectionEmpty>
+    ),
     timeline: trail,
   };
-  const navSections = SECTIONS.map(({ key, titleKey, icon }) => ({ key, label: t(titleKey), icon }));
+  // A phone has no Catatan tab: the note is on Produk.
+  const navSections = SECTIONS.filter(({ key }) => !(isMobile && key === "note")).map(({ key, titleKey, icon }) => ({
+    key,
+    label: t(titleKey),
+    icon,
+  }));
 
   const strip = (
     <ProductStickyStrip
@@ -243,14 +280,15 @@ export function WarehouseTransferWarehouseDetailPage() {
             animationStyle="swap"
             data-testid={`transfer-detail-${tab}`}
           >
-            {tab === "timeline" ? (
+            {tab === "timeline" || tab === "note" ? (
               <Card.Root>
-                <Card.Body>{trail}</Card.Body>
+                <Card.Body>{content[tab]}</Card.Body>
               </Card.Root>
             ) : (
               content[tab]
             )}
           </Box>
+          {tab === "products" && <WarehouseTransferActions transfer={transfer} teamId={teamId} variant="foot" />}
         </Stack>
       </Flex>
     );
@@ -298,6 +336,7 @@ export function WarehouseTransferWarehouseDetailPage() {
             <Stack gap="section" minW="0">
               {section("products")}
               {!wide && section("delivery")}
+              {section("note")}
               {section("timeline")}
             </Stack>
             {wide && section("delivery")}

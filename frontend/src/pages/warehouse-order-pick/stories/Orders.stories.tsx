@@ -88,7 +88,7 @@ export const ATickedOrderIsMarkedPicked: Story = {
     await expect(canvas.getByTestId("pick-order-check-103")).toHaveAttribute("data-disabled");
 
     await userEvent.click(box);
-    await waitFor(() => expect(button).toHaveTextContent("Mark 1 Order Packed"));
+    await waitFor(() => expect(button).toHaveTextContent(/^Packed1$/));
     await userEvent.click(button);
 
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
@@ -105,7 +105,7 @@ export const TickEveryFulfilledOrder: Story = {
 
     for (const pid of ["301", "302", "303"]) await userEvent.click(canvas.getByTestId(`pick-line-fill-${pid}`));
     await userEvent.click(await canvas.findByTestId("pick-order-check-all"));
-    await waitFor(() => expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent("Mark 3 Orders Packed"));
+    await waitFor(() => expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent(/^Packed3$/));
 
     await userEvent.click(canvas.getByTestId("pick-order-set-packed"));
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));

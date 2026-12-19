@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
+import { atThePhonesFoot, isABottomDrawer } from "../../../components/chrome/phoneFootStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE, WAREHOUSE_META, clearToasts, typeInto, warehouseAt } from "../../../features/customShipment/storyKit";
 import { aSampleOverTwoRacks, goodsMissingSent, noteRowIds, seedGoodsMissing } from "../../../features/customShipment/goodsMissingStoryKit";
@@ -56,6 +57,9 @@ const kinds = (canvasElement: HTMLElement) =>
     row.getAttribute("data-kind"),
   );
 
+/** The notice, whole: its title and when it was recorded. */
+const NOTICE = /^Goods not found, recorded on \d{1,2} \w+ \d{4} \d{2}:\d{2}$/;
+
 /** The writes other than the note itself — none: a note moves nothing. */
 const otherWrites = () => customShipmentWrites().filter((c) => c.rpc !== "CustomShipmentMissingReport");
 
@@ -77,7 +81,8 @@ export const Default: Story = {
   },
 };
 
-// ON A PHONE the header is one row and its action is an icon (a-phone-header-action-is-an-icon) — named for the ear.
+// ON A PHONE it is an icon at the foot of the screen, beside the page's big button
+// (a-phone-pages-main-act-is-the-big-button-at-the-foot) — named for the ear.
 export const Mobile: Story = {
   globals: PHONE,
   play: async ({ canvasElement }) => {
@@ -86,15 +91,15 @@ export const Mobile: Story = {
     await expect(window.innerWidth).toBe(390);
     const open = await canvas.findByTestId("custom-shipment-goods-missing-open");
     await expect(open).toHaveAttribute("aria-label", "Goods Missing");
-    // In the title row, level with the parcel's number and the badges under it (the transfer page's header).
-    const title = canvas.getByTestId("custom-shipment-title").getBoundingClientRect();
-    const icon = open.getBoundingClientRect();
-    await expect(Math.abs(icon.top + icon.height / 2 - (title.top + title.height / 2))).toBeLessThan(16);
+    await atThePhonesFoot(open);
+    await expect(open).not.toHaveTextContent("Goods Missing");
+    await expect(open.offsetWidth).toBeLessThan(canvas.getByTestId("custom-shipment-pick-open").offsetWidth);
     await fitsTheScreen(canvasElement);
   },
 };
 
-// THE DIALOG ON A PHONE — full screen, the rows full width.
+// ON A PHONE IT IS A DRAWER FROM THE BOTTOM (a-phones-dialog-is-a-drawer) — its alert only what to do, so the products
+// stay on the screen.
 export const MobileDialog: Story = {
   name: "Mobile · the dialog",
   globals: PHONE,
@@ -105,11 +110,13 @@ export const MobileDialog: Story = {
   play: async ({ canvasElement }) => {
     const { dialog } = await openDialog(canvasElement);
 
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-43")).toHaveTextContent("B-02-1×2");
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-43")).toHaveTextContent(/^B-02-1\s*2$/);
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toHaveTextContent(
+      /^Tell the team that the goods it asked for were not found\.$/,
+    );
     await typeInto(dialog.getByTestId("custom-shipment-goods-missing-qty-74-43"), "2");
     await waitFor(() => expect(screen.getByTestId("custom-shipment-goods-missing-confirm")).toBeEnabled());
-    const box = screen.getByTestId("custom-shipment-goods-missing-dialog").getBoundingClientRect();
-    await expect(box.width).toBeLessThanOrEqual(390);
+    await isABottomDrawer(screen.getByTestId("custom-shipment-goods-missing-dialog"));
   },
 };
 
@@ -127,15 +134,18 @@ export const TheDialogPrefillsTheRacks: Story = {
 
     await expect(screen.getByTestId("custom-shipment-goods-missing-dialog")).toHaveTextContent("Goods Missing · Parcel #810");
     await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toHaveTextContent(
-      "The parcel stays Requested — Toko Melati decides: cancel it, or wait.",
+      "they will decide to cancel, or to wait for the warehouse to find them again.",
     );
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toHaveTextContent("On another rack? Take it from there");
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-41")).toHaveTextContent("A-01-1×1");
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-43")).toHaveTextContent("B-02-1×2");
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toBeVisible();
+    // The product is drawn as everywhere — its name and SKU — once, its two racks under it.
+    await expect(dialog.getAllByText("Beras Pandan Wangi 5kg")).toHaveLength(1);
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-41")).toHaveTextContent(/^A-01-1\s*1$/);
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-43")).toHaveTextContent(/^B-02-1\s*2$/);
     await expect(dialog.getAllByTestId(/^custom-shipment-goods-missing-row-/)).toHaveLength(2);
 
     const confirm = screen.getByTestId("custom-shipment-goods-missing-confirm");
     await expect(confirm).toBeDisabled();
+    await expect(confirm).toHaveTextContent(/^Record$/);
     await expect(screen.getByTestId("custom-shipment-goods-missing-total")).toHaveTextContent("Type how many are missing");
 
     // More than the rack's units: refused while typed.
@@ -186,7 +196,8 @@ export const AReshipsDialog: Story = {
   },
 };
 
-// RECORDING IT KEEPS THE PARCEL DIMINTA — one trail row of its own kind (never read as a cost edit), the notice on the page,
+// RECORDING IT KEEPS THE PARCEL DIMINTA — one trail row of its own kind (never read as a cost edit), the notice on the page
+// — its title and when, no more — with how many under the line's quantity,
 // and nothing else asked of the server: no status move, no cancel. The act sends the lines with their racks and the note
 // (CustomShipmentMissingReport). The scan is still there, and so is the control.
 export const RecordingKeepsItRequested: Story = {
@@ -195,7 +206,7 @@ export const RecordingKeepsItRequested: Story = {
     clearToasts();
     const { canvas, dialog } = await openDialog(canvasElement);
 
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-41")).toHaveTextContent("A-01-1×3");
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-74-41")).toHaveTextContent(/^A-01-1\s*3$/);
     await typeInto(dialog.getByTestId("custom-shipment-goods-missing-qty-74-41"), "3");
     await typeInto(dialog.getByTestId("custom-shipment-goods-missing-note"), "Sudah cek rak sebelah");
     await waitFor(() => expect(screen.getByTestId("custom-shipment-goods-missing-confirm")).toBeEnabled());
@@ -203,7 +214,8 @@ export const RecordingKeepsItRequested: Story = {
 
     await toastSays("Goods missing recorded");
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-goods-missing-notice")).toBeVisible());
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveTextContent("Goods missing recorded");
+    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice")).toHaveTextContent(NOTICE);
+    await expect(canvas.getByTestId("custom-shipment-missing-74")).toHaveTextContent("3 not found");
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");
     await expect(kinds(canvasElement)).toEqual(["created", "goods-missing"]);
     const [row] = noteRowIds(canvasElement);
@@ -223,20 +235,15 @@ export const RecordingKeepsItRequested: Story = {
 };
 
 // A RESHIP'S BROKEN UNITS WERE NEVER ON A RACK (a-restocks-broken-units-are-just-broken-for-now): its row names no rack —
-// the restock and its broken count — and the trail says so.
+// its broken count and what broke — and the trail says so.
 export const AReshipNamesNoRack: Story = {
   name: "A reship names no rack",
   render: () => <At803 />,
   play: async ({ canvasElement }) => {
     const { canvas, dialog } = await openDialog(canvasElement);
 
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toHaveTextContent(
-      "Broken units of restock #512 — never on a rack.",
-    );
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toHaveTextContent("no rack stock moves");
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).not.toHaveTextContent("stock count");
     await expect(dialog.getByTestId("custom-shipment-goods-missing-rack-76-0")).toHaveTextContent("×4 broken");
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-row-76-0")).toHaveTextContent("Broken: Botol pecah");
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-rows")).toHaveTextContent("Broken: Botol pecah");
     await typeInto(dialog.getByTestId("custom-shipment-goods-missing-qty-76-0"), "4");
     await waitFor(() => expect(screen.getByTestId("custom-shipment-goods-missing-confirm")).toBeEnabled());
     await userEvent.click(screen.getByTestId("custom-shipment-goods-missing-confirm"));
@@ -249,8 +256,9 @@ export const AReshipNamesNoRack: Story = {
   },
 };
 
-// THE TRAIL ROW AS THE WAREHOUSE READS IT — who wrote it and when, the lines and racks, the note, and that the parcel
-// waits on the team; the notice at the top says the scan still works if the goods turn up.
+// THE TRAIL ROW AS THE WAREHOUSE READS IT (every-history-is-drawn-as-the-restocks) — when and who wrote it first, then
+// what, then the lines and racks and the note, small. The notice at the top is its title and the date alone: no note, no
+// line about waiting.
 export const TheWarehouseReadsTheNote: Story = {
   name: "The warehouse reads the note",
   beforeEach: () => {
@@ -262,13 +270,10 @@ export const TheWarehouseReadsTheNote: Story = {
 
     const notice = await canvas.findByTestId("custom-shipment-goods-missing-notice");
     await expect(notice).toHaveAttribute("data-side", "warehouse");
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-next")).toHaveTextContent(
-      "Waiting for Toko Melati to decide — cancel, or wait. Found after all? Scan it as usual.",
-    );
+    await expect(notice).toHaveTextContent(NOTICE);
     await waitFor(() => expect(within(canvas.getByTestId(row)).getByTestId(`${row}-by`)).toHaveTextContent("Budi Santoso"));
-    await expect(canvas.getByTestId(`${row}-stays`)).toHaveTextContent(
-      "The parcel stays Requested — Toko Melati decides: cancel, or wait.",
-    );
+    await expect(canvas.getByTestId(`${row}-head`)).toContainElement(canvas.getByTestId(`${row}-at`));
+    await expect(getComputedStyle(canvas.getByTestId(`${row}-note`)).fontSize).toBe("12px");
     await expect(canvas.getByTestId(`${row}-note`)).toHaveTextContent("Sudah cek A-01-1");
     await expect(kinds(canvasElement)).toEqual(["created", "goods-missing"]);
   },

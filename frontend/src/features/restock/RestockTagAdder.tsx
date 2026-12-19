@@ -173,7 +173,21 @@ export function TagAdder({
  * one height while it is searched — only its rows scroll. The search is not focused on opening: the keyboard would cover
  * half of the list.
  */
-export function TagAddSheet({ requestId, on, api }: { requestId: bigint; on: RestockTag[]; api: RestockTagsApi }) {
+export function TagAddSheet({
+  requestId,
+  on,
+  api,
+  big = false,
+  prefix = "restock-tag",
+}: {
+  requestId: bigint;
+  on: RestockTag[];
+  api: RestockTagsApi;
+  /** A size up — at the foot of a page with no tab bar. */
+  big?: boolean;
+  /** The test ids' stem — another domain's tags in the same sheet (the custom shipments': `custom-shipment-tag`). */
+  prefix?: string;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -201,7 +215,7 @@ export function TagAddSheet({ requestId, on, api }: { requestId: bigint; on: Res
 
   return (
     <>
-      <Button colorPalette="brand" w="full" onClick={() => setOpen(true)} data-testid="restock-tag-add-open">
+      <Button colorPalette="brand" w="full" size={big ? "md" : undefined} onClick={() => setOpen(true)} data-testid={`${prefix}-add-open`}>
         <Icon as={Plus} boxSize="4" />
         {t("restock.tags.addButton")}
       </Button>
@@ -217,12 +231,12 @@ export function TagAddSheet({ requestId, on, api }: { requestId: bigint; on: Res
         <Portal>
           <Drawer.Backdrop />
           <Drawer.Positioner>
-            <Drawer.Content roundedTop="l3" h="min(88dvh, 48rem)" data-testid="restock-tag-add-sheet">
+            <Drawer.Content roundedTop="l3" h="min(88dvh, 48rem)" data-testid={`${prefix}-add-sheet`}>
               <Drawer.Header>
                 <Drawer.Title>{t("restock.tags.addButton")}</Drawer.Title>
               </Drawer.Header>
               <Drawer.CloseTrigger asChild>
-                <CloseButton ref={closeRef} size="sm" data-testid="restock-tag-add-close" />
+                <CloseButton ref={closeRef} size="sm" data-testid={`${prefix}-add-close`} />
               </Drawer.CloseTrigger>
               <Drawer.Body display="flex" flexDirection="column" gap="3" overflow="hidden">
                 <InputGroup startElement={<Icon as={Search} boxSize="4" />}>
@@ -236,16 +250,16 @@ export function TagAddSheet({ requestId, on, api }: { requestId: bigint; on: Res
                     }}
                     placeholder={t("restock.tags.searchOrCreate")}
                     aria-label={t("restock.tags.addLabel")}
-                    data-testid="restock-tag-add-search"
+                    data-testid={`${prefix}-add-search`}
                   />
                 </InputGroup>
 
                 {options.length === 0 ? (
-                  <EmptyHint icon={Tags} title={t("restock.tags.typeToCreate")} size="sm" testId="restock-tag-add-empty" />
+                  <EmptyHint icon={Tags} title={t("restock.tags.typeToCreate")} size="sm" testId={`${prefix}-add-empty`} />
                 ) : (
                   // The scrollbar rides the sheet's edge, out through the body's padding; the rows stand out by their own
                   // padding on the left, so their chips line up under the search.
-                  <Stack gap="0" flex="1" minH="0" layerStyle="scrollList" ms="-2" me="-6" pe="6" data-testid="restock-tag-add-options">
+                  <Stack gap="0" flex="1" minH="0" layerStyle="scrollList" ms="-2" me="-6" pe="6" data-testid={`${prefix}-add-options`}>
                     {options.map((option) => (
                       <Button
                         key={optionValue(option)}
@@ -258,7 +272,7 @@ export function TagAddSheet({ requestId, on, api }: { requestId: bigint; on: Res
                         fontWeight="normal"
                         disabled={isLocked(option) || saving}
                         onClick={() => void pick(option)}
-                        data-testid={addOptionTestId(option)}
+                        data-testid={addOptionTestId(option, prefix)}
                       >
                         <AddOptionLabel option={option} withIcon large />
                       </Button>
@@ -274,9 +288,9 @@ export function TagAddSheet({ requestId, on, api }: { requestId: bigint; on: Res
   );
 }
 
-function addOptionTestId(option: AddOption): string {
-  if (option.kind === "create") return `restock-tag-add-create-${option.type.toLowerCase()}`;
-  return option.kind === "on" ? `restock-tag-add-on-${option.tag.id}` : `restock-tag-add-option-${option.tag.id}`;
+function addOptionTestId(option: AddOption, prefix = "restock-tag"): string {
+  if (option.kind === "create") return `${prefix}-add-create-${option.type.toLowerCase()}`;
+  return option.kind === "on" ? `${prefix}-add-on-${option.tag.id}` : `${prefix}-add-option-${option.tag.id}`;
 }
 
 function AddOptionLabel({

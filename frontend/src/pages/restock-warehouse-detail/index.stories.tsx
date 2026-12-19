@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { At503, WAREHOUSE_DETAIL_META, loaded } from "./stories/kit";
 
@@ -60,8 +61,8 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — the title row's acts are their icons (a-phone-header-action-is-an-icon), its
-// badges a line under the resi; the sections are tabs, Produk first (the-phones-warehouse-restock-is-in-tabs); each line is a
+// A PHONE (every-page-has-a-mobile-story) — its one act across the foot of the screen
+// (a-phone-pages-main-act-is-the-big-button-at-the-foot), its two badges beside the resi; the sections are tabs, Produk first (the-phones-warehouse-restock-is-in-tabs); each line is a
 // block, no headings (a-phone-reads-each-line-as-a-block); nothing runs past the screen's edge (nothing-runs-past-a-phones-edge). 503 is counted in, so its blocks carry the problems and places.
 export const Mobile: Story = {
   name: "Mobile",
@@ -70,7 +71,8 @@ export const Mobile: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("restock-action-labels-503")).toHaveAccessibleName("Print");
+    await atThePhonesFoot(canvas.getByTestId("restock-action-labels-503"));
+    await expect(canvas.getByTestId("restock-action-labels-503")).toHaveTextContent("Print");
     const items = canvas.getByTestId("restock-detail-items");
     await expect(within(items).queryAllByRole("columnheader")).toHaveLength(0);
     const rice = canvas.getByTestId("restock-detail-item-74");
@@ -114,19 +116,9 @@ export const Mobile: Story = {
         canvas.getByTestId("restock-detail-page").getBoundingClientRect().top,
     ).toBeLessThan(8);
 
-    // THE BADGES UNDER THE RESI (the-phones-restock-badges-sit-under-the-resi) — Accepted and 1 missing on a line of their own, under the title.
-    const title = canvas.getByTestId("restock-detail-title");
-    const badges = canvas.getByTestId("restock-detail-badges");
-    await expect(within(badges).getByTestId("restock-detail-status")).toHaveTextContent("Accepted");
-    await expect(within(badges).getByTestId("restock-detail-missing")).toHaveTextContent("1 missing");
-    await expect(badges.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom - 0.5);
-    // The sticky bar's copy too.
-    const bar = canvas.getByTestId("restock-detail-name-bar");
-    const barBadges = within(bar).getByTestId("restock-detail-sticky-badges");
-    await expect(barBadges).toHaveTextContent(/Accepted.*1 missing/);
-    await expect(barBadges.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      // The bar is aria-hidden until the title scrolls behind it, so its heading is read as hidden.
-      within(bar).getByRole("heading", { hidden: true }).getBoundingClientRect().bottom - 0.5,
-    );
+    // THE TWO BADGES ARE THE TITLE'S OWN (a-phone-titles-badges-sit-beside-it) — no line of their own under the resi.
+    await expect(canvas.getByTestId("restock-detail-status")).toHaveTextContent("Accepted");
+    await expect(canvas.getByTestId("restock-detail-missing")).toHaveTextContent("1 missing");
+    await expect(canvas.queryByTestId("restock-detail-badges")).toBeNull();
   },
 };

@@ -21,8 +21,12 @@ export const EachLineNamesTheRacksItsTakeDrew: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
 
-    await expect(canvas.getByTestId("custom-shipment-rack-74-41")).toHaveTextContent("A-01-1×2");
-    await expect(canvas.getByTestId("custom-shipment-rack-75-42")).toHaveTextContent("A-01-2×4");
+    await expect(canvas.getByTestId("custom-shipment-rack-74-41")).toHaveTextContent(/^A-01-1\s*2$/);
+    await expect(canvas.getByTestId("custom-shipment-rack-75-42")).toHaveTextContent(/^A-01-2\s*4$/);
+    // The summary over them: two products, six units, two racks to walk to.
+    await expect(canvas.getByTestId("custom-shipment-stat-products")).toHaveTextContent("2");
+    await expect(canvas.getByTestId("custom-shipment-stat-units")).toHaveTextContent("6");
+    await expect(canvas.getByTestId("custom-shipment-stat-racks")).toHaveTextContent("2");
   },
 };
 
@@ -38,6 +42,7 @@ export const AReshipListsTheBrokenUnits: Story = {
     await expect(canvas.getByTestId("custom-shipment-lines-broken-hint")).toHaveTextContent("Broken units of restock #512 — never on a rack.");
     await expect(canvas.getByTestId("custom-shipment-broken-76")).toHaveTextContent("Botol pecah");
     await expect(canvas.queryByTestId("custom-shipment-rack-76-42")).toBeNull();
+    await expect(canvas.queryByTestId("custom-shipment-stat-racks")).toBeNull();
     await expect(canvas.getByTestId("custom-shipment-qty-76")).toHaveTextContent("4");
     await expect(canvas.getByTestId("custom-shipment-detail-recipient")).toHaveTextContent("CV Cahaya Abadi");
     await expect(canvas.getByTestId("custom-shipment-pick-open")).toBeVisible();

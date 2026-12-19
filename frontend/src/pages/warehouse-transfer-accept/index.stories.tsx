@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { boxCardsCarryIconsAndBoldFigures } from "../../features/inventory/boxStatStory";
 import {
@@ -84,7 +85,8 @@ export const Default: Story = {
 };
 
 /**
- * A PHONE COUNTS THE SAME BOX (every-page-has-a-mobile-story) — Terima its icon on the back arrow's row; each product one card
+ * A PHONE COUNTS THE SAME BOX (every-page-has-a-mobile-story) — Terima across the foot of the screen
+ * (a-foot-button-takes-the-tab-bars-place); each product one card
  * whose parts are sections of it, not cards in it (a-phones-card-holds-no-cards); the − and + at the two ends of
  * their box (the-steppers-sit-at-the-ends-on-a-phone); nothing runs past the edge.
  */
@@ -95,11 +97,8 @@ export const Mobile: Story = {
     const canvas = await loaded(canvasElement);
     await lineOf(canvasElement, BERAS.productId);
 
-    const middle = (el: HTMLElement) => {
-      const box = el.getBoundingClientRect();
-      return (box.top + box.bottom) / 2;
-    };
-    await expect(Math.abs(middle(acceptControl(canvasElement)) - middle(canvas.getByTestId("accept-back")))).toBeLessThan(4);
+    await atThePhonesFoot(acceptControl(canvasElement));
+    await expect(canvas.getByTestId("accept-back")).toBeVisible();
 
     await partsAreSections(canvasElement, BERAS.productId);
     await steppersAtTheEnds(canvasElement, `accept-received-${BERAS.productId}`);

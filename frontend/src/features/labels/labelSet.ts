@@ -44,6 +44,7 @@ export interface LabelWords {
   selectTeam: string;
   warehouseOnly: string;
   heading: (id: string) => string;
+  /** Several on the page — how many, for the badge beside the title (*3 Restok*). */
   headingMany: (count: number) => string;
   back: (id: string) => string;
   /** The only one on the page has no labels yet; and the button to its own page. */

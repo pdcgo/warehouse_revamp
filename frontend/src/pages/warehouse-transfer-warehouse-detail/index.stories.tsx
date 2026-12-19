@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { DETAIL_META } from "./stories/kit";
 
@@ -10,6 +11,7 @@ import { DETAIL_META } from "./stories/kit";
 //   Actions    Pick, Ship, Accept and Print from the page's header
 //   Delivery   the label photo, opened by either side
 //   Header     Back, to the tab the transfer is on
+//   Note       the team's note — its own section, a phone's alert over the lines
 //   States     a transfer counted in
 
 const meta = {
@@ -48,11 +50,14 @@ export const Mobile: Story = {
 
     await canvas.findByTestId("transfer-detail-products", {}, { timeout: 5000 });
     await expect(canvas.queryByTestId("transfer-detail-timeline")).toBeNull();
+    // Its act across the foot of the screen, on Produk (a-phone-pages-main-act-is-the-big-button-at-the-foot).
+    await atThePhonesFoot(canvas.getByTestId("transfer-action-pick-601"));
     const tabs = canvas.getAllByRole("tab");
     await expect(tabs).toHaveLength(3);
     for (const [i, section] of (["products", "delivery", "timeline"] as const).entries()) {
       await userEvent.click(tabs[i]!);
       await waitFor(() => expect(canvas.getAllByTestId(`transfer-detail-${section}`)[0]).toBeVisible());
+      await expect(canvas.queryByTestId("transfer-detail-foot") !== null).toBe(section === "products");
       await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
     }
   },

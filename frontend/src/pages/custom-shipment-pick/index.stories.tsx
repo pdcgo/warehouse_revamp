@@ -36,7 +36,8 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("pick-line-fill-74"));
     await waitFor(() => expect(canvas.getByTestId("pick-order-row-801")).toHaveAttribute("data-fulfilled", "true"));
     await userEvent.click(canvas.getByTestId("pick-order-check-801"));
-    await expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent("Mark 1 Parcel Picked");
+    await expect(canvas.getByTestId("pick-order-set-packed")).toHaveTextContent(/^Picked1$/);
+    await expect(canvas.getByTestId("pick-order-set-count")).toHaveTextContent("1");
     await userEvent.click(canvas.getByTestId("pick-order-set-packed"));
 
     await toastSays("1 parcel picked");

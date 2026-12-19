@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { atThePhonesFoot } from "../../../components/chrome/phoneFootStory";
 import { buttonDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 import { DETAIL_META, routedAt } from "./kit";
 
@@ -57,13 +58,17 @@ export const Print: Story = {
   },
 };
 
-/** ON A PHONE THE HEADER'S ONE ACT IS ITS ICON, and its dialog gives the focus back to it — every time (#246). */
+/**
+ * ON A PHONE ITS ONE ACT IS ACROSS THE FOOT OF THE SCREEN (a-phone-pages-main-act-is-the-big-button-at-the-foot), and its
+ * dialog gives the focus back to it — every time (#246).
+ */
 export const PhoneShipGivesTheFocusBack: Story = {
-  name: "Phone — the header's Ship gives the focus back to it",
+  name: "Phone — Ship at the foot gives the focus back to it",
   render: () => <At602 />,
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const button = await within(canvasElement).findByTestId("transfer-action-ship-602", {}, { timeout: 5000 });
+    await atThePhonesFoot(button);
     await buttonDialogGivesTheFocusBack(button);
   },
 };
