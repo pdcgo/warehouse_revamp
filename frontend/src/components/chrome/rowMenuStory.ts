@@ -98,8 +98,37 @@ export async function openRowSheet(dots: HTMLElement, menuTestId: string): Promi
   return sheet;
 }
 
-/** Picks one item of an open menu or sheet, once it can take the click. */
+/**
+ * Picks one item of an open menu or sheet, once it can take the click.
+ *
+ * A MENU's item (zag) is pointed at first, and clicked only once it is drawn highlighted — as a person's click comes
+ * after the item lit under the pointer. zag acts on the item its LAST RENDER highlighted (`invokeOnSelect` reads
+ * `highlightedValue` from the render, not from the click), so a click landing before the pointer's highlight has been
+ * drawn closes the menu and selects NOTHING. On a slow CPU the click came 20–30 ms after the pointer and the highlight
+ * was drawn 130–175 ms after it (#485, CPU 3.5×: *A Deleted Channel Is Restored* — Restore never sent, the channel
+ * stayed *Deleted*, every round). A disabled item never lights (its select never fires either): clicked as it is. A
+ * sheet's item (the phone's bottom sheet, a plain button) is clicked as it is.
+ */
 export async function pickRowMenuItem(menu: HTMLElement, testId: string): Promise<void> {
+  const item = within(menu).getByTestId(testId);
+  await waitFor(() => expect(item).toBeVisible(), { timeout: 5000 });
+  if (item.matches('[data-scope="menu"][data-part="item"]:not([data-disabled])')) {
+    await userEvent.hover(item);
+    await waitFor(() => expect(item).toHaveAttribute("data-highlighted"), { timeout: 5000 });
+  }
+  await userEvent.click(item);
+}
+
+/**
+ * Picks one item of an open menu the instant it can take the click — the pointer lands on it and clicks in one go, in
+ * the frame of its first move over the item, as a Playwright click does. Only the focus round trips pick this way
+ * (`dialogGivesTheFocusBack`, `menuDialogGivesTheFocusBack`): it is the pick that leaves zag's `focusMenu` queued
+ * behind the menu's close — the race `useClosingMenuLetsGoOfTheFocus` closes (#240). Picked as a person picks
+ * (`pickRowMenuItem`, the item lit first) nothing is left queued: with that fix taken out, 35 round-trip stories went
+ * red this way and 1 the person's way (#485). The price: on a slow CPU this pick can be dropped (the highlight not yet
+ * drawn — `pickRowMenuItem`); no round trip went red that way at CPU 3.5× (#484's sweep).
+ */
+async function pickAtOnce(menu: HTMLElement, testId: string): Promise<void> {
   const item = within(menu).getByTestId(testId);
   await waitFor(() => expect(item).toBeVisible(), { timeout: 5000 });
   await userEvent.click(item);
@@ -162,7 +191,8 @@ export async function dialogGivesTheFocusBack(
     );
     return;
   }
-  const opens = async () => pickRowMenuItem((await openRowMenu(row, menuTestId)).menu, itemTestId);
+  // Picked at once, in the frame of the pointer's first move — the pick that provokes the race (#240, `pickAtOnce`).
+  const opens = async () => pickAtOnce((await openRowMenu(row, menuTestId)).menu, itemTestId);
   await focusComesBack(rowDots(row), opens, itemTestId, trips);
 }
 
@@ -191,7 +221,7 @@ export async function openMenuFrom(trigger: HTMLElement): Promise<HTMLElement> {
  * opened from `trigger` itself.
  */
 export async function menuDialogGivesTheFocusBack(trigger: HTMLElement, itemTestId: string, trips: RoundTrips = {}): Promise<void> {
-  await focusComesBack(trigger, async () => pickRowMenuItem(await openMenuFrom(trigger), itemTestId), itemTestId, trips);
+  await focusComesBack(trigger, async () => pickAtOnce(await openMenuFrom(trigger), itemTestId), itemTestId, trips);
 }
 
 /**
