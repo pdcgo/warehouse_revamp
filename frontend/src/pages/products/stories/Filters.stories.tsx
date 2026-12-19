@@ -4,7 +4,9 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { withProductState } from "../../../../.storybook/productScenario";
 import { productListCalls } from "../../../../.storybook/productListScenario";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { ProductLockFilter } from "../../../gen/warehouse/product/v1/product_pb";
+import { drawn } from "../../../lib/drawnStory";
 import { At, PRODUCTS_META, loaded } from "./kit";
 
 // PRODUCTS — the filter strip: the warehouse lens, the search, the lock and the stock's age (narrowed on the server), the
@@ -39,21 +41,35 @@ export const SearchesByNameOrProductCode: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("product-search"), "lada", { delay: 40 });
-    await waitFor(() => expect(canvas.queryByTestId("product-row-SL-03-ANG-001")).toBeNull());
+    // A search word — its keys are not the point: given in one go (fillIn, #481/#482). The list narrows once the word has
+    // gone to the address, the server and back — seconds on a slow CPU (#486): the wait is a page's draw's, as `drawn`'s.
+    await fillIn(canvas.getByTestId("product-search"), "lada");
+    await waitFor(() => expect(canvas.queryByTestId("product-row-SL-03-ANG-001")).toBeNull(), { timeout: 8000 });
     await expect(canvas.getByTestId("product-row-SL-03-ANG-010")).toHaveTextContent("Lada Bubuk");
   },
 };
 
-/** A search that finds nothing says so, and its Hapus Filter is the strip's — one function, two buttons
- * (an-empty-list-shows-a-hint). */
-export const NothingMatchesAndClears: Story = {
+/** A search that finds nothing says so (an-empty-list-shows-a-hint). */
+export const NothingMatches: Story = {
   name: "Nothing matches",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("product-search"), "zzz", { delay: 40 });
-    const empty = await canvas.findByTestId("products-empty", {}, { timeout: 4000 });
+    await fillIn(canvas.getByTestId("product-search"), "zzz");
+    const empty = await drawn(canvasElement, "products-empty");
+    await expect(empty).toHaveTextContent("No products found.");
+  },
+};
+
+/** The empty hint's Hapus Filter is the strip's — one function, two buttons (an-empty-list-shows-a-hint). The list is
+ * opened on the search that finds nothing (its address), so the story pays one full draw, Hapus Filter's. */
+const AtSearchedForNothing = At("/products?q=zzz");
+export const NothingMatchesAndClears: Story = {
+  name: "Nothing matches, cleared",
+  render: () => <AtSearchedForNothing />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const empty = await drawn(canvasElement, "products-empty");
     await expect(empty).toHaveTextContent("No products found.");
 
     await userEvent.click(within(empty).getByRole("button", { name: "Clear Filters" }));
@@ -65,8 +81,8 @@ export const NothingMatchesAndClears: Story = {
 /**
  * A FORMER CODE FINDS ITS PRODUCT (backlog #152 — a-team-code-change-recomposes-its-product-codes, its 🔄 *an old sticker
  * scanned before the reprint*, owner Q1 "A"): Minyak was TA-ANG-001 before Toko Anggrek's code became SL-03 (its Riwayat
- * Produk line) — the old code typed whole, in any case, finds it; a piece of it finds nothing. The term goes to the
- * server as typed; the stub matches a former code as the server does (product_term_clause.go).
+ * Produk line) — the old code typed whole, in any case, finds it. The term goes to the server as typed; the stub matches a
+ * former code as the server does (product_term_clause.go).
  */
 export const AFormerCodeFindsItsProduct: Story = {
   name: "Search, a former code",
@@ -76,14 +92,20 @@ export const AFormerCodeFindsItsProduct: Story = {
 
     await userEvent.click(search);
     await userEvent.paste("ta-ang-001");
-    await waitFor(() => expect(canvas.queryByTestId("product-row-SL-03-ANG-010")).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(canvas.queryByTestId("product-row-SL-03-ANG-010")).toBeNull(), { timeout: 8000 });
     await expect(canvas.getByTestId("product-row-SL-03-ANG-001")).toHaveTextContent("Minyak");
     await waitFor(() => expect(productListCalls.at(-1)?.q).toBe("ta-ang-001"), { timeout: 5000 });
+  },
+};
 
-    // A piece of the old code is no former code.
-    await userEvent.clear(search);
-    await userEvent.paste("ta-ang-00");
-    await waitFor(() => expect(canvas.getByTestId("products-empty")).toHaveTextContent("No products found."), { timeout: 5000 });
+/** …and a piece of the old code is no former code: it finds nothing. */
+export const APieceOfAFormerCodeFindsNothing: Story = {
+  name: "Search, a piece of a former code",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await fillIn(canvas.getByTestId("product-search"), "ta-ang-00");
+    await expect(await drawn(canvasElement, "products-empty")).toHaveTextContent("No products found.");
   },
 };
 
@@ -137,10 +159,10 @@ function everyRowIsAtLeast(canvasElement: HTMLElement, days: number) {
   }
 }
 
-/** Each way of the lock narrows the list on the server — and *Terkunci sekarang* keeps only the minimums the ready stock is
- * UNDER: never one exactly at its minimum, and an empty shelf is under any. No ⚠ marks are left. */
-export const TheLockNarrowsEachWay: Story = {
-  name: "Lock, each way",
+/** Each way of the lock narrows the list on the server — one way a story, each from the whole list. No ⚠ marks are left.
+ *  *Terbuka* keeps the open products only. */
+export const TheLockNarrowsToOpen: Story = {
+  name: "Lock, open",
   beforeEach: LOCKS,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -153,17 +175,49 @@ export const TheLockNarrowsEachWay: Story = {
     await expect(row(canvas, "005")).toBeVisible();
     await expect(row(canvas, "002")).toBeNull();
     await expect(lastCall().lock).toBe(ProductLockFilter.MODE_OPEN);
+  },
+};
+
+/** *Stok minimum* keeps every product kept by a minimum — under it or not — and never an *Always* one. */
+export const TheLockNarrowsToAMinimum: Story = {
+  name: "Lock, a minimum",
+  beforeEach: LOCKS,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
 
     await pickLock(canvas, "min");
     await waitFor(() => expect(row(canvas, "005")).toBeNull());
     for (const n of ["001", "003", "004", "006"]) await expect(row(canvas, n)).toBeVisible();
     await expect(row(canvas, "002")).toBeNull();
+  },
+};
+
+/** *Selalu dikunci* keeps the always-locked product alone. */
+export const TheLockNarrowsToAlways: Story = {
+  name: "Lock, always",
+  beforeEach: LOCKS,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
 
     await pickLock(canvas, "always");
+    // From the whole list -002 is drawn already: the narrowing is read off the rows that leave.
+    await waitFor(() => expect(row(canvas, "001")).toBeNull());
     await waitFor(() => expect(row(canvas, "002")).toBeVisible());
     await expect(row(canvas, "001")).toBeNull();
+  },
+};
+
+/** *Terkunci sekarang* keeps only the minimums the ready stock is UNDER: never one exactly at its minimum, and an empty
+ *  shelf is under any. */
+export const TheLockNarrowsToLockedNow: Story = {
+  name: "Lock, locked now",
+  beforeEach: LOCKS,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
 
     await pickLock(canvas, "lockedNow");
+    // From the whole list -004 is drawn already: the narrowing is read off the rows that leave.
+    await waitFor(() => expect(row(canvas, "001")).toBeNull());
     await waitFor(() => expect(row(canvas, "004")).toBeVisible());
     await expect(row(canvas, "003")).toBeVisible();
     await expect(row(canvas, "001")).toBeNull();
@@ -175,7 +229,7 @@ export const TheLockNarrowsEachWay: Story = {
 };
 
 /** The stock's age narrows on the server: 30 days or more drops what has nothing on a shelf (no age), and every row left
- * reads at least the picked age — read in the warehouse lens when one is picked. */
+ * reads at least the picked age. */
 export const TheAgeNarrows: Story = {
   name: "Stock age",
   play: async ({ canvasElement }) => {
@@ -187,13 +241,33 @@ export const TheAgeNarrows: Story = {
     await expect(row(canvas, "001")).toBeVisible();
     await expect(lastCall().stockAgeMinDays).toBe(30);
     everyRowIsAtLeast(canvasElement, 30);
+  },
+};
+
+/** 60 days or more — every row left reads at least 60 days, and the address keeps it. */
+export const TheAgeNarrowsTo60: Story = {
+  name: "Stock age, 60 days",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
 
     await pickAge(canvas, "60");
     await waitFor(() => expect(lastCall().stockAgeMinDays).toBe(60));
     await waitFor(() => everyRowIsAtLeast(canvasElement, 60));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("age=60"));
+  },
+};
 
-    // The lens: the age is read in Gudang Cabang alone.
+/** The age is read in the warehouse lens when one is picked — Gudang Cabang alone. Opened on 60 days or more (its
+ *  address), the lens is the story's one pick. */
+const AtAged60 = At("/products?age=60");
+export const TheAgeIsReadInTheLens: Story = {
+  name: "Stock age, in the warehouse lens",
+  render: () => <AtAged60 />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The rows 60 days or older drawn — which of them lead the page is the stub's, so any of them.
+    await waitFor(() => expect(canvasElement.querySelector('[data-testid^="product-row-SL-"]')).not.toBeNull(), { timeout: 8000 });
+
     await pickTeam(canvas.getByTestId("product-warehouse-filter"), "WH-02");
     await waitFor(() => expect(lastCall().stockWarehouseId).toBe(14n));
     await expect(lastCall().stockAgeMinDays).toBe(60);
@@ -201,14 +275,16 @@ export const TheAgeNarrows: Story = {
   },
 };
 
-/** With nothing in force, *Terkunci sekarang* is an empty list that says so — and its Hapus Filter brings everything back. */
+/** With nothing in force, *Terkunci sekarang* is an empty list that says so — and its Hapus Filter brings everything
+ * back. Opened on it (its address — the picker's own pick is *Lock, locked now*'s), so the story pays one full draw. */
+const AtLockedNow = At("/products?lock=lockedNow");
 export const NothingLockedNowSaysSo: Story = {
   name: "Locked now, none",
+  render: () => <AtLockedNow />,
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
+    const canvas = within(canvasElement);
 
-    await pickLock(canvas, "lockedNow");
-    const empty = await canvas.findByTestId("products-empty", {}, { timeout: 4000 });
+    const empty = await drawn(canvasElement, "products-empty");
     await expect(empty).toHaveTextContent("No products found.");
 
     await userEvent.click(within(empty).getByRole("button", { name: "Clear Filters" }));
@@ -217,15 +293,17 @@ export const NothingLockedNowSaysSo: Story = {
   },
 };
 
-/** Hapus Filter clears the lock and the age with the rest — the list sends neither again. */
+/** Hapus Filter clears the lock and the age with the rest — the list sends neither again. Opened on both (their address
+ * — the pickers' own picks are the stories above), so the story pays one full draw, Hapus Filter's. */
+const AtLockedNowAged30 = At("/products?lock=lockedNow&age=30");
 export const ClearFiltersClearsTheLockAndTheAge: Story = {
   name: "Lock and age, cleared",
   beforeEach: LOCKS,
+  render: () => <AtLockedNowAged30 />,
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
+    const canvas = within(canvasElement);
 
-    await pickLock(canvas, "lockedNow");
-    await pickAge(canvas, "30");
+    await drawn(canvasElement, "product-row-SL-03-ANG-004");
     await waitFor(() => expect(row(canvas, "003")).toBeNull());
     await expect(row(canvas, "004")).toBeVisible();
     await expect(row(canvas, "001")).toBeNull();

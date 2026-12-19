@@ -58,12 +58,14 @@ import { page } from "vitest/browser";
 // WARM_UP_LIMIT is left to end off the document while the stories start. ⚠ Never name the addon's project-annotations
 // call in this file — the addon reads every setup file under .storybook/ for it (vitest.config.ts).
 
-/** Story files whose first story drew the page near the 15 s cap: #404 order list, #424 order form, #433 Analytic. */
+/** Story files whose first story drew the page near the 15 s cap: #404 order list, #424 order form, #433 Analytic, #486
+ * the products list. */
 const DRAWS_ITS_PAGE_FIRST = import.meta.glob([
   "../src/pages/orders/SellerOrderList*.stories.tsx",
   "../src/pages/order-create/**/*.stories.tsx",
   "../src/pages/analytic/expense.stories.tsx",
   "../src/pages/analytic/inventoryMetrics.stories.tsx",
+  "../src/pages/products/stories/{Actions,Filters,Rows,TagEdit,Tags}.stories.tsx",
 ]);
 
 // addon-vitest's size for a story with no `viewport` (its DEFAULT_VIEWPORT_DIMENSIONS): the first story of every file

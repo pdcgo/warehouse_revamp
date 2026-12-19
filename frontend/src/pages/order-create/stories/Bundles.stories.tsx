@@ -10,6 +10,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { orderClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { drawn } from "../../../lib/drawnStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, submitPastTheChecks } from "./kit";
 
 // ORDER CREATE — the bundle card: its dialog, items OR bundles, a bundle's products as real lines.
@@ -117,7 +118,49 @@ export const ABorrowedProductMappedBeforeArrivesLocked: Story = {
 // the bundle's quantity fills every slot to its rule × the bundles ordered, and Create waits while any slot holds less
 // (an incomplete bundle) or more (past the slot's limit) — the line under it says how many. Paket Hemat is Beras × 1 and
 // Gula Pasir × 2 (Kenanga's, mapped to Beras before), so 3 bundles are Beras 3 and Gula 6 — Gula has 12 on the shelf.
+// Three stories, one then each — the fill, the slot short, the slot over: in one story they ran past the story run's 15 s
+// on a slow CPU (#486). Each fills the whole order first, so Create's state is the slots' alone.
 let orderCreate: MockInstance<typeof orderClient.orderCreate> | undefined;
+const KEY = `${HEMAT.id}-1`;
+
+/** The whole placeable order with Paket Hemat in it, and 3 bundles of it ordered: every slot filled to 3 bundles' goods. */
+async function threeBundlesOrdered(canvasElement: HTMLElement): Promise<HTMLElement> {
+  const canvas = within(canvasElement);
+
+  await fillIn(await drawn(canvasElement, "order-create-customer-name"), "Bu Ani");
+  await userEvent.click(canvas.getByTestId("shop-select"));
+  const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
+  await waitFor(() => expect(shop).toBeVisible());
+  await userEvent.click(shop);
+  await pickCourier(canvasElement);
+  await userEvent.click(canvas.getByTestId("order-contents-bundles"));
+  await addBundles(canvas, [HEMAT.id.toString()]);
+  await pickOrderDate(canvasElement);
+  await fillSellPrice(canvasElement, "300000");
+  await fillOrderRef(canvasElement, "260101BNDL0003");
+  const create = canvas.getByTestId("order-create-save");
+  await waitFor(() => expect(create).toBeEnabled(), { timeout: 5000 });
+
+  // 3 bundles: every slot goes with them — Beras 3 / 3, Gula 6 / 6, not one bundle's 1 and 2.
+  const qty = canvas.getByTestId(`bundle-qty-${KEY}`);
+  await userEvent.clear(qty);
+  await userEvent.type(qty, "3", { delay: 40 });
+  await waitFor(() => expect(canvas.getByTestId(`slot-fill-${KEY}-74`)).toHaveTextContent("3 / 3"));
+  await waitFor(() => expect(canvas.getByTestId(`slot-fill-${KEY}-73`)).toHaveTextContent("6 / 6"), { timeout: 5000 });
+  await waitFor(() => expect(canvas.getByTestId("slot-qty-73")).toHaveValue("6"), { timeout: 5000 });
+  await waitFor(() => expect(create).toBeEnabled());
+  await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
+
+  return create;
+}
+
+/** Gula's slot given `count` — a single digit, typed as a person does. */
+async function gulaSlot(canvasElement: HTMLElement, count: string) {
+  const gula = within(canvasElement).getByTestId("slot-qty-73");
+  await userEvent.clear(gula);
+  await userEvent.type(gula, count, { delay: 40 });
+}
+
 export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
   name: "Three bundles, three bundles' goods",
   beforeEach: () => {
@@ -127,50 +170,7 @@ export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
     return () => orderCreate?.mockRestore();
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const key = `${HEMAT.id}-1`;
-
-    await fillIn(await canvas.findByTestId("order-create-customer-name"), "Bu Ani");
-    await userEvent.click(canvas.getByTestId("shop-select"));
-    const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
-    await waitFor(() => expect(shop).toBeVisible());
-    await userEvent.click(shop);
-    await pickCourier(canvasElement);
-    await userEvent.click(canvas.getByTestId("order-contents-bundles"));
-    await addBundles(canvas, [HEMAT.id.toString()]);
-    await pickOrderDate(canvasElement);
-    await fillSellPrice(canvasElement, "300000");
-    await fillOrderRef(canvasElement, "260101BNDL0003");
-    const create = canvas.getByTestId("order-create-save");
-    await waitFor(() => expect(create).toBeEnabled(), { timeout: 5000 });
-
-    // 3 bundles: every slot goes with them — Beras 3 / 3, Gula 6 / 6, not one bundle's 1 and 2.
-    const qty = canvas.getByTestId(`bundle-qty-${key}`);
-    await userEvent.clear(qty);
-    await userEvent.type(qty, "3", { delay: 40 });
-    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-74`)).toHaveTextContent("3 / 3"));
-    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("6 / 6"), { timeout: 5000 });
-    await waitFor(() => expect(canvas.getByTestId("slot-qty-73")).toHaveValue("6"), { timeout: 5000 });
-    await waitFor(() => expect(create).toBeEnabled());
-    await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
-
-    // A slot short of its quantity holds Create, and the line under it says so…
-    const gula = canvas.getByTestId("slot-qty-73");
-    await userEvent.clear(gula);
-    await userEvent.type(gula, "5", { delay: 40 });
-    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("5 / 6"));
-    await expect(create).toBeDisabled();
-    await expect(canvas.getByTestId("order-create-blocked-slots")).toHaveTextContent("1 bundle slot does not hold exactly");
-    // …and so does one over it (⚠ my reading: the slot's limit, a-bundle-line-carries-its-quantity).
-    await userEvent.clear(gula);
-    await userEvent.type(gula, "7", { delay: 40 });
-    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("7 / 6"));
-    await expect(create).toBeDisabled();
-
-    await userEvent.clear(gula);
-    await userEvent.type(gula, "6", { delay: 40 });
-    await waitFor(() => expect(create).toBeEnabled());
-    await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
+    const create = await threeBundlesOrdered(canvasElement);
 
     await submitPastTheChecks(create);
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument(), { timeout: 5000 });
@@ -180,6 +180,46 @@ export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
       ["74", 3],
       ["73", 6],
     ]);
+  },
+};
+
+/** A slot short of its quantity holds Create, and the line under it says so. */
+export const ASlotShortOfItsBundlesHoldsCreate: Story = {
+  name: "Three bundles, a slot short holds Create",
+  beforeEach: () => {
+    asTeam(12n)();
+    asRole(Role.SELLING_CS)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const create = await threeBundlesOrdered(canvasElement);
+
+    await gulaSlot(canvasElement, "5");
+    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${KEY}-73`)).toHaveTextContent("5 / 6"));
+    await expect(create).toBeDisabled();
+    await expect(canvas.getByTestId("order-create-blocked-slots")).toHaveTextContent("1 bundle slot does not hold exactly");
+  },
+};
+
+/** …and so does one over it (⚠ my reading: the slot's limit, a-bundle-line-carries-its-quantity) — until it holds its 6
+ *  again, when Create is back and the line gone. */
+export const ASlotOverItsBundlesHoldsCreate: Story = {
+  name: "Three bundles, a slot over holds Create",
+  beforeEach: () => {
+    asTeam(12n)();
+    asRole(Role.SELLING_CS)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const create = await threeBundlesOrdered(canvasElement);
+
+    await gulaSlot(canvasElement, "7");
+    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${KEY}-73`)).toHaveTextContent("7 / 6"));
+    await expect(create).toBeDisabled();
+
+    await gulaSlot(canvasElement, "6");
+    await waitFor(() => expect(create).toBeEnabled());
+    await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
   },
 };
 

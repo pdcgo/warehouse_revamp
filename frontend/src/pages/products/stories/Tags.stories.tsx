@@ -5,6 +5,7 @@ import { LocationProbe, asTeam, besideTheOpenSidebar, marker, routedPage } from 
 import { PRODUCT_TAG, productTagScenario } from "../../../../.storybook/productTagScenario";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { drawn } from "../../../lib/drawnStory";
 import { ProductsPage } from "../index";
 
 // PRODUCTS — THE TAGS ON A SELLING TEAM'S CATALOGUE (backlog #148, live: the-team-code-and-product-tags-prototype-is-
@@ -24,6 +25,7 @@ const routes = [
 ];
 const AtProducts = routedPage(routes, "/products");
 const AtTaggedReprint = routedPage(routes, `/products?tag=${PRODUCT_TAG.reprint}`);
+const AtTaggedReprintAndLaris = routedPage(routes, `/products?tag=${PRODUCT_TAG.reprint},${PRODUCT_TAG.laris}`);
 
 const meta = {
   title: "Pages/Selling/Products/My Product/List/Tags",
@@ -38,10 +40,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function loaded(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("product-row-SL-03-ANG-001", {}, { timeout: 5000 });
-  return canvas;
+async function loaded(canvasElement: HTMLElement, first = "product-row-SL-03-ANG-001") {
+  await drawn(canvasElement, first);
+  return within(canvasElement);
 }
 
 const listed = (canvas: ReturnType<typeof within>) =>
@@ -70,11 +71,10 @@ export const TheTagColumn: Story = {
   },
 };
 
-/** The filter takes SEVERAL tags, a product shown when it carries ANY: need_reprint_code alone is the two waiting for a
- *  reprint; adding Laris adds Gula Merah; the address follows; the server is asked for exactly the picks; Hapus Filter
- *  clears it. */
+/** The filter takes SEVERAL tags, a product shown when it carries ANY — one step a story: need_reprint_code alone is the
+ *  two waiting for a reprint; the address follows; the server is asked for exactly the pick. */
 export const TheTagFilterTakesSeveral: Story = {
-  name: "Tag filter, any of several",
+  name: "Tag filter, one tag",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -85,10 +85,34 @@ export const TheTagFilterTakesSeveral: Story = {
     await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-001", "SL-03-ANG-004"]));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(`tag=${PRODUCT_TAG.reprint}`));
     await expect(lastAsked()).toEqual([PRODUCT_TAG.reprint]);
+  },
+};
 
+/** Adding Laris to need_reprint_code adds Gula Merah — ANY of them; the server is asked for both picks. Opened on
+ *  need_reprint_code (its address), Laris is the story's one pick. */
+export const ASecondTagAddsItsProducts: Story = {
+  name: "Tag filter, a second tag adds its products",
+  render: () => <AtTaggedReprint />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "product-row-SL-03-ANG-004");
+    await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-001", "SL-03-ANG-004"]));
+
+    await userEvent.click(canvas.getByTestId("product-tag-filter-input"));
+    await waitFor(() => expect(canvas.getByTestId(`product-tag-filter-option-${PRODUCT_TAG.laris}`)).toBeVisible());
     await userEvent.click(canvas.getByTestId(`product-tag-filter-option-${PRODUCT_TAG.laris}`));
     await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-001", "SL-03-ANG-004", "SL-03-ANG-005"]));
     await expect(lastAsked()).toEqual([PRODUCT_TAG.reprint, PRODUCT_TAG.laris]);
+  },
+};
+
+/** Hapus Filter clears the tags: the whole catalogue back, the address and the server asked for none. Opened on two tags
+ *  (their address), Hapus Filter is the story's one step. */
+export const ClearFiltersClearsTheTags: Story = {
+  name: "Tag filter, cleared",
+  render: () => <AtTaggedReprintAndLaris />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "product-row-SL-03-ANG-005");
+    await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-001", "SL-03-ANG-004", "SL-03-ANG-005"]));
 
     await userEvent.click(canvas.getByTestId("products-filter-clear"));
     await waitFor(() => expect(listed(canvas).length).toBeGreaterThan(3));
@@ -129,27 +153,6 @@ export const TheTagListIsReadOnce: Story = {
   },
 };
 
-/** On a phone each block carries its line of chips under the product. */
-export const OnAPhone: Story = {
-  name: "Phone",
-  globals: { viewport: { value: "mobile2" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const block = canvas.getByTestId("product-row-SL-03-ANG-001");
-    const chips = within(block).getByTestId("product-row-tags-SL-03-ANG-001");
-
-    await expect(chips).toHaveTextContent("need_reprint_code");
-    // The block shows every chip (a phone wraps them) and nothing runs past its edge.
-    await expect(within(chips).queryByTestId("product-row-tags-SL-03-ANG-001-more")).toBeInTheDocument();
-    await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
-
-    // The Tag filter sits in the phone's Filter sheet, with the others.
-    await userEvent.click(canvas.getByTestId("products-filter-open"));
-    await waitFor(() => expect(screen.getByTestId("products-filter-sheet")).toBeVisible(), { timeout: 5000 });
-    await expect(within(screen.getByTestId("products-filter-sheet")).getByTestId("product-tag-filter-input")).toBeVisible();
-  },
-};
-
 // ── AT 1440 BESIDE THE OPEN SIDEBAR (the-team-code-and-product-tags-prototype-is-accepted asks the build to make it fit,
 // in both languages). ⚠ NOT FITTED YET — an open point (backlog #148's report): every column is there and the table
 // scrolls inside its own box (en 1265 / id 1381 px in a 1141 px box); a fit needs the owner's pick of the trade-offs.
@@ -183,5 +186,27 @@ export const BesideTheOpenSidebarInIndonesian: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText("Tag", { selector: "th" }, { timeout: 5000 });
     await everyColumnInItsBox(canvasElement);
+  },
+};
+
+/** On a phone each block carries its line of chips under the product. Last in the file: the desktop story run right after
+ *  it — the viewport changing back — started 5–10 s late on a slow CPU (#486). */
+export const OnAPhone: Story = {
+  name: "Phone",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const block = canvas.getByTestId("product-row-SL-03-ANG-001");
+    const chips = within(block).getByTestId("product-row-tags-SL-03-ANG-001");
+
+    await expect(chips).toHaveTextContent("need_reprint_code");
+    // The block shows every chip (a phone wraps them) and nothing runs past its edge.
+    await expect(within(chips).queryByTestId("product-row-tags-SL-03-ANG-001-more")).toBeInTheDocument();
+    await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+
+    // The Tag filter sits in the phone's Filter sheet, with the others.
+    await userEvent.click(canvas.getByTestId("products-filter-open"));
+    await waitFor(() => expect(screen.getByTestId("products-filter-sheet")).toBeVisible(), { timeout: 5000 });
+    await expect(within(screen.getByTestId("products-filter-sheet")).getByTestId("product-tag-filter-input")).toBeVisible();
   },
 };

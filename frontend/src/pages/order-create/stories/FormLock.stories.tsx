@@ -16,6 +16,7 @@ import {
 } from "../../../../.storybook/orderAnswerStub";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { todayWibDateInput } from "../../../lib/datetime";
+import { drawn } from "../../../lib/drawnStory";
 import { OrderCreatePage } from "../index";
 import { calendarOpened, closeCalendar } from "./kit";
 
@@ -103,7 +104,9 @@ async function pickCourier(canvasElement: HTMLElement) {
 async function fillPlaceableOrder(canvasElement: HTMLElement, ref = REF) {
   const canvas = within(canvasElement);
 
-  await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
+  // The form drawn first — its first field there (#486): a play starts once the story renders, and on a slow CPU the
+  // form's fields come a few seconds later; a bare `getBy…` then failed at once.
+  await fillIn(await drawn(canvasElement, "order-create-customer-name"), "Bu Ani");
 
   await userEvent.click(canvas.getByTestId("shop-select"));
   const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
@@ -187,8 +190,9 @@ async function expectUnlockedAsTyped(canvasElement: HTMLElement) {
 // ── The stories ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // LOCKED WHILE WAITING — every input, line and picker off, the cards faded, Create spinning with "Placing order…", and
-// the banner at the top. A slow server is NOT no answer (no time limit): still locked after a wait. Leaving asks — the
-// order may still be placed — and staying keeps the lock. When the answer comes, the order opens.
+// the banner at the top. A slow server is NOT no answer (no time limit): still locked after a wait. Leaving while it
+// waits, and the answer then opening the order, is the next story — together they ran past the story run's 15 s on a
+// slow CPU (#486). (The answer is still held when this story ends; the next story's start drops it.)
 export const LockedWhileWaiting: Story = {
   name: "Locked while waiting",
   beforeEach: withOrderAnswers("slow"),
@@ -205,8 +209,20 @@ export const LockedWhileWaiting: Story = {
     await new Promise((r) => setTimeout(r, 1200));
     await expect(canvas.queryByTestId("order-create-no-answer")).toBeNull();
     await expectLocked(canvasElement);
+  },
+};
 
-    // Leaving is guarded with the lock's own question — and staying keeps it.
+// LEAVING WHILE IT WAITS — guarded with the lock's own question (the order may still be placed), and staying keeps the
+// lock. When the answer comes, the order opens, with no discard question.
+export const LeavingWhileWaitingAsks: Story = {
+  name: "Leaving while waiting asks",
+  beforeEach: withOrderAnswers("slow"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await create(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("order-create-save")).toHaveTextContent("Placing order…"));
+    await expectLocked(canvasElement);
+
     await userEvent.click(canvas.getByTestId("order-create-back"));
     const title = await screen.findByText("Leave Before the Answer?", {}, { timeout: 3000 });
     await waitFor(() => expect(screen.getByText(/it may still be placed/)).toBeVisible(), { timeout: 5000 });

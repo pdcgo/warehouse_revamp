@@ -12,6 +12,7 @@ import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { WarehouseStockList } from "../../../features/inventory/WarehouseStockList";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { drawn } from "../../../lib/drawnStory";
 import { ProductDetailPage } from "../../product-detail";
 import { ProductsPage } from "../index";
 
@@ -55,14 +56,20 @@ const routes = [
   marker("/products/:productId/edit", "at-product-edit"),
   { path: "/stock", element: <><WarehouseStockList warehouseId={11n} /><Nav /></> },
 ];
-const AtProducts = routedPage(routes, "/products");
+// The list the stories open on: SL-03-ANG-001 … 009, searched by their codes' head — every row a story here reads is in
+// it. Opening and closing a row's menu or dialog, and the list's re-read after a tag change, draw EVERY row of the list
+// again: on the whole 20-row list those draws ran these stories near or past the story run's 15 s on a slow CPU (#486).
+// Which rows are listed is not what these stories pin.
+const AtFirstRows = routedPage(routes, "/products?q=SL-03-ANG-00");
 const AtPromo = routedPage(routes, `/products?tag=${PRODUCT_TAG.promo}`);
 const AtArchived = routedPage(routes, "/products/archived");
 const AtStock = routedPage(routes, "/stock");
+// SL-03-ANG-002's own page (product 701).
+const AtProduct002 = routedPage(routes, "/products/701");
 
 const meta = {
   title: "Pages/Selling/Products/My Product/List/TagEdit",
-  component: AtProducts,
+  component: AtFirstRows,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {
     asTeam(ANGGREK)();
@@ -76,9 +83,8 @@ type Story = StoryObj<typeof meta>;
 type Canvas = ReturnType<typeof within>;
 
 async function loaded(canvasElement: HTMLElement, first = "product-row-SL-03-ANG-001") {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId(first, {}, { timeout: 5000 });
-  return canvas;
+  await drawn(canvasElement, first);
+  return within(canvasElement);
 }
 
 /** The row's tags by name — its chips, then the ones its `+N` names — none when the row draws no chips. */
@@ -241,42 +247,53 @@ export const RemoveFromTheRow: Story = {
 /**
  * THE DIALOG CLOSES FOUR WAYS, AND NEVER OPENS THE PRODUCT — Esc, *Done*, × and a click on the dimmed page each close
  * SL-03-ANG-005's dialog, and the focus is back on the row's ⋯ each time; its focus starts in the add box. No tag is
- * written, and the product's page never opens.
+ * written, and the product's page never opens. One way a story: each opening and closing draws the whole list again, four
+ * in one story ran past the story run's 15 s on a slow CPU (#486).
  */
+async function closesOneWay(canvasElement: HTMLElement, how: string, close: (dialog: HTMLElement) => Promise<void>) {
+  const canvas = await loaded(canvasElement);
+  await expect(window.innerWidth).toBe(1440);
+  const dots = canvas.getByTestId("product-actions-SL-03-ANG-005");
+
+  await close(await openRowTags(canvas, "SL-03-ANG-005"));
+  await waitFor(() => expect(screen.queryByTestId("product-list-tag-popup-SL-03-ANG-005")).toBeNull());
+  await waitFor(() => expect(backdropOf()).toBeNull());
+  await waitFor(() => expect(document.activeElement, `after ${how}`).toBe(dots), { timeout: 3000 });
+
+  await noProductOpened(canvas);
+  await expect(productTagScenario.calls).toEqual([]);
+}
+
 export const DialogClosesAndNeverOpensTheProduct: Story = {
-  name: "Desktop — Esc, Done, × and the backdrop close it; the product stays closed",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await expect(window.innerWidth).toBe(1440);
-    const dots = canvas.getByTestId("product-actions-SL-03-ANG-005");
+  name: "Desktop — Esc closes it; the product stays closed",
+  play: async ({ canvasElement }) =>
+    closesOneWay(canvasElement, "Esc", async (dialog) => {
+      await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByTestId("product-tag-add-input")));
+      await userEvent.keyboard("{Escape}");
+    }),
+};
 
-    const closes = async (how: string) => {
-      await waitFor(() => expect(screen.queryByTestId("product-list-tag-popup-SL-03-ANG-005")).toBeNull());
-      await waitFor(() => expect(backdropOf()).toBeNull());
-      await waitFor(() => expect(document.activeElement, `after ${how}`).toBe(dots), { timeout: 3000 });
-    };
+export const DoneClosesTheDialog: Story = {
+  name: "Desktop — Done closes it; the product stays closed",
+  play: async ({ canvasElement }) =>
+    closesOneWay(canvasElement, "Done", (dialog) => userEvent.click(within(dialog).getByTestId("product-list-tag-done-SL-03-ANG-005"))),
+};
 
-    const dialog = await openRowTags(canvas, "SL-03-ANG-005");
-    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByTestId("product-tag-add-input")));
-    await userEvent.keyboard("{Escape}");
-    await closes("Esc");
+export const TheXClosesTheDialog: Story = {
+  name: "Desktop — × closes it; the product stays closed",
+  play: async ({ canvasElement }) =>
+    closesOneWay(canvasElement, "×", (dialog) => userEvent.click(within(dialog).getByTestId("product-list-tag-close-SL-03-ANG-005"))),
+};
 
-    await userEvent.click(within(await openRowTags(canvas, "SL-03-ANG-005")).getByTestId("product-list-tag-done-SL-03-ANG-005"));
-    await closes("Done");
-
-    await userEvent.click(within(await openRowTags(canvas, "SL-03-ANG-005")).getByTestId("product-list-tag-close-SL-03-ANG-005"));
-    await closes("×");
-
-    const again = await openRowTags(canvas, "SL-03-ANG-005");
-    await waitFor(() => expect(backdropOf()).toBeVisible());
-    const corner = document.elementFromPoint(8, 8) as HTMLElement;
-    await expect(again.contains(corner)).toBe(false);
-    await userEvent.click(corner);
-    await closes("the backdrop");
-
-    await noProductOpened(canvas);
-    await expect(productTagScenario.calls).toEqual([]);
-  },
+export const TheBackdropClosesTheDialog: Story = {
+  name: "Desktop — the backdrop closes it; the product stays closed",
+  play: async ({ canvasElement }) =>
+    closesOneWay(canvasElement, "the backdrop", async (dialog) => {
+      await waitFor(() => expect(backdropOf()).toBeVisible());
+      const corner = document.elementFromPoint(8, 8) as HTMLElement;
+      await expect(dialog.contains(corner)).toBe(false);
+      await userEvent.click(corner);
+    }),
 };
 
 /**
@@ -365,9 +382,8 @@ export const RootMakesASystemTag: Story = {
 };
 
 /**
- * THE APP'S TAG STAYS LOCKED, FOR ROOT TOO — on SL-03-ANG-004 need_reprint_code keeps no × while the admin's Audit Admin
- * has one, and Audit Admin comes off (ProductSystemTagRemove); on SL-03-ANG-002, typed toward, the app's tag is offered
- * only greyed as *Put on by the app* — Root never puts it on by hand.
+ * A SYSTEM TAG COMES OFF, THE APP'S STAYS LOCKED, FOR ROOT TOO — on SL-03-ANG-004 need_reprint_code keeps no × while the
+ * admin's Audit Admin has one, and Audit Admin comes off (ProductSystemTagRemove); Done closes the dialog.
  */
 export const TheAppTagStaysLocked: Story = {
   name: "Root — the app's tag stays locked; a system tag comes off",
@@ -389,7 +405,21 @@ export const TheAppTagStaysLocked: Story = {
     await userEvent.click(within(dialog).getByTestId("product-list-tag-done-SL-03-ANG-004"));
     await waitFor(() => expect(screen.queryByTestId("product-list-tag-popup-SL-03-ANG-004")).toBeNull());
     await waitFor(() => expect(backdropOf()).toBeNull());
+  },
+};
 
+/**
+ * …AND IS NEVER PUT ON BY HAND — on SL-03-ANG-002, typed toward, the app's tag is offered only greyed as *Put on by the
+ * app*, to Root too.
+ */
+export const TheAppTagIsNeverPutOnByHand: Story = {
+  name: "Root — the app's tag is offered greyed, never put on by hand",
+  beforeEach: () => {
+    asPlatformOnly(Role.ROOT, [ANGGREK])();
+    asTeam(ANGGREK)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
     const other = await openRowTags(canvas, "SL-03-ANG-002");
     await addBox(other, "need");
     const app = screen.getByTestId(`product-tag-add-option-${PRODUCT_TAG.reprint}`);
@@ -426,13 +456,14 @@ export const AnArchivedRowIsTaggedToo: Story = {
 /**
  * THE PRODUCT PAGE OPENS WITH THE ROW'S NEW TAG — SL-03-ANG-002's page was opened before (its answer cached); back on the
  * list, Laris goes on from the row; opened again, the page's Tag card shows it while the page's own re-read is still out.
+ * The story opens ON that page (its address) — the list is drawn once, after Back, not twice (#486).
  */
 export const TheProductPageFollows: Story = {
   name: "Desktop — the product's page opens with the row's new tag",
+  render: () => <AtProduct002 />,
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await userEvent.click(canvas.getByTestId("open-product-SL-03-ANG-002"));
-    await canvas.findByTestId("product-tags-box", {}, { timeout: 5000 });
+    const canvas = within(canvasElement);
+    await drawn(canvasElement, "product-tags-box");
     await userEvent.click(canvas.getByTestId("product-detail-back"));
     await loaded(canvasElement);
 
@@ -445,7 +476,7 @@ export const TheProductPageFollows: Story = {
 
     await withHeld(productClient, "productDetail", async () => {
       await userEvent.click(canvas.getByTestId("open-product-SL-03-ANG-002"));
-      const box = await canvas.findByTestId("product-tags-box", {}, { timeout: 5000 });
+      const box = await drawn(canvasElement, "product-tags-box");
       await waitFor(() => expect(chipNames(box)).toEqual(["Laris"]));
     });
   },
