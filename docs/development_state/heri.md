@@ -7,6 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-20 · automatic checks say which page wait missed
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **When an automatic screen check waits for a page that never comes, its failure says which wait it was and what was on the screen (#488)** | Nothing on the screen changes. Many screen checks wait for a page to appear — after opening it, after a save, after a link. When one never came, the failure read only *expected null not to be null* and pointed at the shared waiting helper, not at the check: the parcel form's *Return* checks hold four such waits and the reshipping form's checks three, so a red in a full test run could not tell which page failed without running it again. Now the failure names the part it waited for, says in one short line what WAS on the screen (the page's main parts, or its first words while it was still loading — never a dump of the whole page), and points at the check's own line. A new check misses on purpose and reads exactly that message. Tested. |
+
 ## 2026-12-19 · acceptance checks for hfrada's new screens
 
 | What shipped | What it means for a person |
